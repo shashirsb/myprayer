@@ -114,6 +114,7 @@ export const topics = {
   'grievances': ['Complaint', 'Missing person', 'Lost property', 'Support restriction', 'Service recovery'],
   'devotee': ['Assisted booking', 'Queue token', 'Receipt template', 'Notifications', 'Assisted review'],
   'hospitality-accounts': ['Hospitality accounts', 'Account mapping'],
+  'reports': ['Collection report'],
   'devices': ['Counter setup', 'Device availability', 'Gate enrolment', 'Printer enrolment', 'Gate access'],
   'policies': ['Temple policy', 'Department rules'],
   'upi-setup': ['UPI payment set-up'],
@@ -296,6 +297,10 @@ export const stories = {
   'Assisted booking': [
     ['Check availability first. If full, explain that a waitlist entry does not guarantee a place.', 'Morning slot · Waiting'],
     ['When a place is available, confirm the visitor still wants it and check the new booking reference.', '1 place · Booking B-18']],
+  'Collection report': [
+    ['Open Reports and analytics. Choose Collection summary or Every transaction, the module, the transaction types and the start and end dates.', 'E-tickets · Seva · 1 to 31 Dec'],
+    ['Check each line: first and last ticket number, number of tickets and the total. Subtotals are per type; the module total is at the bottom.', 'Kumkumarchane · 000101 to 000480 · ₹38,000'],
+    ['Download the PDF to print and sign, or the CSV to open in Excel.', 'collection-summary.pdf']],
   'Hospitality accounts': [
     ['Match each collection to the deposit reference.', 'Deposit D-24 · ₹800'],
     ['Compare the deposit with the settlement statement.', 'Statement S-06 · ₹800'],
@@ -337,7 +342,7 @@ export const examples = [
 
 export const artwork = {
   eticketing:'ticketing-1', counter:'print-counter', gate:'ticketing-4', refunds:'ticketing-5',
-  'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance', 'upi-setup':'stay-4', 'upi-readiness':'ministry-audit',
+  'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance', 'upi-setup':'stay-4', 'upi-readiness':'ministry-audit', reports:'ministry-audit',
   verification:'scene-staffing', users:'scene-staffing',
   audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', 'first-hires':'scene-staffing', approvals:'ministry-registry', registry:'ministry-registry',
   catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',

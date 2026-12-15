@@ -84,6 +84,8 @@ import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
 import { devoteeMinistryPage, devoteePublicGet, devoteePublicPost, devoteeTemplePage } from './devotee-http.ts';
+import { reportFile } from './reports-pages.ts';
+import { reportReadPermissions } from './reports.ts';
 import { extraJson, extraMinistryPage, extraPublicPage, extraPublicRead, extraTemplePage, extraTempleFile, extraUploads } from './extra-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
@@ -135,8 +137,9 @@ import { amenityPolicy } from './amenities-policy.ts';
 import { amenityMinistryPage, amenityTemplePage } from './amenities-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
-import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
-  lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
+import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage } from './accommodation-pages.ts';
+import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
+  lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { legacyStates, ticketingRefusal } from './registry.ts';
 import { hospitalityModules } from './hospitality-store.ts';
@@ -367,6 +370,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       amenities: !!hospitality && has(...amenityPolicy.permissions.read, amenityPolicy.permissions.supervise, amenityPolicy.permissions.operate, amenityPolicy.permissions.perform),
       // Institutional extensions (module 19; mirrors src/institutional.ts overview: readers of the temple's records).
       institutions: !!hospitality && has(...institutionalPolicy.permissions.read),
+      // Reports & Analytics (mirrors src/reports.ts: operations, finance, approval and audit readers of the temple).
+      reports: !!hospitality && has(...reportReadPermissions),
     };
     const record = registry && !templateOnly ? await registry.settings(active.institution).catch(() => null) : null;
     // Sidebar and suggestions only. Deep links and write checks use the original service permissions.
@@ -412,6 +417,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       approvals: !!active.soleOfficer,
       firstHires: active.role === 'deputy-commissioner' && active.permissions.includes('staff.assignment.approve') && !!active.jurisdiction,
       upiReadiness: !!upiSetup && active.permissions.some(p => p === 'oversight.state.read' || p === 'oversight.jurisdiction.read'),
+      // Reports & Analytics: collection summaries of temples in scope (mirrors src/reports.ts).
+      reports: !!hospitality && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read'].includes(p)),
       districts: !!oversight, registry: !!registry && active.permissions.some(p => /^(registry\.|oversight\.jurisdiction\.read$)/.test(p)), onboard: active.permissions.includes('registry.propose'),
       catalogue: !!offerings && active.permissions.some(p => p.startsWith('catalogue.')), publish: active.permissions.includes('catalogue.definition.publish'),
       review: active.permissions.includes('catalogue.offering.review'),
@@ -758,7 +765,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function hospitalityCrew(session: string, active: { institution: string; eoFinal?: boolean }, accounts = false): Promise<Crew> {
     const eoFinal = !!active.eoFinal;
     const extra = accounts ? Object.values(accountsRoles(eoFinal)).flat() : [];
-    const people = await access.roleHolders(session, active.institution, [...new Set([...hospitalityRoleList(eoFinal), ...extra, 'executive-officer'])]).catch(() => ({}));
+    const people = await access.roleHolders(session, active.institution, [...new Set([...hospitalityRoleList(eoFinal), ...extra, 'executive-officer', 'maintenance-worker', 'maintenance-supervisor'])]).catch(() => ({}));
     return { people, eoFinal };
   }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
@@ -891,7 +898,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -1849,16 +1856,26 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const found = await acc.lookup(session, query.get('q') ?? '');
             return page(lookupPage(found.results, found.query, name));
           }
+          // Classic accommodation (src/accommodation-pages.ts): front desk, Rooms and prices, Book a room, and one page per booking for the whole stay.
           const [view, crew] = await Promise.all([acc.overview(session, query.get('day')), hospitalityCrew(session, active)]);
-          const main = accommodationPage(view, name, crew);
-          if (!b) return page(main, undefined, ['/staff/hospitality.js']);
-          if (b === 'setup' && !c) return page(main, accommodationSetupDrawer(view, crew));
-          if (b === 'bookings' && c === 'new' && !d) return page(main, newBookingDrawer(view, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])], crew));
+          const hk = caps.housekeeping ? await hospitality.housekeeping.overview(session).catch(() => null) : null;
+          const scripts = ['/staff/hospitality.js'];
+          if (!b) return page(frontDeskPage(view, hk, crew, name, { canSetup: view.can.configure || view.can.proposeRate || !!(await setupSeat()) }), undefined, scripts);
+          if (b === 'setup' && !c) return page(roomsSetupPage(view, hk, crew, name, { switchTo: view.can.configure || view.can.proposeRate ? null : await setupSeat() }), undefined, scripts);
+          if (b === 'bookings' && c === 'new' && !d) return page(bookRoomPage(view, crew, name, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])]), undefined, scripts);
           if (b === 'bookings' && c && !d) {
             const detail = await acc.booking(session, decodeURIComponent(c));
-            return page(main, bookingDrawer(detail, await bookingExtras(hospitality, session, detail.booking), crew), ['/staff/hospitality.js']);
+            const [work, gid, extras] = await Promise.all([hospitality.housekeeping.forBooking(session, detail.booking).catch(() => null),
+              hospitality.guestIds.status(session, detail.booking.id).catch(() => null), bookingExtras(hospitality, session, detail.booking, { revealOnly: true })]);
+            return page(stayPage(detail, work, gid, extras, crew, name), undefined, scripts);
           }
           return notFound();
+          // The viewer's other seat at this temple that sets up rooms (module supervisor), offered as a one-click switch on Rooms and prices.
+          async function setupSeat() {
+            const { assignments } = await access.profile(session).catch(() => ({ assignments: [] as { id: string; role: string; institution: string }[] }));
+            const seat = assignments.find(x => x.institution === active.institution && x.role === 'module-supervisor' && x.id !== active.id);
+            return seat ? { id: seat.id, role: seat.role } : null;
+          }
         }
         if (a === 'prasada' && hospitality && caps.prasada) {
           const pr = hospitality.prasada;
@@ -1986,6 +2003,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               }
             }
           }, active.permissions.some(p => p === 'registry.approve' || p === 'registry.propose'));
+          if (hospitality && caps.reports) read('/ministry/reports', async () => { await hospitality.reports.start(session); });
           if (upiSetup && caps.upiReadiness) read('/ministry/upi-readiness', async add => add((await upiSetup.readiness(session)).rows.filter(r => r.state !== 'ready').length,
             'Temples without a tested UPI set-up', undefined, 'Check UPI readiness', '/ministry/upi-readiness'));
           if (caps.firstHires) read(firstHiresUrl, async (add, notify) => {
@@ -2141,6 +2159,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             q => moduleCards(session, active.permissions, q, !!active.soleOfficer));
           return page(routed.main, routed.drawer);
         }
+        // Reports & Analytics: the collection summary of a temple in scope as PDF or CSV (src/reports-pages.ts).
+        { const r = hospitality ? /^\/ministry\/reports\/report\.(csv|pdf)$/.exec(path) : null;
+          if (r) { const file = await reportFile(hospitality!.reports, session, query, r[1] as 'csv' | 'pdf', true);
+            res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, '-')}"` });
+            return res.end(file.body); } }
         if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }
         if (a === 'districts' && !c) {
           if (!oversight) return notFound();
@@ -2901,7 +2924,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           const next = await access.select(session, field(body.assignment, 120));
           const profile = await access.profile(next);
-          return respond(res, 200, { ...profile, drawerUrl: '/' + (profile.active?.workspace ?? 'temple') + '?switched=1' }, [cookie(staffCookie, next, sessionSeconds)]);
+          // `next`: a page of the new seat's workspace to open after the switch (e.g. Rooms and prices); anything else opens the workspace home.
+          const home = '/' + (profile.active?.workspace ?? 'temple');
+          const back = typeof body.next === 'string' && body.next.length < 200 && /^\/(temple|ministry)(\/[A-Za-z0-9/_-]*)?$/.test(body.next) && body.next.startsWith(home) ? body.next : home + '?switched=1';
+          return respond(res, 200, { ...profile, drawerUrl: back }, [cookie(staffCookie, next, sessionSeconds)]);
         }
         // Identity & Access lifecycle (server-side scope and approval rules apply; each action is evidenced).
         case '/v1/lifecycle/end-sessions': {

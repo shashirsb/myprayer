@@ -30,6 +30,7 @@ const paths: Record<string, string> = {
   modules: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   menu: 'M4 6h16M4 12h16M4 18h16', close: 'M6 6l12 12M18 6 6 18', signout: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
   finance: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
+  chart: 'M4 20h16M6 16v-5M10 16V7M14 16v-7M18 16V5',
   policy: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4',
   bed: 'M3 18V7M3 13h18v5M21 18v-5a3 3 0 0 0-3-3h-7v3M7 11a1.5 1.5 0 1 0 0-.01',
   meal: 'M4 13h16a8 8 0 0 1-16 0zM12 5v3M8 6v2M16 6v2M3 21h18',

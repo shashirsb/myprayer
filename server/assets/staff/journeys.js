@@ -24,6 +24,7 @@ path('Access review', 'Compare the current assignment with the duties the worker
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
 path('UPI payment set-up', 'Use the temple’s own Razorpay account. The Executive Officer enters test keys and a different authorised person approves; secrets are never shown again.', ['Propose','upi-propose'], ['Test connection','upi-test-pending upi-test-active'], ['Decision','upi-decide']);
+path('Collection report', 'Reports and analytics: choose the module, its transaction types and the dates. The summary gives the first and last number, the count and the total for each type; download the PDF to print and sign.', ['Choose module and dates',''], ['Check the totals',''], ['Download PDF or CSV','']);
 path('Temple policy', 'Compare the current policy with the proposed version and its effective date.', ['Propose','policy-propose-refund policy-propose-exception policy-propose-till'], ['Decision','policy-approve policy-reject']);
 path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign'], ['Assign tickets','counter-offerings']);
 path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Submit offering','/v1/catalogue/offerings/submit'], ['Ministry decision','/v1/catalogue/offerings/review'], ['Time slots','/v1/ticketing/slots']);
@@ -169,6 +170,8 @@ export function guideWork(root) {
   if (!root) return;
   const body = root.querySelector('.drawer-body,[data-page-body]');
   if (!body) return;
+  // Accommodation pages (src/accommodation-pages.ts) name each step and person themselves; no generic journey help is added.
+  if (body.querySelector('.acc-page')) return;
   void approvalHelp(body);
   if (root.querySelector('[data-module-milestones]')) return;
   if (!body.dataset.journeyBound) {
@@ -882,14 +885,15 @@ export function focusRecordAction(form) {
 }
 
 // Layout is presentation only. Never remount the sale, re-request payment or restart printing.
-export function workLayout(desk, bar, toggle, scope, storage) {
+// Classic view is the default for every workspace page (Shashi, 2026-12-15); the cashier's sale desk keeps opening focused (focusedFirst).
+export function workLayout(desk, bar, toggle, scope, storage, focusedFirst = false) {
   const key = 'myprayer:sales-layout:' + scope;
   function apply(focused) {
     desk.toggleAttribute('data-focused', focused);
     toggle.textContent = focused ? 'Classic view' : 'Focused view';
   }
-  let focused = true;
-  try { if (scope) focused = storage()?.getItem(key) !== 'classic'; } catch {}
+  let focused = focusedFirst;
+  try { if (scope) { const saved = storage()?.getItem(key); if (saved) focused = saved === 'focused'; } } catch {}
   apply(focused);
   bar.hidden = false;
   toggle.addEventListener('click', () => {

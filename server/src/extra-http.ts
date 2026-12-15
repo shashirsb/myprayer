@@ -17,6 +17,7 @@ import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUr
 import type { RitualPeople } from './rituals-ux.ts';
 import { batch8Json, batch8MinistryPage, batch8Routes, batch8TempleFile, batch8TemplePage } from './batch8-http.ts';
 import { batch11Json, batch11Routes, batch11TemplePage } from './batch11-http.ts';
+import { reportFile, reportsPage } from './reports-pages.ts';
 
 type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
@@ -136,12 +137,14 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
     if (c === 'tags' && d && d.endsWith('.svg')) return undefined;
     return assetLifecyclePage(h.assetLifecycle, session, name, [c, d]);
   }
+  if (a === 'reports' && !b) return reportsPage(h.reports, session, query);
   { const b11 = await batch11TemplePage(h, session, [a, b, c, d]); if (b11 !== undefined) return b11; }
   return batch10TemplePage(h, session, [a, b, c, d]);
 }
 // Printable QR label (SVG) of one tag, for the custodian.
 export async function extraTempleFile(h: HospitalityServices, session: string, path: string, query: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string | Buffer; disposition?: string; filename?: string } | undefined> {
   { const file = await batch8TempleFile(h, session, path, query); if (file) return file; }
+  { const r = /^\/temple\/reports\/report\.(csv|pdf)$/.exec(path); if (r) return reportFile(h.reports, session, query, r[1] as 'csv' | 'pdf'); }
   const b10 = await batch10TempleFile(h, session, path);
   if (b10) return b10;
   const ap = /^\/temple\/heritage-records\/appraisals\/([0-9a-f-]{36})\/image$/.exec(path);
@@ -176,5 +179,6 @@ export async function extraMinistryPage(h: HospitalityServices, session: string,
   { const routed = await batch8MinistryPage(h, session, [a, b, c], query); if (routed !== undefined) return routed; }
   { const fx = await festivalExtraMinistryPage(h, session, [a, b], query); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return ministryModulesPage(h.moduleCatalogue, h.templeIdentity, session, query);
+  if (a === 'reports' && !b) return reportsPage(h.reports, session, query, true);
   return batch10MinistryPage(h, session, [a, b]);
 }

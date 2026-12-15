@@ -64,6 +64,7 @@ const topics: Record<string, string> = {
   'upi-readiness': 'Find temples with no active UPI set-up or a failed connection test, and follow up with their Executive Officer.',
   policies: 'Check which version is in force and when the next approved change takes effect.',
   'hospitality-accounts': 'Match a booking or coupon to its payments, deposits and refunds.',
+  reports: 'Choose the module, transaction types and dates. Check the first and last number and the totals before you print the PDF.',
   modules: 'Check the requested change, dependencies and outstanding approvals for the temple.',
   access: 'Check the selected role, scope and permissions. Use My assignment to change roles.',
   staff: 'Use People added to propose a role. Track verification and approvals in Roster requests.',

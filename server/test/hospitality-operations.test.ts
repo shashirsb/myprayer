@@ -48,7 +48,9 @@ test('housekeeping: claim, clean, independent inspection (fail then pass), readi
   const [task] = await w.h.hospitalityStore.find('tasks', { institution: w.temple('a') });
   const roomId = task.roomId;
   const supervisor = w.supervisor, selfSupervisor = w.selfSupervisor, housekeeper = w.housekeeper;
-  for (const who of [w.desk.a, w.server.a, w.auditor]) assert.equal((await w.h.request('/v1/housekeeping/tasks/assign', who, { task: task.id })).status, 403);
+  for (const who of [w.server.a, w.auditor]) assert.equal((await w.h.request('/v1/housekeeping/tasks/assign', who, { task: task.id })).status, 403);
+  // The front desk (room.checkin) sends rooms to a named housekeeper from the booking page (Shashi, 2026-12-15) but never takes one itself.
+  assert.equal((await w.h.request('/v1/housekeeping/tasks/assign', w.desk.a, { task: task.id })).json().error, 'choose_who');
   assert.equal((await w.h.request('/v1/housekeeping/tasks/start', housekeeper, { task: task.id })).json().error, 'task_not_assigned_to_you');
   // Concurrent claims: exactly one succeeds.
   const taskPage = '/temple/accommodation/housekeeping/tasks/' + task.id;
@@ -219,4 +221,63 @@ test('kitchen: serving draws from batches first-expiring first; a passed best-be
   const kitchenB = await w.h.signIn(demoLogin, 'meal-worker@temple-b');
   assert.equal((await w.h.request('/v1/kitchen/batches', kitchenB, { plan: plan.id, quantity: 1 })).status, 403);
   assert.equal((await w.h.request('/temple/kitchen/plans/' + plan.id + '?day=' + w.today, kitchenB)).status, 404);
+});
+
+// Shashi, 2026-12-15: one booking page runs the whole stay. The front desk (room.checkin) sends a named person to clean or repair the room
+// while the guest stays, sends the room to cleaning after check-out, and checks and puts back a room it did not clean itself.
+test('stay page: cleaning and repairs sent to a named person during the stay, then turnover, check and put back for the next guest', async () => {
+  const { w, r, room } = await housekeepingWorld();
+  await room('101');
+  const b = (await w.ok(w.book('a', r.paid.id))).booking;
+  const send = (body: Record<string, unknown>, who = w.desk.a) => w.h.request('/v1/accommodation/stay/requests', who, { booking: b.id, requestKey: 'stay-' + Math.random().toString(36).slice(2, 12), ...body });
+  assert.equal((await send({ kind: 'cleaning', to: demoPerson })).json().error, 'guest_not_staying', 'nothing is sent before check-in');
+  await w.ok(w.h.request('/v1/accommodation/bookings/check-in', w.desk.a, { booking: b.id, roomLabels: '101' }), 200);
+  // The booking page shows the during-stay actions to the front desk.
+  const staying = await w.h.request('/temple/accommodation/bookings/' + b.id, w.desk.a);
+  assert.match(staying.text, /data-stay-step="during"/);
+  assert.match(staying.text, /data-form="stay-cleaning"/);
+  // Only the front desk or housekeeping supervisors send; only crew members can be named; a repair needs a description.
+  for (const who of [w.server.a, w.auditor, w.housekeeper]) assert.equal((await send({ kind: 'cleaning', to: demoPerson }, who)).status, 403);
+  assert.equal((await send({ kind: 'cleaning', to: 'syn-nobody' })).json().error, 'not_a_housekeeper');
+  assert.equal((await send({ kind: 'repair', to: demoPerson, note: 'tap' })).json().error, 'reason_required');
+  const key = 'stay-retry-0001';
+  const cleaning = await w.ok(send({ kind: 'cleaning', to: demoPerson, note: 'Fresh towels', requestKey: key }));
+  assert.deepEqual([cleaning.task.kind, cleaning.task.status, cleaning.task.stay, cleaning.task.assignedTo], ['service', 'assigned', true, demoPerson]);
+  assert.equal((await send({ kind: 'cleaning', to: demoPerson, note: 'Fresh towels', requestKey: key })).json().task.id, cleaning.task.id, 'a retry sends nobody twice');
+  assert.equal((await send({ kind: 'cleaning', to: demoPerson })).json().error, 'cleaning_already_sent');
+  const repair = await w.ok(send({ kind: 'repair', to: demoPerson, note: 'Bathroom tap is leaking' }));
+  // The housekeeper does the cleaning; the room stays occupied; the work ends when they press done.
+  await w.ok(w.h.request('/v1/housekeeping/tasks/start', w.housekeeper, { task: cleaning.task.id }), 200);
+  const done = await w.ok(w.h.request('/v1/housekeeping/tasks/complete', w.housekeeper, { task: cleaning.task.id }), 200);
+  assert.equal(done.task.status, 'resolved');
+  assert.equal((await w.h.hospitalityStore.find('rooms', { institution: w.temple('a'), label: '101' }))[0].status, 'occupied');
+  // The front desk records the repair as done (maintenance staff may not use the housekeeping queue); only stay work can be closed so.
+  assert.equal((await w.h.request('/v1/accommodation/stay/done', w.server.a, { task: repair.task.id })).status, 403);
+  assert.equal((await w.ok(w.h.request('/v1/accommodation/stay/done', w.desk.a, { task: repair.task.id }), 200)).task.status, 'resolved');
+  // Check-out: the room goes to cleaning; the desk sends it to a named housekeeper (never to itself).
+  await w.ok(w.h.request('/v1/accommodation/bookings/check-out', w.desk.a, { booking: b.id }), 200);
+  const [turn] = (await w.h.hospitalityStore.find('tasks', { institution: w.temple('a') })).filter(t => t.kind === 'turnover');
+  assert.equal((await w.h.request('/v1/housekeeping/tasks/assign', w.desk.a, { task: turn.id })).json().error, 'choose_who');
+  await w.ok(w.h.request('/v1/housekeeping/tasks/assign', w.desk.a, { task: turn.id, to: demoPerson }), 200);
+  await w.ok(w.h.request('/v1/housekeeping/tasks/start', w.housekeeper, { task: turn.id }), 200);
+  await w.ok(w.h.request('/v1/housekeeping/tasks/complete', w.housekeeper, { task: turn.id }), 200);
+  // The desk here is the same person who cleaned: it cannot check its own cleaning. A different supervisor checks and puts it back in one step.
+  assert.equal((await w.h.request('/v1/housekeeping/tasks/check-and-release', w.desk.a, { task: turn.id, result: 'pass', note: 'Clean and ready' })).json().error, 'self_review_refused');
+  const back = await w.ok(w.h.request('/v1/housekeeping/tasks/check-and-release', w.supervisor, { task: turn.id, result: 'pass', note: 'Clean and ready' }), 200);
+  assert.equal(back.room.status, 'ready');
+  const after = await w.h.request('/temple/accommodation/bookings/' + b.id, w.desk.a);
+  assert.match(after.text, /data-stay-stage="5"/, 'the booking page shows the room back for the next guest');
+});
+
+test('rooms and prices: codes are made from the name when left out; room numbers are added in one go', async () => {
+  const w = await hospitalityWorld();
+  const facility = (await w.ok(w.h.request('/v1/accommodation/facilities', w.officer.a, { name: 'Yatri Nivas', location: 'Near the north gate' }))).facility;
+  assert.match(facility.code, /^YN-[0-9A-F]{4}$/);
+  const type = (await w.ok(w.h.request('/v1/accommodation/room-types', w.officer.a, { facility: facility.id, name: 'Double room', units: 3, maxGuests: 2, charge: 'free' }))).roomType;
+  assert.match(type.code, /^DR-[0-9A-F]{4}$/);
+  assert.equal((await w.h.request('/v1/accommodation/facilities', w.officer.a, { code: 'bad code!', name: 'Annexe', location: 'South gate' })).status, 400, 'a code that is given is still checked');
+  assert.equal((await w.h.request('/v1/accommodation/rooms/bulk', w.desk.a, { roomType: type.id, labels: '101, 102' })).status, 403);
+  const added = await w.ok(w.h.request('/v1/accommodation/rooms/bulk', w.officer.a, { roomType: type.id, labels: '101, 102\n102' }));
+  assert.deepEqual(added.rooms.map((x: { label: string }) => x.label), ['101', '102']);
+  assert.equal((await w.h.request('/v1/accommodation/rooms/bulk', w.officer.a, { roomType: type.id, labels: '103, 104' })).json().error, 'rooms_exceed_units');
 });

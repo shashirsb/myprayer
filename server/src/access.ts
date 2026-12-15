@@ -523,16 +523,20 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return [...pairs.values()].sort((a,b) => a.station.localeCompare(b.station) || a.person.localeCompare(b.person));
   }
 
-  async function housekeepingWorkers(raw: string, institution: string) {
+  // The people room work can be sent to: the housekeeping crew (room.task.complete), and for repairs also the temple's maintenance staff.
+  // Readable by the housekeeping supervisor and by the front desk, which sends cleaners and repairs from the booking page.
+  async function housekeepingWorkers(raw: string, institution: string, o: { repair?: boolean } = {}) {
     const { account, assignment } = await context(raw);
     const now = clock();
-    if (!assignment || assignment.institution !== institution || !store.staffAt || !roleDecision(assignment,
-      'room.task.assign', { institution, jurisdiction: assignment.jurisdiction, station: assignment.station }, account.personId, now)) return [];
+    const resource = assignment ? { institution, jurisdiction: assignment.jurisdiction, station: assignment.station } : null;
+    if (!assignment || assignment.institution !== institution || !store.staffAt || !resource ||
+      !['room.task.assign', 'room.checkin'].some(p => roleDecision(assignment, p, resource, account.personId, now))) return [];
     const workers = new Set<string>();
     for (const a of await store.staffAt(institution)) {
       if (!a.enabled) continue;
-      if (openAssignments(a, now).some(x => x.institution === institution && roleDecision(x, 'room.task.complete',
-        { institution, jurisdiction: assignment.jurisdiction, station: x.station }, a.personId, now))) workers.add(a.personId);
+      if (openAssignments(a, now).some(x => x.institution === institution && (roleDecision(x, 'room.task.complete',
+        { institution, jurisdiction: assignment.jurisdiction, station: x.station }, a.personId, now) ||
+        (o.repair && ['maintenance-worker', 'maintenance-supervisor'].includes(x.role))))) workers.add(a.personId);
     }
     return [...workers].sort();
   }
