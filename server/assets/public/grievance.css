@@ -113,3 +113,12 @@ main :is(form,form fieldset):has(> label ~ label) > :is(label:has(textarea,input
   min-width:0;
 }
 main form label :is(input:not([type=checkbox],[type=radio]),textarea,select) { box-sizing:border-box; min-width:0; max-width:100%; }
+
+/* One job at a time: choose, then one form; what happens next; the SMS-code paths behind one question. */
+.public-lead { font-size: 17px; }
+.public-choose, .public-next { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin:16px 0; box-shadow:var(--shadow-1); }
+.public-choose a { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 16px; margin-top:10px; border:1px solid var(--line-strong); border-radius:10px; color:var(--ink); text-decoration:none; font-size:17px; }
+.public-choose a:first-of-type { background:var(--ink); color:#fff; border-color:var(--ink); }
+.public-choose a span { font-size:22px; }
+.public-next ol { margin:0; padding-left:22px; } .public-next li { margin:6px 0; }
+details.public-more { margin:16px 0; } details.public-more > summary { cursor:pointer; font-weight:600; color:var(--gold-ink); padding:8px 0; }

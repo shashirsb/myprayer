@@ -47,6 +47,8 @@ async function person(login, assignment) {
 }
 const shot = async (page, name, fullPage = false) => { await page.screenshot({ path: `${out}/${name}.png`, fullPage }); shotsTaken.push(name); };
 const D = 'dialog[open]';
+// The support drawer offers one "What happened?" choice at a time: open the one the step needs before filling its form.
+const choose = (page, id) => page.$eval(`${D} details[data-choice="${id}"]`, el => { el.open = true; });
 const submitIn = async (page, formName) => { await page.click(`${D} form[data-form="${formName}"] button[type=submit]`); await wait(1000); };
 const formError = (page, formName) => page.$eval(`${D} form[data-form="${formName}"] [data-form-error]`, el => el.textContent).catch(() => '');
 const fill = async (page, formName, values) => { for (const [k, v] of Object.entries(values)) { const sel = `${D} form[data-form="${formName}"] [name="${k}"]`; await page.$eval(sel, el => { el.value = ''; }); await page.type(sel, String(v)); } };
@@ -71,6 +73,8 @@ try {
 
   await check('M10-01 found valuable: recorded in the support drawer; the checker is blocked and refused the release; a second person releases it', async () => {
     await open(desk, '/temple/grievances/support');
+    await desk.waitForSelector(`${D} details[data-choice="found"]`);
+    await choose(desk, 'found');
     await desk.waitForSelector(`${D} form[data-form="found-record"]`, { visible: true });
     await fill(desk, 'found-record', { description: 'Gold chain in a red pouch (synthetic)', foundAt: 'Main shrine steps', storage: 'Strong room tray 1', estimatedRupees: '30000' });
     await desk.select(`${D} form[data-form="found-record"] [name=category]`, 'jewellery');
@@ -103,6 +107,8 @@ try {
 
   await check('M10-01 missing child: reported, found, reunited by a second person; the executive officer sees restricted details only', async () => {
     await open(desk, '/temple/grievances/support');
+    await desk.waitForSelector(`${D} details[data-choice="missing"]`);
+    await choose(desk, 'missing');
     await desk.waitForSelector(`${D} form[data-form="missing-record"]`, { visible: true });
     await desk.select(`${D} form[data-form="missing-record"] [name=kind]`, 'child');
     await fill(desk, 'missing-record', { name: 'Synthetic Child Ravi', ageYears: '7', description: 'Green shirt, blue shorts (synthetic)', lastSeenAt: 'Temple tank steps', reporterName: 'Synthetic Mother Lata', reporterPhone: '9876501234' });
@@ -153,6 +159,8 @@ try {
 
   await check('M10-02 metadata export: waits for the executive officer; the CSV has no complaint text or contacts', async () => {
     await open(desk, '/temple/grievances/support');
+    await desk.waitForSelector(`${D} details[data-choice="export"]`);
+    await choose(desk, 'export');
     await desk.waitForSelector(`${D} form[data-form="export-request"]`, { visible: true });
     await desk.$eval(`${D} form[data-form="export-request"] [name=from]`, (el, v) => { el.value = v; }, today.slice(0, 8) + '01');
     await desk.$eval(`${D} form[data-form="export-request"] [name=to]`, (el, v) => { el.value = v; }, today);

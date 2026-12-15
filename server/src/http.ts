@@ -90,6 +90,7 @@ import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './
 import { estatePolicy } from './estate-policy.ts';
 import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
 import { grievancePolicy } from './grievance-policy.ts';
+import { grievanceRoles } from './grievance-path.ts';
 import { grievanceMinistryPage, grievanceTemplePage, ministryGrievancesUrl } from './grievance-pages.ts';
 import { grievancePublicPage, publicCsp } from './grievance-public.ts';
 import { estateReads } from './estate-http.ts';
@@ -1521,7 +1522,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
         if (hospitality && a === 'grievances' && caps.grievances && !d) {
-          const routed = await grievanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await grievanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query,
+            institution => access.roleHolders(session, institution, grievanceRoles));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -1883,7 +1885,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                 return rows.length ? show(ministryHospitalityPage({...all,rows})) : notFound();
               }
               case 'stores': return show((await storesMinistryPage(h,session,[],filter,id))?.main);
-              case 'grievances': return show((await grievanceMinistryPage(h.grievances,session,[],id))?.main);
+              case 'grievances': return show((await grievanceMinistryPage(h.grievances,session,[],id,t => access.roleHolders(session, t, grievanceRoles)))?.main);
               case 'flags': return show((await oversightMinistryPage(h,session,['flags'],filter))?.main);
               case 'governance': return show((await governanceMinistryPage(h,session,detail,id))?.drawer);
               case 'case': case 'order': case 'inspection':
@@ -2006,7 +2008,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'grievances' && !d) {
           if (!hospitality || !caps.grievances) return notFound();
-          const routed = await grievanceMinistryPage(hospitality.grievances, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await grievanceMinistryPage(hospitality.grievances, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), undefined,
+            t => access.roleHolders(session, t, grievanceRoles));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
