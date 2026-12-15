@@ -3507,6 +3507,6 @@ body.app .acc-requests .acc-inline-form [data-form-error]:empty{display:none}
 body.app .acc-sub>h3{font-size:15px;color:#20211f;margin:0 0 8px}
 body.app .acc-sub{font-size:14px;color:inherit}
 body.app .acc-main>.acc-card:last-child{margin-bottom:0}
-body.app .acc-toolbar{flex-direction:column;align-items:stretch}
+body.app .acc-toolbar{display:grid;gap:12px;align-items:start}
 body.app .acc-toolbar>.acc-counts{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:0}
-body.app .acc-toolbar>.acc-find{max-width:460px}
+body.app .acc-toolbar>.acc-find{max-width:460px;flex:none}
