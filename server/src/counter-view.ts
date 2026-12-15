@@ -161,7 +161,7 @@ export function cashierWork(w: CashierWork) {
       return show(place,title,(board.issue === 'tariff' && board.reason ? board.reason+' ' : '')+'Ask '+scheduler+' to check '+(board.issue === 'tariff' ? 'approval and prices.' : 'today’s schedule.'),request(scheduler,title+'. Please review ticket availability.','Request help'));
     }
     if (!board?.printer) return show(place,'Printer assignment needed','Ask '+devices+' to assign an active printer before taking payment.',request(devices,'Please check the printer assigned to my counter.','Request printer help'));
-    if (printerProblem) return show(place,printerProblem,'Ask '+(w.support ? w.support+' · Device Support' : 'Device Support')+' to '+(board.printerState === 'unpaired' ?
+    if (printerProblem) return show(place,printerProblem,'Ask '+(w.support ? w.support+' · Ticketing Supervisor' : 'the Ticketing Supervisor')+' to '+(board.printerState === 'unpaired' ?
       'pair the printer in Devices.' : 'check the counter computer and restart the print agent.'),link(home,'Check again'));
     if (live?.status === 'issued') return show(place,'Count your opening cash','Enter the amount you received. If it differs, contact '+supervisor+'.',cashierCount(live.id,'issued'),true);
     if (!cash || (w.tills && !day)) return show(place,'Check your till','Cash status is unavailable. Check again before accepting cash.',link(home,'Check again'),true);

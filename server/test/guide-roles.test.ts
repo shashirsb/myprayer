@@ -91,12 +91,17 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
   ]);
   assert.deepEqual(describeRoles('group','Rate',menus,active)!.steps.map(s=>s.roles),[['module-supervisor'],['executive-officer']]);
   for (const permission of ['tariff.approve','policy.approve','purchase.request.approve','estate.lease.approve',
-    'refund.approve','adjustment.approve','contract.payment.approve','room.block.approve','ticket.reprint.approve',
-    'admission.exception.approve','staff.assignment.approve','tender.award']) {
+    'refund.approve','adjustment.approve','contract.payment.approve','staff.assignment.approve']) {
     // Temple side: only the Executive Officer. Ministry side: the district Deputy Commissioner approves first hires (rule SA-1) only.
     assert.deepEqual(allRoles().filter(role=>!isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),['executive-officer'],permission);
     assert.deepEqual(allRoles().filter(role=>isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),permission==='staff.assignment.approve'?['deputy-commissioner']:[],permission);
   }
+  // Day-to-day decisions stay with the supervisor on the spot; the EO holds them only for requests escalated by the same-person rule
+  // (src/escalation.ts checks the record). The procurement sanctioner signs tender awards, so the EO who sanctions the estimate is never
+  // also the award signer (roles-simplify RS-7..RS-9).
+  for (const [permission, holders] of Object.entries({'room.block.approve':['executive-officer','accommodation-supervisor'],'ticket.reprint.approve':['executive-officer','ticketing-supervisor'],
+    'admission.exception.approve':['executive-officer','ticketing-supervisor'],'tender.award':['procurement-sanctioner']}))
+    assert.deepEqual(allRoles().filter(role=>!isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),holders,permission);
 });
 
 test('staff guide assigns each approval only to the responsible role',()=>{

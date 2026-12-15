@@ -143,8 +143,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       if (r.status === 'pending' && r.proposedBy !== v.personId && decisionReady(r,v.personId))
         notify('Room rate · ' + r.targetName, approvalLink(desk,r.id));
     if (v.can.approveBlock) for (const b of v.blocks)
-      if (b.status === 'pending' && b.requestedBy !== v.personId && decisionReady(b,v.personId)) notify('Room block', approvalLink(desk, b.id));
-    if (v.can.approveBlock) add(v.blocks.filter(b => b.status === 'pending' && b.requestedBy !== v.personId).length, 'Room blocks for review', 'due', 'Review blocks', desk + '#room-blocks');
+      if (b.status === 'pending' && b.requestedBy !== v.personId && v.decidesBlock?.[b.id] !== false && decisionReady(b,v.personId)) notify('Room block', approvalLink(desk, b.id));
+    if (v.can.approveBlock) add(v.blocks.filter(b => b.status === 'pending' && b.requestedBy !== v.personId && v.decidesBlock?.[b.id] !== false).length, 'Room blocks for review', 'due', 'Review blocks', desk + '#room-blocks');
     add(v.inHouse.length, 'Stays in house', 'info', 'View stays', desk + '#in-house');
     add(available, 'Rooms available tonight', 'info', available && v.can.book ? 'New booking' : 'Availability', available && v.can.book ? newBookingUrl() : desk + '#availability', true);
   }, has('room.block.approve') || has('tariff.approve'));

@@ -200,8 +200,8 @@ const duties: Record<string, [string, string][]> = {
     ['refund.request', 'Find the original payment. Check existing refund requests before submitting another.'],
   ],
   devices: [
-    ['device.register','Register the counter and printer. The Ticketing Supervisor can then connect them and assign tickets.'],
-    ['device.manage','Choose a counter and assign its printer and tickets. Device Support registers missing equipment.'],
+    ['device.register','Register the counter, printer or gate device, then assign the printer to its counter. The cashier sees the printer status on their own desk.'],
+    ['device.manage','Choose a counter and assign its printer and tickets. Register any missing counter or printer first.'],
   ],
   catalogue: [
     ['tariff.approve','Review proposed prices. Once a local offering is ready, submit it for Ministry review.'],

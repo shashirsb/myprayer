@@ -1291,7 +1291,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               {roles:['ticketing-supervisor'], permissions:['device.manage']},
               {roles:[active.eoFinal ? 'ticketing-supervisor' : 'executive-officer'],
                 permissions:[active.eoFinal ? 'ticket.slot.configure' : 'slot.configure']},
-              {roles:['device-support'], permissions:['device.register']},
+              {roles:['ticketing-supervisor','device-support'], permissions:['device.register']},
               ...(setup ? [{roles:['registry-approver'],permissions:['registry.approve']},
                 {roles:['registry-operator'],permissions:['registry.propose']}] : []),
             ],t.templeScope),
@@ -1376,7 +1376,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!t.groups.has('ticket')) return notFound();
           const printed = receipt && printing ? await printing.receiptPrinting(session, receipt) : null;
           const support = printed?.can.print && !printed.printers.length ? await access.reviewContacts(session,active.id,[
-            {roles:['device-support'],permissions:['device.register']},
+            {roles:['ticketing-supervisor','device-support'],permissions:['device.register']},
             {roles:['ticketing-supervisor'],permissions:['device.manage']},
           ],t.templeScope) : [];
           const contacts = support.map(stage => stage[0].contacts.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', '));
@@ -1655,7 +1655,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
           const support = await access.reviewContacts(session,active.id,[
-            {roles:['device-support'],permissions:['device.register']},
+            {roles:['ticketing-supervisor','device-support'],permissions:['device.register']},
             {roles:['ticketing-supervisor'],permissions:['device.manage']},
           ],t.templeScope);
           const ov = await deviceAdmin.overview(session);

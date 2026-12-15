@@ -1513,7 +1513,9 @@ await check('device administration on MongoDB: register, assign, move, disable; 
   assert.equal((await printers.findOne({ institution: templeA.institution, id: 'syn-printer-07' }))!.status, 'active');
   const crossDenial = (await deviceEvents()).at(-1)!;
   assert.deepEqual([crossDenial.institution, crossDenial.outcome, crossDenial.reason], ['syn-temple-m', 'denied', 'not_found']);
-  assert.equal(await status(() => s.deviceAdmin.registerCounter('supervisorA', { id: 'syn-counter-09', name: 'Wrong role' })), 403);
+  // The ticketing supervisor registers devices since device support was folded into that role; a cashier still may not.
+  assert.equal(await status(() => s.deviceAdmin.registerCounter('supervisorA', { id: 'syn-counter-09', name: 'Supervisor registers' })), 200);
+  assert.equal(await status(() => s.deviceAdmin.registerCounter('cashierA', { id: 'syn-counter-10', name: 'Wrong role' })), 403);
   const overview = await s.deviceAdmin.overview('supervisorA');
   assert.ok(overview.counters.every(c => c.institution === templeA.institution));
   assert.ok(verifyChain(await all()).ok);

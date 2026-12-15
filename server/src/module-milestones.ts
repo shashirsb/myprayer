@@ -13,7 +13,7 @@ import { guide, resolution } from './workflow.ts';
 // setup link opens the page in setup mode (the services still refuse every transaction while the module is not active).
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
-import { allRoles, isMinistryRole, roleTemplate } from './roles.ts';
+import { assignableRoles, isMinistryRole, roleTemplate } from './roles.ts';
 
 export type MilestoneState = 'done' | 'waiting' | 'todo';
 export type Milestone = {
@@ -29,7 +29,7 @@ export const roleLabel = (role: string) => ({
   'appointed-administrator': 'Appointed administrator', 'access-administrator': 'Access administrator', 'grant-approver': 'Grant approver',
 } as Record<string, string>)[role] ?? (role[0].toUpperCase() + role.slice(1)).replace(/-/g, ' ');
 // Temple roles whose permission template holds a permission (the people who can act on a step at the temple).
-export const templeRolesWith = (permission: string, eoFinal=false) => allRoles().filter(r => !isMinistryRole(r) && roleTemplate(r,eoFinal).includes(permission));
+export const templeRolesWith = (permission: string, eoFinal=false) => assignableRoles().filter(r => !isMinistryRole(r) && roleTemplate(r,eoFinal).includes(permission));
 export const list = (roles: string[]) => roles.map(roleLabel).join(' or ');
 
 // Which module a temple page belongs to. Only modules with an activation gate are listed; the institutions landing page lists six modules
@@ -72,7 +72,7 @@ export const workingRoles: Record<string, string[]> = {
   heritage: ['asset-custodian', 'asset-valuer'], tenders: ['procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner'],
   estate: ['asset-custodian', 'accountant'], procurement: ['accountant', 'finance-approver'], maintenance: ['maintenance-supervisor', 'works-contractor'],
   mantapa: ['module-supervisor'], publications: ['module-supervisor'], education: ['module-supervisor'], goshala: ['module-supervisor'],
-  scholarships: ['module-supervisor'], affiliates: ['module-supervisor'], funds: ['donation-counter-worker', 'hundi-counter', 'accountant'],
+  scholarships: ['module-supervisor'], affiliates: ['module-supervisor'], funds: ['cashier', 'hundi-counter', 'accountant'],
   ticketing: ['cashier', 'gate-verifier'],
 };
 // The permission that records each kind of setup record (the service checks it when the record is created).
@@ -93,7 +93,7 @@ export function staffMilestone(module: string, counts: Record<string, number> | 
   if (!roles?.length || !counts) return null;
   const missing = roles.filter(r => !counts[r]);
   return { id: 'staff', title: 'Assign staff to the working roles', who: eoFinal ? 'Access Administrator proposes, Executive Officer approves' : 'Access administrator or Executive Officer proposes, Grant approver approves',
-    roles: eoFinal ? ['access-administrator','temple-sponsor','executive-officer'] : ['access-administrator', 'executive-officer', 'grant-approver'], state: missing.length ? 'todo' : 'done', block: false,
+    roles: eoFinal ? ['access-administrator','executive-officer'] : ['access-administrator', 'executive-officer', 'grant-approver'], state: missing.length ? 'todo' : 'done', block: false,
     status: roles.map(r => `${roleLabel(r)} ${counts[r] ?? 0}`).join(' · '), note: 'Needed to work; the system does not block on it', href: '/temple/staff', action: 'Staff roster' };
 }
 

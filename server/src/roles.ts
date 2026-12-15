@@ -74,7 +74,10 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
-  'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.account.create', 'staff.assignment.propose', 'staff.offboard', 'staff.session.end'],
+  // roster.confirm: the retired temple sponsor role (roles-simplify RS-5). An access administrator who also confirms skips the separate
+  // confirmation for internal hires: the access administrator proposes, the EO approves. Recording a photo enrollment reference needs no
+  // photo.enroll here: staff.account.create already allows it (the retired photo enrolment operator role, RS-4).
+  'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.account.create', 'staff.assignment.propose', 'staff.offboard', 'staff.session.end', 'roster.confirm'],
   'grant-approver': ['staff.roster.read', 'staff.assignment.approve'],
   'photo-enrollment-operator': ['photo.enroll'],
   'vendor-roster-sponsor': ['roster.propose'],
@@ -82,8 +85,10 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'module-supervisor': ['module.tasks.read', 'module.tasks.assign'],
   'ritual-lead': ['ritual.schedule.propose', 'ritual.work.read', 'ritual.fulfil'],
   'ritual-worker': ['ritual.work.read', 'ritual.fulfil'],
-  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end', 'device.manage', 'admission.exception.approve'],
-  'cashier': ['ticket.lookup', 'ticket.issue', 'ticket.print', 'ticket.reprint.request', 'refund.request'],
+  // device.register / device.diagnostics.read: the retired device support role (RS-1); the supervisor registers counters, printers and gate devices.
+  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end', 'device.manage', 'device.register', 'device.diagnostics.read', 'admission.exception.approve'],
+  // donation.receipt.issue: the counter clerk also issues donation receipts at their own counter (retired donation counter worker, RS-3).
+  'cashier': ['ticket.lookup', 'ticket.issue', 'ticket.print', 'ticket.reprint.request', 'refund.request', 'donation.receipt.issue'],
   'print-operator': ['ticket.lookup', 'ticket.print', 'ticket.reprint.request'],
   'gate-verifier': ['admission.lookup', 'admission.redeem', 'admission.exception.record'],
   'crowd-worker': ['queue.task.read', 'incident.report'],
@@ -121,6 +126,18 @@ const ministryRoles = new Set([
   'sanctioner', 'registry-operator', 'registry-approver', 'inspector', 'catalogue-publisher', 'catalogue-reviewer',
 ]);
 
+// Retired roles (roles-simplify, Shashi 2026-12-14): too small for a separate person; their powers moved to the role named. They are no
+// longer offered for new grants, but grants already issued keep working until they end, so no person loses access on the day of the change.
+export const retiredRoles: Readonly<Record<string, string>> = Object.freeze({
+  'device-support': 'ticketing-supervisor',
+  'print-operator': 'cashier',
+  'donation-counter-worker': 'cashier',
+  'photo-enrollment-operator': 'access-administrator',
+  'temple-sponsor': 'access-administrator',
+  'jurisdiction-reviewer': 'assistant-commissioner',
+});
+export const isRetiredRole = (role: string) => Object.hasOwn(retiredRoles, role);
+
 export function assignmentWorkspace(role: string): 'ministry' | 'temple' {
   return ministryRoles.has(role) ? 'ministry' : 'temple';
 }
@@ -142,15 +159,22 @@ const stationActions = new Set([
 const assignedWorkRoles = new Set(['maintenance-worker', 'works-contractor']);
 
 // Explicit cutover. Existing grants and authority instruments must never expand by inference.
+// Not EO decisions (roles-simplify RS-7..RS-9, Shashi 2026-12-14): day-to-day counter and room decisions stay with the supervisor on the spot
+// (ticket.reprint.approve, admission.exception.approve, room.block.approve), and the tender award is signed by the procurement sanctioner
+// (tender.award): the EO sanctions the estimate, and a preparer may never sign the award, so an EO-only award could never be made.
+// The requester still never decides (authority actions need a different initiator and a current authority instrument).
 const templeDecisions = new Set([
   'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve',
-  'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'room.block.approve',
-  'ticket.reprint.approve', 'admission.exception.approve', 'staff.assignment.approve', 'tender.award',
+  'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'staff.assignment.approve',
 ]);
+// Decided by the supervisor; the EO decides them only when escalated (same list as supervisorDecisions in src/escalation.ts).
+const escalatedDecisions = ['ticket.reprint.approve', 'admission.exception.approve', 'room.block.approve'];
 const preparation: Record<string,string[]> = {
   'ticketing-supervisor': ['tariff.read','tariff.propose','ticket.slot.configure'],
   'module-supervisor': ['slot.configure','hospitality.rate.propose'],
-  'appointed-administrator': ['policy.propose'],
+  // verify.refunds: the appointed administrator gives the first-level refund check (Shashi, 2026-12-14); an EO who also holds this
+  // role, or a temple with no other checker, passes the refund straight to the EO (same-person rule).
+  'appointed-administrator': ['policy.propose','verify.refunds'],
   // With no appointed administrator, someone on the temple staff must prepare budgets, policies, receipt templates and
   // resolutions for the EO's decision; the accountant does, so the EO never approves their own proposal.
   accountant: ['policy.propose'],
@@ -162,8 +186,9 @@ const preparation: Record<string,string[]> = {
 function template(role: string, eoFinal = false): readonly string[] {
   if (eoFinal && role==='workflow-verifier') return [...checks,tariffCheck,...counterChecks].map(rule=>rule.permission);
   if (eoFinal && Object.hasOwn(roles,role) && !isMinistryRole(role)) {
+    // The supervisor decisions are the EO's only for requests escalated by the same-person rule (src/escalation.ts checks the record).
     if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','staff.invite','staff.account.create','oversight.flag.respond',
-      'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions];
+      'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions, ...escalatedDecisions];
     return [...roles[role].filter(p => !templeDecisions.has(p)), ...(preparation[role] ?? [])];
   }
   return Object.hasOwn(roles, role) ? roles[role] : [];
@@ -237,10 +262,12 @@ export function permissionConditions(permission: string): string[] {
 
 // Read-only views used by the synthetic roster, cutover checks and tests. They do not change any grant.
 export const allRoles = (): string[] => Object.keys(roles).filter(role => roles[role].length > 0);
+// Roles offered when adding or proposing staff: every role except the retired ones.
+export const assignableRoles = (): string[] => allRoles().filter(role => !isRetiredRole(role));
 export const roleTemplate = (role: string, eoFinal = false): readonly string[] => template(role,eoFinal);
 export const isAuthorityPermission = (permission: string) => authorityActions.has(permission);
 // The decisions an EO-final executive officer holds (PR 48). Those that are authority actions need the department's order on the appointment.
-export const eoDecisions = (): string[] => [...templeDecisions];
+export const eoDecisions = (): string[] => [...templeDecisions, ...escalatedDecisions];
 export const needsStation = (permission: string) => stationActions.has(permission);
 export const needsCase = (permission: string) => caseActions.has(permission);
 export const needsWorkOrder = (role: string) => assignedWorkRoles.has(role);

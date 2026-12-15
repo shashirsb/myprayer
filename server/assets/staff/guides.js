@@ -31,7 +31,7 @@ export const counterGuide = [
 ['ticketing-3','Print tickets','You','Print and hand over the tickets',[
 ['Open the paid sale','In Sell tickets, open My paid sales today and select the payment. For older sales, use Find a sale or reprint.'],
 ['Find the receipt','Check Payment received. Select View tickets if shown. Look for the printing section beside or below the receipt.'],
-['If the till is open but printing is blocked','Do not take payment again. Device Support checks the counter ID and printer under Services › Devices › Register. The Ticketing Supervisor enables the devices and assigns the printer to your counter under Services › Devices. Refresh the same receipt.'],
+['If the till is open but printing is blocked','Do not take payment again. The Ticketing Supervisor checks the counter ID and printer under Services › Devices › Register. The Ticketing Supervisor enables the devices and assigns the printer to your counter under Services › Devices. Refresh the same receipt.'],
 ['Complete any required checks','A receipt attachment and your staff photo are separate. Attach the receipt photo if asked. If your staff photo is missing, follow the enrollment instructions on the receipt and sign in again. Select Verify face to print. Preview sample ticket only shows the layout and cannot be used for entry.'],
 ['Check Number of tickets to print','For two paid places with no tickets printed yet, enter 2. If some are already printed, check how many remain.'],
 ['Check the printer','Read the printer name. If there is a Printer list, choose the printer at your counter.'],
@@ -301,7 +301,7 @@ export const stories = {
     ['Investigate missing or mismatched entries and record their resolution.', 'D-24 · Difference ₹0'],
     ['Confirm the period and review the totals before exporting.', 'December · ₹800 reconciled']],
   'Counter setup': [
-    ['Check Counters first. If the cashier’s station is missing, Device Support registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
+    ['Check Counters first. If the cashier’s station is missing, the Ticketing Supervisor registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
     ['Device Support enters a unique printer ID and name. Choose Local test printer (no device) to simulate. Choose ESC/POS only for a connected printer with a print agent.', 'syn-printer-01 · Local test printer'],
     ['The Ticketing Supervisor selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01'],
     ['The Ticketing Supervisor opens Counter → Assign tickets. Choose All current and future tickets or Selected tickets only, tick each allowed ticket, enter a reason and save. Choose Pause sales to stop new sales here.', 'Counter 01 → Selected tickets only → Darshan']],

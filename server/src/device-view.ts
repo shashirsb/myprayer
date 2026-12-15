@@ -38,7 +38,7 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
         .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.id)})</option>`).join('')}</select></label>` + reasonField(), p.counterId ? 'Move printer' : 'Assign printer');
   const printer = (p: Overview['unassigned'][number]) => `<li data-printer="${escapeHtml(p.id)}" data-printer-status="${p.status}" data-printer-counter="${escapeHtml(p.counterId ?? '')}">` +
     `<strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.id)})${agentOf(p as { id: string; adapter?: string; dots?: number })} · ${state(p.status, p.disabledReason)}${assign(p)}${toggle('printer', p)}</li>`;
-  const responsible = (i:number) => '<strong>'+['Device Support','Ticketing Supervisor'][i]+'</strong> <small>'+escapeHtml(contacts[i] ?? '')+'</small>';
+  const responsible = (i:number) => '<strong>'+['Registers devices · Ticketing Supervisor','Assigns printers · Ticketing Supervisor'][i]+'</strong> <small>'+escapeHtml(contacts[i] ?? '')+'</small>';
   const unassigned = o.unassigned.some(p=>p.status==='active');
   const assignments = (c: Overview['counters'][number]) => {
     const summary = ticketSummary(o,c);
@@ -96,7 +96,7 @@ export function ticketAssignments(o:Overview, id:string|null) {
   const counterName = (name:string) => escapeHtml(name.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'));
   const stations = o.counters.map(x=>'<a href="'+ticketUrl(x.id)+'"'+(c===x?' aria-current="page"':'')+'><strong>'+
     counterName(x.name)+'</strong><small>'+(x.id===x.name?'':escapeHtml(x.id))+(x.status==='disabled'?' · Disabled':'')+'</small><span>'+ticketSummary(o,x)+'</span></a>').join('');
-  let editor = id ? '<p>That counter is unavailable. Choose another counter or ask Device Support to check registration.</p>' :
+  let editor = id ? '<p>That counter is unavailable. Choose another counter or ask the Ticketing Supervisor to check registration.</p>' :
     '<p>Select a counter to see and change its tickets.</p>';
   if (c) {
     const selected = c.offeringIds;
@@ -119,5 +119,5 @@ export function ticketAssignments(o:Overview, id:string|null) {
   return drawer({id:'page-title',title:'Assign tickets',subtitle:'Counter',close:'/temple',body:stations ?
     '<p class="classic-ticket-tip">To sell just one ticket, choose a counter, select <strong>Selected tickets only</strong> and tick that ticket.</p>'+
     '<div class="station-tickets"><nav aria-label="Choose a counter">'+stations+'</nav><div data-ticket-assign>'+editor+'</div></div>' :
-    '<p>Ask Device Support to register a counter in Services → Devices → Register counter.</p>'});
+    '<p>Ask the Ticketing Supervisor to register a counter in Services → Devices → Register counter.</p>'});
 }
