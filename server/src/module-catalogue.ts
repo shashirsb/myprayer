@@ -10,6 +10,7 @@ import { itmsIdentity } from './temple-profile.ts';
 //               the approving decision re-counts them inside its transaction (src/hospitality-core.ts moduleGuard) and refuses if they changed, if the
 //               assessment is too old, if a dependent module is still active, or (retirement) if commitments remain. Activation and reactivation
 //               refuse while a dependency is not active; reactivation lists the commitments that fell inside the suspension for follow-up.
+import { soleOfficerActor } from './ministry-line.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
@@ -136,7 +137,7 @@ export function makeModuleGuard(options: { production?: boolean }) {
   };
 }
 
-export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & { proposeModule: (session: string, body: Record<string, unknown>) => Promise<ModuleChange> }) {
+export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & { proposeModule: (session: string, body: Record<string, unknown>) => Promise<ModuleChange>; decideModule?: (session: string, body: Record<string, unknown>) => Promise<unknown> }) {
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, guarded, can, readAs, synthetic } = core;
   const production = !!options.production;
@@ -177,7 +178,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
     const held = await commitments(store, t.id, module, today);
     const next = transitions[state] ?? [];
     return { module, label: meta.label, does: meta.does, state, next, dependencies: deps, dependents, setup, rules: { family: meta.family ?? null, total: rules.length, decided: rules.filter(r => r.approved && !r.approved.synthetic).length, ready: rulesReady },
-      pendingChange: pending ? { id: pending.id, from: pending.from, to: pending.to, proposedAt: pending.proposedAt, canDecide: !!reviewer && pending.proposedBy !== reviewer.actor.personId && !!core.decide(reviewer, 'registry.approve', ministry(t), { initiatorPersonId: pending.proposedBy, amountMinor: 0 }) } : null, commitments: held.length,
+      pendingChange: pending ? { id: pending.id, from: pending.from, to: pending.to, proposedAt: pending.proposedAt, canDecide: !!reviewer && (pending.proposedBy !== reviewer.actor.personId || soleOfficerActor(reviewer.actor)) && !!core.decide(reviewer, 'registry.approve', ministry(t), { initiatorPersonId: pending.proposedBy, amountMinor: 0 }) } : null, commitments: held.length,
       preview: { activate: next.includes('active') ? { blockedBy: deps.filter(d => d.enforced && d.state !== 'active').map(d => d.module), recommended: deps.filter(d => !d.enforced && d.state !== 'active').map(d => d.module), productionBlockedByRules: !rulesReady && !!meta.family } : null,
         suspend: next.includes('suspended') ? { blockedBy: dependents.filter(d => d.enforced && d.state === 'active').map(d => d.module), commitments: held.length } : null,
         retire: next.includes('retired') ? { blockedBy: dependents.filter(d => d.enforced && d.state === 'active').map(d => d.module), commitments: held.length, refusedForCommitments: !s.retireWithFutureCommitments && held.length > 0 } : null } };
@@ -230,7 +231,9 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       const t = r ? await options.registry.temple(r.institution) : null;
       if (!r || !t) return refuse(op, 'request_not_found', 404);
       if (!core.decide(op, 'registry.propose', ministry(t), { amountMinor: 0 })) return refuse(op, 'permission_denied', 403, own(t), r.id);
-      const outcome = body.outcome === 'forward' || body.outcome === 'decline' ? body.outcome : null, note = text(body.note, 5, 300);
+      // ML-1: the sole Ministry officer approves a request in one step (forwarded and decided by him at once, both recorded).
+      const approveNow = body.outcome === 'approve' && soleOfficerActor(op.actor) && !!options.decideModule;
+      const outcome = body.outcome === 'forward' || body.outcome === 'decline' ? body.outcome : approveNow ? 'forward' as const : null, note = text(body.note, 5, 300);
       if (!outcome || !note) return refuse(op, !outcome ? 'invalid_outcome' : 'note_required', 400, own(t), r.id);
       if (r.status !== 'requested') return refuse(op, 'request_already_handled', 409, own(t), r.id, { status: r.status });
       const change = outcome === 'forward' ? await options.proposeModule(session, { temple: t.id, module: r.module, state: r.to, reason: `${r.number}: ${note}`.slice(0, 250) }) : null;
@@ -242,7 +245,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
         if (!await tx.update('moduleRequests', x.id, { version: x.version }, { ...set, version: x.version + 1, history: [...x.history, entry(op.actor.personId, at, outcome!)] } as never, ['openKey'])) throw new Refusal('concurrent_change', 409);
         await tx.append(event(op, 'allowed', own(t), x.id, { request: x.number, module: x.module, outcome: outcome!, ...(change ? { change: change.id } : {}), noteChars: note!.length }));
         return { request: reqView({ ...x, ...set, version: x.version + 1 } as ModuleRequest), change, replayed: false };
-      });
+      }).then(async done => approveNow && done.change ? { ...done, decided: await options.decideModule!(session, { change: done.change.id, decision: 'approve', reason: note }) } : done);
     },
     async withdrawRequest(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'registry.module.request.withdraw');
@@ -280,6 +283,13 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
         await tx.append(event(op, 'allowed', own(t), change.id, { module: change.module, to: change.to, commitments: list.length, ...Object.fromEntries(Object.entries(x.byKind)), noteChars: note!.length, reassessed: !!old }));
         return { impact: x };
       });
+    },
+    // States of the registry modules at one temple (module -> state; absent = not requested). The sidebar's frame only (which modules
+    // show their pages and which show one "Not open" line); not evidenced, like the navigation itself.
+    async states(institution: string): Promise<Record<string, string>> {
+      const out: Record<string, string> = {};
+      for (const m of await store.find('modules', { templeId: institution } as never, 500)) out[(m as { module: string }).module] = (m as { state: string }).state;
+      return out;
     },
     // Readiness milestones of modules at the viewer's own temple (module pages and the role view home). Any assignment at the temple may read
     // them: they say what is still needed and who acts, from the same records the catalogue shows. Not evidenced: it is the page's frame, as

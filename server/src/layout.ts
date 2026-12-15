@@ -61,7 +61,8 @@ export const icon = (name: string, size = 20) => `<svg class="icon" width="${siz
 
 // ---- Navigation model.
 export type NavLink = { label: string; href: string; match?: string[] };
-export type NavGroup = { id: string; label: string; icon: string; href?: string; links?: NavLink[]; match?: string[]; exact?: boolean };
+// closed: the module behind this group is not open at the temple. It shows as one line with a "Not open" tag and no pages under it.
+export type NavGroup = { id: string; label: string; icon: string; href?: string; links?: NavLink[]; match?: string[]; exact?: boolean; closed?: boolean };
 const matches = (current: string, prefixes: string[]) => prefixes.some(p => current === p || current.startsWith(p + '/') || current.startsWith(p + '?'));
 function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context: ShellContext) {
   const route = workspaceRoute(current, context.workspace);
@@ -72,6 +73,10 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
   const linkHere = (l: NavLink) => l.href.startsWith('/ministry?manage=') ? current === l.href : current.split('?')[0] === l.href.split('?')[0] || matches(current, l.match ?? [l.href.split('?')[0]]);
   const linkHtml = (l: NavLink) => `<li><a href="${escapeHtml(l.href)}"${linkHere(l) ? ' aria-current="page"' : ''}>${escapeHtml(l.label)}</a></li>`;
   const group = (g: NavGroup) => {
+    if (g.closed && g.href) {
+      const here = matches(current, g.match ?? [g.href]);
+      return `<li class="nav-single nav-closed" data-nav-closed="${escapeHtml(g.id)}"><a href="${escapeHtml(g.href)}"${here ? ' aria-current="page"' : ''}>${icon(g.icon)}<span>${escapeHtml(g.label)}</span><span class="nav-tag">Not open</span></a></li>`;
+    }
     if (!g.links && g.id !== 'overview' && g.href) {
       // Keep the original destination first, including its matching rules.
       g = { ...g, links: [{ label: g.label, href: g.href, match: g.match }] };

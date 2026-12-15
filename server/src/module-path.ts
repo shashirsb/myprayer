@@ -52,12 +52,16 @@ export function prerequisiteMilestone(prereqs: { label: string; href: string; op
 function words(m: Milestone, r: Readiness, viewer: ModuleViewer) {
   const eo = viewer.role === 'executive-officer';
   switch (m.id) {
-    case 'request': return { title: r.state === 'not_requested' ? 'Ask the Ministry to open it' : 'Ask the Ministry to open it again',
+    case 'request': if (r.sole) return { title: r.state === 'not_requested' ? 'Ask the District Commissioner to open it' : 'Ask the District Commissioner to open it again',
+      detail: eo ? 'Send a short request. It goes straight to the District Commissioner (DC); nobody else in the Ministry checks it first.' : 'The Executive Officer sends a short request to the District Commissioner.' };
+      return { title: r.state === 'not_requested' ? 'Ask the Ministry to open it' : 'Ask the Ministry to open it again',
       detail: eo ? `Send a short request. It goes to the Ministry registry operator for your district.` : `The Executive Officer sends a short request to the Ministry.` };
     // Modules with no temple request (Donations and hundi): the Ministry starts it, so the stop says the Ministry switches it on.
     case 'forward': return r.milestones.some(x => x.id === 'request') ? { title: 'Ministry checks the request', detail: 'A Ministry registry operator checks the temple and forwards the request for approval.' }
       : { title: 'Ministry switches it on', detail: `A Ministry registry operator proposes opening ${r.label} for this temple. The temple does not send a request for this module.` };
-    case 'approve': return { title: 'Ministry approves', detail: `A different Ministry officer, the registry approver, approves it. ${r.label} opens the moment it is approved.` };
+    case 'approve': if (r.sole) return r.milestones.some(x => x.id === 'request') ? { title: 'District Commissioner approves', detail: `One decision by the District Commissioner. ${r.label} opens the moment he approves.` }
+      : { title: 'District Commissioner switches it on', detail: `The District Commissioner opens ${r.label} for this temple in one step. The temple does not send a request for this module.` };
+      return { title: 'Ministry approves', detail: `A different Ministry officer, the registry approver, approves it. ${r.label} opens the moment it is approved.` };
     case 'dependencies': {
       const names = m.status.replace(/^Not open yet: /, '');
       if (m.state === 'done') return { title: 'Modules it needs are open', detail: m.status };
@@ -82,7 +86,7 @@ export function readinessStops(r: Readiness, viewer: ModuleViewer, options: { se
   let first = true;
   return list.map((m, i) => {
     const w = words(m, r, viewer);
-    const ministry = m.id === 'forward' || m.id === 'approve' || (m.id === 'dependencies' && m.roles.includes('registry-operator'));
+    const ministry = m.id === 'forward' || m.id === 'approve' || (m.id === 'dependencies' && (m.roles.includes('registry-operator') || m.roles.includes('deputy-commissioner')));
     // The first unfinished stop is "now" (or "waiting" when the milestone itself is waiting); setup, rates and staff can be worked on in any
     // order once the module is open, so they are "now" too then.
     let state: StopState = m.state === 'done' ? 'done' : m.state === 'waiting' ? 'waiting' : 'later';
@@ -150,7 +154,8 @@ export function modulePathCard(stops: ModuleStop[], people: People, o: ModulePat
     else if (!stop.mine) body.push(whoBlock(stop as unknown as TicketStop, people, 'Whose turn'));
     else if (stop.who.some(r => r !== 'executive-officer')) body.push(whoBlock(stop as unknown as TicketStop, people, 'Who acts'));
     // The request names who receives it, so the Executive Officer knows whom to call later.
-    if (stop.form === 'request' && people['registry-operator']?.length) body.push(whoBlock({ who: ['registry-operator'] } as TicketStop, people, 'Goes to'));
+    const receiver = people['deputy-commissioner']?.some(p => p.title) ? 'deputy-commissioner' : 'registry-operator';
+    if (stop.form === 'request' && people[receiver]?.length) body.push(whoBlock({ who: [receiver] } as TicketStop, people, 'Goes to'));
     if (stop.form && o.forms?.[stop.form]) body.push(`<div class="path-act">${o.forms[stop.form]!}</div>`);
     if (stop.action) body.push(`<div class="path-act"><a class="button path-action" href="${e(stop.action.href)}">${e(stop.action.label)} →</a></div>`);
     if (stop.wait) body.push(`<p class="path-wait"><b>While you wait</b> ${e(stop.wait.text)}${stop.wait.href ? ` <a href="${e(stop.wait.href)}">${e(stop.wait.label ?? 'Open')}</a>` : ''}</p>`);
@@ -169,7 +174,7 @@ export function moduleRequestForm(module: string, label: string, requestKey: str
   return `<form data-drawer-form data-stay-here data-form="module-request" action="/v1/modules/requests" method="post">` +
     `<input type="hidden" name="requestKey" value="${e(requestKey)}"><input type="hidden" name="module" value="${e(module)}"><input type="hidden" name="to" value="active">` +
     `<label>Why (you can change it) <textarea name="reason" rows="2" required minlength="10" maxlength="300">${e(moduleRequestReason(label))}</textarea></label>` +
-    `<button type="submit">Send the request to the Ministry</button><p role="alert" data-form-error></p></form>`;
+    `<button type="submit">Send the request</button><p role="alert" data-form-error></p></form>`;
 }
 
 // What a desk shows for the path: the current stop as the one thing to do, with the person who holds it (same shape as eticket pathStep).
@@ -190,7 +195,9 @@ export function modulePathStep(stops: ModuleStop[], people: People, label: strin
 type QueueRequest = { id: string; institution: string; module: string; to: string; reason: string; requestedAt: string; requestedBy: string;
   preview: { missingDependencies: string[]; commitments: number; rulesReady: boolean } };
 type QueueChange = { id: string; templeId: string; module: string; from: string; to: string; proposedBy: string; proposedAt: string; reason?: string; needsImpact?: boolean };
-export type MinistryCardContext = { templeName: string; label: string; people: People; personId: string; canForward: boolean; canDecide: boolean; nameOf: (personId: string) => Person | undefined };
+export type MinistryCardContext = { templeName: string; label: string; people: People; personId: string; canForward: boolean; canDecide: boolean; nameOf: (personId: string) => Person | undefined;
+  // ML-1: the viewer is the sole Ministry officer (District Commissioner): one step, no forwarding.
+  sole?: boolean };
 const verbOf = (to: string) => to === 'active' ? 'open' : to === 'suspended' ? 'pause' : 'close for good';
 const wrap = (title: string, body: string, kind: string, eyebrow: string) =>
   `<section class="eticket-path ministry-card" data-ministry-card="${e(kind)}"><span class="path-kicker">${e(eyebrow)}</span><h2>${title}</h2>${body}</section>`;
@@ -206,6 +213,15 @@ export function ministryRequestCard(r: QueueRequest, c: MinistryCardContext) {
   const facts = [`Asked ${day(r.requestedAt)}`, r.preview.missingDependencies.length ? `Needs first: ${r.preview.missingDependencies.join(', ')}` : '',
     r.preview.commitments ? `${r.preview.commitments} booking(s) or plans already dated` : ''].filter(Boolean).join(' · ');
   const body = `<div class="person-grid">${asked}${c.canForward ? approvers : ''}</div><p class="ministry-facts">${e(facts)} · “${e(r.reason)}”</p>`;
+  if (c.sole && c.canForward && c.canDecide) {
+    const after = r.to === 'active' ? `Approving opens ${c.label} at the temple at once.` : r.to === 'suspended' ? 'Approving pauses the module at once.' : 'Approving closes the module for good.';
+    return wrap(`${e(c.templeName)} asks to ${verbOf(r.to)} ${e(c.label)}`, `<div class="person-grid">${asked}</div><p class="ministry-facts">${e(facts)} · “${e(r.reason)}”</p>` +
+      `<p>${e(after)} You are the only Ministry officer, so your decision is final.</p>` +
+      `<div class="path-act decide-act">${postForm('/v1/modules/requests/handle', 'module-request-approve', hidden('request', r.id) + hidden('outcome', 'approve') + hidden('returnTo', 'approvals') + reasonField('note', MODULE_APPROVE_REASON, 'Reason (you can change it)'), 'Approve')}` +
+      `<details class="decide-back"><summary>Decline instead</summary>${postForm('/v1/modules/requests/handle', 'module-request-decline', hidden('request', r.id) + hidden('outcome', 'decline') +
+        '<label>Why it is declined <textarea name="note" maxlength="300" minlength="5" required placeholder="Tell the temple what to fix"></textarea></label>', 'Decline')}</details></div>`,
+      'decide', `${c.label} request · needs your decision`);
+  }
   if (!c.canForward) return wrap(`${e(c.templeName)} asks to ${verbOf(r.to)} ${e(c.label)}`, body + whoBlock({ who: ['registry-operator'] } as TicketStop, c.people, 'Waiting for'), 'request-waiting', `${c.label} · with the registry operator`);
   return wrap(`${e(c.templeName)} asks to ${verbOf(r.to)} ${e(c.label)}`, body +
     `<p>Check the temple, then forward the request. A different registry approver decides; nothing changes at the temple until then.</p>` +
@@ -225,7 +241,7 @@ export function ministryChangeCard(ch: QueueChange, c: MinistryCardContext) {
   const said = ch.reason?.replace(/^[A-Z0-9-]+\/MR\/\d+:\s*/, '');
   const quote = `<p class="ministry-facts">Forwarded ${e(day(ch.proposedAt))}${said ? ` · “${e(said)}”` : ''}</p>`;
   const after = ch.to === 'active' ? `Approving opens ${c.label} at the temple from that moment.` : ch.to === 'suspended' ? 'Approving pauses the module: the temple cannot record new work until it is reopened.' : 'Approving closes the module for good.';
-  if (c.canDecide && ch.proposedBy !== c.personId && !ch.needsImpact) {
+  if (c.canDecide && (ch.proposedBy !== c.personId || c.sole) && !ch.needsImpact) {
     return wrap(title, `<div class="person-grid">${byCard}${temple}</div>${quote}<p>${e(after)}</p>` +
       `<div class="path-act decide-act">${postForm('/v1/hospitality/module/decide', 'module-change-approve', hidden('change', ch.id) + hidden('decision', 'approve') + hidden('returnTo', 'module-catalogue') + reasonField('reason', MODULE_APPROVE_REASON), 'Approve')}` +
       `<details class="decide-back"><summary>Send it back instead</summary>${postForm('/v1/hospitality/module/decide', 'module-change-reject', hidden('change', ch.id) + hidden('decision', 'reject') + hidden('returnTo', 'module-catalogue') +

@@ -9,6 +9,7 @@
 //
 // An approved version supersedes the earlier approved version of the same rule. Until a rule has an approved version it is shown as pending
 // everywhere, and the gates below keep the matching production behaviour off (module activation outside development, live guest ID capture).
+import { soleOfficerActor } from './ministry-line.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { Refusal, hospitalityCore, text, uuidPattern, validDay } from './hospitality-core.ts';
@@ -131,7 +132,8 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
       const version = typeof body.version === 'string' && uuidPattern.test(body.version) ? await store.get('rules', body.version) : null;
       if (!version) return core.refuse(op, 'rule_version_not_found', 404);
       await permit(op, P.review, { id: version.stateScope, jurisdiction: version.jurisdiction }, version.id, version.proposedBy);
-      if (version.proposedBy === op.actor.personId) return core.refuse(op, 'self_review_refused', 403, undefined, version.id);
+      // ML-1: the sole Ministry officer proposes, reviews and records the decision himself (src/ministry-line.ts).
+      if (version.proposedBy === op.actor.personId && !soleOfficerActor(op.actor)) return core.refuse(op, 'self_review_refused', 403, undefined, version.id);
       const recommendation = body.recommendation === 'approve' || body.recommendation === 'reject' ? body.recommendation as 'approve' | 'reject' : null;
       const note = text(body.note, 5, 500);
       if (!recommendation || !note) return core.refuse(op, 'invalid_review', 400, undefined, version.id);
@@ -148,7 +150,7 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
       const version = typeof body.version === 'string' && uuidPattern.test(body.version) ? await store.get('rules', body.version) : null;
       if (!version) return core.refuse(op, 'rule_version_not_found', 404);
       const authority = await permit(op, P.decide, { id: version.stateScope, jurisdiction: version.jurisdiction }, version.id, version.proposedBy);
-      if (version.proposedBy === op.actor.personId || version.review?.by === op.actor.personId) return core.refuse(op, 'self_review_refused', 403, undefined, version.id);
+      if ((version.proposedBy === op.actor.personId || version.review?.by === op.actor.personId) && !soleOfficerActor(op.actor)) return core.refuse(op, 'self_review_refused', 403, undefined, version.id);
       const outcome = body.outcome === 'approved' || body.outcome === 'rejected' ? body.outcome as 'approved' | 'rejected' : null;
       const orderReference = text(body.orderReference, 3, 80), issuingAuthority = text(body.authority, 3, 120), note = text(body.note, 5, 500);
       const orderDate = validDay(body.orderDate) ? body.orderDate : null;

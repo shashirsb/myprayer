@@ -121,6 +121,7 @@ export const topics = {
   'audit': ['Evidence export', 'Evidence pack', 'Evidence disclosure'],
   'identity': ['Staff access', 'Access review', 'Organisation structure', 'Delegation', 'Worker induction', 'Officer succession', 'Staff departure', 'Temporary access', 'Module approver', 'Workspace'],
   'districts': ['Temple profile', 'Registry change'],
+  'approvals': ['Module activation', 'Registry change', 'Staff access'],
   'first-hires': ['Staff access'],
   'registry': ['New temple', 'Registry change', 'Module activation', 'Module change', 'Temple profile'],
   'catalogue': ['Statewide catalogue', 'Offering revision', 'Offering'],
@@ -338,7 +339,7 @@ export const artwork = {
   eticketing:'ticketing-1', counter:'print-counter', gate:'ticketing-4', refunds:'ticketing-5',
   'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance', 'upi-setup':'stay-4', 'upi-readiness':'ministry-audit',
   verification:'scene-staffing', users:'scene-staffing',
-  audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', 'first-hires':'scene-staffing', registry:'ministry-registry',
+  audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', 'first-hires':'scene-staffing', approvals:'ministry-registry', registry:'ministry-registry',
   catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',
 };
 
@@ -363,7 +364,7 @@ export const taskCards = {
     ['Propose a role','print-counter','Services / Staff and roster / People added','Choose Propose a role beside the person. For a cashier, choose the counter here. Check the end date and review the permissions.','Leave Ministry approval unchecked unless a district decision is needed. Select Propose assignment.','Track the request in Roster requests. A Temple Sponsor verifies it unless the internal requester also holds the verifier duty.'],
     ['Verify the request','scene-staffing','Services / Staff and roster / Roster requests','As Temple Sponsor, match the person, temple, role and dates. For a cashier, also check the counter.','Select Confirm if the details match. Reject an incorrect request.','Awaiting Executive Officer means verification is complete. The person still has no access to this role.'],
     ['Executive Officer approval','temple-hero','Services / Staff and roster / Roster requests','Review the person, permissions, counter and expiry. Return for correction with a reason, reject, or approve.','Approve activates the role. To require district review, select the Ministry checkbox and choose Approve and send to Ministry. A requested review cannot be removed.','If the status is Approved, the person can use the role. Only requests marked Awaiting Ministry need the next step.'],
-    ['Ministry review if requested','ministry-hero','Ministry / Staff approvals / Waiting for you','As Deputy Commissioner, choose the temple’s district. Check the Executive Officer’s approval and the requested role.','Select Approve or Reject. Find the outcome in Decided.','After approval, the user signs in and selects the role. For a cashier, follow Assign tickets and Open a cash till under Counter.'],
+    ['Ministry review if requested','ministry-hero','Ministry / Staff approvals / Waiting for you','As District Commissioner, choose the temple’s district. Check the Executive Officer’s approval and the requested role.','Select Approve or Reject. Find the outcome in Decided.','After approval, the user signs in and selects the role. For a cashier, follow Assign tickets and Open a cash till under Counter.'],
   ],
   'Ticketing activation':[
     ['Request e-ticketing','temple-feature','Services / E-ticketing / Registry and modules / Request e-ticketing','Select the service types this temple will offer.','Enter the reason and select Request module.','Look for Module setup under the same temple.'],

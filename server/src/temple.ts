@@ -30,7 +30,7 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
   }
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
-export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
+export const title = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
 export type TempleCaps = { verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
@@ -58,7 +58,9 @@ export type TempleCaps = { verification?:boolean; catalogue: boolean; addItem: b
   // Jewellery & Heritage (module 15).
   heritage?: boolean; tenders?: boolean; institutions?: boolean;
   // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
-  devotee?: boolean };
+  devotee?: boolean;
+  // Modules not open at the temple (registry module keys, 'funds', 'ticketing'; 'ticketing-setup' while e-ticketing is not even in setup).
+  closed?: string[] };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -136,7 +138,31 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.fundsAudit ? [{ label: 'Funds lineage', href: '/audit/funds' }] : []),
     ...(caps.hospitalityAudit ? [{ label: 'Accommodation and prasada lineage', href: '/audit/hospitality' }] : []),
   ] });
-  return nav;
+  return caps.closed?.length ? closeModules(nav, new Set(caps.closed)) : nav;
+}
+
+// A module that is not open shows one line with a "Not open" tag that leads to its milestone page (Shashi, 2026-12-15): no pages under it.
+// Counter and Gate are e-ticketing's daily pages: "Not open" until e-ticketing is switched on; the E-ticketing group keeps its setup pages
+// while setup is in progress. Hospitality accounts belong to accommodation and prasada and disappear while both are closed.
+const closedHome: Record<string, string> = { eticketing: '/temple/catalogue', counter: '/temple/counter', gate: '/temple/gate', funds: '/temple/donations', accommodation: '/temple/accommodation', prasada: '/temple/prasada',
+  rituals: '/temple/rituals', governance: '/temple/governance', staffing: '/temple/staffing', institutions: '/temple/institutions', oversight: '/temple/oversight',
+  tenders: '/temple/tenders', heritage: '/temple/heritage', festivals: '/temple/festivals', amenities: '/temple/amenities', sanitation: '/temple/sanitation',
+  estate: '/temple/estate', grievances: '/temple/grievances' };
+export function closeModules(nav: NavGroup[], closed: Set<string>): NavGroup[] {
+  const isClosed = (id: string) => {
+    if (id === 'eticketing') return closed.has('ticketing-setup');
+    if (id === 'counter' || id === 'gate') return closed.has('ticketing');
+    const modules = cardModules[id];
+    return !!modules?.length && modules.every(m => closed.has(m));
+  };
+  return nav.flatMap(g => {
+    if (g.id === 'hospitality-accounts' && closed.has('accommodation') && closed.has('prasada')) return [];
+    if (!closedHome[g.id] || !isClosed(g.id)) return [g];
+    // The line opens the person's own first page of the module (its milestone page while it is closed), so it never leads to a page they
+    // cannot open (a hundi counter's Donations line opens Hundi counting).
+    const href = g.href ?? g.links?.[0]?.href ?? closedHome[g.id];
+    return [{ id: g.id, label: g.label, icon: g.icon, href, match: g.match ?? [href], closed: true }];
+  });
 }
 // Frontline roles whose home is a single "My work" desk (assets/staff/journeys.js roleDesks). Classic view stays available.
 export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housekeeper', 'accommodation-worker', 'kitchen-lead', 'meal-worker', 'donation-counter-worker', 'hundi-counter',

@@ -3374,3 +3374,18 @@ body.app [data-devices] .device-tab>.section-head{display:block;margin-top:4px}
 body.app [data-devices] .device-disable{margin-top:14px}
 body.app [data-devices] .device-disable>summary{cursor:pointer;color:#9f2027;font-weight:600;font-size:13px}
 body.app [data-devices] .device-disable[open]>summary{margin-bottom:8px}
+
+/* A module that is not open: one sidebar line with a "Not open" tag, no pages under it (Shashi, 2026-12-15). */
+body.app .sidebar .nav-closed>a>span:not(.nav-tag){flex:1 1 auto;min-width:0}
+body.app .sidebar .nav-closed>a{color:var(--ink-2)}
+body.app .sidebar .nav-closed .nav-tag{flex:none;margin-left:auto;font-size:var(--t-xs);font-weight:600;line-height:1.4;padding:1px 8px;border-radius:999px;background:var(--warn-bg);color:var(--gold-ink);white-space:nowrap}
+body.app.nav-collapsed .sidebar .nav-closed .nav-tag{display:none}
+
+/* ML-1: the District Commissioner's one list of decisions (/ministry/approvals) and its line on the Overview. */
+body.app .ministry-approvals{display:grid;gap:20px}
+body.app .ministry-approvals .approvals-head h1{margin:4px 0 6px}
+body.app .ministry-approvals .approvals-head p{margin:0;color:var(--ink-2)}
+body.app .ministry-approvals .approvals-cards{display:grid;gap:16px}
+body.app .ministry-approvals td .button{white-space:nowrap}
+body.app .approvals-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;margin-bottom:20px;border-radius:var(--radius-m,10px);background:var(--warn-bg);color:var(--gold-ink)}
+body.app .approvals-banner p{margin:0}

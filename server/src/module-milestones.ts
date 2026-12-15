@@ -21,12 +21,34 @@ export type Milestone = {
   // block: the module gate (or a production gate) refuses until this is met; false: needed to work, nothing refuses on it.
   block: boolean; note?: string; href?: string; action?: string;
 };
-export type Readiness = { contact?: string; module: string; label: string; state: string; open: boolean; since?: string; milestones: Milestone[] };
+// sole: the Ministry has one officer, the District Commissioner (ML-1, src/ministry-line.ts); the Ministry steps are his alone.
+export type Readiness = { contact?: string; module: string; label: string; state: string; open: boolean; since?: string; milestones: Milestone[]; sole?: boolean };
+
+// ML-1: with one Ministry officer, the "forward" step of a module request and the separate approver disappear. The District Commissioner
+// decides in one step; e-ticketing keeps its two Ministry moments (open setup, switch on), both his.
+const DC = 'District Commissioner';
+export function soleOfficerReadiness(r: Readiness): Readiness {
+  const approve = r.milestones.find(m => m.id === 'approve');
+  const forward = r.milestones.find(m => m.id === 'forward');
+  const ministryRoles = (roles: string[]) => roles.some(x => x === 'registry-operator' || x === 'registry-approver');
+  let milestones = r.milestones;
+  if (r.module !== 'ticketing' && approve && forward) {
+    const asked = r.milestones.find(m => m.id === 'request');
+    const waiting = approve.state === 'waiting' || forward.state === 'waiting' || (!!asked && asked.state === 'done' && approve.state !== 'done');
+    const merged: Milestone = { ...approve, title: asked ? 'Approve activation' : `Switch ${r.label} on`, who: DC, roles: ['deputy-commissioner'], note: undefined,
+      state: approve.state === 'done' ? 'done' : waiting ? 'waiting' : 'todo',
+      status: approve.state === 'done' ? approve.status : waiting ? (forward.state === 'waiting' ? forward.status : approve.status) : asked ? 'After the request' : 'Not switched on yet' };
+    milestones = r.milestones.filter(m => m !== forward).map(m => m === approve ? merged : m);
+  }
+  milestones = milestones.map(m => ministryRoles(m.roles) ? { ...m, roles: ['deputy-commissioner'], who: DC, note: m.note?.startsWith('A different officer') ? undefined : m.note } : m);
+  return { ...r, milestones, sole: true };
+}
 
 const e = escapeHtml;
 export const roleLabel = (role: string) => ({
   'executive-officer': 'Executive Officer', 'registry-operator': 'Ministry registry operator', 'registry-approver': 'Ministry registry approver',
   'appointed-administrator': 'Appointed administrator', 'access-administrator': 'Access administrator', 'grant-approver': 'Grant approver',
+  'deputy-commissioner': 'District Commissioner',
 } as Record<string, string>)[role] ?? (role[0].toUpperCase() + role.slice(1)).replace(/-/g, ' ');
 // Temple roles whose permission template holds a permission (the people who can act on a step at the temple).
 export const templeRolesWith = (permission: string, eoFinal=false) => assignableRoles().filter(r => !isMinistryRole(r) && roleTemplate(r,eoFinal).includes(permission));

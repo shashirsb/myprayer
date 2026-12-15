@@ -184,3 +184,31 @@ The last column is a design proposal. Validate mixed-purpose steps against their
 | tenders | Works measurement | Check | works certifier | Keep independent check. EO owns any final temple approval. |
 | tenders | Works milestone | Certify | works certifier | Keep independent check. EO owns any final temple approval. |
 | users, identity | Staff access | Decision | grant approver | EO decides. Retain required specialist checks. |
+
+## ML-1 One Ministry officer (Shashi, 2026-12-15)
+
+While only a few temples use MyPrayer, the Ministry has one officer: the
+District Commissioner (the `deputy-commissioner` seat, shown as "District
+Commissioner"). There is no cascading Ministry approval.
+
+- The DC's assignment carries `soleOfficer: true` and holds every Ministry
+  permission except committee case votes and signatures
+  (`src/ministry-line.ts`).
+- Everything that needed a Ministry proposer, reviewer or approver goes to the
+  DC, who approves alone. The "a different officer must approve" and case
+  binding checks are waived for the sole officer only (`roles.ts`,
+  `pilot-rules.ts`, `module-catalogue.ts`, `fund-view.ts`).
+- The DC has one page, "Waiting for my approval" (`/ministry/approvals`):
+  module requests and changes, e-ticketing requests and registry changes,
+  donations switch-on, first hires and offering reviews.
+- Other Ministry accounts are switched off, not deleted
+  (`dev/ministry-dc-only.command`, undo with `--restore`).
+- Cascading approval comes back by removing `soleOfficer` from the DC and
+  switching the other accounts on again, once more temples are sure to use it.
+
+## CM-1 Closed modules show no sub-menus
+
+A temple module that is not open shows one sidebar line with a "Not open" tag
+and no sub-menus (`temple.ts` closeModules). The line opens the module's own
+page, which says how to open it. E-ticketing keeps its setup pages while it is
+being set up; Counter and Gate show "Not open" until ticketing is live.

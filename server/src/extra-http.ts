@@ -78,7 +78,7 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/oversight/access-reviews/decide': async (h, s, b) => ok(200, { ...await h.oversightPacks.decideReviewItem(s, b), drawerUrl: packsUrl }),
   // M02-01..03 module catalogue, executive officer requests, impact assessment; M02-02 temple identity.
   '/v1/modules/requests': async (h, s, b) => { const r = await h.moduleCatalogue.request(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
-  '/v1/modules/requests/handle': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.handleRequest(s, b), drawerUrl: ministryModulesUrl }),
+  '/v1/modules/requests/handle': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.handleRequest(s, b), drawerUrl: b.returnTo === 'approvals' ? '/ministry/approvals' : ministryModulesUrl }),
   '/v1/modules/requests/withdraw': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.withdrawRequest(s, b), drawerUrl: templeModulesUrl }),
   '/v1/modules/impact': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.assessImpact(s, b), drawerUrl: ministryModulesUrl }),
   '/v1/temple-identity': async (h, s, b) => { const r = await h.templeIdentity.draft(s, withContent(b)); return ok(r.replayed || b.profile ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },

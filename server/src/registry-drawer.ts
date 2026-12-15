@@ -99,9 +99,9 @@ export function ministryRegistryDrawer(options: {
   permissions: string[]; view: string | null; temples: TempleRecord[]; pending: RegistryChange[]; jurisdictions: string[]; scopeLabel: string;
   temple?: { temple: TempleRecord; changes: RegistryChange[] }; change?: RegistryChange;
   // The people on the path (src/eticket-path.ts) and the viewer, for the request card on a temple's page.
-  people?: People; personId?: string;
+  people?: People; personId?: string; sole?: boolean;
 }) {
-  const { permissions, view, temples, pending, jurisdictions, scopeLabel, temple, change, people, personId } = options;
+  const { permissions, view, temples, pending, jurisdictions, scopeLabel, temple, change, people, personId, sole } = options;
   const propose = permissions.includes('registry.propose');
   const decide = permissions.includes('registry.approve');
   const close = registryUrl;
@@ -147,7 +147,7 @@ export function ministryRegistryDrawer(options: {
     // The e-ticketing request leads the page as one card with the one action the viewer takes. Everything that stood on the page before
     // (facts, profile, the general module-change form and the full change history, with their approve, reject and withdraw forms) is kept
     // under "More details". The first-officer appointment stays in view: it is the first thing a new temple needs.
-    const card = people ? ministryTicketingCard(temple.temple, temple.changes, people, { propose, decide, personId: personId ?? '' }) : '';
+    const card = people ? ministryTicketingCard(temple.temple, temple.changes, people, { propose, decide, personId: personId ?? '', sole }) : '';
     const details = facts(temple.temple) + profileFacts(temple.temple) + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history;
     const body = card ? card + appointment + `<details class="path-more"><summary>More details: registry record, other changes and history</summary>${details}</details>`
       : facts(temple.temple) + profileFacts(temple.temple) + appointment + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history;

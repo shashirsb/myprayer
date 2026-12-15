@@ -7,6 +7,7 @@ import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
 import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
 import { selfApprovals } from './escalation.ts';
+import { isSoleOfficer, soleOfficerTitle } from './ministry-line.ts';
 export type { Assignment, Scope } from './roles.ts';
 
 export type Account = {
@@ -963,23 +964,36 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // people the roster and review contacts already show, with the optional work mobile from Account.contact. A temple viewer can look up
     // its own temple and the Ministry roles at its state scope (its own registry operators and approvers); a Ministry viewer any institution
     // in its workspace. Holders are listed by role, never with logins the viewer could not see on the roster.
-    async roleHolders(raw: string, institution: string, roles: string[], jurisdiction?: string): Promise<Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string }[]>> {
+    async roleHolders(raw: string, institution: string, roles: string[], jurisdiction?: string): Promise<Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string; title?: string }[]>> {
       const { account, assignment: a } = await context(raw);
-      const out: Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string }[]> = {};
+      const out: Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string; title?: string }[]> = {};
       if (!a || !store.staffAt || a.contract || !roles.length) return out;
       const ownWorkspace = assignmentWorkspace(a.role);
       const now = clock();
       const people = (await store.staffAt(institution).catch(() => [])).filter(p => p.enabled && !p.developmentTester);
+      // One Ministry officer (ML-1): where the District Commissioner is the sole officer for this scope, he is the person behind every Ministry
+      // role a screen names (registry operator, registry approver, reviewer, inspector...).
+      const sole = people.filter(p => openAssignments(p, now).some(x => isSoleOfficer(x) && x.institution === institution && (!jurisdiction || !x.jurisdiction || x.jurisdiction === jurisdiction)));
       for (const role of new Set(roles)) {
         const ministry = assignmentWorkspace(role) === 'ministry';
         if (ownWorkspace === 'temple' && !ministry && institution !== a.institution) continue;
-        const holders = people.filter(p => openAssignments(p, now).some(x => x.role === role && x.institution === institution && !x.contract &&
+        const holders = ministry && sole.length ? sole : people.filter(p => openAssignments(p, now).some(x => x.role === role && x.institution === institution && !x.contract &&
           (!ministry || !jurisdiction || !x.jurisdiction || x.jurisdiction === jurisdiction)));
         // `id`: the person id the module records carry (assignee, owner), so a screen can show the name in place of the id.
-        const rows = holders.map(p => ({ name: p.displayName ?? p.personId, phone: p.contact?.mobile, login: p.staffLogin, personId: p.personId, you: p.personId === account.personId, id: p.personId }));
+        const rows = holders.map(p => ({ name: p.displayName ?? p.personId, phone: p.contact?.mobile, login: p.staffLogin, personId: p.personId, you: p.personId === account.personId, id: p.personId,
+          ...(ministry && sole.length ? { title: soleOfficerTitle } : {}) }));
         if (rows.length) out[role] = rows;
       }
       return out;
+    },
+    // ML-1: whether the Ministry for this state and district has one officer (the District Commissioner), and who he is.
+    async soleOfficer(raw: string, stateScope: string, jurisdiction?: string): Promise<{ name: string; phone?: string; personId: string } | null> {
+      const { assignment: a } = await context(raw);
+      if (!a || !store.staffAt || a.contract) return null;
+      const now = clock();
+      const p = (await store.staffAt(stateScope).catch(() => [])).find(p => p.enabled && openAssignments(p, now).some(x => isSoleOfficer(x) && x.institution === stateScope &&
+        (!jurisdiction || !x.jurisdiction || x.jurisdiction === jurisdiction)));
+      return p ? { name: p.displayName ?? p.personId, phone: p.contact?.mobile, personId: p.personId } : null;
     },
     // The temple's own staff by name and work mobile, and who holds each of the given permissions there (an approval permission only with a
     // current authority instrument), for the guided tender and works screens (src/tender-path.ts). Read-only: the same people the roster and
@@ -1066,14 +1080,14 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         assignmentWorkspace(a.role) === workspace && a.jurisdiction === assignment.jurisdiction)
         .map(a => ({ id: a.id, role: a.role, institution: a.institution, jurisdiction: a.jurisdiction,
           station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId, workspace,
-          ...(a.eoFinal ? {eoFinal:true} : {}), contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
+          ...(a.eoFinal ? {eoFinal:true} : {}), ...(isSoleOfficer(a) ? { soleOfficer: true } : {}), contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
     },
     async profile(raw: string) {
       const { assignment, assignments } = await context(raw);
       const summary = ({ id, role, institution, jurisdiction, station, shift, caseId, workOrderId }: Assignment) => ({
         id, role, workspace: assignmentWorkspace(role), institution, jurisdiction, station, shift, caseId, workOrderId,
       });
-      return { active: assignment ? { ...summary(assignment), ...(assignment.eoFinal ? {eoFinal:true} : {}), permissions: grantedPermissions(assignment) } : null, assignments: assignments.map(summary) };
+      return { active: assignment ? { ...summary(assignment), ...(assignment.eoFinal ? {eoFinal:true} : {}), ...(isSoleOfficer(assignment) ? { soleOfficer: true } : {}), permissions: grantedPermissions(assignment) } : null, assignments: assignments.map(summary) };
     },
     async select(raw: string, assignmentId: string) {
       const { account, session, assignments } = await context(raw);

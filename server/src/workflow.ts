@@ -61,6 +61,7 @@ const tasks: Record<string, string> = {
   '/audit/hospitality': 'trace room booking meal coupon history',
   '/ministry/districts': 'find temples jurisdiction district inspection',
   '/ministry/upi-readiness': 'upi razorpay qr payment readiness temples gateway set up',
+  '/ministry/approvals': 'approvals waiting decide approve decline requests district commissioner dc module open e-ticketing staff',
   '/ministry/first-hires': 'first hires new temple staff recruit approve role executive officer deputy commissioner',
   '/ministry/catalogue/publish': 'publish definition statewide darshan seva',
   '/ministry/hospitality/rules': 'review accommodation room food rules',

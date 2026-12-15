@@ -331,7 +331,7 @@ function ministryTempleCard(r: MinistryView['rows'][number], view: MinistryView,
     const to = stateWords[change.to] ?? change.to;
     const by = nameOf(people, change.proposedBy);
     const quote = `<p class="ministry-facts" data-funds-pending="${e(change.from)}:${e(change.to)}">Proposed: ${e(stateWords[change.from] ?? change.from)} → ${e(to)} · by ${e(by)} on ${e(ist(change.proposedAt))} · “${e(change.reason)}”</p>`;
-    if (view.canDecide && change.proposedBy !== view.personId) {
+    if (view.canDecide && (change.proposedBy !== view.personId || view.sole)) {
       return wrap('Donations and hundi · needs your decision', change.to === 'active' ? 'switch on donations and hundi?' : `change to “${e(to)}”?`,
         `<div class="person-grid">${peopleCards(people, ['registry-operator'], 'Proposed by', [], 1)}${eo}</div>${quote}` +
         `<p>${change.to === 'active' ? 'Approving switches it on at once: the counter can issue receipts and the hundi can be counted.' : 'Approving makes the change at once.'}</p>` +
@@ -345,7 +345,7 @@ function ministryTempleCard(r: MinistryView['rows'][number], view: MinistryView,
   const propose = (label: string, state: string, value: string) => form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', t.id) + hidden('state', state) + reason(value), label);
   if (view.canPropose && r.module.state === 'not_requested') {
     return wrap('Donations and hundi · your turn', 'switch on donations and hundi',
-      `<div class="person-grid">${eo}${peopleCards(people, ['registry-approver'], 'Goes to', [view.personId], 1)}</div><p>The temple cannot ask for this itself: call the Executive Officer to confirm they are ready, then propose it. A different registry approver switches it on.</p>` +
+      `<div class="person-grid">${eo}${peopleCards(people, ['registry-approver'], 'Goes to', [view.personId], 1)}</div><p>The temple cannot ask for this itself: call the Executive Officer to confirm they are ready, then propose it. ${view.sole ? 'You then approve it here: you are the only Ministry officer.' : 'A different registry approver switches it on.'}</p>` +
       `<div class="path-act">${propose('Propose switching on', 'active', FUND_PROPOSE_REASON)}</div>`, 'propose');
   }
   const changeForm = view.canPropose ? moreDetails(form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', t.id) + select('state', 'Change to', next) +
@@ -361,7 +361,7 @@ export function ministryFundsPage(view: MinistryView, escalated: { temple: strin
       `${r.hundi.openings} · ${rupees(r.hundi.countedMinor)}`, rupees(r.hundi.remittedMinor), `${r.hundi.awaitingWitness} / ${r.hundi.openExceptions} / ${r.hundi.variances}`];
   });
   // Cards: temples that need this officer first, then the rest.
-  const needs = (r: MinistryView['rows'][number]) => (r.pendingChange && view.canDecide && r.pendingChange.proposedBy !== view.personId) || (!r.pendingChange && view.canPropose && r.module.state === 'not_requested');
+  const needs = (r: MinistryView['rows'][number]) => (r.pendingChange && view.canDecide && (r.pendingChange.proposedBy !== view.personId || view.sole)) || (!r.pendingChange && view.canPropose && r.module.state === 'not_requested');
   const ordered = [...view.rows.filter(needs), ...view.rows.filter(r => !needs(r))];
   const cards = ordered.map(r => ministryTempleCard(r, view, peopleFor[r.temple.id] ?? {})).join('');
   const alerts = escalated.some(t => t.alerts.length) ? `<ul class="links" data-ministry-alerts>${escalated.flatMap(t => t.alerts.map(a => `<li data-alert="${e(a.id)}">${e(t.temple)} · ${e(a.source.kind.replaceAll('_', ' '))} · ${e(a.source.ref)}${a.amountMinor !== undefined ? ' · ' + rupees(a.amountMinor) : ''} · escalated ${e(ist(a.escalatedAt ?? a.raisedAt))} · ${e(a.status)}` +

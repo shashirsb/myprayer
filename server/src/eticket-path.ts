@@ -7,7 +7,8 @@ import { legacyStates, serviceKinds } from './registry.ts';
 import type { RegistryChange, TempleRecord } from './registry.ts';
 import { roleLabel } from './module-milestones.ts';
 
-export type Person = { name: string; phone?: string; login?: string; personId?: string; you?: boolean };
+// title: shown in place of the role's name (the District Commissioner standing in for every Ministry role, ML-1).
+export type Person = { name: string; phone?: string; login?: string; personId?: string; you?: boolean; title?: string };
 export type People = Record<string, Person[]>;
 export type StopState = 'done' | 'now' | 'waiting' | 'later';
 export type Stop = {
@@ -87,7 +88,7 @@ export function personCard(p: Person, role: string, heading?: string) {
   const phone = p.phone ? `<div class="person-actions"><a class="person-call" href="${e(phoneHref(p.phone))}"><span aria-hidden="true">☎</span> Call ${e(phoneText(p.phone))}</a>` +
     `<button type="button" class="person-copy" data-copy-text="${e(p.phone)}">Copy number</button></div>` : '<p class="person-nophone">No work mobile on the roster</p>';
   return `<div class="person-card" data-person-role="${e(role)}">${heading ? `<b class="person-heading">${e(heading)}</b>` : ''}` +
-    `<div class="person-row"><span class="person-avatar" aria-hidden="true">${e(initials(p.name))}</span><div><strong>${e(p.name)}${p.you ? ' (you)' : ''}</strong><small>${e(roleLabel(role))}</small></div></div>${phone}</div>`;
+    `<div class="person-row"><span class="person-avatar" aria-hidden="true">${e(initials(p.name))}</span><div><strong>${e(p.name)}${p.you ? ' (you)' : ''}</strong><small>${e(p.title ?? roleLabel(role))}</small></div></div>${phone}</div>`;
 }
 export function roleEmptyCard(role: string, heading?: string) {
   return `<div class="person-card person-empty" data-person-role="${e(role)}">${heading ? `<b class="person-heading">${e(heading)}</b>` : ''}` +
@@ -95,8 +96,11 @@ export function roleEmptyCard(role: string, heading?: string) {
 }
 // The people who act on a stop, as cards; a role with nobody on the roster says so instead of a login.
 export function whoBlock(stop: Stop, people: People, heading = 'Who has this now') {
+  const shown = new Set<string>();
   const cards = stop.who.flatMap(role => {
-    const holders = people[role] ?? [];
+    // One person may stand in for several roles (ML-1): show them once.
+    const holders = (people[role] ?? []).filter(p => !p.personId || !shown.has(p.personId) && !!shown.add(p.personId));
+    if (!holders.length && people[role]?.length) return [];
     return holders.length ? holders.slice(0, 3).map(p => personCard(p, role)) : [roleEmptyCard(role)];
   }).join('');
   return `<div class="path-who"><b>${e(heading)}</b><div class="person-grid">${cards}</div></div>`;
@@ -159,7 +163,7 @@ export function pathStep(stops: Stop[], people: People) {
 export type PathStep = ReturnType<typeof pathStep>;
 
 // Ministry side: the request as one card with the one action the viewer takes, people named and phones shown.
-export function ministryTicketingCard(temple: TempleRecord, changes: RegistryChange[], people: People, viewer: { propose: boolean; decide: boolean; personId: string }) {
+export function ministryTicketingCard(temple: TempleRecord, changes: RegistryChange[], people: People, viewer: { propose: boolean; decide: boolean; personId: string; sole?: boolean }) {
   const state = legacyStates[temple.ticketing.state] ?? temple.ticketing.state;
   const pending = changes.find(c => c.status === 'pending' && (c.kind === 'ticketing' || c.kind === 'activation'));
   const eo = people['executive-officer']?.[0];
@@ -173,6 +177,15 @@ export function ministryTicketingCard(temple: TempleRecord, changes: RegistryCha
   const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${e(value)}">`;
   const nameOf = (login: string) => Object.values(people).flat().find(p => p.login === login || p.name === login);
   const wrap = (title: string, body: string, kind: string, eyebrow: string) => `<section class="eticket-path ministry-card" data-ministry-card="${kind}"><span class="path-kicker">${e(eyebrow)}</span><h2>${title}</h2>${body}</section>`;
+  if (!pending && state === 'requested' && viewer.propose && viewer.decide && viewer.sole) {
+    // ML-1: the sole Ministry officer opens setup (or switches e-ticketing on) in one step: his proposal and his approval are recorded together.
+    const on = false;
+    return wrap(`${e(temple.name)} asks to ${on ? 'switch e-ticketing on' : 'open e-ticketing'}`, `<div class="person-grid">${askedCard}</div>` +
+      `<p class="ministry-facts">Asked on ${e(day(temple.updatedAt))} · Services: ${e(kinds.join(', '))}</p>` +
+      `<p>${on ? 'Approving switches e-ticketing on: the temple can sell from that moment.' : 'Approving opens setup: the temple sets up tickets and prices, then asks again to switch on.'} You are the only Ministry officer, so your decision is final.</p>` +
+      `<div class="path-act">${form('/v1/registry/changes', 'propose-approve', hidden('temple', temple.id) + hidden('state', on ? 'active' : 'configuring') + hidden('approveNow', 'yes') + (on ? '' : `<fieldset><legend>Services</legend>${boxes}</fieldset>`) + reason('reason', APPROVE_REASON), 'Approve')}</div>`,
+      'decide', on ? 'E-ticketing switch-on · needs your decision' : 'E-ticketing request · needs your decision');
+  }
   if (!pending && state === 'requested' && viewer.propose) {
     const approvers = people['registry-approver']?.length ? people['registry-approver'].slice(0, 2).map(p => personCard(p, 'registry-approver', 'Goes to')).join('') : roleEmptyCard('registry-approver', 'Goes to');
     return wrap(`${e(temple.name)} asks to open e-ticketing`, `<div class="person-grid">${askedCard}${approvers}</div>` +
@@ -190,7 +203,7 @@ export function ministryTicketingCard(temple: TempleRecord, changes: RegistryCha
     const byCard = by ? personCard(by, byRole, byLabel) : `<div class="person-card person-empty"><b class="person-heading">${byLabel}</b><div class="person-row"><span class="person-avatar" aria-hidden="true">?</span><div><strong>${e(pending.proposedBy)}</strong><small>${e(roleLabel(byRole))}</small></div></div></div>`;
     const people2 = pending.kind === 'activation' ? byCard : askedCard + byCard;
     const quote = `<p class="ministry-facts">${e(byLabel.replace(' by', ''))} ${e(day(pending.proposedAt))} · “${e(pending.reason)}”</p>`;
-    if (viewer.decide && pending.proposedBy !== viewer.personId) {
+    if (viewer.decide && (pending.proposedBy !== viewer.personId || viewer.sole)) {
       const after = switchOn ? 'Approving switches e-ticketing on: the temple can sell from that moment.' : 'Approving opens setup only. The temple sets up tickets and prices, then asks again to switch on.';
       return wrap(title, `<div class="person-grid">${people2}</div>${quote}<p>${after}</p>` +
         `<div class="path-act decide-act">${form('/v1/registry/changes/approve', 'approve', hidden('change', pending.id) + reason('reason', APPROVE_REASON), 'Approve')}` +
