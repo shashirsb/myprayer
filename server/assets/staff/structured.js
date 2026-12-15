@@ -175,7 +175,7 @@ export function enhanceInputs(root) {
       if (count) count.textContent = '(' + eligible.filter(c => c.checked).length + ' of ' + eligible.length + ' selected)';
       const hint = role.form.querySelector('[data-review-path]');
       if (hint) hint.textContent = review?.checked
-        ? 'After verification, the Executive Officer reviews first. Access waits for the district Deputy Commissioner.'
+        ? 'After verification, the Executive Officer reviews first. Access waits for the District Commissioner.'
         : 'After verification, the Executive Officer decides unless they request Ministry review.';
     }
     role.form.addEventListener('change', summary);

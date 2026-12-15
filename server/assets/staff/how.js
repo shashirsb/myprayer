@@ -142,12 +142,12 @@ export function walkthrough(id, name, links, contact) {
         ['Already registered?', 'An account can hold more than one role.', 'Check People added or Staff before creating another account.'],
         ['Counter missing?', 'Cashiers can only use active counters at this temple.', 'Ask the Ticketing Supervisor to register or enable the counter.'],
         ['No Confirm button?', 'The person requesting access cannot confirm their own request.', 'Check the status. If it is already awaiting the Executive Officer, no further confirmation is needed.'],
-        ['Which approval is final?', 'Every assignment needs an independent Executive Officer.', 'If district review is required, wait for the Deputy Commissioner before asking the person to sign in.'],
+        ['Which approval is final?', 'Every assignment needs an independent Executive Officer.', 'If district review is required, wait for the District Commissioner before asking the person to sign in.'],
         ['Request missing?', 'Only requests sent by the Executive Officer appear in the selected district.', 'Check My assignment and the temple district. Check Decided for completed requests.'],
       ][i];
       const section=['add-staff','added-people','roster-requests','roster-requests'][i];
       return {title,heading:title,art,trail,link,section,
-        items:[['Start here',first],['Then',second]],done,actor:['Access Administrator','Access Administrator','Temple Sponsor','Executive Officer','Deputy Commissioner'][i],
+        items:[['Start here',first],['Then',second]],done,actor:['Access Administrator','Access Administrator','Temple Sponsor','Executive Officer','District Commissioner'][i],
         direct:true,samples:[null,null],problem,why,fix,faq:i===0 || i===4 ? [
           ['Why can’t the new user sign in?', 'Check Roster requests for an approved role and valid dates. For normal sign-in, also check photo enrollment.'],
           ['Testing with Development test login?', 'Staff created here need the temporary password, even with a syn- username. Choose the approved role and check the temple and counter.']

@@ -226,7 +226,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const oversightExports = makeOversightExports(oversightCtx);
   const oversightPacks = makeOversightPacks(oversightCtx);
   // M02-01..03 (pre-GCP batch 7): shared module catalogue, EO module requests, impact assessments; bilingual temple identity with rollback.
-  const moduleCatalogue = makeModuleCatalogue(store, access, { ...base, proposeModule: (session, body) => accommodation.core.proposeModule(session, body) });
+  const moduleCatalogue = makeModuleCatalogue(store, access, { ...base, proposeModule: (session, body) => accommodation.core.proposeModule(session, body),
+    decideModule: (session, body) => accommodation.core.decideModule(session, body) });
   const templeIdentity = makeTempleIdentity(store, access, base);
   // Module 16: Tenders, Contracts & Works (vendors, tenders, sealed bids, evaluation, award, contracts, amendments, milestones, measurement, bills).
   const tenders = makeTenders(store, access, { ...base, portal: options.tenderPortal, payout: options.sanitationPayout });

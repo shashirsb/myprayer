@@ -63,7 +63,7 @@ const focus: Record<string, string[]> = {
 
 export function dayChecks(nav: NavGroup[], blocked: Set<string>, role: string) {
   return nav.flatMap(group => {
-    if (group.id === 'overview') return [];
+    if (group.id === 'overview' || group.closed) return [];
     const links = group.href ? [{ href: group.href, label: group.label }] : group.links ?? [];
     const preferred = role === 'housekeeper' ? '/temple/accommodation/housekeeping' :
       role === 'kitchen-lead' ? '/temple/kitchen' : role === 'hundi-counter' ? '/temple/hundi' : undefined;

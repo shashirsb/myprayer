@@ -19,7 +19,7 @@ function path(name, hint, ...parts) {
 path('Module activation', 'Check the temple, requested service and dependencies. A different Ministry officer reviews the change.', ['Request or withdraw','module-request module-request-withdraw'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
 path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
 path('Workflow verification','If you hold both duties, submission goes directly to the Executive Officer. Mandatory checks still apply.', ['Find the request',''],['Check details','workflow-verify'],['Decide','']);
-path('Staff access', 'Staff and roster → Add a staff member → Create account. In People added, choose Propose a role. Select the counter when proposing a cashier assignment. Leave Ministry review off unless required. After verification the Executive Officer approves. If selected, the district Deputy Commissioner then decides under Ministry → Staff approvals.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['EO approval','roster-approve roster-reject roster-return'], ['Ministry if required','first-hire-approve first-hire-reject']);
+path('Staff access', 'Staff and roster → Add a staff member → Create account. In People added, choose Propose a role. Select the counter when proposing a cashier assignment. Leave Ministry review off unless required. After verification the Executive Officer approves. If selected, the District Commissioner then decides under Ministry → Staff approvals.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['EO approval','roster-approve roster-reject roster-return'], ['Ministry if required','first-hire-approve first-hire-reject']);
 path('Access review', 'Compare the current assignment with the duties the worker still needs.', ['Start','access-review-start review-start'], ['Review','access-review-decide review-decide']);
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
@@ -271,7 +271,8 @@ const results = {
   'officer-person-add': 'Person added. Next: enter their sign-in name as the nominee and submit the nomination.',
   'first-hire-approve': 'Ministry approved. The role is active for that person now.',
   'first-hire-reject': 'Ministry declined. The temple can propose again.',
-  'module-request': 'Request sent. The Ministry registry operator reviews it next.',
+  'module-request': 'Request sent. The Ministry decides next; you will see the answer on this page.',
+  'module-request-approve': 'Approved. The module is open at the temple now.',
   'request-create': 'Purchase request recorded. A different approver reviews it next.',
   'indent-raise': 'Purchase request recorded. Check its approval status before gathering quotations.',
   'order-prepare': 'Order prepared. Check its approval before receiving goods.',
@@ -316,7 +317,7 @@ export function outcome(name, action, result) {
     if (result.state === 'confirmed') return 'Checked. It now waits for the Executive Officer; the request card names them.';
     if (result.state === 'exception') return 'No eligible Executive Officer is available. Check the approval assignment before re-routing.';
   }
-  if (name === 'roster-approve' && result.state === 'ministry') return 'Executive Officer approved. Access is pending the district Deputy Commissioner’s decision.';
+  if (name === 'roster-approve' && result.state === 'ministry') return 'Executive Officer approved. Access is pending the District Commissioner’s decision.';
   if (name === 'roster-approve' && result.state === 'approved') return 'Executive Officer approved. The role is now active.';
   if (name === 'roster-return' && result.state === 'returned') return 'Returned for correction. The role remains inactive.';
   if (action === '/v1/ticketing/tariffs') {
@@ -1010,7 +1011,7 @@ export const roleDesks = {
     tasks: [['/ministry/catalogue/publish','Publish','Statewide darshan and seva types.'],['/ministry/catalogue','Catalogue','Everything temples offer.']] },
   'catalogue-reviewer': { name: 'Catalogue reviewer', art: 'ticketing-2', ready: ['Review temple offerings', 'Check each darshan or seva a temple submitted, then approve it or send it back.', 'Open catalogue'],
     tasks: [['/ministry/catalogue','Catalogue','Offerings waiting for review.'],['/ministry/devotee/revisions','Booking rule changes','Changes to booking rules.'],['/ministry/rituals','Rituals','Temple ritual calendars.']] },
-  'deputy-commissioner': { name: 'Deputy Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+  'deputy-commissioner': { name: 'District Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
     ready: ['Nothing needs you right now', 'Every queue in your district is on time. Check again later.', 'Open district overview'],
     tasks: [['/ministry/first-hires','First hires','First staff at temples without an approver.'],['/ministry/districts','Temples','Temples in your district.']] },
   'assistant-commissioner': { name: 'Assistant Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',

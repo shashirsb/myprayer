@@ -10,7 +10,7 @@ import { roleTemplate } from './roles.ts';
 const e = escapeHtml;
 const labels: Record<string, string> = {
   'hrice-commissioner': 'HR&CE Commissioner', 'department-secretariat': 'Department secretariat', 'state-parishat-member': 'State parishat member',
-  'district-parishat-member': 'District parishat member', 'jurisdiction-reviewer': 'Jurisdiction reviewer', 'deputy-commissioner': 'Deputy Commissioner',
+  'district-parishat-member': 'District parishat member', 'jurisdiction-reviewer': 'Jurisdiction reviewer', 'deputy-commissioner': 'District Commissioner',
   'assistant-commissioner': 'Assistant Commissioner', 'appointed-administrator': 'Temple administrator', 'module-supervisor': 'Staff and shift supervisor',
   'executive-officer': 'Executive Officer', 'access-administrator': 'Staff records officer', 'committee-chair': 'Committee chairperson',
   'committee-member': 'Committee member', 'grant-approver': 'Delegation approver', 'accountant': 'Accountant', 'auditor': 'Auditor', 'trustee': 'Trustee',
