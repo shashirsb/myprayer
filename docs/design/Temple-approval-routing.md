@@ -189,22 +189,25 @@ The last column is a design proposal. Validate mixed-purpose steps against their
 
 While only a few temples use MyPrayer, the Ministry has one officer: the
 District Commissioner (the `deputy-commissioner` seat, shown as "District
-Commissioner"). There is no cascading Ministry approval.
+Commissioner"). There is no cascading Ministry approval. This is the
+default behaviour: no script, setting or data change is needed.
 
-- The DC's assignment carries `soleOfficer: true` and holds every Ministry
-  permission except committee case votes and signatures
-  (`src/ministry-line.ts`).
+- The DC's seat holds every Ministry permission except committee case votes
+  and signatures (`src/ministry-line.ts`, `roles.ts` template).
+- Every other Ministry seat holds nothing while DC-only applies. Its account
+  and stored grant are kept untouched.
 - Everything that needed a Ministry proposer, reviewer or approver goes to the
   DC, who approves alone. The "a different officer must approve" and case
-  binding checks are waived for the sole officer only (`roles.ts`,
-  `pilot-rules.ts`, `module-catalogue.ts`, `fund-view.ts`).
+  binding checks are waived for the sole officer only. He still decides only
+  under a current authority instrument of his own.
 - The DC has one page, "Waiting for my approval" (`/ministry/approvals`):
   module requests and changes, e-ticketing requests and registry changes,
   donations switch-on, first hires and offering reviews.
-- Other Ministry accounts are switched off, not deleted
-  (`dev/ministry-dc-only.command`, undo with `--restore`).
-- Cascading approval comes back by removing `soleOfficer` from the DC and
-  switching the other accounts on again, once more temples are sure to use it.
+- Cascading approval comes back only when someone switches it on:
+  `MYPRAYER_MINISTRY_APPROVALS=cascade`. Every stored grant then works as
+  before. The test suite and CI journeys run in cascade mode, since they
+  exercise the multi-officer flows; `test/ministry-line.test.ts` covers the
+  default.
 
 ## CM-1 Closed modules show no sub-menus
 
