@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawer } from '../src/drawer.ts';
-import { catalogueGuide, devicesGuide, guided, itemGuide, itemState, liftForms, queueGuide, reviewGuide, tillsGuide } from '../src/eticket-pages.ts';
+import { assignTicketsGuide, catalogueGuide, devicesGuide, guided, itemGuide, itemState, liftForms, queueGuide, reviewGuide, slotsGuide, tillsGuide } from '../src/eticket-pages.ts';
 import type { CatalogueViewer } from '../src/eticket-pages.ts';
 import type { CatalogueEntry, Tariff } from '../src/ticketing.ts';
 
@@ -79,4 +79,39 @@ test('queues, tills, devices and the Ministry review say whose turn it is', () =
   const review = reviewGuide('Special darshan', 'Sri Vishnuvardhana Temple', true, 'Submitted');
   assert.deepEqual([review.forms, review.back], [['approve'], ['reject']]);
   assert.equal(reviewGuide('Special darshan', 'Sri Vishnuvardhana Temple', false, 'Approved by Ministry').state, 'done');
+});
+
+// Shashi's walk-through (2026-12-15): the supervisor finished slots, but no counter existed and "Choose which counter sells it" led to the
+// milestone list. The setup guides now send them to register a counter first, and an item waiting only for switch-on says so.
+test('with no counter registered, the setup guides send the supervisor to register one', () => {
+  const manager: CatalogueViewer = { ...supervisor, manageDevices: true, counters: 0 };
+  const withCounter: CatalogueViewer = { ...manager, counters: 1 };
+  const waitingSwitchOn = itemState(entry([tariff(true)], 'approved'), today, { eligible: false, reasons: ['module_not_active'], tariff: tariff(true) }, 1);
+  const item = itemGuide(waitingSwitchOn, manager, true, false);
+  assert.equal(item.title, 'Special darshan is ready for switch-on');
+  assert.deepEqual(item.action, { href: '/temple/devices', label: 'Register a counter' });
+  assert.deepEqual(itemGuide(waitingSwitchOn, withCounter, true, false).action, { href: '/temple/counter/tickets', label: 'Choose which counter sells it' });
+  assert.equal(itemGuide(waitingSwitchOn, officer, true, false).state, 'waiting');
+  // The list counts open slots: an item with slots no longer asks for slots.
+  const list = catalogueGuide([waitingSwitchOn], manager, true);
+  assert.equal(list.title, 'Special darshan is ready for switch-on');
+  assert.equal(list.action?.href, '/temple/devices');
+  const noSlots = itemState(entry([tariff(true)], 'approved'), today, { eligible: false, reasons: ['module_not_active'], tariff: tariff(true) }, 0);
+  assert.equal(catalogueGuide([noSlots], manager, true).title, 'Add time slots for Special darshan');
+  // Another listing gap (not the switch-on) still points at the listing requirements.
+  const other = itemState(entry([tariff(true)], 'approved'), today, { eligible: false, reasons: ['module_not_active', 'kind_not_enabled'], tariff: tariff(true) }, 1);
+  assert.equal(itemGuide(other, manager, true, false).title, 'Special darshan is approved but not listed yet');
+  assert.equal(slotsGuide('Special darshan', 1, true, true, manager).action?.href, '/temple/devices');
+  assert.equal(slotsGuide('Special darshan', 1, true, true, withCounter).action?.href, '/temple/counter/tickets');
+  assert.equal(slotsGuide('Special darshan', 1, true, true, supervisor).action, undefined);
+});
+
+test('the assign-tickets page with no counter: the registrar registers one, anyone else is told who does', () => {
+  const own = assignTicketsGuide(null, null, 0, true);
+  assert.equal(own.state, 'now');
+  assert.deepEqual(own.action, { href: '/temple/devices', label: 'Register a counter' });
+  const other = assignTicketsGuide(null, null, 0, false);
+  assert.equal(other.state, 'waiting');
+  assert.equal(other.who?.[0].roles[0], 'ticketing-supervisor');
+  assert.equal(assignTicketsGuide(null, null, 2, true).title, 'Choose a counter');
 });

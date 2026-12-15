@@ -100,15 +100,26 @@ export function guided(panel: Panel, guide: Guide, people: People): Panel {
 }
 
 // ---- Tickets and prices (the catalogue): what the Executive Officer or the ticketing supervisor does next for each item. ----
-export type CatalogueViewer = { role: string; eoFinal?: boolean; propose: boolean; approve: (t: Tariff) => boolean; submit: boolean; manageDevices?: boolean };
-export type ItemState = { item: CatalogueEntry; current?: Tariff; pending?: Tariff; review: string; listed: boolean; openSlots?: number };
+export type CatalogueViewer = { role: string; eoFinal?: boolean; propose: boolean; approve: (t: Tariff) => boolean; submit: boolean; manageDevices?: boolean;
+  // Active counters at the temple (src/device-admin.ts counts), when the viewer manages devices: with none, the next step is to register one.
+  counters?: number };
+export type ItemState = { item: CatalogueEntry; current?: Tariff; pending?: Tariff; review: string; listed: boolean; openSlots?: number;
+  // Not listed only because e-ticketing is not switched on yet (offerings eligibility reason module_not_active).
+  awaitingSwitchOn?: boolean };
 export const itemState = (item: CatalogueEntry, today: string, eligibility?: Eligibility, openSlots?: number): ItemState => ({
   item, current: item.tariffs.find(t => t.id === item.effectiveTariffId) ?? eligibility?.tariff ?? undefined,
-  pending: item.tariffs.find(t => !t.approval && t.effectiveOn >= today), review: reviewOf(item).status, listed: !!eligibility?.eligible, openSlots });
+  pending: item.tariffs.find(t => !t.approval && t.effectiveOn >= today), review: reviewOf(item).status, listed: !!eligibility?.eligible, openSlots,
+  awaitingSwitchOn: !!eligibility && !eligibility.eligible && eligibility.reasons.length === 1 && eligibility.reasons[0] === 'module_not_active' });
 const itemUrl = (id: string) => '/temple/catalogue/items/' + encodeURIComponent(id);
 const KICKER = 'E-ticketing · Tickets and prices';
 const maker = (v: CatalogueViewer) => v.eoFinal ? 'ticketing-supervisor' : 'executive-officer';
 const approver = (v: CatalogueViewer) => v.eoFinal ? 'executive-officer' : 'appointed-administrator';
+// The counter step after slots: with no counter registered yet the supervisor registers one first (/temple/devices), otherwise they choose
+// what each counter sells.
+export const counterStep = (v: CatalogueViewer, label = 'Choose which counter sells it') => !v.manageDevices ? undefined
+  : v.counters === 0 ? { href: '/temple/devices', label: 'Register a counter' } : { href: '/temple/counter/tickets', label };
+const switchOnLead = (v: CatalogueViewer) => (v.manageDevices && v.counters === 0 ? 'Next, register a counter and its printer. ' : v.manageDevices ? 'Choose which counter sells it. ' : '') +
+  'Selling starts when the Executive Officer sends e-ticketing for switch-on and the Ministry switches it on.';
 
 function itemSteps(s: ItemState, local: boolean): GuideStep[] {
   const approved = !!s.current || s.item.tariffs.some(t => t.approval);
@@ -156,7 +167,9 @@ export function itemGuide(s: ItemState, v: CatalogueViewer, open: boolean, submi
   }
   if (local && s.review === 'submitted') return { ...base, state: 'waiting', eyebrow: 'With the Ministry', title: `The Ministry is reviewing ${name}`, lead: 'Nothing to do here until they decide. The decision shows on this page.',
     who: [{ heading: 'Who has it now', roles: ['catalogue-reviewer'] }], wait: { text: 'Add time slots now so selling can start the day it is approved.', href: itemUrl(s.item.id) + '/slots', label: 'Add time slots' } };
-  if (!s.listed) return { ...base, state: 'waiting', title: `${name} is approved but not listed yet`, lead: s.current ? 'Check the listing requirements under More details.' : 'The approved price is not in effect yet. It lists on its start date.', who: [{ heading: 'Who can help', roles: ['executive-officer'] }] };
+  if (!s.listed && s.awaitingSwitchOn && s.openSlots) return { ...base, state: v.manageDevices ? 'now' : 'waiting', title: `${name} is ready for switch-on`, lead: switchOnLead(v),
+    action: counterStep(v), who: [{ heading: 'Who sends it for switch-on', roles: ['executive-officer'] }] };
+  if (!s.listed && !s.awaitingSwitchOn) return { ...base, state: 'waiting', title: `${name} is approved but not listed yet`, lead: s.current ? 'Check the listing requirements under More details.' : 'The approved price is not in effect yet. It lists on its start date.', who: [{ heading: 'Who can help', roles: ['executive-officer'] }] };
   if (!s.openSlots) {
     const mine = v.propose;
     return { ...base, state: mine ? 'now' : 'waiting', title: mine ? `Add time slots for ${name}` : `Waiting for time slots for ${name}`,
@@ -164,7 +177,7 @@ export function itemGuide(s: ItemState, v: CatalogueViewer, open: boolean, submi
       who: mine ? [] : [{ heading: 'Who adds them', roles: [maker(v)] }], action: mine ? { href: itemUrl(s.item.id) + '/slots', label: 'Add time slots' } : undefined };
   }
   return { ...base, state: 'done', title: `${name} is ready to sell`, lead: `Listed at ${s.current ? money(s.current.amountMinor) : 'the approved price'} with ${s.openSlots} open slot${s.openSlots === 1 ? '' : 's'}. Cashiers can sell it once the counter is set up.`,
-    action: v.manageDevices ? { href: '/temple/counter/tickets', label: 'Choose which counter sells it' } : { href: itemUrl(s.item.id) + '/slots', label: 'See the slots' } };
+    action: counterStep(v) ?? { href: itemUrl(s.item.id) + '/slots', label: 'See the slots' } };
 }
 
 // The catalogue list: the next thing to do across all items.
@@ -188,7 +201,7 @@ function catalogueState(states: ItemState[], v: CatalogueViewer, moduleOpen: boo
     if (!mine.current && !mine.pending) return { ...base, state: 'now', title: `Set the price for ${name}`, lead: 'Enter the amount and the date it starts. A different person approves it.', action: { href: itemUrl(mine.item.id), label: 'Set the price' }, who: [{ heading: 'Who approves it', roles: [approver(v)] }] };
     return { ...base, state: 'now', title: `Send ${name} to the Ministry for approval`, lead: 'Its price is approved. The Ministry approves the item before it can be sold.', action: { href: itemUrl(mine.item.id), label: 'Send to the Ministry' }, who: [{ heading: 'Who reviews it at the Ministry', roles: ['catalogue-reviewer'] }] };
   }
-  const waiting = states.find(s => !(s.listed && s.openSlots));
+  const waiting = states.find(s => !(s.listed && s.openSlots) && !(s.awaitingSwitchOn && s.openSlots));
   if (waiting) {
     const name = waiting.item.name;
     if (waiting.pending) return { ...base, state: 'waiting', title: `Waiting for the ${money(waiting.pending.amountMinor)} price of ${name} to be approved`, lead: `${roleLabel(approver(v))} approves it.`, who: [{ heading: 'Who approves it', roles: [approver(v)] }] };
@@ -200,8 +213,11 @@ function catalogueState(states: ItemState[], v: CatalogueViewer, moduleOpen: boo
       : { ...base, state: 'waiting', title: `Waiting for time slots for ${name}`, lead: `${roleLabel(maker(v))} adds them.`, who: [{ heading: 'Who adds them', roles: [maker(v)] }] };
     return { ...base, state: 'waiting', title: `${name} is approved but not listed yet`, lead: 'Open the item to see what is missing.', action: { href: itemUrl(waiting.item.id), label: 'Open the item' } };
   }
-  return { ...base, state: 'done', title: `${states.length === 1 ? states[0].item.name + ' is' : 'All ' + states.length + ' items are'} ready to sell`, lead: 'Prices approved, Ministry approval given, slots open.',
-    action: v.manageDevices ? { href: '/temple/counter/tickets', label: 'Choose what each counter sells' } : v.propose ? { href: '/temple/catalogue/new', label: 'Add another darshan or seva' } : undefined };
+  const all = states.length === 1 ? states[0].item.name + ' is' : 'All ' + states.length + ' items are';
+  if (states.some(s => !s.listed)) return { ...base, state: v.manageDevices ? 'now' : 'waiting', title: `${all} ready for switch-on`, lead: 'Prices approved, Ministry approval given, slots open. ' + switchOnLead(v),
+    action: counterStep(v, 'Choose what each counter sells'), who: [{ heading: 'Who sends it for switch-on', roles: ['executive-officer'] }] };
+  return { ...base, state: 'done', title: `${all} ready to sell`, lead: 'Prices approved, Ministry approval given, slots open.',
+    action: counterStep(v, 'Choose what each counter sells') ?? (v.propose ? { href: '/temple/catalogue/new', label: 'Add another darshan or seva' } : undefined) };
 }
 
 export function newItemGuide(v: CatalogueViewer): Guide {
@@ -212,7 +228,7 @@ export function slotsGuide(itemName: string, count: number, canCreate: boolean, 
   const base = { id: 'slots', kicker: KICKER, more: 'open' as const, moreLabel: count ? `All ${count} slot${count === 1 ? '' : 's'}` : 'More details' };
   if (!writable) return { ...base, state: 'blocked', title: `Slots for ${itemName} are on hold`, lead: 'Check the item’s approval and the e-ticketing status.', who: [{ heading: 'Who can help', roles: ['executive-officer'] }] };
   if (canCreate) return { ...base, state: 'now', title: count ? `Add another time slot for ${itemName}` : `Add the first time slot for ${itemName}`, lead: 'Date, start and end (IST) and how many people. The counter sells only for a slot with places.',
-    forms: ['slot-create'], action: v.manageDevices && count ? { href: '/temple/counter/tickets', label: 'Choose which counter sells it' } : undefined };
+    forms: ['slot-create'], action: count ? counterStep(v) : undefined };
   return { ...base, state: 'waiting', title: count ? `${count} slot${count === 1 ? '' : 's'} for ${itemName}` : `No time slots for ${itemName} yet`, lead: `${roleLabel(maker(v))} opens and changes slots.`, who: [{ heading: 'Who adds them', roles: [maker(v)] }] };
 }
 
@@ -281,9 +297,12 @@ export function devicesGuide(o: { counters: number; activePrinters: number; unas
   if (o.countersWithoutPrinter.length) return { ...base, state: o.canRegister ? 'now' : 'waiting', title: `${o.countersWithoutPrinter.join(', ')} ${o.countersWithoutPrinter.length === 1 ? 'has' : 'have'} no printer`, lead: 'Register another printer or move one, so that counter can print tickets.', forms: o.canRegister ? ['printer-register'] : [], who: [{ heading: o.canRegister ? 'Who prints there' : 'Who registers it', roles: [o.canRegister ? 'cashier' : 'ticketing-supervisor'] }] };
   return { ...base, state: 'done', title: 'Counters and printers are ready', lead: `${o.counters} counter${o.counters === 1 ? '' : 's'}, each with an active printer.`, action: o.canManage ? { href: '/temple/counter/tickets', label: 'Choose what each counter sells' } : undefined, who: [{ heading: 'Device problems', roles: ['ticketing-supervisor'] }] };
 }
-export function assignTicketsGuide(counter: string | null, summary: string | null, counters: number): Guide {
+export function assignTicketsGuide(counter: string | null, summary: string | null, counters: number, canRegister = false): Guide {
   const base = { id: 'assign-tickets', kicker: 'E-ticketing · Counters', more: 'plain' as const };
-  if (!counters) return { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers the counters first.', who: [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
+  if (!counters) return canRegister
+    ? { ...base, state: 'now', title: 'Register your first counter', lead: 'A counter is the desk where a cashier sells. Register it and its printer under Counters and printers, then come back here to choose what it sells.',
+      action: { href: '/temple/devices', label: 'Register a counter' }, who: [{ heading: 'Who sells there', roles: ['cashier'] }] }
+    : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers the counters first, under Counters and printers.', who: [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
   if (!counter) return { ...base, state: 'now', title: 'Choose a counter', lead: 'Pick the counter below to see and change which tickets it sells.' };
   return { ...base, state: 'now', title: `Choose what ${counter} sells`, lead: `Now: ${summary ?? 'all tickets'}. All tickets, selected ones, or pause sales; give a reason and save.`, forms: ['counter-offerings'], who: [{ heading: 'Who sells here', roles: ['cashier'] }] };
 }

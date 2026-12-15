@@ -727,7 +727,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         out.set('funds', fundsReadiness(m.state, pending, staff,eoFinal));
       }
       const temple = registry && modules.includes('ticketing') ? await registry.settings(institution).catch(() => null) : null;
-      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff,eoFinal));
+      const devices = temple && deviceAdmin ? await deviceAdmin.counts(institution).catch(() => null) : null;
+      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff,eoFinal, devices));
       // Prerequisites a service checks itself (Jewellery and heritage needs Donations and hundi open): a first stop on the path, display only.
       for (const [module, r] of out) {
         const pre = modulePrerequisites[module];
@@ -1249,6 +1250,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           ? await modulePeople(session, t.templeScope, readiness.milestones.flatMap(m => m.roles)).catch(() => null) : null;
         // People for the e-ticketing guides (src/eticket-pages.ts): read-only roster lookups; an unavailable directory leaves the cards empty.
         const ticketPeople = async (): Promise<People> => t.templeScope ? ticketingPeople(session, t.templeScope).catch(() => ({})) : {};
+        // Active counters, for the setup guides of a viewer who manages devices (with none, they register one first). Unknown on a failed read.
+        const counterCount = async () => deviceAdmin && active.permissions.includes('device.manage') ? (await deviceAdmin.counts(active.institution).catch(() => null))?.counters : undefined;
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) => {
           const help = contact ? 'Contact ' + contact + ' first. Share the task and the message you see.' :
             (active.role === 'executive-officer'
@@ -1257,7 +1260,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           let main = panel.page(help, orientation(current, active)), heading = panel.options.title;
           if (readiness) {
             const home = moduleHome[readiness.module] ?? path;
-            if ((!readiness.open && query.get('setup') !== '1') || query.get('milestones') === '1') {
+            // Choosing which tickets each counter sells is setup work done before switch-on (the setup guides link straight to it), so that page
+            // is never replaced by the milestone list.
+            const setupPage = path === '/temple/counter/tickets';
+            if ((!readiness.open && query.get('setup') !== '1' && !setupPage) || query.get('milestones') === '1') {
               const milestones = milestonesPanel(readiness, name, active.role, home + '?setup=1');
               main = milestones.page(); heading = milestones.options.title;
               // E-ticketing, seen by the Executive Officer: the "Open e-ticketing" path leads; the milestone table stays under "More details".
@@ -1322,7 +1328,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if (!t.groups.has('tariff')) return notFound();
             const writable = !ticketingRefusal(temple, item.kind);
             const canCreate = (active.permissions.includes('slot.configure') || active.permissions.includes('ticket.slot.configure')) && writable;
-            const viewer: CatalogueViewer = { role: active.role, eoFinal: active.eoFinal, propose: active.permissions.includes('tariff.propose'), approve: () => false, submit: false, manageDevices: active.permissions.includes('device.manage') };
+            const viewer: CatalogueViewer = { role: active.role, eoFinal: active.eoFinal, propose: active.permissions.includes('tariff.propose'), approve: () => false, submit: false, manageDevices: active.permissions.includes('device.manage'), counters: await counterCount() };
             return page(guided(slotsDrawer(item, list, active.permissions, writable, now, through), slotsGuide(item.name, list.length, canCreate, writable, viewer), await ticketPeople()));
           }
           const entries = await ticketing.catalogue(session, itemId ?? undefined);
@@ -1353,12 +1359,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // The guide repeats what the drawer already decided (which forms it rendered); it never widens a permission.
           const viewer: CatalogueViewer = { role: active.role, eoFinal: active.eoFinal, propose: active.permissions.includes('tariff.propose'),
             approve: (tr) => tr.workflowCheck?.state !== 'waiting' && (reviewers?.get(tr.id)?.canApprove ?? active.permissions.includes('tariff.approve')),
-            submit: active.permissions.includes('catalogue.offering.submit'), manageDevices: active.permissions.includes('device.manage') };
+            submit: active.permissions.includes('catalogue.offering.submit'), manageDevices: active.permissions.includes('device.manage'), counters: await counterCount() };
           const moduleOpen = !registry || !ticketingRefusal(settings && { ticketing: settings.ticketing });
           const stateOf = (entry: typeof entries[number], openSlots?: number) => itemState(entry, today, extras?.eligibility.get(entry.id), openSlots);
           let guide = null;
           if (view === 'new') guide = newItemGuide(viewer);
-          else if (view === 'catalogue' && !item) guide = catalogueGuide(entries.map(x => stateOf(x)), viewer, moduleOpen);
+          else if (view === 'catalogue' && !item) {
+            // Open slots per item, so the list knows which items still need slots (read the same way as on the item page).
+            const open = slots && registry && active.permissions.includes('tariff.read')
+              ? await Promise.all(entries.map(x => quietly(() => slots.slotsFor(session, x.id)).then(l => l?.slots.filter(s => s.status === 'open').length)))
+              : entries.map(() => undefined);
+            guide = catalogueGuide(entries.map((x, i) => stateOf(x, open[i])), viewer, moduleOpen);
+          }
           else if (view === 'catalogue' && item) guide = itemGuide(stateOf(item, team?.openSlots), viewer, moduleOpen && !ticketingRefusal(settings && { ticketing: settings.ticketing }, item.kind), /data-form="submit"/.test(rendered.options.body));
           return page(guide ? guided(rendered, guide, await ticketPeople()) : rendered);
         }
@@ -1371,7 +1383,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const writable = !ticketingRefusal(temple, slot.kind);
           const itemWritable = !ticketingRefusal(temple, item.kind);
           const canCreate = (active.permissions.includes('slot.configure') || active.permissions.includes('ticket.slot.configure')) && itemWritable;
-          const viewer: CatalogueViewer = { role: active.role, eoFinal: active.eoFinal, propose: active.permissions.includes('tariff.propose'), approve: () => false, submit: false, manageDevices: active.permissions.includes('device.manage') };
+          const viewer: CatalogueViewer = { role: active.role, eoFinal: active.eoFinal, propose: active.permissions.includes('tariff.propose'), approve: () => false, submit: false, manageDevices: active.permissions.includes('device.manage'), counters: await counterCount() };
           return page(guided(slotsDrawer(item, list, active.permissions, itemWritable, now, through), slotsGuide(item.name, list.length, canCreate, itemWritable, viewer), await ticketPeople()), slotDrawer(slot, holds, active.permissions, writable, now, through));
         }
         if (a === 'settings' && !b) {
@@ -1423,7 +1435,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!overview.canManage) return notFound();
           const chosen = overview.counters.find(x => x.id === query.get('counter')) ?? (!query.get('counter') && overview.counters.length === 1 ? overview.counters[0] : undefined);
           const summary = chosen ? (chosen.offeringIds == null ? 'all current and future tickets' : !chosen.offeringIds.length ? 'sales paused' : chosen.offeringIds.length === 1 ? (overview.catalogue?.find(i => i.id === chosen.offeringIds![0])?.name ?? '1 ticket') : chosen.offeringIds.length + ' tickets selected') : null;
-          return page(guided(ticketAssignments(overview,query.get('counter')), assignTicketsGuide(chosen ? chosen.name.replace(/^syn-counter-0*(\d+)$/i, 'Counter $1') : null, summary, overview.counters.length), await ticketPeople()));
+          return page(guided(ticketAssignments(overview,query.get('counter')), assignTicketsGuide(chosen ? chosen.name.replace(/^syn-counter-0*(\d+)$/i, 'Counter $1') : null, summary, overview.counters.length, overview.canRegister), await ticketPeople()));
         }
         if (a === 'counter' && !b) {
           if (!caps.counter) return notFound();
