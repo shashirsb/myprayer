@@ -3639,3 +3639,28 @@ body.app .ma-card .denominations{display:grid;grid-template-columns:repeat(auto-
 .ticket-tasks-grouped .ticket-task-group a{display:block;padding:11px 14px;font-size:15px;font-weight:600;border:1px solid #c9c6ba;border-radius:10px;min-height:44px;box-sizing:border-box}
 .ticket-tasks-grouped .ticket-task-group a[aria-current]{border-color:#193932}
 .nav-section{padding:8px 12px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5b5b55;list-style:none}
+/* Hundi count drawer (src/fund-view.ts openingDrawer): notes and coins side by side with each row's amount, a grand total band with the amount
+   in words, the saved-draft note, and the optional seal photo in the Open box drawer. */
+body.app .hundi-count-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 28px;margin:0 0 12px}
+body.app .hundi-count-col table{width:100%;border-collapse:collapse}
+body.app .hundi-count-col caption{text-align:left;font-weight:700;font-size:17px;padding:0 0 6px}
+body.app .hundi-count-col :is(th,td){padding:4px 6px;text-align:left;font-weight:400;border-bottom:1px solid var(--line,#e7e5e4)}
+body.app .hundi-count-col thead th{font-size:13px;color:var(--muted,#57534e)}
+body.app .hundi-count-col tbody th{white-space:nowrap}
+body.app .hundi-count-col input{width:100%;min-width:5ch;box-sizing:border-box}
+body.app .hundi-count-col tfoot :is(th,td){font-weight:700;border-bottom:0;padding-top:8px}
+body.app .hundi-count-col .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+body.app .hundi-grand{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:14px 18px;border-radius:12px;background:var(--ink,#1c1917);color:#fff}
+body.app .hundi-grand strong{font-size:26px;font-variant-numeric:tabular-nums}
+body.app .hundi-grand [data-count-words]{flex-basis:100%;font-size:15px;color:#e7e5e4}
+body.app .hundi-grand [data-count-words]:empty{display:none}
+body.app .fund-draft{padding:12px 16px;border:1px solid #f3d9a4;border-radius:12px;background:#fff7e6;margin:0 0 14px}
+body.app .fund-draft p{margin:0}
+body.app .hundi-photo-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:14px 18px;border:2px dashed #a8a29e;border-radius:12px;background:#fafaf9;margin:0 0 14px}
+body.app .hundi-photo-pick > p:first-child{flex:1 1 280px;margin:0;display:flex;flex-direction:column;gap:2px}
+body.app .hundi-photo-pick > p:first-child span{font-size:14px;color:var(--muted,#57534e)}
+body.app .hundi-photo-pick .file-pick{position:relative;overflow:hidden;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--ink,#1c1917);border-radius:var(--radius-s,8px);background:var(--panel,#fff);color:var(--ink,#1c1917)}
+body.app .hundi-photo-pick .file-pick input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+body.app .hundi-photo-pick .file-pick:focus-within{outline:2px solid currentColor;outline-offset:2px}
+body.app .hundi-photo-chosen{flex-basis:100%;margin:0;font-size:14px}
+body.app .hundi-photo-chosen:empty{display:none}

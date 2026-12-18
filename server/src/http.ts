@@ -1753,10 +1753,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const detail = await h.opening(session, id);
             const stepUp = await access.stepUpStatus(session, 'hundi-witness:' + id);
             const o = detail.opening, has = (...p: string[]) => p.some(x => active.permissions.includes(x));
-            const extra = imageSection({ kind: 'hundi', id: o.id, number: o.number, image: o.image, canAttach: detail.can.count, canView: true,
-                locked: ['finalized', 'remitted'].includes(o.status) ? 'locked' : null, enabled: detail.policy.images.hundi !== 'off' && !!funds.images?.enabled() }) +
-              (funds.corrections ? adjustmentSection(o, await funds.corrections.forTarget(o.id), detail.policy.corrections.requestPermissions.filter(x => x !== 'donation.receipt.issue').some(x => has(x)), (await access.activeActor(session)).personId) : '');
-            return page(main, openingDrawer(detail, stepUp, extra, people), ['/staff/step-up.js', '/staff/receipt-image.js']);
+            const photo = imageSection({ kind: 'hundi', id: o.id, number: o.number, image: o.image, canAttach: detail.can.count, canView: true,
+                locked: ['finalized', 'remitted'].includes(o.status) ? 'locked' : null, enabled: detail.policy.images.hundi !== 'off' && !!funds.images?.enabled() });
+            const extra = (funds.corrections ? adjustmentSection(o, await funds.corrections.forTarget(o.id), detail.policy.corrections.requestPermissions.filter(x => x !== 'donation.receipt.issue').some(x => has(x)), (await access.activeActor(session)).personId) : '');
+            return page(main, openingDrawer(detail, stepUp, extra, people, photo), ['/staff/step-up.js', '/staff/receipt-image.js']);
           }
           return notFound();
         }
@@ -3367,7 +3367,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: openingUrl(result.opening.id) });
           }
           if (path === '/v1/hundi/valuables/custody') return respond(res, 200, { valuable: await h.custody(session, body), drawerUrl: hundiUrl });
-          const opening = path === '/v1/hundi/openings/count' ? await h.count(session, body) : path === '/v1/hundi/openings/witness' ? await h.witness(session, body)
+          const opening = path === '/v1/hundi/openings/count' ? body.intent === 'draft' ? await h.saveDraft(session, body) : await h.count(session, body) : path === '/v1/hundi/openings/witness' ? await h.witness(session, body)
             : path === '/v1/hundi/openings/finalize' ? await h.finalize(session, body) : path === '/v1/hundi/openings/remit' ? await h.remit(session, body) : await h.review(session, body);
           await funds.alerts?.sweep().catch(() => undefined);
           return respond(res, 200, { opening, drawerUrl: openingUrl(opening.id) });

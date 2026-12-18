@@ -548,8 +548,9 @@ function enhanceForms(layer) {
   note.innerHTML = '<kbd>Ctrl</kbd> <kbd>Enter</kbd> to save';
   submit.before(footer);
   if (error) footer.append(error);
-  // Cancel comes after the submit button, so the form's first button is still the one that submits.
-  footer.append(note, submit, cancel);
+  // Cancel comes after the submit button, so the form's first button is still the one that submits. A second action of the same form
+  // (data-footer-extra, e.g. the hundi count's Save draft) sits between them.
+  footer.append(note, submit, ...form.querySelectorAll(':scope > button[data-footer-extra]'), cancel);
 }
 // Add durable guidance alongside native browser validation. Keep existing hint IDs intact.
 let fieldNoteId = 0;
@@ -1666,7 +1667,7 @@ const formErrors = {
   box_code_taken: 'A box with this code already exists at this temple.',
   box_already_open: 'This box is already open for counting.',
   seal_number_required: 'Enter the seal number.',
-  evidence_reference_required: 'A seal discrepancy needs at least one evidence reference (photo or video ID).',
+  evidence_reference_required: 'Add an evidence reference.',
   discrepancy_note_required: 'Describe the seal discrepancy in the note.',
   invalid_evidence_reference: 'Evidence references are IDs of 3 to 64 letters, digits, dots, dashes or slashes, separated by commas.',
   invalid_denomination_count: 'Enter whole numbers of pieces for each denomination, and complete or clear each find row.',
@@ -1946,7 +1947,7 @@ document.addEventListener('submit', async event => {
   submit.setAttribute('aria-busy', 'true');
   try {
     const response = await fetch(form.getAttribute('action'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(formBody(form)) });
+      body: JSON.stringify({ ...formBody(form), ...(submit.name ? { [submit.name]: submit.value } : {}) }) });
     const result = await response.json();
     if (!response.ok) {
       if (form.dataset.form === 'staffing-payroll-new' && result.error === 'invalid_period') {
@@ -1961,6 +1962,7 @@ document.addEventListener('submit', async event => {
       revealFormError(error, field, response.status, result.error);
       return;
     }
+    if (form.dataset.form === 'box-open' && result.opening?.id) await uploadOpenPhoto(form, result.opening.id);
     finishSave();
     if (form.closest('[data-quick]')) {
       form.dispatchEvent(new CustomEvent('qp-result', { bubbles: true, detail: result }));
@@ -2288,16 +2290,67 @@ async function upiChange(select) {
   };
 }
 document.addEventListener('change', event => { if (event.target.matches?.(upiModeSelector)) upiChange(event.target); });
-// Hundi count: a running total while pieces are typed (browser only; the server computes the count it records).
+// Hundi opening: the optional seal photo chosen in the Open box drawer is attached to the new opening once the box is opened (the server
+// validates it, strips camera details and keeps a resized copy). A failed upload does not undo the opening: the count drawer offers it again.
+async function uploadOpenPhoto(form, opening) {
+  const file = form.querySelector('[data-open-photo-file]')?.files?.[0];
+  if (!file) return;
+  try {
+    const response = await fetch('/v1/hundi/openings/image?opening=' + encodeURIComponent(opening), { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': file.type || 'image/jpeg' }, body: file });
+    if (!response.ok) throw new Error('upload_failed');
+  } catch {
+    toast('The box is open, but the photo was not attached. Add it again in the count drawer.', { tone: 'error', timeout: 9000 });
+  }
+}
+document.addEventListener('change', event => {
+  const input = event.target.closest?.('[data-open-photo-file]');
+  if (!input) return;
+  const out = input.closest('[data-open-photo]')?.querySelector('[data-open-photo-name]');
+  if (out) out.textContent = input.files?.[0] ? 'Photo chosen: ' + input.files[0].name + '. It is attached when the box is opened.' : '';
+});
+// Amount in words, Indian style (lakh, crore), for whole rupees: "Fifty six lakh twenty four thousand three hundred forty rupees only".
+const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',
+  'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const below100 = n => n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
+const below1000 = n => (n >= 100 ? ones[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' : '') : '') + (n % 100 ? below100(n % 100) : '');
+export function rupeesInWords(rupees) {
+  if (!Number.isSafeInteger(rupees) || rupees < 0) return '';
+  if (rupees === 0) return 'Zero rupees';
+  const parts = [];
+  const crore = Math.floor(rupees / 10_000_000), lakh = Math.floor(rupees / 100_000) % 100, thousand = Math.floor(rupees / 1000) % 100, rest = rupees % 1000;
+  if (crore) parts.push((crore >= 1000 ? rupeesInWords(crore).replace(/ rupees only$/, '').toLowerCase() : below1000(crore)) + ' crore');
+  if (lakh) parts.push(below100(lakh) + ' lakh');
+  if (thousand) parts.push(below100(thousand) + ' thousand');
+  if (rest) parts.push(below1000(rest));
+  const words = parts.join(' ');
+  return words[0].toUpperCase() + words.slice(1) + ' rupees only';
+}
+// Hundi count: each row's amount, the notes and coins totals, the grand total and the amount in words while pieces are typed (browser
+// only; the server computes the count it records).
 function syncCountTotals() {
   document.querySelectorAll('form[data-form="hundi-count"]').forEach(form => {
     const out = form.querySelector('[data-count-running] strong');
     if (!out || form.dataset.countReady) return;
     form.dataset.countReady = '1';
+    const money = paise => (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
     const update = () => {
       let paise = 0;
-      form.querySelectorAll('input[data-paise]').forEach(input => { const n = Number(input.value); if (Number.isInteger(n) && n > 0) paise += n * Number(input.dataset.paise); });
-      out.textContent = (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+      const totals = { notes: 0, coins: 0 };
+      form.querySelectorAll('input[data-paise]').forEach(input => {
+        const n = Number(input.value);
+        const line = Number.isInteger(n) && n > 0 ? n * Number(input.dataset.paise) : 0;
+        paise += line;
+        const kind = input.closest('table')?.dataset.denominations;
+        if (kind in totals) totals[kind] += line;
+        const cell = input.closest('tr')?.querySelector('[data-line-amount]');
+        if (cell) cell.textContent = money(line);
+      });
+      for (const kind of Object.keys(totals)) { const cell = form.querySelector(`[data-${kind}-total] strong`); if (cell) cell.textContent = money(totals[kind]); }
+      out.textContent = money(paise);
+      const words = form.querySelector('[data-count-words]');
+      if (words) words.textContent = paise ? rupeesInWords(Math.floor(paise / 100)) : '';
     };
     form.addEventListener('input', update);
     update();

@@ -313,6 +313,7 @@ const results = {
 };
 export function outcome(name, action, result) {
   if (result.replayed) return 'This action was already recorded. Check the existing record.';
+  if (name === 'hundi-count' && result.opening?.status === 'counting' && result.opening.draft) return 'Draft saved. You can close the drawer and carry on later with Continue the count.';
   if (result.error || result.ok === false || result.success === false || result.status === 'failed')
     return 'Check the result on the record before trying again.';
   if (name === 'issue-acknowledge' && result.issue?.ack) {

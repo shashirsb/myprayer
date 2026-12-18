@@ -119,7 +119,8 @@ document.addEventListener('click', async event => {
         if (!response.ok) throw Object.assign(new Error(result.error ?? 'upload_failed'), { code: result.error });
         p.progress.textContent = result.replayed ? 'This photo is already attached.' : 'Photo attached.';
         reset(box);
-        const sectionSelector = box.dataset.uploadUrl.startsWith('/v1/sanitation/evidence?') ? 'section.receipt-image' : '[data-repair-photos]';
+        // The hundi count photo sits inside the count form: refresh only its section, so pieces typed but not yet saved stay on screen.
+        const sectionSelector = /^\/v1\/(sanitation\/evidence|hundi\/openings\/image)\?/.test(box.dataset.uploadUrl) ? 'section.receipt-image' : '[data-repair-photos]';
         const photoSection = box.closest(sectionSelector);
         if (box.closest('[data-quick]')) {
           box.dispatchEvent(new CustomEvent('qp-result', { bubbles: true }));

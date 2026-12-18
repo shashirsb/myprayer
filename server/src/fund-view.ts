@@ -38,8 +38,8 @@ const key = () => randomBytes(12).toString('base64url');
 const hidden = (name: string, value: string) => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
 const form = (action: string, name: string, fields: string, label: string, secondary = false) =>
   `<form data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit"${secondary ? ' class="btn-secondary"' : ''}>${e(label)}</button><p role="alert" data-form-error></p></form>`;
-const select = (name: string, label: string, options: [string, string][], required = true) =>
-  `<label>${e(label)} <select name="${e(name)}"${required ? ' required' : ''}>${options.map(([v, l]) => `<option value="${e(v)}">${e(l)}</option>`).join('')}</select></label>`;
+const select = (name: string, label: string, options: [string, string][], required = true, chosen?: string) =>
+  `<label>${e(label)} <select name="${e(name)}"${required ? ' required' : ''}>${options.map(([v, l]) => `<option value="${e(v)}"${v === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>`;
 const modeLabel: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', cheque: 'Cheque', demand_draft: 'Demand draft', bank_transfer: 'Bank transfer' };
 const moduleBanner = (state: string) => state === 'active' ? '' : `<p class="note" data-funds-module="${e(state)}">Fund collection is <strong>${e(state.replace('_', ' '))}</strong> for this temple: records can be read, but new receipts, counts and remittances are refused until the Ministry activates the module.</p>`;
 const receiptState = (r: DonationReceipt) => r.status === 'voided' ? chip(r.replacedBy ? 'Voided · replaced' : 'Voided', 'neutral') : r.reconciledAt ? chip('Reconciled', 'ok') : r.remittanceId ? chip('In remittance review', 'warn') : chip('Not yet remitted', 'neutral');
@@ -193,7 +193,7 @@ export function remittanceDrawer(r: Remittance, receipts: DonationReceipt[], can
 type HundiOverview = Awaited<ReturnType<ReturnType<typeof makeHundi>['overview']>>;
 const openingStatus: Record<HundiOpening['status'], string> = { counting: 'Counting', awaiting_witness: 'Awaiting witness', ready: 'Witnessed · ready to finalize', finalized: 'Finalized · awaiting remittance', remitted: 'Remitted' };
 // Who acts next on a count, by its status: a witness, the counter (reseal), the accountant (bank it), nobody (banked).
-const nextOnCount = (o: HundiOpening): { roles: string[]; text: string } => o.status === 'counting' ? { roles: ['hundi-counter'], text: 'Being counted' }
+const nextOnCount = (o: HundiOpening): { roles: string[]; text: string } => o.status === 'counting' ? { roles: ['hundi-counter'], text: o.draft ? 'Draft saved ' + ist(o.draft.savedAt) + ' · ' + rupees(o.draft.totalMinor) + ' so far' : 'Being counted' }
   : o.status === 'awaiting_witness' ? { roles: witnessRoles, text: 'Waiting for a witness' } : o.status === 'ready' ? { roles: ['hundi-counter'], text: 'Witnessed · reseal the box' }
   : o.status === 'finalized' ? { roles: ['accountant'], text: 'Counted · waiting to be banked' } : { roles: [], text: 'Banked' };
 export function hundiPage(view: HundiOverview, templeName: string, extra = '', guidance?: string, people: People = {}) {
@@ -252,12 +252,14 @@ export function openBoxDrawer(box: { id: string; code: string; seal: { number: s
       form('/v1/hundi/openings', 'box-open', hidden('box', box.id) + hidden('requestKey', 'hun-' + key()) +
         `<label>Seal number you see on the box <input name="sealFound" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="${e(box.seal.number)}"></label>` +
         `<fieldset class="yes-no"><legend>Is the seal whole?</legend><label><input type="radio" name="sealIntact" value="yes" checked> Yes, whole</label><label><input type="radio" name="sealIntact" value="no"> No, broken or tampered</label></fieldset>` +
-        `<label>Photo or video numbers (needed only if something is wrong) <input name="evidenceRefs" maxlength="400" data-split="," spellcheck="false"></label>` +
-        `<label>What is wrong (needed only if something is wrong) <input name="note" maxlength="300"></label>` +
+        `<div class="hundi-photo-pick" data-open-photo><p><b>Photo of the seal (optional)</b><span>Take one if you like, most useful when the seal looks wrong. JPEG or PNG, up to 5 MB.</span></p>` +
+        `<label class="btn btn-secondary file-pick">Take or choose a photo<input type="file" accept="image/jpeg,image/png,image/*" capture="environment" data-open-photo-file></label>` +
+        `<p class="hundi-photo-chosen" data-open-photo-name aria-live="polite"></p></div>` +
+        `<label>What is wrong (only if the seal is broken or the number differs) <input name="note" maxlength="300"></label>` +
         `<p class="consequence">A different number or a broken seal is noted as a seal problem. You can still count, but the box cannot be resealed until the seal problem is decided.</p>`, 'Open the box and start counting') });
 }
 type OpeningView = Awaited<ReturnType<ReturnType<typeof makeHundi>['opening']>>;
-export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; verifiedAt?: string }, extra = '', people: People = {}) {
+export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; verifiedAt?: string }, extra = '', people: People = {}, photo = '') {
   const o = view.opening, c = view.can, p = view.policy;
   const exc = o.exceptions.map(x => `<li data-exception="${x.kind}" data-exception-status="${x.status}"><strong>${e(x.kind.replaceAll('_', ' '))}</strong> · ${e(x.status)} · ${e(x.detail)}` +
     `${x.evidenceRefs?.length ? ' · evidence ' + x.evidenceRefs.map(e).join(', ') : ''}${x.decisionReason ? ' · decision: ' + e(x.decisionReason) : ''}` +
@@ -269,13 +271,26 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
         : form('/v1/hundi/exceptions/review', 'exception-accept', hidden('opening', o.id) + hidden('exception', x.id) + hidden('decision', 'accept') + '<label>Explanation <input name="reason" minlength="5" maxlength="300" required></label>', 'Accept variance') +
           form('/v1/hundi/exceptions/review', 'exception-reject', hidden('opening', o.id) + hidden('exception', x.id) + hidden('decision', 'reject') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Reject deposit entry', true)
       : x.status === 'open' && c.self ? '<p>You prepared this count; an independent reviewer decides this exception.</p>' : '') + '</li>').join('');
-  const countForm = o.status === 'counting' && c.count ? form('/v1/hundi/openings/count', 'hundi-count', hidden('opening', o.id) +
-    `<div class="table-wrap"><table data-denominations><caption class="sr-only">Count by denomination</caption><thead><tr><th scope="col">Denomination</th><th scope="col">Pieces</th></tr></thead><tbody>` +
-    denominations.map(d => `<tr><td>${e(d.label)}</td><td><input name="lines.${d.key}" inputmode="numeric" pattern="\\d{0,7}" size="7" aria-label="${e(d.label)} pieces" data-paise="${d.paise}" placeholder="0"></td></tr>`).join('') + '</tbody></table></div>' +
-    '<p class="fund-running" data-count-running aria-live="polite">Total so far: <strong>₹0.00</strong></p>' +
-    `<details class="fund-finds"><summary>Add gold, silver or other non-cash finds</summary><fieldset><legend>Non-cash finds (optional)</legend>${[1, 2].map(i => select(`finds.${i}.category`, `Find ${i} category`, [['', '—'], ...findCategories.map(f => [f, f.replaceAll('_', ' ')] as [string, string])], false) +
-      `<label>Description <input name="finds.${i}.description" maxlength="160"></label><label>Quantity <input name="finds.${i}.quantity" inputmode="numeric" maxlength="4"></label>` +
-      `<label>Weight (g, optional) <input name="finds.${i}.weightGrams" inputmode="decimal" maxlength="10"></label><label>Photo number <input name="finds.${i}.evidenceRef" maxlength="64"></label>`).join('')}</fieldset></details>`, 'Send the count to the witness') : '';
+  // The count (like the paper hundi sheet): pieces of each note and coin, the amount of each row, notes and coins totals, the grand total and
+  // the amount in words, added up in the browser as pieces are typed (the server computes the count it records). Save draft keeps the
+  // pieces typed so far on the opening, and they are filled in again when the drawer is opened.
+  const draft = o.status === 'counting' ? o.draft : undefined;
+  const piecesTable = (kind: 'n' | 'c', title: string) => `<div class="hundi-count-col"><table data-denominations="${kind === 'n' ? 'notes' : 'coins'}"><caption>${title}</caption><thead><tr><th scope="col">${kind === 'n' ? 'Note' : 'Coin'}</th><th scope="col">Pieces</th><th scope="col" class="num">Amount</th></tr></thead><tbody>` +
+    denominations.filter(d => d.key.startsWith(kind)).map(d => { const n = draft?.lines[d.key]; return `<tr><th scope="row">${e(d.label.replace(/ (note|coin)$/, ''))}</th><td><input name="lines.${d.key}" inputmode="numeric" pattern="\\d{0,7}" size="7" aria-label="${e(d.label)} pieces" data-paise="${d.paise}" placeholder="0"${n ? ` value="${n}"` : ''}></td><td class="num" data-line-amount>${rupees((n ?? 0) * d.paise)}</td></tr>`; }).join('') +
+    `</tbody><tfoot><tr><th scope="row" colspan="2">${title} total</th><td class="num" data-${kind === 'n' ? 'notes' : 'coins'}-total><strong>₹0.00</strong></td></tr></tfoot></table></div>`;
+  const findRow = (i: number) => { const f = draft?.finds[i - 1]; return select(`finds.${i}.category`, `Find ${i} category`, [['', '—'], ...findCategories.map(x => [x, x.replaceAll('_', ' ')] as [string, string])], false, f?.category) +
+    `<label>Description <input name="finds.${i}.description" maxlength="160" value="${e(f?.description ?? '')}"></label><label>Quantity <input name="finds.${i}.quantity" inputmode="numeric" maxlength="4" value="${f ? f.quantity : ''}"></label>` +
+    `<label>Weight (g, optional) <input name="finds.${i}.weightGrams" inputmode="decimal" maxlength="10" value="${f?.weightMilligrams !== undefined ? String(f.weightMilligrams / 1000) : ''}"></label><label>Photo number <input name="finds.${i}.evidenceRef" maxlength="64" value="${e(f?.evidenceRef ?? '')}"></label>`; };
+  const draftNote = draft ? `<div class="fund-draft" data-count-draft="${e(draft.savedAt)}"><p><b>Draft saved</b> ${e(ist(draft.savedAt))} by ${e(nameOf(people, draft.savedBy))}. Your numbers are filled in below. Carry on where you left off.</p></div>` : '';
+  const countForm = o.status === 'counting' && c.count ? draftNote + form('/v1/hundi/openings/count', 'hundi-count', hidden('opening', o.id) +
+    `<div class="hundi-count-grid">${piecesTable('n', 'Notes')}${piecesTable('c', 'Coins')}</div>` +
+    '<div class="fund-running hundi-grand" data-count-running aria-live="polite"><span>Total so far</span> <strong>₹0.00</strong><span data-count-words></span></div>' +
+    `<details class="fund-finds"${draft?.finds.length ? ' open' : ''}><summary>Add gold, silver or other non-cash finds</summary><fieldset><legend>Non-cash finds (optional)</legend>${[1, 2].map(findRow).join('')}</fieldset></details>` +
+    photo +
+    `<p class="note">Save draft keeps your numbers on this count, so you or another hundi counter can close the drawer and carry on later from <b>Continue the count</b>. Nothing goes to the witness until you send it.</p>` +
+    '', 'Send the count to the witness').replace('<p role="alert" data-form-error>',
+    // After the main button, so Enter in a pieces box still sends the count only when the person means it (the footer shows both).
+    '<button type="submit" class="btn-secondary" name="intent" value="draft" formnovalidate data-footer-extra data-save-draft>Save draft</button><p role="alert" data-form-error>') : '';
   const lines = o.count ? Object.entries(o.count.lines).map(([k, n]) => { const d = denominations.find(x => x.key === k)!; return [e(d.label), String(n), rupees(n * d.paise)]; }) : [];
   const countSummary = o.count ? `<h3>Count</h3>` + table({ caption: 'Count', head: ['Denomination', 'Pieces', 'Value'], rows: lines, numeric: [1, 2], empty: 'No cash denominations recorded.' }) +
     `<p data-count-total="${o.count.totalMinor}">Total cash: <strong>${rupees(o.count.totalMinor)}</strong> · counted ${e(ist(o.count.countedAt))}</p>` +
@@ -309,7 +324,7 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
     body: stageStrip(['Open', 'Count', 'Witness', 'Reseal', 'Bank'], ({ counting: 1, awaiting_witness: 2, ready: 3, finalized: 4, remitted: 5 } as Record<string, number>)[o.status] ?? 0, 'Where this count is') + whoActs +
       `<dl data-opening-state="${o.status}"><dt>Status</dt><dd>${e(openingStatus[o.status])}</dd><dt>Opened</dt><dd>${e(ist(o.openedAt))} by ${e(nameOf(people, o.preparedBy))}</dd>` +
       `<dt>Seal</dt><dd>expected ${e(o.expectedSeal)} · found ${e(o.sealFound)} · ${o.sealIntact ? 'intact' : 'broken'}</dd>${o.recounts ? `<dt>Recounts</dt><dd>${o.recounts}</dd>` : ''}${o.newSeal ? `<dt>New seal</dt><dd>${e(o.newSeal)}</dd>` : ''}</dl>` +
-      (exc ? `<h3>Exceptions</h3><ul data-exceptions>${exc}</ul>` : '') + countForm + countSummary + (o.count ? witnesses : '') + finalize + remittance + remit + valuables + moreDetails(extra, 'Photo and corrections') +
+      (exc ? `<h3>Exceptions</h3><ul data-exceptions>${exc}</ul>` : '') + countForm + countSummary + (o.count ? witnesses : '') + finalize + remittance + remit + valuables + (o.status === 'counting' && c.count ? '' : photo) + moreDetails(extra, 'Corrections') +
       (o.acknowledgementNumber ? `<p><a href="/temple/hundi/openings/${encodeURIComponent(o.id)}/acknowledgement" data-ack-link="${e(o.acknowledgementNumber)}">Print count and remittance acknowledgement ${e(o.acknowledgementNumber)} (A4)</a></p>` : '') });
 }
 
