@@ -323,6 +323,26 @@ function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, rout
   return toolbar + menu;
 }
 
+// Page details in the top bar (Shashi 2026-12-18): the page's date line and its module status sit beside the job in use, not under the title.
+// The temple's name is left off the line because the job button next to it already names it. A subtitle that is not about the temple and day
+// stays under its title. The page keeps its own copy (.in-topbar) for widths and focused views where the top bar has no room (app.css).
+export function topbarDetails(content: string, place: string) {
+  let line = '', status = '';
+  const name = escapeHtml(place);
+  const main = content
+    .replace(/^<p class="module-line"([^]*?)<\/p>/, (all, rest: string) => {
+      status = '<p class="topbar-status"' + rest.replace(/ role="status"| data-module-readiness="[^"]*"/g, '') + '</p>';
+      return all.replace('class="module-line"', 'class="module-line in-topbar"');
+    })
+    .replace(/(<header class="page-head">[^]*?)<p class="subtitle">([^<]*)<\/p>/, (all, before: string, text: string) => {
+      if (before.includes('</header>') || (text !== name && !text.startsWith(name + ' · '))) return all;
+      line = text.slice(name.length + 3);
+      return before + '<p class="subtitle in-topbar">' + text + '</p>';
+    });
+  const html = line || status ? `<div class="topbar-details" role="group" aria-label="Page details">${line ? `<p class="topbar-line" title="${line}">${line}</p>` : ''}${status}</div>` : '';
+  return { main: html ? main : content, html };
+}
+
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
 export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; workScope?: string; guide?: PageGuide }) {
   const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false } = options;
@@ -337,7 +357,8 @@ export function shell(options: { registryCode?: string; title: string; context: 
   const route = workspaceRoute(current, context.workspace);
   const listing = directory(current, context, [...nav, footer], sceneFor);
   const deskTitle = route.pages.find(p=>p.active && p.id)?.label;
-  const content = listing ? (route.selected ? main : '') + listing : main;
+  const details = topbarDetails(listing ? (route.selected ? main : '') + listing : main, context.place);
+  const content = details.main;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-registry-code" content="' + escapeHtml(options.registryCode) + '">' : ''}
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
@@ -349,7 +370,7 @@ ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.w
 ${crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title))}
 <button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search tasks and help</span><kbd data-mod-key>Ctrl K</kbd></button>
 <p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>
-<nav class="topbar-account" aria-label="Account">${assignmentMenu(context)}${options.workScope ? `
+${details.html}<nav class="topbar-account" aria-label="Account">${assignmentMenu(context)}${options.workScope ? `
 <button type="button" class="approval-bell" popovertarget="approval-center" aria-label="Pending approvals" title="Pending approvals">${icon('bell', 19)}<span hidden></span></button>
 <div id="approval-center" role="region" popover aria-label="Pending approvals">
 <div class="approval-heading"><strong>Pending approvals</strong><button type="button" aria-label="Close approvals" popovertarget="approval-center" popovertargetaction="hide">×</button></div>

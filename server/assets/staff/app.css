@@ -3869,3 +3869,24 @@ body.app dialog.org-chart .oc-table :is(th,td){white-space:normal;overflow:visib
 body.app .topbar .job-pill{flex:none;margin-left:8px}
 body.app .topbar .search-trigger{min-width:0;overflow:hidden}
 .org-chart .oc-tile-name{overflow-wrap:break-word;font-size:11.5px}
+
+/* ---- Page details in the top bar (Shashi 2026-12-18): date and module status beside the job in use. Below 1300px, and in focused views, the page keeps them under its title. ---- */
+.topbar-details{display:none}
+@media(min-width:1300px){
+  body.app .topbar:has(.job-pill){display:flex}
+  body.app .topbar:has(.job-pill) .crumbs{flex:1 1 0}
+  body.app .topbar:has(.job-pill) .search-trigger{flex:0 9999 300px;min-width:150px}
+  body.app .topbar:has(.job-pill) .topbar-account{flex:none;margin-left:auto}
+  body.app:not(:has(:is([data-focused],.cashier-home))) .topbar-details{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:1px;flex:0 1 auto;min-width:0;margin-left:auto;font-size:12.5px;line-height:1.3;white-space:nowrap}
+  body.app .topbar-details~.topbar-account{margin-left:0!important}
+  body.app .topbar-details p{margin:0;max-width:100%}
+  body.app .topbar-line::first-letter{text-transform:uppercase}
+  body.app .topbar-line{overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
+  body.app .topbar-status{display:flex;align-items:center;gap:4px;min-width:0;color:var(--ok)}
+  body.app .topbar-status[data-tone=warn]{color:var(--gold-ink)}
+  body.app .topbar-status>*{flex:none}
+  body.app .topbar-status>span:last-of-type:not(.module-tick){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  body.app .topbar-status a{color:inherit;font-weight:600;text-underline-offset:2px;margin-left:4px}
+  body.app:not(:has(:is([data-focused],.cashier-home))):has(.topbar-details) #main .in-topbar{display:none}
+}
+@media(min-width:1300px) and (max-width:1699px){body.app .topbar:has(.topbar-details) .crumbs{display:none}}

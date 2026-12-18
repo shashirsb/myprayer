@@ -303,6 +303,10 @@ async function refreshMain(url = location.href, message = '') {
   const known = new Set([...document.querySelectorAll('main#main a[data-opens-drawer]')].map(a => a.getAttribute('href')));
   find('main#main').innerHTML = main.innerHTML;
   find('main#main').removeAttribute('aria-busy');
+  // The date and module status shown in the top bar belong to the page, so they refresh with it.
+  find('.topbar .topbar-details')?.remove();
+  const details = doc.querySelector('.topbar .topbar-details');
+  if (details) find('.topbar .topbar-account')?.before(details);
   const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) { find('#sidebar').innerHTML = nav.innerHTML; syncMenu(); }
   scrollTo(0, scroll);
   const again = key && (find(`main#main a[href="${CSS.escape(key)}"]`) ?? (key.startsWith('[') ? find('main#main ' + key) : null));

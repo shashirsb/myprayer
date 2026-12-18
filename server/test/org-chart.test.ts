@@ -6,6 +6,7 @@ import { demoLogin } from '../dev/demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 import { adminRolesOf, buildOrgChart, orgChartRoles, orgModules } from '../src/org-chart.ts';
 import { moduleAdministrators } from '../src/module-administrators.ts';
+import { topbarDetails } from '../src/layout.ts';
 
 const label = (r: string) => r.replace(/-/g, ' ');
 
@@ -51,4 +52,19 @@ test('org chart: any temple assignment reads its own temple\'s chart (names only
   // A registered counter's own name is offered for the top bar (shown in place of a generated counter id).
   const session = (await h.request('/v1/session', cashier)).json();
   assert.equal(typeof (session.stationName ?? ''), 'string');
+});
+
+test('top bar details: the date and module status sit beside the job; subtitles about something else stay under the title', () => {
+  const head = (subtitle: string) => `<header class="page-head"><h1>Front desk</h1><p class="subtitle">${subtitle}</p></header>`;
+  const status = '<p class="module-line" role="status" data-module-readiness="accommodation:open"><strong>Module open</strong><span>· since 15 Dec</span><a href="/temple/accommodation?milestones=1">Milestones</a></p>';
+  const both = topbarDetails(status + head('Ram &amp; Sita Temple · Friday, 18 December'), 'Ram & Sita Temple');
+  assert.match(both.html, /class="topbar-line"[^>]*>Friday, 18 December<\/p>/);
+  assert.match(both.html, /class="topbar-status">.*Module open.*since 15 Dec.*href="\/temple\/accommodation\?milestones=1">Milestones/);
+  assert.doesNotMatch(both.html, /role="status"|data-module-readiness/, 'the page keeps the one live status');
+  assert.match(both.main, /class="module-line in-topbar" role="status" data-module-readiness="accommodation:open"/);
+  assert.match(both.main, /class="subtitle in-topbar">Ram &amp; Sita Temple · Friday, 18 December</, 'narrow screens still read it on the page');
+  const other = head('Facilities, room types, rates and blocks');
+  assert.deepEqual(topbarDetails(other, 'Ram & Sita Temple'), { main: other, html: '' });
+  const late = '<header class="page-head"><h1>Home</h1></header><p class="subtitle">Ram &amp; Sita Temple · today</p>';
+  assert.equal(topbarDetails(late, 'Ram & Sita Temple').html, '', 'only the page title block is read');
 });
