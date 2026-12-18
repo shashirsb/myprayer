@@ -197,7 +197,7 @@ export const stories = {
     ['Compare the amount and date, enter a decision reason and select Approve tariff. Only the price is approved.', '₹10 active · Offering still in draft'],
     ['Open the same item as Executive Officer. Enter a reason and select Submit for Ministry review.', 'Tade Seva · Submitted for Ministry review'],
     ['Select the temple’s jurisdiction. Open the submission, check the temple and enter a reason. Select Approve offering or Reject offering.', 'Tade Seva · Approved by Ministry'],
-    ['Open Slots and capacity. Choose a date; leave Limit blank for no limit. Select Add day.', 'Whole day · No limit']],
+    ['Open Slots and capacity. Choose a date; leave times and Limit blank for a whole day with no limit. Select Add day.', 'Whole day · No limit']],
   Donation: [
     ['Select the fund, enter the amount and payment method, then keep the receipt number.', 'General fund · ₹500 cash · D-104'],
     ['Match the receipt to the collection. Record the deposit reference from the bank.', 'D-104 · Deposit B-20 · ₹500'],

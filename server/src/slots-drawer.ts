@@ -27,11 +27,13 @@ export function slotsDrawer(item: CatalogueItem, slots: Slot[], permissions: str
     placesLabel(s.capacity, s.capacity), String(s.held), String(s.booked ?? 0), placesLabel(Math.max(0, s.capacity - s.held - (s.booked ?? 0)), s.capacity), chip(salesStatus(s, now, through), s.status === 'open' && s.date <= through ? 'ok' : 'neutral')]);
   const create = (permissions.includes('slot.configure') || permissions.includes('ticket.slot.configure')) && writable ? '<h3>Add a day</h3>' + form('slots', 'slot-create', hidden('item', item.id) +
     '<label>Date <input name="date" type="date" required></label>' +
+    '<details class="slot-times"><summary>Set times (optional)</summary><p class="hint">Leave both blank to sell all day (24 hours). Fill both to sell only between these times (IST).</p>' +
+    '<label>Start <input name="start" type="time"></label><label>End <input name="end" type="time"></label></details>' +
     '<label>Limit (optional) <input name="capacity" inputmode="numeric" pattern="[0-9]{1,5}" placeholder="No limit"><small class="hint">Leave blank for no limit. Enter a number only if this day needs a cap.</small></label>', 'Add day') : '';
   return drawer({ id: 'slots-title', title: 'Days: ' + item.name, subtitle: item.kind + ' · each day runs 24 hours (IST)', close: '/temple', back: itemUrl(item.id), backLabel: item.name,
     body: (!writable ? '<p>Slot changes are paused. Check the offering and ticketing status.</p>' :
       !create ? '<p>Ask the person responsible for scheduling to open or change a slot for this offering.</p>' :
-      !slots.length ? '<p>Choose the first date below. Each day is open all day (24 hours) with no limit unless you enter one.</p>' :
+      !slots.length ? '<p>Choose the first date below. Each day is open all day (24 hours) with no limit, unless you set times or a limit.</p>' :
       permissions.includes('device.manage') ? '<p>After opening a slot, <a href="/temple/counter/tickets">check counter assignments</a>.</p>' :
       '<p>After opening a slot, ask the Ticketing Supervisor to check counter assignments.</p>') +
       table({ caption: 'Slots', head: ['Date', 'Limit', 'Reserved', 'Booked', 'Remaining', 'Status'], rows, numeric: [1, 2, 3, 4], empty: 'No slots yet.', attrs: 'data-slots' }) + create });

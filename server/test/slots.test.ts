@@ -287,7 +287,12 @@ test('whole-day slots: date only means 00:00–24:00 IST, blank limit means no l
   assert.equal(page.status, 200);
   assert.match(page.text, /Whole day/);
   assert.match(page.text, /No limit/);
-  assert.doesNotMatch(page.text, /name="start"|name="end"/);
+  assert.match(page.text, /<details class="slot-times"><summary>Set times \(optional\)<\/summary>/);
+  assert.match(page.text, /<input name="start" type="time"><\/label><label>End <input name="end" type="time"><\/label>/, 'times are optional, not required');
+  // Optional times still make a timed slot.
+  const timed = await create({ date: w.day(3), start: '06:00', end: '08:00', capacity: '' });
+  assert.equal(timed.status, 201, timed.text);
+  assert.deepEqual([h.slotStore.slotsById.get(timed.json().slot.id)!.start, h.slotStore.slotsById.get(timed.json().slot.id)!.end], ['06:00', '08:00']);
   assert.match(page.text, /name="capacity" inputmode="numeric" pattern="\[0-9\]\{1,5\}" placeholder="No limit">/);
   // The counter sees today's whole day with no limit.
   const counter = await h.request('/temple/counter', w.cashier.a);
