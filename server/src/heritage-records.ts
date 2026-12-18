@@ -15,7 +15,7 @@ import type { Operation, Place } from './fund-core.ts';
 import { toPaise } from './fund-policy.ts';
 import type { HeritageIncident, Valuable } from './funds-store.ts';
 import { addDays, validDay } from './hospitality-core.ts';
-import type { HeritageAppraisal, HeritageArchive, HeritageImport, HeritageImportRow, HeritageNotice, HospitalityJournalEntry, HospitalityTx, Kind } from './hospitality-store.ts';
+import type { HeritageAppraisal, HeritageArchive, HeritageEvidenceFile, HeritageImport, HeritageImportRow, HeritageNotice, HospitalityJournalEntry, HospitalityTx, Kind } from './hospitality-store.ts';
 import { P, milligrams, systemActor } from './heritage.ts';
 import type { Heritage, HeritageContext } from './heritage.ts';
 import { conditionLabels, materialLabels } from './heritage-policy.ts';
@@ -151,6 +151,98 @@ export function makeHeritageRecords(heritage: Heritage, ctx: HeritageContext, op
   async function currentAppraisal(valuableId: string, at: Date, maxAgeDays: number) {
     const since = addDays(istDay(at), -maxAgeDays);
     return (await hosp.find('heritageAppraisals', { valuableId, status: 'attached' }, 200)).filter(a => a.appraisedOn >= since).sort((x, y) => y.appraisedOn.localeCompare(x.appraisedOn))[0] ?? null;
+  }
+
+  // ---- Photos and documents of an ornament (intake form and item drawer). ----
+  // A file chosen in the intake form is uploaded first and held unlinked for its uploader; the intake names it and links it. A file added
+  // from the item drawer links at once. Photos are validated and re-encoded (camera details removed); a PDF is checked and kept as sent.
+  const fileLimits = { maxBytes: 5 * 1024 * 1024, perIntake: 4, perItem: 20 };
+  const fileMeta = (f: HeritageEvidenceFile) => { const { key: _k, ...rest } = f; void _k; return rest; };
+  const fileName = (v: string | null, type: string) => {
+    const base = (v ?? '').replace(/[^A-Za-z0-9 ._()-]/g, '').trim().slice(0, 80);
+    return base || (type === 'application/pdf' ? 'document.pdf' : 'photo.jpg');
+  };
+  async function uploadEvidence(session: string, q: URLSearchParams, declaredType: string, data: Buffer) {
+    const op = await operation(session, 'heritage.evidence.upload');
+    const valuableId = q.get('valuable');
+    let place: Place, target: Valuable | null = null;
+    if (valuableId) {
+      target = await ctx.loadValuable(op, valuableId, [P.custody, P.value]);
+      place = placeOf(target);
+      await gate(op, target.institution, target.id);
+      if (['written_off', 'disposed'].includes(target.status)) return refuse(op, 'item_closed', 409, place, target.id, ctx.facts(target));
+      const count = (await hosp.find('heritageEvidence', { valuableId: target.id, status: 'linked' }, 200)).length;
+      if (count >= fileLimits.perItem) return refuse(op, 'too_many_files', 409, place, target.id, { ...ctx.facts(target), attached: count });
+    } else {
+      const temple = await templeFor(op);
+      place = placeOf({ institution: temple.id, jurisdiction: temple.jurisdiction });
+      await require(op, [P.custody], place, temple.id);
+      await gate(op, temple.id);
+    }
+    const record = target?.id ?? place.id;
+    const declared = declaredType.split(';')[0].trim().toLowerCase();
+    let stored: { bytes: Buffer; contentType: 'image/jpeg' | 'application/pdf'; sha256: string; width?: number; height?: number };
+    if (declared === 'application/pdf') {
+      if (!data.length) return refuse(op, 'file_missing', 400, place, record);
+      if (data.length > fileLimits.maxBytes) return refuse(op, 'file_too_large', 413, place, record, { size: data.length });
+      if (data.subarray(0, 5).toString('latin1') !== '%PDF-') return refuse(op, 'file_type_mismatch', 415, place, record, { size: data.length });
+      stored = { bytes: data, contentType: 'application/pdf', sha256: createHash('sha256').update(data).digest('hex') };
+    } else {
+      const processed = processReceiptImage(data, declaredType);
+      if ('refused' in processed) {
+        const status = processed.refused === 'image_too_large' ? 413 : ['unsupported_image_type', 'unsupported_image_encoding'].includes(processed.refused) ? 415 : 400;
+        return refuse(op, processed.refused, status, place, record, { size: data.length, declaredType: declaredType.slice(0, 40) });
+      }
+      stored = { bytes: processed.bytes, contentType: 'image/jpeg', sha256: processed.sha256, width: processed.width, height: processed.height };
+    }
+    if (!options.images) return refuse(op, 'image_storage_unavailable', 503, place, record);
+    // The same file sent again by the same person (a retry) returns the copy already held.
+    const mine = target ? await hosp.find('heritageEvidence', { valuableId: target.id, status: 'linked' }, 200)
+      : (await hosp.find('heritageEvidence', { institution: place.id, uploadedBy: op.actor.personId, status: 'unlinked' }, 200));
+    const again = mine.find(f => f.sha256 === stored.sha256 && f.uploadedBy === op.actor.personId);
+    if (again) return { file: fileMeta(again), replayed: true };
+    const key = `heritage-evidence/v1/${randomUUID()}.${stored.contentType === 'application/pdf' ? 'pdf' : 'jpg'}`;
+    try { await options.images.put(key, stored.bytes, stored.contentType); }
+    catch (error) { if (error instanceof ObjectStoreError) return refuse(op, 'image_storage_unavailable', 503, place, record); throw error; }
+    const now = op.at.toISOString();
+    const f: HeritageEvidenceFile = { id: randomUUID(), institution: place.id, jurisdiction: place.jurisdiction, name: fileName(q.get('name'), stored.contentType), key, sha256: stored.sha256,
+      size: stored.bytes.length, contentType: stored.contentType, ...(stored.width ? { width: stored.width, height: stored.height } : {}), uploadedBy: op.actor.personId, uploadedAt: now,
+      ...(target ? { valuableId: target.id, registerNumber: target.registerNumber ?? target.id, status: 'linked' as const, linkedAt: now } : { status: 'unlinked' as const }), ...synthetic(op) };
+    try {
+      await write(async tx => {
+        if (await tx.insert('heritageEvidence', f) === 'duplicate') throw new FundRefusal('evidence_conflict', 409);
+        await tx.append(event(op, 'allowed', place, target?.id ?? f.id, { ...(target ? ctx.facts(target) : {}), evidenceFile: f.id, contentType: f.contentType, storedBytes: f.size,
+          fileDigest: 'sha-' + f.sha256.slice(0, 16), ...(f.contentType === 'image/jpeg' ? { metadataRemoved: true } : {}) }));
+      });
+    } catch (error) { await options.images.delete(key).catch(() => undefined); throw error; }
+    return { file: fileMeta(f), replayed: false };
+  }
+  async function readEvidence(session: string, id: string) {
+    const op = await operation(session, 'heritage.evidence.read');
+    const f = uuidPattern.test(id) ? await hosp.get('heritageEvidence', id) : null;
+    const place = f ? placeOf(f) : undefined;
+    // Temple register readers of that temple; the uploader while the file is not yet linked. Never the Ministry.
+    const allowed = !!f && (reader(op, place!) || (f.status === 'unlinked' && f.uploadedBy === op.actor.personId && op.actor.assignment?.institution === f.institution));
+    if (!allowed) return refuse(op, 'permission_denied', 403, place, f?.id ?? id.slice(0, 64));
+    if (!options.images) return refuse(op, 'image_storage_unavailable', 503, place, f!.id);
+    const object = await options.images.get(f!.key).catch(() => null);
+    if (!object) return refuse(op, 'image_unavailable', 404, place, f!.id);
+    await hosp.record(event(op, 'allowed', place, f!.valuableId ?? f!.id, { evidenceFile: f!.id, ...(f!.registerNumber ? { registerNumber: f!.registerNumber } : {}) }));
+    return { body: object.body, contentType: f!.contentType, name: f!.name };
+  }
+  // Intake (src/heritage.ts): the files named must be this person's own unlinked uploads at this temple. Null when one is not.
+  async function intakeFiles(op: Operation, institution: string, ids: string[]) {
+    if (ids.length > fileLimits.perIntake) return null;
+    const files = await Promise.all(ids.map(id => hosp.get('heritageEvidence', id)));
+    return files.every(f => f && f.institution === institution && f.uploadedBy === op.actor.personId && f.status === 'unlinked') ? files as HeritageEvidenceFile[] : null;
+  }
+  async function linkIntakeFiles(ids: string[], v: Valuable) {
+    if (!ids.length) return;
+    const at = new Date().toISOString();
+    await write(tx => tx.updateMany('heritageEvidence', ids, { status: 'unlinked' }, { status: 'linked', valuableId: v.id, registerNumber: v.registerNumber ?? v.id, linkedAt: at }));
+  }
+  async function filesOf(valuableId: string) {
+    return (await hosp.find('heritageEvidence', { valuableId, status: 'linked' }, 200)).sort((a, b) => a.uploadedAt.localeCompare(b.uploadedAt)).map(fileMeta);
   }
 
   // ---- M15-01 staged inventory import. ----
@@ -449,6 +541,6 @@ export function makeHeritageRecords(heritage: Heritage, ctx: HeritageContext, op
       can: { appraise: can(op, P.value, place), stage: can(op, P.custody, place), review: can(op, P.custody, place) || can(op, P.value, place), seal: sealers.some(p => can(op, p, place, readAs(op))) }, channel: channel ? 'simulator' : 'none' };
   }
 
-  return { attachAppraisal, readAppraisal, currentAppraisal, stageImport, reviewImport, applyImport, settleIncident, deliverNotices, retryNotice, sweep, sealArchive, verifyArchive, restoreArchive, overview, check };
+  return { uploadEvidence, readEvidence, intakeFiles, linkIntakeFiles, filesOf, attachAppraisal, readAppraisal, currentAppraisal, stageImport, reviewImport, applyImport, settleIncident, deliverNotices, retryNotice, sweep, sealArchive, verifyArchive, restoreArchive, overview, check };
 }
 export type HeritageRecords = ReturnType<typeof makeHeritageRecords>;

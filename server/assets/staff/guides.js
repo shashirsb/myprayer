@@ -93,7 +93,7 @@ export const topics = {
   'counter': ['Ticket sale', 'Cash handover', 'Reprint', 'Release reservation'],
   'gate': ['Admission exception', 'Gate enrolment', 'Gate access'],
   'refunds': ['Refund', 'Bank settlement'],
-  'funds': ['Donation', 'Hundi', 'Hundi register', 'Receipt correction', 'Valuables', 'Count discrepancy', 'Donation certificate', 'Valuable transfer', 'Valuable disposal', 'Fund alerts', 'Endowment', 'Appraisal evidence'],
+  'funds': ['Donation', 'Hundi', 'Hundi register', 'Receipt correction', 'Valuables', 'Count discrepancy', 'Donation certificate', 'Valuable transfer', 'Valuable disposal', 'Fund alerts', 'Endowment', 'Appraisal evidence', 'Ornament photos'],
   'accommodation': ['Stay', 'Housekeeping', 'Room setup', 'Rate', 'Room maintenance', 'Guest identity', 'Room block', 'Room deposit', 'Booking cancellation', 'Printed slip', 'Test payment'],
   'prasada': ['Meal service', 'Rate', 'Kitchen', 'Kitchen stock', 'Meal availability', 'Meal dispatch', 'Coupon cancellation', 'Printed slip', 'Test payment'],
   'stores': ['Supplies', 'Purchase', 'Invoice', 'Stock transfer', 'Stock count', 'Stock quality', 'Vendor register'],
@@ -657,6 +657,9 @@ export const stageNotes = {
   'Publication media':{
     'Attach media':'Open the intended publication and select its file. Check the attached preview before continuing.',
     'Review rights':'Verify permission to display the file and any restrictions before making it public.'},
+  'Ornament photos':{
+    'Add photo or document':'Open the ornament by its register number. Take a clear photo or choose the gift deed or register page (JPEG, PNG or PDF).',
+    'Check it on the item':'Check that the photo or document now shows on the ornament and is the right one.'},
   'Appraisal evidence':{
     'Appraiser details':'Match the item number with the appraisal. Check the appraiser’s identity and credentials.',
     'Attach report':'Attach the report to that item and verify its date and valuation before sending it for review.'},

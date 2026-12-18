@@ -1007,6 +1007,10 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Attach media', kind: 'Modify', anyOf: ['slot.configure'] },
     { label: 'Review rights', kind: 'Review', anyOf: ['policy.approve'] },
   ],
+  'Ornament photos': [
+    { label: 'Add photo or document', kind: 'Modify', anyOf: ['asset.custody.record', 'asset.valuation.record'] },
+    { label: 'Check it on the item', kind: 'View', anyOf: ['asset.custody.record', 'asset.valuation.record'] },
+  ],
   'Appraisal evidence': [
     { label: 'Appraiser details', kind: 'Modify', anyOf: ['asset.valuation.record'] },
     { label: 'Attach report', kind: 'Modify', anyOf: ['asset.valuation.record'] },

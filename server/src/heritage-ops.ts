@@ -669,10 +669,11 @@ export function makeHeritageOps(ctx: HeritageContext) {
       const ids = new Set([v.id, ...issues.map(i => i.id), ...mine.map(i => i.id), ...discrepancies.map(d => d.id), ...incidents.map(i => i.id), ...coverages.filter(c => c.items.includes(v.id)).map(c => c.id), ...(opening ? [opening.id] : [])]);
       const events = priest ? null : await lineageEvents(v.institution, ids);
       await store.record(event(op, 'allowed', place, v.id, { ...facts(v), ...(priest ? { mode: 'recipient' } : {}) }, 'heritage.item.read'));
+      const files = priest || !ctx.evidenceFiles.list ? [] : await ctx.evidenceFiles.list(v.id);
       const s = eff.settings;
       const myIssue = issues.find(i => i.open);
       return { valuable: v, temple, today, personId: me, settings: s, issues: priest ? issues.filter(i => i.recipient === me) : issues, inspections: priest ? [] : mine.map(i => ({ id: i.id, number: i.number, status: i.status, inspector: i.inspector, startedAt: i.startedAt, line: i.lines.find(l => l.valuableId === v.id)! })),
-        discrepancies: priest ? [] : discrepancies, coverages: priest ? [] : coverages.filter(c => c.items.includes(v.id)), incidents, events, insurance: coverState(v, coverages, today, s),
+        files, discrepancies: priest ? [] : discrepancies, coverages: priest ? [] : coverages.filter(c => c.items.includes(v.id)), incidents, events, insurance: coverState(v, coverages, today, s),
         origin: opening ? { kind: 'hundi' as const, number: opening.number, id: opening.id } : v.source ? { kind: 'intake' as const, number: v.source.intakeNumber, source: v.source.kind, reference: v.source.reference } : null,
         can: {
           receive: v.status === 'awaiting_custody' && can(op, P.custody, place) && v.recordedBy !== me,
@@ -681,6 +682,7 @@ export function makeHeritageOps(ctx: HeritageContext) {
           requestIssue: v.status === 'in_custody' && !v.openIncident && v.condition !== 'damaged' && P.requestIssue.some(p => can(op, p, place)),
           report: live.includes(v.status) && !v.openIncident && (priest || P.report.filter(p => p !== P.recipient).some(p => can(op, p, place))),
           handOver: !!myIssue && myIssue.status === 'authorised' && v.custodian === me && can(op, P.custody, place),
+          addFile: !priest && !!ctx.evidenceFiles.list && !['written_off', 'disposed'].includes(v.status) && [P.custody, P.value].some(p => can(op, p, place)),
         }, issue: myIssue ?? null };
     },
     async detail(session: string, kind: 'issue' | 'inspection' | 'discrepancy' | 'coverage' | 'incident', id: string) {

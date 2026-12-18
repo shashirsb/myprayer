@@ -1172,6 +1172,12 @@ export type HeritageAppraisal = {
   appraisedOn: string; valueMinor: number; key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg';
   uploadedBy: string; uploadedAt: string; status: 'attached' | 'withdrawn'; withdrawn?: { by: string; at: string; reason: string }; synthetic?: boolean;
 };
+// A photo or document (PDF) of an ornament, chosen in the intake form or added to the item later. Uploaded first and held unlinked by its
+// uploader until the intake is recorded; then linked to the item. Photos are re-encoded (metadata removed); PDFs are kept as sent.
+export type HeritageEvidenceFile = {
+  id: string; institution: string; jurisdiction?: string; valuableId?: string; registerNumber?: string; name: string; key: string; sha256: string; size: number;
+  contentType: 'image/jpeg' | 'application/pdf'; width?: number; height?: number; uploadedBy: string; uploadedAt: string; status: 'unlinked' | 'linked'; linkedAt?: string; synthetic?: boolean;
+};
 export type HeritageImportRow = { line: number; fields: Record<string, string>; errors: string[]; valuableId?: string; registerNumber?: string; outcome?: 'intaken' | 'replayed' | 'refused'; refusal?: string };
 export type HeritageImport = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; reference: string; status: 'staged' | 'approved' | 'rejected' | 'applied';
@@ -1336,7 +1342,7 @@ export type Kinds = {
   ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint; publicStays: PublicStay; guestDocuments: GuestDocument; roomDeposits: RoomDeposit; mealDispatches: MealDispatch; publicAmenityBookings: PublicAmenityBooking;
   assetValuations: AssetValuation; assetDepreciationRuns: AssetDepreciationRun; assetDisposals: AssetDisposal; assetTransfers: AssetTransfer; assetSchedules: AssetSchedule;
   assetSpares: AssetSpare; assetSpareMoves: AssetSpareMove; assetTags: AssetTag;
-  heritageAppraisals: HeritageAppraisal; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
+  heritageAppraisals: HeritageAppraisal; heritageEvidence: HeritageEvidenceFile; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
   govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
@@ -1378,7 +1384,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
   assetValuations: 'id', assetDepreciationRuns: 'key', assetDisposals: 'id', assetTransfers: 'id', assetSchedules: 'id', assetSpares: 'id', assetSpareMoves: 'id', assetTags: 'id',
-  heritageAppraisals: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
+  heritageAppraisals: 'id', heritageEvidence: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
   govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
@@ -1601,6 +1607,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   assetSpareMoves: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   assetTags: [['id'], ['code'], ['assetId', 'active']],
   heritageAppraisals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  heritageEvidence: [['id']],
   heritageImports: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   heritageNotices: [['id'], ['dedupeKey']],
   heritageJournal: [['id'], ['institution', 'sourceKey']],

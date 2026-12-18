@@ -242,6 +242,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   if (heritage && heritageOps && heritageRecords) {
     // Valuations above the JH-11 threshold rest on a current appraisal document; postings and notices follow a closure or claim decision.
     heritage.ctx.appraisalLookup.current = heritageRecords.currentAppraisal;
+    heritage.ctx.evidenceFiles.check = heritageRecords.intakeFiles; heritage.ctx.evidenceFiles.link = heritageRecords.linkIntakeFiles; heritage.ctx.evidenceFiles.list = heritageRecords.filesOf;
     const close = heritageOps.closeIncident, decide = heritageOps.decideClaim, report = heritageOps.reportIncident;
     heritageOps.closeIncident = async (session, body) => { const r = await close(session, body); await heritageRecords.settleIncident(r.id).catch(() => undefined); return r; };
     heritageOps.decideClaim = async (session, body) => { const r = await decide(session, body); await heritageRecords.settleIncident(r.id).catch(() => undefined); return r; };

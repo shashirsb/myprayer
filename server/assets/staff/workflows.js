@@ -283,6 +283,8 @@ export function registerWorkflows(path) {
     ['Release','hold-release'], ['Check slot availability']);
   path('Publication media', 'Match the file to the publication and check the permission to display it.',
     ['Attach media','/v1/institutional/publications/media'], ['Review rights']);
+  path('Ornament photos', 'Check the photo or document is of this ornament (register number and description) before uploading.',
+    ['Add photo or document','/v1/heritage/evidence'], ['Check it on the item']);
   path('Appraisal evidence', 'Check the item number and appraiser credentials before attaching the report.',
     ['Appraiser details','data-appraisal-details'], ['Attach report']);
   path('Gate access', 'Match the enrolment code to this device and gate. Wait for the scan result before admitting anyone.',
@@ -321,7 +323,7 @@ assign('Ritual|Ritual statement|Ritual restrictions|Endowed service|Ritual suppl
 assign('Cleaning round|Cleaning contract|Cleaning invoice|Cleaning supplies|Cleaning sensor|Cleaning setup|Cleaning follow-up', 'Ask the sanitation supervisor to check the location, crew and open inspection findings. Confirm any corrective work before closure.');
 assign('Festival|Incident|Festival announcements|Festival counter|Festival calendar|Festival planning|Festival referral|Festival changes|Festival staffing|Crowd control|Festival notice|Festival sanitation|Festival operations|Procession|Festival review', 'Give the event or incident reference to the festival coordinator. Confirm the approved plan, duty assignment and latest operational status.');
 assign('Pilgrim service|Item custody|Parking|Service point|Pilgrim visit|Lost claim token|Custody handover|Unclaimed item|Tonsure|Service fees|Pilgrim service setup|Transport route|Lost property|Queue token', 'Ask the service desk supervisor to verify the assigned service point, token and last recorded handover.');
-assign('Heritage custody|Heritage register|Heritage inspection|Heritage discrepancy|Heritage insurance|Heritage incident|Heritage archive|Heritage import|Appraisal evidence', 'Ask the custodian to check the register entry, latest inspection and supporting evidence before any change of custody.');
+assign('Heritage custody|Heritage register|Heritage inspection|Heritage discrepancy|Heritage insurance|Heritage incident|Heritage archive|Heritage import|Appraisal evidence|Ornament photos', 'Ask the custodian to check the register entry, latest inspection and supporting evidence before any change of custody.');
 assign('Tender|Contract|Sealed bids|Tender clarification|Reverse auction|Tender challenge|Tender security|Rate contract|Concession|Tender changes|Bid evaluation', 'Ask the tender officer to verify the current stage, deadline and outstanding decisions. Keep sealed bid details confidential.');
 assign('Works amendment|Works milestone|Works measurement|Defect repair|Works bill', 'Ask the assigned engineer to check the work order, measurements and inspection status before certification.');
 assign('Decision|Government case|Committee meeting|Governance follow-up|Inspection findings|Direction compliance|Court order', 'Ask the responsible case or committee officer to confirm the current direction and required sign-off. Do not proceed while a restriction applies.');

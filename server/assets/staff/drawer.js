@@ -1941,11 +1941,14 @@ document.addEventListener('submit', async event => {
     const consequence = form.querySelector('.consequence')?.textContent.trim() || form.dataset.confirm || 'This cannot be undone from here.';
     if (!await confirmModal({ title: label + '?', body: consequence, confirm: label })) return;
   }
+  // Jewellery and heritage intake: chosen photos and documents are uploaded first and named in the form (see heritageFiles below).
+  if (form.querySelector('[data-hx-files] [data-hx-ids]') && !heritageFilesReady(form)) return;
   const finishSave = savedForms([form, ...otherDrafts]);
   clearFormNotes(form);
   submit.disabled = true;
   submit.setAttribute('aria-busy', 'true');
   try {
+    if (form.querySelector('[data-hx-files] [data-hx-ids]') && !await uploadHeritageFiles(form.querySelector('[data-hx-files]'))) return;
     const response = await fetch(form.getAttribute('action'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...formBody(form), ...(submit.name ? { [submit.name]: submit.value } : {}) }) });
     const result = await response.json();
@@ -2428,4 +2431,109 @@ function applyKindSwitch(select) {
 document.addEventListener('change', event => {
   const select = event.target.closest?.('select[data-kind-switch]');
   if (select) applyKindSwitch(select);
+});
+
+// Jewellery and heritage: photos and documents of an ornament. The picker keeps the chosen files (at most 4) with a preview and a Remove
+// button. Photos are redrawn on a canvas (orientation applied, at most 2048 px, JPEG) so camera details never leave the device and phone
+// photos fit the 5 MB limit; PDFs are sent as they are. In the intake form the files are uploaded when the form is sent and their ids go in
+// evidenceFiles; in the item drawer, Upload attaches them to the item at once.
+const hxChosen = new WeakMap();
+const hxMessages = {
+  file_too_large: 'A file is larger than 5 MB. Choose a smaller file.', image_too_large: 'A photo is larger than 5 MB. Take it again or choose a smaller one.',
+  file_type_mismatch: 'A file is not a real PDF. Choose another file.', unsupported_image_type: 'Only photos (JPEG or PNG) and PDF documents can be added.',
+  invalid_image: 'A photo could not be read. Choose another one.', image_type_mismatch: 'A file is not the type it claims to be.', too_many_files: 'This ornament already has the most files allowed.',
+  image_storage_unavailable: 'Files cannot be stored right now. Try again shortly.', permission_denied: 'You are not allowed to add files here.', item_closed: 'This ornament is closed; no files can be added.',
+};
+const hxList = box => { let list = hxChosen.get(box); if (!list) hxChosen.set(box, list = []); return list; };
+function hxRender(box) {
+  const ul = box.querySelector('[data-hx-chosen]');
+  for (const li of ul.querySelectorAll('[data-hx-item]')) { const img = li.querySelector('img'); if (img) URL.revokeObjectURL(img.src); li.remove(); }
+  const list = hxList(box);
+  ul.querySelector('[data-hx-none]').hidden = list.length > 0;
+  list.forEach((entry, i) => {
+    const li = document.createElement('li');
+    li.dataset.hxItem = entry.file.name;
+    if (entry.file.type === 'application/pdf') li.append(Object.assign(document.createElement('span'), { className: 'hx-pdf', textContent: 'PDF' }));
+    else li.append(Object.assign(document.createElement('img'), { src: URL.createObjectURL(entry.file), alt: 'Chosen photo ' + entry.file.name, width: 96, height: 72 }));
+    li.append(Object.assign(document.createElement('span'), { textContent: `${entry.file.name} (${Math.max(1, Math.round(entry.file.size / 1024))} KB)${entry.id ? ' · uploaded' : ''}` }));
+    const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-secondary', textContent: 'Remove' });
+    remove.onclick = () => { list.splice(i, 1); hxSync(box); hxRender(box); };
+    li.append(remove);
+    ul.append(li);
+  });
+}
+function hxSync(box) { const ids = box.querySelector('[data-hx-ids]'); if (ids) ids.value = hxList(box).map(x => x.id).filter(Boolean).join(','); }
+document.addEventListener('change', event => {
+  const input = event.target.closest?.('[data-hx-file]');
+  if (!input) return;
+  const box = input.closest('[data-hx-files]'), list = hxList(box), error = box.querySelector('[data-hx-error]');
+  error.textContent = '';
+  for (const file of input.files ?? []) {
+    if (list.length >= 4) { error.textContent = 'At most 4 files. Remove one to add another.'; break; }
+    if (file.type !== 'application/pdf' && !file.type.startsWith('image/')) { error.textContent = hxMessages.unsupported_image_type; continue; }
+    if (file.type === 'application/pdf' && file.size > 5 * 1024 * 1024) { error.textContent = hxMessages.file_too_large; continue; }
+    list.push({ file });
+  }
+  input.value = '';
+  hxSync(box); hxRender(box);
+});
+function heritageFilesReady(form) {
+  const box = form.querySelector('[data-hx-files]');
+  if (box.hasAttribute('data-required') && !hxList(box).length && !form.elements.namedItem('evidenceRef')?.value.trim()) {
+    box.querySelector('[data-hx-error]').textContent = 'Add a photo or document of the ornament.';
+    box.scrollIntoView({ block: 'center' });
+    return false;
+  }
+  return true;
+}
+async function hxPrepare(file) {
+  if (file.type === 'application/pdf') return file;
+  let bitmap;
+  try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { throw new Error('invalid_image'); }
+  try {
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('invalid_image')), 'image/jpeg', 0.88));
+    if (blob.size > 5 * 1024 * 1024) throw new Error('image_too_large');
+    return blob;
+  } finally { bitmap.close?.(); }
+}
+// Uploads every chosen file not yet uploaded. True when all are stored (their ids are then in the form).
+async function uploadHeritageFiles(box) {
+  const error = box.querySelector('[data-hx-error]');
+  error.textContent = '';
+  for (const entry of hxList(box)) {
+    if (entry.id) continue;
+    try {
+      const body = await hxPrepare(entry.file);
+      const q = new URLSearchParams({ name: entry.file.name.slice(0, 80) });
+      if (box.dataset.valuable) q.set('valuable', box.dataset.valuable);
+      const response = await fetch('/v1/heritage/evidence?' + q, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': entry.file.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' }, body });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.file?.id) throw new Error(result.error || 'upload_failed');
+      entry.id = result.file.id;
+    } catch (e) {
+      error.textContent = `${entry.file.name}: ${hxMessages[e.message] ?? 'The file could not be uploaded. Check your connection and try again.'}`;
+      hxSync(box); hxRender(box);
+      revealFormError(error);
+      return false;
+    }
+  }
+  hxSync(box); hxRender(box);
+  return true;
+}
+// Item drawer: Upload attaches the chosen files to the ornament, then shows the drawer again.
+document.addEventListener('submit', async event => {
+  const form = event.target.closest?.('[data-hx-add]');
+  if (!form) return;
+  event.preventDefault();
+  const box = form.querySelector('[data-hx-files]'), button = form.querySelector('button[type=submit]');
+  if (!hxList(box).length) { box.querySelector('[data-hx-error]').textContent = 'Choose a photo or document first.'; return; }
+  button.disabled = true; button.setAttribute('aria-busy', 'true');
+  try {
+    if (!await uploadHeritageFiles(box)) return;
+    toast('Added to the ornament.');
+    location.reload();
+  } finally { button.disabled = false; button.removeAttribute('aria-busy'); }
 });
