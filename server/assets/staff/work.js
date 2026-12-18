@@ -177,8 +177,6 @@ function place() {
     if (fresh) {
       moved?.remove();
       side.querySelector('.mobile-menu-head')?.after(fresh);
-      const all = side.querySelector('.desk-all');
-      if (all && fresh.querySelector('li')) all.open = false;
       side.scrollTop = 0;
       void otherWork(fresh);
     }

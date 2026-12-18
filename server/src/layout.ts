@@ -111,7 +111,7 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
     <div class="mobile-menu-head"><div><strong><img class="brand-logo" src="/staff/art/mytemple-logo" alt="" width="60" height="60">mytemple</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}<span>Close</span></button></div>
     <label>${icon('search', 16)}<input type="search" autocomplete="off" data-nav-filter aria-label="Find a destination" placeholder="Find a destination" enterkeyhint="go"></label>
     <span role="status" data-nav-status></span></div><ul class="nav-list desk-nav">${shortcuts}</ul>
-    <details class="desk-all"${current.split('?')[0] !== '/'+context.workspace || route.selected ? ' open' : ''}><summary>All destinations</summary><ul class="nav-list">${menu.map(group).join('')}</ul></details>` +
+    <details class="desk-all" open><summary>All services</summary><ul class="nav-list">${menu.map(group).join('')}</ul></details>` +
     `<ul class="nav-list nav-footer">${group(footer)}</ul>` +
     // The red block of the side panel: the Org chart, How it works (assets/staff/how.js opens this page's guide, else the guides page), search
     // and Sign out stay in reach on every page. On a phone the same block closes the menu.
