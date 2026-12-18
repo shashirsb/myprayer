@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoModuleAdmin, demoSecondCounter } from '../dev/demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
-import { administratorOf, isModuleAdministrator, modulesOfAdministrator, replacedByAdministrator } from '../src/module-administrators.ts';
+import { administratorOf, isModuleAdministrator, moduleAdministrators, modulesOfAdministrator, replacedByAdministrator } from '../src/module-administrators.ts';
 import { assignableRoles, isRetiredRole, roleTemplate } from '../src/roles.ts';
 import { workingRoles } from '../src/module-milestones.ts';
 
@@ -23,6 +23,11 @@ test('MA-1: every module has one administrator role; the supervisor-type roles i
   assert.ok(roleTemplate('ticketing-supervisor').every(p => roleTemplate('ticketing-administrator').includes(p)), 'the administrator keeps the supervisor\'s work');
   assert.deepEqual(modulesOfAdministrator('institutions-administrator'), ['mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates']);
   assert.ok(!Object.values(workingRoles).flat().some(r => isRetiredRole(r)), 'the staff milestone names no retired role');
+  // Laptop, 2026-12-18: proposing the e-ticket administrator with every permission ticked was refused (slot.configure listed twice).
+  for (const role of Object.keys(moduleAdministrators)) for (const eoFinal of [false, true]) for (const line of [false, true]) {
+    const t = roleTemplate(role, eoFinal, line);
+    assert.equal(new Set(t).size, t.length, role + ' has no duplicate permission');
+  }
 });
 
 test('MA-1: a module opens after the administrator asks, the EO approves and the Ministry approves; nobody else asks', async () => {
