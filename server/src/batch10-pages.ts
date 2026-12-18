@@ -38,9 +38,9 @@ function deliveryLog(log: Row[] | null, kinds: [string, string][], attr: string)
 export async function fundNoticesPage(n: FundNotices, session: string, ministry: boolean): Promise<{ main: Panel }> {
   const v = await n.inbox(session);
   const back = ministry ? '/ministry/funds' : '/temple/donations/reconcile';
-  return { main: drawer({ id: 'page-title', title: 'Fund variance notices', subtitle: (v.temple ? v.temple.name + ' · ' : 'Ministry finance oversight · ') + 'raised, escalated and resolved alerts', close: back, back, backLabel: ministry ? 'Fund oversight' : 'Reconciliation',
-    body: '<p class="note" data-fund-notice-note>Notices name the alert reference, kind and amount only, never donor details. SMS goes only to the local simulator in this build; the channels and recipients await the department (FX-2).</p>'
-      + inbox(v.notifications, '/v1/notices/funds/read', 'data-fund-notices') + deliveryLog(v.log, fundKinds, 'data-fund-notice-log') }) };
+  return { main: drawer({ id: 'page-title', title: 'Notices', subtitle: (v.temple ? v.temple.name + ' · ' : 'All temples · ') + 'problems with donation and hundi money', close: back, back, backLabel: ministry ? 'Donations and hundi' : 'Bank deposits',
+    body: inbox(v.notifications, '/v1/notices/funds/read', 'data-fund-notices') + deliveryLog(v.log, fundKinds, 'data-fund-notice-log')
+      + '<p class="note" data-fund-notice-note>A notice never shows donor details. SMS is a test only in this build: no real message is sent until the department confirms who receives it (FX-2).</p>' }) };
 }
 
 export async function institutionalNoticesPage(n: InstitutionalNotices, session: string): Promise<{ main: Panel }> {

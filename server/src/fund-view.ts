@@ -15,6 +15,7 @@ import type { DonationReceipt, DonorDetail, HundiOpening, Remittance } from './f
 import { effectiveTotal } from './funds-store.ts';
 import type { makeHundi } from './hundi.ts';
 import { chip, countLinks, section, table } from './layout.ts';
+import { alertLabel } from './fund-extra-view.ts';
 import { deciders, facts, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, recorders, stageStrip, things, witnessRoles, work, workCols, workQueue } from './fund-ux.ts';
 import type { People, QueueItem } from './fund-ux.ts';
 import { roleLabel } from './module-milestones.ts';
@@ -62,7 +63,7 @@ export function donationsPage(view: CounterView, templeName: string, guidance?: 
     `${e(r.donorKind === 'anonymous' ? 'Anonymous' : r.donorDisplay)}`, rupees(r.amountMinor), e(modeLabel[r.mode]), `<span data-receipt-state>${chip(receiptWords(r), r.status === 'voided' ? 'neutral' : r.reconciledAt ? 'ok' : r.remittanceId ? 'warn' : 'neutral')}</span>`]);
   const totals = (title: string, list: [string, number][]) => table({ caption: title, head: [title, 'Amount'], rows: list.map(([k, v]) => [e(modeLabel[k] ?? k), rupees(v)]), numeric: [1], empty: 'None.' });
   const queue = workQueue(`${today ? 'Today' : view.businessDay}: ${view.counted} receipt${view.counted === 1 ? '' : 's'}, ${money(view.total)}`, view.receipts.map(r => ({ title: money(r.amountMinor), href: receiptUrl(r.id),
-    note: `${plainNumber(r.number)}, ${r.status === 'voided' ? 'cancelled' : r.fund.name}` })), 5);
+    note: `${plainNumber(r.number)}, ${r.status === 'voided' ? 'cancelled' : r.fund.name}` })), 5, true);
   const strip = `<dl class="settlement-totals fund-today" data-donation-total="${view.total}"><dt>${today ? 'Today' : e(view.businessDay)}</dt><dd>${view.counted} receipt${view.counted === 1 ? '' : 's'}${view.receipts.length !== view.counted ? ` (+${view.receipts.length - view.counted} cancelled)` : ''}</dd><dt>Total</dt><dd><strong>${rupees(view.total)}</strong></dd></dl>`;
   const list = `<div class="fund-list"><h3>${today ? 'Today’s receipts' : 'Receipts on ' + e(view.businessDay)}</h3>` + table({ caption: 'Donation receipts', head: ['Receipt', 'Donor', 'Amount', 'Paid by', 'Status'], rows, numeric: [2],
     empty: today ? 'No receipts yet today. Each donation you record appears here.' : 'No receipts on this day. Pick another day under More details.', attrs: 'data-donation-list' }) + '</div>';
@@ -84,14 +85,14 @@ export function newDonationDrawer(view: CounterView) {
   const p = view.policy;
   const fundName = (f: FundPolicy['funds'][number]) => f.kind === 'designated' ? f.name + ' (for a set purpose)' : f.name;
   const body = view.canIssue && view.module.state === 'active' ? form('/v1/funds/donations', 'donation-issue', hidden('requestKey', 'don-' + key()) +
-    `<div class="work-a"><label class="work-amount">Amount (₹) <input name="amount" data-keypad aria-describedby="donation-range" inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?" required autocomplete="off" placeholder="0"><small id="donation-range">From ${money(p.donation.minAmountMinor)} to ${money(p.donation.maxAmountMinor)}. Numbers only, no commas.</small></label></div>` +
+    `<div class="work-a"><label class="work-amount">Amount (₹) <input name="amount" data-keypad aria-describedby="donation-range" inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?" required autocomplete="off" placeholder="0"><small id="donation-range">From ${money(p.donation.minAmountMinor)} to ${money(p.donation.maxAmountMinor)}. Numbers only, no commas.</small></label><div class="donation-review"><p data-donation-preview aria-live="polite">Check the fund, amount, payment and name.</p></div></div>` +
     `<div class="work-b">` + select('mode', 'Paid by', p.donation.modes.map(m => [m, modeLabel[m]])) +
     `<label><span data-reference-label>Payment reference (leave blank for cash)</span> <input name="reference" data-required-modes="${e(p.donation.referenceRequired.join(','))}" maxlength="64" autocomplete="off" spellcheck="false" placeholder="As printed on the slip, or shown on the payment screen"></label>` +
     select('fund', 'Fund the donor asked for', p.funds.map(f => [f.id, fundName(f)])) +
     `<fieldset class="yes-no"><legend>Whose name goes on the receipt?</legend><label><input type="radio" name="donorKind" value="named" checked> Give a name</label><label><input type="radio" name="donorKind" value="anonymous"> Anonymous</label></fieldset>` +
     `<label>Donor’s name <input name="donor.name" minlength="2" maxlength="120" autocomplete="off" placeholder="As the donor wants it printed"></label><div class="work-pair"><label>Mobile${p.donation.donorPhoneRequired ? '' : ' (optional)'} <input name="donor.phone"${p.donation.donorPhoneRequired ? ' required' : ''} inputmode="tel" maxlength="16" autocomplete="off" placeholder="10 digits"></label>` +
     `<label>Address (optional) <input name="donor.address" maxlength="200" autocomplete="off"></label></div>` +
-    `<div class="donation-review"><p data-donation-preview aria-live="polite">Check the fund, amount, payment and name.</p></div></div>`, 'Give the receipt') +
+    '</div>', 'Give the receipt') +
     '<p class="work-note">Record only money you already have in hand or on the screen. The receipt number cannot be changed later. If the screen shows a network error, press the same button again: it will not make a second receipt.</p>'
     : '<p data-cannot-issue>Recording donations needs a counter role at a counter of this temple, and donations must be switched on. Ask your Executive Officer.</p>';
   return drawer({ id: 'donation-new-title', title: 'New donation', subtitle: view.station ? counterName(view.station) : 'Gives the donor a numbered receipt', close: donationsUrl, body: work(body) });
@@ -163,7 +164,7 @@ export function reconcilePage(report: Reconciliation, hundi: HundiSummary, templ
     o.remittance ? rupees(o.remittance.amountMinor) : '—', o.remittance ? rupees(o.remittance.varianceMinor) : '—']);
   const others = review.filter(r => r.createdBy !== viewer.login);
   const queue = report.canReview && !report.canRecord ? workQueue(things(others.length, 'deposit needs', 'deposits need'), others.map(r => ({ title: r.varianceMinor < 0 ? `${money(-r.varianceMinor)} less in the bank` : `${money(r.varianceMinor)} more in the bank`, note: 'Slip ' + r.reference, href: remittanceUrl(r.id) })))
-    : workQueue(report.unremitted.length ? `${report.unremitted.length} receipt${report.unremitted.length === 1 ? '' : 's'} to bank, ${money(unbanked)}` : 'All receipts are banked', report.remittances.map(r => ({ title: money(r.amountMinor), note: `Slip ${r.reference}, ${r.status === 'matched' ? 'matches' : r.status === 'variance_review' ? 'being checked' : r.status === 'variance_accepted' ? 'difference accepted' : 'sent back'}`, href: remittanceUrl(r.id) })), 5);
+    : workQueue(report.unremitted.length ? `${report.unremitted.length} receipt${report.unremitted.length === 1 ? '' : 's'} to bank, ${money(unbanked)}` : 'All receipts are banked', report.remittances.map(r => ({ title: money(r.amountMinor), note: `Slip ${r.reference}, ${r.status === 'matched' ? 'matches' : r.status === 'variance_review' ? 'being checked' : r.status === 'variance_accepted' ? 'difference accepted' : 'sent back'}`, href: remittanceUrl(r.id) })), 5, true);
   const card = report.module.state !== 'active' ? '' : report.canRecord
     ? jobCard({ kicker: 'Accounts · bank the money', eyebrow: report.unremitted.length ? 'Your turn' : 'All banked', title: report.unremitted.length ? `Bank ${report.unremitted.length} donation${report.unremitted.length === 1 ? '' : 's'}` : 'Every receipt is in a bank deposit',
         lead: report.unremitted.length ? `<strong>${money(unbanked)}</strong> is not banked yet. Take the money to the bank, then save the slip here.` : 'Nothing is waiting to be banked. New receipts from the counter appear here.',
@@ -236,7 +237,7 @@ export function hundiPage(view: HundiOverview, templeName: string, extra = '', g
   const waitRows = waiting.map(o => { const n = nextOnCount(o); const who = n.roles.flatMap(r => (people[r] ?? []).filter(p => !p.you && !(o.status === 'awaiting_witness' && [o.preparedBy, ...(o.count ? [o.count.countedBy] : [])].includes(p.login ?? ''))).map(p => p.name));
     return `<li><a data-opens-drawer href="${e(openingUrl(o.id))}"><b>Box ${e(o.boxCode)}${o.count ? ', ' + money(effectiveTotal(o)) : ''}</b><span>${e(n.text)}</span><small>${who.length ? 'Who can do it: ' + e([...new Set(who)].slice(0, 3).join(', ')) : e(n.roles.map(r => roleLabel(r)).join(' or '))}</small></a></li>`; }).join('');
   const awaiting = view.valuables.filter(v => v.status === 'awaiting_custody');
-  const custody = awaiting.map(v => `<li class="work-item" data-valuable="${e(v.id)}"><div><h3>${e(v.description)}</h3><p>${v.quantity} ${e(v.category.replace('_', ' '))}${v.weightMilligrams !== undefined ? ', ' + String(v.weightMilligrams / 1000) + ' g' : ''}, from box ${e(v.boxCode)}, count ${e(shortNumber(v.openingNumber))}</p></div>` +
+  const custody = awaiting.map(v => `<li class="work-item work" data-work data-valuable="${e(v.id)}"><div><h3>${e(v.description)}</h3><p>${v.quantity} ${e(v.category.replace('_', ' '))}${v.weightMilligrams !== undefined ? ', ' + String(v.weightMilligrams / 1000) + ' g' : ''}, from box ${e(v.boxCode)}, count ${e(shortNumber(v.openingNumber))}</p></div>` +
     (view.canCustody ? form('/v1/hundi/valuables/custody', 'valuable-custody', hidden('valuable', v.id) + '<label>Page or number in the valuables register <input name="registerRef" required maxlength="64"></label>', 'I have taken it') : '') + '</li>').join('');
   const card = !active ? '' : counter
     ? jobCard({ kicker: 'Hundi', eyebrow: 'Your turn', title: live.length ? 'Count a hundi box' : 'Register your first box',
@@ -284,15 +285,19 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
   const o = view.opening, c = view.can, p = view.policy;
   const busy = [o.preparedBy, ...(o.count ? [o.count.countedBy] : [])];
   const reason = (ph: string) => `<label>Your reason <input name="reason" minlength="5" maxlength="300" required placeholder="${ph}"></label>`;
-  const decideOn = (x: HundiOpening['exceptions'][number], name: string, decision: string, label: string, ph: string, second = false) => form('/v1/hundi/exceptions/review', name, hidden('opening', o.id) + hidden('exception', x.id) + hidden('decision', decision) + reason(ph), label, second);
+  type Problem = HundiOpening['exceptions'][number];
+  const of = (x: Problem, decision: string) => hidden('opening', o.id) + hidden('exception', x.id) + hidden('decision', decision);
+  const acceptIt = (x: Problem, label: string, ph: string, second = false) => form('/v1/hundi/exceptions/review', 'exception-accept', of(x, 'accept') + reason(ph), label, second);
+  const recountIt = (x: Problem, label: string, ph: string) => form('/v1/hundi/exceptions/review', 'exception-recount', of(x, 'recount') + reason(ph), label);
+  const rejectIt = (x: Problem, label: string, ph: string) => form('/v1/hundi/exceptions/review', 'exception-reject', of(x, 'reject') + reason(ph), label, true);
   const back = (label: string, body: string) => `<details class="decide-back"><summary>${label}</summary>${body}</details>`;
-  const exc = o.exceptions.map(x => `<li class="work-item" data-exception="${x.kind}" data-exception-status="${x.status}"><h3>${e(problemWords[x.kind] ?? x.kind.replaceAll('_', ' '))}</h3><p>${e(x.detail)}` +
+  const exc = o.exceptions.map(x => `<li class="work-item work" data-work data-exception="${x.kind}" data-exception-status="${x.status}"><h3>${e(problemWords[x.kind] ?? x.kind.replaceAll('_', ' '))}</h3><p>${e(x.detail)}` +
     `${x.evidenceRefs?.length ? ', evidence ' + x.evidenceRefs.map(e).join(', ') : ''}</p>${x.status === 'open' ? '' : `<p class="work-state">${chip(x.status === 'accepted' ? 'Accepted' : x.status.replaceAll('_', ' '), 'neutral')}${x.decisionReason ? ' ' + e(x.decisionReason) : ''}</p>`}` +
     (x.status === 'open' && c.review ? `<div class="decide-act">` + (x.kind === 'seal_discrepancy'
-      ? decideOn(x, 'exception-accept', 'accept', 'Accept it and let them close the box', 'For example: checked the photo')
+      ? acceptIt(x, 'Accept it and let them close the box', 'For example: checked the photo')
       : x.kind === 'witness_dispute'
-        ? decideOn(x, 'exception-recount', 'recount', 'Ask for a new count', 'For example: the photo shows one note less') + back('Accept the first count instead', decideOn(x, 'exception-accept', 'accept', 'Accept the first count', 'For example: checked the photo', true))
-        : decideOn(x, 'exception-accept', 'accept', 'Accept the difference', 'For example: bank refused one torn ₹50 note') + back('Send it back instead', decideOn(x, 'exception-reject', 'reject', 'Send back, enter the deposit again', 'Tell them what to fix', true))) + '</div><p class="work-note">The reason is saved with your decision.</p>'
+        ? recountIt(x, 'Ask for a new count', 'For example: the photo shows one note less') + back('Accept the first count instead', acceptIt(x, 'Accept the first count', 'For example: checked the photo', true))
+        : acceptIt(x, 'Accept the difference', 'For example: bank refused one torn ₹50 note') + back('Send it back instead', rejectIt(x, 'Send back, enter the deposit again', 'Tell them what to fix'))) + '</div><p class="work-note">The reason is saved with your decision.</p>'
       : x.status === 'open' ? c.self ? '<p>You worked on this count, so someone else decides.</p>' + peopleCards(people, deciders(people), 'Waiting for', busy, 2) : peopleCards(people, deciders(people), 'Waiting for', busy, 2) : '') + '</li>').join('');
   // The count (like the paper hundi sheet): pieces of each note and coin, the amount of each row, notes and coins totals, the grand total and
   // the amount in words, added up in the browser as pieces are typed (the server computes the count it records). Save draft keeps the
@@ -325,7 +330,7 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
     `<label class="work-amount">What total did you count? (₹) <input name="observedTotal" inputmode="decimal" autocomplete="off"></label>` +
     `<fieldset class="yes-no"><legend>Does it match the count on this screen?</legend><label><input type="radio" name="decision" value="attest" checked> Yes, I sign</label><label><input type="radio" name="decision" value="dispute"> It does not match</label></fieldset>` +
     `<label data-dispute-reason>What is different? (needed if it does not match) <input name="reason" maxlength="300" placeholder="For example: one ₹500 note less"></label>`, 'Sign as witness') : '';
-  const witnesses = `<h3>Witnesses (${o.witnesses.length} of ${p.hundi.witnessesRequired})</h3>` + (o.witnesses.length ? `<ul data-witnesses>${o.witnesses.map(w => `<li>${e(nameOf(people, w.personId))} , ${e(roleLabel(w.role))}, ${e(ist(w.at))}, ${w.stepUp === 'verified' ? 'face verified' : 'development sign-in'}</li>`).join('')}</ul>` : '<p>Nobody has signed yet.</p>') +
+  const witnesses = `<h3>Witnesses (${o.witnesses.length} of ${p.hundi.witnessesRequired})</h3>` + (o.witnesses.length ? `<ul data-witnesses>${o.witnesses.map(w => `<li>${e(nameOf(people, w.personId))}, ${e(roleLabel(w.role))}, ${e(ist(w.at))}, ${w.stepUp === 'verified' ? 'face verified' : 'development sign-in'}</li>`).join('')}</ul>` : '<p>Nobody has signed yet.</p>') +
     (o.status === 'awaiting_witness' && c.self ? '<p data-self-witness>You opened or counted this box, so someone else must witness it.</p>' : '');
   const finalize = o.status === 'ready' && c.finalize ? form('/v1/hundi/openings/finalize', 'hundi-finalize', hidden('opening', o.id) + '<label class="work-amount">Number on the new seal <input name="newSeal" required maxlength="40" autocomplete="off"></label>', 'Reseal and close the count') : '';
   const remit = o.status === 'finalized' && !o.remittance && c.remit ? form('/v1/hundi/openings/remit', 'hundi-remit', hidden('opening', o.id) +
@@ -367,20 +372,20 @@ function ministryTempleCard(r: MinistryView['rows'][number], view: MinistryView,
   const t = r.temple;
   const eo = peopleCards(people, ['executive-officer'], 'Temple contact', [], 1);
   const reason = (value: string) => `<label>Reason (you can change it) <textarea name="reason" minlength="5" maxlength="250" required>${e(value)}</textarea></label>`;
-  const wrap = (eyebrow: string, title: string, body: string, kind: string) => `<section class="eticket-path ministry-card" data-ministry-card="funds-${kind}"><span class="path-kicker">${e(eyebrow)}</span>` +
+  const wrap = (eyebrow: string, title: string, body: string, kind: string) => `<section class="work fund-temple" data-work id="funds-${e(t.id)}" data-ministry-card="funds-${kind}"><span class="work-kicker">${e(eyebrow)}</span>` +
     `<h2><span data-funds-temple="${e(t.id)}">${e(t.name)}</span>: ${title}</h2><p class="ministry-facts">${e(templeIdentifier(t))} · ${e(t.jurisdiction)} · Donations and hundi: <span data-funds-state="${e(r.module.state)}">${e(stateWords[r.module.state] ?? r.module.state)}</span></p>${body}</section>`;
-  const summary = r.module.state === 'not_requested' ? '' : `<p>${r.donations.count} donation${r.donations.count === 1 ? '' : 's'} · ${rupees(r.donations.totalMinor)} collected · ${rupees(r.donations.unremittedMinor)} not banked yet` +
-    `${r.remittancesInReview ? ` · ${r.remittancesInReview} bank deposit${r.remittancesInReview === 1 ? '' : 's'} with a difference` : ''} · Hundi ${rupees(r.hundi.countedMinor)} counted${r.hundi.awaitingWitness ? `, ${r.hundi.awaitingWitness} waiting for a witness` : ''}${r.hundi.openExceptions ? `, ${r.hundi.openExceptions} open problem${r.hundi.openExceptions === 1 ? '' : 's'}` : ''}.</p>`;
+  const stat = (value: string, label: string) => `<div><strong>${value}</strong><span>${label}</span></div>`;
+  const summary = r.module.state === 'not_requested' ? '' : `<div class="work-stats">${stat(money(r.donations.totalMinor), `${r.donations.count} donation${r.donations.count === 1 ? '' : 's'}`)}${stat(money(r.donations.unremittedMinor), 'Donations not banked')}` +
+    `${stat(money(r.hundi.countedMinor), 'Hundi counted')}${stat(String(r.hundi.awaitingWitness), 'Counts need a witness')}${stat(String(r.remittancesInReview + r.hundi.openExceptions), 'Open problems')}</div>`;
   if (change) {
     const to = stateWords[change.to] ?? change.to;
     const by = nameOf(people, change.proposedBy);
     const quote = `<p class="ministry-facts" data-funds-pending="${e(change.from)}:${e(change.to)}">Proposed: ${e(stateWords[change.from] ?? change.from)} → ${e(to)} · by ${e(by)} on ${e(ist(change.proposedAt))} · “${e(change.reason)}”</p>`;
     if (view.canDecide && (change.proposedBy !== view.personId || view.sole)) {
       return wrap('Donations and hundi · needs your decision', change.to === 'active' ? 'switch on donations and hundi?' : `change to “${e(to)}”?`,
-        `<div class="person-grid">${peopleCards(people, ['registry-operator'], 'Proposed by', [], 1)}${eo}</div>${quote}` +
-        `<p>${change.to === 'active' ? 'Approving switches it on at once: the counter can issue receipts and the hundi can be counted.' : 'Approving makes the change at once.'}</p>` +
+        workCols(`${quote}<p>${change.to === 'active' ? 'It opens at once when you approve: the counter can give receipts and the hundi can be counted.' : 'The change happens at once when you approve.'}</p>${peopleCards(people, ['registry-operator'], 'Proposed by', [], 1)}${eo}`,
         `<div class="path-act decide-act">${form('/v1/funds/module/decide', 'funds-module-approve', hidden('change', change.id) + hidden('decision', 'approve') + reason(FUND_APPROVE_REASON), 'Approve')}` +
-        `<details class="decide-back"><summary>Send it back instead</summary>${form('/v1/funds/module/decide', 'funds-module-reject', hidden('change', change.id) + hidden('decision', 'reject') + '<label>Why it goes back <textarea name="reason" minlength="5" maxlength="250" required placeholder="Tell the proposer what to check"></textarea></label>', 'Send back', true)}</details></div>` + summary, 'decide');
+        `<details class="decide-back"><summary>Send it back instead</summary>${form('/v1/funds/module/decide', 'funds-module-reject', hidden('change', change.id) + hidden('decision', 'reject') + '<label>Why it goes back <textarea name="reason" minlength="5" maxlength="250" required placeholder="Tell the proposer what to check"></textarea></label>', 'Send back', true)}</details></div>`) + summary, 'decide');
     }
     return wrap('Donations and hundi · with the approver', `waiting for approval (${e(to)})`,
       `${quote}${change.proposedBy === view.personId ? '<p>You proposed it, so a different registry approver decides.</p>' : ''}${peopleCards(people, ['registry-approver'], 'Waiting for', [change.proposedBy], 2)}${eo}${summary}`, 'waiting');
@@ -389,12 +394,12 @@ function ministryTempleCard(r: MinistryView['rows'][number], view: MinistryView,
   const propose = (label: string, state: string, value: string) => form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', t.id) + hidden('state', state) + reason(value), label);
   if (view.canPropose && ministryCascade() && r.module.state === 'not_requested') {
     return wrap('Donations and hundi · your turn', 'switch on donations and hundi',
-      `<div class="person-grid">${eo}${peopleCards(people, ['registry-approver'], 'Goes to', [view.personId], 1)}</div><p>The temple cannot ask for this itself: call the Executive Officer to confirm they are ready, then propose it. ${view.sole ? 'You then approve it here: you are the only Ministry officer.' : 'A different registry approver switches it on.'}</p>` +
-      `<div class="path-act">${propose('Propose switching on', 'active', FUND_PROPOSE_REASON)}</div>`, 'propose');
+      workCols(`<p>Call the Executive Officer first to check that the temple is ready. ${view.sole ? 'You then approve it here: you are the only Ministry officer.' : 'A different registry approver switches it on.'}</p>${eo}${peopleCards(people, ['registry-approver'], 'Goes to', [view.personId], 1)}`,
+      `<div class="path-act">${propose('Propose switching on', 'active', FUND_PROPOSE_REASON)}</div>`), 'propose');
   }
-  const changeForm = view.canPropose && ministryCascade() ? moreDetails(form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', t.id) + select('state', 'Change to', next) +
-    '<label>Reason <textarea name="reason" minlength="5" maxlength="250" required></textarea></label>', 'Propose the change'), r.module.state === 'active' ? 'Pause or close donations and hundi' : 'Change the module') : '';
-  return wrap('Donations and hundi', r.module.state === 'not_requested' ? 'not switched on' : r.module.state === 'active' ? 'on' : e(stateWords[r.module.state] ?? r.module.state), eo + summary + changeForm, r.module.state);
+  const changeForm = view.canPropose && ministryCascade() ? fold(r.module.state === 'active' ? 'Pause or close donations and hundi' : 'Change the module', form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', t.id) + select('state', 'Change to', next) +
+    '<label>Reason <textarea name="reason" minlength="5" maxlength="250" required></textarea></label>', 'Propose the change')) : '';
+  return wrap('Donations and hundi', r.module.state === 'not_requested' ? 'not switched on' : r.module.state === 'active' ? 'on' : e(stateWords[r.module.state] ?? r.module.state), summary + eo + changeForm, r.module.state);
 }
 export function ministryFundsPage(view: MinistryView, escalated: { temple: string; alerts: { id: string; source: { kind: string; ref: string }; amountMinor?: number; raisedAt: string; escalatedAt?: string; status: string }[] }[] = [], canAcknowledge = false, peopleFor: Record<string, People> = {}) {
   const rows = view.rows.map(r => {
@@ -408,11 +413,13 @@ export function ministryFundsPage(view: MinistryView, escalated: { temple: strin
   const needs = (r: MinistryView['rows'][number]) => (r.pendingChange && view.canDecide && (r.pendingChange.proposedBy !== view.personId || view.sole)) || (!r.pendingChange && view.canPropose && r.module.state === 'not_requested');
   const ordered = [...view.rows.filter(needs), ...view.rows.filter(r => !needs(r))];
   const cards = ordered.map(r => ministryTempleCard(r, view, peopleFor[r.temple.id] ?? {})).join('');
-  const alerts = escalated.some(t => t.alerts.length) ? `<ul class="links" data-ministry-alerts>${escalated.flatMap(t => t.alerts.map(a => `<li data-alert="${e(a.id)}">${e(t.temple)} · ${e(a.source.kind.replaceAll('_', ' '))} · ${e(a.source.ref)}${a.amountMinor !== undefined ? ' · ' + rupees(a.amountMinor) : ''} · escalated ${e(ist(a.escalatedAt ?? a.raisedAt))} · ${e(a.status)}` +
-    (canAcknowledge && a.status === 'open' ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>Note <input name="note" minlength="5" maxlength="300" required></label>', 'Acknowledge', true) : '') + '</li>')).join('')}</ul>` : '<p class="empty" data-ministry-alerts-empty>No escalated alerts.</p>';
+  const alerts = escalated.some(t => t.alerts.length) ? `<ul class="links" data-ministry-alerts>${escalated.flatMap(t => t.alerts.map(a => `<li class="work-item work" data-work id="alert-${e(a.id)}" data-alert="${e(a.id)}"><div><h3>${e(alertLabel[a.source.kind as keyof typeof alertLabel] ?? a.source.kind.replaceAll('_', ' '))}${a.amountMinor !== undefined ? ': ' + money(a.amountMinor) : ''}</h3><p>${e(t.temple)}, ${e(a.source.ref)}. Sent up ${e(ist(a.escalatedAt ?? a.raisedAt))}. ${e(a.status === 'open' ? 'Open' : a.status)}</p></div>` +
+    (canAcknowledge && a.status === 'open' ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>What are you doing about it? <input name="note" minlength="5" maxlength="300" required placeholder="For example: asked the bank branch to confirm"></label>', 'I have seen this', true) : '') + '</li>')).join('')}</ul>` : '<p class="empty" data-ministry-alerts-empty>No escalated alerts.</p>';
+  const openAlerts = canAcknowledge ? escalated.flatMap(t => t.alerts.filter(a => a.status === 'open').map(a => ({ title: alertLabel[a.source.kind as keyof typeof alertLabel] ?? 'Alert', note: t.temple + (a.amountMinor !== undefined ? ', ' + money(a.amountMinor) : ''), href: '#alert-' + a.id, drawer: false }))) : [];
+  const mine: QueueItem[] = [...openAlerts, ...view.rows.filter(needs).map(r => ({ title: r.pendingChange ? `Decide: ${stateWords[r.pendingChange.to] ?? r.pendingChange.to}` : 'Switch on?', note: r.temple.name, href: '#funds-' + r.temple.id, drawer: false }))];
   return drawer({ id: 'page-title', title: 'Donations and hundi', subtitle: 'Temples in your area', close: '/ministry', back: '/ministry', backLabel: 'Overview',
-    body: (cards || '<p class="empty">No temples in your area.</p>') +
-      `<div class="fund-list" id="fund-alerts"><h3>Alerts sent up from temples</h3><p><a href="/ministry/notices/funds" data-ministry-fund-notices-link>Your alert notices</a></p>${alerts}</div>` +
+    body: workQueue(things(mine.length), mine) + `<div class="fund-temples">${cards || '<p class="empty">No temples in your area.</p>'}</div>` +
+      `<div class="fund-list" id="fund-alerts"><h3>Alerts from temples</h3><p><a href="/ministry/notices/funds" data-ministry-fund-notices-link>Your alert notices</a></p>${alerts}</div>` +
       moreDetails(`<p class="note">Totals per temple only: no donor details and no receipt rows. Switching on, pausing or closing needs one officer to propose and a different officer with the district to approve.</p>` +
         `<h4 id="fund-totals">All temples</h4>` + table({ caption: 'Fund collection by temple', head: ['Temple', 'Fund module', 'Donations', 'Banked', 'Not banked', 'Deposits with a difference', 'Hundi counted', 'Hundi banked', 'Waiting for witness / open problems / differences'],
           rows, numeric: [2, 3, 4, 5, 6, 7], empty: 'No temples in scope.', attrs: 'data-funds-oversight' }) +
@@ -421,12 +428,13 @@ export function ministryFundsPage(view: MinistryView, escalated: { temple: strin
 }
 
 // ---------------- Audit lineage ----------------
+const actionWords = (a: string) => { const w = a.split('.').slice(1).join(' ').replace(/[_-]/g, ' '); return w ? w[0].toUpperCase() + w.slice(1) : a; };
 export function fundsLineagePage(institution: string, chainOk: boolean, trace: ReturnType<typeof traceFund> | null, ref: string) {
-  const lookup = `<form class="filters filters-inline" method="get" action="${fundsLineageUrl}" role="search"><label>Donation receipt or hundi opening number <input name="ref" value="${e(ref)}" required maxlength="80" spellcheck="false"></label><button type="submit">Trace</button></form>`;
-  const rows = (trace?.events ?? []).map((x: EvidenceEvent) => [String(x.seq), e(ist(x.at)), `<code>${e(x.action)}</code>`, x.outcome === 'allowed' ? chip('allowed', 'ok') : chip(x.outcome + (x.reason ? ': ' + x.reason : ''), 'danger'), e(x.actor), e(x.role ?? '')]);
-  return drawer({ id: 'page-title', title: 'Funds lineage', subtitle: institution, close: '/audit', back: '/audit', backLabel: 'Audit evidence',
-    body: lookup + `<p data-chain="${chainOk ? 'ok' : 'broken'}">${chainOk ? 'Chain verified.' : 'Chain verification failed.'}</p>` +
-      (ref ? trace ? section(`Trail of ${trace.ref} (${trace.kind})`, table({ caption: 'Funds lineage', head: ['Seq', 'At', 'Action', 'Outcome', 'Actor', 'Role'], rows, empty: 'No events.', attrs: 'data-funds-trail' }))
-        : '<p class="empty" data-funds-trail-empty>No donation receipt or hundi opening with that number in your scope.</p>' : '') });
+  const lookup = `<form class="filters filters-inline" method="get" action="${fundsLineageUrl}" role="search"><label>Full receipt or count number <input name="ref" value="${e(ref)}" required maxlength="80" spellcheck="false"></label><button type="submit">Follow it</button></form>`;
+  const rows = (trace?.events ?? []).map((x: EvidenceEvent) => [String(x.seq), e(ist(x.at)), `${e(actionWords(x.action))}<small>${e(x.action)}</small>`, x.outcome === 'allowed' ? chip('Done', 'ok') : chip('Refused', 'danger') + `<small>${e(x.outcome + (x.reason ? ': ' + x.reason : ''))}</small>`, e(x.actor), e(x.role ?? '')]);
+  return drawer({ id: 'page-title', title: 'Follow a receipt or count', subtitle: institution, close: '/audit', back: '/audit', backLabel: 'Audit evidence',
+    body: lookup + `<p data-chain="${chainOk ? 'ok' : 'broken'}">${chainOk ? 'The record is complete. Nothing was changed or removed.' : 'The record does not check out. Tell the audit officer.'}</p>` +
+      (ref ? trace ? section(`What happened to ${trace.ref}`, table({ caption: 'Funds lineage', head: ['No.', 'When', 'What happened', 'Result', 'Who', 'Role'], rows, empty: 'No events.', attrs: 'data-funds-trail' }))
+        : '<p class="empty" data-funds-trail-empty>No receipt or count with that number in your area.</p>' : '') });
 }
 export { pendingConfirmation };

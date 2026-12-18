@@ -96,7 +96,7 @@ export function imageSection(o: { kind: 'donation' | 'hundi'; id: string; number
 // ---------------- Corrections ----------------
 const correctionLabel: Record<Correction['kind'], string> = { donation_void: 'Cancel receipt', donation_reissue: 'Correct receipt', hundi_adjustment: 'Correct count' };
 const correctionChip = (c: Correction) => c.status === 'pending' ? chip('Waiting for a decision', 'warn') : c.status === 'approved' ? chip('Approved', 'ok') : chip('Rejected', 'neutral');
-const fieldWords: Record<string, string> = { amount: 'amount', mode: 'payment', fund: 'fund', reference: 'payment number', donor: 'donor', donorKind: 'name on the receipt', status: 'cancelled', lines: 'notes and coins' };
+const fieldWords: Record<string, string> = { amount: 'amount', mode: 'payment', fund: 'fund', paymentReference: 'payment number', donorDetails: 'donor’s details', count: 'notes and coins', donorKind: 'name on the receipt', status: 'cancelled' };
 function decideForms(c: Correction) {
   return `<div class="decide-act">` + form('/v1/funds/corrections/decide', 'correction-approve', hidden('correction', c.id) + hidden('decision', 'approve') + '<label>Your reason <input name="reason" minlength="5" maxlength="300" required placeholder="For example: checked with the donor’s slip"></label>', 'Approve the correction') +
     `<details class="decide-back"><summary>Reject it instead</summary>${form('/v1/funds/corrections/decide', 'correction-reject', hidden('correction', c.id) + hidden('decision', 'reject') + '<label>Why not <input name="reason" minlength="5" maxlength="300" required placeholder="Tell the person who asked what is wrong"></label>', 'Reject it', true)}</details></div>`;
@@ -109,7 +109,7 @@ export function correctionItem(c: Correction & { canDecide?: boolean }, personId
     (c.status !== 'pending' ? row('Decided by', `${e(nameOf(people, c.decidedBy ?? ''))}: ${e(c.decisionReason ?? '')}`) + (c.result && c.kind !== 'hundi_adjustment' ? row('New receipt', e(c.result.number)) : '') : '') + '</dl>';
   const own = c.status === 'pending' && c.requestedBy === personId ? '<p data-own-correction>You asked for this, so someone else decides it.</p>' + peopleCards(people, deciders(people), 'Waiting for', [personId], 2) : '';
   const act = own + (c.status === 'pending' && c.canDecide ? decideForms(c) : '');
-  return `<li class="work-item" id="correction-${e(c.id)}" data-correction="${e(c.id)}" data-correction-kind="${c.kind}" data-correction-status="${c.status}">${act ? workCols(detail, act) : detail}</li>`;
+  return `<li class="work-item work" data-work id="correction-${e(c.id)}" data-correction="${e(c.id)}" data-correction-kind="${c.kind}" data-correction-status="${c.status}">${act ? workCols(detail, act) : detail}</li>`;
 }
 export function correctionsPage(view: Awaited<ReturnType<FundCorrections['list']>>, templeName: string, people: People = {}) {
   const pending = view.corrections.filter(c => c.status === 'pending'), done = view.corrections.filter(c => c.status !== 'pending').slice(0, 30);
@@ -204,7 +204,7 @@ export function certificatesPage(view: Awaited<ReturnType<FundCertificates['list
   const decide = view.certificates.filter(c => c.status === 'requested' && c.canDecide);
   const waiting = decide.filter(c => c.requestedBy !== view.personId);
   const queue = workQueue(things(waiting.length, 'certificate needs', 'certificates need'), waiting.map(c => ({ title: 'Certificate', note: 'Receipt ' + plainNumber(c.receiptNumber), href: '#certificate-' + c.id, drawer: false })));
-  const cards = decide.map(c => `<li class="work-item" id="certificate-${e(c.id)}">${workCols(`<h3>Give a certificate for receipt ${e(plainNumber(c.receiptNumber))}?</h3><dl><dt>Receipt</dt><dd>${e(c.receiptNumber)}</dd><dt>Amount</dt><dd>${money(c.amountMinor)}</dd><dt>Year</dt><dd>${e(c.financialYear)}</dd><dt>Asked by</dt><dd>${e(nameOf(people, c.requestedBy))}</dd></dl>`,
+  const cards = decide.map(c => `<li class="work-item work" data-work id="certificate-${e(c.id)}">${workCols(`<h3>Give a certificate for receipt ${e(plainNumber(c.receiptNumber))}?</h3><dl><dt>Receipt</dt><dd>${e(c.receiptNumber)}</dd><dt>Amount</dt><dd>${money(c.amountMinor)}</dd><dt>Year</dt><dd>${e(c.financialYear)}</dd><dt>Asked by</dt><dd>${e(nameOf(people, c.requestedBy))}</dd></dl>`,
     (c.requestedBy === view.personId ? '<p>You asked for it, so someone else decides.</p>' : '') + '<div class="decide-act">' + form('/v1/funds/certificates/decide', 'certificate-issue', hidden('certificate', c.id) + hidden('decision', 'issue') + '<label>Your reason <input name="reason" minlength="5" maxlength="300" required placeholder="For example: receipt and donor checked"></label>', 'Give the certificate') +
       `<details class="decide-back"><summary>Decline it instead</summary>${form('/v1/funds/certificates/decide', 'certificate-decline', hidden('certificate', c.id) + hidden('decision', 'decline') + '<label>Why not? <input name="reason" minlength="5" maxlength="300" required></label>', 'Decline', true)}</details></div>`)}</li>`).join('');
   const rows = view.certificates.map(c => [e(c.number ?? 'Not numbered'), e(c.receiptNumber), money(c.amountMinor), e(c.financialYear), certChip(c) + `<span data-certificate-status="${c.status}" hidden></span>`,
@@ -285,13 +285,13 @@ export function valuableDrawer(view: Awaited<ReturnType<FundValuables['item']>>,
 }
 
 // ---------------- Alerts ----------------
-const alertLabel: Record<FundAlert['source']['kind'], string> = { remittance_variance: 'A donation deposit has a difference', seal_discrepancy: 'A hundi seal was wrong', witness_dispute: 'The witness does not agree with the count',
+export const alertLabel: Record<FundAlert['source']['kind'], string> = { remittance_variance: 'A donation deposit has a difference', seal_discrepancy: 'A hundi seal was wrong', witness_dispute: 'The witness does not agree with the count',
   hundi_remittance_variance: 'A hundi deposit has a difference', valuable_missing: 'A valuable is missing' };
 export function alertsSection(alerts: FundAlert[], canAcknowledge: boolean) {
   // Pre-GCP batch 10 (M05-02): the notice inbox and delivery log of these alerts.
   const notices = '<p><a href="/temple/notices/funds" data-fund-notices-link>Alert notices and delivery log</a></p>';
   if (!alerts.length) return section('Alerts', notices + '<p class="empty" data-alerts-empty>No open variance or exception alerts.</p>');
-  return section('Alerts', notices + `<ul class="links" data-fund-alerts>${alerts.map(a => `<li class="work-item" data-alert="${e(a.id)}" data-alert-level="${a.level}" data-alert-status="${a.status}"><div><h3>${e(alertLabel[a.source.kind])}${a.amountMinor !== undefined ? ': ' + money(a.amountMinor) : ''}</h3><p class="work-state">` +
+  return section('Alerts', notices + `<ul class="links" data-fund-alerts>${alerts.map(a => `<li class="work-item work" data-work data-alert="${e(a.id)}" data-alert-level="${a.level}" data-alert-status="${a.status}"><div><h3>${e(alertLabel[a.source.kind])}${a.amountMinor !== undefined ? ': ' + money(a.amountMinor) : ''}</h3><p class="work-state">` +
     `${a.level === 'ministry' ? chip('Sent to the Ministry', 'danger') : chip('With the temple', 'warn')}${a.status === 'open' ? '' : ' ' + chip(words(a.status), 'neutral')}</p><p>${e(a.source.ref)}. Raised ${e(ist(a.raisedAt))}.${a.acknowledged ? ` Seen by ${e(a.acknowledged.by)}: “${e(a.acknowledged.note)}”` : ''}</p></div>` +
     (a.status === 'open' && canAcknowledge ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>What are you doing about it? <input name="note" minlength="5" maxlength="300" required placeholder="For example: asked the bank branch"></label>', 'I have seen this', true) : '') + '</li>').join('')}</ul>` +
     '<p class="note">An alert closes by itself when the problem is decided.</p>');

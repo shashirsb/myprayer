@@ -59,7 +59,7 @@ export function jobCard(o: { kicker: string; eyebrow?: string; title: string; le
   const side = (o.people ?? '') + (o.wait ? `<p class="path-wait"><b>While you wait</b> ${o.wait}</p>` : '') + (o.tail ?? '') + (o.help ?? '');
   return `<section class="eticket-path fund-job" data-fund-job${/<(form|ul)\b/.test(o.act ?? '') ? ' data-wide' : ''}${o.tone ? ` data-tone="${o.tone}"` : ''}${o.attrs ? ' ' + o.attrs : ''}><span class="path-kicker">${e(o.kicker)}</span>` +
     `<div class="path-open"><div class="fund-main">${o.eyebrow ? `<span class="path-eyebrow">${e(o.eyebrow)}</span>` : ''}<h3>${o.title}</h3><p class="fund-lead">${o.lead}</p>` +
-    (o.act ? `<div class="path-act">${o.act}</div>` : '') + `</div>${side ? `<div class="fund-side">${side}</div>` : ''}</div></section>`;
+    (o.act ? `<div class="path-act work" data-work>${o.act}</div>` : '') + `</div>${side ? `<div class="fund-side">${side}</div>` : ''}</div></section>`;
 }
 
 // ---- The work view of a record (opened over the page, beside the side panel): what it is on the left, what to do on the right. ----
@@ -74,10 +74,10 @@ export const plainNumber = (n: string) => 'No. ' + Number(n.split('/').pop());
 // Waiting work for the side panel: cards built from what the page already shows, each opening the same record as its row on the page.
 // assets/staff/work.js moves the block into the side panel on a laptop; on a phone it stays at the top of the page.
 export type QueueItem = { title: string; note: string; href: string; drawer?: boolean };
-export function workQueue(title: string, items: QueueItem[], limit = 6) {
-  return `<section class="work-queue" data-work-queue data-count="${items.length}" aria-label="${e(title)}"><h2>${e(title)}</h2>` +
+export function workQueue(title: string, items: QueueItem[], limit = 6, records = false) {
+  return `<div role="region" class="work-queue" data-work-queue${records ? ' data-records' : ''} data-count="${items.length}" aria-label="${e(title)}"><h2>${e(title)}</h2>` +
     (items.length ? `<ul>${items.slice(0, limit).map(i => `<li><a href="${e(i.href)}"${i.drawer === false ? '' : ' data-opens-drawer'}><strong>${e(i.title)}</strong><span>${e(i.note)}</span></a></li>`).join('')}</ul>` : '') +
-    (items.length > limit ? `<p>${items.length - limit} more on this page</p>` : '') + '</section>';
+    (items.length > limit ? `<p>${items.length - limit} more on this page</p>` : '') + '</div>';
 }
 export const things = (n: number, one = 'thing needs', many = 'things need') => n ? `${n} ${n === 1 ? one : many} you` : 'Nothing is waiting for you';
 
