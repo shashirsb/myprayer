@@ -16,7 +16,8 @@ import { procurementPermissions } from './procurement.ts';
 import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
 import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
-import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, soleOfficerReadiness, templeRolesWith, ticketingReadiness } from './module-milestones.ts';
+import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, roleLabel, soleOfficerReadiness, templeRolesWith, ticketingReadiness } from './module-milestones.ts';
+import { replacedByAdministrator } from './module-administrators.ts';
 import { directoryOf } from './festival-ux.ts';
 import { pathCard, pathStep, phoneText, ticketingStops } from './eticket-path.ts';
 import { sanitationDeskStep, sanitationPeople } from './sanitation-guide.ts';
@@ -2734,7 +2735,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const record = await registry.settings(a.institution).catch(() => null);
           if (record?.name) names.set(a.institution, record.name);
         }
-        return respond(res, 200, { ...profile, assignments: profile.assignments.map(a => names.has(a.institution) ? { ...a, displayName: names.get(a.institution) } : a) });
+        // MA-1 (Shashi 2026-12-18): an old supervisor-type seat is not offered when the same person holds its administrator role at the same
+        // temple (the old seat still works until it is ended; the one in use stays listed). Every seat carries its plain role name.
+        const holds = new Set(profile.assignments.map(a => a.institution + '|' + a.role));
+        const shown = profile.assignments.filter(a => a.id === profile.active?.id || !(replacedByAdministrator[a.role] && holds.has(a.institution + '|' + replacedByAdministrator[a.role])));
+        return respond(res, 200, { ...profile, assignments: shown.map(a => ({ ...a, label: roleLabel(a.role), ...(names.has(a.institution) ? { displayName: names.get(a.institution) } : {}) })) });
       }
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
       // UPI gateway webhook for one temple's own merchant (server to server). Verified with that temple's webhook secret (src/upi-payments.ts).

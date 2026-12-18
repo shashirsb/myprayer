@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { art, hero, section, shell, table } from './layout.ts';
-import type { Card, NavGroup, ShellContext } from './layout.ts';
+import type { Card, NavGroup, NavLink, ShellContext } from './layout.ts';
 import { permissionConditions } from './roles.ts';
 import type { makeAccess } from './access.ts';
 
@@ -73,18 +73,29 @@ export function groupsOf(active: Active) {
 
 export function templeNav(caps: TempleCaps): NavGroup[] {
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/temple', exact: true }];
-  if (caps.catalogue) nav.push({ id: 'eticketing', label: 'E-ticketing', icon: 'ticketing', match: ['/temple/catalogue', '/temple/slots', '/temple/settings'], links: [
-    { label: 'Setup and catalogue', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] },
-    ...(caps.addItem ? [{ label: 'Add item', href: '/temple/catalogue/new' }] : []),
-    ...(caps.statewide ? [{ label: 'Statewide definitions', href: '/temple/catalogue/statewide' }] : []),
-    ...(caps.registry ? [{ label: 'Registry and modules', href: '/temple/settings' }] : []),
-  ] });
-  if (caps.counter || caps.reprints || caps.tills || caps.assignTickets) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
-    ...(caps.counter ? [{ label: caps.selling ? 'Sell tickets' : 'Find a sale', href: '/temple/counter', match: [] }] : []),
-    ...(caps.assignTickets ? [{ label: 'Assign tickets', href: '/temple/counter/tickets' }] : []),
+  // One E-ticketing menu (Shashi 2026-12-18: "counter is twice in the menu ... combine both"): setup, counters and daily work in one group,
+  // under three small headings. A cashier without setup pages keeps the same group with only their own pages.
+  const setup: NavLink[] = [
+    ...(caps.catalogue ? [{ label: 'Darshan, seva and prices', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] }] : []),
+    ...(caps.addItem ? [{ label: 'Add a darshan or seva', href: '/temple/catalogue/new' }] : []),
+    ...(caps.statewide ? [{ label: 'Statewide offerings', href: '/temple/catalogue/statewide' }] : []),
+    ...(caps.registry ? [{ label: 'Open or close e-tickets', href: '/temple/settings' }] : []),
+    ...(caps.policies ? [{ label: 'Ticket rules', href: '/temple/policies' }] : []),
+  ];
+  const counters: NavLink[] = [
+    ...(caps.devices ? [{ label: 'Counters and workers', href: '/temple/counters', match: ['/temple/counters', '/temple/devices'] }] : []),
+    ...(caps.assignTickets ? [{ label: 'What each counter sells', href: '/temple/counter/tickets' }] : []),
     ...(caps.tills ? [{ label: 'Cash handover', href: '/temple/counter/tills' }] : []),
-    ...(caps.reprints ? [{ label: 'Reprint approvals', href: '/temple/reprints' }] : []),
-  ] });
+  ];
+  // Selling pages stay listed while e-tickets are not open yet; each shows what is still needed (module milestones).
+  const daily: NavLink[] = [
+    ...(caps.counter ? [{ label: caps.selling ? 'Sell tickets' : 'Find a sale', href: '/temple/counter', match: [] }] : []),
+    ...(caps.reprints ? [{ label: 'Reprints', href: '/temple/reprints' }] : []),
+  ];
+  const sections = ([['Set up', setup], ['Counters', counters], ['Every day', daily]] as const).filter(([, l]) => l.length);
+  const ticketLinks = sections.flatMap(([title, l]) => l.map((link, i) => i === 0 && sections.length > 1 ? { ...link, section: title } : link));
+  if (ticketLinks.length) nav.push({ id: caps.catalogue ? 'eticketing' : 'counter', label: caps.catalogue ? 'E-ticketing' : 'Counter', icon: caps.catalogue ? 'ticketing' : 'counter',
+    match: ['/temple/catalogue', '/temple/slots', '/temple/settings', '/temple/counter', '/temple/counters', '/temple/devices', '/temple/reprints', '/temple/policies'], links: ticketLinks });
   if (caps.gate || caps.exceptions) nav.push({ id: 'gate', label: 'Gate', icon: 'gate', links: [
     ...(caps.gate ? [{ label: 'Gate scanner', href: '/temple/gate', match: ['/temple/gate?'] }] : []),
     ...(caps.exceptions ? [{ label: 'Gate exceptions', href: '/temple/gate/exceptions' }] : []),
@@ -131,9 +142,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
   if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/temple/reports', match: ['/temple/reports'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
-  // MA-1: counters are created and staffed on one page; the device screen (real receipt printers, gate devices) stays reachable from it.
-  if (caps.devices) nav.push({ id: 'devices', label: 'Counters', icon: 'devices', href: '/temple/counters', match: ['/temple/counters', '/temple/devices'] });
-  if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
+  // Counters (MA-1) and ticket rules sit in the E-ticketing group above.
   if (caps.upi) nav.push({ id: 'upi-setup', label: 'UPI payments', icon: 'finance', href: '/temple/upi-setup' });
   if (caps.audit) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', match: ['/audit'], links: [
     { label: 'Audit evidence', href: '/audit', match: ['/audit?'] }, { label: 'Lineage', href: '/audit/lineage' },
@@ -162,7 +171,8 @@ export function closeModules(nav: NavGroup[], closed: Set<string>): NavGroup[] {
     if (!closedHome[g.id] || !isClosed(g.id)) return [g];
     // The line opens the person's own first page of the module (its milestone page while it is closed), so it never leads to a page they
     // cannot open (a hundi counter's Donations line opens Hundi counting).
-    const href = g.href ?? g.links?.[0]?.href ?? closedHome[g.id];
+    // The one e-ticketing group starts with its setup pages: while closed it opens the module's own home (catalogue or counter).
+    const href = g.id === 'eticketing' || g.id === 'counter' ? closedHome[g.id] : g.href ?? g.links?.[0]?.href ?? closedHome[g.id];
     return [{ id: g.id, label: g.label, icon: g.icon, href, match: g.match ?? [href], closed: true }];
   });
 }
@@ -233,7 +243,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     if (caps.counter) steps.push(issue ? ['/temple/counter', 'Sell tickets', 'Choose a ticket or resume a pending sale.'] :
       ['/temple/counter', 'Find a booking', 'Enter a sale reference to see payment and ticket status.']);
     if (caps.assignTickets) steps.push(['/temple/counter/tickets', 'Assign tickets', 'Choose which darshan and seva tickets each counter can sell.']);
-    if (caps.tills) steps.push(['/temple/counter/tills', 'Cash tills', 'Check the opening float and till status.']);
+    if (caps.tills) steps.push(['/temple/counter/tills', 'Cash handover', 'Confirm the cash each worker hands over at day end.']);
   }
   if (caps.gate || caps.exceptions) {
     cards.push({ id: 'gate', href: caps.gate ? '/temple/gate' : '/temple/gate/exceptions', title: 'Gate and admission', description: 'Scan tickets, confirm offline scans and decide exceptions.', art: art.gate, icon: 'gate' });

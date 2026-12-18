@@ -61,7 +61,8 @@ const paths: Record<string, string> = {
 export const icon = (name: string, size = 20) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${paths[name] ?? paths.modules}"/></svg>`;
 
 // ---- Navigation model.
-export type NavLink = { label: string; href: string; match?: string[] };
+// section: a small heading shown above this link in the menu (E-ticketing groups its pages under Set up, Counters and Every day).
+export type NavLink = { label: string; href: string; match?: string[]; section?: string };
 // closed: the module behind this group is not open at the temple. It shows as one line with a "Not open" tag and no pages under it.
 export type NavGroup = { id: string; label: string; icon: string; href?: string; links?: NavLink[]; match?: string[]; exact?: boolean; closed?: boolean };
 const matches = (current: string, prefixes: string[]) => prefixes.some(p => current === p || current.startsWith(p + '/') || current.startsWith(p + '?'));
@@ -72,7 +73,8 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
   const menu = groups.filter(g => g.id !== 'overview' || route.selected);
   // A link is current on its own path, or under its match prefixes (its own path's prefix when it lists none).
   const linkHere = (l: NavLink) => l.href.startsWith('/ministry?manage=') ? current === l.href : current.split('?')[0] === l.href.split('?')[0] || matches(current, l.match ?? [l.href.split('?')[0]]);
-  const linkHtml = (l: NavLink) => `<li><a href="${escapeHtml(l.href)}"${linkHere(l) ? ' aria-current="page"' : ''}>${escapeHtml(l.label)}</a></li>`;
+  const linkHtml = (l: NavLink) => (l.section ? `<li class="nav-section" aria-hidden="true">${escapeHtml(l.section)}</li>` : '') +
+    `<li><a href="${escapeHtml(l.href)}"${linkHere(l) ? ' aria-current="page"' : ''}>${escapeHtml(l.label)}</a></li>`;
   const group = (g: NavGroup) => {
     if (g.closed && g.href) {
       const here = matches(current, g.match ?? [g.href]);
@@ -233,25 +235,37 @@ function assignmentMenu(context: ShellContext) {
 function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, route:ReturnType<typeof workspaceRoute>, dedicatedSale:boolean) {
   const path=current.split('?')[0];
   const labels:Record<string,string>={
-    '/temple/catalogue':'Offerings and prices', '/temple/catalogue/new':'Add an offering',
-    '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Module setup',
+    '/temple/catalogue':'Darshan, seva and prices', '/temple/catalogue/new':'Add a darshan or seva',
+    '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Open or close e-tickets',
     '/temple/counter':context.issueTickets?'Sell tickets':'Find a sale',
-    '/temple/counter/tickets':'Assign tickets','/temple/counter/tills':context.issueTickets?'My cash till':'Cash tills',
-    '/temple/counters':'Counters','/temple/devices':'Counters and printers','/temple/reprints':'Review reprints',
+    '/temple/counter/tickets':'What each counter sells','/temple/counter/tills':context.issueTickets?'My cash handover':'Cash handover',
+    '/temple/counters':'Counters and workers','/temple/devices':'Counters and printers','/temple/reprints':'Reprints',
     '/temple/gate':'Scan tickets','/temple/gate/exceptions':'Gate exceptions',
     '/temple/refunds':'Refunds','/temple/finance':'Reconcile collections',
-    '/temple/verification':'Verification queue','/temple/policies':'Ticket policies','/ministry/catalogue':'Review offerings',
+    '/temple/verification':'Verification queue','/temple/policies':'Ticket rules','/ministry/catalogue':'Review offerings',
     '/ministry/catalogue/publish':'Publish a definition','/ministry/registry':'Temple requests'
+  };
+  // Three groups, each with its own heading (Shashi 2026-12-18: make the e-ticket functions visible).
+  const sectionOf:Record<string,string>={
+    '/temple/catalogue':'Set up','/temple/catalogue/new':'Set up','/temple/catalogue/statewide':'Set up','/temple/settings':'Set up','/temple/policies':'Set up',
+    '/temple/counters':'Counters','/temple/devices':'Counters','/temple/counter/tickets':'Counters','/temple/counter/tills':'Counters',
   };
   const entries=nav.flatMap(g=>g.links ?? (g.href?[{href:g.href,label:g.label}]:[]))
     .filter(l=>Object.hasOwn(labels,l.href));
   const active=entries.filter(l=>matches(path,[l.href]) || l.href==='/temple/catalogue' && path.startsWith('/temple/slots'))
     .sort((a,b)=>b.href.length-a.href.length)[0];
-  const links=entries.map(l=>'<a href="'+escapeHtml(l.href)+'"'+(l===active?' aria-current="page"':'')+'>'+
-    escapeHtml(l.href==='/ministry/catalogue' ? l.label : labels[l.href])+'</a>');
+  const link=(l:{href:string;label:string})=>'<a href="'+escapeHtml(l.href)+'"'+(l===active?' aria-current="page"':'')+'>'+
+    escapeHtml(l.href==='/ministry/catalogue' ? l.label : labels[l.href])+'</a>';
+  const links=entries.map(link);
   if (context.role === 'Cashier' && context.issueTickets && context.workspace === 'temple')
     links.unshift('<a href="/temple/counter/work">My work</a>');
-  const classic = '<nav class="ticket-tasks" aria-label="E-ticketing tasks"><strong>E-ticketing</strong>'+links.join('')+'</nav>';
+  const grouped=context.workspace==='temple' && !(context.role === 'Cashier' && context.issueTickets) && entries.length>3;
+  const groupHtml=['Set up','Counters','Every day'].map(title=>{
+    const mine=entries.filter(l=>(sectionOf[l.href] ?? 'Every day')===title);
+    return mine.length ? '<div class="ticket-task-group"><span>'+title+'</span>'+mine.map(link).join('')+'</div>' : '';
+  }).join('');
+  const classic = grouped ? '<nav class="ticket-tasks ticket-tasks-grouped" aria-label="E-ticketing tasks"><strong>E-ticketing</strong>'+groupHtml+'</nav>'
+    : '<nav class="ticket-tasks" aria-label="E-ticketing tasks"><strong>E-ticketing</strong>'+links.join('')+'</nav>';
   if (dedicatedSale) return classic;
   const ticketBar = active && entries.length > 1 && !path.startsWith('/ministry/registry') ? classic : '';
   const here = activeDestination(nav,current);

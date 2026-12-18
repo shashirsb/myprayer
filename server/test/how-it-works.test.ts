@@ -37,7 +37,9 @@ test('each staff navigation group exposes a read-only guide with permitted desti
     }
   }
   for(const image of images)assert.ok(await staffImage(image),image);
-  assert.deepEqual(groups,new Set(Object.keys(topics)));
+  // With every capability the e-ticketing pages sit in one E-ticketing group; 'counter' (a cashier's own group) and the old 'devices' and
+  // 'policies' topics are still used for narrower roles and older links.
+  assert.deepEqual(groups,new Set(Object.keys(topics).filter(k=>!['counter','devices','policies'].includes(k))));
   assert.deepEqual(new Set(Object.values(topics).flat()),new Set(workflowIndex.keys()));
   for(const [name,story] of Object.entries(stories))assert.equal((story as unknown[]).length,workflowIndex.get(name).stages.length,name);
   t.diagnostic(groups.size+' navigation groups, '+workflowIndex.size+' workflows, '+images.size+' illustrations');

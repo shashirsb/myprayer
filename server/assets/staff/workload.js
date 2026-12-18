@@ -528,7 +528,7 @@ function assignmentPicker(card) {
     switching = true;
     search.hidden = true;
     list.replaceChildren();
-    status.textContent = 'Switching to '+label(seat.role)+'…';
+    status.textContent = 'Switching to '+(seat.label || label(seat.role))+'…';
     try {
       const res = await fetch('/v1/assignment',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
         body:JSON.stringify({assignment:seat.id})});
@@ -573,7 +573,7 @@ function assignmentPicker(card) {
       const buttons = others.map(seat=>{
         const button = element('button','','assignment-option');
         button.type = 'button';
-        const title = element('b',label(seat.role));
+        const title = element('b',seat.label || label(seat.role));
         const place = seat.displayName || seat.institution;
         const detail = [seat.workspace === 'ministry' ? 'Ministry' : 'Temple',place,seat.jurisdiction,
           seat.station?.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),seat.shift,seat.caseId,seat.workOrderId].filter(Boolean).join(' · ');

@@ -3631,3 +3631,11 @@ body.app .ma-card .denominations{display:grid;grid-template-columns:repeat(auto-
 .ur-inline{align-items:flex-start}.ur-inline>button{align-self:flex-start}
 .ur-return>summary,.ur-contractor>summary{color:var(--gold-ink);text-decoration:underline}
 .ur-head .ur-sub-head:empty{display:none}
+/* E-ticketing tasks in three labelled groups with large buttons (Shashi 2026-12-18). */
+.ticket-tasks-grouped{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start;gap:12px}
+.ticket-tasks-grouped>strong{grid-column:1/-1;font-size:18px}
+.ticket-task-group{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.ticket-task-group>span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5b5b55}
+.ticket-tasks-grouped .ticket-task-group a{display:block;padding:11px 14px;font-size:15px;font-weight:600;border:1px solid #c9c6ba;border-radius:10px;min-height:44px;box-sizing:border-box}
+.ticket-tasks-grouped .ticket-task-group a[aria-current]{border-color:#193932}
+.nav-section{padding:8px 12px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5b5b55;list-style:none}

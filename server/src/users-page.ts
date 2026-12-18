@@ -1,3 +1,4 @@
+import { replacedByAdministrator } from './module-administrators.ts';
 // Users & Roles (redesign UR-3, Shashi 2026-12-18). One list of everyone who can sign in at the temple, a "What do you want to do?" box,
 // a page per person to tick or untick roles (your own included), and one page to add a person with their roles in one send.
 // Every rule stays in access.ts: adding a role goes to the Executive Officer (UR-1, also when you change your own roles); what the EO
@@ -120,7 +121,9 @@ export function usersPage(ctx: UsersContext, show = 'all', query = '') {
   const waitingCount = rows.filter(r => r.status.kind === 'waiting').length;
   const body = shown.map(({ u, status }) => {
     const phone = phoneOf(ctx, u);
-    const active = [...new Set(u.roles.filter(r => r.status === 'Active').map(r => roleLabel(r.role) + (r.station ? ' · ' + r.station : '')))];
+    const activeRoles = u.roles.filter(r => r.status === 'Active');
+    const replaced = (role: string) => !!replacedByAdministrator[role] && activeRoles.some(x => x.role === replacedByAdministrator[role]);
+    const active = [...new Set(activeRoles.filter(r => !replaced(r.role)).map(r => roleLabel(r.role) + (r.station ? ' · ' + r.station : '')))];
     const action = manage ? (u.self ? 'Change my roles' : 'Change roles') : 'View';
     const eoRow = u.roles.some(r => r.role === 'executive-officer' && r.status === 'Active');
     return `<tr data-user="${e(u.accountId)}"><td><div class="ur-person"><span class="person-avatar" aria-hidden="true">${e(initials(u.name))}</span><div><b>${e(u.name)}${u.self ? ' (you)' : ''}</b>` +
@@ -147,9 +150,13 @@ function roleFields(ctx: UsersContext, o: { held?: Map<string, string>; pending?
   // removed; they cannot be given to anyone new.
   const groups = roleGroups(eoFinal);
   const offered = new Set(groups.flatMap(g => g.roles));
-  const older = [...(o.held?.keys() ?? [])].filter(r => !offered.has(r) && r !== 'executive-officer');
+  // An old role whose administrator role the person also holds is not shown (MA-1): saving keeps it as it is (hidden field), and it ends
+  // when an administrator ends it.
+  const replaced = (r: string) => !!replacedByAdministrator[r] && !!o.held?.has(replacedByAdministrator[r]);
+  const older = [...(o.held?.keys() ?? [])].filter(r => !offered.has(r) && r !== 'executive-officer' && !replaced(r));
+  const kept = [...(o.held?.keys() ?? [])].filter(r => !offered.has(r) && replaced(r)).map(r => hidden('roles[]', r)).join('');
   if (older.length) groups.unshift({ id: 'held', title: 'Roles they hold now', hint: 'No longer given to new people', roles: older });
-  return groups.filter(g => g.roles.length).map(g => {
+  return kept + groups.filter(g => g.roles.length).map(g => {
     const items = g.roles.map(r => {
       const perms = [...roleTemplate(r, eoFinal, !!ctx.roster?.self.singleLine)];
       if (o.contractor && perms.some(isPrivilegedPermission)) return '';
@@ -192,7 +199,7 @@ export function personPage(ctx: UsersContext, accountId: string) {
       `<p class="ur-lead">Tick a role to add it, untick to remove it. Then press Save changes.</p>${roleFields(ctx, { held, pending: new Set(pending.map(r => r.role)), locked, contractor: !!u.contractor })}` +
       `<label class="ur-date">New roles last until<input type="date" name="validUntil" required value="${defaultEnd()}"></label>` +
       `<p class="consequence">${approve ? 'Your changes work at once.' : 'Added roles go to the EO. Removed roles stop at once.'}</p><button type="submit">Save changes</button><p role="alert" data-form-error></p></form>`
-    : `<ul class="ur-held">${activeRoles.map(r => `<li><b>${e(roleLabel(r.role))}</b>${r.station ? ' · ' + e(r.station) : ''} <span class="muted">until ${r.end ? day(r.end) : 'no end date'}</span></li>`).join('') || '<li class="muted">No active role.</li>'}</ul>` +
+    : `<ul class="ur-held">${activeRoles.filter(r => !(replacedByAdministrator[r.role] && activeRoles.some(x => x.role === replacedByAdministrator[r.role]))).map(r => `<li><b>${e(roleLabel(r.role))}</b>${r.station ? ' · ' + e(r.station) : ''} <span class="muted">until ${r.end ? day(r.end) : 'no end date'}</span></li>`).join('') || '<li class="muted">No active role.</li>'}</ul>` +
       (eoRow ? '<p class="muted">The Executive Officer\'s role is set by the Ministry.</p>' : '');
   const acting = u.roles.filter(r => r.delegatedBy && r.status === 'Active');
   const history = [...pending.map(r => `${day(r.createdAt)} · ${e(nameOf(ctx, r.proposedBy))} asked for ${e(roleLabel(r.role))}${r.correction ? ' · sent back: ' + e(r.correction) : ''}`),
