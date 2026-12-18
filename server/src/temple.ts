@@ -8,7 +8,7 @@ import type { Readiness } from './module-milestones.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
-import { guideFor, identityGroup, art, hero, section, shell, table } from './layout.ts';
+import { guideFor, identityGroup, art, hero, section, shell, stationLabel, table } from './layout.ts';
 import type { Card, NavGroup, NavLink, ShellContext } from './layout.ts';
 import { permissionConditions } from './roles.ts';
 import type { makeAccess } from './access.ts';
@@ -452,7 +452,7 @@ export function accessPanel(active: Active, displayName: string, workspace: 'tem
     permissions.map(p => escapeHtml(title(p))).join(', ')]);
   const scope = [['Institution', displayName], ['Jurisdiction', active.jurisdiction], ['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
     .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v!)}</dd>`).join('');
-  const where = [active.station ? 'counter or gate ' + active.station : '', active.shift ? 'shift ' + active.shift : ''].filter(Boolean).join(', ');
+  const where = [active.station ? 'counter or gate ' + stationLabel(active.station) : '', active.shift ? 'shift ' + active.shift : ''].filter(Boolean).join(', ');
   const areas = `<ul class="links access-areas">${Array.from(groups.keys(), area => `<li><a href="${escapeHtml(base + '/' + encodeURIComponent(area))}">${escapeHtml(title(area))} ›</a></li>`).join('') || '<li>Nothing yet.</li>'}</ul>`;
   const change = workspace === 'temple'
     ? `<div class="access-change"><p class="ap-intro"><b>To change your job,</b> call the access administrator. They ask for the change and the Executive Officer approves it.</p><div class="path-people">${admins.length ? admins.slice(0, 2).map(p => personCard(p, 'access-administrator')).join('') : roleEmptyCard('access-administrator')}</div></div>`

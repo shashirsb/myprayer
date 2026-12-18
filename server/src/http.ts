@@ -36,6 +36,7 @@ import type { Panel } from './drawer.ts';
 import { firstHiresPage, firstHiresUrl } from './first-hires.ts';
 import { verificationPage } from './workflow-verification.ts';
 import { drawer as panel, drawer as buildPanel, escapeHtml } from './drawer.ts';
+import { stationLabel } from './layout.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { cashierWork, counterPage, counterUrl } from './counter-view.ts';
 import { tillsPage } from './till-view.ts';
@@ -626,7 +627,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const threads = withReadiness(threadsFromNav(nav, await activity(personId, active.institution, caps.audit ? '/audit' : undefined), waiting), readiness, active.role);
     const eo = active.role === 'executive-officer';
     const pinned = cashier ? ['counter', 'refunds', 'funds'] : eo ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
-    const scope = [['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
+    // A counter shows by its own name (tidied like the top bar), never by its generated id.
+    const counterName = active.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
+    const scope = [['Station', active.station ? stationLabel(counterName ?? active.station) : undefined], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
       .filter(([, v]) => v).map(([k, v]) => `${k} <strong>${escapeHtml(v!)}</strong>`).join(' · ');
     return roleHome({ focus: recommend(nav, waiting, readiness, active.role, active.permissions, cardModules), heading: cashier ? 'My counter today' : eo ? 'My temple today' : 'My work today', eyebrow: name, roleLabel: roleTitle(active.role), place: name, scope,
       hero: cashier ? 'ticket-1' : 'temple-hero', threads: orderThreads(threads, pinned), canSeeAudit: caps.audit, now: new Date() });
@@ -2798,7 +2801,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const holds = new Set(profile.assignments.map(a => a.institution + '|' + a.role));
         const shown = profile.assignments.filter(a => a.id === profile.active?.id || !(replacedByAdministrator[a.role] && holds.has(a.institution + '|' + replacedByAdministrator[a.role])));
         // The active counter's own name for the top bar, where its id is a generated one ("counter-5182ec0e").
-        const stationName = profile.active?.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
+        const counterName = profile.active?.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
+        const stationName = counterName ? stationLabel(counterName) : null;
         return respond(res, 200, { ...profile, ...(stationName ? { stationName } : {}), assignments: shown.map(a => ({ ...a, label: roleLabel(a.role), ...(names.has(a.institution) ? { displayName: names.get(a.institution) } : {}) })) });
       }
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });

@@ -261,7 +261,7 @@ function assignmentMenu(context: ShellContext) {
 <div class="job-foot"><button type="button" data-org-chart-open>Where do I fit? Org chart</button></div></section>
 <dialog id="org-chart" class="org-chart" aria-label="Org chart"></dialog>`;
 }
-const stationLabel = (station: string) => station.replace(/^syn-/, '').replace(/^counter-0*(\d+)$/i, 'Counter $1').replace(/^gate-0*(\d+)$/i, 'Gate $1');
+export const stationLabel = (station: string) => station.replace(/^syn-/, '').replace(/^counter-0*(\d+)$/i, 'Counter $1').replace(/^gate-0*(\d+)$/i, 'Gate $1');
 const initials = (text: string) => text.split(/[\s·-]+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•';
 
 // Only link to tasks already granted in this assignment's navigation.
