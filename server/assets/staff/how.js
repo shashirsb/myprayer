@@ -15,7 +15,16 @@ const submenus = {
   identity: { 'Staff and roster':'Staff access|Worker induction|Staff departure|Temporary access|Organisation structure|Officer succession|Delegation', 'Your access':'Access review', 'My assignment':'Workspace' },
   registry: { 'Onboard a temple':'New temple', 'Temples and changes':'Registry change|Temple profile|Module activation|Module change' },
   gate: { 'Gate scanner':'Gate enrolment|Gate access', 'Gate exceptions':'Admission exception' },
+  rituals: { 'Ritual calendar':'Ritual|Service closure|Ritual statement|Ritual restrictions|Endowed service|Ritual supplies|Calendar source|Priest qualification',
+    'Deity Home Booking':'Deity home visit|Deity day rate' },
 };
+// Calendar & Rituals pages hide the generic help row, and the menu leaves the module out until it is open at the temple. These pages get
+// their own guide button under the title, which also opens without a menu entry. `current` is the menu page whose tasks come first.
+const ritualPages = [['/temple/rituals','Ritual calendar'],['/temple/ritual-operations','Ritual calendar'],['/temple/deity-visits','Deity Home Booking']];
+export function pageGuide(path) {
+  const page = ritualPages.find(([href]) => path === href || path.startsWith(href + '/'));
+  return page && { id:'rituals', label:'Calendar & Rituals', current:page[1] };
+}
 // For less common tasks, explain what to check at this particular stage.
 // These are checks, never instructions to approve or to bypass role separation.
 function stageCheck(title) {
@@ -429,11 +438,12 @@ function liveSummary(panel,record,dialog) {
 }
 
 function openGuide(trigger, opener = trigger) {
-  const group=trigger.closest('[data-nav-group]');
-  const id=trigger.dataset.how;
-  if(!group || !topics[id]) return;
-  const label=group.querySelector('summary').textContent.trim();
-  const links=[...group.querySelectorAll('a:not([data-how])')].map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')}));
+  const group=trigger?.closest('[data-nav-group]');
+  const own=pageGuide(location.pathname);
+  const id=trigger ? trigger.dataset.how : own?.id;
+  if(!topics[id] || (!group && !own)) return;
+  const label=group ? group.querySelector('summary').textContent.trim() : own.label;
+  const links=!group ? [] : [...group.querySelectorAll('a:not([data-how])')].map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')}));
   const ministry=document.body.dataset.workspace==='ministry';
   const role=document.querySelector('.topbar-role')?.textContent;
   const helper=document.querySelector('main .work-help p')?.textContent;
@@ -449,7 +459,7 @@ function openGuide(trigger, opener = trigger) {
   const picker=node('label',null,'guide-picker');
   const names=choices(id,ministry,links);
   // Prefer the current submenu when a worker opens help midway through a task.
-  const current=group.querySelector('a[aria-current=page]')?.textContent.trim();
+  const current=group?.querySelector('a[aria-current=page]')?.textContent.trim() ?? (own?.id===id ? own.current : undefined);
   const task=id==='eticketing' && current==='Registry and modules' ? 'Ticketing activation' : submenus[id]?.[current]?.split('|')[0];
   if(task && names.includes(task) && ![mainGuide,oversight].includes(names[0])) {
     names.splice(names.indexOf(task),1);
@@ -718,7 +728,7 @@ function openGuide(trigger, opener = trigger) {
 if(typeof document!=='undefined') document.addEventListener('click',event=>{
   const shortcut=event.target.closest?.('[data-open-guide]');
   const trigger=shortcut ? document.querySelector('#sidebar [data-how="'+CSS.escape(shortcut.dataset.openGuide)+'"]') : event.target.closest?.('#sidebar [data-how]');
-  if(!trigger)return;
+  if(!trigger && (!shortcut || shortcut.dataset.openGuide!==pageGuide(location.pathname)?.id))return;
   event.preventDefault();
   event.stopPropagation();
   openGuide(trigger, shortcut ?? trigger);
@@ -739,18 +749,22 @@ function mountPageGuide() {
   if (document.querySelector('main [data-open-guide].desk-guide')) return;
   const active = document.querySelector('#sidebar [data-nav-group] a[aria-current="page"]');
   const group = active?.closest('[data-nav-group]');
-  const id = group?.dataset.navGroup;
+  const own = pageGuide(location.pathname);
+  const id = own?.id ?? group?.dataset.navGroup;
   if (!id || !topics[id]) return;
   const button = node('button','How it works','desk-guide');
   button.type = 'button';
   button.dataset.openGuide = id;
   button.setAttribute('aria-haspopup','dialog');
-  button.setAttribute('aria-label','How it works · '+group.querySelector('summary').textContent.trim());
+  button.setAttribute('aria-label','How it works · '+(own?.label ?? group.querySelector('summary').textContent.trim()));
   // The guide always opens the help row, so it is in the same place on every page.
-  if (dock) { dock.prepend(button); dock.hidden = false; return; }
+  if (dock && !own) { dock.prepend(button); dock.hidden = false; return; }
   const actions = row ?? node('div',null,'page-actions');
   actions.append(button);
-  if (!actions.isConnected) head.after(actions);
+  if (!actions.isConnected) {
+    if (own && titleBlock) { actions.classList.add('head-actions'); titleBlock.append(actions); }
+    else head.after(actions);
+  }
 }
 
 // Gather the page's help (who approves, who can help, find an action, rules) into one compact row under the title.

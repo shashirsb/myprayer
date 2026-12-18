@@ -6,7 +6,7 @@ import { shell, identityGroup } from '../src/layout.ts';
 import { bookingWorld } from './booking-world.ts';
 
 const load = (file: string) => import(new URL('../assets/staff/'+file+'.js',import.meta.url).href);
-const { choices, walkthrough } = await load('how');
+const { choices, walkthrough, pageGuide } = await load('how');
 const { workflowIndex } = await load('journeys');
 const { stories, topics, shiftScreens } = await load('guides');
 
@@ -158,5 +158,22 @@ test('staff walkthrough separates account, counter, verification, EO and optiona
     assert.equal(plan.find((s:{next:boolean})=>s.next)?.index,index);
     assert.equal(plan[4].optional,true);
     assert.equal(plan[4].done,status==='ministry_approved');
+  }
+});
+
+test('Calendar & Rituals pages have their own guide, with or without a menu entry',()=>{
+  const links=[{label:'Ritual calendar',href:'/temple/rituals'},{label:'Deity Home Booking',href:'/temple/deity-visits'}];
+  assert.deepEqual(pageGuide('/temple/rituals'),{id:'rituals',label:'Calendar & Rituals',current:'Ritual calendar'});
+  for(const path of ['/temple/ritual-operations','/temple/rituals/new'])assert.equal(pageGuide(path).current,'Ritual calendar');
+  for(const path of ['/temple/deity-visits','/temple/deity-visits/book'])assert.equal(pageGuide(path).current,'Deity Home Booking');
+  for(const path of ['/temple','/temple/festivals','/temple/ritualsx'])assert.equal(pageGuide(path),undefined);
+  // Each task links to its own page when the menu lists it, and still explains its steps when the module is not open yet.
+  for(const s of walkthrough('rituals','Deity home visit',links))if(s.link)assert.equal(s.link,links[1]);
+  assert.ok(walkthrough('rituals','Deity home visit',links).some((s:{link?:object})=>s.link===links[1]));
+  assert.ok(walkthrough('rituals','Ritual',links).some((s:{link?:object})=>s.link===links[0]));
+  for(const name of choices('rituals',false,[])){
+    const steps=walkthrough('rituals',name,[]);
+    assert.ok(steps.length,name);
+    for(const s of steps)assert.equal(s.link,undefined,name);
   }
 });
