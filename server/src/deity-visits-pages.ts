@@ -130,7 +130,7 @@ export function deityReceiptPage(d: VisitRead, people: People, printedAt: string
   const refund = v.cancel?.refund;
   const cancelled = v.status === 'cancelled' ? `<p class="duplicate-label" data-receipt-cancelled>CANCELLED${refund ? ' · ' + (refund.status === 'approved' ? 'refund approved' : refund.status === 'pending' ? 'refund waiting for the Executive Officer' : 'refund refused') : ''}</p>` : '';
   const row = ([label, value, cls]: string[]) => `<dt>${e(label)}</dt><dd${cls ? ` class="${cls}"` : ''}>${e(value)}</dd>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${e(v.number)} · MyPrayer</title>` +
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${e(v.number)} · mytemple</title>` +
     `<link rel="stylesheet" href="/staff/print.css"></head><body data-deity-receipt="${e(v.id)}">` +
     `<div class="toolbar"><a href="${e(deityVisitUrl(v.id))}">Back to the visit</a><button type="button" data-a4-print>Print receipt</button></div>` +
     `<article class="ticket receipt"><div class="ticket-content"><header><p class="temple">${e(d.temple.name)}</p><p class="code">${e(d.temple.registryCode)}</p></header>${cancelled}` +

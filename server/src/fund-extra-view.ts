@@ -13,7 +13,7 @@ import type { FundCorrections } from './fund-corrections.ts';
 import type { FundValuables } from './fund-valuables.ts';
 import type { makeFundBooks } from './fund-books.ts';
 import { chip, section, table } from './layout.ts';
-import { deciders, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, things, work, workCols, workQueue } from './fund-ux.ts';
+import { custodianChoices, custodians, deciders, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, things, work, workCols, workQueue } from './fund-ux.ts';
 import type { People, QueueItem } from './fund-ux.ts';
 
 const e = escapeHtml;
@@ -179,7 +179,7 @@ export function acknowledgementPage(o: HundiOpening, templeName: string, registr
   const r = o.remittance;
   const remittance = r ? `<dt>Deposit reference</dt><dd>${e(r.reference)} · ${e(r.depositedOn)}</dd><dt>Deposited</dt><dd>${rupees(r.amountMinor)}</dd><dt>Variance</dt><dd>${rupees(r.varianceMinor)} · ${e(words(r.status))}</dd>`
     : '<dt>Deposit</dt><dd>Not yet remitted</dd>';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hundi acknowledgement ${e(o.acknowledgementNumber ?? o.number)} · MyPrayer</title>` +
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hundi acknowledgement ${e(o.acknowledgementNumber ?? o.number)} · mytemple</title>` +
     `<link rel="stylesheet" href="/staff/receipt-a4.css"></head><body data-hundi-acknowledgement="${e(o.acknowledgementNumber ?? '')}">` +
     (download ? '' : `<div class="toolbar"><p>Hundi count and remittance acknowledgement for a regular A4 printer, or Save as PDF.</p><button type="button" data-a4-print>Print acknowledgement (A4)</button><a href="${e(acknowledgementUrl(o.id))}?download=1" data-ack-download>Download (HTML)</a><a href="/temple/hundi">Back to hundi</a></div>`) +
     `<main class="sheet"><header><div><p class="temple">${e(templeName)}</p><p class="code">Registry code ${e(registryCode)}</p></div><div class="title"><h1>Hundi count acknowledgement</h1><p class="number">${e(o.acknowledgementNumber ?? '')}</p></div></header>` +
@@ -193,7 +193,7 @@ export function acknowledgementPage(o: HundiOpening, templeName: string, registr
     (valuables.length ? `<section><h2>Non-cash finds</h2><table><thead><tr><th>Register no.</th><th>Item</th><th>Qty</th><th>Status</th></tr></thead><tbody>${valuables.map(v => `<tr><td>${e(v.registerNumber ?? '')}</td><td>${e(words(v.category))} · ${e(v.description)}</td><td>${v.quantity}</td><td>${e(words(v.status))}</td></tr>`).join('')}</tbody></table></section>` : '') +
     (withImage && o.image ? `<figure class="photo"><img src="${e(openingImageUrl(o.id, o.image.version))}" alt="Count photo for ${e(o.number)}"><figcaption>Count photo, version ${o.image.version}</figcaption></figure>` : '') +
     `<p class="note">Anonymous hundi offerings: no donor receipt is issued for this money. Exceptions: ${o.exceptions.map(x => `${e(words(x.kind))} (${e(x.status)})`).join(', ') || 'none'}.</p>` +
-    `<footer><p>Acknowledgement ${e(o.acknowledgementNumber ?? '')} · printed ${e(ist(printedAt))} by ${e(printedBy)} · MyPrayer fund collection · synthetic local build</p></footer></main>` +
+    `<footer><p>Acknowledgement ${e(o.acknowledgementNumber ?? '')} · printed ${e(ist(printedAt))} by ${e(printedBy)} · mytemple fund collection · synthetic local build</p></footer></main>` +
     (download ? '' : `<script src="/staff/receipt-a4.js"></script>`) + `</body></html>`;
 }
 
@@ -225,7 +225,7 @@ export function certificateSection(r: DonationReceipt, certs: TaxCertificate[], 
 }
 export function certificatePrintPage(v: Awaited<ReturnType<FundCertificates['printable']>>) {
   const { cert, receipt: r, donor, policy } = v;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sample donation certificate ${e(cert.number ?? '')} · MyPrayer</title>` +
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sample donation certificate ${e(cert.number ?? '')} · mytemple</title>` +
     `<link rel="stylesheet" href="/staff/receipt-a4.css"></head><body data-certificate-print="${e(cert.number ?? '')}">` +
     `<div class="toolbar"><p>Sample certificate for review only. Print on A4 or Save as PDF.</p><button type="button" data-a4-print>Print sample (A4)</button><a href="${e(certificatesUrl)}">Back to certificates</a></div>` +
     `<main class="sheet"><p class="sample" data-sample-banner>SAMPLE · LOCAL OUTPUT PENDING DEPARTMENTAL CONFIRMATION · NOT A TAX-EXEMPTION CERTIFICATE · NO TAX ELIGIBILITY IS CLAIMED</p>` +
@@ -234,7 +234,7 @@ export function certificatePrintPage(v: Awaited<ReturnType<FundCertificates['pri
     `<dt>Receipt</dt><dd>${e(r.number)} · ${e(ist(r.issuedAt))}</dd><dt>Fund</dt><dd>${e(r.fund.name)}</dd><dt>Amount</dt><dd class="total">${rupees(r.amountMinor)}</dd><dt>Mode</dt><dd>${e(modeLabel[r.mode])}</dd>` +
     `<dt>Financial year</dt><dd>${e(cert.financialYear)}</dd><dt>Scheme</dt><dd>${e(policy.taxCertificate.scheme)}</dd><dt>Issued</dt><dd>${e(ist(cert.issuedAt))} by ${e(cert.issuedBy ?? '')} (requested by ${e(cert.requestedBy)})</dd></dl></section>` +
     `<p class="note">The format, wording, registration reference, eligible funds and modes and the cash limit are inputs awaiting departmental confirmation (policy ${e(cert.policy.version)}).</p>` +
-    `<footer><p>Printed ${e(ist(v.printedAt))} by ${e(v.printedBy)} · MyPrayer fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
+    `<footer><p>Printed ${e(ist(v.printedAt))} by ${e(v.printedBy)} · mytemple fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
 }
 
 // ---------------- Valuables register ----------------
@@ -254,7 +254,7 @@ export function valuablesPage(view: Awaited<ReturnType<FundValuables['register']
     body: (viewer.custody || viewer.value || viewer.decide ? workQueue(things(mine.length), mine) : '') +
       section('All valuables', table({ caption: 'Valuables register', head: ['Number', 'Item', 'Found in', 'Now', 'Kept by', 'Value'], rows, numeric: [5], empty: 'No valuables recorded.', attrs: 'data-valuables-register' })) +
       jobCard({ kicker: 'Valuables register', title: 'Who keeps and values them', lead: `${view.items.filter(v => v.status === 'awaiting_custody').length} waiting for a custodian. ${view.items.filter(v => v.verificationDue).length} due for a check.`,
-        act: peopleCards(people, ['asset-custodian', 'asset-valuer'], '', [], 3), help: needHelp(people, ['asset-custodian', 'executive-officer'], 'if an item is missing or its seal or bag is damaged.') }) +
+        act: peopleCards(people, [...custodians(people), 'asset-valuer'], '', [], 3), help: needHelp(people, ['asset-custodian', 'executive-officer'], 'if an item is missing or its seal or bag is damaged.') }) +
       `<p class="note">Every item gets a register number when its count is closed. Each move, value and check is kept in its history; nothing is edited or removed. Each item is checked every ${view.policy.valuables.verificationIntervalDays} days (FC-8).</p>` });
 }
 export function valuableDrawer(view: Awaited<ReturnType<FundValuables['item']>>, people: People = {}) {
@@ -268,8 +268,9 @@ export function valuableDrawer(view: Awaited<ReturnType<FundValuables['item']>>,
   const open = main ? '' : ' open';
   const value = c.value && !v.valuation ? `<details class="work-fold"${open}><summary>What is it worth?</summary><div class="work-fold-body">` + form('/v1/hundi/valuables/value', 'valuable-value', hidden('valuable', v.id) + '<label class="work-amount">Value (₹) <input name="value" inputmode="decimal" required></label><label>How did you work it out? <input name="basis" minlength="5" maxlength="200" required placeholder="For example: 10 g at today’s gold rate"></label><p class="work-note">A value can be saved once. The keeper and the counter cannot value an item.</p>', 'Save the value') + '</div></details>' : '';
   const verify = c.verify ? `<details class="work-fold"${open && !value ? ' open' : ''}><summary>Check that it is there</summary><div class="work-fold-body">` + form('/v1/hundi/valuables/verify', 'valuable-verify', hidden('valuable', v.id) + `<fieldset class="yes-no"><legend>Is it there?</legend><label><input type="radio" name="outcome" value="present" checked> Yes, it matches the register</label><label><input type="radio" name="outcome" value="missing"> Missing or different</label></fieldset><label>What did you check? <input name="note" minlength="5" maxlength="300" required placeholder="At least 5 letters"></label><p class="work-note">Someone other than its keeper must check it. A missing item raises an alert.</p>`, 'Save the check') + '</div></details>' : '';
+  const choices = custodianChoices(people, [v.custodian, v.recordedBy]);
   const others = [
-    c.transfer ? `<details class="work-fold"><summary>Give it to another custodian</summary><div class="work-fold-body"><p>Choose someone who keeps valuables at this temple. The person who recorded the find cannot receive it.</p>` + form('/v1/hundi/valuables/transfer', 'valuable-transfer', hidden('valuable', v.id) + '<label>Staff ID of the custodian <input name="to" required maxlength="80" spellcheck="false"></label><label>New place <input name="location" required maxlength="120"></label><label>Why? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label>', 'Ask them to receive it') + '</div></details>' : '',
+    c.transfer ? `<details class="work-fold"><summary>Give it to another custodian</summary><div class="work-fold-body"><p>Choose someone who keeps valuables at this temple. The person who recorded the find cannot receive it.</p>` + form('/v1/hundi/valuables/transfer', 'valuable-transfer', hidden('valuable', v.id) + (choices.length ? select('to', 'Who will keep it?', [['', 'Choose a person'], ...choices]) : '<label>Staff ID of the custodian <input name="to" required maxlength="80" spellcheck="false"></label>') + '<label>New place <input name="location" required maxlength="120"></label><label>Why? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label>', 'Ask them to receive it') + '</div></details>' : '',
     c.value && v.valuation ? `<p><a href="/temple/heritage/items/${encodeURIComponent(v.id)}">Value it again</a></p>` : '',
     c.requestDisposal ? `<details class="work-fold"><summary>Ask for it to leave the temple</summary><div class="work-fold-body">` + form('/v1/hundi/valuables/disposal', 'valuable-disposal', hidden('valuable', v.id) + select('method', 'What happens to it?', p.valuables.dispositionMethods.map(m => [m, methodWords[m] ?? words(m)])) + '<label>Why? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label>', 'Ask for a decision') + '</div></details>' : '',
   ].join('');

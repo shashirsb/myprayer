@@ -18,7 +18,7 @@ export function a4ReceiptPage(input: { receipt: Receipt; image: ReceiptImage; ti
     `<td>${t.copy === 1 ? 'Original' : `Duplicate · copy ${t.copy}`}</td></tr>`).join('');
   const refunded = receipt.status === 'refunded' ? `<p class="refunded" data-a4-refunded>REFUNDED${receipt.refundedAt ? ' · ' + escapeHtml(ist(receipt.refundedAt)) : ''} · not valid for admission</p>` : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<title>Receipt ${escapeHtml(receipt.number)} with photo · MyPrayer</title><link rel="stylesheet" href="/staff/receipt-a4.css"></head>` +
+    `<title>Receipt ${escapeHtml(receipt.number)} with photo · mytemple</title><link rel="stylesheet" href="/staff/receipt-a4.css"></head>` +
     `<body data-a4-receipt="${escapeHtml(receipt.id)}">` +
     `<div class="toolbar" data-a4-toolbar><p>A4 receipt for a regular laser or inkjet printer. In the print dialog choose an A4 printer, or Save as PDF. Thermal tickets print from the counter as before.</p>` +
     `<button type="button" data-a4-print>Print receipt with photo (A4)</button><a href="/temple/counter">Back to counter</a></div>` +
@@ -34,6 +34,6 @@ export function a4ReceiptPage(input: { receipt: Receipt; image: ReceiptImage; ti
     `<section class="tickets"><h2>Tickets on this receipt</h2><table><thead><tr><th scope="col">Ticket number</th><th scope="col">Position</th><th scope="col">Copy in force</th></tr></thead>` +
     `<tbody>${rows || '<tr><td colspan="3">No tickets issued yet.</td></tr>'}</tbody></table>` +
     `<p class="note">Admission is by the printed ticket and its own QR. Replacement tickets need an approved reprint.</p></section>` +
-    `<footer><p>Printed ${escapeHtml(ist(input.printedAt))} by ${escapeHtml(input.printedBy)} · MyPrayer temple ticketing</p></footer></main>` +
+    `<footer><p>Printed ${escapeHtml(ist(input.printedAt))} by ${escapeHtml(input.printedBy)} · mytemple temple ticketing</p></footer></main>` +
     `<script src="/staff/receipt-a4.js"></script></body></html>`;
 }

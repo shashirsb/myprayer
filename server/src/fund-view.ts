@@ -16,7 +16,7 @@ import { effectiveTotal } from './funds-store.ts';
 import type { makeHundi } from './hundi.ts';
 import { chip, countLinks, section, table } from './layout.ts';
 import { alertLabel } from './fund-extra-view.ts';
-import { deciders, facts, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, recorders, stageStrip, things, witnessRoles, work, workCols, workQueue } from './fund-ux.ts';
+import { copyNumber, custodians, deciders, facts, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, recorders, stageStrip, things, witnessesAt, work, workCols, workQueue } from './fund-ux.ts';
 import type { People, QueueItem } from './fund-ux.ts';
 import { roleLabel } from './module-milestones.ts';
 
@@ -53,13 +53,13 @@ const receiptWords = (r: DonationReceipt) => r.status === 'voided' ? (r.replaced
 const shortNumber = (n: string) => n.split('/').slice(-2).join('/');
 const time = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', timeStyle: 'short' }).format(new Date(iso));
 const counterName = (station?: string) => station?.replace(/^syn-counter-0*/, 'Counter ') ?? '';
-export function donationsPage(view: CounterView, templeName: string, guidance?: string, people: People = {}) {
+export function donationsPage(view: CounterView, templeName: string, guidance?: string, people: People = {}, audit = false) {
   const active = view.module.state === 'active';
   const canRecord = view.canIssue && active;
   const actions = '';
   const today = view.businessDay === new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
   const filter = `<form class="filters filters-inline" method="get" action="${donationsUrl}"><label>Show another day (IST) <input type="date" name="day" value="${e(view.businessDay)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
-  const rows = view.receipts.map(r => [`<a data-opens-drawer href="${e(receiptUrl(r.id))}" data-donation-receipt="${e(r.number)}"><b>${e(shortNumber(r.number))}</b></a><small>${e(time(r.issuedAt))} · ${e(r.fund.name)}</small>`,
+  const rows = view.receipts.map(r => [`<a data-opens-drawer href="${e(receiptUrl(r.id))}" data-donation-receipt="${e(r.number)}"><b>${e(audit ? r.number : shortNumber(r.number))}</b></a><small>${e(time(r.issuedAt))} · ${e(r.fund.name)}</small>`,
     `${e(r.donorKind === 'anonymous' ? 'Anonymous' : r.donorDisplay)}`, rupees(r.amountMinor), e(modeLabel[r.mode]), `<span data-receipt-state>${chip(receiptWords(r), r.status === 'voided' ? 'neutral' : r.reconciledAt ? 'ok' : r.remittanceId ? 'warn' : 'neutral')}</span>`]);
   const totals = (title: string, list: [string, number][]) => table({ caption: title, head: [title, 'Amount'], rows: list.map(([k, v]) => [e(modeLabel[k] ?? k), rupees(v)]), numeric: [1], empty: 'None.' });
   const queue = workQueue(`${today ? 'Today' : view.businessDay}: ${view.counted} receipt${view.counted === 1 ? '' : 's'}, ${money(view.total)}`, view.receipts.map(r => ({ title: money(r.amountMinor), href: receiptUrl(r.id),
@@ -110,7 +110,7 @@ export function receiptDrawer(view: ReceiptView, donor?: { donor: DonorDetail | 
     : r.reconciledAt ? 'Banked. Nothing more to do.' : r.remittanceId ? 'In a bank deposit that is being checked.'
     : `Not banked yet. The accountant${people['accountant']?.[0] ? ' (' + people['accountant'][0].name + ')' : ''} adds it to the next bank deposit.`;
   const left = `<div data-receipt-result><p class="work-big">${money(r.amountMinor)}</p><p>${e(next)}</p></div>` +
-    `<dl data-receipt-number="${e(r.number)}" data-receipt-amount="${r.amountMinor}"><dt>Number</dt><dd>${e(r.number)}</dd><dt>Fund</dt><dd>${e(r.fund.name)}${r.fund.kind === 'designated' ? ' (for a set purpose)' : ''}</dd>` +
+    `<dl data-receipt-number="${e(r.number)}" data-receipt-amount="${r.amountMinor}"><dt>Number</dt><dd>${copyNumber(r.number)}</dd><dt>Fund</dt><dd>${e(r.fund.name)}${r.fund.kind === 'designated' ? ' (for a set purpose)' : ''}</dd>` +
     `<dt>Paid by</dt><dd>${e(modeLabel[r.mode])}${r.paymentReference ? ' · ref ' + e(r.paymentReference) : ''}</dd>` +
     `<dt>Donor</dt><dd>${e(r.donorKind === 'anonymous' ? 'Anonymous' : r.donorDisplay)}</dd><dt>Given</dt><dd>${e(ist(r.issuedAt))}, ${e(counterName(r.counter))}, ${e(r.shift)} shift</dd><dt>Bank</dt><dd>${e(receiptWords(r))}</dd>${remittance}` +
     `<dt>Entry</dt><dd data-admission="none">None. A donation receipt is not a darshan or seva ticket.</dd></dl>` + reveal;
@@ -121,7 +121,7 @@ export function receiptDrawer(view: ReceiptView, donor?: { donor: DonorDetail | 
     body: work(workCols(left, right) + fold('Fix a mistake', extra.corrections ?? '', 'data-receipt-fix')) });
 }
 export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, printedBy: string, printedAt: string) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Donation receipt ${e(r.number)} · MyPrayer</title>` +
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Donation receipt ${e(r.number)} · mytemple</title>` +
     `<link rel="stylesheet" href="/staff/receipt-a4.css"></head><body data-donation-print="${e(r.number)}">` +
     `<div class="toolbar"><p>Donation receipt for a regular A4 printer, or Save as PDF. No thermal or physical printer integration is needed.</p><button type="button" data-a4-print>Print donation receipt (A4)</button><a href="${e(donationsUrl)}">Back to donations</a></div>` +
     `<main class="sheet"><header><div><p class="temple">${e(r.templeName)}</p><p class="code">Registry code ${e(r.registryCode)}</p></div><div class="title"><h1>Donation receipt</h1><p class="number">${e(r.number)}</p></div></header>` +
@@ -132,7 +132,7 @@ export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, 
     (r.replaces ? `<p class="note">Replaces voided receipt ${e(r.replaces.number)}.</p>` : '') +
     (r.image ? `<figure class="photo"><img src="/temple/donations/receipts/${encodeURIComponent(r.id)}/image?v=${r.image.version}" alt="Photo attached to receipt ${e(r.number)}"><figcaption>Receipt photo, version ${r.image.version}</figcaption></figure>` : '') +
     `<p class="refunded" data-no-admission>This is a donation receipt. It confers no darshan, seva or any other admission.</p>` +
-    `<footer><p>Printed ${e(ist(printedAt))} by ${e(printedBy)} · MyPrayer fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
+    `<footer><p>Printed ${e(ist(printedAt))} by ${e(printedBy)} · mytemple fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
 }
 
 // ---------------- Reconciliation ----------------
@@ -205,10 +205,10 @@ const problemWords: Record<string, string> = { seal_discrepancy: 'Broken or diff
 type HundiOverview = Awaited<ReturnType<ReturnType<typeof makeHundi>['overview']>>;
 const openingStatus: Record<HundiOpening['status'], string> = { counting: 'Being counted', awaiting_witness: 'Waiting for a witness', ready: 'Witnessed, needs a new seal', finalized: 'Closed, not banked yet', remitted: 'Banked' };
 // Who acts next on a count, by its status: a witness, the counter (reseal), the accountant (bank it), nobody (banked).
-const nextOnCount = (o: HundiOpening): { roles: string[]; text: string } => o.status === 'counting' ? { roles: ['hundi-counter'], text: o.draft ? money(o.draft.totalMinor) + ' so far, saved ' + time(o.draft.savedAt) : 'Being counted' }
-  : o.status === 'awaiting_witness' ? { roles: witnessRoles, text: 'Waiting for a witness' } : o.status === 'ready' ? { roles: ['hundi-counter'], text: 'Witnessed · reseal the box' }
+const nextOnCount = (o: HundiOpening, people: People = {}): { roles: string[]; text: string } => o.status === 'counting' ? { roles: ['hundi-counter'], text: o.draft ? money(o.draft.totalMinor) + ' so far, saved ' + time(o.draft.savedAt) : 'Being counted' }
+  : o.status === 'awaiting_witness' ? { roles: witnessesAt(people), text: 'Waiting for a witness' } : o.status === 'ready' ? { roles: ['hundi-counter'], text: 'Witnessed · reseal the box' }
   : o.status === 'finalized' ? { roles: ['accountant'], text: 'Counted · waiting to be banked' } : { roles: [], text: 'Banked' };
-export function hundiPage(view: HundiOverview, templeName: string, extra = '', guidance?: string, people: People = {}, viewer: { witness?: boolean; review?: boolean; bank?: boolean } = {}) {
+export function hundiPage(view: HundiOverview, templeName: string, extra = '', guidance?: string, people: People = {}, viewer: { witness?: boolean; review?: boolean; bank?: boolean; audit?: boolean } = {}) {
   const active = view.moduleState === 'active';
   const counter = view.canRecord && active;
   const actions = counter ? `<a class="button btn-secondary" data-opens-drawer href="${newBoxUrl}">Register box</a>` : '';
@@ -234,7 +234,7 @@ export function hundiPage(view: HundiOverview, templeName: string, extra = '', g
     ...(counter ? live.filter(b => !b.openOpeningId).map(b => ({ title: 'Open box ' + b.code, note: 'Seal ' + b.seal.number, href: openBoxUrl(b.id) })) : []),
   ];
   const waiting = view.openings.filter(o => o.status !== 'remitted' && o.status !== 'counting');
-  const waitRows = waiting.map(o => { const n = nextOnCount(o); const who = n.roles.flatMap(r => (people[r] ?? []).filter(p => !p.you && !(o.status === 'awaiting_witness' && [o.preparedBy, ...(o.count ? [o.count.countedBy] : [])].includes(p.login ?? ''))).map(p => p.name));
+  const waitRows = waiting.map(o => { const n = nextOnCount(o, people); const who = n.roles.flatMap(r => (people[r] ?? []).filter(p => !p.you && !(o.status === 'awaiting_witness' && [o.preparedBy, ...(o.count ? [o.count.countedBy] : [])].some(id => id === p.login || id === p.personId))).map(p => p.name));
     return `<li><a data-opens-drawer href="${e(openingUrl(o.id))}"><b>Box ${e(o.boxCode)}${o.count ? ', ' + money(effectiveTotal(o)) : ''}</b><span>${e(n.text)}</span><small>${who.length ? 'Who can do it: ' + e([...new Set(who)].slice(0, 3).join(', ')) : e(n.roles.map(r => roleLabel(r)).join(' or '))}</small></a></li>`; }).join('');
   const awaiting = view.valuables.filter(v => v.status === 'awaiting_custody');
   const custody = awaiting.map(v => `<li class="work-item work" data-work data-valuable="${e(v.id)}"><div><h3>${e(v.description)}</h3><p>${v.quantity} ${e(v.category.replace('_', ' '))}${v.weightMilligrams !== undefined ? ', ' + String(v.weightMilligrams / 1000) + ' g' : ''}, from box ${e(v.boxCode)}, count ${e(shortNumber(v.openingNumber))}</p></div>` +
@@ -243,14 +243,14 @@ export function hundiPage(view: HundiOverview, templeName: string, extra = '', g
     ? jobCard({ kicker: 'Hundi', eyebrow: 'Your turn', title: live.length ? 'Count a hundi box' : 'Register your first box',
         lead: live.length ? 'Pick the box, check its seal, count with a witness beside you, then put a new seal on it.' : 'Write down the box’s place, its fund and the seal number on it. You count it later.',
         act: live.length ? `<ul class="fund-boxes" data-hundi-boxes>${view.boxes.map(boxCard).join('')}</ul>` : `<a class="button path-action" data-opens-drawer href="${newBoxUrl}">Register a box →</a>`,
-        people: live.length ? peopleCards(people, witnessRoles, 'Who can witness a count (never the person counting)', [view.personId], 4) : '',
+        people: live.length ? peopleCards(people, witnessesAt(people), 'Who can witness a count (never the person counting)', [view.personId], 4) : '',
         help: needHelp(people, ['executive-officer', 'accountant'], 'if a seal is broken, the numbers do not match, or nobody can witness.') })
     : jobCard({ kicker: 'Hundi', title: 'Hundi boxes and counts', lead: 'Boxes are counted by the hundi counter with a witness. Open a count to see it or to sign as witness.',
         act: live.length ? `<ul class="fund-boxes" data-hundi-boxes>${view.boxes.map(boxCard).join('')}</ul>` : '<p>No boxes registered yet.</p>',
         people: peopleCards(people, ['hundi-counter'], 'Who counts the hundi'), help: needHelp(people, ['hundi-counter', 'executive-officer'], 'if a count is stuck.') });
   const waitList = waiting.length ? `<div class="fund-list"><h3>Counts waiting on someone</h3><ul class="fund-rows">${waitRows}</ul></div>` : '';
-  const custodyBlock = awaiting.length ? `<div class="fund-list" id="custody"><h3>Gold, silver and other items waiting for a custodian</h3><ul data-valuables>${custody}</ul>${!view.canCustody ? peopleCards(people, ['asset-custodian'], 'Who takes them into custody') : ''}</div>` : '';
-  const openings = view.openings.map(o => [`<a data-opens-drawer href="${e(openingUrl(o.id))}" data-opening="${e(o.number)}">${e(shortNumber(o.number))}</a>`, e(o.boxCode), e(ist(o.openedAt)),
+  const custodyBlock = awaiting.length ? `<div class="fund-list" id="custody"><h3>Gold, silver and other items waiting for a custodian</h3><ul data-valuables>${custody}</ul>${!view.canCustody ? peopleCards(people, custodians(people), 'Who takes them into custody') : ''}</div>` : '';
+  const openings = view.openings.map(o => [`<a data-opens-drawer href="${e(openingUrl(o.id))}" data-opening="${e(o.number)}">${e(viewer.audit ? o.number : shortNumber(o.number))}</a>`, e(o.boxCode), e(ist(o.openedAt)),
     `<span data-opening-status="${o.status}">${chip(openingStatus[o.status], o.status === 'remitted' ? 'ok' : o.status === 'awaiting_witness' ? 'warn' : 'neutral')}</span>`, o.count ? rupees(effectiveTotal(o)) : '—', `${o.witnesses.length}/${view.policy.hundi.witnessesRequired}`,
     String(o.exceptions.filter(x => x.status === 'open').length), o.remittance ? rupees(o.remittance.varianceMinor) : '—']);
   return drawer({ id: 'page-title', title: 'Hundi', subtitle: templeName + ' · offering boxes', close: '/temple', back: '/temple', backLabel: 'Overview', actions,
@@ -340,7 +340,7 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
     `<dt>Difference</dt><dd><strong>${o.remittance.varianceMinor ? money(Math.abs(o.remittance.varianceMinor)) + (o.remittance.varianceMinor < 0 ? ' less' : ' more') : 'None'}</strong></dd><dt>Status</dt><dd>${statusChip(o.remittance.status)}</dd></dl>` : '';
   const valuables = view.valuables.length ? `<h3>Where the other items are</h3><ul>${view.valuables.map(v => `<li data-valuable-status="${v.status}">${e(v.description)}: ${v.status === 'awaiting_custody' ? 'waiting for a custodian' : v.status === 'disposed' ? 'left the temple' : 'with a custodian' + (v.custodyRef ? ' (register ' + e(v.custodyRef) + ')' : '')}</li>`).join('')}</ul>` : '';
   const mine = (o.status === 'counting' && c.count) || (o.status === 'awaiting_witness' && c.witness) || (o.status === 'ready' && c.finalize) || (o.status === 'finalized' && !o.remittance && c.remit);
-  const nextRoles = o.status === 'awaiting_witness' ? witnessRoles : o.status === 'finalized' ? ['accountant'] : ['hundi-counter'];
+  const nextRoles = o.status === 'awaiting_witness' ? witnessesAt(people) : o.status === 'finalized' ? ['accountant'] : ['hundi-counter'];
   const openProblem = o.exceptions.find(x => x.status === 'open'), deciding = !!openProblem && c.review;
   const name = e(nameOf(people, o.count?.countedBy ?? o.preparedBy));
   const turn = mine && !deciding;
@@ -350,7 +350,7 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
   const whoActs = turn || o.status === 'remitted' || openProblem ? '' : `<div class="fund-who" data-who-acts="others"><p>${
     o.status === 'counting' ? 'The box is being counted.' : o.status === 'awaiting_witness' ? (c.self ? 'Call someone to witness the count. Any one of these people can sign.' : 'Someone who did not count must check it and sign.')
     : o.status === 'ready' ? 'The box needs a new seal.' : 'The money goes to the bank next.'}</p>${peopleCards(people, nextRoles, '', o.status === 'awaiting_witness' ? busy : [], 3)}</div>`;
-  const facts = `<dl data-opening-state="${o.status}"><dt>Count</dt><dd>${e(o.number)}</dd><dt>Now</dt><dd>${e(openingStatus[o.status])}</dd><dt>Opened</dt><dd>${e(ist(o.openedAt))} by ${e(nameOf(people, o.preparedBy))}</dd>` +
+  const facts = `<dl data-opening-state="${o.status}"><dt>Count</dt><dd>${copyNumber(o.number)}</dd><dt>Now</dt><dd>${e(openingStatus[o.status])}</dd><dt>Opened</dt><dd>${e(ist(o.openedAt))} by ${e(nameOf(people, o.preparedBy))}</dd>` +
       `<dt>Seal</dt><dd>${e(o.sealFound)}, ${o.sealIntact ? 'whole' : 'broken'}${o.sealFound === o.expectedSeal ? '' : `. The record says ${e(o.expectedSeal)}`}</dd>${finds}${o.recounts ? `<dt>Counted again</dt><dd>${o.recounts} time${o.recounts === 1 ? '' : 's'}</dd>` : ''}${o.newSeal ? `<dt>New seal</dt><dd>${e(o.newSeal)}</dd>` : ''}</dl>`;
   const ack = o.acknowledgementNumber ? `<p class="work-next"><a class="button btn-secondary" href="/temple/hundi/openings/${encodeURIComponent(o.id)}/acknowledgement" data-ack-link="${e(o.acknowledgementNumber)}">Print the count slip</a></p>` : '';
   const stage = ({ counting: 1, awaiting_witness: 2, ready: 3, finalized: 4, remitted: 5 } as Record<string, number>)[o.status] ?? 0;

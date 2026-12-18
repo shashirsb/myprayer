@@ -167,7 +167,7 @@ function ticketCard(t: Ticket) {
 // The document sent to the printer: one ticket per page (105 x 148 mm). In development the local test printer keeps it for viewing.
 export function printPage(job: { kind: 'original' | 'reprint'; tickets: Ticket[]; printedAt: string; printer: string; jobId: string; attempt: number }) {
   const title = job.kind === 'original' ? `${job.tickets.length} ticket${job.tickets.length === 1 ? '' : 's'}` : 'Duplicate ticket';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · MyPrayer</title>` +
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · mytemple</title>` +
     `<link rel="stylesheet" href="/staff/print.css"></head><body data-print-document="${job.kind}">` +
     `<div class="toolbar"><p>Printer output · ${escapeHtml(job.printer)} · ${title} · job ${escapeHtml(job.jobId.slice(0, 8))} attempt ${job.attempt} · ${escapeHtml(ist(job.printedAt))}</p></div>` +
     `${job.tickets.map(ticketCard).join('')}</body></html>`;

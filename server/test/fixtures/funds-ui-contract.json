@@ -81,16 +81,6 @@
        "type": "text",
        "maxlength": "200"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -101,6 +91,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -223,16 +223,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -243,6 +233,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -334,16 +334,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -354,6 +344,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -823,16 +823,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -843,6 +833,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -1065,16 +1065,6 @@
        "type": "text",
        "maxlength": "200"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -1085,6 +1075,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -1207,16 +1207,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -1227,6 +1217,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -1318,16 +1318,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -1338,6 +1328,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -1807,16 +1807,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -1827,6 +1817,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -1998,7 +1998,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2025,6 +2024,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2067,7 +2067,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2094,6 +2093,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2102,13 +2102,13 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -2203,7 +2203,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2230,6 +2229,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2238,7 +2238,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2265,6 +2264,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2273,7 +2273,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2300,6 +2299,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2308,7 +2308,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2335,6 +2334,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2343,7 +2343,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2370,6 +2369,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2378,7 +2378,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2405,6 +2404,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2413,7 +2413,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2440,6 +2439,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2448,7 +2448,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2475,6 +2474,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2521,7 +2521,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2548,6 +2547,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2594,7 +2594,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2621,6 +2620,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2667,7 +2667,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2694,6 +2693,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2729,7 +2729,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2756,6 +2755,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -2900,7 +2900,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -2927,6 +2926,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3071,7 +3071,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -3098,6 +3097,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3106,7 +3106,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -3133,6 +3132,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3141,7 +3141,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -3168,6 +3167,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3176,7 +3176,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -3203,6 +3202,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3226,7 +3226,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -3253,6 +3252,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3341,7 +3341,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -3368,6 +3367,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3456,7 +3456,6 @@
    ],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -3483,6 +3482,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3491,7 +3491,6 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/boxes/new",
     "/temple/hundi/boxes/{box banked}/edit",
@@ -3518,6 +3517,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -3534,13 +3534,13 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -3548,13 +3548,13 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -3562,13 +3562,13 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -3576,13 +3576,13 @@
    "forms": [],
    "links": [
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
@@ -3769,6 +3769,14 @@
      "method": "post",
      "fixed": {},
      "fields": {
+      "receipts[]": {
+       "type": "checkbox",
+       "choices": [
+        "{receipt not banked}",
+        "{receipt anonymous}",
+        "{receipt correction asked}"
+       ]
+      },
       "reference": {
        "type": "text",
        "required": true,
@@ -3782,14 +3790,6 @@
        "type": "text",
        "required": true,
        "inputmode": "decimal"
-      },
-      "receipts[]": {
-       "type": "checkbox",
-       "choices": [
-        "{receipt not banked}",
-        "{receipt anonymous}",
-        "{receipt correction asked}"
-       ]
       },
       "kind": {
        "type": "select",
@@ -3924,7 +3924,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -3936,6 +3935,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -4001,39 +4001,6 @@
        "maxlength": "300"
       }
      }
-    },
-    {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
     }
    ],
    "links": [
@@ -4042,7 +4009,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -4054,6 +4020,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -4066,13 +4033,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -4154,16 +4121,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -4174,6 +4131,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -4269,16 +4236,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -4289,6 +4246,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -4802,16 +4769,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -4822,6 +4779,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -4948,6 +4915,14 @@
      "method": "post",
      "fixed": {},
      "fields": {
+      "receipts[]": {
+       "type": "checkbox",
+       "choices": [
+        "{receipt not banked}",
+        "{receipt anonymous}",
+        "{receipt correction asked}"
+       ]
+      },
       "reference": {
        "type": "text",
        "required": true,
@@ -4961,14 +4936,6 @@
        "type": "text",
        "required": true,
        "inputmode": "decimal"
-      },
-      "receipts[]": {
-       "type": "checkbox",
-       "choices": [
-        "{receipt not banked}",
-        "{receipt anonymous}",
-        "{receipt correction asked}"
-       ]
       },
       "kind": {
        "type": "select",
@@ -5086,6 +5053,14 @@
      "method": "post",
      "fixed": {},
      "fields": {
+      "receipts[]": {
+       "type": "checkbox",
+       "choices": [
+        "{receipt not banked}",
+        "{receipt anonymous}",
+        "{receipt correction asked}"
+       ]
+      },
       "reference": {
        "type": "text",
        "required": true,
@@ -5099,14 +5074,6 @@
        "type": "text",
        "required": true,
        "inputmode": "decimal"
-      },
-      "receipts[]": {
-       "type": "checkbox",
-       "choices": [
-        "{receipt not banked}",
-        "{receipt anonymous}",
-        "{receipt correction asked}"
-       ]
       },
       "kind": {
        "type": "select",
@@ -5246,32 +5213,6 @@
        "maxlength": "300"
       }
      }
-    },
-    {
-     "action": "/v1/hundi/openings",
-     "method": "post",
-     "fixed": {
-      "box": "{box sealed}",
-      "requestKey": "hun-{key}"
-     },
-     "fields": {
-      "sealFound": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "sealIntact": {
-       "type": "radio",
-       "choices": [
-        "yes (chosen)",
-        "no"
-       ]
-      },
-      "note": {
-       "type": "text",
-       "maxlength": "300"
-      }
-     }
     }
    ],
    "links": [
@@ -5280,7 +5221,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -5292,6 +5232,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -5365,7 +5306,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -5377,6 +5317,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -5450,7 +5391,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -5462,6 +5402,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -5535,7 +5476,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -5547,6 +5487,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -5620,7 +5561,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -5632,6 +5572,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -5705,7 +5646,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -5717,6 +5657,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -5790,7 +5731,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -5802,6 +5742,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -5977,7 +5918,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -5989,6 +5929,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -6141,7 +6082,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -6153,6 +6093,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -6226,7 +6167,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -6238,6 +6178,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -6258,13 +6199,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -6276,13 +6217,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -6294,13 +6235,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -6312,13 +6253,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
@@ -6708,7 +6649,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -6720,6 +6660,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -6785,39 +6726,6 @@
        "maxlength": "300"
       }
      }
-    },
-    {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
     }
    ],
    "links": [
@@ -6826,7 +6734,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -6838,6 +6745,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -6850,13 +6758,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -7473,32 +7381,6 @@
        "maxlength": "300"
       }
      }
-    },
-    {
-     "action": "/v1/hundi/openings",
-     "method": "post",
-     "fixed": {
-      "box": "{box sealed}",
-      "requestKey": "hun-{key}"
-     },
-     "fields": {
-      "sealFound": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "sealIntact": {
-       "type": "radio",
-       "choices": [
-        "yes (chosen)",
-        "no"
-       ]
-      },
-      "note": {
-       "type": "text",
-       "maxlength": "300"
-      }
-     }
     }
    ],
    "links": [
@@ -7507,7 +7389,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -7519,6 +7400,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -7592,7 +7474,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -7604,6 +7485,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -7677,7 +7559,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -7689,6 +7570,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -7779,16 +7661,16 @@
       "opening": "{count seal broken}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -7803,7 +7685,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -7815,6 +7696,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -7888,16 +7770,16 @@
       "opening": "{count waiting for witness}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -7912,7 +7794,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -7924,6 +7805,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -8031,16 +7913,16 @@
       "opening": "{count disputed}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -8055,7 +7937,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -8067,6 +7948,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -8140,7 +8022,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -8152,6 +8033,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -8225,7 +8107,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -8237,6 +8118,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -8344,7 +8226,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -8356,6 +8237,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -8429,7 +8311,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -8441,6 +8322,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -8461,13 +8343,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -8479,13 +8361,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -8497,13 +8379,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -8548,13 +8430,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
@@ -8655,7 +8537,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -8667,50 +8548,16 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
   "/temple/hundi/boxes/new": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -8722,6 +8569,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -8731,13 +8579,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -9040,38 +8888,10 @@
   },
   "/temple/hundi/boxes/{box sealed}/open": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/hundi/openings",
-     "method": "post",
-     "fixed": {
-      "box": "{box sealed}",
-      "requestKey": "hun-{key}"
-     },
-     "fields": {
-      "sealFound": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "sealIntact": {
-       "type": "radio",
-       "choices": [
-        "yes (chosen)",
-        "no"
-       ]
-      },
-      "note": {
-       "type": "text",
-       "maxlength": "300"
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9083,6 +8903,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9092,7 +8913,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9104,6 +8924,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9113,7 +8934,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9125,6 +8945,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9134,7 +8955,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9146,6 +8966,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9155,7 +8976,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9167,6 +8987,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9176,7 +8997,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9188,6 +9008,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9197,7 +9018,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9209,6 +9029,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9218,7 +9039,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9230,6 +9050,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9239,7 +9060,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9251,6 +9071,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9260,7 +9081,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9272,6 +9092,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9289,13 +9110,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -9304,13 +9125,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -9319,13 +9140,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -9334,13 +9155,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
@@ -9438,7 +9259,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9450,50 +9270,16 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
   "/temple/hundi/boxes/new": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9505,6 +9291,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9514,13 +9301,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -9823,38 +9610,10 @@
   },
   "/temple/hundi/boxes/{box sealed}/open": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/hundi/openings",
-     "method": "post",
-     "fixed": {
-      "box": "{box sealed}",
-      "requestKey": "hun-{key}"
-     },
-     "fields": {
-      "sealFound": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "sealIntact": {
-       "type": "radio",
-       "choices": [
-        "yes (chosen)",
-        "no"
-       ]
-      },
-      "note": {
-       "type": "text",
-       "maxlength": "300"
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9866,6 +9625,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9875,7 +9635,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9887,6 +9646,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9896,7 +9656,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9908,6 +9667,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9921,16 +9681,16 @@
       "opening": "{count seal broken}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -9942,7 +9702,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -9954,6 +9713,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -9967,16 +9727,16 @@
       "opening": "{count waiting for witness}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -9988,7 +9748,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -10000,6 +9759,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -10013,16 +9773,16 @@
       "opening": "{count disputed}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -10034,7 +9794,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -10046,6 +9805,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -10055,7 +9815,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -10067,6 +9826,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -10076,7 +9836,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -10088,6 +9847,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -10097,7 +9857,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -10109,6 +9868,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -10118,7 +9878,6 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -10130,6 +9889,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -10147,13 +9907,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -10162,13 +9922,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -10177,13 +9937,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -10192,13 +9952,13 @@
    "links": [
     "/temple/donations",
     "/temple/donations/corrections",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
@@ -10386,6 +10146,14 @@
      "method": "post",
      "fixed": {},
      "fields": {
+      "receipts[]": {
+       "type": "checkbox",
+       "choices": [
+        "{receipt not banked}",
+        "{receipt anonymous}",
+        "{receipt correction asked}"
+       ]
+      },
       "reference": {
        "type": "text",
        "required": true,
@@ -10399,14 +10167,6 @@
        "type": "text",
        "required": true,
        "inputmode": "decimal"
-      },
-      "receipts[]": {
-       "type": "checkbox",
-       "choices": [
-        "{receipt not banked}",
-        "{receipt anonymous}",
-        "{receipt correction asked}"
-       ]
       },
       "kind": {
        "type": "select",
@@ -10555,7 +10315,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -10567,6 +10326,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -10634,39 +10394,6 @@
      }
     },
     {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
-    },
-    {
      "action": "/v1/hundi/valuables/custody",
      "method": "post",
      "fixed": {
@@ -10687,7 +10414,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -10699,6 +10425,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -10711,13 +10438,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -10799,16 +10526,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -10819,6 +10536,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -10914,16 +10641,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -10934,6 +10651,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -11447,16 +11174,6 @@
        "minlength": "10",
        "maxlength": "300"
       },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      },
       "mode": {
        "type": "select",
        "required": true,
@@ -11467,6 +11184,16 @@
         "cheque",
         "demand_draft",
         "bank_transfer"
+       ]
+      },
+      "fund": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "general",
+        "annadana",
+        "jeernoddhara",
+        "goshala"
        ]
       }
      }
@@ -11593,6 +11320,14 @@
      "method": "post",
      "fixed": {},
      "fields": {
+      "receipts[]": {
+       "type": "checkbox",
+       "choices": [
+        "{receipt not banked}",
+        "{receipt anonymous}",
+        "{receipt correction asked}"
+       ]
+      },
       "reference": {
        "type": "text",
        "required": true,
@@ -11606,14 +11341,6 @@
        "type": "text",
        "required": true,
        "inputmode": "decimal"
-      },
-      "receipts[]": {
-       "type": "checkbox",
-       "choices": [
-        "{receipt not banked}",
-        "{receipt anonymous}",
-        "{receipt correction asked}"
-       ]
       },
       "kind": {
        "type": "select",
@@ -11731,6 +11458,14 @@
      "method": "post",
      "fixed": {},
      "fields": {
+      "receipts[]": {
+       "type": "checkbox",
+       "choices": [
+        "{receipt not banked}",
+        "{receipt anonymous}",
+        "{receipt correction asked}"
+       ]
+      },
       "reference": {
        "type": "text",
        "required": true,
@@ -11744,14 +11479,6 @@
        "type": "text",
        "required": true,
        "inputmode": "decimal"
-      },
-      "receipts[]": {
-       "type": "checkbox",
-       "choices": [
-        "{receipt not banked}",
-        "{receipt anonymous}",
-        "{receipt correction asked}"
-       ]
       },
       "kind": {
        "type": "select",
@@ -11893,32 +11620,6 @@
      }
     },
     {
-     "action": "/v1/hundi/openings",
-     "method": "post",
-     "fixed": {
-      "box": "{box sealed}",
-      "requestKey": "hun-{key}"
-     },
-     "fields": {
-      "sealFound": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "sealIntact": {
-       "type": "radio",
-       "choices": [
-        "yes (chosen)",
-        "no"
-       ]
-      },
-      "note": {
-       "type": "text",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
      "action": "/v1/hundi/valuables/custody",
      "method": "post",
      "fixed": {
@@ -11939,7 +11640,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -11951,6 +11651,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -12038,7 +11739,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -12050,6 +11750,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -12137,7 +11838,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -12149,6 +11849,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -12222,16 +11923,16 @@
       "opening": "{count seal broken}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -12260,7 +11961,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -12272,6 +11972,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -12345,16 +12046,16 @@
       "opening": "{count waiting for witness}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -12383,7 +12084,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -12395,6 +12095,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -12468,16 +12169,16 @@
       "opening": "{count disputed}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -12506,7 +12207,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -12518,6 +12218,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -12605,7 +12306,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -12617,6 +12317,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -12806,7 +12507,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -12818,6 +12518,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -12984,7 +12685,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -12996,6 +12696,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -13083,7 +12784,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -13095,6 +12795,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -13134,13 +12835,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -13175,13 +12876,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -13216,13 +12917,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -13257,13 +12958,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
@@ -13653,7 +13354,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -13665,6 +13365,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -13730,39 +13431,6 @@
        "maxlength": "300"
       }
      }
-    },
-    {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
     }
    ],
    "links": [
@@ -13771,7 +13439,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -13783,6 +13450,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -13795,13 +13463,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -14418,32 +14086,6 @@
        "maxlength": "300"
       }
      }
-    },
-    {
-     "action": "/v1/hundi/openings",
-     "method": "post",
-     "fixed": {
-      "box": "{box sealed}",
-      "requestKey": "hun-{key}"
-     },
-     "fields": {
-      "sealFound": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "sealIntact": {
-       "type": "radio",
-       "choices": [
-        "yes (chosen)",
-        "no"
-       ]
-      },
-      "note": {
-       "type": "text",
-       "maxlength": "300"
-      }
-     }
     }
    ],
    "links": [
@@ -14452,7 +14094,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -14464,6 +14105,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -14537,7 +14179,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -14549,6 +14190,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -14622,7 +14264,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -14634,6 +14275,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -14724,16 +14366,16 @@
       "opening": "{count seal broken}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -14748,7 +14390,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -14760,6 +14401,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -14833,16 +14475,16 @@
       "opening": "{count waiting for witness}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -14857,7 +14499,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -14869,6 +14510,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -14976,16 +14618,16 @@
       "opening": "{count disputed}"
      },
      "fields": {
+      "observedTotal": {
+       "type": "text",
+       "inputmode": "decimal"
+      },
       "decision": {
        "type": "radio",
        "choices": [
         "attest (chosen)",
         "dispute"
        ]
-      },
-      "observedTotal": {
-       "type": "text",
-       "inputmode": "decimal"
       },
       "reason": {
        "type": "text",
@@ -15000,7 +14642,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -15012,6 +14653,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -15085,7 +14727,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -15097,6 +14738,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -15170,7 +14812,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -15182,6 +14823,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -15289,7 +14931,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -15301,6 +14942,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -15374,7 +15016,6 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -15386,6 +15027,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -15406,13 +15048,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -15424,13 +15066,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -15442,13 +15084,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -15493,13 +15135,13 @@
     "/temple/donations/corrections",
     "/temple/donations/ledger",
     "/temple/donations/reconcile",
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
@@ -15611,7 +15253,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -15623,6 +15264,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -15690,39 +15332,6 @@
      }
     },
     {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
-    },
-    {
      "action": "/v1/hundi/valuables/custody",
      "method": "post",
      "fixed": {
@@ -15738,7 +15347,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -15750,6 +15358,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -15757,13 +15366,13 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -15912,32 +15521,6 @@
      }
     },
     {
-     "action": "/v1/hundi/openings",
-     "method": "post",
-     "fixed": {
-      "box": "{box sealed}",
-      "requestKey": "hun-{key}"
-     },
-     "fields": {
-      "sealFound": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "sealIntact": {
-       "type": "radio",
-       "choices": [
-        "yes (chosen)",
-        "no"
-       ]
-      },
-      "note": {
-       "type": "text",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
      "action": "/v1/hundi/valuables/custody",
      "method": "post",
      "fixed": {
@@ -15953,7 +15536,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -15965,6 +15547,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16047,7 +15630,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16059,6 +15641,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16141,7 +15724,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16153,6 +15735,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16235,7 +15818,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16247,6 +15829,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16329,7 +15912,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16341,6 +15923,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16423,7 +16006,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16435,6 +16017,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16517,7 +16100,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16529,6 +16111,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16611,7 +16194,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16623,6 +16205,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16705,7 +16288,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16717,6 +16299,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16799,7 +16382,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -16811,6 +16393,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -16845,13 +16428,13 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -16889,11 +16472,6 @@
       "valuable": "{valuable in custody}"
      },
      "fields": {
-      "to": {
-       "type": "text",
-       "required": true,
-       "maxlength": "80"
-      },
       "location": {
        "type": "text",
        "required": true,
@@ -16904,50 +16482,59 @@
        "required": true,
        "minlength": "10",
        "maxlength": "300"
+      },
+      "to": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "",
+        "demo-second-custodian",
+        "demo-module-admin"
+       ]
       }
      }
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
-   "/temple/donations?milestones=1",
    "/temple/hundi",
-   "/temple/hundi/valuables"
+   "/temple/hundi/valuables",
+   "/temple/hundi?milestones=1"
   ]
  },
  "second custodian": {
@@ -17048,7 +16635,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17060,6 +16646,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -17127,39 +16714,6 @@
      }
     },
     {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
-    },
-    {
      "action": "/v1/hundi/valuables/custody",
      "method": "post",
      "fixed": {
@@ -17175,7 +16729,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17187,6 +16740,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -17194,13 +16748,13 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -17349,32 +16903,6 @@
      }
     },
     {
-     "action": "/v1/hundi/openings",
-     "method": "post",
-     "fixed": {
-      "box": "{box sealed}",
-      "requestKey": "hun-{key}"
-     },
-     "fields": {
-      "sealFound": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "sealIntact": {
-       "type": "radio",
-       "choices": [
-        "yes (chosen)",
-        "no"
-       ]
-      },
-      "note": {
-       "type": "text",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
      "action": "/v1/hundi/valuables/custody",
      "method": "post",
      "fixed": {
@@ -17390,7 +16918,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17402,6 +16929,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -17484,7 +17012,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17496,6 +17023,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -17578,7 +17106,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17590,6 +17117,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -17672,7 +17200,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17684,6 +17211,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -17766,7 +17294,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17778,6 +17305,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -17860,7 +17388,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17872,6 +17399,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -17954,7 +17482,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -17966,6 +17493,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -18048,7 +17576,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -18060,6 +17587,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -18142,7 +17670,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -18154,6 +17681,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -18236,7 +17764,6 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/openings/{count banked}",
     "/temple/hundi/openings/{count being counted}",
@@ -18248,6 +17775,7 @@
     "/temple/hundi/openings/{count seal broken}",
     "/temple/hundi/openings/{count waiting for witness}",
     "/temple/hundi/valuables",
+    "/temple/hundi?milestones=1",
     "/temple/notices/funds"
    ]
   },
@@ -18282,13 +17810,13 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -18318,13 +17846,13 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -18372,13 +17900,13 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -18408,19 +17936,19 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
-   "/temple/donations?milestones=1",
    "/temple/hundi",
-   "/temple/hundi/valuables"
+   "/temple/hundi/valuables",
+   "/temple/hundi?milestones=1"
   ]
  },
  "asset valuer": {
@@ -18452,13 +17980,13 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/notices/funds": {
@@ -18600,13 +18128,13 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable in custody}": {
@@ -18656,13 +18184,13 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable being moved}": {
@@ -18712,13 +18240,13 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "/temple/hundi/valuables/{valuable disposal asked}": {
@@ -18768,18 +18296,18 @@
     }
    ],
    "links": [
-    "/temple/donations?milestones=1",
     "/temple/hundi",
     "/temple/hundi/valuables",
     "/temple/hundi/valuables/{valuable awaiting custody}",
     "/temple/hundi/valuables/{valuable being moved}",
     "/temple/hundi/valuables/{valuable disposal asked}",
-    "/temple/hundi/valuables/{valuable in custody}"
+    "/temple/hundi/valuables/{valuable in custody}",
+    "/temple/hundi?milestones=1"
    ]
   },
   "navigation": [
-   "/temple/donations?milestones=1",
-   "/temple/hundi/valuables"
+   "/temple/hundi/valuables",
+   "/temple/hundi?milestones=1"
   ]
  },
  "auditor": {
@@ -19174,41 +18702,7 @@
   },
   "/temple/hundi/boxes/new": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/hundi/boxes",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
-       "maxlength": "20"
-      },
-      "location": {
-       "type": "text",
-       "required": true,
-       "maxlength": "120"
-      },
-      "seal": {
-       "type": "text",
-       "required": true,
-       "maxlength": "40"
-      },
-      "fund": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "general",
-        "annadana",
-        "jeernoddhara",
-        "goshala"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": []
   },
   "/temple/hundi/valuables": {

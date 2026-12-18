@@ -751,7 +751,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     ]);
     // Under EO-final decisions the finance approver only reviews: they neither decide nor witness, so no fund screen names them.
     const people: People = { ...ministry, ...local };
-    if (eoFinal) delete people['finance-approver'];
+    if (eoFinal) delete people['finance-approver']; else people['finance-approver'] ??= [];
     return people;
   }
   // The people on Jewellery & Heritage screens (src/heritage-path.ts): the temple's own custodians, valuers, approvers and priests by name and
@@ -1393,7 +1393,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               : 'Ask your temple access administrator to confirm the supervisor for this assignment. Share the task name and temple.');
           let main = panel.page(help, orientation(current, active)), heading = panel.options.title;
           if (readiness) {
-            const home = moduleHome[readiness.module] ?? path;
+            // The hundi counter cannot open the donations page, so the hundi pages lead to their own.
+            const home = path.startsWith('/temple/hundi') ? '/temple/hundi' : moduleHome[readiness.module] ?? path;
             // Choosing which tickets each counter sells is setup work done before switch-on (the setup guides link straight to it), so that page
             // is never replaced by the milestone list.
             const setupPage = path === '/temple/counter/tickets';
@@ -1684,7 +1685,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if (!b || (b === 'new' && !c)) {
               const view = await f.counterView(session, query.get('day'));
               const people = await fundPeople(session, view.temple, !!active.eoFinal);
-              return page(donationsPage(view, name, guidanceFor(view.module.state, people) + links, people), b === 'new' ? newDonationDrawer(view) : undefined);
+              return page(donationsPage(view, name, guidanceFor(view.module.state, people) + links, people, has('audit.read')), b === 'new' ? newDonationDrawer(view) : undefined);
             }
             if (b === 'receipts' && c && !d) {
               const purpose = query.get('purpose');
@@ -1697,7 +1698,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                   locked: r.status === 'voided' || r.remittanceId || r.certificateId ? 'locked' : null, enabled: policy.images.donation !== 'off' && !!funds.images?.enabled() }),
                 corrections: (funds.corrections ? donationCorrectionSection(r, policy, await funds.corrections.forTarget(r.id), policy.corrections.requestPermissions.filter(x => x !== 'hundi.count.record').some(x => has(x)), (await access.activeActor(session)).personId, donor?.donor, people) : ''),
                 certificate: (funds.certificates ? certificateSection(r, await funds.certificates.forReceipt(r.id), certificateBlocker(r, policy), has(policy.taxCertificate.requesterPermission)) : '') } : {};
-              return page(donationsPage(view, name, guidanceFor(view.module.state, people) + links, people), receiptDrawer(detail, donor, extra, people), ['/staff/receipt-image.js']);
+              return page(donationsPage(view, name, guidanceFor(view.module.state, people) + links, people, has('audit.read')), receiptDrawer(detail, donor, extra, people), ['/staff/receipt-image.js']);
             }
             if (b === 'receipts' && c && d === 'print' && !e) {
               const { receipt, donor } = await f.donorDetail(session, { receipt: decodeURIComponent(c), purpose: 'receipt_print' });
@@ -1747,12 +1748,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const alerts = funds.alerts ? await funds.alerts.forTemple(session) : null;
           const people = await fundPeople(session, view.temple, !!active.eoFinal);
           const main = hundiPage(view, name, alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : '', moduleGuidance(view.moduleState, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people), people,
-            { witness: view.policy.hundi.witnessPermissions.some(x => active.permissions.includes(x)), review: active.permissions.includes('adjustment.approve'), bank: active.permissions.includes('finance.reconcile') });
+            { witness: view.policy.hundi.witnessPermissions.some(x => active.permissions.includes(x)), review: active.permissions.includes('adjustment.approve'), bank: active.permissions.includes('finance.reconcile'), audit: active.permissions.includes('audit.read') });
           if (!b) return page(main);
-          if (b === 'boxes' && c === 'new' && !d) return page(main, newBoxDrawer(view.policy));
+          if (b === 'boxes' && c === 'new' && !d) return view.canRecord ? page(main, newBoxDrawer(view.policy)) : page(main);
           if (b === 'boxes' && c && d === 'open' && !e) {
             const box = view.boxes.find(x => x.id === decodeURIComponent(c));
-            return box ? page(main, openBoxDrawer(box)) : notFound();
+            return !box ? notFound() : view.canRecord ? page(main, openBoxDrawer(box)) : page(main);
           }
           if (b === 'boxes' && c && d === 'edit' && !e) {
             const box = view.boxes.find(x => x.id === decodeURIComponent(c));

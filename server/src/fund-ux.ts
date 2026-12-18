@@ -12,13 +12,27 @@ const e = escapeHtml;
 const phoneHref = (phone: string) => 'tel:' + (phone.startsWith('+') ? phone : '+91' + phone.replace(/\D/g, ''));
 
 // The roles a temple page names: who records, counts, banks, decides, keeps valuables, witnesses and runs the temple.
-export const fundTempleRoles = ['executive-officer', 'appointed-administrator', 'donation-counter-worker', 'cashier', 'hundi-counter', 'accountant', 'finance-approver', 'asset-custodian', 'asset-valuer'];
+export const fundTempleRoles = ['executive-officer', 'appointed-administrator', 'donation-counter-worker', 'cashier', 'hundi-counter', 'accountant', 'finance-approver', 'asset-custodian', 'asset-valuer', 'hundi-administrator', 'maintenance-administrator', 'heritage-administrator'];
 // Who may witness a hundi count under the default policy's witness permissions (temple.operations.read, finance.reconcile, adjustment.approve).
-export const witnessRoles = ['executive-officer', 'appointed-administrator', 'accountant', 'finance-approver'];
+export const witnessRoles = ['executive-officer', 'appointed-administrator', 'accountant', 'hundi-administrator', 'finance-approver'];
+// The roles of a list that somebody at this temple holds, so a screen never sends people to an empty role; with nobody, the fallback role.
+const held = (people: People, roles: string[], fallback: string) => { const some = roles.filter(r => people[r]?.length); return some.length ? some : [fallback]; };
+export const witnessesAt = (people: People) => held(people, witnessRoles, 'executive-officer');
+// Who may take valuables into custody (asset.custody.record), and the people a custodian can hand an item to: never themselves or the person who recorded the find.
+export const custodianRoles = ['asset-custodian', 'hundi-administrator', 'heritage-administrator', 'maintenance-administrator'];
+export const custodians = (people: People) => held(people, custodianRoles, 'asset-custodian');
+export function custodianChoices(people: People, except: (string | undefined)[]): [string, string][] {
+  const out = new Map<string, string>();
+  for (const role of custodianRoles) for (const p of people[role] ?? []) {
+    const id = p.personId ?? p.login;
+    if (id && !p.you && !except.includes(id) && !out.has(id)) out.set(id, `${p.name} (${roleLabel(role)})`);
+  }
+  return [...out];
+}
 
-// Who decides fund corrections and deposit differences: the finance approver, or the Executive Officer where the temple runs
+// Who decides fund corrections and deposit differences: the finance approver or the Hundi administrator, or the Executive Officer where the temple runs
 // EO-final decisions (the finance approver then only reviews and fundPeople leaves them out).
-export const deciders = (people: People) => people['finance-approver']?.length ? ['finance-approver'] : ['executive-officer'];
+export const deciders = (people: People) => 'finance-approver' in people ? held(people, ['finance-approver', 'hundi-administrator'], 'executive-officer') : ['executive-officer'];
 
 // Who records donations: counter staff (the donation counter worker today; the cashier at their own counter once that role is retired).
 // Only roles somebody holds are named; with nobody, a single empty card for the cashier.
@@ -27,7 +41,7 @@ export const recorders = (people: People) => { const held = ['donation-counter-w
 // A login as the person's name where the roster knows it; the login itself only when it does not.
 export function nameOf(people: People, login?: string) {
   if (!login) return '';
-  for (const list of Object.values(people)) { const p = list.find(x => x.login === login); if (p) return p.name + (p.you ? ' (you)' : ''); }
+  for (const list of Object.values(people)) { const p = list.find(x => x.login === login || x.personId === login); if (p) return p.name + (p.you ? ' (you)' : ''); }
   return login;
 }
 
@@ -36,9 +50,9 @@ export function peopleCards(people: People, roles: string[], heading?: string, e
   const seen = new Set<string>(except);
   const cards: string[] = [];
   for (const role of roles) {
-    const holders = (people[role] ?? []).filter(p => !seen.has(p.login ?? p.name));
+    const holders = (people[role] ?? []).filter(p => ![p.login, p.personId, p.name].some(x => x && seen.has(x)));
     if (!holders.length && !(people[role] ?? []).length) { cards.push(roleEmptyCard(role)); continue; }
-    for (const p of holders) { seen.add(p.login ?? p.name); cards.push(personCard(p, role)); }
+    for (const p of holders) { for (const x of [p.login, p.personId]) if (x) seen.add(x); if (!p.login && !p.personId) seen.add(p.name); cards.push(personCard(p, role)); }
   }
   if (!cards.length) return '';
   return `<div class="path-who">${heading ? `<b>${e(heading)}</b>` : ''}<div class="person-grid">${cards.slice(0, limit).join('')}</div></div>`;
@@ -68,6 +82,8 @@ export const work = (body: string) => `<div class="work" data-work>${body}</div>
 export const fold = (label: string, body: string, attrs = '') => body ? `<details class="work-fold"${attrs ? ' ' + attrs : ''}><summary>${e(label)}</summary><div class="work-fold-body">${body}</div></details>` : '';
 // Amounts on screen without empty paise: ₹1,001, and ₹1,001.50 when there are some. Printed papers keep the full form.
 export const money = (minor: number) => rupees(minor).replace(/\.00$/, '');
+// The whole number with a Copy button: the search in Audit needs it in full.
+export const copyNumber = (n: string) => `${e(n)} <button type="button" class="person-copy" data-copy-text="${e(n)}" aria-label="Copy the number ${e(n)}">Copy</button>`;
 // "No. 3" for SVS/DON-2026/000003.
 export const plainNumber = (n: string) => 'No. ' + Number(n.split('/').pop());
 

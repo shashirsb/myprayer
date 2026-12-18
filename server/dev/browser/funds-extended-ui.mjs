@@ -306,7 +306,7 @@ try {
     const item = (await ids(custodian, '/temple/hundi/valuables/'))[0];
     await go(custodian, item);
     await openDetails(custodian, 'details:has(form[data-form="valuable-transfer"])');
-    await custodian.type('form[data-form="valuable-transfer"] [name=to]', 'demo-second-custodian');
+    await custodian.select('form[data-form="valuable-transfer"] [name=to]', 'demo-second-custodian');
     await custodian.type('form[data-form="valuable-transfer"] [name=location]', 'Strong room B');
     await custodian.type('form[data-form="valuable-transfer"] [name=reason]', 'Strong room A under maintenance');
     await submit(custodian, 'valuable-transfer');
