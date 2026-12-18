@@ -13,8 +13,8 @@ import type { FundCorrections } from './fund-corrections.ts';
 import type { FundValuables } from './fund-valuables.ts';
 import type { makeFundBooks } from './fund-books.ts';
 import { chip, section, table } from './layout.ts';
-import { deciders, jobCard, moreDetails, nameOf, needHelp, peopleCards } from './fund-ux.ts';
-import type { People } from './fund-ux.ts';
+import { deciders, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, things, work, workCols, workQueue } from './fund-ux.ts';
+import type { People, QueueItem } from './fund-ux.ts';
 
 const e = escapeHtml;
 const ist = (iso?: string) => iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST' : '';
@@ -71,14 +71,14 @@ export function abilitiesFor(permissions: string[]) {
 }
 
 // ---------------- Photos ----------------
-export function imageSection(o: { kind: 'donation' | 'hundi'; id: string; number: string; image?: FundImage; canAttach: boolean; locked: string | null; canView: boolean; enabled: boolean }) {
+export function imageSection(o: { kind: 'donation' | 'hundi'; id: string; number: string; image?: FundImage; canAttach: boolean; locked: string | null; canView: boolean; enabled: boolean; people?: People }) {
   if (!o.enabled && !o.image) return '';
   const url = o.kind === 'donation' ? donationImageUrl : openingImageUrl;
   const what = o.kind === 'donation' ? 'Receipt photo (optional)' : 'Count photo (optional)';
   const status = o.image ? `<p data-image-status-text>Photo attached (version ${o.image.version}).${o.locked ? ' Locked: ' + (o.kind === 'donation' ? 'the receipt is remitted, certified or voided.' : 'the count is finalized.') : ' You can replace it until it is locked.'}</p>`
-    : `<p data-image-status-text>No photo attached. Existing receipts without a photo stay valid.</p>`;
+    : `<p data-image-status-text>No photo yet. It is valid without one.</p>`;
   const figure = o.image && o.canView ? `<figure class="receipt-photo" data-image-current="${o.image.version}"><img src="${e(url(o.id, o.image.version))}" alt="Photo attached to ${e(o.number)}" width="${o.image.width}" height="${o.image.height}" loading="lazy">` +
-    `<figcaption>${o.image.width} × ${o.image.height} · ${Math.round(o.image.size / 1024)} KB · attached ${e(ist(o.image.attachedAt))} by ${e(o.image.attachedBy)}</figcaption></figure>` : '';
+    `<figcaption>${o.image.width} × ${o.image.height} · ${Math.round(o.image.size / 1024)} KB · attached ${e(ist(o.image.attachedAt))} by ${e(nameOf(o.people ?? {}, o.image.attachedBy))}</figcaption></figure>` : '';
   const upload = o.kind === 'donation' ? '/v1/funds/donations/image?receipt=' : '/v1/hundi/openings/image?opening=';
   const capture = o.canAttach && !o.locked && o.enabled ? `<div class="image-capture" data-image-capture data-upload-url="${e(upload + encodeURIComponent(o.id))}">` +
     `<div class="image-actions"><button type="button" data-image-camera>Take photo</button>` +
@@ -94,79 +94,83 @@ export function imageSection(o: { kind: 'donation' | 'hundi'; id: string; number
 }
 
 // ---------------- Corrections ----------------
-const correctionLabel: Record<Correction['kind'], string> = { donation_void: 'Void receipt', donation_reissue: 'Void and reissue', hundi_adjustment: 'Count adjustment' };
-const correctionChip = (c: Correction) => c.status === 'pending' ? chip('Awaiting decision', 'warn') : c.status === 'approved' ? chip('Approved', 'ok') : chip('Rejected', 'neutral');
+const correctionLabel: Record<Correction['kind'], string> = { donation_void: 'Cancel receipt', donation_reissue: 'Correct receipt', hundi_adjustment: 'Correct count' };
+const correctionChip = (c: Correction) => c.status === 'pending' ? chip('Waiting for a decision', 'warn') : c.status === 'approved' ? chip('Approved', 'ok') : chip('Rejected', 'neutral');
+const fieldWords: Record<string, string> = { amount: 'amount', mode: 'payment', fund: 'fund', reference: 'payment number', donor: 'donor', donorKind: 'name on the receipt', status: 'cancelled', lines: 'notes and coins' };
 function decideForms(c: Correction) {
-  return `<div class="decide-act">` + form('/v1/funds/corrections/decide', 'correction-approve', hidden('correction', c.id) + hidden('decision', 'approve') + '<label>Why it is right <input name="reason" minlength="5" maxlength="300" required placeholder="e.g. Checked the cash register, amount was wrong"></label>', 'Approve correction') +
-    `<details class="decide-back"><summary>Reject instead</summary>${form('/v1/funds/corrections/decide', 'correction-reject', hidden('correction', c.id) + hidden('decision', 'reject') + '<label>Why not <input name="reason" minlength="5" maxlength="300" required placeholder="Tell the person who asked what is wrong"></label>', 'Reject correction', true)}</details></div>`;
+  return `<div class="decide-act">` + form('/v1/funds/corrections/decide', 'correction-approve', hidden('correction', c.id) + hidden('decision', 'approve') + '<label>Your reason <input name="reason" minlength="5" maxlength="300" required placeholder="For example: checked with the donor’s slip"></label>', 'Approve the correction') +
+    `<details class="decide-back"><summary>Reject it instead</summary>${form('/v1/funds/corrections/decide', 'correction-reject', hidden('correction', c.id) + hidden('decision', 'reject') + '<label>Why not <input name="reason" minlength="5" maxlength="300" required placeholder="Tell the person who asked what is wrong"></label>', 'Reject it', true)}</details></div>`;
 }
 export function correctionItem(c: Correction & { canDecide?: boolean }, personId: string, people: People = {}) {
-  const detail = c.donation ? ` · proposed ${e(c.donation.fund.name)} · ${rupees(c.donation.amountMinor)} · ${e(modeLabel[c.donation.mode])} · donor ${e(c.donation.donorDisplay)}`
-    : c.hundi ? ` · adjusted total ${rupees(c.hundi.totalMinor)} (${c.hundi.deltaMinor > 0 ? '+' : ''}${rupees(c.hundi.deltaMinor)})${c.hundi.evidenceRefs.length ? ' · evidence ' + c.hundi.evidenceRefs.map(e).join(', ') : ''}` : '';
+  const change = c.donation ? `${e(c.donation.fund.name)}, ${money(c.donation.amountMinor)}, ${e(modeLabel[c.donation.mode])}, donor ${e(c.donation.donorDisplay)}`
+    : c.hundi ? `${money(c.hundi.totalMinor)} (${c.hundi.deltaMinor > 0 ? '+' : ''}${money(c.hundi.deltaMinor)})${c.hundi.evidenceRefs.length ? ', evidence ' + c.hundi.evidenceRefs.map(e).join(', ') : ''}` : '';
+  const row = (k: string, v: string) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  const detail = `<h3>${e(correctionLabel[c.kind])} ${e(plainNumber(c.targetNumber))}</h3><p class="work-state">${correctionChip(c)}</p><dl>${row('Number', e(c.targetNumber))}${row('What changes', e(c.changedFields.map(f => fieldWords[f] ?? words(f)).join(', ')))}${row(c.kind === 'donation_void' ? 'Receipt' : 'Change to', change)}${row('Reason given', e(c.reason))}${row('Asked by', `${e(nameOf(people, c.requestedBy))}, ${e(ist(c.requestedAt))}`)}` +
+    (c.status !== 'pending' ? row('Decided by', `${e(nameOf(people, c.decidedBy ?? ''))}: ${e(c.decisionReason ?? '')}`) + (c.result && c.kind !== 'hundi_adjustment' ? row('New receipt', e(c.result.number)) : '') : '') + '</dl>';
   const own = c.status === 'pending' && c.requestedBy === personId ? '<p data-own-correction>You asked for this, so someone else decides it.</p>' + peopleCards(people, deciders(people), 'Waiting for', [personId], 2) : '';
-  return `<li data-correction="${e(c.id)}" data-correction-kind="${c.kind}" data-correction-status="${c.status}"><strong>${e(correctionLabel[c.kind])}</strong> of ${e(c.targetNumber)} · ${correctionChip(c)} · asked by ${e(nameOf(people, c.requestedBy))} ${e(ist(c.requestedAt))}` +
-    ` · changed: ${e(c.changedFields.join(', '))} · reason: ${e(c.reason)}${detail}` +
-    (c.status !== 'pending' ? ` · decided by ${e(nameOf(people, c.decidedBy ?? ''))}: ${e(c.decisionReason ?? '')}${c.result && c.kind !== 'hundi_adjustment' ? ' · new receipt ' + e(c.result.number) : ''}` : '') +
-    own + (c.status === 'pending' && c.canDecide ? decideForms(c) : '') + '</li>';
+  const act = own + (c.status === 'pending' && c.canDecide ? decideForms(c) : '');
+  return `<li class="work-item" id="correction-${e(c.id)}" data-correction="${e(c.id)}" data-correction-kind="${c.kind}" data-correction-status="${c.status}">${act ? workCols(detail, act) : detail}</li>`;
 }
 export function correctionsPage(view: Awaited<ReturnType<FundCorrections['list']>>, templeName: string, people: People = {}) {
   const pending = view.corrections.filter(c => c.status === 'pending'), done = view.corrections.filter(c => c.status !== 'pending').slice(0, 30);
   const mine = pending.filter(c => c.canDecide && c.requestedBy !== view.personId);
+  const queue = workQueue(things(mine.length, 'correction needs', 'corrections need'), mine.map(c => ({ title: `${correctionLabel[c.kind]} ${plainNumber(c.targetNumber)}`, note: 'Asked by ' + nameOf(people, c.requestedBy), href: '#correction-' + c.id, drawer: false })));
   const card = jobCard({ kicker: 'Corrections', eyebrow: mine.length ? 'Needs your decision' : pending.length ? 'Waiting on the approver' : 'Nothing waiting',
     title: mine.length ? `${mine.length} correction${mine.length === 1 ? '' : 's'} to decide` : pending.length ? `${pending.length} correction${pending.length === 1 ? ' is' : 's are'} waiting` : 'No correction is waiting',
     lead: mine.length ? 'Check each one against the receipt or count, then approve or reject it with a reason.' : 'A wrong receipt or count is never edited. Open the receipt or count, ask for a correction with a reason, and the finance approver decides.',
     people: mine.length ? '' : peopleCards(people, deciders(people), 'Who decides corrections', [view.personId], 2),
     help: needHelp(people, ['finance-approver', 'executive-officer'], 'if a correction has waited more than a working day.') });
   return drawer({ id: 'page-title', title: 'Corrections', subtitle: templeName + ' · cancelled receipts, reissues and count changes', close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: card + `<div class="fund-list"><h3>Waiting for a decision</h3>${pending.length ? `<ul class="links" data-corrections-pending>${pending.map(c => correctionItem(c, view.personId, people)).join('')}</ul>` : '<p class="empty">None.</p>'}</div>` +
+    body: queue + (mine.length ? '' : card) + `<div class="fund-list"><h3>Waiting for a decision</h3>${pending.length ? `<ul class="links" data-corrections-pending>${pending.map(c => correctionItem(c, view.personId, people)).join('')}</ul>` : '<p class="empty">None.</p>'}</div>` +
       moreDetails(`<p class="note">Issued receipts and finished counts are never edited. The original stays on record with its replacement or change, and the journal records the reversal.</p><h4>Decided</h4>` +
         (done.length ? `<ul class="links" data-corrections-decided>${done.map(c => correctionItem(c, view.personId, people)).join('')}</ul>` : '<p class="empty">None.</p>'), 'More details: decided corrections') });
 }
 // The "Modify" part of the donation receipt drawer: request a void, or a corrected receipt (void and reissue).
-export function donationCorrectionSection(r: DonationReceipt, policy: FundPolicy, corrections: Correction[], canRequest: boolean, personId: string, donor?: DonorDetail | null) {
+export function donationCorrectionSection(r: DonationReceipt, policy: FundPolicy, corrections: Correction[], canRequest: boolean, personId: string, donor?: DonorDetail | null, people: People = {}) {
   const pending = corrections.find(c => c.status === 'pending');
-  const history = corrections.length ? `<ul data-receipt-corrections>${corrections.map(c => correctionItem(c, personId)).join('')}</ul>` : '';
+  const history = corrections.length ? `<ul data-receipt-corrections>${corrections.map(c => correctionItem(c, personId, people)).join('')}</ul>` : '';
   const lineage = (r.replaces ? `<p data-replaces>Replaces voided receipt <strong>${e(r.replaces.number)}</strong>.</p>` : '') + (r.replacedBy ? `<p data-replaced-by>Voided and replaced by <strong>${e(r.replacedBy.number)}</strong>.</p>` : '')
     + (r.status === 'voided' && r.voided ? `<p data-voided>Voided ${e(ist(r.voided.at))} after approval: ${e(r.voided.reason)}</p>` : '');
-  const blocked = r.status === 'voided' ? 'This receipt is voided.' : r.certificateId ? 'A sample certificate covers this receipt; it must be revoked before a correction.'
-    : r.remittanceId && !r.reconciledAt ? 'Its remittance is under variance review; corrections wait for that decision.' : pending ? 'A correction is already awaiting decision.' : '';
+  const blocked = r.status === 'voided' ? 'This receipt is cancelled.' : r.certificateId ? 'A certificate was given for this receipt. It must be taken back before a correction.'
+    : r.remittanceId && !r.reconciledAt ? 'Its bank deposit is being checked. Corrections wait for that decision.' : pending ? 'A correction is already waiting for a decision.' : '';
   const remitted = !!r.remittanceId;
-  const forms = canRequest && !blocked ? `<details data-correction-forms><summary>Modify this receipt</summary>` +
-    `<p class="note">The receipt number is never reused or edited. Your request goes to an independent approver; on approval the original is voided (kept on record) ${remitted ? 'and a replacement with the same amount and mode is issued; it stays in the same remittance.' : 'and, for a correction, a replacement receipt is issued.'}</p>` +
-    form('/v1/funds/corrections', 'correction-reissue', hidden('receipt', r.id) + hidden('action', 'reissue') +
+  const reissue = form('/v1/funds/corrections', 'correction-reissue', hidden('receipt', r.id) + hidden('action', 'reissue') + '<h3>The details are wrong</h3>' +
+      (remitted ? hidden('amount', (r.amountMinor / 100).toFixed(2)) + hidden('mode', r.mode) + `<p>The amount, ${money(r.amountMinor)}, and the payment, ${e(modeLabel[r.mode])}, cannot change: the money is already in a bank deposit.</p>`
+        : `<label>Amount (₹) <input name="amount" inputmode="decimal" required value="${(r.amountMinor / 100).toFixed(2)}"></label>` + select('mode', 'Paid by', policy.donation.modes.map(m => [m, modeLabel[m]]), r.mode)) +
+      `<label>Payment number (optional) <input name="reference" maxlength="64" value="${e(r.paymentReference ?? '')}" autocomplete="off" spellcheck="false"></label>` +
       select('fund', 'Fund', policy.funds.map(f => [f.id, f.name]), r.fund.id) +
-      (remitted ? hidden('amount', (r.amountMinor / 100).toFixed(2)) + hidden('mode', r.mode) + `<p>Amount ${rupees(r.amountMinor)} and mode ${e(modeLabel[r.mode])} are fixed: the money is already remitted.</p>`
-        : `<label>Amount (₹) <input name="amount" inputmode="decimal" required value="${(r.amountMinor / 100).toFixed(2)}"></label>` + select('mode', 'Payment mode', policy.donation.modes.map(m => [m, modeLabel[m]]), r.mode)) +
-      `<label>Payment reference <input name="reference" maxlength="64" value="${e(r.paymentReference ?? '')}" autocomplete="off" spellcheck="false"></label>` +
-      `<fieldset class="yes-no"><legend>Donor</legend><label><input type="radio" name="donorKind" value="named"${r.donorKind === 'named' ? ' checked' : ''}> Named donor</label><label><input type="radio" name="donorKind" value="anonymous"${r.donorKind === 'anonymous' ? ' checked' : ''}> Anonymous</label></fieldset>` +
-      `<label>Donor name <input name="donor.name" maxlength="120" autocomplete="off" value="${e(donor?.name ?? '')}"></label><label>Donor phone (optional) <input name="donor.phone" maxlength="16" autocomplete="off" value="${e(donor?.phone ?? '')}"></label>` +
-      `<label>Donor address (optional) <input name="donor.address" maxlength="200" autocomplete="off" value="${e(donor?.address ?? '')}"></label>` +
-      (r.donorKind === 'named' && !donor ? '<p class="note">To keep the donor, show the donor details above first (stated purpose), then they are filled in here; otherwise enter them again.</p>' : '') +
-      `<label>Reason for the correction <input name="reason" minlength="10" maxlength="300" required></label>`, 'Request corrected receipt') +
-    (!remitted ? form('/v1/funds/corrections', 'correction-void', hidden('receipt', r.id) + hidden('action', 'void') + `<label>Reason for voiding <input name="reason" minlength="10" maxlength="300" required></label>`, 'Request void', true) : '') +
-    `</details>` : blocked && canRequest ? `<p data-correction-blocked>${e(blocked)}</p>` : '';
-  return (lineage || history || forms) ? `<h3>Corrections</h3>${lineage}${history}${forms}` : '';
+      `<fieldset class="yes-no"><legend>Name on the receipt</legend><label><input type="radio" name="donorKind" value="named"${r.donorKind === 'named' ? ' checked' : ''}> Give a name</label><label><input type="radio" name="donorKind" value="anonymous"${r.donorKind === 'anonymous' ? ' checked' : ''}> Anonymous</label></fieldset>` +
+      `<label>Donor’s name <input name="donor.name" maxlength="120" autocomplete="off" value="${e(donor?.name ?? '')}"></label><div class="work-pair"><label>Mobile (optional) <input name="donor.phone" maxlength="16" autocomplete="off" value="${e(donor?.phone ?? '')}"></label>` +
+      `<label>Address (optional) <input name="donor.address" maxlength="200" autocomplete="off" value="${e(donor?.address ?? '')}"></label></div>` +
+      (r.donorKind === 'named' && !donor ? '<p class="note">Show the donor’s details on this receipt first and they are filled in here. Otherwise type them again.</p>' : '') +
+      `<label>What was wrong? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label>`, 'Ask for a corrected receipt');
+  const cancel = !remitted ? form('/v1/funds/corrections', 'correction-void', hidden('receipt', r.id) + hidden('action', 'void') + `<h3>It should not exist</h3><label>Why cancel it? <input name="reason" minlength="10" maxlength="300" required placeholder="For example: entered twice by mistake"></label>`, 'Ask to cancel this receipt', true) : '';
+  const rules = `<p class="note">The first receipt stays on record and its number is never used again. Someone else decides your request. ${remitted ? 'The corrected receipt stays in the same bank deposit.' : 'Once a receipt is banked, its amount and payment cannot change and it cannot be cancelled. Other details can still be corrected.'}</p>`;
+  const forms = canRequest && !blocked ? `<details data-correction-forms open><summary>What went wrong?</summary>${workCols(reissue, cancel + rules)}</details>` : blocked && canRequest ? `<p data-correction-blocked>${e(blocked)}</p>` : '';
+  return lineage + history + forms;
 }
-export function adjustmentSection(o: HundiOpening, corrections: Correction[], canRequest: boolean, personId: string) {
-  const adj = o.adjustments?.length ? `<h3>Approved adjustments</h3><ul data-adjustments>${o.adjustments.map(a => `<li>${e(ist(a.at))} · total ${rupees(a.totalMinor)} (${a.deltaMinor > 0 ? '+' : ''}${rupees(a.deltaMinor)}) · requested by ${e(a.requestedBy)}, approved by ${e(a.approvedBy)} · ${e(a.reason)}</li>`).join('')}</ul>` +
-    `<p data-effective-total="${effectiveTotal(o)}">Effective total after adjustments: <strong>${rupees(effectiveTotal(o))}</strong> (witnessed count ${rupees(o.count?.totalMinor ?? 0)} kept as recorded).</p>` : '';
-  const history = corrections.length ? `<ul data-opening-corrections>${corrections.map(c => correctionItem(c, personId)).join('')}</ul>` : '';
+export function adjustmentSection(o: HundiOpening, corrections: Correction[], canRequest: boolean, personId: string, people: People = {}) {
+  const adj = o.adjustments?.length ? `<h3>Approved corrections</h3><ul data-adjustments>${o.adjustments.map(a => `<li>${e(ist(a.at))}: total ${money(a.totalMinor)} (${a.deltaMinor > 0 ? '+' : ''}${money(a.deltaMinor)}). Asked by ${e(nameOf(people, a.requestedBy))}, approved by ${e(nameOf(people, a.approvedBy))}. ${e(a.reason)}</li>`).join('')}</ul>` +
+    `<p data-effective-total="${effectiveTotal(o)}">Correct total: <strong>${money(effectiveTotal(o))}</strong>. The witnessed count of ${money(o.count?.totalMinor ?? 0)} stays on record.</p>` : '';
+  const history = corrections.length ? `<ul data-opening-corrections>${corrections.map(c => correctionItem(c, personId, people)).join('')}</ul>` : '';
   const allowed = o.status === 'finalized' && (!o.remittance || o.remittance.status === 'variance_review') && !corrections.some(c => c.status === 'pending');
-  const formHtml = canRequest && allowed ? `<details data-adjustment-form><summary>Request a count adjustment</summary><p class="note">Enter the full corrected count. The witnessed count stays on record; an independent approver decides. Not possible once the deposit is matched or accepted.</p>` +
+  const now = o.adjustments?.length ? o.adjustments[o.adjustments.length - 1].lines : o.count?.lines ?? {};
+  const formHtml = canRequest && allowed ? `<details data-adjustment-form open><summary>Enter the correct count</summary>` +
     form('/v1/hundi/adjustments', 'hundi-adjustment', hidden('opening', o.id) +
-      `<div class="table-wrap"><table data-adjust-denominations><caption class="sr-only">Corrected count</caption><thead><tr><th scope="col">Denomination</th><th scope="col">Pieces</th></tr></thead><tbody>` +
-      denominations.map(d => `<tr><td>${e(d.label)}</td><td><input name="lines.${d.key}" inputmode="numeric" pattern="\\d{0,7}" size="7" value="${(o.adjustments?.length ? o.adjustments[o.adjustments.length - 1].lines : o.count?.lines ?? {})[d.key] ?? ''}" aria-label="${e(d.label)} pieces"></td></tr>`).join('') + '</tbody></table></div>' +
-      `<label>Evidence references (optional, comma separated) <input data-rows="evidenceRefs" name="evidenceRefs" maxlength="400" spellcheck="false"></label><label>Reason <input name="reason" minlength="10" maxlength="300" required></label>`, 'Request adjustment') + '</details>' : '';
-  return adj + (history || formHtml ? '<h3>Corrections</h3>' + history + formHtml : '');
+      `<div class="work-a"><div class="work-pieces" data-adjust-denominations>${denominations.map(d => `<label>${e(d.label.replace(/ note$/, ''))} <input name="lines.${d.key}" inputmode="numeric" pattern="\\d{0,7}" size="7" data-paise="${d.paise}" value="${now[d.key] ?? ''}" aria-label="${e(d.label)} pieces"></label>`).join('')}</div></div>` +
+      `<div class="work-b"><dl><dt>First count</dt><dd>${money(effectiveTotal(o))}</dd><dt>Correct count</dt><dd><strong data-adjust-total="${effectiveTotal(o)}">${money(effectiveTotal(o))}</strong></dd></dl>` +
+      `<label>Photo or slip numbers (optional, separated by commas) <input data-rows="evidenceRefs" name="evidenceRefs" maxlength="400" spellcheck="false"></label><label>Why is it different? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label></div>`, 'Ask for the correction') +
+    '<p class="note">The first count stays on record. Someone else decides. You cannot change a count after its bank deposit has matched.</p></details>' : '';
+  return adj + history + formHtml;
 }
-export function boxEditDrawer(box: HundiBox, policy: FundPolicy) {
-  const history = box.history?.length ? `<h3>History</h3><ul data-box-history>${box.history.map(h => `<li>${e(ist(h.at))} by ${e(h.by)}: ${e(h.from.location)} → ${e(h.to.location)}; fund ${e(h.from.fund)} → ${e(h.to.fund)}; ${e(h.from.status)} → ${e(h.to.status)} · ${e(h.reason)}</li>`).join('')}</ul>` : '';
-  const body = box.openOpeningId ? '<p>This box is open for counting; modify it after the count is finalized.</p>' : box.status === 'retired' ? '<p>This box is retired.</p>'
-    : form('/v1/hundi/boxes/update', 'box-update', hidden('box', box.id) + `<label>Location <input name="location" required maxlength="120" value="${e(box.location)}"></label>` +
-      select('fund', 'Fund (applies to future openings)', policy.funds.map(f => [f.id, f.name]), box.fund.id) +
-      `<fieldset class="yes-no"><legend>Status</legend><label><input type="radio" name="status" value="active" checked> Keep in use</label><label><input type="radio" name="status" value="retired"> Retire this box</label></fieldset>` +
-      `<label>Reason for the change <input name="reason" minlength="10" maxlength="300" required></label><p class="consequence">The previous values stay in the box history. Past openings keep the fund they were counted for.</p>`, 'Save box changes');
-  return drawer({ id: 'box-edit-title', title: 'Modify box ' + box.code, subtitle: 'Seal on record ' + box.seal.number, close: '/temple/hundi', body: body + history });
+export function boxEditDrawer(box: HundiBox, policy: FundPolicy, people: People = {}) {
+  const history = box.history?.length ? fold('History of this box', `<ul data-box-history>${box.history.map(h => `<li>${e(ist(h.at))}, ${e(nameOf(people, h.by))}: ${e(h.from.location)} → ${e(h.to.location)}; ${e(h.from.fund)} → ${e(h.to.fund)}; ${h.to.status === 'retired' ? 'retired' : 'in use'}. “${e(h.reason)}”</li>`).join('')}</ul>`).replace('<details ', '<details open ') : '';
+  const body = box.openOpeningId ? '<p>This box is being counted. You can change it after the count is closed.</p>' : box.status === 'retired' ? '<p>This box is no longer used.</p>'
+    : form('/v1/hundi/boxes/update', 'box-update', hidden('box', box.id) + `<div class="work-a"><label>Where is it? <input name="location" required maxlength="120" value="${e(box.location)}"></label>` +
+      select('fund', 'Money goes to', policy.funds.map(f => [f.id, f.name]), box.fund.id) + '</div><div class="work-b">' +
+      `<fieldset class="yes-no"><legend>Is it still used?</legend><label><input type="radio" name="status" value="active" checked> In use</label><label><input type="radio" name="status" value="retired"> Retire it</label></fieldset>` +
+      `<label>Why are you changing it? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label><p class="work-note">Earlier counts keep the fund they were counted for.</p></div>`, 'Save the change');
+  return drawer({ id: 'box-edit-title', title: 'Change box ' + box.code, subtitle: 'Seal on record ' + box.seal.number, close: '/temple/hundi', body: work(body + history) });
 }
 
 // ---------------- Hundi acknowledgement (A4) ----------------
@@ -197,24 +201,27 @@ export function acknowledgementPage(o: HundiOpening, templeName: string, registr
 const certChip = (c: TaxCertificate) => c.status === 'issued' ? chip('Issued (sample)', 'ok') : c.status === 'requested' ? chip('Awaiting decision', 'warn') : chip(c.status === 'revoked' ? 'Revoked' : 'Declined', 'neutral');
 export function certificatesPage(view: Awaited<ReturnType<FundCertificates['list']>>, templeName: string, people: People = {}) {
   const t = view.policy.taxCertificate;
-  const rows = view.certificates.map(c => [e(c.number ?? '—'), e(c.receiptNumber), rupees(c.amountMinor), e(c.financialYear), certChip(c) + `<span data-certificate-status="${c.status}" hidden></span>`,
-    (c.status === 'requested' && c.canDecide ? form('/v1/funds/certificates/decide', 'certificate-issue', hidden('certificate', c.id) + hidden('decision', 'issue') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Issue sample certificate')
-      + form('/v1/funds/certificates/decide', 'certificate-decline', hidden('certificate', c.id) + hidden('decision', 'decline') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Decline', true) : '')
-    + (c.status === 'requested' && c.requestedBy === view.personId ? '<span>You requested it; an independent approver decides.</span>' : '')
-    + (c.status === 'issued' ? `<a href="${e(certificatePrintUrl(c.id))}" data-certificate-print>Print sample</a>` + (c.canDecide ? form('/v1/funds/certificates/revoke', 'certificate-revoke', hidden('certificate', c.id) + '<label>Reason <input name="reason" minlength="10" maxlength="300" required></label>', 'Revoke', true) : '') : '')]);
+  const decide = view.certificates.filter(c => c.status === 'requested' && c.canDecide);
+  const waiting = decide.filter(c => c.requestedBy !== view.personId);
+  const queue = workQueue(things(waiting.length, 'certificate needs', 'certificates need'), waiting.map(c => ({ title: 'Certificate', note: 'Receipt ' + plainNumber(c.receiptNumber), href: '#certificate-' + c.id, drawer: false })));
+  const cards = decide.map(c => `<li class="work-item" id="certificate-${e(c.id)}">${workCols(`<h3>Give a certificate for receipt ${e(plainNumber(c.receiptNumber))}?</h3><dl><dt>Receipt</dt><dd>${e(c.receiptNumber)}</dd><dt>Amount</dt><dd>${money(c.amountMinor)}</dd><dt>Year</dt><dd>${e(c.financialYear)}</dd><dt>Asked by</dt><dd>${e(nameOf(people, c.requestedBy))}</dd></dl>`,
+    (c.requestedBy === view.personId ? '<p>You asked for it, so someone else decides.</p>' : '') + '<div class="decide-act">' + form('/v1/funds/certificates/decide', 'certificate-issue', hidden('certificate', c.id) + hidden('decision', 'issue') + '<label>Your reason <input name="reason" minlength="5" maxlength="300" required placeholder="For example: receipt and donor checked"></label>', 'Give the certificate') +
+      `<details class="decide-back"><summary>Decline it instead</summary>${form('/v1/funds/certificates/decide', 'certificate-decline', hidden('certificate', c.id) + hidden('decision', 'decline') + '<label>Why not? <input name="reason" minlength="5" maxlength="300" required></label>', 'Decline', true)}</details></div>`)}</li>`).join('');
+  const rows = view.certificates.map(c => [e(c.number ?? 'Not numbered'), e(c.receiptNumber), money(c.amountMinor), e(c.financialYear), certChip(c) + `<span data-certificate-status="${c.status}" hidden></span>`,
+    (c.status === 'requested' && !c.canDecide && c.requestedBy === view.personId ? '<span>You asked for it. Someone else decides.</span>' : '')
+    + (c.status === 'issued' ? `<a href="${e(certificatePrintUrl(c.id))}" data-certificate-print>Print sample</a>` + (c.canDecide ? `<details class="decide-back"><summary>Take it back</summary>` + form('/v1/funds/certificates/revoke', 'certificate-revoke', hidden('certificate', c.id) + '<label>Why take it back? <input name="reason" minlength="10" maxlength="300" required></label>', 'Take it back', true) + '</details>' : '') : '')]);
   return drawer({ id: 'page-title', title: 'Donor certificates', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: jobCard({ kicker: 'Donation certificates (sample)', eyebrow: view.certificates.some(c => c.status === 'requested' && c.canDecide && c.requestedBy !== view.personId) ? 'Needs your decision' : undefined,
-        title: 'Certificates for donors', lead: 'Ask for one from the donation receipt. The people below issue or decline it. These are samples only until the department confirms the format.',
-        people: peopleCards(people, deciders(people), 'Who issues them', [view.personId], 2), help: needHelp(people, ['accountant', 'finance-approver'], 'if a donor is waiting for a certificate.') }) +
-      `<p class="notice" data-certificate-sample>Local sample output pending departmental confirmation (FC-6). These are not tax-exemption certificates and claim no tax eligibility. Scheme: ${e(t.scheme)}; registration ${e(t.registrationReference)}.</p>` +
-      `<p class="note">Request a certificate from a reconciled, named donation receipt (receipt drawer). A different approver issues or declines it. One active certificate per receipt.</p>` +
-      section('Certificates', table({ caption: 'Certificates', head: ['Certificate', 'Receipt', 'Amount', 'Financial year', 'Status', ''], rows, numeric: [2], empty: 'No certificates yet.', attrs: 'data-certificates' })) });
+    body: queue + (cards ? `<ul class="links" data-fund-work>${cards}</ul>` : jobCard({ kicker: 'Donation certificates (sample)',
+        title: 'Certificates for donors', lead: 'Open a named donation receipt that is already banked and ask there. The people here give or decline it.',
+        people: peopleCards(people, deciders(people), 'Who gives them', [view.personId], 2), help: needHelp(people, ['accountant', 'finance-approver'], 'if a donor is waiting for a certificate.') })) +
+      section('All certificates', table({ caption: 'Certificates', head: ['Certificate', 'Receipt', 'Amount', 'Financial year', 'Status', ''], rows, numeric: [2], empty: 'No certificates yet.', attrs: 'data-certificates' })) +
+      `<p class="notice" data-certificate-sample>Sample certificates only, until the department confirms the format (FC-6). They are not tax-exemption certificates and claim no tax eligibility. Scheme: ${e(t.scheme)}; registration ${e(t.registrationReference)}. One active certificate for each receipt.</p>` });
 }
 export function certificateSection(r: DonationReceipt, certs: TaxCertificate[], blocker: string | null, canRequest: boolean) {
   const list = certs.length ? `<ul data-receipt-certificates>${certs.map(c => `<li>${e(c.number ?? 'pending')} · ${certChip(c)} · FY ${e(c.financialYear)}${c.status === 'issued' ? ` · <a href="${e(certificatePrintUrl(c.id))}">print sample</a>` : ''}</li>`).join('')}</ul>` : '';
-  const request = canRequest && !blocker ? form('/v1/funds/certificates', 'certificate-request', hidden('receipt', r.id), 'Request sample donation certificate', true)
+  const request = canRequest && !blocker ? form('/v1/funds/certificates', 'certificate-request', hidden('receipt', r.id), 'Ask for a certificate (sample)', true)
     : canRequest && blocker && blocker !== 'certificate_already_active' ? `<p class="note" data-certificate-blocked="${e(blocker)}">No certificate: ${e(words(blocker))}.</p>` : '';
-  return list || request ? `<h3>Donation certificate (sample)</h3>${list}${request}` : '';
+  return list + request;
 }
 export function certificatePrintPage(v: Awaited<ReturnType<FundCertificates['printable']>>) {
   const { cert, receipt: r, donor, policy } = v;
@@ -231,68 +238,77 @@ export function certificatePrintPage(v: Awaited<ReturnType<FundCertificates['pri
 }
 
 // ---------------- Valuables register ----------------
-const valuableChip = (s: Valuable['status']) => s === 'in_custody' ? chip('In custody', 'ok') : s === 'disposed' ? chip('Disposed', 'neutral') : chip(words(s), 'warn');
-export function valuablesPage(view: Awaited<ReturnType<FundValuables['register']>>, templeName: string, people: People = {}) {
-  const rows = view.items.map(v => [`<a data-opens-drawer href="${e(valuableUrl(v.id))}" data-valuable-register="${e(v.registerNumber ?? v.id)}">${e(v.registerNumber ?? '(unnumbered)')}</a>`,
-    e(words(v.category)) + ' · ' + e(v.description), String(v.quantity), v.weightMilligrams !== undefined ? (v.weightMilligrams / 1000).toFixed(3) + ' g' : '—', e(v.openingNumber),
-    `<span data-valuable-status="${v.status}">${valuableChip(v.status)}</span>`, e(v.custodian ?? '—'), e(v.location ?? '—'), v.valuation ? rupees(v.valuation.valueMinor) : '—', v.verificationDue ? chip('Verification due', 'warn') : '']);
-  return drawer({ id: 'page-title', title: 'Valuables', subtitle: templeName + ' · non-cash hundi finds', close: '/temple', back: '/temple/hundi', backLabel: 'Hundi',
-    body: jobCard({ kicker: 'Valuables register', title: 'Gold, silver and other finds from the hundi',
-        lead: `${view.items.filter(v => v.status === 'awaiting_custody').length} waiting to be taken into custody · ${view.items.filter(v => v.verificationDue).length} due for a check. Open an item to take it in, move it, value it or check it.`,
-        people: peopleCards(people, ['asset-custodian', 'asset-valuer'], 'Who keeps and values them', [], 3), help: needHelp(people, ['asset-custodian', 'executive-officer'], 'if an item is missing or its seal or bag is damaged.') }) +
-      `<p class="note">Every non-cash find gets a register number at finalization. Custody, transfers, valuations, physical verifications and disposals are recorded in each item's history; nothing is edited or removed. Verification is due every ${view.policy.valuables.verificationIntervalDays} days (pilot, FC-8).</p>` +
-      section('Register', table({ caption: 'Valuables register', head: ['Register no.', 'Item', 'Qty', 'Weight', 'Hundi opening', 'Status', 'Custodian', 'Location', 'Valuation', ''], rows, numeric: [2, 8], empty: 'No valuables recorded.', attrs: 'data-valuables-register' })) });
+const valuableWords: Record<string, string> = { awaiting_custody: 'Waiting for a custodian', in_custody: 'In custody', transfer_pending: 'Being moved', disposal_pending: 'Leaving: waiting for a decision', disposed: 'Left the temple' };
+const valuableChip = (s: Valuable['status']) => chip(valuableWords[s] ?? words(s), s === 'in_custody' ? 'ok' : s === 'disposed' ? 'neutral' : 'warn');
+const methodWords: Record<string, string> = { deposited_to_treasury: 'Goes to the treasury', transferred_to_department: 'Goes to the department', returned_to_owner: 'Returned to the owner', auctioned_with_sanction: 'Auction, with sanction' };
+const grams = (mg?: number) => mg !== undefined ? (mg / 1000).toFixed(3).replace(/\.?0+$/, '') + ' g' : '';
+export function valuablesPage(view: Awaited<ReturnType<FundValuables['register']>>, templeName: string, people: People = {}, viewer: { login?: string; custody?: boolean; value?: boolean; decide?: boolean } = {}) {
+  const rows = view.items.map(v => [`<a data-opens-drawer href="${e(valuableUrl(v.id))}" data-valuable-register="${e(v.registerNumber ?? v.id)}">${e(v.registerNumber?.split('/').slice(-2).join('/') ?? '(no number)')}</a>`,
+    e(v.description) + `<small>${e(words(v.category))}, ${v.quantity}${v.weightMilligrams !== undefined ? ', ' + grams(v.weightMilligrams) : ''}</small>`, e(v.openingNumber.split('/').slice(-2).join('/')),
+    `<span data-valuable-status="${v.status}">${valuableChip(v.status)}</span>${v.verificationDue ? ' ' + chip('Check is due', 'warn') : ''}`, v.custodian ? e(nameOf(people, v.custodian)) + (v.location ? `<small>${e(v.location)}</small>` : '') : 'Nobody yet', v.valuation ? money(v.valuation.valueMinor) : 'Not valued']);
+  const mine: QueueItem[] = view.items.flatMap(v => {
+    const at = (title: string, note: string) => [{ title, note, href: valuableUrl(v.id) }], what = v.description;
+    return v.status === 'awaiting_custody' && viewer.custody ? at('Take: ' + what, 'From count ' + plainNumber(v.openingNumber)) : v.status === 'transfer_pending' && viewer.custody && viewer.login === v.pendingTransfer?.to ? at('Receive: ' + what, 'From ' + nameOf(people, v.custodian))
+      : v.status === 'disposal_pending' && viewer.decide ? at('Decide: ' + what, 'It may leave the temple') : v.status === 'in_custody' && !v.valuation && viewer.value ? at('Value: ' + what, grams(v.weightMilligrams) || 'No value yet') : v.verificationDue && viewer.custody ? at('Check: ' + what, 'Check is due') : []; });
+  return drawer({ id: 'page-title', title: 'Valuables', subtitle: templeName + ' · gold, silver and other finds from the hundi', close: '/temple', back: '/temple/hundi', backLabel: 'Hundi',
+    body: (viewer.custody || viewer.value || viewer.decide ? workQueue(things(mine.length), mine) : '') +
+      section('All valuables', table({ caption: 'Valuables register', head: ['Number', 'Item', 'Found in', 'Now', 'Kept by', 'Value'], rows, numeric: [5], empty: 'No valuables recorded.', attrs: 'data-valuables-register' })) +
+      jobCard({ kicker: 'Valuables register', title: 'Who keeps and values them', lead: `${view.items.filter(v => v.status === 'awaiting_custody').length} waiting for a custodian. ${view.items.filter(v => v.verificationDue).length} due for a check.`,
+        act: peopleCards(people, ['asset-custodian', 'asset-valuer'], '', [], 3), help: needHelp(people, ['asset-custodian', 'executive-officer'], 'if an item is missing or its seal or bag is damaged.') }) +
+      `<p class="note">Every item gets a register number when its count is closed. Each move, value and check is kept in its history; nothing is edited or removed. Each item is checked every ${view.policy.valuables.verificationIntervalDays} days (FC-8).</p>` });
 }
-export function valuableDrawer(view: Awaited<ReturnType<FundValuables['item']>>) {
-  const v = view.valuable, c = view.can, p = view.policy;
-  const history = (v.history ?? []).map(h => `<li data-history-action="${h.action}">${e(ist(h.at))} · <strong>${e(words(h.action))}</strong> by ${e(h.by)}${Object.keys(h.detail).length ? ' · ' + Object.entries(h.detail).map(([k, x]) => `${e(k)}: ${e(String(k === 'valueMinor' ? rupees(Number(x)) : x))}`).join(', ') : ''}</li>`).join('');
-  const actions = [
-    c.receive ? form('/v1/hundi/valuables/custody', 'valuable-custody', hidden('valuable', v.id) + '<label>Valuables register reference <input name="registerRef" required maxlength="64"></label><label>Location <input name="location" maxlength="120" value="Temple strongroom"></label>', 'Take into custody') : '',
-    c.transfer ? `<details><summary>Transfer custody</summary><p>Choose another custodian assigned to this temple. The person who recorded the find cannot receive it.</p>` + form('/v1/hundi/valuables/transfer', 'valuable-transfer', hidden('valuable', v.id) + '<label>Receiving custodian (staff ID) <input name="to" required maxlength="80" spellcheck="false"></label><label>New location <input name="location" required maxlength="120"></label><label>Reason <input name="reason" minlength="10" maxlength="300" required></label>', 'Request transfer') + '</details>' : '',
-    c.accept ? form('/v1/hundi/valuables/transfer/accept', 'valuable-accept', hidden('valuable', v.id) + hidden('decision', 'accept'), 'Accept custody') + form('/v1/hundi/valuables/transfer/accept', 'valuable-decline', hidden('valuable', v.id) + hidden('decision', 'decline'), 'Decline transfer', true) : '',
-    c.value && v.valuation ? `<a href="/temple/heritage/items/${encodeURIComponent(v.id)}">Open revaluation</a>` : '',
-    c.value && !v.valuation ? `<details><summary>Record valuation</summary>` + form('/v1/hundi/valuables/value', 'valuable-value', hidden('valuable', v.id) + '<label>Value (₹) <input name="value" inputmode="decimal" required></label><label>Basis (assay, weight × rate, appraisal) <input name="basis" minlength="5" maxlength="200" required></label>', 'Record valuation') + '</details>' : '',
-    c.verify ? `<details><summary>Physical verification</summary>` + form('/v1/hundi/valuables/verify', 'valuable-verify', hidden('valuable', v.id) + `<fieldset class="yes-no"><legend>Outcome</legend><label><input type="radio" name="outcome" value="present" checked> Present and matches the register</label><label><input type="radio" name="outcome" value="missing"> Missing or not matching</label></fieldset><label>Note <input name="note" minlength="5" maxlength="300" required></label>`, 'Record verification') + '</details>' : '',
-    c.requestDisposal ? `<details><summary>Request disposal</summary>` + form('/v1/hundi/valuables/disposal', 'valuable-disposal', hidden('valuable', v.id) + select('method', 'Method', p.valuables.dispositionMethods.map(m => [m, words(m)])) + '<label>Reason <input name="reason" minlength="10" maxlength="300" required></label>', 'Request disposal') + '</details>' : '',
-    c.decideDisposal ? form('/v1/hundi/valuables/disposal/decide', 'valuable-disposal-approve', hidden('valuable', v.id) + hidden('decision', 'approve') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Approve disposal')
-      + form('/v1/hundi/valuables/disposal/decide', 'valuable-disposal-reject', hidden('valuable', v.id) + hidden('decision', 'reject') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Reject disposal', true) : '',
+export function valuableDrawer(view: Awaited<ReturnType<FundValuables['item']>>, people: People = {}) {
+  const v = view.valuable, c = view.can, p = view.policy, who = (login?: string) => e(nameOf(people, login));
+  const history = (v.history ?? []).map(h => `<li data-history-action="${h.action}">${e(ist(h.at))}: <strong>${e(words(h.action))}</strong>, ${who(h.by)}${Object.keys(h.detail).length ? '. ' + Object.entries(h.detail).map(([k, x]) => `${e(words(k.replace(/Minor$/, '').replace(/([A-Z])/g, ' $1').toLowerCase()))}: ${k === 'valueMinor' ? money(Number(x)) : e(String(k === 'method' ? methodWords[String(x)] ?? x : k === 'to' || k === 'from' ? nameOf(people, String(x)) : x))}`).join(', ') : ''}</li>`).join('');
+  const step = (title: string, lead: string, body: string) => body ? `<section class="work-step"><h3>${title}</h3>${lead ? `<p>${lead}</p>` : ''}${body}</section>` : '';
+  const main = step('Take it', 'The person who counted the box cannot take the item.', c.receive ? form('/v1/hundi/valuables/custody', 'valuable-custody', hidden('valuable', v.id) + '<label>Page or number in the valuables register <input name="registerRef" required maxlength="64"></label><label>Where will you keep it? <input name="location" maxlength="120" value="Temple strongroom"></label>', 'I have taken it') : '') +
+    step('Receive it', '', c.accept ? form('/v1/hundi/valuables/transfer/accept', 'valuable-accept', hidden('valuable', v.id) + hidden('decision', 'accept'), 'I have received it') + form('/v1/hundi/valuables/transfer/accept', 'valuable-decline', hidden('valuable', v.id) + hidden('decision', 'decline'), 'I did not receive it', true) : '') +
+    step('May it leave the temple?', '', c.decideDisposal ? '<div class="decide-act">' + form('/v1/hundi/valuables/disposal/decide', 'valuable-disposal-approve', hidden('valuable', v.id) + hidden('decision', 'approve') + '<label>Your reason <input name="reason" minlength="5" maxlength="300" required placeholder="For example: owner’s papers checked"></label>', 'Approve')
+      + `<details class="decide-back"><summary>Reject it instead</summary>${form('/v1/hundi/valuables/disposal/decide', 'valuable-disposal-reject', hidden('valuable', v.id) + hidden('decision', 'reject') + '<label>Why not? <input name="reason" minlength="5" maxlength="300" required></label>', 'Reject', true)}</details></div>` : '');
+  const open = main ? '' : ' open';
+  const value = c.value && !v.valuation ? `<details class="work-fold"${open}><summary>What is it worth?</summary><div class="work-fold-body">` + form('/v1/hundi/valuables/value', 'valuable-value', hidden('valuable', v.id) + '<label class="work-amount">Value (₹) <input name="value" inputmode="decimal" required></label><label>How did you work it out? <input name="basis" minlength="5" maxlength="200" required placeholder="For example: 10 g at today’s gold rate"></label><p class="work-note">A value can be saved once. The keeper and the counter cannot value an item.</p>', 'Save the value') + '</div></details>' : '';
+  const verify = c.verify ? `<details class="work-fold"${open && !value ? ' open' : ''}><summary>Check that it is there</summary><div class="work-fold-body">` + form('/v1/hundi/valuables/verify', 'valuable-verify', hidden('valuable', v.id) + `<fieldset class="yes-no"><legend>Is it there?</legend><label><input type="radio" name="outcome" value="present" checked> Yes, it matches the register</label><label><input type="radio" name="outcome" value="missing"> Missing or different</label></fieldset><label>What did you check? <input name="note" minlength="5" maxlength="300" required placeholder="At least 5 letters"></label><p class="work-note">Someone other than its keeper must check it. A missing item raises an alert.</p>`, 'Save the check') + '</div></details>' : '';
+  const others = [
+    c.transfer ? `<details class="work-fold"><summary>Give it to another custodian</summary><div class="work-fold-body"><p>Choose someone who keeps valuables at this temple. The person who recorded the find cannot receive it.</p>` + form('/v1/hundi/valuables/transfer', 'valuable-transfer', hidden('valuable', v.id) + '<label>Staff ID of the custodian <input name="to" required maxlength="80" spellcheck="false"></label><label>New place <input name="location" required maxlength="120"></label><label>Why? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label>', 'Ask them to receive it') + '</div></details>' : '',
+    c.value && v.valuation ? `<p><a href="/temple/heritage/items/${encodeURIComponent(v.id)}">Value it again</a></p>` : '',
+    c.requestDisposal ? `<details class="work-fold"><summary>Ask for it to leave the temple</summary><div class="work-fold-body">` + form('/v1/hundi/valuables/disposal', 'valuable-disposal', hidden('valuable', v.id) + select('method', 'What happens to it?', p.valuables.dispositionMethods.map(m => [m, methodWords[m] ?? words(m)])) + '<label>Why? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label>', 'Ask for a decision') + '</div></details>' : '',
   ].join('');
-  return drawer({ id: 'valuable-title', title: 'Valuable ' + (v.registerNumber ?? ''), subtitle: words(v.category) + ' · ' + v.description, close: valuablesUrl,
-    body: `<dl data-valuable-state="${v.status}"><dt>Status</dt><dd>${valuableChip(v.status)}</dd><dt>Quantity</dt><dd>${v.quantity}${v.weightMilligrams !== undefined ? ' · ' + (v.weightMilligrams / 1000).toFixed(3) + ' g' : ''}</dd>` +
-      `<dt>Found in</dt><dd>${e(v.openingNumber)} · box ${e(v.boxCode)}</dd><dt>Recorded by</dt><dd>${e(v.recordedBy)} ${e(ist(v.recordedAt))}</dd><dt>Custodian</dt><dd>${e(v.custodian ?? '—')}${v.location ? ' · ' + e(v.location) : ''}</dd>` +
-      `<dt>Valuation</dt><dd>${v.valuation ? rupees(v.valuation.valueMinor) + ' · ' + e(v.valuation.basis) + ' · ' + e(v.valuation.by) : '—'}</dd><dt>Last verified</dt><dd>${e(ist(v.lastVerifiedAt)) || '—'}${view.verificationDue ? ' ' + chip('Verification due', 'warn') : ''}</dd>` +
-      (v.pendingTransfer ? `<dt>Pending transfer</dt><dd>to ${e(v.pendingTransfer.to)} · ${e(v.pendingTransfer.location)} · ${e(v.pendingTransfer.reason)}</dd>` : '') +
-      (v.pendingDisposal ? `<dt>Pending disposal</dt><dd>${e(words(v.pendingDisposal.method))} · requested by ${e(v.pendingDisposal.requestedBy)} · ${e(v.pendingDisposal.reason)}</dd>` : '') +
-      (v.disposal ? `<dt>Disposal</dt><dd>${e(words(v.disposal.method))} · approved by ${e(v.disposal.approvedBy)} ${e(ist(v.disposal.at))}</dd>` : '') + `</dl>` +
-      `<h3>Custody history</h3><ol data-custody-history>${history || '<li>No history.</li>'}</ol>` + actions });
+  const actions = main + value + verify + others;
+  const facts = `<dl data-valuable-state="${v.status}"><dt>Item</dt><dd>${e(v.description)}, ${v.quantity}${v.weightMilligrams !== undefined ? ', ' + grams(v.weightMilligrams) : ''}</dd><dt>Now</dt><dd>${valuableChip(v.status)}</dd>` +
+      `<dt>Found in</dt><dd>Box ${e(v.boxCode)}, count ${e(v.openingNumber)}</dd><dt>Counted by</dt><dd>${who(v.recordedBy)}, ${e(ist(v.recordedAt))}</dd><dt>Kept by</dt><dd>${v.custodian ? who(v.custodian) : 'Nobody yet'}${v.location ? ', ' + e(v.location) : ''}</dd>` +
+      `<dt>Value</dt><dd>${v.valuation ? money(v.valuation.valueMinor) + ', ' + e(v.valuation.basis) + ', ' + who(v.valuation.by) : 'Not valued yet'}</dd><dt>Last checked</dt><dd>${e(ist(v.lastVerifiedAt)) || 'Not yet'}${view.verificationDue ? ' ' + chip('Check is due', 'warn') : ''}</dd>` +
+      (v.pendingTransfer ? `<dt>Being moved</dt><dd>to ${who(v.pendingTransfer.to)}, ${e(v.pendingTransfer.location)}. “${e(v.pendingTransfer.reason)}”</dd>` : '') +
+      (v.pendingDisposal ? `<dt>Asked for</dt><dd>${e(methodWords[v.pendingDisposal.method] ?? words(v.pendingDisposal.method))}, asked by ${who(v.pendingDisposal.requestedBy)}. “${e(v.pendingDisposal.reason)}”</dd>` : '') +
+      (v.disposal ? `<dt>Left the temple</dt><dd>${e(methodWords[v.disposal.method] ?? words(v.disposal.method))}, approved by ${who(v.disposal.approvedBy)}, ${e(ist(v.disposal.at))}</dd>` : '') + `</dl>`;
+  return drawer({ id: 'valuable-title', title: v.description, subtitle: `${v.registerNumber ?? ''}${v.registerNumber ? ' · ' : ''}${words(v.category)}`, close: valuablesUrl,
+    body: work(workCols(facts, actions || '<p>There is nothing for you to do on this item now.</p>') + `<section class="work-history"><h3>History</h3><ol data-custody-history>${history || '<li>No history.</li>'}</ol></section>`) });
 }
 
 // ---------------- Alerts ----------------
-const alertLabel: Record<FundAlert['source']['kind'], string> = { remittance_variance: 'Donation remittance variance', seal_discrepancy: 'Hundi seal discrepancy', witness_dispute: 'Hundi witness dispute',
-  hundi_remittance_variance: 'Hundi deposit variance', valuable_missing: 'Valuable missing at verification' };
+const alertLabel: Record<FundAlert['source']['kind'], string> = { remittance_variance: 'A donation deposit has a difference', seal_discrepancy: 'A hundi seal was wrong', witness_dispute: 'The witness does not agree with the count',
+  hundi_remittance_variance: 'A hundi deposit has a difference', valuable_missing: 'A valuable is missing' };
 export function alertsSection(alerts: FundAlert[], canAcknowledge: boolean) {
   // Pre-GCP batch 10 (M05-02): the notice inbox and delivery log of these alerts.
   const notices = '<p><a href="/temple/notices/funds" data-fund-notices-link>Alert notices and delivery log</a></p>';
   if (!alerts.length) return section('Alerts', notices + '<p class="empty" data-alerts-empty>No open variance or exception alerts.</p>');
-  return section('Alerts', notices + `<ul class="links" data-fund-alerts>${alerts.map(a => `<li data-alert="${e(a.id)}" data-alert-level="${a.level}" data-alert-status="${a.status}"><strong>${e(alertLabel[a.source.kind])}</strong> · ${e(a.source.ref)}` +
-    `${a.amountMinor !== undefined ? ' · ' + rupees(a.amountMinor) : ''} · ${a.level === 'ministry' ? chip('Escalated to Ministry', 'danger') : chip('Temple reviewer', 'warn')} · ${e(a.status)} · raised ${e(ist(a.raisedAt))}` +
-    `${a.acknowledged ? ' · acknowledged by ' + e(a.acknowledged.by) + ': ' + e(a.acknowledged.note) : ''}` +
-    (a.status === 'open' && canAcknowledge ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>Note <input name="note" minlength="5" maxlength="300" required></label>', 'Acknowledge', true) : '') + '</li>').join('')}</ul>` +
-    '<p class="note">Alerts are delivered here and in the audit trail only (local build). They resolve when the variance or exception is decided.</p>');
+  return section('Alerts', notices + `<ul class="links" data-fund-alerts>${alerts.map(a => `<li class="work-item" data-alert="${e(a.id)}" data-alert-level="${a.level}" data-alert-status="${a.status}"><div><h3>${e(alertLabel[a.source.kind])}${a.amountMinor !== undefined ? ': ' + money(a.amountMinor) : ''}</h3><p class="work-state">` +
+    `${a.level === 'ministry' ? chip('Sent to the Ministry', 'danger') : chip('With the temple', 'warn')}${a.status === 'open' ? '' : ' ' + chip(words(a.status), 'neutral')}</p><p>${e(a.source.ref)}. Raised ${e(ist(a.raisedAt))}.${a.acknowledged ? ` Seen by ${e(a.acknowledged.by)}: “${e(a.acknowledged.note)}”` : ''}</p></div>` +
+    (a.status === 'open' && canAcknowledge ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>What are you doing about it? <input name="note" minlength="5" maxlength="300" required placeholder="For example: asked the bank branch"></label>', 'I have seen this', true) : '') + '</li>').join('')}</ul>` +
+    '<p class="note">An alert closes by itself when the problem is decided.</p>');
 }
 
 // ---------------- Journal ----------------
 export function ledgerPage(report: Awaited<ReturnType<ReturnType<typeof makeFundBooks>['ledger']>>, templeName: string) {
   const range = `<form class="filters filters-inline" method="get" action="${ledgerUrl}"><label>From (IST) <input type="date" name="from" value="${e(report.from)}"></label><label>To (IST) <input type="date" name="to" value="${e(report.to)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
   const tb = (t: typeof report.period, caption: string, attrs: string) => table({ caption, head: ['Account', 'Name', 'Fund', 'Debit', 'Credit', 'Balance'],
-    rows: t.rows.map(r => [e(r.account), e(r.name), e(r.fund ?? ''), rupees(r.debitMinor), rupees(r.creditMinor), rupees(r.balanceMinor)]).concat([['', '<strong>Total</strong>', '', `<strong>${rupees(t.debitMinor)}</strong>`, `<strong>${rupees(t.creditMinor)}</strong>`, '']]),
-    numeric: [3, 4, 5], empty: 'No postings.', attrs });
+    rows: t.rows.map(r => [e(r.account), e(r.name), e(r.fund ?? ''), money(r.debitMinor), money(r.creditMinor), money(r.balanceMinor)]).concat([['', '<strong>Total</strong>', '', `<strong>${money(t.debitMinor)}</strong>`, `<strong>${money(t.creditMinor)}</strong>`, '']]),
+    numeric: [3, 4, 5], empty: 'No entries.', attrs });
   const entries = report.entries.slice(-200).reverse().map(x => [e(ist(x.postedAt)), `<code>${e(x.kind)}</code>`, e(x.memo) + (x.reversalOf ? ' ' + chip('Reversal', 'neutral') : '') + (x.migrated ? ' ' + chip('Migrated', 'neutral') : ''),
-    x.lines.map(l => `${e(l.account)} ${l.debitMinor ? 'Dr ' + rupees(l.debitMinor) : 'Cr ' + rupees(l.creditMinor)}`).join('<br>'), rupees(x.totalMinor)]);
-  return drawer({ id: 'page-title', title: 'Journal', subtitle: `${templeName} · ${report.from} to ${report.to} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: range + `<p data-ledger-check="${report.period.balanced && report.cumulative.balanced ? 'balanced' : 'unbalanced'}">${report.period.balanced && report.cumulative.balanced ? 'Balanced: every entry and both trial balances have equal debits and credits.' : 'Unbalanced: report this to the finance approver.'}</p>` +
-      `<p class="note">Double-entry postings in integer paise; corrections appear as reversals, never edits. Account codes are pilot codes pending the departmental chart of accounts (FC-1, FX-1).</p>` +
-      section('Trial balance for the period', tb(report.period, 'Trial balance (period)', 'data-trial-balance')) + section('Cumulative trial balance to ' + report.to, tb(report.cumulative, 'Trial balance (cumulative)', 'data-trial-balance-cumulative')) +
+    x.lines.map(l => `${e(l.account)} ${l.debitMinor ? 'Dr ' + money(l.debitMinor) : 'Cr ' + money(l.creditMinor)}`).join('<br>'), money(x.totalMinor)]);
+  return drawer({ id: 'page-title', title: 'Accounts', subtitle: `${templeName} · ${report.from} to ${report.to} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
+    body: range + `<p data-ledger-check="${report.period.balanced && report.cumulative.balanced ? 'balanced' : 'unbalanced'}">${report.period.balanced && report.cumulative.balanced ? 'The books balance: money in and money out are equal.' : 'The books do not balance. Tell the finance approver.'}</p>` +
+      `<p class="note">Every receipt, count and deposit is entered here by itself. A correction is a new entry, never an edit. The account codes are trial codes until the department confirms them (FC-1, FX-1).</p>` +
+      section('Balance for these days', tb(report.period, 'Trial balance (period)', 'data-trial-balance')) + section('Balance up to ' + report.to, tb(report.cumulative, 'Trial balance (cumulative)', 'data-trial-balance-cumulative')) +
       section('Entries (latest 200)', table({ caption: 'Journal entries', head: ['Posted', 'Kind', 'Memo', 'Lines', 'Amount'], rows: entries, numeric: [4], empty: 'No entries in this range.', attrs: 'data-journal' })) });
 }
 export { findCategories };

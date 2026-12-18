@@ -4,6 +4,7 @@
 import { escapeHtml } from './drawer.ts';
 import { personCard, phoneText, roleEmptyCard } from './eticket-path.ts';
 import type { People, Person } from './eticket-path.ts';
+import { rupees } from './fund-policy.ts';
 import { roleLabel } from './module-milestones.ts';
 export type { People, Person };
 
@@ -52,13 +53,33 @@ export function needHelp(people: People, roles: string[], when: string) {
     '<p>Say the temple, the receipt or count number on your screen, and what you tried. There is no ticket desk for staff yet; a phone call is the way. Nothing is lost while you wait: records you saved stay saved.</p></details>';
 }
 
-// The one job card: kicker, eyebrow ("Your turn", "Waiting on ..."), title, one sentence, then the action, people, wait note and help.
+// The one job block: title, one sentence, the action, and beside it the people who act next, the wait note and help. An action that holds a
+// list or a form takes the whole width, with the people below it.
 export function jobCard(o: { kicker: string; eyebrow?: string; title: string; lead: string; act?: string; people?: string; wait?: string; help?: string; tail?: string; attrs?: string; tone?: 'now' | 'waiting' | 'done' }) {
-  return `<section class="eticket-path fund-job" data-fund-job${o.tone ? ` data-tone="${o.tone}"` : ''}${o.attrs ? ' ' + o.attrs : ''}><span class="path-kicker">${e(o.kicker)}</span>` +
-    `<div class="path-open">${o.eyebrow ? `<span class="path-eyebrow">${e(o.eyebrow)}</span>` : ''}<h3>${o.title}</h3><p class="fund-lead">${o.lead}</p>` +
-    (o.act ? `<div class="path-act">${o.act}</div>` : '') + (o.people ?? '') +
-    (o.wait ? `<p class="path-wait"><b>While you wait</b> ${o.wait}</p>` : '') + (o.tail ?? '') + (o.help ?? '') + '</div></section>';
+  const side = (o.people ?? '') + (o.wait ? `<p class="path-wait"><b>While you wait</b> ${o.wait}</p>` : '') + (o.tail ?? '') + (o.help ?? '');
+  return `<section class="eticket-path fund-job" data-fund-job${/<(form|ul)\b/.test(o.act ?? '') ? ' data-wide' : ''}${o.tone ? ` data-tone="${o.tone}"` : ''}${o.attrs ? ' ' + o.attrs : ''}><span class="path-kicker">${e(o.kicker)}</span>` +
+    `<div class="path-open"><div class="fund-main">${o.eyebrow ? `<span class="path-eyebrow">${e(o.eyebrow)}</span>` : ''}<h3>${o.title}</h3><p class="fund-lead">${o.lead}</p>` +
+    (o.act ? `<div class="path-act">${o.act}</div>` : '') + `</div>${side ? `<div class="fund-side">${side}</div>` : ''}</div></section>`;
 }
+
+// ---- The work view of a record (opened over the page, beside the side panel): what it is on the left, what to do on the right. ----
+export const workCols = (a: string, b: string) => `<div class="work-cols"><div class="work-a">${a}</div><div class="work-b">${b}</div></div>`;
+export const work = (body: string) => `<div class="work" data-work>${body}</div>`;
+export const fold = (label: string, body: string, attrs = '') => body ? `<details class="work-fold"${attrs ? ' ' + attrs : ''}><summary>${e(label)}</summary><div class="work-fold-body">${body}</div></details>` : '';
+// Amounts on screen without empty paise: ₹1,001, and ₹1,001.50 when there are some. Printed papers keep the full form.
+export const money = (minor: number) => rupees(minor).replace(/\.00$/, '');
+// "No. 3" for SVS/DON-2026/000003.
+export const plainNumber = (n: string) => 'No. ' + Number(n.split('/').pop());
+
+// Waiting work for the side panel: cards built from what the page already shows, each opening the same record as its row on the page.
+// assets/staff/work.js moves the block into the side panel on a laptop; on a phone it stays at the top of the page.
+export type QueueItem = { title: string; note: string; href: string; drawer?: boolean };
+export function workQueue(title: string, items: QueueItem[], limit = 6) {
+  return `<section class="work-queue" data-work-queue data-count="${items.length}" aria-label="${e(title)}"><h2>${e(title)}</h2>` +
+    (items.length ? `<ul>${items.slice(0, limit).map(i => `<li><a href="${e(i.href)}"${i.drawer === false ? '' : ' data-opens-drawer'}><strong>${e(i.title)}</strong><span>${e(i.note)}</span></a></li>`).join('')}</ul>` : '') +
+    (items.length > limit ? `<p>${items.length - limit} more on this page</p>` : '') + '</section>';
+}
+export const things = (n: number, one = 'thing needs', many = 'things need') => n ? `${n} ${n === 1 ? one : many} you` : 'Nothing is waiting for you';
 
 // Everything that used to stand on the page, folded.
 export const moreDetails = (body: string, label = 'More details', attrs = '') => body ? `<details class="path-more fund-more"${attrs ? ' ' + attrs : ''}><summary>${e(label)}</summary><div class="path-more-body">${body}</div></details>` : '';

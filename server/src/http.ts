@@ -960,7 +960,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -1696,12 +1696,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               const detail = await f.receipt(session, decodeURIComponent(c));
               const donor = purpose ? await f.donorDetail(session, { receipt: detail.receipt.id, purpose }) : undefined;
               const r = detail.receipt, policy = f.core.policy(r.institution);
-              const extra = policy ? imageSection({ kind: 'donation', id: r.id, number: r.number, image: r.image, canAttach: has('donation.receipt.issue'), canView: detail.canRevealDonor,
-                  locked: r.status === 'voided' || r.remittanceId || r.certificateId ? 'locked' : null, enabled: policy.images.donation !== 'off' && !!funds.images?.enabled() }) +
-                (funds.corrections ? donationCorrectionSection(r, policy, await funds.corrections.forTarget(r.id), policy.corrections.requestPermissions.filter(x => x !== 'hundi.count.record').some(x => has(x)), (await access.activeActor(session)).personId, donor?.donor) : '') +
-                (funds.certificates ? certificateSection(r, await funds.certificates.forReceipt(r.id), certificateBlocker(r, policy), has(policy.taxCertificate.requesterPermission)) : '') : '';
               const view = await f.counterView(session, r.businessDay);
               const people = await fundPeople(session, view.temple, !!active.eoFinal);
+              const extra = policy ? { photo: imageSection({ kind: 'donation', people, id: r.id, number: r.number, image: r.image, canAttach: has('donation.receipt.issue'), canView: detail.canRevealDonor,
+                  locked: r.status === 'voided' || r.remittanceId || r.certificateId ? 'locked' : null, enabled: policy.images.donation !== 'off' && !!funds.images?.enabled() }),
+                corrections: (funds.corrections ? donationCorrectionSection(r, policy, await funds.corrections.forTarget(r.id), policy.corrections.requestPermissions.filter(x => x !== 'hundi.count.record').some(x => has(x)), (await access.activeActor(session)).personId, donor?.donor, people) : ''),
+                certificate: (funds.certificates ? certificateSection(r, await funds.certificates.forReceipt(r.id), certificateBlocker(r, policy), has(policy.taxCertificate.requesterPermission)) : '') } : {};
               return page(donationsPage(view, name, guidanceFor(view.module.state, people) + links, people), receiptDrawer(detail, donor, extra, people), ['/staff/receipt-image.js']);
             }
             if (b === 'receipts' && c && d === 'print' && !e) {
@@ -1731,24 +1731,28 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const alerts = funds.alerts ? await funds.alerts.forTemple(session) : null;
             const extra = links + (alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : '');
             const people = await fundPeople(session, report.temple, !!active.eoFinal);
-            if (b === 'reconcile') return page(reconcilePage(report, summary, name, extra, people));
+            const viewer = { login: (await access.activeActor(session)).personId };
+            if (b === 'reconcile') return page(reconcilePage(report, summary, name, extra, people, viewer));
             const r = await f.remittanceView(session, decodeURIComponent(c));
-            return page(reconcilePage(report, summary, name, extra, people), remittanceDrawer(r.remittance, r.receipts, r.canReview, r.personId, people));
+            return page(reconcilePage(report, summary, name, extra, people, viewer), remittanceDrawer(r.remittance, r.receipts, r.canReview, r.personId, people));
           }
           return notFound();
         }
         if (a === 'hundi' && funds) {
           if (b === 'valuables' && (!c || !d)) {
             if (!caps.valuables || !funds.valuables) return notFound();
-            const register = valuablesPage(await funds.valuables.register(session), name, await fundPeople(session, { id: active.institution, stateScope: '', jurisdiction: active.jurisdiction ?? '' }, !!active.eoFinal));
-            return c ? page(register, valuableDrawer(await funds.valuables.item(session, decodeURIComponent(c)))) : page(register);
+            const people = await fundPeople(session, { id: active.institution, stateScope: '', jurisdiction: active.jurisdiction ?? '' }, !!active.eoFinal), may = (x: string) => active.permissions.includes(x);
+            // `viewer` only orders this person's waiting work in the side panel; the services decide what each person may do.
+            const register = valuablesPage(await funds.valuables.register(session), name, people, { login: (await access.activeActor(session)).personId, custody: may('asset.custody.record'), value: may('asset.valuation.record'), decide: may('adjustment.approve') });
+            return c ? page(register, valuableDrawer(await funds.valuables.item(session, decodeURIComponent(c)), people)) : page(register);
           }
           if (!caps.hundi) return notFound();
           const h = funds.hundi;
           const view = await h.overview(session);
           const alerts = funds.alerts ? await funds.alerts.forTemple(session) : null;
           const people = await fundPeople(session, view.temple, !!active.eoFinal);
-          const main = hundiPage(view, name, alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : '', moduleGuidance(view.moduleState, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people), people);
+          const main = hundiPage(view, name, alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : '', moduleGuidance(view.moduleState, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people), people,
+            { witness: view.policy.hundi.witnessPermissions.some(x => active.permissions.includes(x)), review: active.permissions.includes('adjustment.approve'), bank: active.permissions.includes('finance.reconcile') });
           if (!b) return page(main);
           if (b === 'boxes' && c === 'new' && !d) return page(main, newBoxDrawer(view.policy));
           if (b === 'boxes' && c && d === 'open' && !e) {
@@ -1757,16 +1761,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           if (b === 'boxes' && c && d === 'edit' && !e) {
             const box = view.boxes.find(x => x.id === decodeURIComponent(c));
-            return box && view.canRecord ? page(main, boxEditDrawer(box, view.policy)) : notFound();
+            return box && view.canRecord ? page(main, boxEditDrawer(box, view.policy, people)) : notFound();
           }
           if (b === 'openings' && c && !d) {
             const id = decodeURIComponent(c);
             const detail = await h.opening(session, id);
             const stepUp = await access.stepUpStatus(session, 'hundi-witness:' + id);
             const o = detail.opening, has = (...p: string[]) => p.some(x => active.permissions.includes(x));
-            const photo = imageSection({ kind: 'hundi', id: o.id, number: o.number, image: o.image, canAttach: detail.can.count, canView: true,
+            const photo = imageSection({ kind: 'hundi', people, id: o.id, number: o.number, image: o.image, canAttach: detail.can.count, canView: true,
                 locked: ['finalized', 'remitted'].includes(o.status) ? 'locked' : null, enabled: detail.policy.images.hundi !== 'off' && !!funds.images?.enabled() });
-            const extra = (funds.corrections ? adjustmentSection(o, await funds.corrections.forTarget(o.id), detail.policy.corrections.requestPermissions.filter(x => x !== 'donation.receipt.issue').some(x => has(x)), (await access.activeActor(session)).personId) : '');
+            const extra = (funds.corrections ? adjustmentSection(o, await funds.corrections.forTarget(o.id), detail.policy.corrections.requestPermissions.filter(x => x !== 'donation.receipt.issue').some(x => has(x)), (await access.activeActor(session)).personId, people) : '');
             return page(main, openingDrawer(detail, stepUp, extra, people, photo), ['/staff/step-up.js', '/staff/receipt-image.js']);
           }
           return notFound();
