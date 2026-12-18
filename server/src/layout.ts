@@ -108,11 +108,17 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
     return `<li><details class="nav-group" data-nav-group="${g.id}"${open ? ' open' : ''}><summary>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></summary><ul data-label="${escapeHtml(g.label)}">${g.links.map(linkHtml).join('')}<li><a href="#how-${escapeHtml(g.id)}" data-how="${escapeHtml(g.id)}" aria-haspopup="dialog" aria-label="How it works · ${escapeHtml(g.label)}">How it works</a></li></ul></details></li>`;
   };
   return `<nav class="sidebar" id="sidebar" aria-label="Workspace">
-    <div class="mobile-menu-head"><div><strong>Workspace</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}</button></div>
+    <div class="mobile-menu-head"><div><strong><img class="brand-logo" src="/staff/art/mytemple-logo" alt="" width="60" height="60">mytemple</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}<span>Close</span></button></div>
     <label>${icon('search', 16)}<input type="search" autocomplete="off" data-nav-filter aria-label="Find a destination" placeholder="Find a destination" enterkeyhint="go"></label>
     <span role="status" data-nav-status></span></div><ul class="nav-list desk-nav">${shortcuts}</ul>
     <details class="desk-all"${current.split('?')[0] !== '/'+context.workspace || route.selected ? ' open' : ''}><summary>All destinations</summary><ul class="nav-list">${menu.map(group).join('')}</ul></details>` +
-    `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
+    `<ul class="nav-list nav-footer">${group(footer)}</ul>` +
+    // The red block of the side panel: the Org chart, How it works (assets/staff/how.js opens this page's guide, else the guides page), search
+    // and Sign out stay in reach on every page. On a phone the same block closes the menu.
+    `<div class="side-foot"><div class="side-help"><button type="button" data-org-chart-open aria-haspopup="dialog"><img src="/staff/art/ministry-governance" alt="" loading="lazy"><span>Org chart<small>Where do I fit?</small></span></button>` +
+    `<a href="/${context.workspace}?desk=guides" data-side-guide><img src="/staff/art/scene-institutions" alt="" loading="lazy"><span>How it works<small>Your job, step by step</small></span></a></div>` +
+    `<div class="side-find"><span aria-hidden="true">Find anything else</span><button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search tasks and help</span></button></div>` +
+    `<a class="side-out" href="/staff/sign-in?signout">Sign out</a></div></nav>`;
 }
 
 type AssignmentDetails = { station?: string; shift?: string; jurisdiction?: string; caseId?: string; workOrderId?: string };
@@ -359,16 +365,15 @@ export function shell(options: { registryCode?: string; title: string; context: 
   const deskTitle = route.pages.find(p=>p.active && p.id)?.label;
   const details = topbarDetails(listing ? (route.selected ? main : '') + listing : main, context.place);
   const content = details.main;
+  const crumbs = crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-registry-code" content="' + escapeHtml(options.registryCode) + '">' : ''}
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
-<title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
-<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script><script type="module" src="/staff/org-chart.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
+<title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · mytemple</title>
+<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><link rel="stylesheet" href="/staff/mytemple.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script><script type="module" src="/staff/org-chart.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
 <body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}${guide ? ` data-guide="${escapeHtml(guide.id)}" data-guide-label="${escapeHtml(guide.label)}"${guide.page ? ` data-guide-page="${escapeHtml(guide.page)}"` : ''}` : ''}><a class="skip" href="#main">Skip to content</a>
-<header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
-<a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a>${mainClass === 'cashier-home' ? '<a class="cw-services" href="/temple?desk=services">All services</a>' : ''}<span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
-${crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title))}
-<button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search tasks and help</span><kbd data-mod-key>Ctrl K</kbd></button>
+<header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="menu-word">Menu</span></button>
+<a class="brand" href="${home}"><img class="brand-logo" src="/staff/art/mytemple-logo" alt="" width="48" height="48">mytemple</a><span class="topbar-title" aria-hidden="true">${escapeHtml(route.pages.find(p=>p.active)?.label ?? title)}</span>${mainClass === 'cashier-home' ? '<a class="cw-services" href="/temple?desk=services">All services</a>' : ''}<span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
 <p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>
 ${details.html}<nav class="topbar-account" aria-label="Account">${assignmentMenu(context)}${options.workScope ? `
 <button type="button" class="approval-bell" popovertarget="approval-center" aria-label="Pending approvals" title="Pending approvals">${icon('bell', 19)}<span hidden></span></button>
@@ -377,8 +382,8 @@ ${details.html}<nav class="topbar-account" aria-label="Account">${assignmentMenu
 <p role="status">Checking your assignment…</p><div class="approval-items"></div>
 </div>` : ''}<a href="/staff/sign-in?signout">Sign out</a></nav></header>
 <div class="frame">${sidebar(nav, current, footer, context)}<div class="scrim" data-scrim hidden></div>
-<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${mainClass === 'cashier-home' ? '' : workspaceTasks(nav,current,context,route,content.includes('data-sale-layout'))}${illustrate(content, scene)}</main></div>
-<footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
+<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${crumbs}${mainClass === 'cashier-home' ? '' : workspaceTasks(nav,current,context,route,content.includes('data-sale-layout'))}${illustrate(content, scene)}</main></div>
+<footer class="footer"><p>mytemple · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
 <div class="toasts" data-toasts role="status" aria-live="polite"></div>
 <script type="application/json" id="app-commands">${commands(nav, footer, context, current)}</script>
 ${drawer ?? ''}</body></html>`;

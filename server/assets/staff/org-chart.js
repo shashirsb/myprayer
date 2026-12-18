@@ -80,22 +80,22 @@ export function mountOrgChart(dialog) {
       el('span', { class: 'oc-temple' }, chart?.temple.name ?? '');
     const search = el('input', { type: 'search', placeholder: 'Find a person or module', 'aria-label': 'Find a person or module', value: query,
       oninput: e => { query = e.target.value; render(true); } });
-    return el('header', { class: 'oc-head' }, el('span', { class: 'oc-logo' }, svg('org', 22)), el('h2', { id: 'org-chart-title' }, 'Org chart'), picker,
+    return el('header', { class: 'oc-head' }, el('img', { class: 'oc-logo', src: '/staff/art/mytemple-logo', alt: '', width: 60, height: 60 }), el('h2', { id: 'org-chart-title' }, 'Org chart'), picker,
       el('span', { class: 'oc-spacer' }), search,
       el('div', { class: 'oc-seg', role: 'group', 'aria-label': 'View' }, seg('chart', 'Chart'), seg('table', 'Who can do what')),
-      el('button', { type: 'button', class: 'oc-close', 'aria-label': 'Close org chart', onclick: () => dialog.close() }, '×'));
+      el('button', { type: 'button', class: 'oc-close', 'aria-label': 'Close org chart', onclick: () => dialog.close() }, 'Close'));
   }
 
   const matches = m => !query.trim() || [m.label, m.adminLabel, ...m.admins.map(p => p.name), ...m.workers.map(p => p.name + ' ' + p.role), ...m.creates, ...m.does, ...m.eo]
     .join(' ').toLowerCase().includes(query.trim().toLowerCase());
 
   function tile(m, you) {
-    const shown = m.workers.slice(0, 3);
+    // The people by first name, as on the approved design: "Anil, Bhagya +2".
+    const shown = [...new Set(m.workers.map(p => p.name.split(/\s+/)[0]))];
     return el('button', { type: 'button', class: 'oc-tile' + (you ? ' is-you' : '') + (m.key === selected ? ' is-selected' : '') + (matches(m) ? '' : ' is-dim'),
       'aria-pressed': String(m.key === selected), 'data-module': m.key, onclick: () => { selected = m.key; render(); } },
       el('span', { class: 'oc-tile-icon' }, svg(m.icon, 18)), el('span', { class: 'oc-tile-name' }, m.label),
-      el('span', { class: 'oc-faces' }, shown.map(p => avatar(p.name, 'oc-face')), m.workers.length > 3 ? el('small', {}, '+' + (m.workers.length - 3)) : null,
-        m.workers.length ? null : el('small', {}, 'No workers')));
+      el('small', { class: 'oc-tile-people' }, shown.length ? shown.slice(0, 2).join(', ') + (shown.length > 2 ? ' +' + (shown.length - 2) : '') : 'No workers yet'));
   }
 
   function chartView(chart) {

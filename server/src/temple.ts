@@ -28,6 +28,8 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
   if (name.startsWith('ministry-') && ministryArt.has(name.slice('ministry-'.length))) {
     return { body: Buffer.from(await readFile(new URL('../assets/ministry/' + name.slice('ministry-'.length) + '.jpg.b64', import.meta.url), 'utf8'), 'base64'), type: 'image/jpeg' };
   }
+  // The mytemple logo (Karnataka map, temple tower and ribbon) has a clear background, so it is a PNG.
+  if (name === 'mytemple-logo') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), type: 'image/png' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
 export const title = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());

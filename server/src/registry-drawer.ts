@@ -124,7 +124,7 @@ export function ministryRegistryDrawer(options: {
     if (temple.temple.origin === 'onboarding') {
       if (temple.temple.firstOfficer) appointment = '<p>Appointed executive officer: ' + escapeHtml(temple.temple.firstOfficer) + '</p>';
       else if (propose && !open) appointment = '<h3>Nominate the first executive officer</h3>' +
-        '<ol class="steps"><li>If the officer has no MyPrayer sign-in yet, add them below. They get no access until the nomination is approved.</li>' +
+        '<ol class="steps"><li>If the officer has no mytemple sign-in yet, add them below. They get no access until the nomination is approved.</li>' +
         '<li>Enter their sign-in name as the nominee and submit. A different registry approver decides.</li></ol>' +
         '<details data-add-officer><summary>Add a new person as the officer</summary>' +
         `<form data-drawer-form data-form="officer-person-add" action="/v1/staff/accounts" method="post">${hidden('temple', temple.temple.id)}` +

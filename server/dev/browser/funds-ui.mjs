@@ -130,6 +130,58 @@ try {
     await shot(demo1, '05-donations-page');
   });
 
+  await check('Side panel: Org chart, How it works with the people responsible, search, menu and the phone menu all open from every page', async () => {
+    // The service never names development test accounts, and this demo has no others. Two made-up people in the service's own shape stand in.
+    const named = await demo1.evaluateOnNewDocument(() => {
+      const real = window.fetch;
+      window.fetch = async (url, options) => {
+        const response = await real(url, options);
+        if (!String(url).startsWith('/v1/guide-roles?') || !response.ok) return response;
+        const data = await response.json();
+        const owners = data.steps.map(step => (step.allRoles ? [] : step.roles).map(role => ({ role, contacts: role === data.current ? [{ name: 'Bhagya Kamath' }, { name: 'Anil Shenoy', you: true }] : [] })));
+        return new Response(JSON.stringify({ ...data, owners }), { status: 200, headers: { 'content-type': 'application/json' } });
+      };
+    });
+    await demo1.goto(base + '/temple/donations', { waitUntil: 'load' });
+    const press = selector => demo1.$eval(selector, el => el.click());
+    const closed = () => demo1.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await press('.side-foot [data-org-chart-open]');
+    await demo1.waitForSelector('#org-chart[open] .oc-tile[data-module]');
+    await press('#org-chart .oc-close'); await closed();
+    await press('.side-foot [data-side-guide]');
+    await demo1.waitForSelector('dialog.how[open] .step-people .step-person strong');
+    const steps = await demo1.$$eval('dialog.how .how-cards > button', cards => cards.map(c => ({ people: [...c.querySelectorAll('.step-people > .step-person')].map(p => [p.querySelector('strong').textContent, p.querySelector('small').textContent]), yours: 'yours' in c.dataset })));
+    assert.ok(steps.some(s => s.yours && s.people[0][0].endsWith('(you)') && s.people[0][1] === 'Donation Counter Worker'), JSON.stringify(steps));
+    await shot(demo1, '04b-how-it-works-people');
+    await demo1.keyboard.press('Escape'); await closed();
+    await demo1.waitForFunction(() => document.activeElement.hasAttribute('data-side-guide'), { timeout: 5000 });   // focus returns to the button
+    await press('.side-foot [data-palette-open]');
+    await demo1.waitForSelector('dialog.staff-search[open] input');
+    await demo1.keyboard.press('Escape'); await demo1.keyboard.press('Escape'); await closed();
+    await press('[data-menu-button]');
+    assert.equal(await demo1.evaluate(() => document.body.classList.contains('nav-collapsed')), true, 'Menu folds the panel');
+    await press('[data-menu-button]');
+    assert.equal(await demo1.$eval('.side-out', a => a.getAttribute('href')), '/staff/sign-in?signout');
+    // A page without its own guide falls back to the page of all guides.
+    await demo1.goto(base + '/temple', { waitUntil: 'load' });
+    await Promise.all([demo1.waitForNavigation({ waitUntil: 'load' }), press('.side-foot [data-side-guide]')]);
+    assert.equal(new URL(demo1.url()).searchParams.get('desk'), 'guides');
+    await demo1.setViewport({ width: 390, height: 844 });
+    await demo1.goto(base + '/temple/donations', { waitUntil: 'load' });
+    assert.equal(await demo1.$eval('#sidebar', n => n.inert), true);
+    await press('[data-menu-button]');
+    assert.equal(await demo1.$eval('#sidebar', n => n.inert), false);
+    assert.ok(await demo1.evaluate(() => document.activeElement.hasAttribute('data-nav-close')));
+    await wait(250); await shot(demo1, '04c-phone-menu');
+    await press('.side-foot [data-side-guide]');
+    await demo1.waitForSelector('dialog.how[open] .step-people'); await shot(demo1, '04d-phone-how-it-works');
+    await demo1.keyboard.press('Escape'); await closed();
+    await press('[data-nav-close]');
+    assert.equal(await demo1.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the page fits the phone');
+    await demo1.setViewport({ width: 1366, height: 900 });
+    await demo1.removeScriptToEvaluateOnNewDocument(named.identifier);
+  });
+
   await check('Donor details only with a stated purpose; the printable A4 receipt says it confers no admission', async () => {
     await demo1.goto(base + '/temple/donations/receipts/' + receipt.id, { waitUntil: 'load' });
     assert.doesNotMatch(await text(demo1), /Ananya Synthetic/);

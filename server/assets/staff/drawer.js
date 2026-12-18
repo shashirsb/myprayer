@@ -248,7 +248,10 @@ function revealCurrentLink() {
   if (!sidebar || !link || narrow()) return;
   const target = app.classList.contains('nav-collapsed') ? link.closest('.nav-group')?.querySelector('summary') ?? link : link;
   const pane = sidebar.getBoundingClientRect(), row = target.getBoundingClientRect();
-  if (row.bottom > pane.bottom || row.top < pane.top) sidebar.scrollTop += row.top - pane.top - pane.height / 2;
+  // The red block stays in view at the foot of the panel, so a link behind it counts as out of sight.
+  const foot = sidebar.querySelector('.side-foot');
+  const bottom = foot && getComputedStyle(foot).position === 'sticky' ? foot.getBoundingClientRect().top : pane.bottom;
+  if (row.bottom > bottom || row.top < pane.top) sidebar.scrollTop += row.top - pane.top - pane.height / 2;
 }
 function closeNav(focusButton = true) {
   if (!app.classList.contains('nav-open')) return;

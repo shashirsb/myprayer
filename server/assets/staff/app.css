@@ -362,13 +362,13 @@ body.app .inst-state:not([data-state=active]):not([data-state=suspended]){color:
 body.app .inst-who{max-width:780px;margin:0 auto}
 body.app .inst-who .inst-sub{margin-inline:0}
 body.app .page-body>.inst-help,body.app .page-body>.inst-more{max-width:780px;margin:16px auto 0}
-body.app .inst-lead{font:normal 20px/1.35 Georgia,serif;color:#20211f;max-width:60ch}
+body.app .inst-lead{font:normal 20px/1.35 var(--font);color:#20211f;max-width:60ch}
 body.app .inst-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 body.app .inst-steps>li{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center}
 body.app .inst-steps>li b{display:block;font-weight:550}
 body.app .inst-steps>li small{display:block;color:#5f6a64;font-size:13px}
 body.app .inst-turn{margin:0 0 16px;padding:16px 18px;border:1px solid #e4d2a8;border-radius:14px;background:#fff;box-shadow:0 8px 24px -18px rgba(60,45,10,.35)}
-body.app .inst-turn>b{display:block;font:normal 21px/1.25 Georgia,serif;color:#20211f;margin:0 0 6px}
+body.app .inst-turn>b{display:block;font:normal 21px/1.25 var(--font);color:#20211f;margin:0 0 6px}
 body.app .inst-turn>p{margin:0 0 10px;color:#3b3f38}
 body.app .inst-turn[data-inst-turn=waiting]{border-color:#d9ded7;background:#fbfcfa;box-shadow:none}
 body.app .inst-turn[data-inst-turn=done]{border-color:#bfdccb;background:#f3faf6;box-shadow:none}
@@ -385,7 +385,7 @@ body.app .inst-card-text{margin:10px 0;padding:12px 14px;border:1px solid #e6e9e
 body.app .inst-card-text p{margin:4px 0}
 body.app .inst-ministry-cards{display:grid;gap:12px;margin-top:12px}
 body.app .inst-ministry-card.ministry-card{margin:0;padding:18px 20px}
-body.app .inst-ministry-card h3{font:normal 22px/1.2 Georgia,serif;margin:0 0 6px}
+body.app .inst-ministry-card h3{font:normal 22px/1.2 var(--font);margin:0 0 6px}
 body.app :is(.inst-turn,.inst-guide,.inst-ministry-card)~* :is(.approval-next,.journey,[data-journey]),body.app .inst-ministry-card :is(.approval-next,.journey,[data-journey]){display:none}
 /* Inside institutions screens the guide already names the person and the next step, so the generic helpers (who approves, journey trail, blocked help, page help pills) would repeat it without names. */
 body.app :is(dialog,.page-body,main):has(.inst-turn,.inst-guide) :is(.page-help,.approval-help,.work-help,.journey,[data-journey],.journey-help,.approval-next,.task-intro,[data-live-progress]){display:none}
@@ -744,7 +744,7 @@ main#main a[aria-busy=true]{cursor:progress;opacity:.7}
 .app .page-body h2{font-size:20px}
 .app .page-body h3{font-size:17px}
 .app .eyebrow,.signin .eyebrow,.app .steps li::before,.app .table-wrap th,.app .crumb,.app .hero .eyebrow{
-  font:500 11px/1.55 var(--mono);letter-spacing:.065em;text-transform:uppercase;color:var(--ink-2)
+  font:500 11px/1.55 var(--font);letter-spacing:.065em;text-transform:uppercase;color:var(--ink-2)
 }
 .app .page-head.has-art,.app .hero,.signin.choosing .signin-head{
   background:radial-gradient(ellipse 70% 80% at 90% 0%,#ebf4ee,transparent),white
@@ -1100,8 +1100,7 @@ main#main a[aria-busy=true]{cursor:progress;opacity:.7}
 @media (min-width:960px) and (pointer:fine){
   body.app{
     --header:48px;--sidebar:clamp(204px,15.6vw,230px);--gutter:clamp(18px,1.7vw,32px);
-    --size:14px;--t-h1:25px;--radius:8px;--surface:#f8f9fb;
-    --font:system-ui,-apple-system,"Segoe UI","Noto Sans Kannada",sans-serif
+    --size:14px;--t-h1:25px;--radius:8px;--surface:#f8f9fb
   }
   .app .topbar .brand{font-size:20px}
   .app .topbar .menu-button{width:28px;min-height:28px;padding:4px}
@@ -2109,8 +2108,7 @@ body.app .drawer-body>:is(h3,h4){margin-top:24px}
 
 /* Cashier start page. Keep the full workspace reachable from the header. */
 body.app:has(.cashier-home){--surface:#fff;background:white}
-.app:has(.cashier-home) .frame{display:block}
-.app:has(.cashier-home) :is(.sidebar,.menu-button,.topbar-workspace,.search-trigger,.crumbs,.topbar-context,.footer){display:none}
+.app:has(.cashier-home) .crumbs{display:none}
 .app:has(.cashier-home) .topbar{padding-inline:5%;gap:22px;background:white}
 .app:has(.cashier-home) .topbar-account{margin-left:auto}
 .app .cw-services{font-size:14px;color:var(--ink-2)}
@@ -2120,7 +2118,7 @@ body.app:has(.cashier-home){--surface:#fff;background:white}
 .cw-state{display:inline-flex;align-items:center;gap:10px;margin-top:18px;font-weight:550;font-size:15px}
 .cw-state::before{content:"";flex:none;width:8px;height:8px;background:#ae701c;border-radius:50%;box-shadow:0 0 0 4px #fff3dc}
 .cw-state[data-ready=true]::before{background:#26845e;box-shadow:0 0 0 4px #e5f4ec}
-.app .cw-desk :is(h1,.cw-title){font:normal clamp(32px,4vw,50px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:16px 0 10px;text-wrap:balance}
+.app .cw-desk :is(h1,.cw-title){font:normal clamp(32px,4vw,50px)/1.1 var(--font);letter-spacing:-.035em;margin:16px 0 10px;text-wrap:balance}
 .app .cw-desk p{font-size:16px;color:#595c54;max-width:480px;margin:0 auto 22px;text-wrap:balance}
 .app .cw-desk :is(.cw-action,.cw-help>summary,button){display:inline-flex;align-items:center;justify-content:center;gap:20px;width:fit-content;min-width:min(260px,100%);max-width:100%;line-height:1.35;font-size:17px;font-weight:600;color:white;background:#20211f;border:none;border-radius:10px;padding:15px 24px;text-decoration:none;cursor:pointer}
 .app .cw-desk :is(.cw-action,.cw-help>summary,button):hover{background:#393b37}
@@ -2158,8 +2156,7 @@ body.app:has(.cashier-home){--surface:#fff;background:white}
 .app .sale-layout [data-toggle-sales]:hover{background:#f5f5f2}
 body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]){--surface:#fff;background:#fff}
 body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .frame{display:block}
-body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) :is(.sidebar,.footer,.topbar .menu-button,.topbar .search-trigger,.topbar .topbar-workspace,.topbar .crumbs,.topbar .topbar-context),
-body.app:has(.cashier-home) .topbar .search-trigger{display:none!important}
+body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) :is(.sidebar,.footer,.topbar .menu-button,.topbar .search-trigger,.topbar .topbar-workspace,.crumbs,.topbar .topbar-context){display:none!important}
 body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .topbar{padding-inline:3vw;background:white}
 body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .topbar-account{margin-left:auto}
 body.app main#main:has([data-sales-desk][data-focused]){width:100%;max-width:none;margin:0;padding:clamp(12px,2vh,22px) 3vw 24px}
@@ -2169,7 +2166,7 @@ main#main .page-body:has([data-sales-desk][data-focused]){max-width:none;margin:
 [data-sales-desk][data-focused]{width:100%;margin:auto;display:grid;min-width:0;grid-template-columns:minmax(0,1fr)}
 [data-focused] .sale-layout{display:grid;grid-template-columns:1fr auto 1fr;margin:0 0 12px}
 [data-focused] .sale-layout>a{justify-self:start;text-decoration:none}
-[data-focused] .sale-layout>span{display:block;font:normal clamp(26px,2.4vw,38px)/1.15 Georgia,serif;letter-spacing:-.035em}
+[data-focused] .sale-layout>span{display:block;font:normal clamp(26px,2.4vw,38px)/1.15 var(--font);letter-spacing:-.035em}
 [data-focused] .sales-tools{order:2;justify-content:center;gap:12px 32px;margin:14px 0 0;font-size:14px}
 [data-focused] .sales-tools details[open]{order:2}
 [data-focused] .sales-tools summary{padding:6px 0}
@@ -2181,7 +2178,7 @@ main#main .page-body:has([data-sales-desk][data-focused]){max-width:none;margin:
 [data-focused] .qp-art{filter:grayscale(1);height:clamp(94px,15vh,165px)}
 .app [data-focused] .qp .qp-card[aria-pressed=true] .qp-art{filter:none}
 .app [data-focused] .qp-right{background:#f9f9f7;gap:14px}
-.app [data-focused] .qp-right h3{font:normal 26px Georgia,serif;letter-spacing:-.025em}
+.app [data-focused] .qp-right h3{font:normal 26px var(--font);letter-spacing:-.025em}
 .app [data-focused] .qp .qp-checkout button[type=submit],.app [data-focused] .qp button.qp-primary{background:#20211f;color:#fff;border-radius:10px}
 .app [data-focused] .qp .qp-checkout button[type=submit]:hover{background:#393b37}
 @container(max-width:860px){
@@ -2222,7 +2219,7 @@ body.app #main [data-task-layout][data-focused]~.page-head{padding:0;margin:0 0 
 #main [data-task-layout][data-focused]~.page-head :is(.page-art,.subtitle:empty),
 #main [data-task-layout][data-focused]~.page-body :is(.classic-ticket-tip,[data-till-exceptions][data-clear]){display:none}
 #main [data-task-layout][data-focused]~.page-head .page-title{display:block}
-#main [data-task-layout][data-focused]~.page-head h1{font:normal clamp(27px,2.5vw,38px)/1.2 Georgia,serif;letter-spacing:-.035em}
+#main [data-task-layout][data-focused]~.page-head h1{font:normal clamp(27px,2.5vw,38px)/1.2 var(--font);letter-spacing:-.035em}
 #main [data-task-layout][data-focused]~.page-head .crumb{text-align:left}
 #main [data-task-layout][data-focused]~.page-body{max-width:none;padding:0;border:0;background:white;box-shadow:none}
 #main [data-task-layout][data-focused]~.page-body>.task-intro{font-size:16px;line-height:1.5;max-width:72ch;margin:0 auto 20px;text-align:center;color:var(--ink)}
@@ -2374,7 +2371,7 @@ body.app:has([data-role-desk][data-focused]):has(#main > .role-desk){background:
 body.app .eticket-path{max-width:780px;margin:0 auto;--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;--path-gold-soft:#fff3dc;--path-green:#1f6b4a;--path-green-soft:#e3f3ea}
 body.app .path-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:0 0 10px}
 body.app .path-kicker{display:block;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--path-gold)}
-body.app .eticket-path .path-lead{font:normal 22px/1.25 Georgia,serif;letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 0;max-width:none}
+body.app .eticket-path .path-lead{font:normal 22px/1.25 var(--font);letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 0;max-width:none}
 body.app .path-count{flex:none;font-size:14px;color:var(--path-muted)}
 body.app .path-count strong{font-size:26px;font-weight:600;color:var(--path-ink);line-height:1}
 body.app .path-bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;height:8px;margin:0 0 22px}
@@ -2398,7 +2395,7 @@ body.app .path-mark[data-mark=now]{background:var(--path-gold);border-color:var(
 body.app .path-mark[data-mark=waiting]{background:var(--path-gold-soft);border-color:var(--path-gold);color:#8a5a12;box-shadow:0 0 0 6px #fff8ea}
 body.app .path-open{background:#fff;border:1px solid #e4d2a8;border-radius:16px;padding:22px 24px 20px;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
 body.app .path-eyebrow{display:inline-block;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8a5a12;background:var(--path-gold-soft);padding:3px 10px;border-radius:999px;margin-bottom:10px}
-body.app .eticket-path .path-open h3{font:normal 26px/1.15 Georgia,serif;letter-spacing:-.02em;margin:0 0 8px;color:var(--path-ink)}
+body.app .eticket-path .path-open h3{font:normal 26px/1.15 var(--font);letter-spacing:-.02em;margin:0 0 8px;color:var(--path-ink)}
 body.app .path-head>p{margin:0 0 16px;color:#3b3f38;font-size:16px;max-width:60ch}
 body.app .path-who{margin:0 0 16px}
 body.app .path-who>b,body.app .person-heading{display:block;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--path-muted);margin-bottom:8px}
@@ -2438,7 +2435,7 @@ body.app .page-body:has(> .ministry-card)>:is(details.path-more,p,h3,section,for
 body.app .page-body:has(> .eticket-path) > .task-intro{display:none}
 /* Ministry: the request as one card. */
 body.app .ministry-card{margin:0 auto 22px;padding:22px 24px 20px;border:1px solid #e4d2a8;border-radius:16px;background:#fff;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
-body.app .ministry-card h2{font:normal 28px/1.15 Georgia,serif;letter-spacing:-.02em;margin:4px 0 14px;color:var(--path-ink)}
+body.app .ministry-card h2{font:normal 28px/1.15 var(--font);letter-spacing:-.02em;margin:4px 0 14px;color:var(--path-ink)}
 body.app .ministry-card>p{margin:12px 0;color:#3b3f38;max-width:64ch}
 body.app .ministry-facts{font-size:14px;color:var(--path-muted)}
 body.app .decide-act{display:grid;gap:12px}
@@ -2469,12 +2466,12 @@ body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
 body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
 /* Work paths beyond e-ticketing (src/work-path.ts, module 7 stores and procurement): "Your work" cards, "Moving now" rows, grouped forms. Additive. */
 body.app .work-path{margin:0 auto 18px}
-body.app .work-path .path-open h3{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0 0 8px;color:var(--path-ink)}
-body.app .work-path .path-lead{font:normal 20px/1.3 Georgia,serif;margin:4px 0 0;color:var(--path-ink)}
+body.app .work-path .path-open h3{font:normal 24px/1.2 var(--font);letter-spacing:-.015em;margin:0 0 8px;color:var(--path-ink)}
+body.app .work-path .path-lead{font:normal 20px/1.3 var(--font);margin:4px 0 0;color:var(--path-ink)}
 body.app .path-next{font-size:14px;color:#3b3f38;margin:0 0 8px}
 body.app .path-next b{font-weight:650;margin-right:4px}
 body.app :is(.work-now,.work-moving){max-width:880px;margin:0 auto 22px}
-body.app :is(.work-now,.work-moving)>h2{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0 0 12px}
+body.app :is(.work-now,.work-moving)>h2{font:normal 24px/1.2 var(--font);letter-spacing:-.015em;margin:0 0 12px}
 body.app .work-cards{display:grid;gap:14px}
 body.app .work-card{border:1px solid #e4d2a8;border-radius:16px;background:#fff;padding:18px 20px;box-shadow:0 8px 24px -18px rgba(60,45,10,.35);display:grid;gap:10px}
 body.app .work-card[data-tone=urgent]{border-color:#e3b4ab}
@@ -2557,7 +2554,7 @@ body.app details.grv-all>summary,body.app details.grv-about>summary{cursor:point
 body.app .grv-facts-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:#3b3f38;margin:0 0 14px}
 body.app .grv-said{margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#f7f8f5;border-left:4px solid #b4741c}
 body.app .grv-said>small,body.app .grv-answered>small{display:block;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#5f6a64;margin-bottom:6px}
-body.app .grv-said blockquote{margin:0 0 10px;font:normal 19px/1.4 Georgia,serif;color:#20211f}
+body.app .grv-said blockquote{margin:0 0 10px;font:normal 19px/1.4 var(--font);color:#20211f}
 body.app .grv-said dl,body.app .grv-answered dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;font-size:14px}
 body.app .grv-said dt,body.app .grv-answered dt{color:#5f6a64}
 body.app .grv-said dd,body.app .grv-answered dd{margin:0}
@@ -2619,7 +2616,7 @@ body.app .grv-temple-eo{font-size:14px}
 body.app:has([data-grv-lead],.grv-path) :is(details.approval-help,details.work-help){display:none}
 /* Donations and hundi (src/fund-ux.ts): the e-ticket job card on fund pages, scannable rows, box cards, result and stage strips. */
 body.app .fund-job{margin:0 auto 22px}
-body.app .fund-job .path-open h3,body.app .fund-job .path-open h2{font:normal 26px/1.15 Georgia,serif;letter-spacing:-.02em;margin:0 0 8px;color:var(--path-ink)}
+body.app .fund-job .path-open h3,body.app .fund-job .path-open h2{font:normal 26px/1.15 var(--font);letter-spacing:-.02em;margin:0 0 8px;color:var(--path-ink)}
 body.app .fund-job .fund-lead{margin:0 0 16px;color:#3b3f38;font-size:16px;max-width:62ch}
 body.app .fund-job .path-act{display:grid;gap:14px}
 body.app .fund-job .path-act>.button.path-action{justify-self:start}
@@ -2690,7 +2687,7 @@ body.app [data-corrections-pending] details.approval-inline{display:none}
 /* Jewellery & Heritage (src/heritage-path.ts): "Your work today", ornaments out, item essentials. Reuses the e-ticket path tokens. */
 body.app :is(.hx-today,.hx-out){--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;max-width:980px;margin:0 auto 22px;padding:18px 22px;border:1px solid #e4d2a8;border-radius:16px;background:#fff;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
 body.app .hx-out{border-color:var(--path-line);box-shadow:none}
-body.app .hx-out h3{font:normal 20px/1.2 Georgia,serif;margin:0 0 6px}
+body.app .hx-out h3{font:normal 20px/1.2 var(--font);margin:0 0 6px}
 body.app .hx-work{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 body.app .hx-work>li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;border:1px solid var(--path-line);border-radius:12px;background:#fbfcfa}
 body.app .hx-work>li[data-urgent]{border-color:#e7b4a8;background:#fff6f3}
@@ -2702,7 +2699,7 @@ body.app .hx-empty{margin:8px 0 0;color:#3b3f38;font-size:16px}
 body.app .hx-hint{max-width:980px;margin:0 auto 18px}
 body.app .heritage-path.hx-item{max-width:none}
 body.app .hx-essentials{display:grid;grid-template-columns:1fr minmax(240px,320px);gap:16px;align-items:start;margin:0 0 16px}
-body.app .hx-big{font:normal 24px/1.2 Georgia,serif;margin:4px 0 2px;color:var(--path-ink)}
+body.app .hx-big{font:normal 24px/1.2 var(--font);margin:4px 0 2px;color:var(--path-ink)}
 body.app .hx-essentials small{color:var(--path-muted);font-size:14px}
 body.app .hx-turn{margin:0 0 14px}
 body.app .hx-report{margin-top:8px}
@@ -2789,7 +2786,7 @@ body.app .ritual-tools small{display:block;color:#5f6a64;font-size:13px;margin-t
 body.app .ritual-full{max-width:none;border-top:1px solid #d9ded7;padding-top:18px;margin-top:8px}
 body.app .ritual-more{margin:22px 0 0}
 body.app .ritual-summary{margin:0 0 16px}
-body.app .ritual-sentence{font:normal 20px/1.3 Georgia,serif;color:#20211f;margin:0 0 12px}
+body.app .ritual-sentence{font:normal 20px/1.3 var(--font);color:#20211f;margin:0 0 12px}
 body.app .ritual-step h3{margin:0 0 10px;font-size:18px}
 body.app .ritual-step form{display:grid;gap:12px}
 body.app .ritual-step form button[type=submit]{justify-self:start;min-height:44px;padding:0 22px;font-size:16px;border-radius:10px}
@@ -2857,7 +2854,7 @@ body.app .ministry-lead{max-width:780px;font-size:16px;color:#3b3f38;margin:0 0 
 
 /* Government oversight (src/oversight-path.ts): red flags as cards and one path per flag, reusing the e-ticketing path styles above. Additive only. */
 body.app .oversight-lead{max-width:780px;margin:0 auto 18px}
-body.app .oversight-lead-what{font:normal 20px/1.35 Georgia,serif;color:#20211f;margin:0 0 6px;max-width:none}
+body.app .oversight-lead-what{font:normal 20px/1.35 var(--font);color:#20211f;margin:0 0 6px;max-width:none}
 body.app .oversight-lead-next{margin:0;color:#3b3f38;font-size:15px}
 body.app .oversight-group{max-width:780px;margin:0 auto 22px}
 body.app .page-body:has(.oversight-lead)>.task-intro{display:none}
@@ -2872,7 +2869,7 @@ body.app .flag-card-status{color:#3b3f38!important;font-weight:500}
 body.app .flag-card-who a{color:#1f6b4a;font-weight:600}
 body.app .flag-card-tag{justify-self:start;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#fff3dc;color:#8a5a12}
 body.app .flag-card-tag[data-severity=high]{background:#fbe5df;color:#8a2f1f}
-body.app .flag-card-count{justify-self:start;font:600 28px/1 Georgia,serif;color:#20211f}
+body.app .flag-card-count{justify-self:start;font:600 28px/1 var(--font);color:#20211f}
 body.app .flag-card .button.flag-card-go{flex:none;min-height:44px;padding:0 18px;border-radius:10px;font-size:15px;display:inline-flex;align-items:center}
 body.app .flag-empty{max-width:780px;margin:0 auto;padding:14px 16px;border:1px dashed #d9ded7;border-radius:12px;color:#5f6a64}
 body.app .oversight-path .flag-summary{margin:6px 0 0;font-size:15px;color:#3b3f38}
@@ -2893,7 +2890,7 @@ body.app [data-oversight-scan]{max-width:780px;margin:12px auto}
 @media (max-width:640px){body.app .flag-card{flex-direction:column;align-items:stretch}body.app .flag-card .button.flag-card-go{justify-content:center}}
 body.app [data-oversight-totals]{max-width:780px;margin:6px auto 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 body.app [data-oversight-totals] .tile{display:flex;flex-direction:column-reverse;gap:2px;padding:10px 12px;border:1px solid #e1e5df;border-radius:10px;background:#fff;font-size:13px;color:#5f6a64}
-body.app [data-oversight-totals] .tile a[data-count]{font:600 22px/1.1 Georgia,serif;color:#20211f}
+body.app [data-oversight-totals] .tile a[data-count]{font:600 22px/1.1 var(--font);color:#20211f}
 body.app .oversight-path .path-act form fieldset.staff-rows{display:block}
 body.app .oversight-path .path-act .staff-row{display:grid;grid-template-columns:1fr 120px auto;gap:10px;align-items:end}
 body.app .oversight-path .path-act .path-who{margin:16px 0 0}
@@ -2930,7 +2927,7 @@ body.app .ap-requests{display:grid;gap:14px}
 body.app .ap-card.eticket-path{max-width:none;margin:0;padding:16px 18px;border:1px solid #d9ded7;border-radius:14px;background:#fff}
 body.app .ap-card[data-ap-mine]{border-color:#e4d2a8;box-shadow:0 8px 24px -18px rgba(60,45,10,.4)}
 body.app .ap-card-head{display:flex;gap:12px;align-items:flex-start}
-body.app .ap-card-head h4,body.app .ap-card-head h3{margin:0;font:normal 22px/1.2 Georgia,serif;color:#20211f}
+body.app .ap-card-head h4,body.app .ap-card-head h3{margin:0;font:normal 22px/1.2 var(--font);color:#20211f}
 body.app .ap-as{font:500 15px/1.4 var(--font);color:#3b3f38}
 body.app .ap-by{margin:2px 0 0;font-size:13px;color:#5f6a64}
 body.app .ap-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}
@@ -2998,7 +2995,7 @@ body.app .page-body:has([data-lifecycle-start]) .tab-legend,body.app .page-body:
 body.app .work-board{max-width:880px;margin:0 auto 22px;padding:22px 24px 18px;border:1px solid #e4d2a8;border-radius:16px;background:#fff;box-shadow:0 8px 24px -16px rgba(60,45,10,.35);--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;--path-gold-soft:#fff3dc;--path-green:#1f6b4a}
 body.app .work-board+.work-board{margin-top:-6px}
 body.app .work-top{margin:0 0 14px}
-body.app .work-lead{font:normal 24px/1.25 Georgia,serif;letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 12px;max-width:none}
+body.app .work-lead{font:normal 24px/1.25 var(--font);letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 12px;max-width:none}
 body.app .work-primary{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 body.app .work-primary .work-button{min-height:48px;padding:0 24px;font-size:17px;border-radius:12px;display:inline-flex;align-items:center}
 body.app .work-find{display:flex;gap:8px;align-items:flex-end;flex:1 1 320px;margin:0}
@@ -3079,13 +3076,13 @@ body.app .work-status,body.app .work-status *{text-decoration:none}
 body.app .drawer-body:has(>.work-signpost) .journey-help{display:none}
 /* Staff and governance (src/governance-path.ts): the set-up path reuses the e-ticketing stepper; work shows as cards, one job each. */
 body.app .gov-cards{max-width:780px;margin:0 auto 24px;display:grid;gap:16px}
-body.app .gov-cards>header h2{font:normal 26px/1.2 Georgia,serif;letter-spacing:-.02em;margin:0;color:#20211f}
+body.app .gov-cards>header h2{font:normal 26px/1.2 var(--font);letter-spacing:-.02em;margin:0;color:#20211f}
 body.app .gov-cards>header p{margin:4px 0 0;color:#5f6a64}
 body.app .gov-card{background:#fff;border:1px solid #e4d2a8;border-radius:16px;padding:20px 22px 18px;box-shadow:0 8px 24px -16px rgba(60,45,10,.35);display:grid;gap:12px}
 body.app .gov-card[data-tone=wait]{border-color:#d9ded7;box-shadow:none}
 body.app .gov-card[data-tone=done]{border-color:#bfe0cc;background:#f6fbf8;box-shadow:none}
 body.app .gov-card .path-eyebrow{justify-self:start;margin:0}
-body.app .gov-card h3{font:normal 22px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0;color:#20211f}
+body.app .gov-card h3{font:normal 22px/1.2 var(--font);letter-spacing:-.015em;margin:0;color:#20211f}
 body.app .gov-card .gov-text{margin:0;color:#3b3f38}
 body.app .gov-card .path-act{margin:0}
 body.app .gov-card .path-wait{margin:0}
@@ -3157,12 +3154,12 @@ body.app .fx-owners{margin:8px 0;font-size:14px}body.app .fx-owners code{font-si
 body.app :is(.counter-home,.amen-board){max-width:920px;margin:0 auto;--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;--path-gold-soft:#fff3dc;--path-green:#1f6b4a;--path-green-soft:#e3f3ea}
 body.app .page-body:has(> :is(.counter-home,.amen-board)) > .task-intro{display:none}
 body.app .amen-kicker{font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--path-gold);margin:0}
-body.app .amen-lead{font:normal 24px/1.25 Georgia,serif;letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 18px;max-width:none}
+body.app .amen-lead{font:normal 24px/1.25 var(--font);letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 18px;max-width:none}
 body.app .amen-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin:0 0 22px}
 body.app .amen-card{background:#fff;border:1px solid #e4d2a8;border-radius:16px;padding:20px 22px;box-shadow:0 8px 24px -18px rgba(60,45,10,.35);display:grid;gap:12px;align-content:start}
 body.app .amen-card header{display:grid;gap:2px}
 body.app .amen-kind{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--path-muted)}
-body.app .amen-card h3{font:normal 24px/1.15 Georgia,serif;letter-spacing:-.02em;margin:2px 0 0;color:var(--path-ink)}
+body.app .amen-card h3{font:normal 24px/1.15 var(--font);letter-spacing:-.02em;margin:2px 0 0;color:var(--path-ink)}
 body.app .amen-where{margin:0;color:var(--path-muted);font-size:14px}
 body.app .amen-line{margin:0;padding:10px 12px;border-radius:10px;font-size:15px;color:#2b2f29;background:var(--path-green-soft);border-left:4px solid var(--path-green)}
 body.app .amen-line[data-tone=wait],body.app .amen-line[data-tone=start]{background:#fffaf0;border-left-color:var(--path-gold)}
@@ -3229,7 +3226,7 @@ body.app .page-body:has(> .guide-card) .guide-more .offering-progress,body.app .
 @media (max-width:600px){body.app .guide-steps{display:none}}
 /* Classic view on e-ticketing screens: the guide card already names the step, the people and the help, so the duplicate chrome goes
    (module tab bar, breadcrumb trail, hero art, help pill row, journey trail, sidebar "How it works" links, keyboard footer). The sidebar, search and account stay. */
-body.app:has(#main :is(.guide-card,.eticket-path)) :is(.page-art,.topbar .crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.footer-keys,.nav-list a[data-how]){display:none!important}
+body.app:has(#main :is(.guide-card,.eticket-path)) :is(.page-art,.crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.footer-keys,.nav-list a[data-how]){display:none!important}
 body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art{min-height:0;background:none;border-bottom:0;padding-top:12px;margin-bottom:16px}
 body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art .page-title>div:first-child{max-width:none}
 body.app:has(#main .guide-card[data-guide^="item:"]) .page-status .chip-warn:first-child{display:none}
@@ -3281,7 +3278,7 @@ body.app main:has(.san-lead) .page-help :is(details.approval-help,.journey){disp
 /* Property and leases, role first (src/estate-desk.ts): rows with one button, decision and waiting cards in the path style. Additive. */
 body.app .estate-desk{max-width:860px}
 body.app .estate-group{margin:0 0 26px}
-body.app .estate-group>h3{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0 0 4px;color:var(--path-ink)}
+body.app .estate-group>h3{font:normal 24px/1.2 var(--font);letter-spacing:-.015em;margin:0 0 4px;color:var(--path-ink)}
 body.app .estate-hint{margin:0 0 12px;color:var(--path-muted);font-size:15px;max-width:64ch}
 body.app .estate-rows{list-style:none;margin:0;padding:0;border:1px solid var(--path-line);border-radius:14px;background:#fff;overflow:hidden}
 body.app .estate-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:14px 18px;border-top:1px solid var(--path-line)}
@@ -3302,14 +3299,14 @@ body.app .estate-team{padding-top:18px;border-top:1px solid var(--path-line)}
 body.app .estate-team .person-heading{text-transform:none;letter-spacing:0;font-size:13px}
 body.app .estate-summary{background:#fffaf0;border:1px solid #ecd9ae;border-radius:14px;padding:14px 18px;margin:0 0 18px}
 body.app .estate-summary[data-estate-summary=paid]{background:#f1f8f3;border-color:#bcd9c6}
-body.app .estate-summary-head{font:normal 24px/1.2 Georgia,serif;margin:0 0 4px;color:var(--path-ink)}
+body.app .estate-summary-head{font:normal 24px/1.2 var(--font);margin:0 0 4px;color:var(--path-ink)}
 body.app .estate-summary>p{margin:0;color:#3b3f38}
 body.app .estate-summary .person-grid{margin-top:12px}
 body.app .estate-decision{margin:0 0 18px}
 body.app .estate-decision .estate-decide{box-shadow:none}
 body.app :is(.estate-desk,.estate-decision,.estate-summary) :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}
 @media (max-width:640px){body.app .estate-row{grid-template-columns:1fr auto;gap:10px}body.app .estate-row-act{grid-column:1/-1}body.app .estate-row-act :is(.button,button[type=submit]){width:100%;justify-content:center}}
-body.app .estate-desk .estate-group>h3{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0 0 4px;color:var(--path-ink)}
+body.app .estate-desk .estate-group>h3{font:normal 24px/1.2 var(--font);letter-spacing:-.015em;margin:0 0 4px;color:var(--path-ink)}
 body.app .estate-desk .estate-rows>li.estate-row{max-width:none;width:auto;margin:0}
 body.app dialog:has(:is(.estate-summary,.estate-decision)) :is(.journey,[data-journey],.approval-next,[data-live-progress]){display:none}
 /* Property and leases, phases 2-5: folded lease tasks, numbered month-end steps, summary variants (additive). */
@@ -3510,7 +3507,7 @@ body.app .acc-switch{border-color:#c9a36a}
   body.app .acc-stepper li{font-size:11px}
 }
 /* Accommodation pages carry their own steps and people: hide the generic page picture, help pills, journey trail, intro and layout toggle. */
-body.app:has(#main .acc-page) :is(.page-art,.topbar .crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.page-body>.task-intro,.page-body>.work-help,.page-body>.approval-next,.footer-keys,.nav-list a[data-how],[data-task-layout],.admin-return){display:none!important}
+body.app:has(#main .acc-page) :is(.page-art,.crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.page-body>.task-intro,.page-body>.work-help,.page-body>.approval-next,.footer-keys,.nav-list a[data-how],[data-task-layout],.admin-return){display:none!important}
 body.app:has(#main .acc-page) .page-head.has-art{min-height:0;background:none;border-bottom:0;padding-top:12px;margin-bottom:12px}
 body.app:has(#main .acc-page) .page-head.has-art .page-title>div:first-child{max-width:none}
 body.app .acc-requests>li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line,#e4e1da);border-radius:10px;padding:10px 12px;background:#fff}
@@ -3885,22 +3882,3 @@ body.app .topbar:has(.job-pill) .search-trigger{flex:0 1 200px}
 
 /* ---- Page details in the top bar (Shashi 2026-12-18): date and module status beside the job in use. Below 1300px, and in focused views, the page keeps them under its title. ---- */
 .topbar-details{display:none}
-@media(min-width:1300px){
-  body.app .topbar:has(.job-pill){display:flex}
-  body.app .topbar:has(.job-pill) .crumbs{flex:1 1 0}
-  body.app .topbar:has(.job-pill) .search-trigger{flex:0 9999 300px;min-width:150px}
-  body.app .topbar:has(.job-pill) .topbar-account{flex:none;margin-left:auto}
-  body.app:not(:has(:is([data-focused],.cashier-home))) .topbar-details{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:1px;flex:0 1 auto;min-width:0;margin-left:auto;font-size:12.5px;line-height:1.3;white-space:nowrap}
-  body.app .topbar-details~.topbar-account{margin-left:0!important}
-  body.app .topbar-details p{margin:0;max-width:100%}
-  body.app .topbar-line::first-letter{text-transform:uppercase}
-  body.app .topbar-line{overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
-  body.app .topbar-status{display:flex;align-items:center;gap:4px;min-width:0;color:var(--ok)}
-  body.app .topbar-status[data-tone=warn]{color:var(--gold-ink)}
-  body.app .topbar-status>*{flex:none}
-  body.app .topbar-status>span:last-of-type:not(.module-tick){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-  body.app .topbar-status a{color:inherit;font-weight:600;text-underline-offset:2px;margin-left:4px}
-  body.app:not(:has(:is([data-focused],.cashier-home))):has(.topbar-details) #main .in-topbar{display:none}
-}
-@media(min-width:1300px) and (max-width:1699px){body.app .topbar:has(.topbar-details) .crumbs{display:none}}
-@media(min-width:960px) and (max-width:1299px){body.app .topbar:has(.job-pill) .topbar-account{margin-left:auto}}

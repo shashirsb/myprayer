@@ -1,0 +1,335 @@
+/* mytemple look (approved by Shashi 2026-12-18): Karnataka yellow and red, one font, one frame on every staff page.
+   Loaded after tokens.css and app.css. It changes how things look and where the frame puts them, never what they do.
+   Order: colours · main buttons · side panel (laptop) · slim rail · top strip (phone and focused view) · page head · cards · Org chart · How it works · sign-in. */
+:root{--yellow:#ffcd00;--yellow-soft:#ffe27a;--yellow-ink:#4a3a00;--pick:#fff3c4;--main:#c8102e;--main-dark:#a50d25;--side:320px}
+body.app{--desk-green:var(--main);--desk-soft:var(--pick);--desk-border:var(--line);--surface:#fff;--line-strong:#8795a3;--radius-s:8px;background:#fff}
+:is(.app,.signin) :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* ---- Main buttons: red, with white second choices ---- */
+:is(.app,.signin) :where(button),dialog.drawer :where(button),dialog.modal :where(button){background:var(--main);border-color:var(--main)}
+.app :is(a.button,a.btn):not(.btn-secondary){background:var(--main);border-color:var(--main);color:#fff}
+:is(.app,.signin) :where(button:hover),.app :is(a.button,a.btn):not(.btn-secondary):hover{background:var(--main-dark);border-color:var(--main-dark)}
+:is(.app,.signin) .btn-secondary{background:#fff;color:var(--ink);border-color:var(--line-strong)}
+:is(.app,.signin) .btn-secondary:hover{background:var(--stone)}
+.app .home-action a.button:hover,.app .admin-picker button:hover{background:var(--main-dark)}
+.app button.desk-guide{color:var(--ink);border-color:var(--line-strong)}
+.app :is(h1,.home-action strong){font-weight:700}
+
+/* ---- Brand: the logo on a small white tile, then the name ---- */
+.brand{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:700;letter-spacing:-.4px;color:var(--ink)!important}
+.brand-logo{flex:none;width:48px;height:48px;padding:3px;border-radius:10px;background:#fff;object-fit:contain}
+body.app .topbar{background:var(--yellow)!important;color:var(--ink);border:0}
+body.app .topbar :is(.topbar-workspace,.topbar-context,.topbar-details){display:none!important}
+body.app .topbar .brand{font-size:22px}
+body.app .topbar .menu-button{width:auto;min-height:44px;gap:9px;padding:0 16px;border:0;border-radius:8px;background:#fff;color:var(--ink);font-size:16px;font-weight:700;box-shadow:none}
+body.app .topbar .menu-button:hover{background:var(--pick)}
+body.app .topbar .job-pill{margin:0;border:0;background:none;box-shadow:none;min-width:0}
+body.app .topbar .job-pill .assignment-trigger{height:auto;min-width:0;min-height:44px;padding:6px 12px;gap:10px;border-radius:8px;background:var(--yellow-soft);color:var(--ink);text-align:left}
+body.app .topbar .job-pill .assignment-trigger:is(:hover,:has(+ :popover-open)){background:#fff}
+body.app .topbar .assignment-trigger .job-text{display:grid;min-width:0}
+body.app .topbar .job-text :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.app .topbar .job-text strong{font-size:16px}
+body.app .topbar .job-text small{font-size:13px;color:var(--yellow-ink)}
+body.app .job-avatar{background:var(--ink);color:#fff}
+body.app .topbar .approval-bell{width:44px;height:44px;min-height:44px;border-radius:8px;background:var(--yellow-soft)}
+body.app .topbar .approval-bell:hover{background:#fff}
+body.app .topbar .approval-bell span{background:var(--main);font-size:12px;line-height:19px;min-width:19px}
+body.app .job-radio{--desk-green:var(--main)}
+
+/* ---- Side panel items ---- */
+body.app .sidebar{background:var(--yellow);color:var(--ink);border:0;font-size:16px;scrollbar-color:#b08d00 transparent}
+body.app .sidebar .icon{width:19px;height:19px;color:inherit}
+body.app:not(.nav-collapsed) .sidebar .nav-list,body.app.nav-open .sidebar .nav-list{gap:6px}
+body.app:not(.nav-collapsed) .sidebar :is(.nav-single>a,.nav-group>summary){min-height:44px;padding:8px 14px;gap:12px;border-radius:8px;background:var(--yellow-soft);font-size:16px;font-weight:600;color:var(--ink)}
+body.app:not(.nav-collapsed) .sidebar .nav-group>summary{font-weight:500}
+body.app .sidebar .nav-group>summary::after{border-color:var(--ink);flex:none}
+body.app .sidebar .nav-group ul{margin:4px 0 8px 20px;padding-left:12px;border-left:2px solid #d9ab00;gap:2px}
+body.app .sidebar .nav-group ul a{padding:8px 12px;font-size:15px;line-height:1.35;color:var(--ink)}
+body.app .sidebar .nav-section{color:var(--yellow-ink);font-size:13px}
+body.app .sidebar :is(.nav-single>a,.nav-group>summary,.nav-group ul a):hover{background:#fff3bf}
+body.app.app.app .sidebar :is(.nav-single>a,.nav-group ul a)[aria-current=page]{background:#fff;color:var(--ink);font-weight:700;box-shadow:inset 4px 0 0 var(--main)}
+body.app .sidebar .nav-tag{background:#fff;color:var(--ink)}
+body.app .sidebar .desk-nav{margin:0 0 12px}
+body.app .sidebar .desk-all{border:0;padding:0;margin:0 0 12px}
+body.app .sidebar .desk-all>summary{padding:10px 2px;font-size:16px;font-weight:700;color:var(--ink);background:none}
+body.app .sidebar .nav-footer{border:0;padding:0;margin:auto 0 16px}
+
+/* Red block: Org chart, How it works, search and Sign out */
+.side-foot{flex:none;background:var(--main);color:#fff;display:grid;gap:12px;padding:16px 20px 14px}
+.side-help{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body.app .side-help :is(button,a){display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px;border:0;border-radius:8px;background:var(--yellow);color:var(--ink);font-size:16px;font-weight:700;line-height:1.2;text-align:center;text-decoration:none}
+body.app .side-help :is(button,a):hover{background:var(--yellow-soft)}
+.side-help :is(img,small){display:none}
+.side-find{display:grid;gap:6px;font-size:14px}
+body.app .side-find .search-trigger{display:flex;align-items:center;gap:10px;width:100%;min-height:48px!important;margin:0;padding:0 14px;border:0;border-radius:8px!important;background:#fff!important;color:var(--ink-2);font-size:16px!important;font-weight:400;text-align:left}
+body.app .side-find .search-label{display:inline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.app .side-out{justify-self:end;padding:8px 0;color:#fff;font-size:16px;text-underline-offset:4px}
+body.app .side-foot :focus-visible{outline-color:#fff}
+
+/* ---- Laptop: the panel stands on the left of every page ---- */
+@media screen and (min-width:960px){
+  body.app:not(:has([data-focused])){--header:0px;--gutter:clamp(28px,3.4vw,52px)}
+  body.app.nav-collapsed:not(:has([data-focused])){--side:88px}
+  body.app:not(:has([data-focused])) .topbar{position:fixed;inset:0 auto auto 0;width:var(--side);height:156px;display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:14px 10px;padding:20px 20px 0;z-index:21}
+  body.app:not(:has([data-focused])) .topbar .brand{grid-area:1/1}
+  body.app:not(:has([data-focused])) .topbar .menu-button{grid-area:1/2}
+  body.app:not(:has([data-focused])) .topbar .topbar-account{grid-area:2/1/auto/span 2;display:flex;gap:8px;margin:0!important;width:100%}
+  body.app:not(:has([data-focused])) .topbar .job-pill{flex:1}
+  body.app:not(:has([data-focused])) .topbar .assignment-trigger{width:100%;min-height:52px}
+  body.app:not(:has([data-focused])) .topbar .job-text{flex:1}
+  body.app:not(:has([data-focused])) .topbar .approval-bell{height:52px;min-height:52px}
+  body.app:not(:has([data-focused])) .topbar :is(.org-chart-trigger,.topbar-account>a,.topbar-title,.cw-services){display:none!important}
+  body.app:not(:has([data-focused])) .frame{display:block;padding-left:var(--side)}
+  body.app:not(:has([data-focused])) .footer{margin-left:var(--side)}
+  body.app:not(:has([data-focused])) .sidebar{position:fixed;inset:156px auto 0 0;width:var(--side);height:auto;padding:4px 20px 0;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden auto;z-index:20}
+  body.app:not(:has([data-focused])) .sidebar>*{flex:none}
+  body.app:not(:has([data-focused])) .side-foot{position:sticky;bottom:0;margin:0 -20px;z-index:2}
+  body.app:not(:has([data-focused])) #assignment-card,body.app:not(:has([data-focused])) #approval-center{inset:84px auto auto calc(var(--side) + 8px);max-height:calc(100dvh - 100px)}
+  body.app:not(:has([data-focused])) .workspace{padding-top:28px}
+}
+@media screen and (min-width:960px) and (max-height:700px){
+  body.app:not(:has([data-focused])) .side-foot{position:static}
+}
+
+/* Slim rail: Menu folds the panel down to icons. The role button, approvals and the red block stay. */
+@media screen and (min-width:960px){
+  body.app.nav-collapsed:not(:has([data-focused])) .topbar{height:250px;grid-template-columns:1fr;justify-items:center;padding:16px 12px 0;gap:10px}
+  body.app.nav-collapsed:not(:has([data-focused])) .topbar .brand{font-size:0;gap:0}
+  body.app.nav-collapsed:not(:has([data-focused])) .topbar .menu-button{grid-area:2/1;width:64px;padding:0}
+  body.app.nav-collapsed:not(:has([data-focused])) .menu-word{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body.app.nav-collapsed:not(:has([data-focused])) .topbar .topbar-account{grid-area:3/1;flex-direction:column;align-items:center}
+  body.app.nav-collapsed:not(:has([data-focused])) .topbar .assignment-trigger{padding:0;justify-content:center;width:64px}
+  body.app.nav-collapsed:not(:has([data-focused])) .topbar .assignment-trigger :is(.job-text,.job-caret){display:none}
+  body.app.nav-collapsed:not(:has([data-focused])) .topbar .approval-bell{width:64px;height:40px;min-height:40px}
+  body.app.nav-collapsed:not(:has([data-focused])) .sidebar{inset:250px auto 0 0;padding:4px 12px 0;width:var(--side)}
+  body.app.nav-collapsed .sidebar :is(.nav-single>a,.nav-group>summary){min-height:44px!important;padding:0!important;border-radius:8px;background:var(--yellow-soft);margin-bottom:6px}
+  body.app.nav-collapsed .sidebar .nav-group:has([aria-current=page])>summary{background:#fff;color:var(--ink);box-shadow:inset 4px 0 0 var(--main)}
+  body.app.nav-collapsed .sidebar .desk-all>summary{font-size:11px;text-align:center;list-style:none;padding:6px 0;line-height:1.2}
+  body.app.nav-collapsed .sidebar .nav-group>ul{background:#fff;border:1px solid var(--line);margin:0;padding:6px}
+  body.app.nav-collapsed .sidebar .nav-group>ul a:hover{background:var(--pick)}
+  body.app.nav-collapsed:not(:has([data-focused])) .side-foot{margin:0 -12px;padding:10px 8px;gap:8px}
+  body.app.nav-collapsed .side-help{grid-template-columns:1fr}
+  body.app.nav-collapsed .side-help :is(button,a){font-size:12px;min-height:40px;padding:4px}
+  body.app.nav-collapsed .side-find>span,body.app.nav-collapsed .side-find .search-label{display:none}
+  body.app.nav-collapsed .side-find .search-trigger{justify-content:center;padding:0;min-height:40px!important}
+  body.app.nav-collapsed .side-out{justify-self:center;font-size:12px;padding:4px 0}
+}
+
+/* ---- Yellow strip on top: phones and tablets, and the focused view on any screen ---- */
+body.app:has([data-focused]) .topbar,body.app:has([data-role-desk][data-focused]):has(#main>.role-desk) .topbar{background:var(--yellow);border-bottom:6px solid var(--main);--header:76px;height:76px;display:flex;gap:14px;padding-inline:3vw}
+body.app:has([data-focused]){--header:76px}
+body.app:has([data-focused]) .topbar-title{display:none}
+body.app:has([data-focused]) .topbar .topbar-account{margin-left:auto!important;gap:10px;align-items:center}
+body.app:has([data-focused]) .topbar .org-chart-trigger{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-left:8px;padding:0 14px;border:0;border-radius:8px;background:var(--yellow-soft);color:var(--ink);font-weight:600}
+@media screen and (max-width:959px){
+  body.app{--header:64px}
+  body.app .topbar,body.app:has([data-focused]) .topbar,body.app:has([data-role-desk][data-focused]):has(#main>.role-desk) .topbar{--header:64px;display:flex!important;height:64px;gap:10px;padding:0 12px;border-bottom:6px solid var(--main)}
+  body.app .topbar .menu-button{order:-1;flex:none;padding:0 12px}
+  body.app .topbar .brand{display:none}
+  body.app .topbar .topbar-title{display:block;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700;text-align:center}
+  body.app .topbar .topbar-account{display:flex!important;flex:0 1 auto;min-width:0;gap:8px;margin:0!important}
+  body.app .topbar .job-pill{flex:0 1 auto;min-width:0}
+  body.app .topbar .assignment-trigger{max-width:min(46vw,260px)}
+  body.app .topbar .assignment-trigger .job-text{display:grid}
+  body.app .topbar .assignment-trigger :is(.job-avatar,small){display:none}
+  body.app .topbar :is(.org-chart-trigger,.cw-services,.topbar-account>a){display:none!important}
+  body.app:has([data-focused]) .topbar .brand{display:inline-flex;font-size:0;gap:0}
+  body.app:has([data-focused]) .topbar .brand-logo{width:44px;height:44px}
+  body.app:has([data-focused]) .topbar .topbar-title{display:block}
+  body.app:has([data-focused]) .topbar .topbar-account>a{display:inline-flex!important}
+  body.app #assignment-card,body.app #approval-center{inset:70px 12px auto auto;max-height:calc(100dvh - 84px)}
+  /* The menu fills the phone */
+  body.app .sidebar{width:min(100vw,420px);padding:0;box-shadow:none;transform:translateX(-105%)}
+  body.app.nav-open .sidebar{transform:none}
+  body.app .sidebar>*{flex:none}
+  body.app .mobile-menu-head{background:var(--yellow);border:0;gap:12px;padding:14px 16px 12px;margin:0}
+  body.app .mobile-menu-head strong{display:flex;align-items:center;gap:12px;padding:0;font-size:24px;letter-spacing:-.4px}
+  .mobile-menu-head .brand-logo{width:60px;height:60px}
+  body.app .mobile-menu-head button{width:auto;height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;border:0;background:#fff;font-weight:700;font-size:16px}
+  body.app .mobile-menu-head label{background:#fff;border:0}
+  body.app .sidebar :is(.desk-nav,.desk-all,.nav-footer){margin-inline:16px}
+  body.app .sidebar .nav-footer{margin-top:0}
+  body.app .side-foot{margin-top:auto;padding:16px}
+  .side-help{gap:10px}
+  body.app .side-help :is(button,a){flex-direction:column;justify-content:flex-start;gap:0;padding:0 0 10px;overflow:hidden;background:#fff}
+  .side-help img{display:block;width:100%;height:84px;object-fit:cover;filter:grayscale(1)}
+  .side-help span{padding:8px 8px 0}
+  .side-help small{display:block;margin-top:3px;font-size:13px;font-weight:400;color:var(--ink-2)}
+}
+@media screen and (max-width:559px){
+  /* The page shows its own title right below, so the role keeps the room */
+  body.app .topbar .topbar-title{display:none!important}
+  body.app .topbar .topbar-account{margin-left:auto!important}
+  body.app .topbar .assignment-trigger{max-width:min(54vw,260px)}
+}
+@media screen and (max-width:420px){
+  body.app .topbar .job-caret{display:none}
+  body.app .topbar .menu-button{padding:0 10px;gap:7px}
+}
+@media(min-width:960px){.mobile-menu-head{display:none!important}}
+
+/* ---- Page head: one title size and one picture size on every page ---- */
+body.app .crumbs{flex:none;display:block;margin:0 0 10px}
+body.app .crumbs ol{font-size:14px}
+body.app .crumbs :is(a,span){padding:2px 4px}
+body.app .crumbs li:first-child{display:flex}
+@media(max-width:959px){body.app .crumbs{display:none}}
+body.app .page-head.has-art{min-height:132px;margin:0 0 22px;padding:0;background:none;border:0}
+body.app .page-head.has-art .page-art{width:min(300px,34%);height:132px;border-radius:12px;object-fit:cover;-webkit-mask-image:none;mask-image:none;opacity:1}
+body.app .page-head .page-title h1,body.app .desk-intro strong{font-size:clamp(26px,2.9vw,36px);font-weight:700;letter-spacing:-.03em;line-height:1.15}
+body.app .page-head .subtitle{font-size:16px}
+body.app .page-head.has-art .page-title>div:first-child{max-width:min(62%,56rem)}
+@media(max-width:699px){
+  body.app .page-head.has-art{padding-top:0;min-height:0}
+  body.app .page-head.has-art .page-art{position:static;display:block;width:100%;height:110px;margin-bottom:14px}
+  body.app .page-head.has-art .page-title>div:first-child{max-width:none}
+}
+body.app .eyebrow,body.app .desk-intro .eyebrow,body.app .hero .eyebrow{font-size:14px;letter-spacing:0;text-transform:none;font-weight:500}
+body.app .task-layout button:is(:hover,[aria-expanded=true]){background:var(--pick)}
+body.app .footer{font-size:13px;border-color:var(--line)}
+
+/* Chosen tab or task: pale yellow with a red line */
+body.app :is(.ticket-tasks,.module-tasks) a[aria-current=page]{background:var(--pick);color:var(--ink);border:2px solid var(--main);font-weight:700}
+body.app .workload :is([aria-pressed=true],[aria-selected=true]){background:var(--pick);color:var(--ink);box-shadow:inset 0 0 0 2px var(--main)}
+
+body.app .day-modes a[aria-current],body.app :is(.ur-filters,.station-tickets nav) a[aria-current]{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--main)}
+body.app .board-tabs [role=tab][aria-selected=true]{background:var(--pick);color:var(--ink);border-color:var(--main);box-shadow:inset 0 -4px 0 var(--main)}
+body.app main .page-body .page-help>button.desk-guide.desk-guide{color:var(--ink);border-color:var(--main);background:var(--pick)}
+body.app .page-head.has-art::before,body.app .hero::before{display:none}
+
+/* Focused desks and the cashier's start page use the same title weight and red button */
+body.app #main:has([data-focused]) .page-head h1,.app .cw-desk :is(h1,.cw-title),.app #main .role-desk :is(h1,h2),[data-focused] .sale-layout>span,.app [data-focused] .qp-right h3{font-weight:700;letter-spacing:-.03em}
+.app .cw-desk :is(.cw-action,.cw-help>summary,button):not(.other-choice),.app [data-focused] .qp .qp-checkout button[type=submit],.app [data-focused] .qp button.qp-primary{background:var(--main)}
+.app .cw-desk :is(.cw-action,.cw-help>summary,button):not(.other-choice):hover,.app [data-focused] .qp .qp-checkout button[type=submit]:hover{background:var(--main-dark)}
+body.app #assignment-card :is(.job-who,.job-current){background:var(--pick)}
+body.app #assignment-card :is(.job-current,.assignment-option) em{font-size:14px;color:var(--main-dark)}
+body.app #assignment-card .job-current .job-radio{border-color:var(--main);background:radial-gradient(circle,var(--main) 45%,#fff 50%)}
+body.app #assignment-card :is(strong,button){font-size:15px}body.app #assignment-card small{font-size:14px}
+
+body.app #main:has([data-focused]) .page-head .page-title>div:first-child{max-width:none}
+
+/* ---- Org chart ---- */
+body.app dialog.org-chart .oc-head{min-height:92px;padding:14px 28px;gap:16px;background:var(--yellow);border-bottom:8px solid var(--main)}
+.org-chart img.oc-logo{width:60px;height:60px;padding:4px;border-radius:12px;background:#fff;object-fit:contain;box-sizing:border-box}
+.org-chart .oc-head h2{font-size:28px;font-weight:700;letter-spacing:-.03em}
+.org-chart .oc-temple{font-size:16px;color:var(--yellow-ink)}
+.org-chart .oc-head .oc-temple select,.org-chart .oc-head input[type=search]{height:48px;border:0;border-radius:8px;background:#fff;font-size:16px;color:var(--ink)}
+.org-chart .oc-seg{background:#fff;border-radius:8px}
+body.app dialog.org-chart .oc-seg button{height:40px;min-height:40px;padding:0 16px;font-size:16px;font-weight:700}
+body.app dialog.org-chart .oc-seg button[aria-pressed=true]{background:var(--main);color:#fff;box-shadow:none}
+body.app dialog.org-chart .oc-close{width:auto;height:48px;padding:0 20px;border-radius:8px;background:#fff;font-size:16px;font-weight:700}
+.org-chart .oc-canvas{background:#fff}
+.org-chart .oc-band{font-size:14px;letter-spacing:0;text-transform:none;font-weight:500}
+.org-chart .oc-node,.org-chart .oc-node.oc-dark{background:#fff;color:var(--ink);border:1px solid var(--line-strong);border-radius:10px;padding:14px 18px}
+.org-chart .oc-node.is-you{border:3px solid var(--main)}
+.org-chart .oc-node.oc-dashed{border:0;padding:4px 0}
+.org-chart .oc-node .oc-avatar{display:none}
+.org-chart .oc-node-text strong{font-size:18px}
+.org-chart .oc-node-text small,.org-chart .oc-node.oc-dark small{font-size:15px;color:var(--ink-2)}
+.org-chart .oc-v,.org-chart .oc-v.is-you{width:3px;background:var(--ink)}
+.org-chart .oc-branches::before{border-top:3px solid var(--ink)}
+.org-chart .oc-branch.first-row::before,.org-chart .oc-branch.first-row.is-you::before{border-left:3px solid var(--ink)}
+.org-chart .oc-tiles{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));border:0;border-radius:12px;background:var(--stone)}
+body.app dialog.org-chart .oc-tile{align-items:flex-start;justify-content:center;gap:3px;min-height:78px;padding:10px;text-align:left;border-radius:8px;border-color:var(--line);color:var(--ink)}
+body.app dialog.org-chart .oc-tile.is-you{border:2px solid var(--main)}
+body.app dialog.org-chart .oc-tile:hover{background:var(--pick)}
+body.app dialog.org-chart .oc-tile:is(.is-selected,.is-selected.is-you){background:var(--yellow);border:3px solid var(--main);color:var(--ink)}
+.org-chart .oc-tile .oc-tile-icon{display:none}
+.org-chart .oc-tile .oc-tile-name{font-size:15px;font-weight:700}
+.org-chart .oc-tile-people{font-size:14px;line-height:1.3;color:var(--ink-2);overflow-wrap:anywhere}
+.org-chart .oc-tile.is-selected .oc-tile-people{color:var(--yellow-ink)}
+.org-chart .oc-legend{font-size:15px;color:var(--ink-2)}.org-chart .oc-key{background:var(--main)}
+.org-chart .oc-tile-icon{background:var(--pick);color:var(--ink)}
+.org-chart .oc-panel{flex-basis:340px}
+.org-chart .oc-panel-head h3{font-size:22px}.org-chart .oc-panel-head small{font-size:15px}
+.org-chart .oc-badge{background:none;padding:0;font-size:15px;color:var(--main-dark)}
+.org-chart .oc-panel h4{font-size:16px;letter-spacing:0;text-transform:none;color:var(--ink)}
+.org-chart .oc-person{font-size:15px;border:0;padding:0}.org-chart .oc-person .oc-face{display:none}
+.org-chart .oc-who{flex-direction:column}
+.org-chart .oc-chip{font-size:15px;padding:6px 12px;border-radius:8px;background:var(--stone);color:var(--ink)}
+.org-chart .oc-panel ul,.org-chart .oc-steps li{font-size:15px;color:var(--ink)}
+.org-chart .oc-steps li::before,.org-chart .oc-steps :is(.s2,.s3)::before{background:var(--main)}
+.org-chart .oc-steps small{font-size:14px}
+.org-chart .oc-table-wrap{background:#fff}.org-chart .oc-table{font-size:15px}
+.org-chart .oc-table thead th{background:var(--pick)}.org-chart .oc-eo{color:var(--ink)}.org-chart .oc-cell-module svg{color:var(--main)}
+body.app #assignment-card .job-foot button{color:var(--main-dark);font-size:15px}
+@media(max-width:900px){
+  body.app dialog.org-chart .oc-head{padding:12px 16px;gap:10px}
+  .org-chart img.oc-logo{width:48px;height:48px}.org-chart .oc-head h2{font-size:22px}
+  .org-chart .oc-head .oc-temple{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.org-chart .oc-head .oc-temple select{width:100%}
+  .org-chart .oc-spacer{display:none}
+  .org-chart .oc-head input[type=search]{order:3;width:100%}
+  .org-chart .oc-seg{order:4;flex:1}body.app dialog.org-chart .oc-seg button{flex:1;padding:0 8px}
+  .org-chart .oc-band{align-self:center}.org-chart .oc-band+.oc-node,.org-chart .oc-band+.oc-row{margin-top:0}
+  .org-chart .oc-row{justify-items:center}
+  .org-chart .oc-node.oc-dashed{text-align:center;justify-content:center}
+}
+
+/* ---- How it works ---- */
+body.app dialog.how,body.app dialog.how[open]{width:100vw;max-width:none;inset:0;background:#fff;color:var(--ink);font-size:16px}
+.app .how .how-top{height:76px;padding:0 28px;background:var(--yellow);border-bottom:6px solid var(--main)}
+.how .how-top b{font-size:22px;letter-spacing:-.02em}
+.how .how-top span{font-size:16px;color:var(--yellow-ink)}
+.app .how .how-top button{min-height:44px;border:0;background:#fff;color:var(--ink);font-weight:700}
+.app .how .how-body{width:min(1260px,100%);padding-top:20px}
+.how .how-head{border:0}
+.how .guide-tasks{gap:8px}
+.app .how .guide-tasks button{min-height:44px;padding:8px 14px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--ink);font-size:16px;font-weight:500}
+.app .how .guide-tasks button[aria-pressed=true]{background:var(--pick);border:2px solid var(--main);font-weight:700}
+.app .how button:not([disabled]):hover{background:var(--pick);color:var(--ink)}
+.app .how .guide-picker{background:var(--stone);font-size:15px}
+.how .how-trail{position:static;background:var(--stone);color:var(--ink);font-size:15px;border-radius:8px}
+.how .how-trail strong{border-color:var(--line-strong)}
+.how .how-trail b:last-of-type{background:var(--yellow);color:var(--ink)}
+.how .how-trail a{color:var(--main-dark);font-weight:700}
+.app .how .how-cards{gap:14px}
+.app .how .how-cards button{align-items:flex-start;justify-content:flex-start;gap:6px;padding:0 0 14px;border:1px solid var(--line);border-radius:12px;text-align:left;font-weight:400;counter-increment:none}
+.app .how .how-cards button:not(:last-child)::after{display:none}
+.app .how .how-cards button[data-yours]{background:var(--pick)}
+.app .how .how-cards button[aria-pressed=true]{background:var(--pick);border-color:var(--main);box-shadow:0 0 0 2px var(--main)}
+.app .how .how-cards img{aspect-ratio:2.3;max-height:124px;border-radius:11px 11px 0 0}
+.app .how .how-cards button>:not(img){margin:0;padding:0 14px}
+.app .how .how-cards button>img+span{position:absolute;display:grid;top:8px;left:8px;width:30px;height:30px;padding:0;background:var(--yellow);color:var(--ink);font-size:15px;font-weight:700;border:2px solid #fff}
+.app .how .how-cards b{font-size:18px;font-weight:700}
+.app .how .how-cards small{font-size:14px;color:var(--ink-2)}
+.app .how .how-cards :is(.step-people,.step-person){position:static;display:grid;gap:6px;width:auto;height:auto;place-items:start;border:0;border-radius:0;background:none;color:var(--ink);font-size:15px}
+.app .how .how-cards .step-people>.step-person{gap:0;padding:0;margin:0}
+.app .how .how-cards .step-person strong{font-size:15px}
+.app .how .how-cards .step-person small,.app .how .how-cards .step-more{padding:0}
+.app .how .how-cards .step-yours{font-style:normal;font-weight:700;color:var(--main-dark)}
+.app .how .how-cards .guide-current{color:var(--main-dark)}
+.how .guide-switch{padding:14px 18px}.how .guide-switch strong{font-size:18px}
+.app .how .guide-switch button{min-height:40px;font-size:15px;background:#fff;border:1px solid var(--line-strong)}
+.app .how .guide-switch button[aria-pressed=true]{background:var(--pick);color:var(--ink);border:2px solid var(--main)}
+.how .how-grid h3{font-size:22px}
+.how small{letter-spacing:0;text-transform:none;font-size:14px;font-weight:500}
+.how ol li:before{background:var(--main)}
+.how .guide-duty{font-size:15px;color:var(--ink)}
+.how .how-grid>aside{background:#fff}
+.how .guide-controls span{font-size:15px;background:var(--stone)}
+.app .how .how-footer button:last-child{min-height:48px;background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+.app .how .how-footer button:last-child:hover{background:var(--main-dark);color:#fff}
+.app .how button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+@media(max-width:700px){
+  .app .how .how-top{height:64px;padding:0 14px}.how .how-top b{font-size:17px}
+  .app .how .guide-tasks button{font-size:15px;padding:8px 10px}
+  /* The steps read down the page, picture on the left */
+  .app .how .how-cards{flex-direction:column;overflow:visible}
+  .app .how .how-cards button{display:block;flex:none;width:100%;min-height:104px;padding:12px 12px 12px 112px}
+  .app .how .how-cards img{position:absolute;inset:0 auto 0 0;width:98px;height:100%;max-height:none;aspect-ratio:auto;border-radius:11px 0 0 11px}
+  .app .how .how-cards button>:not(img){display:block;padding:0}
+  .app .how .how-cards button>img+span{display:grid}
+  .app .how .how-cards .step-people{display:grid;margin-top:4px!important}
+}
+
+/* ---- Sign-in ---- */
+body.signin .topbar{height:88px;background:var(--yellow);border-bottom:8px solid var(--main)}
+body.signin .topbar-workspace{border-color:#d9ab00}
+body.signin .signin-steps [aria-current]{color:var(--main-dark)}
+.role-card.selected::after{background:var(--main)}
+
+@media(forced-colors:active){body.app .sidebar a[aria-current=page],.app .how .how-cards button[aria-pressed=true]{outline:2px solid Highlight}}
+
+/* Wide tables scroll inside their own box, so the page never runs off a phone */
+body.app .ur-table-wrap{position:relative}
+body.app #main:has([data-focused]) .page-head .subtitle{margin-inline:auto;text-align:center}

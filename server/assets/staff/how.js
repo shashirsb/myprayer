@@ -701,10 +701,22 @@ function openGuide(trigger, opener = trigger) {
         const primary=listed.find(p=>p.role===data.current && step.current) || listed.find(p=>p.role==='ticketing-supervisor') || listed[0];
         caption.textContent=primary ? roleName(primary.role)+(people.length>1?' + '+(people.length-1)+' more':'') :
           people.length>3 ? people.length+' eligible roles' : step.roles.map(roleName).join(' or ');
-        if (primary) {
-          const count=data.owners?.[index]?.find(r=>r.role===primary.role)?.contacts.length;
-          card.append(node('small',count>1 ? count+' people · see step' : primary.person,'step-person'));
-        }
+        // Name the people responsible, each with their role (Shashi 2026-12-18). The full list, with sign-in names, stays under the step.
+        const named=(data.owners?.[index] ?? []).filter(r=>step.roles.includes(r.role))
+          .flatMap(r=>r.contacts.map(c=>({name:c.name || c.login,you:c.you,role:roleName(r.role)})));
+        if (named.length) {
+          named.sort((a,b)=>Number(!!b.you)-Number(!!a.you));
+          caption.remove();
+          const people=node('span',null,'step-people');
+          for (const p of named.slice(0,3)) {
+            const who=node('span',null,'step-person');
+            who.append(node('strong',p.name+(p.you?' (you)':'')),node('small',p.role));
+            people.append(who);
+          }
+          if (named.length>3) people.append(node('small','+'+(named.length-3)+' more · see step','step-more'));
+          card.append(people);
+          if (named.some(p=>p.you)) { card.append(node('em','Your step','step-yours')); card.dataset.yours=''; }
+        } else if (primary) card.append(node('small',primary.person,'step-person'));
         if (offering && step.roles.length===1) {
           const actor=roleName(step.roles[0]);
           steps[i].items[0][1]=actor+' · '+(i===4?'Select the correct jurisdiction.':'Check the temple in the header.');
@@ -724,6 +736,17 @@ function openGuide(trigger, opener = trigger) {
   dialog.showModal();
   render();
 }
+// "How it works" in the side panel opens this page's own guide. Where a page has none, the link goes to the page of all guides.
+if(typeof document!=='undefined') document.addEventListener('click',event=>{
+  const side=event.target.closest?.('[data-side-guide]');
+  if(!side || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const own=pageGuide();
+  const id=own?.id ?? document.querySelector('#sidebar [data-nav-group] a[aria-current=page]')?.closest('[data-nav-group]')?.dataset.navGroup;
+  const trigger=id && topics[id] && document.querySelector('#sidebar [data-how="'+CSS.escape(id)+'"]');
+  if(!trigger && !(id && topics[id] && own)) return;
+  event.preventDefault();
+  openGuide(trigger || null, side);
+});
 if(typeof document!=='undefined') document.addEventListener('click',event=>{
   const shortcut=event.target.closest?.('[data-open-guide]');
   const trigger=shortcut ? document.querySelector('#sidebar [data-how="'+CSS.escape(shortcut.dataset.openGuide)+'"]') : event.target.closest?.('#sidebar [data-how]');
