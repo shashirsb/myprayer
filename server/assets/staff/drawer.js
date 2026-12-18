@@ -1844,7 +1844,7 @@ const formErrors = {
   offering_not_submitted: 'This offering is not awaiting review.',
   offering_review_changed: 'The offering changed since it was opened. Reopen it and try again.',
   hold_not_active: 'This reservation has expired or closed. Check payment before starting another sale.',
-  invalid_slot: 'Enter a date from today, a start before the end (IST) and a capacity from 1 to 10000.',
+  invalid_slot: 'Choose a date from today. If you set times, fill in both Start and End (IST), with Start before End and not already passed. A limit, if you enter one, is from 1 to 10000.',
   slot_already_exists: 'A slot already starts at that time for this offering.',
   invalid_slot_change: 'Enter a capacity or a status change, and a reason.',
   capacity_below_held: 'Capacity cannot be lower than the places already held.',

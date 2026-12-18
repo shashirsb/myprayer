@@ -30,7 +30,7 @@ export function slotsDrawer(item: CatalogueItem, slots: Slot[], permissions: str
     '<details class="slot-times"><summary>Set times (optional)</summary><p class="hint">Leave both blank to sell all day (24 hours). Fill both to sell only between these times (IST).</p>' +
     '<label>Start <input name="start" type="time"></label><label>End <input name="end" type="time"></label></details>' +
     '<label>Limit (optional) <input name="capacity" inputmode="numeric" pattern="[0-9]{1,5}" placeholder="No limit"><small class="hint">Leave blank for no limit. Enter a number only if this day needs a cap.</small></label>', 'Add day') : '';
-  return drawer({ id: 'slots-title', title: 'Days: ' + item.name, subtitle: item.kind + ' · each day runs 24 hours (IST)', close: '/temple', back: itemUrl(item.id), backLabel: item.name,
+  return drawer({ id: 'slots-title', title: 'Days: ' + item.name, subtitle: item.kind + ' · all day (24 hours) unless times are set · IST', close: '/temple', back: itemUrl(item.id), backLabel: item.name,
     body: (!writable ? '<p>Slot changes are paused. Check the offering and ticketing status.</p>' :
       !create ? '<p>Ask the person responsible for scheduling to open or change a slot for this offering.</p>' :
       !slots.length ? '<p>Choose the first date below. Each day is open all day (24 hours) with no limit, unless you set times or a limit.</p>' :
