@@ -95,6 +95,14 @@ try {
     await toggle('Classic view');
     assert.ok(await page.$('#sidebar [data-work-queue]'));
   });
+  await check('Search opens with Ctrl K, finds a page by name and goes there', async () => {
+    await go('/temple/donations');
+    await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.activeElement?.matches('dialog[open] input'));
+    await page.keyboard.type('corrections'); await wait(400);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.keyboard.press('Enter')]);
+    assert.equal(new URL(page.url()).pathname, '/temple/donations/corrections');
+  });
   await seat('accountant');
   await check('Bank deposit: the total of the ticked receipts and the match with the bank amount are shown', async () => {
     await go('/temple/donations/reconcile');
