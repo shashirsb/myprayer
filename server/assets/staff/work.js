@@ -166,7 +166,10 @@ async function otherWork(queue) {
     const li = el('li'); li.append(a); list.append(li);
   }
   box.append(list);
+  // The menu below keeps its place when these rows arrive above it.
+  const side = queue.closest('#sidebar'), row = side?.querySelector('.nav-list [aria-current=page]'), was = row?.getBoundingClientRect().top;
   queue.append(box);
+  if (side && row?.getClientRects().length) side.scrollTop += row.getBoundingClientRect().top - was;
 }
 function place() {
   const side = document.querySelector('#sidebar'), body = document.querySelector('main#main .page-body');
@@ -177,9 +180,8 @@ function place() {
     if (fresh) {
       moved?.remove();
       side.querySelector('.mobile-menu-head')?.after(fresh);
-      side.scrollTop = 0;
       void otherWork(fresh);
-    }
+    } else if (moved) void otherWork(moved);
   } else if (moved && body) body.prepend(moved);
   current();
 }

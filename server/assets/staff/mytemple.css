@@ -720,3 +720,5 @@ body.app .today .work-head select{flex:0 1 auto;min-width:0}
 /* The picture touches the screen edge, so it fades in without sliding (a slide made the page briefly wider than the screen) */
 @keyframes art-fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:no-preference){body.app .page-head.has-art .page-art{animation-name:art-fade}}
+/* The menu's place is kept by menu.js and work.js; the browser's own correction would count twice */
+.sidebar{overflow-anchor:none}

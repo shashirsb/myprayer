@@ -245,13 +245,15 @@ function syncMenu() {
 function revealCurrentLink() {
   const sidebar = find('#sidebar');
   const link = find('#sidebar [aria-current=page]');
-  if (!sidebar || !link || narrow()) return;
+  if (!sidebar || !link || (narrow() && !app.classList.contains('nav-open'))) return;
   const target = app.classList.contains('nav-collapsed') ? link.closest('.nav-group')?.querySelector('summary') ?? link : link;
   const pane = sidebar.getBoundingClientRect(), row = target.getBoundingClientRect();
   // The red block stays in view at the foot of the panel, so a link behind it counts as out of sight.
   const foot = sidebar.querySelector('.side-foot');
   const bottom = foot && getComputedStyle(foot).position === 'sticky' ? foot.getBoundingClientRect().top : pane.bottom;
-  if (row.bottom > bottom || row.top < pane.top) sidebar.scrollTop += row.top - pane.top - pane.height / 2;
+  // Only as far as needed, so the menu hardly moves.
+  if (row.bottom > bottom - 12) sidebar.scrollTop += row.bottom - bottom + 12;
+  else if (row.top < pane.top + 12) sidebar.scrollTop += row.top - pane.top - 12;
 }
 function closeNav(focusButton = true) {
   if (!app.classList.contains('nav-open')) return;
@@ -310,6 +312,7 @@ async function refreshMain(url = location.href, message = '') {
   find('.topbar .topbar-details')?.remove();
   const details = doc.querySelector('.topbar .topbar-details');
   if (details) find('.topbar .topbar-account')?.before(details);
+  const menuAt = find('#sidebar')?.scrollTop ?? 0;
   const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) { find('#sidebar').innerHTML = nav.innerHTML; syncMenu(); }
   scrollTo(0, scroll);
   const again = key && (find(`main#main a[href="${CSS.escape(key)}"]`) ?? (key.startsWith('[') ? find('main#main ' + key) : null));
@@ -324,6 +327,7 @@ async function refreshMain(url = location.href, message = '') {
   const status = find('[data-page-status]'); if (status && message) status.textContent = message;
   if (message) toast(message);
   document.dispatchEvent(new CustomEvent('myp:main-updated'));
+  if (find('#sidebar') && !narrow()) find('#sidebar').scrollTop = menuAt;
 }
 
 // ---- Drawer width: the server's tier, or one chosen from the content density. ----
