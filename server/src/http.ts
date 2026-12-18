@@ -141,7 +141,7 @@ import { amenityMinistryPage, amenityTemplePage } from './amenities-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage } from './accommodation-pages.ts';
-import { bookPage, deitiesPage, deityRoles, deskPage, visitPage } from './deity-visits-pages.ts';
+import { bookPage, deitiesPage, deityReceiptPage, deityRoles, deityVisitUrl, deskPage, visitPage } from './deity-visits-pages.ts';
 import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
@@ -1935,7 +1935,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // Deity Home Booking (Calendar & Rituals; src/deity-visits-pages.ts): the desk, Book a deity visit, one page per visit, Deities and day rates.
         if (a === 'deity-visits' && hospitality && caps.rituals) {
           const people = await access.roleHolders(session, active.institution, deityRoles).catch(() => ({}));
-          if (b === 'visits' && c && !d) return page(visitPage(await hospitality.deityVisits.visit(session, decodeURIComponent(c)), people, { receipt: query.get('receipt') === '1' }), undefined, ['/staff/deity-visits.js']);
+          // The receipt opens on its own page, like a printed e-ticket; an unpaid visit has none, so it goes back to the visit.
+          if (b === 'visits' && c && d === 'receipt' && !e) {
+            const visit = await hospitality.deityVisits.visit(session, decodeURIComponent(c));
+            const document = deityReceiptPage(visit, people, new Date().toISOString());
+            if (!document) { res.writeHead(302, { location: deityVisitUrl(visit.visit.id), 'cache-control': 'no-store' }); return res.end(); }
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+              'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+            return res.end(document);
+          }
+          if (b === 'visits' && c && !d) return page(visitPage(await hospitality.deityVisits.visit(session, decodeURIComponent(c)), people), undefined, ['/staff/deity-visits.js']);
           const view = await hospitality.deityVisits.overview(session);
           if (!b) return page(deskPage(view, people));
           if (b === 'book' && !c) return page(bookPage(view, people, { deity: query.get('deity'), from: query.get('from') }), undefined, ['/staff/deity-visits.js']);

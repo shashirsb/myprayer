@@ -161,7 +161,18 @@ test('pages: desk, book, visit and deities render per role; every form posts to 
   assert.match(visit, /data-form="deity-send"/);
   assert.doesNotMatch(visit, /data-form="deity-cancel"/, 'a priest does not cancel');
   assert.match(await page('/temple/deity-visits/visits/' + v.id, admin.a), /data-form="deity-cancel"/);
-  assert.match(await page('/temple/deity-visits/visits/' + v.id + '?receipt=1', admin.a), /Received from/);
+  // The receipt: a page of its own in the e-ticket layout, for anyone at the temple who can open the visit; none before payment.
+  assert.match(await page('/temple/deity-visits/visits/' + v.id, admin.a), new RegExp('href="/temple/deity-visits/visits/' + v.id + '/receipt"'));
+  const receipt = await page('/temple/deity-visits/visits/' + v.id + '/receipt', priest.a);
+  for (const part of [/href="\/staff\/print.css"/, /class="ticket receipt"/, /data-a4-print/, /Savitha Rao/, /12, Temple Road/, /₹4,500/, /Cash · /, new RegExp('data-qr-content="' + v.number + '"')]) assert.match(receipt, part);
+  assert.doesNotMatch(receipt, /98450|data-receipt-cancelled/);
+  await page('/temple/deity-visits/visits/' + v.id + '/receipt', admin.b, 404);
+  const unpaid = (await w.ok(book(d.id, { from: w.day(6), to: w.day(6), payment: { mode: 'later' } }), 201)).visit;
+  assert.equal((await x.h.once('/temple/deity-visits/visits/' + unpaid.id + '/receipt', admin.a)).location, '/temple/deity-visits/visits/' + unpaid.id);
+  assert.doesNotMatch(await page('/temple/deity-visits/visits/' + unpaid.id, admin.a), /data-dhb-receipt/);
+  const gone = (await w.ok(book(d.id, { from: w.day(8), to: w.day(8) }), 201)).visit;
+  await w.ok(req('/v1/deity-visits/cancel', admin.a, { visit: gone.id, reason: 'Devotee changed the date' }), 200);
+  assert.match(await page('/temple/deity-visits/visits/' + gone.id + '/receipt', admin.a), /CANCELLED · refund waiting for the Executive Officer/);
   const deities = await page('/temple/deity-visits/deities', admin.a);
   assert.match(deities, /data-form="deity-add"/);
   assert.doesNotMatch(deities, /data-form="deity-rate-approve"/);
