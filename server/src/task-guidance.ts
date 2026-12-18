@@ -47,7 +47,7 @@ const topics: Record<string, string> = {
   rituals: 'Choose the date and service. Check the priest assignment and any schedule conflicts.',
   governance: 'Open the meeting, resolution or case. Check the latest decision and follow-up deadline.',
   verification: 'Compare the reference and details with the original request. One verifier checks it before the Executive Officer decides.',
-  users: 'Find someone by name or choose a role. Open View assignments to see access dates and permissions for this temple.',
+  users: 'Find someone by name, phone or role. Open Change roles on a person to add or remove roles, or Add a person for someone new.',
   staffing: 'Choose the worker and date. Check the assigned shift before reviewing attendance.',
   sanitation: 'Choose the area and shift. Check the round, inspection result and any outstanding clean-up.',
   institutions: 'Choose the service first, then open the relevant hall, programme, course or application.',

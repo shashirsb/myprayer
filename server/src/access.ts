@@ -345,9 +345,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       // Retired roles are not granted again (roles-simplify): propose the role their powers moved to instead.
       if (isRetiredRole(input.role)) return refuse(400, 'role_retired');
       if (input.role==='workflow-verifier' && (!assignment.eoFinal || input.station || assignment.contract || assignment.delegation)) return refuse(403,'permission_denied');
-      const own = grantedPermissions(assignment);
-      const vendorSide = own.includes('roster.propose');
-      if (!vendorSide && !own.includes('staff.invite')) return refuse(403, 'permission_denied');
+      const held = grantedPermissions(assignment);
+      const vendorSide = held.includes('roster.propose');
+      if (!vendorSide && !held.includes('staff.invite')) return refuse(403, 'permission_denied');
+      const eoSeat = assignment.role === 'executive-officer' && !assignment.delegation && !vendorSide;
       const now = clock();
       if (!/^[\w.:-]{8,80}$/.test(input.key)) return refuse(400, 'request_key_required');
       const permissions = [...new Set(input.permissions)];
@@ -368,7 +369,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       // One approval line (AL-1): case work is not bound to one case at hiring.
       if (caseBound && !reference && !assignment.singleLine) return refuse(400, 'case_reference_required');
       const target = creation?.target ?? await store.account(input.subjectAccountId);
-      if (!target?.enabled || target.personId === account.personId || (target.homeInstitution && target.homeInstitution !== assignment.institution)) return refuse(403, 'invalid_subject');
+      // UR-1 (Shashi 2026-12-18): the access administrator may ask for a change to their OWN roles; it always goes to the EO, who is
+      // never the subject. The EO's own seat is the Ministry's, so the EO (and a vendor sponsor) still cannot name themselves.
+      const own = target?.personId === account.personId;
+      if (!target?.enabled || (own && (eoSeat || vendorSide)) || (target.homeInstitution && target.homeInstitution !== assignment.institution)) return refuse(403, 'invalid_subject');
       // A contractor added by the temple never holds decisions, verification, staff administration or roster powers.
       if (target.contractor && permissions.some(isPrivilegedPermission)) return refuse(403, 'contractor_privileged_grant');
       const contract = vendorSide ? { vendor: assignment.contract!.vendor, rosterRef: redactText(input.contract!.rosterRef), duties: input.contract!.duties.slice(0, 10).map(d => redactText(d)), endsOn: input.contract!.endsOn } : undefined;
@@ -388,13 +392,46 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         proposed.state = available.length ? 'confirmed' : 'exception';
         if (!available.length) proposed.exceptionOwner = await exceptionOwner(proposed.institution);
       }
+      // UR-2 (Shashi 2026-12-18): the EO is the final approver, so a change the EO makes needs nobody else and is granted at once. A
+      // first hire sent to the Ministry still goes there. Recorded as approved by the EO with the reason eo_direct.
+      const direct = eoSeat && held.includes('staff.assignment.approve') && !combined && !input.ministryReview && store.addAssignment;
+      if (direct) proposed.state = 'confirmed';
       if (creation) await creation.save();
       const saved = await ops.put(proposed);
       if (saved.id === proposed.id) {
-        await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_proposed', outcome: 'pending', subject: target.personId, ...snapshot(assignment), ...(saved.verificationSkipped ? {reason:'verification_skipped_combined_roles'} : {}), authorityReference: saved.id });
+        await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_proposed', outcome: 'pending', subject: target.personId, ...snapshot(assignment), ...(saved.verificationSkipped ? {reason:'verification_skipped_combined_roles'} : direct ? {reason:'eo_direct'} : {}), authorityReference: saved.id });
       }
-      return { requestId: saved.id, state: saved.state };            // a retry with the same key returns the same request and writes no second event
+      if (direct && saved.state === 'confirmed') return grant(saved, { actor: account.personId, assignment }, {}, session.attemptId, 'eo_direct');
+      return { requestId: saved.id, state: saved.state, ...(saved.assignmentId ? { assignmentId: saved.assignmentId } : {}) };            // a retry with the same key returns the same request and writes no second event
     }
+  // Grant an approved roster request: the role is added to the person's account and the request is marked approved by `actor`.
+  async function grant(request: RosterRequest, actor: { actor: string; assignment: Assignment }, orderFields: { orderReference?: unknown; orderUntil?: unknown; orderLimit?: unknown }, attemptId: string, reason?: string) {
+      const ops = rosterOps();
+      const session = { attemptId };
+      const requestId = request.id;
+      const now = clock();
+      if (!store.addAssignment) return deny(session.attemptId, 'roster_approved', 503, 'lifecycle_unavailable', actor.actor);
+      const decisions = request.permissions.filter(isAuthorityPermission);
+      const read = decisions.length ? readAuthorityOrder(orderFields, now) : {};
+      if (read.error) return deny(session.attemptId, 'roster_approved', 400, read.error, actor.actor, snapshot(actor.assignment));
+      const granted: Assignment = { id: 'granted:' + requestId, ...(request.eoFinal ? {eoFinal:true} : {}), ...(request.singleLine ? {singleLine:true} : {}), role: request.role, institution: request.institution, ...(request.jurisdiction ? { jurisdiction: request.jurisdiction } : {}),
+        ...(request.station ? { station: request.station } : {}), ...(request.workOrderId ? { workOrderId: request.workOrderId } : {}), ...(request.caseId ? { caseId: request.caseId } : {}),
+        permissions: request.permissions, ...(read.order ? { authority: orderInstruments(read.order, decisions, now) } : {}), validFrom: now, validUntil: request.contract && request.contract.endsOn < request.validUntil ? request.contract.endsOn : request.validUntil,
+        ...(request.contract ? { contract: { ...request.contract, sponsorInstitution: request.institution, rosterActive: true } } : {}) };
+      const moved = store.approveAndGrant ? await store.approveAndGrant(request,granted,actor.actor)
+        : await ops.move(requestId, [request.state], { state: 'approved', approvedBy: actor.actor, assignmentId: granted.id });
+      if (!moved) {
+        const current = await ops.get(requestId);
+        if (current?.state === 'approved') return {requestId,state:'approved' as const,assignmentId:current.assignmentId};
+        return deny(session.attemptId,'roster_approved',409,'request_changed',actor.actor);
+      }
+      if (!store.approveAndGrant && !await store.addAssignment(request.subjectAccountId,granted)) {
+        await ops.move(requestId,['approved'],{state:request.state,approvedBy:undefined,assignmentId:undefined});
+        return deny(session.attemptId,'roster_approved',503,'lifecycle_unavailable',actor.actor);
+      }
+      if (moved) await record({ attemptId: session.attemptId, actor: actor.actor, event: 'roster_approved', outcome: 'allowed', ...(reason ? { reason } : {}), subject: request.subjectPersonId, ...snapshot(granted), authorityReference: actor.assignment.authority?.find(g => g.permission === 'staff.assignment.approve')?.reference ?? requestId });
+      return { requestId, state: 'approved' as const, assignmentId: granted.id };
+  }
   const roster = {
     propose: (raw:string,input:Proposal)=>propose(raw,input),
     async confirm(raw: string, requestId: string) {
@@ -435,28 +472,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         const moved = await ops.move(requestId,[request.state],{state:'ministry', ministryReview:true,eoApprovedBy:actor.actor,eoApprovedAt:now});
         if (!moved) return deny(session.attemptId,'roster_approved',409,'request_changed',actor.actor);
         await record({attemptId:session.attemptId,actor:actor.actor,event:'roster_eo_approved',outcome:'allowed',subject:request.subjectPersonId,...snapshot(actor.assignment),authorityReference:requestId});
-        return {requestId,state:moved.state};
+        return {requestId,state:moved.state,assignmentId:undefined as string|undefined};
       }
-      const decisions = request.permissions.filter(isAuthorityPermission);
-      const read = decisions.length ? readAuthorityOrder(orderFields, now) : {};
-      if (read.error) return deny(session.attemptId, 'roster_approved', 400, read.error, actor.actor, snapshot(actor.assignment));
-      const granted: Assignment = { id: 'granted:' + requestId, ...(request.eoFinal ? {eoFinal:true} : {}), ...(request.singleLine ? {singleLine:true} : {}), role: request.role, institution: request.institution, ...(request.jurisdiction ? { jurisdiction: request.jurisdiction } : {}),
-        ...(request.station ? { station: request.station } : {}), ...(request.workOrderId ? { workOrderId: request.workOrderId } : {}), ...(request.caseId ? { caseId: request.caseId } : {}),
-        permissions: request.permissions, ...(read.order ? { authority: orderInstruments(read.order, decisions, now) } : {}), validFrom: now, validUntil: request.contract && request.contract.endsOn < request.validUntil ? request.contract.endsOn : request.validUntil,
-        ...(request.contract ? { contract: { ...request.contract, sponsorInstitution: request.institution, rosterActive: true } } : {}) };
-      const moved = store.approveAndGrant ? await store.approveAndGrant(request,granted,actor.actor)
-        : await ops.move(requestId, [request.state], { state: 'approved', approvedBy: actor.actor, assignmentId: granted.id });
-      if (!moved) {
-        const current = await ops.get(requestId);
-        if (current?.state === 'approved') return {requestId,state:'approved' as const,assignmentId:current.assignmentId};
-        return deny(session.attemptId,'roster_approved',409,'request_changed',actor.actor);
-      }
-      if (!store.approveAndGrant && !await store.addAssignment(request.subjectAccountId,granted)) {
-        await ops.move(requestId,['approved'],{state:request.state,approvedBy:undefined,assignmentId:undefined});
-        return deny(session.attemptId,'roster_approved',503,'lifecycle_unavailable',actor.actor);
-      }
-      if (moved) await record({ attemptId: session.attemptId, actor: actor.actor, event: 'roster_approved', outcome: 'allowed', subject: request.subjectPersonId, ...snapshot(granted), authorityReference: actor.assignment.authority?.find(g => g.permission === 'staff.assignment.approve')?.reference ?? requestId });
-      return { requestId, state: 'approved' as const, assignmentId: granted.id };
+      return grant(request, actor, orderFields, session.attemptId);
     },
     async reject(raw: string, requestId: string, correction?: string) {
       const ops = rosterOps();
@@ -551,15 +569,19 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     }
     if (!store.staffAt) return deny(session.attemptId, 'roster_read', 503, 'lifecycle_unavailable', account.personId);
     const institution = assignment.institution;
-    return (await store.staffAt(institution)).flatMap(a => {
+    // People added here who hold no role yet (waiting for their first approval) are listed too, with no roles.
+    const accounts = await store.staffAt(institution);
+    const fresh = store.recruitsAt ? (await store.recruitsAt(institution)).filter(a => !accounts.some(b => b.id === a.id)) : [];
+    return [...accounts, ...fresh].flatMap(a => {
       const roles = a.assignments.filter(x => x.institution === institution).map(x => ({
-        role: x.role, station: x.station, start: x.validFrom, end: x.validUntil, permissions: grantedPermissions(x),
+        assignmentId: x.id, role: x.role, station: x.station, start: x.validFrom, end: x.validUntil, permissions: grantedPermissions(x),
         vendor: x.contract?.vendor, delegatedBy: x.delegation?.fromPersonId,
         status: !a.enabled ? 'Disabled' : x.revoked ? 'Revoked' : x.validFrom > now ? 'Scheduled' :
           x.validUntil && x.validUntil <= now ? 'Expired' : x.contract && (!x.contract.rosterActive || x.contract.endsOn <= now) ? 'Inactive' : 'Active',
       }));
-      return roles.length ? [{ person: a.personId, name: a.displayName || a.personId, login: a.staffLogin,
-        self: a.id === account.id, enabled: a.enabled, roles }] : [];
+      return roles.length || fresh.includes(a) ? [{ accountId: a.id, person: a.personId, name: a.displayName || a.personId, login: a.staffLogin,
+        self: a.id === account.id, enabled: a.enabled, roles, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), ...(a.contractor ? { contractor: a.contractor.firm } : {}),
+        ...(a.addedAt ? { addedAt: a.addedAt } : {}) }] : [];
     }).sort((a,b) => a.name.localeCompare(b.name));
   }
 
@@ -571,8 +593,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(assignment.station ? { station: assignment.station } : {}) };
     const can = (permission: string) => own.includes(permission) && !!roleDecision(assignment, permission, place, account.personId, now);
     const caps = {
-      read: can('staff.roster.read'), propose: (assignment.role!=='executive-officer' && can('staff.invite')) || can('roster.propose'), vendor: can('roster.propose'), confirm: can('roster.confirm'),
-      approve: assignment.role==='executive-officer' && !assignment.delegation && own.includes('staff.assignment.approve'), endSessions: can('staff.session.end'), offboard: can('staff.offboard'),
+      read: can('staff.roster.read'), propose: can('staff.invite') || can('roster.propose'), vendor: can('roster.propose'), confirm: can('roster.confirm'),
+      approve: assignment.role==='executive-officer' && !assignment.delegation && own.includes('staff.assignment.approve'), endSessions: can('staff.session.end'),
+      // UR-2: the temple's EO may also take roles away (removals take effect at once, as for the access administrator).
+      offboard: can('staff.offboard') || (assignment.role==='executive-officer' && !assignment.delegation && own.includes('staff.assignment.approve')),
     };
     if (!Object.values(caps).some(Boolean)) {
       return deny(session.attemptId, 'roster_read', 403, 'permission_denied', account.personId, { requestedInstitution: assignment.institution, ...snapshot(assignment) });
@@ -598,7 +622,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
       roles: a.assignments.filter(x => x.institution === assignment.institution && !x.revoked && (!x.validUntil || x.validUntil > now)).map(x => x.role) }))
       .sort((a, b) => a.name.localeCompare(b.name)) : [];
-    const canAdd = assignment.role!=='executive-officer' && !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
+    const canAdd = !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
     await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_read', outcome: 'allowed', ...snapshot(assignment), requestedInstitution: assignment.institution });
     return { institution: assignment.institution, caps: { ...caps, add: canAdd }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
       // Module approvers (src/module-approvers.ts): the EO's decision powers this EO may hand over (current, delegable instruments).
@@ -647,7 +671,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     };
     const person = { accountId: added.id, person: login, name, institution };
     if (initial) {
-      if (ministry || assignment.role==='executive-officer') return refuse(403,'independent_proposer_required');
+      if (ministry) return refuse(403,'independent_proposer_required');
       const result = await propose(raw,{...initial,subjectAccountId:added.id,key:newId().replace(/[^a-zA-Z0-9_-]/g,'-').padStart(8,'0')},{target:added,save});
       return {...person,...result};
     }
@@ -701,7 +725,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return out;
   }
   const maxDelegationDays = options.maxDelegationDays;
-  const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension'] as const;
+  const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension', 'role_change'] as const;
   const lifecycle = {
     // Ends every session of another person (counter handover, transfer, offboarding). Scoped: the actor needs staff.session.end at the
     // institution (and station, where their assignment is station-bound) and the target must hold an assignment there.
@@ -820,14 +844,22 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Ends a (non-acting) assignment before its date: offboarding, transfer, contract or roster end. Needs staff.offboard at that institution.
     async revokeAssignment(raw: string, targetAccountId: string, assignmentId: string, reason: typeof endReasons[number]) {
-      const { account, session } = await context(raw);
+      const { account, session, assignment: active } = await context(raw);
       if (!endReasons.includes(reason)) throw new AccessError(400, 'invalid_reason');
       const target = await store.account(targetAccountId);
       const held = target?.assignments.find(a => a.id === assignmentId && !a.delegation);
-      if (!target || !held || target.id === account.id) return deny(session.attemptId, 'assignment_revoked', 403, 'assignment_not_found', account.personId);
-      const decided = await authorize(raw, 'staff.offboard', { institution: held.institution, jurisdiction: held.jurisdiction });
+      // UR-1: you may take a role off yourself, but not the one you are signed in with (ask the EO or another administrator for that).
+      const own = target?.id === account.id;
+      if (!target || !held || (own && held.id === active?.id)) return deny(session.attemptId, 'assignment_revoked', 403, own && held ? 'own_active_role' : 'assignment_not_found', account.personId);
+      const decided = await authorize(raw, 'staff.offboard', { institution: held.institution, jurisdiction: held.jurisdiction }).catch(async error => {
+        // UR-2: the temple's EO (not acting for someone) may remove roles too.
+        if (active?.role === 'executive-officer' && !active.delegation && active.institution === held.institution && grantedPermissions(active).includes('staff.assignment.approve')) return { actor: account.personId, assignment: active };
+        throw error;
+      });
+      if (decided.actor === target.personId && held.role === 'executive-officer') return deny(session.attemptId, 'assignment_revoked', 403, 'invalid_subject', account.personId);
       if (!store.revokeAssignment || !store.endSessions) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
-      if (!await store.revokeAssignment(target.id, held.id) || !await store.endSessions(target.id)) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
+      // Removing one of your own other roles keeps you signed in; everyone else is signed out so the change takes effect at once.
+      if (!await store.revokeAssignment(target.id, held.id) || (!own && !await store.endSessions(target.id))) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
       await record({ attemptId: session.attemptId, actor: decided.actor, event: 'assignment_revoked', outcome: 'allowed', reason, subject: target.personId, ...snapshot(decided.assignment), assignmentId: held.id });
       return { revoked: true as const };
     },

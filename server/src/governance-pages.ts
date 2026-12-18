@@ -282,15 +282,21 @@ export async function staffingTemplePage(h: HospitalityServices, session: string
   const { place: _place, ...v } = await h.staffing.overview(session);
   const gov = ui.role ? await h.governance.overview(session).catch(() => null) : null;
   const sb = staffBody(v, ui);
-  let body = gov ? withSetup(sb.body, setupInput(gov, v), ui).body : sb.body;
-  if (ui.dir) {   // person-first: set-up path (while open), the work cards, then every record under More details
-    const setup = gov ? withSetup('', setupInput(gov, v), ui) : { body: '', done: true };
-    body = (setup.done ? '' : setup.body) + staffCards(v, ui, setup.done ? [] : ['budget-new']) +
-      `<details class="gov-more" data-gov-records><summary>More details: all staff records and other actions</summary>${sb.actions ? `<div class="gov-other-actions">${sb.actions}</div>` : ''}${sb.body}</details>`;
-  }
   const labour = await h.staffing.labourView(session).catch(() => null);
-  if (labour) body = labourSection(labour, ui) + body;
-  const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: ui.dir ? '' : sb.actions, body });
+  // Staff & Budgets (UR-4, Shashi 2026-12-18): one simple page. The contract-labour budget on top (approved, committed, left), then
+  // four tabs: contract workers, temple staff, pay and attendance, history. Your work today (cards) sits above the tabs.
+  const setup = gov ? withSetup('', setupInput(gov, v), ui) : { body: '', done: true };
+  const cards = staffCards(v, ui, setup.done ? [] : ['budget-new']);
+  const tabs = section('Contract workers', labour ? labourWorkers(labour) : '<p class="empty">Contract workers are shown to the staff administrator, the accountant and the Executive Officer.</p>', { id: 'contract-labour' }) +
+    section('Temple staff', `<p class="sb-note">People and their roles are kept in <a href="/temple/users">Users &amp; Roles</a>, so there is one list of people. Units, positions, registered workers and acting arrangements are here.</p>` +
+      section('Organization', sb.parts.org) + section('Workforce', sb.parts.workers) + section('Delegations (acting arrangements)', sb.parts.dels), { id: 'temple-staff' }) +
+    section('Pay and attendance', section('Shifts and attendance', sb.parts.shifts) + sb.parts.payroll + sb.parts.budgets, { id: 'pay-attendance' }) +
+    section('History', labour ? labourHistory(labour) : '<p class="empty">Nothing yet.</p>', { id: 'staff-history' });
+  const body = (labour ? budgetCard(labour) : '') + (setup.done ? '' : setup.body) + (cards ? `<div class="sb-today">${cards}</div>` : '') + tabs;
+  const actions = [labour?.can.engage && labour.current ? `<a class="button" data-opens-drawer href="${staffingUrl}/labour/engage" data-labour-engage>+ Engage a contract worker</a>` : '',
+    labour?.can.propose && !labour.budgets.some(x => x.status === 'proposed') ? button(`${staffingUrl}/labour/budget-new`, labour.current ? 'Propose a budget' : 'Propose the contract-labour budget', 'data-labour-propose') : '',
+    `<details class="sb-more-actions"><summary>More actions</summary>${sb.actions}</details>`].filter(Boolean).join(' ');
+  const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: sb.actions ? actions : actions.replace(/<details class="sb-more-actions">[^]*<\/details>/, ''), body });
   if (!b) return { main };
   const close = staffingUrl;
   if (b === 'labour' && labour) { const d = labourDrawer(labour, c, name, ui); return d ? { main, drawer: d } : null; }
@@ -335,35 +341,55 @@ export async function staffingTemplePage(h: HospitalityServices, session: string
 }
 // ---- Contract labour (rule CL-1): budget, daily rates per trade, engagements by the day; the budget can never be passed. ----
 type LabourView = Awaited<ReturnType<HospitalityServices['staffing']['labourView']>>;
-function labourSection(v: LabourView, ui: Ui) {
-  const b = v.current;
+// The contract-labour budget at a glance: approved, committed, left, and a bar. Refused engagements never pass it (CL-1).
+function budgetCard(v: LabourView) {
+  const b = v.current, pending = v.budgets.find(x => x.status === 'proposed');
+  const waiting = pending ? `<p class="sb-pending">${pending && v.can.approve && pending.proposedBy !== v.personId
+    ? link(`${staffingUrl}/labour/${pending.id}`, `Decide budget ${pending.number} for ${pending.period} (${rupees(pending.amountMinor)})`, 'class="button" data-labour-pending')
+    : `Budget ${e(pending.number)} for ${e(pending.period)} (${rupees(pending.amountMinor)}) is waiting for the Executive Officer.`}</p>` : '';
+  if (!b) return `<div class="sb-budget" data-labour-budget><p class="sb-label">Contract-labour budget</p><p class="empty">No contract-labour budget is approved yet. Contract workers can be engaged once the Executive Officer approves one.</p>${waiting}</div>`;
+  const left = b.amountMinor - b.committedMinor, used = b.amountMinor ? Math.min(100, Math.round(b.committedMinor * 100 / b.amountMinor)) : 0;
+  return `<div class="sb-budget" data-labour-budget><div class="sb-budget-head"><p class="sb-label">Contract-labour budget ${e(b.period)}</p><p class="sb-dates">${e(b.periodFrom)} to ${e(b.periodTo)}</p></div>` +
+    `<dl class="sb-figures"><div><dt>Approved</dt><dd>${rupees(b.amountMinor)}</dd></div><div><dt>Committed to workers</dt><dd>${rupees(b.committedMinor)}</dd></div>` +
+    `<div><dt>Left to use</dt><dd class="sb-left" data-labour-left="${left}">${rupees(left)}</dd></div></dl>` +
+    `<div class="sb-bar" role="img" aria-label="${used} percent of the budget committed"><span style="width:${used}%"></span></div>` +
+    `<p class="sb-note">Daily rates: ${b.rates.map(r => `${e(r.label)} ${rupees(r.dailyMinor)}`).join(' · ')}. The temple can never go over this amount: an engagement that would pass it is refused. Regular staff pay is the government's and is not shown here.</p>${waiting}</div>`;
+}
+function labourWorkers(v: LabourView) {
   const live = v.engagements.filter(x => x.status === 'engaged');
-  const pending = v.budgets.find(x => x.status === 'proposed');
-  const head = b ? kvs([['Budget', `${rupees(b.amountMinor)} for ${e(b.period)} (${e(b.periodFrom)} to ${e(b.periodTo)})`], ['Committed', rupees(b.committedMinor)],
-      ['Left', `<b data-labour-left="${b.amountMinor - b.committedMinor}">${rupees(b.amountMinor - b.committedMinor)}</b>`],
-      ['Daily rates', b.rates.map(r => `${e(r.label)} ${rupees(r.dailyMinor)}`).join(' · ')]])
-    : '<p class="empty">No contract-labour budget is approved yet. Contract workers can be engaged once the Executive Officer approves one.</p>';
-  const actions = [v.can.propose && !pending ? link(`${staffingUrl}/labour/budget-new`, b ? 'Propose a revision' : 'Propose the contract-labour budget', 'class="button" data-labour-propose') : '',
-    pending ? link(`${staffingUrl}/labour/${pending.id}`, pending && v.can.approve ? `Decide budget ${pending.number}` : `Budget ${pending.number} waits for the Executive Officer`, 'class="button" data-labour-pending') : '',
-    v.can.engage && b ? link(`${staffingUrl}/labour/engage`, 'Engage a contract worker', 'class="button" data-labour-engage') : ''].filter(Boolean).join(' ');
-  const rows = v.engagements.slice(0, 60).map(x => [link(`${staffingUrl}/labour/${x.id}`, x.number, `data-engagement="${e(x.number)}"`), e(x.worker.name), e(x.firm), e(x.trade),
-    `${e(x.from)} to ${e(x.to)} (${x.status === 'engaged' ? x.days : x.actualDays} days)`, rupees(x.totalMinor), status(x.status)]);
-  void ui;
-  return `<section class="gov-labour" data-contract-labour><h3 id="contract-labour">Contract labour</h3><p class="ap-intro">Contract workers are engaged by the day at the approved daily rate. ` +
-    `The temple can never spend more than the approved budget: an engagement that would pass it is refused. Regular staff pay is not shown here.</p>${head}` +
-    (actions ? `<p class="gov-actions">${actions}</p>` : '') +
-    table({ caption: `Engagements (${live.length} working now)`, head: ['Number', 'Worker', 'Firm', 'Trade', 'Days', 'Amount', 'Status'], rows, empty: 'No contract workers engaged yet.' }) + '</section>';
+  const rows = v.engagements.slice(0, 60).map(x => [`<b>${e(x.worker.name)}</b><br><small>${e(x.firm)}</small>`, `${e(x.trade)} · ${rupees(x.dailyMinor)} a day`,
+    `${e(x.from)} to ${e(x.to)} (${x.status === 'engaged' ? x.days : x.actualDays} days)`, rupees(x.totalMinor), status(x.status),
+    link(`${staffingUrl}/labour/${x.id}`, x.status === 'engaged' && v.can.engage ? 'End or close' : 'View', `class="button btn-secondary" data-engagement="${e(x.number)}"`)]);
+  return `<p class="sb-note">${live.length} working now. Contract workers are engaged by the day at the approved daily rate.</p>` +
+    table({ caption: 'Contract workers', head: ['Worker', 'Work', 'Days', 'Amount', 'Status', ''], attrs: 'data-labour-engagements', rows, empty: 'No contract workers engaged yet.' });
+}
+function labourHistory(v: LabourView) {
+  return table({ caption: 'Contract-labour budgets', head: ['Number', 'Period', 'Amount', 'Committed', 'Status'], attrs: 'data-labour-budgets',
+    rows: v.budgets.map(x => [link(`${staffingUrl}/labour/${x.id}`, x.number), `${e(x.period)} (${e(x.periodFrom)} to ${e(x.periodTo)})`, rupees(x.amountMinor), rupees(x.committedMinor), status(x.status)]),
+    empty: 'No contract-labour budget proposed yet.' });
 }
 function labourDrawer(v: LabourView, c: string | undefined, name: string, ui: Ui) {
   const close = staffingUrl + '#contract-labour';
-  if (c === 'budget-new') return panel('drawer-title', 'Propose the contract-labour budget', name, close, form('/v1/contract-labour/budgets', 'labour-budget-new', k('clb') +
-    input('period', 'Period label (e.g. FY2026-27)', 'required maxlength="20"') + dateField('from', 'From') + dateField('to', 'To') +
-    input('amount', 'Budget for contract workers (₹)', 'required inputmode="decimal" placeholder="2400000"') +
-    `<label>Daily rate per trade (one per line: code | trade | ₹ per day) <textarea name="rates" rows="4" required placeholder="CLEAN | Cleaner | 750\nMASON | Mason | 1100"></textarea></label>` +
-    input('reason', 'Reason', 'required minlength="5"'), 'Send to the Executive Officer'));
+  if (c === 'budget-new') {
+    // A financial year (1 April to 31 March) is filled in; daily rates are rows (work and ₹ a day), starting from the current rates.
+    const y = Number(v.today.slice(0, 4)) + (v.today.slice(5) >= '04-01' ? (v.current ? 1 : 0) : (v.current ? 0 : -1));
+    const rates = [...(v.current?.rates ?? []).map(r => [r.label, String(r.dailyMinor / 100)]), ['', ''], ['', '']].slice(0, Math.max(3, (v.current?.rates.length ?? 0) + 1));
+    return panel('drawer-title', v.current ? 'Propose a budget' : 'Propose the contract-labour budget', name, close, form('/v1/contract-labour/budgets', 'labour-budget-new', k('clb') +
+      `<p class="ap-intro">For a new year, or to change this year's. The Executive Officer approves it.</p>` +
+      input('period', 'Year', `required maxlength="20" value="FY${y}-${String(y + 1).slice(2)}"`) + dateField('from', 'From', `${y}-04-01`) + dateField('to', 'To', `${y + 1}-03-31`) +
+      input('amount', 'Budget for contract workers (₹)', `required inputmode="decimal" placeholder="2400000"${v.current ? ` value="${v.current.amountMinor / 100}"` : ''}`) +
+      `<fieldset class="sb-rates" data-rate-rows><legend>Daily rates</legend>${rates.map(([label, daily], i) =>
+        `<div class="sb-rate"><label>Work<input name="rate.label[]" maxlength="60" value="${e(label)}" placeholder="${i ? 'Mason' : 'Cleaner'}"${i ? '' : ' required'}></label>` +
+        `<label>₹ a day<input name="rate.daily[]" inputmode="decimal" value="${e(daily)}" placeholder="${i ? '1100' : '750'}"${i ? '' : ' required'}></label></div>`).join('')}` +
+      `<p class="hint">Leave a row empty to skip it.</p></fieldset>` +
+      input('reason', 'Why (for the Executive Officer)', 'required minlength="5"'), 'Send to the Executive Officer'));
+  }
   if (c === 'engage' && v.current) { const b = v.current; return panel('drawer-title', 'Engage a contract worker', name, close,
     `<p class="ap-intro">${rupees(b.amountMinor - b.committedMinor)} left in ${e(b.period)}. The amount is days × the trade's daily rate.</p>` +
-    form('/v1/contract-labour/engage', 'labour-engage', k('cle') + input('firm', 'Contractor firm', 'required maxlength="80"') + input('worker', 'Worker name', 'required maxlength="80"') +
+    `<p class="hint">Daily rates: ${b.rates.map(r => `${e(r.label)} ${rupees(r.dailyMinor)}`).join(' · ')}. The cost is the number of days × the rate, and it must fit what is left.</p>` +
+    form('/v1/contract-labour/engage', 'labour-engage', k('cle') + input('worker', 'Worker name', 'required maxlength="80" list="labour-workers"') +
+      `<datalist id="labour-workers">${[...new Set(v.engagements.map(x => x.worker.name))].map(n => `<option value="${e(n)}">`).join('')}</datalist>` + input('firm', 'Contractor firm', 'required maxlength="80" list="labour-firms"') +
+      `<datalist id="labour-firms">${[...new Set(v.engagements.map(x => x.firm))].map(n => `<option value="${e(n)}">`).join('')}</datalist>` +
       input('person', 'Sign-in name, if the worker has one (optional)', 'maxlength="80"') + select('trade', 'Trade', b.rates.map(r => [r.trade, `${r.label} (${rupees(r.dailyMinor)} a day)`] as [string, string])) +
       dateField('from', 'First day', v.today) + dateField('to', 'Last day', v.today), 'Engage')); }
   const x = v.budgets.find(y => y.id === c);
@@ -392,7 +418,8 @@ function staffBody(v: StaffView, _ui: Ui = {}) {
   const budgets = v.budgets.length || v.can.budgetPropose ? section('Budgets', table({ caption: 'Budgets', head: ['Number', 'Period', 'Revision', 'Total', 'Status'], attrs: 'data-staffing-budgets', rows: v.budgets.map(x => [link(`${staffingUrl}/budgets/${x.id}`, x.number, `data-budget="${e(x.number)}"`), e(x.period), String(x.revision), rupees(x.totalMinor), status(x.status)]), empty: 'No budgets.' })) : '';
   const buttons = (v.can.org ? button(`${staffingUrl}/org/new`, 'Add unit or position', 'data-new-org') + button(`${staffingUrl}/delegations/new`, 'Propose a delegation', 'data-new-delegation') + button(`${staffingUrl}/workers/new`, 'Register a worker', 'data-new-worker') : '') +
     (v.can.roster ? button(`${staffingUrl}/shifts/new`, 'Create a shift', 'data-new-shift') : '') + (v.can.payrollPropose ? button(`${staffingUrl}/payroll/new`, 'Propose payroll export', 'data-new-payroll') : '') + (v.can.budgetPropose ? button(`${staffingUrl}/budgets/new`, 'Propose a budget', 'data-new-budget') : '');
-  return { actions: buttons, body: `${section('Organization', org)}${section('Delegations (acting arrangements)', dels)}${section('Workforce', workers)}${section('Shifts and attendance', shifts)}${payroll}${budgets}` };
+  return { actions: buttons, body: `${section('Organization', org)}${section('Delegations (acting arrangements)', dels)}${section('Workforce', workers)}${section('Shifts and attendance', shifts)}${payroll}${budgets}`,
+    parts: { org, dels, workers, shifts, payroll, budgets } };
 }
 // ---------------------------------------------------------------- Staff work as cards (UI only)
 // Each card is one thing a person can do now (or is waiting on), with the same form, fields and endpoint as the drawer it lifts.

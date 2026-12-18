@@ -33,9 +33,9 @@ test('Karnataka development fixtures keep one temple clean and populate every mo
     assert.equal(team.length,10);
     assert.equal(team.filter(u=>u.assignments.some(a=>a.role==='executive-officer')).length,1);
     assert.ok(team.every(u=>u.displayName && u.assignments.length>1 && u.assignments.every(a=>a.institution===t.id)));
-    const view=team.map(u=>({name:u.displayName!,person:u.personId,login:u.staffLogin,enabled:true,self:false,
-      roles:u.assignments.map(a=>({role:a.role,permissions:a.permissions,start:a.validFrom,status:'Active',station:a.station,end:a.validUntil,delegatedBy:undefined,vendor:undefined}))}));
-    const page=usersPage(t.name,view,false,'executive-officer').page();
+    const view=team.map(u=>({accountId:u.id,name:u.displayName!,person:u.personId,login:u.staffLogin,enabled:true,self:false,
+      roles:u.assignments.map(a=>({assignmentId:a.id,role:a.role,permissions:a.permissions,start:a.validFrom,status:'Active',station:a.station,end:a.validUntil,delegatedBy:undefined,vendor:undefined}))}));
+    const page=usersPage({temple:t.name,users:view},'all','Executive Officer').page();
     assert.match(page,/1 of 10 users shown/);
     assert.ok(page.includes(team[0].displayName!) && !page.includes(team[1].displayName!));
   }

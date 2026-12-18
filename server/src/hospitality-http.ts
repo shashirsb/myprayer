@@ -12,6 +12,17 @@ import { supportRoutes } from './grievance-support-http.ts';
 import { extraRoutes } from './extra-http.ts';
 import { grievanceUrl } from './grievance-pages.ts';
 export const staffUrl = '/temple/staffing';
+// Staff & Budgets (UR-4): the budget form sends daily rates as rows (rate.label[], rate.daily[]). Each filled row becomes one rate whose
+// code is made from the work's name; the service checks them exactly as before. A form that sends `rates` itself is passed through.
+export function rateRows(body: Record<string, unknown>) {
+  const rows = body.rate && typeof body.rate === 'object' && !Array.isArray(body.rate) ? body.rate as { label?: unknown; daily?: unknown } : null;
+  if (body.rates !== undefined || !rows || !Array.isArray(rows.label) || !Array.isArray(rows.daily)) return body;
+  const daily = rows.daily as unknown[];
+  const rates = (rows.label as unknown[]).map((label, i) => ({ label: typeof label === 'string' ? label.trim() : '', daily: typeof daily[i] === 'string' ? (daily[i] as string).trim() : '' }))
+    .filter(r => r.label || r.daily).map(r => ({ trade: r.label.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'X', label: r.label, daily: r.daily }));
+  const { rate: _rows, ...rest } = body;
+  return { ...rest, rates };
+}
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
 import { ministryOversightRuleUrl } from './oversight-pages.ts';
@@ -269,7 +280,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/staffing/budgets': async (h, s, b) => { const r = await h.staffing.proposeBudget(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
   '/v1/staffing/budgets/decide': async (h, s, b) => { const r = await h.staffing.decideBudget(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
   '/v1/staffing/budgets/actuals': async (h, s, b) => { const r = await h.staffing.recordActual(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
-  '/v1/contract-labour/budgets': async (h, s, b) => { const r = await h.staffing.proposeLabourBudget(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/contract-labour/budgets': async (h, s, b) => { const r = await h.staffing.proposeLabourBudget(s, rateRows(b)); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
   '/v1/contract-labour/budgets/decide': async (h, s, b) => { const r = await h.staffing.decideLabourBudget(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
   '/v1/contract-labour/engage': async (h, s, b) => { const r = await h.staffing.engageLabour(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
   '/v1/contract-labour/close': async (h, s, b) => { const r = await h.staffing.closeLabour(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },

@@ -167,9 +167,10 @@ export function walkthrough(id, name, links, contact) {
   if (name==='Offering') return offeringSteps(links);
   if (id === 'governance' && name === 'Court order') return courtOrderSteps(links,contact);
   if (name === 'Find a user or role') return [
-    ['Find a person','Check the temple in the header. Type part of a name or username and select Find users.','Name · Deepa','Only matching people remain.'],
-    ['Find everyone in a role','Choose a role and select Find users. Each matching person appears once, even if they have other duties.','Role · Cashier','The role is listed beside each matching person.'],
-    ['Check their access','Open View assignments. Check the role status, station and dates. Expand Assigned permissions to see what the role allows.','Cashier · Active · Counter 01','You know who can perform the task and where.'],
+    ['Create a new user','Select Add a person. Type the name, mobile, sign-in name and a temporary password, tick their roles and send. The Executive Officer approves; what the EO adds works at once.','Girish Shetty · Cashier · Counter 3','The person shows Waiting for the EO, then Active.'],
+    ['Add or remove a role','Select Change roles on the person. Tick a role to add it, untick to remove it, then Save changes. Added roles wait for the EO; removed roles stop at once.','Bhagya Kamath · + Gate checker','The role shows Has it, or Waiting for the EO.'],
+    ['Change your own roles','Select Change my roles on your own row. Anything you add for yourself always goes to the Executive Officer. The role you are signed in with can only be removed by someone else.','Lakshmi · + Hundi administrator','Your row shows Waiting for the EO.'],
+    ['Remove a person','Select Change roles on the person, then Remove this person. Every role ends and they are signed out. Their history stays.','Suma Rai · Removed','The person moves to Removed.'],
   ].map(([title,description,sample,done])=>({
     art:'scene-staffing',title,heading:title,actor:'Temple directory',items:[[title,description]],samples:[sample],done,
     problem:'Cannot find the right person?',why:'Filters apply together and only show this temple.',

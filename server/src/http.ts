@@ -37,7 +37,7 @@ import { drawer as panel, drawer as buildPanel, escapeHtml } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { cashierWork, counterPage, counterUrl } from './counter-view.ts';
 import { tillsPage } from './till-view.ts';
-import { usersPage } from './users-page.ts';
+import { usersPage, personPage, addPersonPage, usersUrl, type UsersContext } from './users-page.ts';
 import { staffPage, enrollmentPage } from './staff-view.ts';
 import type { makePolicies } from './policy.ts';
 import type { makePrintAgents } from './print-agent.ts';
@@ -112,7 +112,7 @@ import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { ritualMinistryRoles, ritualPeople, ritualRoles } from './rituals-ux.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
-import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder, isMinistryRole } from './roles.ts';
+import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder, isMinistryRole, isPrivilegedPermission } from './roles.ts';
 import { topics, guideExtras } from '../assets/staff/guides.js';
 
 import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
@@ -769,6 +769,33 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     holders: (institution, roles, jurisdiction) => roles.length ? access.roleHolders(session, institution, roles, jurisdiction).catch(() => ({})) : Promise.resolve({}) });
   // The people the Staff and roster page names (src/access-path.ts): everyone holding a role at the temple and the district's Deputy
   // Commissioners, by name and work mobile. Read-only lookups of the roster; an unavailable directory leaves the page with sign-in names.
+  // Users & Roles (src/users-page.ts): everyone at the temple, the roster requests and powers of the viewer, counters for cashiers.
+  async function usersContext(session: string, temple: string, institution: string, activeAssignment: string): Promise<UsersContext> {
+    const [users, roster, people] = await Promise.all([access.usersAndRoles(session), access.rosterView(session).catch(() => undefined), staffPeople(session, institution)]);
+    const counters = deviceAdmin && roster?.caps.propose && !roster.caps.vendor ? await deviceAdmin.staffCounters(session).catch(() => []) : [];
+    const eo = people['executive-officer']?.[0];
+    return { temple, users, ...(roster ? { roster } : {}), people, counters, activeAssignment, ...(eo ? { approver: eo.name, ...(eo.phone ? { approverPhone: eo.phone } : {}) } : {}) };
+  }
+  // One role asked for from the Users & Roles forms: the role's whole template for this temple, its station and work/case reference.
+  async function userRoleProposal(session: string, role: string, body: Record<string, unknown>, key: string, validUntil: Date, self: { eoFinal?: boolean; singleLine?: boolean }) {
+    const pick = (group: unknown) => group && typeof group === 'object' && !Array.isArray(group) ? (group as Record<string, unknown>)[role] : undefined;
+    const station = pick(body.station), reference = pick(body.ref);
+    const permissions = [...new Set(roleTemplate(role, !!self.eoFinal, !!self.singleLine))];
+    const initial = { key, role, permissions, validUntil, ...(typeof station === 'string' && station.trim() ? { station: field(station.trim(), 120) } : {}),
+      ...(typeof reference === 'string' && reference.trim() ? { workReference: field(reference.trim(), 80) } : {}) };
+    if (role === 'cashier' && (!initial.station || (deviceAdmin && !(await deviceAdmin.staffCounters(session)).some(c => c.id === initial.station)))) throw Object.assign(new AccessError(400, 'counter_required'), { field: 'station.cashier' });
+    return initial;
+  }
+  const rolesOf = (body: Record<string, unknown>) => {
+    if (body.roles !== undefined && !Array.isArray(body.roles)) throw new AccessError(400, 'invalid_request');
+    const roles = [...new Set(((body.roles ?? []) as unknown[]).map(r => field(r, 80)))];
+    if (roles.length > 20) throw new AccessError(400, 'invalid_request');
+    return roles;
+  };
+  const untilOf = (body: Record<string, unknown>) => {
+    const text = field(body.validUntil, 40);
+    return /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(text + 'T23:59:59+05:30') : new Date(text);
+  };
   async function staffPeople(session: string, institution: string, temple?: { stateScope: string; jurisdiction: string }): Promise<People> {
     const roles = allRoles().filter(r => !isMinistryRole(r));
     const [local, district] = await Promise.all([
@@ -1940,10 +1967,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(guided(policiesPage(name, pv), policiesGuide({ canPropose: pv.canPropose, canApprove: pv.canApprove, proposed: pv.versions.filter(x => x.status === 'proposed' && x.proposedBy !== pv.personId).length,
             eoFinal: active.eoFinal, missing: (['refund', 'gate_exception', 'counter_till'] as const).filter(k => !pv.current[k] || pv.current[k]!.applied.source === 'pilot_default').map(k => ({ refund: 'refunds', gate_exception: 'gate exceptions', counter_till: 'cash tills' })[k]) }), await ticketPeople()));
         }
-        if (a === 'users' && !b) {
+        if (a === 'users' && !c) {
           if (!caps.users) return notFound();
-          return page(usersPage(name, await access.usersAndRoles(session), !!caps.staff, query.get('role') ?? '', query.get('q') ?? '',
-            await staffPeople(session, active.institution)));
+          const ctx = await usersContext(session, name, active.institution, active.id);
+          if (!b) return page(usersPage(ctx, query.get('show') ?? 'all', query.get('q') ?? ''));
+          if (b === 'new') return ctx.roster?.caps.add ? page(addPersonPage(ctx)) : notFound();
+          const person = personPage(ctx, decodeURIComponent(b));
+          return person ? page(person) : notFound();
         }
         if (a === 'staff' && !b) {
           if (!caps.staff) return notFound();
@@ -3050,6 +3080,60 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/roster/reject': return respond(res, 200, await access.roster.reject(session, field((await json(req)).request, 160)));
         case '/v1/roster/reroute': return respond(res, 200, await access.roster.reroute(session, field((await json(req)).request, 160)));
         case '/v1/roster/withdraw': { const body = await json(req); return respond(res, 200, await access.roster.withdraw(session, field(body.account, 160), field(body.assignment, 160))); }
+        // Users & Roles (UR-1..3). Change roles: tick = ask for the role (the EO approves; the EO's own changes work at once), untick = the
+        // role ends now. Add a person: the account and their roles in one send. Remove a person: every role ends and they are signed out.
+        case '/v1/users/roles': {
+          const body = await json(req);
+          const accountId = field(body.account, 160), key = field(body.key, 60);
+          const wanted = rolesOf(body), validUntil = untilOf(body);
+          const [users, roster] = await Promise.all([access.usersAndRoles(session), access.rosterView(session)]);
+          const user = users.find(u => u.accountId === accountId);
+          if (!user) throw new AccessError(404, 'assignment_not_found');
+          const active = user.roles.filter(r => r.status === 'Active' && !r.delegatedBy);
+          const pending = new Set(roster.requests.filter(r => r.subjectAccountId === accountId && ['proposed', 'confirmed', 'exception', 'ministry'].includes(r.state)).map(r => r.role));
+          const add = wanted.filter(r => !active.some(x => x.role === r) && !pending.has(r));
+          const remove = active.filter(r => !wanted.includes(r.role));
+          if (!add.length && !remove.length) throw new AccessError(400, 'no_change');
+          const proposals = [];
+          for (const role of add) proposals.push(await userRoleProposal(session, role, body, key + '-' + role, validUntil, roster.self));
+          for (const r of remove) await access.revokeAssignment(session, accountId, r.assignmentId, 'role_change');
+          const results = [];
+          for (const p of proposals) results.push(await access.roster.propose(session, { ...p, subjectAccountId: accountId }));
+          return respond(res, 200, { added: results, removed: remove.length, drawerUrl: usersUrl + '/' + encodeURIComponent(accountId) });
+        }
+        case '/v1/users/add': {
+          const body = await json(req);
+          if (!credentials?.canRegister()) throw new AccessError(503, 'lifecycle_unavailable');
+          const password = typeof body.password === 'string' ? body.password : '';
+          if (password.length < 15 || password.length > 256) return respond(res, 400, { error: 'invalid_temporary_password', field: 'password' });
+          const roles = rolesOf(body), validUntil = untilOf(body), key = field(body.key, 60);
+          const roster = await access.rosterView(session);
+          const worker = body.kind === 'contractor' ? (body.contractor && typeof body.contractor === 'object' && !Array.isArray(body.contractor) ? body.contractor as Record<string, unknown> : {}) : undefined;
+          const proposals = [];
+          for (const role of roles) {
+            const p = await userRoleProposal(session, role, body, key + '-' + role, validUntil, roster.self);
+            if (worker && p.permissions.some(isPrivilegedPermission)) return respond(res, 400, { error: 'contractor_privileged_grant' });
+            proposals.push(p);
+          }
+          const mobile = typeof body.mobile === 'string' && body.mobile.trim() ? field(body.mobile, 16) : undefined;
+          const person = { name: field(body.name, 80), login: field(body.login, 60), ...(mobile ? { mobile } : {}),
+            ...(worker ? { contractor: { firm: field(worker.firm, 80), duties: Array.isArray(worker.duties) ? worker.duties.slice(0, 5).map(d => field(d, 80)) : [] } } : {}) };
+          const [first, ...rest] = proposals;
+          const added = await access.addStaffMember(session, person, (accountId, login) => credentials.register(accountId, login, password), first);
+          const results = [];
+          for (const p of rest) results.push(await access.roster.propose(session, { ...p, subjectAccountId: added.accountId }));
+          return respond(res, 201, { ...added, added: results, drawerUrl: usersUrl + '/' + encodeURIComponent(added.accountId) });
+        }
+        case '/v1/users/remove': {
+          const body = await json(req);
+          const accountId = field(body.account, 160);
+          const user = (await access.usersAndRoles(session)).find(u => u.accountId === accountId);
+          if (!user || user.self) throw new AccessError(403, 'assignment_not_found');
+          const active = user.roles.filter(r => r.status === 'Active' && !r.delegatedBy);
+          if (!active.length) throw new AccessError(400, 'no_change');
+          for (const r of active) await access.revokeAssignment(session, accountId, r.assignmentId, 'offboarding');
+          return respond(res, 200, { removed: active.length, drawerUrl: usersUrl });
+        }
         case '/v1/lifecycle/revoke-assignment': {
           const body = await json(req);
           await access.revokeAssignment(session, field(body.account, 160), field(body.assignment, 160), field(body.reason, 40) as 'offboarding');

@@ -229,3 +229,10 @@ being set up; Counter and Gate show "Not open" until ticketing is live.
 This applies to the registry modules, e-tickets and donations/hundi alike. The Ministry's own "propose a module change" forms are hidden unless cascade is on. Workflows inside a module (hundi counting and corrections, refunds, prices, purchases...) keep their own approvals.
 
 **E-tickets.** The e-ticket administrator creates a counter and puts a worker on it on one page (`/temple/counters`). No opening cash (till), no device set-up: outside production a new counter gets the built-in test printer. A cash sale no longer needs an open till (`counter_till.requireOpenTillForCash` defaults to false). When the worker closes the counter they enter the cash they counted; the administrator counts it again and confirms. A difference goes to the EO.
+
+## UR-1 Users & Roles: own roles, EO edits, removals (Shashi, 2026-12-18)
+
+- **UR-1 Own roles.** Anyone who can propose roles (staff administrator / access administrator) may change their own roles. Adding a role to oneself is a normal request that the Executive Officer approves; it is marked "Changing their own roles" on the EO's card. Nobody can change their own Executive Officer seat, and a person cannot remove the role they are signed in with (`own_active_role`).
+- **UR-2 EO edits.** The temple Executive Officer can add people, add roles and remove roles directly. Because the EO is the final approver, an EO's change is granted at once (recorded with reason `eo_direct`). The EO's own EO role stays with the Ministry.
+- **UR-3 Removals are immediate.** Removing a role or a person needs no approval; it ends the assignment and signs the person out (reason `role_change` / `offboarding`). History is kept.
+- **UR-4 One page.** Users & Roles (/temple/users) is the single place to find, add, change and remove people; Add a person creates the account and sends the first roles in one step. Staff & Budgets (/temple/staffing) shows the contract-labour budget first, then tabs for contract workers, temple staff, pay and attendance, and history. Daily rates are entered as rows.
