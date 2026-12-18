@@ -2797,7 +2797,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // temple (the old seat still works until it is ended; the one in use stays listed). Every seat carries its plain role name.
         const holds = new Set(profile.assignments.map(a => a.institution + '|' + a.role));
         const shown = profile.assignments.filter(a => a.id === profile.active?.id || !(replacedByAdministrator[a.role] && holds.has(a.institution + '|' + replacedByAdministrator[a.role])));
-        return respond(res, 200, { ...profile, assignments: shown.map(a => ({ ...a, label: roleLabel(a.role), ...(names.has(a.institution) ? { displayName: names.get(a.institution) } : {}) })) });
+        // The active counter's own name for the top bar, where its id is a generated one ("counter-5182ec0e").
+        const stationName = profile.active?.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
+        return respond(res, 200, { ...profile, ...(stationName ? { stationName } : {}), assignments: shown.map(a => ({ ...a, label: roleLabel(a.role), ...(names.has(a.institution) ? { displayName: names.get(a.institution) } : {}) })) });
       }
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
       // UPI gateway webhook for one temple's own merchant (server to server). Verified with that temple's webhook secret (src/upi-payments.ts).

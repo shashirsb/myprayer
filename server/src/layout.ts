@@ -240,10 +240,12 @@ function assignmentMenu(context: ShellContext) {
   // chart button sits joined to it and opens the full-screen org chart (assets/staff/org-chart.js, GET /v1/org-chart).
   const roleName = ministry && jurisdiction ? role : context.role;
   const where = [station ? stationLabel(station) : '', context.place].filter(Boolean).join(' · ');
+  // A generated counter id has no readable form here: the switcher script (workload.js) puts the counter's own name in its place.
+  const rawStation = !!station && stationLabel(station) === station.replace(/^syn-/, '');
   const detail = [where, shift && 'Shift ' + shift, caseId && 'Case ' + caseId, workOrderId && 'Work order ' + workOrderId].filter(Boolean).join(' · ');
   const orgIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg>';
   return `<div class="job-pill"><button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="${escapeHtml('Working as ' + roleName + (where ? ', ' + where : '') + '. Change assignment')}">` +
-`<span class="job-avatar" aria-hidden="true">${escapeHtml(initials(roleName))}</span><span class="job-text"><strong>${escapeHtml(roleName)}</strong>${where ? `<small>${escapeHtml(where)}</small>` : ''}</span>` +
+`<span class="job-avatar" aria-hidden="true">${escapeHtml(initials(roleName))}</span><span class="job-text"><strong>${escapeHtml(roleName)}</strong>${where ? `<small${rawStation ? ` data-station-id="${escapeHtml(station!)}"` : ''}>${escapeHtml(where)}</small>` : ''}</span>` +
 `<svg aria-hidden="true" class="job-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>` +
 `<button type="button" class="org-chart-trigger" data-org-chart-open aria-haspopup="dialog">${orgIcon}<span>Org chart</span></button></div>
 <section id="assignment-card" popover aria-label="Current assignment">

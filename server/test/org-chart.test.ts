@@ -48,4 +48,7 @@ test('org chart: any temple assignment reads its own temple\'s chart (names only
   assert.match(page, /data-org-chart-open/);
   assert.match(page, /<dialog id="org-chart"/);
   assert.doesNotMatch(page, /<span>My assignment<\/span>/);
+  // A registered counter's own name is offered for the top bar (shown in place of a generated counter id).
+  const session = (await h.request('/v1/session', cashier)).json();
+  assert.equal(typeof (session.stationName ?? ''), 'string');
 });
