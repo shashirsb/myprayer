@@ -3903,3 +3903,4 @@ body.app .topbar:has(.job-pill) .search-trigger{flex:0 1 200px}
   body.app:not(:has(:is([data-focused],.cashier-home))):has(.topbar-details) #main .in-topbar{display:none}
 }
 @media(min-width:1300px) and (max-width:1699px){body.app .topbar:has(.topbar-details) .crumbs{display:none}}
+@media(min-width:960px) and (max-width:1299px){body.app .topbar:has(.job-pill) .topbar-account{margin-left:auto}}
