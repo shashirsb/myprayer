@@ -8,6 +8,7 @@ import { rupees } from './fund-policy.ts';
 import { addDays } from './hospitality-core.ts';
 import { key } from './hospitality-view.ts';
 import type { People } from './eticket-path.ts';
+import { qrSvg } from './qr-image.ts';
 import { nameOf, plural } from './work-board.ts';
 
 type Overview = Awaited<ReturnType<DeityVisits['overview']>>;
@@ -17,6 +18,7 @@ export const deityDeskUrl = '/temple/deity-visits';
 export const deitiesUrl = '/temple/deity-visits/deities';
 export const bookDeityUrl = (deity?: string) => '/temple/deity-visits/book' + (deity ? '?deity=' + encodeURIComponent(deity) : '');
 export const deityVisitUrl = (id: string) => '/temple/deity-visits/visits/' + encodeURIComponent(id);
+export const deityReceiptUrl = (id: string) => deityVisitUrl(id) + '/receipt';
 // The roles whose holders' names show on these pages (who booked, who carried the deity, who approves).
 export const deityRoles = ['rituals-administrator', 'ritual-lead', 'ritual-worker', 'executive-officer', 'cashier', 'module-supervisor', 'appointed-administrator', 'access-administrator'];
 
@@ -120,17 +122,28 @@ export function bookPage(v: Overview, people: People, chosen: { deity?: string |
 }
 
 // ---------------- One visit ----------------
-export function visitPage(d: VisitRead, people: People, o: { receipt?: boolean } = {}) {
+// The devotee's receipt, in the layout of a printed e-ticket (src/print-view.ts, /staff/print.css): one A6 page with the booking number as a
+// QR code, like the accommodation and prasada slips. It proves payment and is not an admission pass. Null until the visit is paid.
+export function deityReceiptPage(d: VisitRead, people: People, printedAt: string) {
+  const v = d.visit, r = v.payment;
+  if (!r) return null;
+  const refund = v.cancel?.refund;
+  const cancelled = v.status === 'cancelled' ? `<p class="duplicate-label" data-receipt-cancelled>CANCELLED${refund ? ' · ' + (refund.status === 'approved' ? 'refund approved' : refund.status === 'pending' ? 'refund waiting for the Executive Officer' : 'refund refused') : ''}</p>` : '';
+  const row = ([label, value, cls]: string[]) => `<dt>${e(label)}</dt><dd${cls ? ` class="${cls}"` : ''}>${e(value)}</dd>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${e(v.number)} · MyPrayer</title>` +
+    `<link rel="stylesheet" href="/staff/print.css"></head><body data-deity-receipt="${e(v.id)}">` +
+    `<div class="toolbar"><a href="${e(deityVisitUrl(v.id))}">Back to the visit</a><button type="button" data-a4-print>Print receipt</button></div>` +
+    `<article class="ticket receipt"><div class="ticket-content"><header><p class="temple">${e(d.temple.name)}</p><p class="code">${e(d.temple.registryCode)}</p></header>${cancelled}` +
+    `<h1>${e(v.deityName)}</h1><dl>` +
+    [['Receipt for', 'Deity Home Booking'], ['Dates', span(v)], ['Devotee', v.devotee.name], ['Address', v.devotee.address.length > 90 ? v.devotee.address.slice(0, 88).trimEnd() + '…' : v.devotee.address], ['Rate', `${rupees(v.rateMinor)} a day × ${plural(v.days.length, 'day')}`],
+      ['Total paid', rupees(r.amountMinor), 'number'], ['Paid by', `${r.mode === 'upi' ? 'UPI' + (r.reference ? ' ' + r.reference : '') : 'Cash'} · ${when(r.at)}`], ['Received by', who(people, r.by, '')], ['Booking number', v.number, 'number']].map(row).join('') +
+    `</dl><figure class="qr" data-qr-content="${e(v.number)}">${qrSvg(v.number, 'QR code for booking ' + v.number)}<figcaption>Proof of payment · printed ${e(when(printedAt))}</figcaption></figure></div></article>` +
+    `<script src="/staff/receipt-a4.js"></script></body></html>`;
+}
+
+export function visitPage(d: VisitRead, people: People) {
   const v = d.visit, t = d.today, me = d.me, w = visitWord(v, t);
   const subtitle = `${v.number} · ${span(v)} · ${v.devotee.address} · ${v.devotee.phone}`;
-  if (o.receipt) {
-    const r = v.payment;
-    return page({ title: 'Receipt', subtitle: d.temple.name, back: deityVisitUrl(v.id), backLabel: 'The visit', body: card('', `<dl class="acc-facts dhb-receipt">` +
-      [['Temple', d.temple.name], ['Booking', v.number], ['Received from', v.devotee.name], ['For', `${v.deityName} at the devotee's house, ${span(v)}`],
-        ['Rate', `${rupees(v.rateMinor)} a day × ${v.days.length}`], ['Amount', rupees(v.amountMinor)],
-        ['Paid', r ? `${r.mode === 'upi' ? 'UPI ' + (r.reference ?? '') : 'Cash'} on ${when(r.at)}` : 'Not paid yet'], ['Received by', r ? who(people, r.by, '') : '']]
-        .map(([k, x]) => `<dt>${e(k)}</dt><dd>${e(x)}</dd>`).join('') + '</dl><p class="acc-note">Use your browser\'s Print to print this receipt.</p>') });
-  }
   const steps = [['Booked', `${when(v.bookedAt)}, ${who(people, v.bookedBy, me)}`, true], ['Paid', v.payment ? `${rupees(v.amountMinor)} ${v.payment.mode === 'upi' ? 'UPI' : 'cash'}` : 'Waiting', !!v.payment],
     ['Sent out', v.sendOut ? `${when(v.sendOut.at)}, carried by ${v.sendOut.carriedBy}` : 'Waiting', !!v.sendOut], ['Back at the temple', v.returned ? when(v.returned.at) : 'Waiting', !!v.returned]] as const;
   const stepper = v.status === 'cancelled' ? '' : `<ol class="acc-stepper dhb-steps">${steps.map(([l, s, done], i) => `<li class="acc-step" data-done="${done}"><span class="acc-step-n">${i + 1}</span><b>${e(l)}</b><small>${e(s)}</small></li>`).join('')}</ol>`;
@@ -167,7 +180,7 @@ export function visitPage(d: VisitRead, people: People, o: { receipt?: boolean }
   }
   const money = card('Money', `<dl class="acc-facts"><dt>${e(plural(v.days.length, 'day'))} × ${e(rupees(v.rateMinor))}</dt><dd>${e(rupees(v.amountMinor))}</dd>` +
     `<dt>Paid</dt><dd>${v.payment ? e(`${rupees(v.payment.amountMinor)} ${v.payment.mode === 'upi' ? 'UPI ' + (v.payment.reference ?? '') : 'cash'}`) : 'Not yet'}</dd></dl>` +
-    (v.payment ? button('Receipt', deityVisitUrl(v.id) + '?receipt=1', 'secondary') : ''));
+    (v.payment ? `<a class="acc-btn acc-btn-primary" href="${e(deityReceiptUrl(v.id))}" target="_blank" rel="noopener" data-dhb-receipt>Print receipt</a>` : ''));
   const change = (v.status === 'booked' || v.status === 'paid') && d.can.cancel ? card('Change of plan', post('/v1/deity-visits/cancel', 'deity-cancel', hidden('visit', v.id) +
     field('reason', 'Why is it cancelled?', 'required minlength="5" maxlength="250"'), 'Cancel the visit', { secondary: true, confirm: v.payment ? `The days are freed. The refund of ${rupees(v.amountMinor)} goes to the EO to approve.` : 'The days are freed for other devotees.' }),
     '', v.payment ? 'Cancelling a paid visit sends the refund to the EO to approve.' : '') : '';
