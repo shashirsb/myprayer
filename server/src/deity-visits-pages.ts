@@ -9,6 +9,7 @@ import { addDays } from './hospitality-core.ts';
 import { key } from './hospitality-view.ts';
 import type { People } from './eticket-path.ts';
 import { nameOf, plural } from './work-board.ts';
+import { qrSvg } from './qr-image.ts';
 
 type Overview = Awaited<ReturnType<DeityVisits['overview']>>;
 type VisitRead = Awaited<ReturnType<DeityVisits['visit']>>;
@@ -17,6 +18,8 @@ export const deityDeskUrl = '/temple/deity-visits';
 export const deitiesUrl = '/temple/deity-visits/deities';
 export const bookDeityUrl = (deity?: string) => '/temple/deity-visits/book' + (deity ? '?deity=' + encodeURIComponent(deity) : '');
 export const deityVisitUrl = (id: string) => '/temple/deity-visits/visits/' + encodeURIComponent(id);
+// The printable A4 receipt, laid out like the e-ticket A4 receipt (src/receipt-a4-view.ts, /staff/receipt-a4.css).
+export const deityReceiptUrl = (id: string) => deityVisitUrl(id) + '/receipt';
 // The roles whose holders' names show on these pages (who booked, who carried the deity, who approves).
 export const deityRoles = ['rituals-administrator', 'ritual-lead', 'ritual-worker', 'executive-officer', 'cashier', 'module-supervisor', 'appointed-administrator', 'access-administrator'];
 
@@ -167,7 +170,7 @@ export function visitPage(d: VisitRead, people: People, o: { receipt?: boolean }
   }
   const money = card('Money', `<dl class="acc-facts"><dt>${e(plural(v.days.length, 'day'))} × ${e(rupees(v.rateMinor))}</dt><dd>${e(rupees(v.amountMinor))}</dd>` +
     `<dt>Paid</dt><dd>${v.payment ? e(`${rupees(v.payment.amountMinor)} ${v.payment.mode === 'upi' ? 'UPI ' + (v.payment.reference ?? '') : 'cash'}`) : 'Not yet'}</dd></dl>` +
-    (v.payment ? button('Receipt', deityVisitUrl(v.id) + '?receipt=1', 'secondary') : ''));
+    (v.payment ? `<a class="acc-btn acc-btn-secondary" href="${e(deityReceiptUrl(v.id))}" target="_blank" rel="noopener" data-dhb-receipt>Print receipt</a>` : ''));
   const change = (v.status === 'booked' || v.status === 'paid') && d.can.cancel ? card('Change of plan', post('/v1/deity-visits/cancel', 'deity-cancel', hidden('visit', v.id) +
     field('reason', 'Why is it cancelled?', 'required minlength="5" maxlength="250"'), 'Cancel the visit', { secondary: true, confirm: v.payment ? `The days are freed. The refund of ${rupees(v.amountMinor)} goes to the EO to approve.` : 'The days are freed for other devotees.' }),
     '', v.payment ? 'Cancelling a paid visit sends the refund to the EO to approve.' : '') : '';
@@ -200,4 +203,36 @@ export function deitiesPage(v: Overview, people: People) {
     v.can.approveRates ? 'As the EO, the rate you enter applies at once.' : 'The deity can be booked once the EO approves its rate.') : '';
   return page({ title: 'Deities and day rates', subtitle: `${v.temple.name} · Deity Home Booking`, back: deityDeskUrl, backLabel: 'Deity Home Booking',
     body: `<p class="acc-lead">The rituals administrator adds a deity and its rate per day. It can be booked once the EO approves the rate. Bookings keep the rate they were made at.</p>` + card('', table) + add });
+}
+
+// ---------------- Printable receipt (A4, same layout as the e-ticket receipt) ----------------
+// One A4 page: temple and registry code, receipt number, devotee, deity and days, rate x days, total paid, how it was paid, who received it,
+// and a QR that carries the receipt number and amount (to look the booking up; it is not a pass). A cancelled visit is marked CANCELLED,
+// with the refund state. Printed with the browser's print dialog (A4 printer or Save as PDF).
+export function deityReceiptPage(d: VisitRead & { temple: { registryCode?: string }; now: string }, people: People) {
+  const v = d.visit, r = v.payment;
+  const istFull = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST';
+  const qr = `MyPrayer deity visit receipt ${v.number} | ${rupees(v.amountMinor)} | ${v.from} to ${v.to}`;
+  const refund = v.cancel?.refund;
+  const banner = v.status === 'cancelled'
+    ? `<p class="refunded" data-dhb-receipt-cancelled>CANCELLED ${e(istFull(v.cancel!.at))}${refund ? ` · refund ${refund.status === 'approved' ? 'approved' : refund.status === 'rejected' ? 'rejected' : 'waiting for the Executive Officer'}` : ''}</p>` : '';
+  const rows: [string, string, string?][] = [
+    ['Received from', v.devotee.name], ['Phone', v.devotee.phone], ['Address', v.devotee.address],
+    ['Deity', v.deityName], ['Days at the house', span(v)], ...(v.occasion ? [['Occasion', v.occasion] as [string, string]] : []),
+    ['Rate', `${rupees(v.rateMinor)} a day × ${plural(v.days.length, 'day')}`], ['Total paid', r ? rupees(v.amountMinor) : 'Not paid yet', 'total'],
+    ['Paid by', r ? (r.mode === 'upi' ? 'UPI' + (r.reference ? ' · ref ' + r.reference : '') : 'Cash') : ''], ['Received on', r ? istFull(r.at) : ''],
+    ['Received by', r ? nameOf(people, r.by, '') : ''], ['Booking made', istFull(v.bookedAt)]];
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<title>Receipt ${e(v.number)} · ${e(d.temple.name)}</title><link rel="stylesheet" href="/staff/receipt-a4.css"></head>` +
+    `<body data-dhb-receipt-page="${e(v.id)}">` +
+    `<div class="toolbar" data-a4-toolbar><p>A4 receipt for a regular laser or inkjet printer. In the print dialog choose an A4 printer, or Save as PDF.</p>` +
+    `<button type="button" data-a4-print>Print receipt (A4)</button><a href="${e(deityVisitUrl(v.id))}">Back to the visit</a></div>` +
+    `<main class="sheet"><header><div><p class="temple">${e(d.temple.name)}</p>${d.temple.registryCode ? `<p class="code">Registry code ${e(d.temple.registryCode)}</p>` : ''}</div>` +
+    `<div class="title"><h1>Receipt</h1><p class="number" data-dhb-receipt-number>${e(v.number)}</p></div></header>${banner}` +
+    `<section class="details"><dl>${rows.map(([k, x, cls]) => `<dt>${e(k)}</dt><dd${cls ? ` class="${cls}"` : ''}>${e(x)}</dd>`).join('')}</dl>` +
+    `<figure class="qr" data-dhb-receipt-qr>${qrSvg(qr, 'Receipt QR code ' + v.number)}<figcaption>Receipt QR: receipt number and amount</figcaption></figure></section>` +
+    `<section><h2>Deity home visit</h2><p class="note">The deity is sent to the address above for the days shown, both days counted, and must be back at the temple by the evening of ${e(day(v.to))}. ` +
+    `Please keep this receipt; show it when the deity is collected and returned. A cancelled paid visit is refunded only after the Executive Officer approves.</p></section>` +
+    `<footer><p>Printed ${e(istFull(d.now))} · MyPrayer temple · Deity Home Booking</p></footer></main>` +
+    `<script src="/staff/receipt-a4.js"></script></body></html>`;
 }

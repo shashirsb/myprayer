@@ -102,3 +102,24 @@ test('MA-1: e-tickets open the same way: the e-ticket administrator asks, the EO
   const after = await w.ok(h.request('/v1/modules/catalogue', admin), 200);
   assert.equal(after.others.find((o: { module: string }) => o.module === 'ticketing').state, 'active');
 });
+
+test('MA-1: an ask to open a module rings the Executive Officer\'s approval bell, and stops once he decides', async () => {
+  const w = await hospitalityWorld({}), h = w.h;
+  const admin = await h.signIn(demoModuleAdmin, 'festival-administrator@temple-a'); w.minute();
+  const eo = w.officer.a;
+  const bell = async (cookie: string) => {
+    const scope = (await h.request('/temple', cookie)).text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+    assert.ok(scope);
+    const res = await h.once('/temple/workload?approvals=1', cookie, undefined, { 'x-work-scope': scope });
+    assert.equal(res.status, 200, res.text);
+    return (res.json().approvals as { label: string; href: string }[]).filter(a => a.href === '/temple/modules');
+  };
+  assert.deepEqual(await bell(eo), []);
+  const asked = (await w.ok(h.request('/v1/modules/requests', admin, { requestKey: w.next('mr'), module: 'festivals', to: 'active', reason: 'Synthetic: festival season next month' }), 201)).request;
+  const ring = await bell(eo);
+  assert.equal(ring.length, 1);
+  assert.match(ring[0].label, /^Open Festival control/);
+  assert.deepEqual(await bell(admin), [], 'the administrator who asked is not asked to approve');
+  await w.ok(h.request('/v1/modules/requests/eo', eo, { request: asked.id, outcome: 'approve', note: 'Synthetic: checked, please open' }), 200);
+  assert.deepEqual(await bell(eo), []);
+});

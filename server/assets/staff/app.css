@@ -388,7 +388,7 @@ body.app .inst-ministry-card.ministry-card{margin:0;padding:18px 20px}
 body.app .inst-ministry-card h3{font:normal 22px/1.2 Georgia,serif;margin:0 0 6px}
 body.app :is(.inst-turn,.inst-guide,.inst-ministry-card)~* :is(.approval-next,.journey,[data-journey]),body.app .inst-ministry-card :is(.approval-next,.journey,[data-journey]){display:none}
 /* Inside institutions screens the guide already names the person and the next step, so the generic helpers (who approves, journey trail, blocked help, page help pills) would repeat it without names. */
-body.app :is(dialog,.page-body,main):has(.inst-turn,.inst-guide) :is(.page-help,.approval-help,.work-help,.journey,[data-journey],.journey-help,.approval-next,.task-intro,[data-live-progress]){display:none}
+body.app :is(dialog,.page-body,main):has(.inst-turn,.inst-guide) :is(.page-help>:not(.desk-guide),.approval-help,.work-help,.journey,[data-journey],.journey-help,.approval-next,.task-intro,[data-live-progress]){display:none}
 body.app .inst-services.inst-services{max-width:none}
 body.app .inst-money{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
 body.app .inst-money>div{padding:10px 12px;border:1px solid #e6e9e3;border-radius:10px;background:#fbfcfa}
@@ -2164,7 +2164,7 @@ body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .topbar{pa
 body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .topbar-account{margin-left:auto}
 body.app main#main:has([data-sales-desk][data-focused]){width:100%;max-width:none;margin:0;padding:clamp(12px,2vh,22px) 3vw 24px}
 main#main:has([data-sales-desk][data-focused])>:not(.page-body,[role=alert],.notice),
-main#main .page-body:has([data-sales-desk][data-focused])>:is(.page-help,.task-intro,.work-help,.approval-help,.journey){display:none!important}
+main#main .page-body:has([data-sales-desk][data-focused])>.page-help>:not(.desk-guide),main#main .page-body:has([data-sales-desk][data-focused])>:is(.task-intro,.work-help,.approval-help,.journey){display:none!important}
 main#main .page-body:has([data-sales-desk][data-focused]){max-width:none;margin:0;padding:0;border:0;background:white;box-shadow:none}
 [data-sales-desk][data-focused]{width:100%;margin:auto;display:grid;min-width:0;grid-template-columns:minmax(0,1fr)}
 [data-focused] .sale-layout{display:grid;grid-template-columns:1fr auto 1fr;margin:0 0 12px}
@@ -2207,7 +2207,7 @@ main#main .page-body:has([data-sales-desk][data-focused]){max-width:none;margin:
 .app .task-layout:not([data-focused])>:not([data-toggle-task]),
 .task-layout:not([data-focused])+#task-menu>:is(.module-tasks,.task-destinations),
 .task-layout[data-focused]:has([aria-expanded=false])+#task-menu,
-body.app #main .task-layout[data-focused]:has([aria-expanded=false])~.page-body>.page-help:not(:has(details[open])){display:none}
+body.app #main .task-layout[data-focused]:has([aria-expanded=false])~.page-body>.page-help:not(:has(details[open]))>:not(.desk-guide){display:none}
 #main .station-tickets small:empty{display:none}
 #main .task-layout[data-focused]~.page-body .station-tickets nav a:hover{background:#f5f8f6}
 .app .task-layout[data-focused]{display:grid;grid-template-columns:1fr auto 1fr}
@@ -2811,7 +2811,7 @@ body.app form[data-form=ritual-schedule]:has(select[name=repeat] option[value=fe
 body.app form[data-form=ritual-schedule]:has(select[name=repeat] option[value=tithi]:checked) [data-for]:not([data-for~=tithi]){display:none}
 /* Calendar & rituals: cut generic clutter. The page names real people under "Need help?" and keeps how-it-works under More details,
    so the generic help pills and the green/red tab counters are hidden on these screens only. */
-body.app main:has(.ritual-today) :is(.page-help,.tab-legend,.tab-total),
+body.app main:has(.ritual-today) :is(.page-help>:not(.desk-guide),.tab-legend,.tab-total),
 body.app :is([data-drawer],dialog.drawer):has(.ritual-summary) :is(.page-help,.work-help,.approval-help,.tab-legend,.tab-total){display:none}
 body.app .ritual-row.ritual-temple{grid-template-columns:1fr auto}
 /* Tenders, contracts and works (src/tender-path.ts): the tender path and contract card reuse the e-ticketing path above; these rules add the
@@ -3229,7 +3229,7 @@ body.app .page-body:has(> .guide-card) .guide-more .offering-progress,body.app .
 @media (max-width:600px){body.app .guide-steps{display:none}}
 /* Classic view on e-ticketing screens: the guide card already names the step, the people and the help, so the duplicate chrome goes
    (module tab bar, breadcrumb trail, hero art, help pill row, journey trail, sidebar "How it works" links, keyboard footer). The sidebar, search and account stay. */
-body.app:has(#main :is(.guide-card,.eticket-path)) :is(.page-art,.topbar .crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.footer-keys,.nav-list a[data-how]){display:none!important}
+body.app:has(#main :is(.guide-card,.eticket-path)) :is(.page-art,.topbar .crumbs,.page-help>:not(.desk-guide),.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.footer-keys){display:none!important}
 body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art{min-height:0;background:none;border-bottom:0;padding-top:12px;margin-bottom:16px}
 body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art .page-title>div:first-child{max-width:none}
 body.app:has(#main .guide-card[data-guide^="item:"]) .page-status .chip-warn:first-child{display:none}
@@ -3510,7 +3510,7 @@ body.app .acc-switch{border-color:#c9a36a}
   body.app .acc-stepper li{font-size:11px}
 }
 /* Accommodation pages carry their own steps and people: hide the generic page picture, help pills, journey trail, intro and layout toggle. */
-body.app:has(#main .acc-page) :is(.page-art,.topbar .crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.page-body>.task-intro,.page-body>.work-help,.page-body>.approval-next,.footer-keys,.nav-list a[data-how],[data-task-layout],.admin-return){display:none!important}
+body.app:has(#main .acc-page) :is(.page-art,.topbar .crumbs,.page-help>:not(.desk-guide),.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.page-body>.task-intro,.page-body>.work-help,.page-body>.approval-next,.footer-keys,[data-task-layout],.admin-return){display:none!important}
 body.app:has(#main .acc-page) .page-head.has-art{min-height:0;background:none;border-bottom:0;padding-top:12px;margin-bottom:12px}
 body.app:has(#main .acc-page) .page-head.has-art .page-title>div:first-child{max-width:none}
 body.app .acc-requests>li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line,#e4e1da);border-radius:10px;padding:10px 12px;background:#fff}
@@ -3720,3 +3720,8 @@ body.app .dhb-page .acc-toolbar .acc-btn{width:auto}
 body.app .dhb-page fieldset.acc-choices{flex-direction:row;align-items:center;border:0;padding:0;margin:4px 0 12px}
 body.app .dhb-page fieldset.acc-choices legend{width:100%;font-weight:600;margin:0 0 8px;padding:0}
 body.app .dhb-page .acc-choice{width:auto;margin:0}
+/* Calendar & Rituals keeps its "How it works" guide like every other module (Shashi 2026-12-18): on the ritual calendar and the Deity Home
+   Booking pages only the guide pill stays in the help row, and the sidebar's How it works link stays visible. */
+body.app:has(#main .dhb-page) #main .page-help{display:flex!important}
+body.app:has(#main .dhb-page) #main .page-help>:not(.desk-guide){display:none!important}
+body.app:has(#main .dhb-page) .nav-list a[data-how]{display:revert!important}

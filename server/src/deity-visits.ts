@@ -352,7 +352,7 @@ export function makeDeityVisits(store: HospitalityStore, access: FundAccess, opt
     const v = uuidPattern.test(id) ? await store.get('deityHomeVisits', id) : null;
     if (!v || v.institution !== temple.id) return refuse(op, 'not_found', 404, place, id.slice(0, 64));
     const deity = await store.get('deityHomeDeities', v.deityId);
-    return { temple: { id: temple.id, name: temple.name }, today: istDay(op.at), me: op.actor.personId, can: abilities(op, place), visit: v, deity };
+    return { temple: { id: temple.id, name: temple.name, registryCode: temple.registryCode }, now: op.at.toISOString(), today: istDay(op.at), me: op.actor.personId, can: abilities(op, place), visit: v, deity };
   }
   return { addDeity, changeRate, decideRate, setDeityStatus, book, pay, sendOut, bringBack, settleIssue, cancel, decideRefund, overview, visit };
 }

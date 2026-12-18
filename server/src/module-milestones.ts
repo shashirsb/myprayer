@@ -59,7 +59,7 @@ export const list = (roles: string[]) => roles.map(roleLabel).join(' or ');
 // and is not gated itself (each institution's own pages are).
 const pagePrefixes: [string, string][] = [
   ['/temple/accommodation', 'accommodation'], ['/temple/prasada', 'prasada'], ['/temple/kitchen', 'prasada'], ['/temple/grievances', 'grievances'],
-  ['/temple/rituals', 'rituals'], ['/temple/ritual-operations', 'rituals'], ['/temple/sanitation', 'sanitation'], ['/temple/sanitation-locations', 'sanitation'],
+  ['/temple/rituals', 'rituals'], ['/temple/ritual-operations', 'rituals'], ['/temple/deity-visits', 'rituals'], ['/temple/sanitation', 'sanitation'], ['/temple/sanitation-locations', 'sanitation'],
   ['/temple/festivals', 'festivals'], ['/temple/governance', 'governance'], ['/temple/governance-automation', 'governance'], ['/temple/staffing', 'governance'],
   ['/temple/amenities', 'amenities'], ['/temple/heritage', 'heritage'], ['/temple/heritage-records', 'heritage'], ['/temple/tenders', 'tenders'],
   ['/temple/tender-market', 'tenders'], ['/temple/oversight', 'oversight'], ['/temple/estate', 'estate'], ['/temple/procurement', 'procurement'],

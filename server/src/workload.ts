@@ -437,11 +437,30 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const v = await h.stayOperations.deskBoard(session);
     add(v.deposits.length, 'Guest deposits', 'info', 'View deposits', '/temple/devotee/stay-desk');
   });
-  read('/temple/modules', async add => {
+  read('/temple/modules', async (add, notify) => {
     const v = await h.moduleCatalogue.catalogue(session);
     add(v.requests.filter(r => r.status === 'requested').length, 'Requests with the Ministry', 'info');
     add(v.modules.filter(m => m.pendingChange).length, 'Pending module changes', 'info');
-  });
+    // MA-1: an administrator's ask to open or close a module waits for the Executive Officer; it rings the EO's bell.
+    if (v.eo) {
+      const label = (module: string) => v.modules.find(m => m.module === module)?.label ?? v.others.find(o => o.module === module)?.label ?? module;
+      for (const r of v.requests) if (r.status === 'awaiting_eo' && r.requestedBy !== v.personId)
+        notify((r.to === 'active' ? 'Open ' : 'Close ') + label(r.module), '/temple/modules', 1,
+          { status: 'Needs your decision', action: 'Approve or decline', detail: 'Asked by the module administrator. After you approve, it goes to the District Commissioner.' });
+    }
+  }, true);
+  // Deity Home Booking (DH-1): day rates and refunds wait for the Executive Officer; a problem on return is settled by him too.
+  read('/temple/deity-visits', async (_add, notify) => {
+    const v = await h.deityVisits.overview(session);
+    if (v.can.approveRates) for (const d of v.deities) if (d.pending && d.pending.by !== v.me)
+      notify('Deity day rate · ' + d.name, '/temple/deity-visits/deities', 1, { status: 'Needs your decision', action: 'Approve or reject the rate', detail: 'The deity cannot be booked at this rate until you approve.' });
+    if (v.can.approveRefunds) for (const x of v.visits) {
+      if (x.status === 'cancelled' && x.cancel?.refund?.status === 'pending' && x.cancel.by !== v.me)
+        notify('Deity visit refund · ' + x.number, '/temple/deity-visits/visits/' + encodeURIComponent(x.id), 1, { status: 'Needs your decision', action: 'Approve or reject the refund', detail: 'The visit was cancelled after payment.' });
+      if (x.returned?.issue && !x.returned.settled)
+        notify('Deity return problem · ' + x.number, '/temple/deity-visits/visits/' + encodeURIComponent(x.id), 1, { status: 'Needs your decision', action: 'Settle the problem', detail: 'The deity came back with a problem noted at return.' });
+    }
+  }, true);
   read('/temple/procurement', async add => {
     const { exceptions: x } = await h.procurement.overview(session);
     add(x.invoiceExceptions, 'Invoice exceptions', 'urgent');

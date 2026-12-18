@@ -160,10 +160,45 @@ test('pages: desk, book, visit and deities render per role; every form posts to 
   assert.doesNotMatch(visit, /data-form="deity-cancel"/, 'a priest does not cancel');
   assert.match(await page('/temple/deity-visits/visits/' + v.id, admin.a), /data-form="deity-cancel"/);
   assert.match(await page('/temple/deity-visits/visits/' + v.id + '?receipt=1', admin.a), /Received from/);
+  // The printable A4 receipt, like the e-ticket receipt: number, registry code, total, QR and the print button; linked from the visit.
+  assert.match(visit, new RegExp('href="/temple/deity-visits/visits/' + v.id + '/receipt"'));
+  const receipt = await page('/temple/deity-visits/visits/' + v.id + '/receipt', priest.a);
+  assert.match(receipt, /link rel="stylesheet" href="\/staff\/receipt-a4.css"/);
+  assert.match(receipt, new RegExp('data-dhb-receipt-number>' + v.number.replace(/\//g, '\\/') + '<'));
+  assert.match(receipt, /Registry code /);
+  assert.match(receipt, /<dd class="total">₹4,500\.00<\/dd>/);
+  assert.match(receipt, /data-dhb-receipt-qr><svg/);
+  assert.match(receipt, /data-a4-print/);
+  assert.doesNotMatch(receipt, /CANCELLED/);
+  await page('/temple/deity-visits/visits/' + v.id + '/receipt', admin.b, 404);
   const deities = await page('/temple/deity-visits/deities', admin.a);
   assert.match(deities, /data-form="deity-add"/);
   assert.doesNotMatch(deities, /data-form="deity-rate-approve"/);
   assert.match(await page('/temple/deity-visits/deities', approver), /data-form="deity-rate-approve"/);
   await page('/temple/deity-visits', officer.a);
   await page('/temple/deity-visits/visits/' + v.id, admin.b, 404);
+});
+
+test('the approver\'s bell: a day rate to approve, a refund for a cancelled paid visit; nothing for the person who asked', async () => {
+  const x = await world();
+  const { w, h, req, admin, approver, officer, addDeity, book, deity } = x;
+  const bell = async (cookie: string) => {
+    const scope = (await h.request('/temple', cookie)).text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+    assert.ok(scope);
+    const res = await h.once('/temple/workload?approvals=1', cookie, undefined, { 'x-work-scope': scope });
+    assert.equal(res.status, 200, res.text);
+    return (res.json().approvals as { label: string; href: string }[]).filter(a => a.href.startsWith('/temple/deity-visits'));
+  };
+  await w.ok(addDeity({ name: 'Utsava Lakshmi' }), 201);
+  const rates = await bell(approver);
+  assert.equal(rates.length, 1);
+  assert.equal(rates[0].label, 'Deity day rate · Utsava Lakshmi');
+  assert.equal(rates[0].href, '/temple/deity-visits/deities');
+  assert.deepEqual(await bell(admin.a), []);
+  const d = await deity({ name: 'Utsava Krishna' });
+  const v = (await w.ok(book(d.id), 201)).visit;
+  await w.ok(req('/v1/deity-visits/cancel', admin.a, { visit: v.id, reason: 'Synthetic: family postponed' }), 200);
+  const refunds = (await bell(officer.a)).filter(a => a.label.startsWith('Deity visit refund'));
+  assert.equal(refunds.length, 1);
+  assert.equal(refunds[0].href, '/temple/deity-visits/visits/' + v.id);
 });
