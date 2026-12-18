@@ -3,7 +3,7 @@ import { counterOpening } from './day-plan.ts';
 import { taskWords, matchesTask } from './workflow.ts';
 import { administration, templeTasks, templeNavigation, adminUrl } from './ministry-admin.ts';
 import type { AdminTemple } from './ministry-admin.ts';
-import { ministryModulesPage } from './module-catalogue-pages.ts';
+import { ministryModulesPage, templeModulesPage } from './module-catalogue-pages.ts';
 import { accountsRoles, hospitalityRoleList } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
 import { recommend } from './home-action.ts';
@@ -17,7 +17,7 @@ import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffIm
 import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
 import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, roleLabel, soleOfficerReadiness, templeRolesWith, ticketingReadiness } from './module-milestones.ts';
-import { replacedByAdministrator } from './module-administrators.ts';
+import { moduleAdministrators, replacedByAdministrator } from './module-administrators.ts';
 import { directoryOf } from './festival-ux.ts';
 import { pathCard, pathStep, phoneText, ticketingStops } from './eticket-path.ts';
 import { sanitationDeskStep, sanitationPeople } from './sanitation-guide.ts';
@@ -410,6 +410,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     // Modules not open at this temple: the sidebar shows them as one "Not open" line (src/temple.ts closeModules). Read failures leave the
     // menu as it was.
     if (record && !templateOnly) visible.closed = await closedModules(active.institution, record).catch(() => undefined);
+    // The Modules page link: whoever may read the temple's modules page (src/module-catalogue.ts catalogue: registry.module.request or
+    // temple.operations.read), i.e. the EO, the appointed administrator and the module administrators.
+    visible.modules = !!hospitality && has('registry.module.request', 'temple.operations.read');
     return { active, visible, identity, caps, groups, templeScope: record && {id: active.institution, stateScope: record.stateScope, jurisdiction: record.jurisdiction}, name: record?.name ?? active.institution, registryCode: record?.registryCode };
   }
   async function closedModules(institution: string, record: { ticketing: { state: string } }) {
@@ -1183,7 +1186,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (req.headers['x-work-scope'] !== view.workScope) return respond(res, 409, { error: 'assignment_changed' });
           const nav = templeNav(t.visible);
           const has = (p: string) => active.permissions.includes(p);
-          if (hospitality && (has('registry.module.request') || has('temple.operations.read')))
+          if (hospitality && (has('registry.module.request') || has('temple.operations.read')) && !nav.some(g => g.id === 'activation'))
             nav.push({ id: 'activation', label: 'Module activation', href: '/temple/modules', icon: 'modules' });
           // Enrollment is an individual lookup. Operators have no staff list or approval queue.
           if (caps.staff && !has('photo.enroll')) nav.push({ id: 'staff', label: 'Staff access', href: '/temple/staff', icon: 'people' });
@@ -1868,6 +1871,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const life = await assetLifecyclePage(hospitality.assetLifecycle, session, name, [c, d].map(x => x === undefined ? x : decodeURIComponent(x)), people);
             if (!life) return notFound();
             return page(life.main, life.drawer);
+          }
+          // The Modules page names who acts next: each module's administrator, the EO and the District Commissioner.
+          if (a === 'modules' && !b) {
+            const scope = t.templeScope;
+            const people = { ...await access.roleHolders(session, active.institution, ['executive-officer', ...Object.keys(moduleAdministrators)]).catch(() => ({})),
+              ...(scope?.stateScope ? await access.roleHolders(session, scope.stateScope, ['deputy-commissioner'], scope.jurisdiction).catch(() => ({})) : {}) };
+            return page((await templeModulesPage(hospitality.moduleCatalogue, hospitality.templeIdentity, session, people)).main);
           }
           const extraPeople = a === 'ritual-operations' ? ritualPeople(await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({}))) : undefined;
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, extraPeople,

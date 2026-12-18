@@ -30,11 +30,13 @@ test('My tasks keeps one thread per module without a role toggle', async () => {
   // Every module of the sidebar is a thread, and no picture repeats on the page.
   const sidebar = classic.text.split('<ul class="nav-list">')[1].split('nav-footer')[0];
   // Today and the other workspace shortcuts now sit outside the module list.
-  // A module that is not open is one "Not open" line (data-nav-closed) and still has its thread, which shows what it needs.
-  const reachable = (sidebar.match(/data-nav-(?:group|closed)=/g) ?? []).length;
+  // A module that is not open is not in the sidebar (Shashi 2026-12-18) but keeps its thread here, which shows what it needs.
+  assert.doesNotMatch(sidebar, /data-nav-closed=/);
+  const listed = [...sidebar.matchAll(/data-nav-group="([a-z-]+)"/g)].map(m => m[1]).filter(id => id !== 'activation');
   const threads = [...home.text.matchAll(/data-thread="([a-z-]+)"/g)].map(m => m[1]);
-  assert.ok(reachable > 10);
-  assert.equal(threads.length, reachable, 'one thread per sidebar module (Overview aside)');
+  assert.ok(threads.length > 10);
+  for (const id of listed) assert.ok(threads.includes(id), 'thread for sidebar module ' + id);
+  assert.equal(new Set(threads).size, threads.length, 'one thread per module');
   for (const id of ['funds', 'oversight', 'governance', 'festivals']) assert.ok(threads.includes(id), 'thread for ' + id);
   const pictures = [...home.text.matchAll(/class="(?:thread-avatar|role-hero-art)" data-art="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(pictures).size, pictures.length, 'no illustration is repeated');

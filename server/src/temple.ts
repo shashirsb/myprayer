@@ -60,7 +60,9 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
   devotee?: boolean;
   // Modules not open at the temple (registry module keys, 'funds', 'ticketing'; 'ticketing-setup' while e-ticketing is not even in setup).
-  closed?: string[] };
+  closed?: string[];
+  // The Modules page (/temple/modules): the EO, the appointed administrator and every module administrator (Shashi 2026-12-18).
+  modules?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -71,8 +73,12 @@ export function groupsOf(active: Active) {
   return groups;
 }
 
-export function templeNav(caps: TempleCaps): NavGroup[] {
+// `hideClosed`: the sidebar (templeShell) leaves closed modules out; work lists (role view, workload, task search) keep one "Not open" line
+// that leads to what the module still needs.
+export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/temple', exact: true }];
+  // One place for every module's status (Shashi 2026-12-18): open or not, who asks, who decides next. Closed modules are listed only there.
+  if (caps.modules) nav.push({ id: 'activation', label: 'Modules', icon: 'modules', href: '/temple/modules', match: ['/temple/modules'] });
   // One E-ticketing menu (Shashi 2026-12-18: "counter is twice in the menu ... combine both"): setup, counters and daily work in one group,
   // under three small headings. A cashier without setup pages keeps the same group with only their own pages.
   const setup: NavLink[] = [
@@ -149,25 +155,29 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.fundsAudit ? [{ label: 'Funds lineage', href: '/audit/funds' }] : []),
     ...(caps.hospitalityAudit ? [{ label: 'Accommodation and prasada lineage', href: '/audit/hospitality' }] : []),
   ] });
-  return caps.closed?.length ? closeModules(nav, new Set(caps.closed)) : nav;
+  return caps.closed?.length ? closeModules(nav, new Set(caps.closed), hideClosed) : nav;
 }
 
-// A module that is not open shows one line with a "Not open" tag that leads to its milestone page (Shashi, 2026-12-15): no pages under it.
-// Counter and Gate are e-ticketing's daily pages: "Not open" until e-ticketing is switched on; the E-ticketing group keeps its setup pages
-// while setup is in progress. Hospitality accounts belong to accommodation and prasada and disappear while both are closed.
+// A module that is not open is not in the sidebar at all (Shashi, 2026-12-18; replaces the 2026-12-15 "Not open" line there). The Modules
+// page lists every module with its status. Work lists still show one "Not open" line that leads to the module's milestone page.
+// Counter and Gate are e-ticketing's daily pages: closed until e-ticketing is open; the E-ticketing group keeps its setup pages while setup
+// is in progress. Hospitality accounts belong to accommodation and prasada; housekeeping to accommodation; the kitchen to prasada; stores to
+// prasada or procurement (kitchen and other goods, GK-1); assets to maintenance (these four only leave the sidebar).
 const closedHome: Record<string, string> = { eticketing: '/temple/catalogue', counter: '/temple/counter', gate: '/temple/gate', funds: '/temple/donations', accommodation: '/temple/accommodation', prasada: '/temple/prasada',
   rituals: '/temple/rituals', governance: '/temple/governance', staffing: '/temple/staffing', institutions: '/temple/institutions', oversight: '/temple/oversight',
   tenders: '/temple/tenders', heritage: '/temple/heritage', festivals: '/temple/festivals', amenities: '/temple/amenities', sanitation: '/temple/sanitation',
   estate: '/temple/estate', grievances: '/temple/grievances' };
-export function closeModules(nav: NavGroup[], closed: Set<string>): NavGroup[] {
+const sidebarOnly: Record<string, string[]> = { housekeeping: ['accommodation'], kitchen: ['prasada'], stores: ['prasada', 'procurement'], assets: ['maintenance'] };
+export function closeModules(nav: NavGroup[], closed: Set<string>, hide = false): NavGroup[] {
   const isClosed = (id: string) => {
     if (id === 'eticketing') return closed.has('ticketing-setup');
     if (id === 'counter' || id === 'gate') return closed.has('ticketing');
-    const modules = cardModules[id];
+    const modules = cardModules[id] ?? (hide ? sidebarOnly[id] : undefined);
     return !!modules?.length && modules.every(m => closed.has(m));
   };
   return nav.flatMap(g => {
     if (g.id === 'hospitality-accounts' && closed.has('accommodation') && closed.has('prasada')) return [];
+    if (hide) return isClosed(g.id) ? [] : [g];
     if (!closedHome[g.id] || !isClosed(g.id)) return [g];
     // The line opens the person's own first page of the module (its milestone page while it is closed), so it never leads to a page they
     // cannot open (a hundi counter's Donations line opens Hundi counting).
@@ -183,7 +193,7 @@ export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housek
   'executive-officer', 'appointed-administrator', 'committee-member', 'committee-chair', 'trustee', 'auditor']);
 export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
 export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { mainClass?: string; registryCode?: string; drawer?: string; scripts?: string[]; workScope?: string; } = {}) {
-  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav({...caps,selling:active.permissions.includes('ticket.issue')}), current, main, staff: !!caps.staff, ...options });
+  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav({...caps,selling:active.permissions.includes('ticket.issue')}, true), current, main, staff: !!caps.staff, ...options });
 }
 
 function scopeLine(active: Active) {

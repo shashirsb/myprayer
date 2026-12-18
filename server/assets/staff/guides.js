@@ -90,6 +90,7 @@ export function shiftExample(n){
 // Navigation IDs select existing workflows. Names are checked against the action registry in tests.
 export const topics = {
   'eticketing': ['Offering', 'Ticket slot', 'Offering revision', 'Offering settings', 'Statewide catalogue', 'Ticketing activation', 'Module activation', 'Temple profile', 'Module change'],
+  'activation': ['Module activation', 'Module change'],
   'counter': ['Ticket sale', 'Cash handover', 'Reprint', 'Release reservation'],
   'gate': ['Admission exception', 'Gate enrolment', 'Gate access'],
   'refunds': ['Refund', 'Bank settlement'],
@@ -345,7 +346,7 @@ export const artwork = {
   'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance', 'upi-setup':'stay-4', 'upi-readiness':'ministry-audit', reports:'ministry-audit',
   verification:'scene-staffing', users:'scene-staffing',
   audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', 'first-hires':'scene-staffing', approvals:'ministry-registry', registry:'ministry-registry',
-  catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',
+  catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', activation:'ministry-registry', devotee:'ticketing-2',
 };
 
 // Additional entry points into existing tasks. Keep the complete record journeys

@@ -3677,3 +3677,21 @@ fieldset.hx-files, body.app .path-act form fieldset.hx-files { display: block; b
 .hx-pdf span, span.hx-pdf { background: #b3261e; color: #fff; font-weight: 700; border-radius: 4px; padding: 10px 8px; font-size: 13px; }
 .hx-photos { margin: 14px 0; }
 .hx-add-file { margin-top: 8px; }
+/* Modules page: one table of every module (Shashi 2026-12-18). */
+body.app .ma-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:6px 0 16px}
+body.app .ma-tile{border:1px solid var(--path-line,#e3ded4);border-radius:10px;background:#fff;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+body.app .ma-tile b{font-size:24px;line-height:1.1}
+body.app .ma-tile span{font-size:13px;color:#57534e}
+body.app .ma-tile-now{border-color:#fdba74;background:#fff7ed}
+body.app .ma-tile-now b,body.app .ma-tile-now span{color:#9a3412}
+body.app .ma-table-wrap{overflow-x:auto;border:1px solid var(--path-line,#e3ded4);border-radius:12px;background:#fff;margin:12px 0}
+body.app .ma-table{width:100%;border-collapse:collapse}
+body.app .ma-table th,body.app .ma-table td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--path-line,#ece7de);font-size:14px}
+body.app .ma-table th{font-size:12px;color:#57534e;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+body.app .ma-table tr.ma-row-now{background:#fff7ed}
+body.app .ma-table small{color:#57534e}
+body.app .ma-nobody{color:#b91c1c}
+body.app .ma-actions{min-width:150px}
+body.app .ma-actions>a{display:block;margin-bottom:6px}
+body.app .ma-ask summary{cursor:pointer;color:#9a3412;font-weight:600}
+@media (max-width:720px){body.app .ma-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
