@@ -16,7 +16,7 @@ function path(name, hint, ...parts) {
     }
   });
 }
-path('Module activation', 'Check the temple, requested service and dependencies. A different Ministry officer reviews the change.', ['Request or withdraw','module-request module-request-withdraw'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
+path('Module activation', 'The module administrator asks, the Executive Officer approves, then the District Commissioner approves and the module opens or closes.', ['Request or withdraw','module-request module-request-withdraw module-open-request module-close-request'], ['Executive Officer approves','module-request-eo-approve module-request-eo-back'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
 path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
 path('Workflow verification','If you hold both duties, submission goes directly to the Executive Officer. Mandatory checks still apply.', ['Find the request',''],['Check details','workflow-verify'],['Decide','']);
 path('Staff access', 'Staff and roster → Add a staff member → Create account. In People added, choose Propose a role. Select the counter when proposing a cashier assignment. Leave Ministry review off unless required. After verification the Executive Officer approves. If selected, the District Commissioner then decides under Ministry → Staff approvals.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['EO approval','roster-approve roster-reject roster-return'], ['Ministry if required','first-hire-approve first-hire-reject']);
@@ -26,9 +26,9 @@ path('Department rules', 'Match the rule, effective date and authority reference
 path('UPI payment set-up', 'Use the temple’s own Razorpay account. The Executive Officer enters test keys and a different authorised person approves; secrets are never shown again.', ['Propose','upi-propose'], ['Test connection','upi-test-pending upi-test-active'], ['Decision','upi-decide']);
 path('Collection report', 'Reports and analytics: choose the module, its transaction types and the dates. The summary gives the first and last number, the count and the total for each type; download the PDF to print and sign.', ['Choose module and dates',''], ['Check the totals',''], ['Download PDF or CSV','']);
 path('Temple policy', 'Compare the current policy with the proposed version and its effective date.', ['Propose','policy-propose-refund policy-propose-exception policy-propose-till'], ['Decision','policy-approve policy-reject']);
-path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign'], ['Assign tickets','counter-offerings']);
+path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register counter-create counter-assign'], ['Register printer','printer-register'], ['Assign printer','printer-assign'], ['Assign tickets','counter-offerings']);
 path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Submit offering','/v1/catalogue/offerings/submit'], ['Ministry decision','/v1/catalogue/offerings/review'], ['Time slots','/v1/ticketing/slots']);
-path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Request opening cash','till-request'], ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
+path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Request opening cash','till-request'], ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close counter-close'], ['Receive','till-receive handover-receive'], ['Variance review if needed','till-decide']);
 path('Reprint', 'Find the paid receipt and check the last print result. A reprint replaces the original ticket code.', ['Request','reprint-request slip-reprint-request'], ['Decision','reprint-approve reprint-reject slip-reprint-approve slip-reprint-reject'], ['Print if approved','reprint-print slip-reprint-print']);
 path('Refund', 'Match the payment and refund amount. Every refund needs a finance check and then the Executive Officer’s final approval. Check the last provider response before retrying.', ['Request','refund-request'], ['Finance check','hospitality-refund-check refund-approval-check'], ['Decision','refund-approve refund-reject hospitality-refund-approve hospitality-refund-reject refund-approval-approve refund-approval-reject'], ['Payment if approved','refund-retry refund-pay amenity-refund-pay']);
 path('Admission exception', 'Compare the scan time with the booked window. A held scan still needs a decision.', ['Review scan','exception-approve exception-reject'], ['Resolve held scan if needed','quarantine-resolve']);
@@ -272,6 +272,14 @@ const results = {
   'first-hire-approve': 'Ministry approved. The role is active for that person now.',
   'first-hire-reject': 'Ministry declined. The temple can propose again.',
   'module-request': 'Request sent. The Ministry decides next; you will see the answer on this page.',
+  'module-open-request': 'Request sent to the Executive Officer. The District Commissioner decides after the EO approves.',
+  'module-close-request': 'Request sent to the Executive Officer. The District Commissioner decides after the EO approves.',
+  'module-request-eo-approve': 'Approved and sent to the District Commissioner.',
+  'module-request-eo-back': 'Sent back to the administrator with your note.',
+  'counter-create': 'Counter created.',
+  'counter-assign': 'Worker put on the counter. They sign in again to sell there.',
+  'counter-close': 'Counter closed. Hand the cash to the e-ticket administrator, who counts it again.',
+  'handover-receive': 'Count recorded. A matching count closes the day; a difference goes to the EO.',
   'module-request-approve': 'Approved. The module is open at the temple now.',
   'request-create': 'Purchase request recorded. A different approver reviews it next.',
   'indent-raise': 'Purchase request recorded. Check its approval status before gathering quotations.',

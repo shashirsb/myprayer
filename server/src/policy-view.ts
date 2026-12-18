@@ -41,7 +41,7 @@ function proposeForms(view: View) {
     `<label>Highest opening float per counter (paise) <input name="parameters.maxFloatMinor" type="number" required min="0" max="${policyBounds.counter_till.floatMax}" value="500000"></label>` +
     `<label>Variance tolerated without a finance approver (paise) <input name="parameters.varianceToleranceMinor" type="number" required min="0" max="${policyBounds.counter_till.toleranceMax}" value="0"></label>` +
     `<label class="check"><input type="checkbox" name="parameters.blindCount" value="true" checked> Blind counts (float acceptance and cash receipt)</label>` +
-    `<label class="check"><input type="checkbox" name="parameters.requireOpenTillForCash" value="true" checked> Cash bookings need the cashier's open till at the counter</label>` +
+    `<label class="check"><input type="checkbox" name="parameters.requireOpenTillForCash" value="true"> Cash bookings need the cashier's open till at the counter</label>` +
     `<button type="submit">Propose till policy</button><p role="alert" data-form-error></p></form></section>`;
 }
 

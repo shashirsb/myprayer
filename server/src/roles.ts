@@ -1,5 +1,6 @@
 import { checks, tariffCheck, counterChecks } from './verification-rules.ts';
 import { isSoleOfficer, ministrySeatOff, soleOfficerPermissions } from './ministry-line.ts';
+import { MODULE_REQUEST, moduleAdministrators, replacedByAdministrator } from './module-administrators.ts';
 export const policyVersion = 'roles-blueprint-v2';
 
 export type Scope = {
@@ -53,7 +54,7 @@ export type Resource = Scope & {
   amountMinor?: number;
 };
 
-const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
+const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'ministry-finance-reviewer': ['finance.oversight.read'],
   'ministry-auditor': ['audit.read', 'audit.export', 'oversight.export.request'],
   'state-oversight-reader': ['oversight.state.read'],
@@ -129,6 +130,12 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'device-support': ['device.register', 'device.diagnostics.read'],
 });
 
+// One administrator per module (MA-1, src/module-administrators.ts): each administrator holds the powers of the roles it replaces, plus
+// the module's own opening and closing request (limited to its own module by src/module-catalogue.ts).
+const union = (lists: (readonly string[] | undefined)[]) => [...new Set(lists.flatMap(l => l ?? []))];
+const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({ ...baseRoles,
+  ...Object.fromEntries(Object.entries(moduleAdministrators).map(([role, a]) => [role, union([...a.from.map(r => baseRoles[r]), a.add, [MODULE_REQUEST]])])) });
+
 const ministryRoles = new Set([
   'ministry-finance-reviewer', 'ministry-auditor', 'state-oversight-reader', 'department-secretariat', 'hrice-commissioner', 'state-parishat-member',
   'deputy-commissioner', 'assistant-commissioner', 'district-parishat-member', 'jurisdiction-reviewer',
@@ -144,6 +151,8 @@ export const retiredRoles: Readonly<Record<string, string>> = Object.freeze({
   'photo-enrollment-operator': 'access-administrator',
   'temple-sponsor': 'access-administrator',
   'jurisdiction-reviewer': 'assistant-commissioner',
+  // MA-1 (Shashi 2026-12-18): supervisor and officer roles replaced by one administrator per module.
+  ...replacedByAdministrator,
 });
 export const isRetiredRole = (role: string) => Object.hasOwn(retiredRoles, role);
 
@@ -192,6 +201,12 @@ const preparation: Record<string,string[]> = {
   'finance-approver': ['finance.review','verify.refunds'],
   'procurement-sanctioner': ['procurement.review'],
 };
+// An administrator prepares what the roles it replaces prepared (MA-1).
+for (const [role, a] of Object.entries(moduleAdministrators)) {
+  const prep = union([...a.from.map(r => preparation[r]), a.add?.filter(p => ['tariff.propose', 'ticket.slot.configure', 'slot.configure', 'hospitality.rate.propose', 'policy.propose'].includes(p))]);
+  if (a.from.includes('ticketing-supervisor')) prep.push('tariff.read', 'tariff.propose');
+  if (prep.length) preparation[role] = [...new Set(prep)];
+}
 // One approval line (AL-1): decisions that otherwise need a third person at a temple of two (the tender award signed by someone who
 // neither prepared nor evaluated, an audit finding closed by someone other than its recorder) are the EO's.
 const lineDecisions = ['tender.award', 'audit.finding.close'];

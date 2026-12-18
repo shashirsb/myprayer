@@ -42,8 +42,8 @@ test('cash handover separates float, cashier count and variance approval',()=>{
   const {steps}=guide('Cash handover','cashier');
   assert.deepEqual(steps.map(s=>s.current),[true,false,true,true,false,false,false]);
   assert.equal(steps[0].label,'Request opening cash');
-  assert.deepEqual(steps[1].roles,['access-administrator','ticketing-supervisor']);
-  assert.deepEqual(steps[5].roles,['finance-approver']);
+  assert.deepEqual(steps[1].roles,['access-administrator','ticketing-supervisor','ticketing-administrator','staff-administrator']);
+  assert.deepEqual(steps[5].roles,['finance-approver','hundi-administrator']);
 });
 test('removing plan items differs from cancelling a booking',()=>{
   assert.equal(guide('Booking cancellation','accommodation-worker').steps.some(s=>s.kind==='Delete'),false);
@@ -62,7 +62,7 @@ test('a pending request points to the right review and keeps ambiguous choices a
 test('meal and accommodation slip reprints have different approval roles',()=>{
   for (const [group,expected] of [['prasada','ticketing-supervisor'],['accommodation','accommodation-supervisor']]) {
     const data=describeRoles(group,'Printed slip',new Map([[group,[expected]]]),{role:expected,permissions:[...roleTemplate(expected)]});
-    assert.deepEqual(data?.steps.find(s=>s.kind==='Review')?.roles,[expected]);
+    assert.deepEqual(data?.steps.find(s=>s.kind==='Review')?.roles?.filter(r=>!r.endsWith('-administrator')),[expected]);
   }
 });
 
@@ -86,10 +86,11 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
   assert.deepEqual([...duties].sort(),['Approver','Executor','Maker','Reconciler','Verifier']);
   const offering=describeRoles('group','Offering',menus,active)!;
   assert.deepEqual(offering.steps.map(s=>s.roles), [
-    ['ticketing-supervisor'],['ticketing-supervisor'],['executive-officer'],
-    ['executive-officer'],['catalogue-reviewer'],['ticketing-supervisor'],
+    ['ticketing-supervisor','ticketing-administrator'],['ticketing-supervisor','ticketing-administrator'],['executive-officer'],
+    ['executive-officer','ticketing-administrator'],['catalogue-reviewer'],['ticketing-supervisor','ticketing-administrator'],
   ]);
-  assert.deepEqual(describeRoles('group','Rate',menus,active)!.steps.map(s=>s.roles),[['module-supervisor'],['executive-officer']]);
+  assert.deepEqual(describeRoles('group','Rate',menus,active)!.steps.map(s=>s.roles),[['module-supervisor','accommodation-administrator','prasada-administrator',
+    'sanitation-administrator','festival-administrator','amenities-administrator','institutions-administrator'],['executive-officer']]);
   for (const permission of ['tariff.approve','policy.approve','purchase.request.approve','estate.lease.approve',
     'refund.approve','adjustment.approve','contract.payment.approve','staff.assignment.approve']) {
     // Temple side: only the Executive Officer. Ministry side: the district Deputy Commissioner approves first hires (rule SA-1) only.
@@ -99,8 +100,8 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
   // Day-to-day decisions stay with the supervisor on the spot; the EO holds them only for requests escalated by the same-person rule
   // (src/escalation.ts checks the record). The procurement sanctioner signs tender awards, so the EO who sanctions the estimate is never
   // also the award signer (roles-simplify RS-7..RS-9).
-  for (const [permission, holders] of Object.entries({'room.block.approve':['executive-officer','accommodation-supervisor'],'ticket.reprint.approve':['executive-officer','ticketing-supervisor'],
-    'admission.exception.approve':['executive-officer','ticketing-supervisor'],'tender.award':['procurement-sanctioner']}))
+  for (const [permission, holders] of Object.entries({'room.block.approve':['executive-officer','accommodation-supervisor','accommodation-administrator'],'ticket.reprint.approve':['executive-officer','ticketing-supervisor','ticketing-administrator'],
+    'admission.exception.approve':['executive-officer','ticketing-supervisor','ticketing-administrator'],'tender.award':['procurement-sanctioner']}))
     assert.deepEqual(allRoles().filter(role=>!isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),holders,permission);
 });
 

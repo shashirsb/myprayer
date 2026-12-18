@@ -71,7 +71,8 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/ticketing/tills/accept': async (h, s, b) => ok(200, { ...await h.tills.accept(s, b), drawerUrl: tillsPageUrl }),
   '/v1/ticketing/tills/cancel': async (h, s, b) => ok(200, { ...await h.tills.cancel(s, b), drawerUrl: tillsPageUrl }),
   '/v1/ticketing/tills/close': async (h, s, b) => ok(200, { ...await h.tills.close(s, b), drawerUrl: tillsPageUrl }),
-  '/v1/ticketing/tills/receive': async (h, s, b) => ok(200, { ...await h.tills.receive(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/counter/close': async (h, s, b) => ok(201, { ...await h.tills.closeCounter(s, b), drawerUrl: '/temple/counter/work' }),
+  '/v1/ticketing/tills/receive': async (h, s, b) => ok(200, { ...await h.tills.receive(s, b), drawerUrl: b.returnTo === 'counters' ? '/temple/counters' : tillsPageUrl }),
   '/v1/ticketing/tills/decide': async (h, s, b) => ok(200, { ...await h.tills.decide(s, b), drawerUrl: tillsPageUrl }),
   ...institutionalRoutes,
   // Pre-GCP batch 5: module 9 lease lifecycle and revenue office, module 10 devotee support (src/estate-http.ts, src/grievance-support-http.ts).

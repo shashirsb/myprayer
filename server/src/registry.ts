@@ -95,8 +95,9 @@ export const writableStates: readonly ModuleState[] = ['configuring', 'awaiting_
 // Ministry two-person transitions (registry.propose -> registry.approve). Activation from configuring is also reachable via the
 // temple's own submission, which still needs the same independent Ministry approval.
 const ministryTransitions: Record<ModuleState, readonly ModuleState[]> = {
-  not_requested: ['configuring', 'retired'], requested: ['configuring', 'retired'], configuring: ['active', 'retired'],
-  awaiting_approval: [], active: ['suspended', 'retired'], suspended: ['active', 'configuring', 'retired'], retired: ['configuring'],
+  // MA-1 (Shashi 2026-12-18): the District Commissioner's approval of a temple's request opens e-tickets at once (no setup stage first).
+  not_requested: ['configuring', 'active', 'retired'], requested: ['configuring', 'active', 'retired'], configuring: ['active', 'retired'],
+  awaiting_approval: [], active: ['suspended', 'retired'], suspended: ['active', 'configuring', 'retired'], retired: ['configuring', 'active'],
 };
 export const templeIdPattern = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 const externalValuePattern = /^[A-Za-z0-9][A-Za-z0-9/._-]{0,39}$/;

@@ -11,6 +11,7 @@ import { itmsIdentity } from './temple-profile.ts';
 //               assessment is too old, if a dependent module is still active, or (retirement) if commitments remain. Activation and reactivation
 //               refuse while a dependency is not active; reactivation lists the commitments that fell inside the suspension for follow-up.
 import { soleOfficerActor } from './ministry-line.ts';
+import { isModuleAdministrator, modulesOfAdministrator } from './module-administrators.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
@@ -53,6 +54,17 @@ export const moduleMeta: Record<HospitalityModule, Meta> = {
   procurement: { label: 'Procurement', does: 'Budget heads, indents, quotations, orders, invoices and payments.', family: 'PX', setup: [['procBudgets', 'Budget heads']] },
   maintenance: { label: 'Maintenance contractor bills', does: 'Contractor bills for maintenance work orders, payout and warranty rework.', family: 'PX', setup: [] },
 };
+// Modules outside the hospitality registry that open the same way (MA-1): e-tickets (src/registry.ts) and donations and hundi (src/funds.ts).
+// Their own services hold the state and the Ministry's change; the catalogue holds the request and the EO's approval.
+export const externalModules = ['ticketing', 'funds'] as const;
+export type ExternalModuleKey = typeof externalModules[number];
+export type ExternalModule = { label: string; state(t: TempleRecord): Promise<string>;
+  // The Ministry's change for `to`, and its decision (the sole Ministry officer decides his own proposal at once, ML-1).
+  propose(session: string, t: TempleRecord, to: string, reason: string): Promise<{ id: string }>;
+  decide(session: string, changeId: string, reason: string): Promise<unknown> };
+const isExternal = (v: unknown): v is ExternalModuleKey => typeof v === 'string' && (externalModules as readonly string[]).includes(v);
+const externalTransitions: Record<string, string[]> = { ...{ not_requested: ['active'], requested: ['active'], configuring: ['active'], awaiting_approval: ['active'] },
+  active: ['suspended', 'retired'], suspended: ['active', 'retired'], retired: ['active'] };
 const isModule = (v: unknown): v is HospitalityModule => typeof v === 'string' && (hospitalityModules as readonly string[]).includes(v);
 const transitions: Record<string, string[]> = { not_requested: ['active'], active: ['suspended', 'retired'], suspended: ['active', 'retired'], retired: ['active'] };
 
@@ -140,6 +152,7 @@ export function makeModuleGuard(options: { production?: boolean }) {
 export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & { proposeModule: (session: string, body: Record<string, unknown>) => Promise<ModuleChange>; decideModule?: (session: string, body: Record<string, unknown>) => Promise<unknown> }) {
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, guarded, can, readAs, synthetic } = core;
+  const external: Partial<Record<ExternalModuleKey, ExternalModule>> = {};
   const production = !!options.production;
   const settingsOf = (t: TempleRecord) => registryFamily.forDistrict(store, t.stateScope, t.jurisdiction, production);
   const ministry = (t: TempleRecord) => ({ id: t.stateScope, jurisdiction: t.jurisdiction });
@@ -195,7 +208,13 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       const requests = (await store.find('moduleRequests', { institution: t.id }, 500)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(reqView);
       const impacts = (await store.find('moduleImpacts', { institution: t.id }, 500)).sort((a, b) => b.at.localeCompare(a.at));
       await store.record(event(op, 'allowed', own(t), t.id, { viewer: v.as, modules: modules.length, requests: requests.filter(r => r.status === 'requested').length }));
+      // MA-1: e-tickets and donations and hundi are asked for here too; which modules this viewer may ask for (the EO: any).
+      const others = [];
+      for (const [key, m] of Object.entries(external) as [ExternalModuleKey, ExternalModule][]) others.push({ module: key, label: m.label, state: await m.state(t), next: externalTransitions[await m.state(t)] ?? [] });
+      const role = op.actor.assignment?.role ?? '';
+      const asks = v.as !== 'temple' || !can(op, 'registry.module.request', own(t)) ? [] : role === 'executive-officer' ? [...hospitalityModules, ...others.map(o => o.module)] : modulesOfAdministrator(role);
       return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, ...itmsIdentity(t), jurisdiction: t.jurisdiction }, viewer: v.as, today, personId: op.actor.personId,
+        role, asks, others, eo: v.as === 'temple' && role === 'executive-officer' && can(op, 'registry.module.request', own(t)),
         ticketing: { state: t.ticketing.state, kinds: t.ticketing.kinds }, modules, requests, impacts, settings: s, rules: { sources: rg.sources, productionReady: rg.productionReady, missing: rg.missing },
         can: { request: v.as === 'temple' && can(op, 'registry.module.request', own(t)), forward: v.as === 'ministry' && !!core.decide(op, 'registry.propose', ministry(t), { amountMinor: 0 }),
           acknowledge: v.as === 'ministry' && (!!core.decide(op, 'registry.propose', ministry(t), { amountMinor: 0 }) || !!core.decide(op, 'registry.approve', ministry(t), { initiatorPersonId: 'registry:none', amountMinor: 0 })) } };
@@ -205,25 +224,65 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       const a = op.actor.assignment, t = a ? await options.registry.temple(a.institution) : null;
       if (!t || !can(op, 'registry.module.request', own(t))) return refuse(op, 'permission_denied', 403, t ? own(t) : undefined);
       if (production && !(await settingsOf(t)).productionReady) return refuse(op, 'registry_rules_pending', 409, own(t), t.id);
-      const module = isModule(body.module) ? body.module : null, requestKey = keyOf(body), reason = text(body.reason, 10, 300);
-      const state = module ? await stateOf(store, t, module) : null;
+      const ext = isExternal(body.module) ? external[body.module] : undefined;
+      const module = isModule(body.module) || ext ? body.module as string : null, requestKey = keyOf(body), reason = text(body.reason, 10, 300);
+      // MA-1: a module administrator asks only for its own module; the Executive Officer may ask for any (and then nobody at the temple approves
+      // it again: the same-person rule passes it straight to the District Commissioner).
+      const eo = a!.role === 'executive-officer';
+      if (module && !eo && isModuleAdministrator(a!.role) && !modulesOfAdministrator(a!.role).includes(module)) return refuse(op, 'not_module_administrator', 403, own(t), t.id, { module });
+      const state = module ? ext ? await ext.state(t) : await stateOf(store, t, module) : null;
       const to = body.to === 'active' || body.to === 'suspended' || body.to === 'retired' ? body.to : null;
-      const invalid = !requestKey ? 'request_key_required' : !module ? 'invalid_module' : !to || !(transitions[state!] ?? []).includes(to) ? 'invalid_module_change' : !reason ? 'reason_required' : null;
+      const allowed = module ? (ext ? externalTransitions : transitions)[state!] ?? [] : [];
+      const invalid = !requestKey ? 'request_key_required' : !module ? 'invalid_module' : !to || !allowed.includes(to) ? 'invalid_module_change' : !reason ? 'reason_required' : null;
       if (invalid) return refuse(op, invalid, 400, own(t), t.id, { module: module ?? 'invalid', to: to ?? 'invalid' });
-      const s = (await settingsOf(t)).settings as RegistrySettings, e = await entryFor(t, module!, s, istDay(op.at));
+      const s = (await settingsOf(t)).settings as RegistrySettings;
+      const e = ext ? null : await entryFor(t, module as HospitalityModule, s, istDay(op.at));
       return guarded(op, own(t), t.id, async tx => {
         const [seen] = await tx.find('moduleRequests', { institution: t.id, requestKey: requestKey! });
         if (seen) { if (seen.requestedBy !== op.actor.personId || seen.module !== module) throw new Refusal('request_key_reused', 409); return { request: reqView(seen), replayed: true }; }
         const at = tx.now().toISOString(), seq = await tx.nextNumber(t.id, 'RG-MR');
         const r: ModuleRequest = { id: randomUUID(), institution: t.id, jurisdiction: t.jurisdiction, stateScope: t.stateScope, number: `${t.registryCode}/MR/${String(seq).padStart(6, '0')}`, requestKey: requestKey!,
-          module: module!, to: to!, reason: reason!, status: 'requested', openKey: t.id + ':' + module, requestedBy: op.actor.personId, requestedAt: at,
-          preview: { from: state!, missingDependencies: e.dependencies.filter(d => d.enforced && d.state !== 'active').map(d => d.module), activeDependents: e.dependents.filter(d => d.enforced && d.state === 'active').map(d => d.module), setup: e.setup, rulesReady: e.rules.ready, commitments: e.commitments },
-          version: 1, history: [entry(op.actor.personId, at, 'requested')], ...synthetic(op) };
+          module: module!, to: to!, reason: reason!, status: eo ? 'requested' : 'awaiting_eo', openKey: t.id + ':' + module, requestedBy: op.actor.personId, requestedRole: a!.role, requestedAt: at,
+          preview: e ? { from: state!, missingDependencies: e.dependencies.filter(d => d.enforced && d.state !== 'active').map(d => d.module), activeDependents: e.dependents.filter(d => d.enforced && d.state === 'active').map(d => d.module), setup: e.setup, rulesReady: e.rules.ready, commitments: e.commitments }
+            : { from: state!, missingDependencies: [], activeDependents: [], setup: {}, rulesReady: true, commitments: 0 },
+          version: 1, history: [entry(op.actor.personId, at, 'requested'), ...(eo ? [entry(op.actor.personId, at, 'eo_approved')] : [])], ...(eo ? { eoApproved: { by: op.actor.personId, at, note: 'Asked by the Executive Officer' } } : {}), ...synthetic(op) };
         if (await tx.insert('moduleRequests', r) === 'duplicate') throw new Refusal('module_request_open', 409);
-        await tx.append(event(op, 'allowed', own(t), r.id, { request: r.number, module: module!, from: state!, to: to!, missingDependencies: r.preview.missingDependencies.length, commitments: r.preview.commitments, reasonChars: reason!.length }));
+        await tx.append(event(op, 'allowed', own(t), r.id, { request: r.number, module: module!, from: state!, to: to!, missingDependencies: r.preview.missingDependencies.length, commitments: r.preview.commitments, reasonChars: reason!.length, toEo: !eo }));
         return { request: reqView(r), replayed: false };
       });
     },
+    // MA-1: the Executive Officer approves an administrator's request (it then goes to the District Commissioner) or sends it back.
+    async eoDecide(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'registry.module.request.eo');
+      const r = typeof body.request === 'string' && uuidPattern.test(body.request) ? await store.get('moduleRequests', body.request) : null;
+      const t = r ? await options.registry.temple(r.institution) : null;
+      if (!r || !t) return refuse(op, 'request_not_found', 404);
+      const a = op.actor.assignment;
+      if (!a || a.role !== 'executive-officer' || a.institution !== t.id || !can(op, 'registry.module.request', own(t))) return refuse(op, 'permission_denied', 403, own(t), r.id);
+      if (r.requestedBy === op.actor.personId) return refuse(op, 'self_approval', 403, own(t), r.id);
+      const outcome = body.outcome === 'approve' || body.outcome === 'send_back' ? body.outcome : null, note = text(body.note, 5, 300);
+      if (!outcome || !note) return refuse(op, !outcome ? 'invalid_outcome' : 'note_required', 400, own(t), r.id);
+      if (r.status !== 'awaiting_eo') return refuse(op, 'request_already_handled', 409, own(t), r.id, { status: r.status });
+      return guarded(op, own(t), r.id, async tx => {
+        const x = (await tx.get('moduleRequests', r.id))!;
+        if (x.status !== 'awaiting_eo') throw new Refusal('request_already_handled', 409);
+        const at = tx.now().toISOString();
+        const set = outcome === 'approve' ? { status: 'requested' as const, eoApproved: { by: op.actor.personId, at, note: note! } } : { status: 'declined' as const, declined: { by: op.actor.personId, at, note: note!, eo: true } };
+        if (!await tx.update('moduleRequests', x.id, { version: x.version }, { ...set, version: x.version + 1, history: [...x.history, entry(op.actor.personId, at, outcome === 'approve' ? 'eo_approved' : 'eo_sent_back')] } as never, outcome === 'approve' ? [] : ['openKey'])) throw new Refusal('concurrent_change', 409);
+        await tx.append(event(op, 'allowed', own(t), x.id, { request: x.number, module: x.module, to: x.to, outcome: outcome!, noteChars: note!.length }));
+        return { request: reqView({ ...x, ...set, version: x.version + 1 } as ModuleRequest), replayed: false };
+      });
+    },
+    // Requests waiting for the Executive Officer at the viewer's own temple (MA-1).
+    async awaitingEo(institution: string) {
+      return (await store.find('moduleRequests', { institution, status: 'awaiting_eo' }, 200)).sort((a, b) => a.requestedAt.localeCompare(b.requestedAt)).map(reqView);
+    },
+    // The temple's latest request for a module (any status), for the e-ticket and fund paths (MA-1).
+    async latestRequest(institution: string, module: string) {
+      const r = (await store.find('moduleRequests', { institution, module }, 500)).sort((x, y) => y.requestedAt.localeCompare(x.requestedAt))[0];
+      return r ? reqView(r) : null;
+    },
+    bindExternal(modules: Partial<Record<ExternalModuleKey, ExternalModule>>) { Object.assign(external, modules); },
     // A Ministry registry operator forwards the request as a module change (src/hospitality-core.ts proposeModule) or declines it.
     async handleRequest(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'registry.module.request.handle');
@@ -236,7 +295,8 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       const outcome = body.outcome === 'forward' || body.outcome === 'decline' ? body.outcome : approveNow ? 'forward' as const : null, note = text(body.note, 5, 300);
       if (!outcome || !note) return refuse(op, !outcome ? 'invalid_outcome' : 'note_required', 400, own(t), r.id);
       if (r.status !== 'requested') return refuse(op, 'request_already_handled', 409, own(t), r.id, { status: r.status });
-      const change = outcome === 'forward' ? await options.proposeModule(session, { temple: t.id, module: r.module, state: r.to, reason: `${r.number}: ${note}`.slice(0, 250) }) : null;
+      const ext = isExternal(r.module) ? external[r.module] : undefined;
+      const change = outcome === 'forward' ? ext ? await ext.propose(session, t, r.to, `${r.number}: ${note}`.slice(0, 250)) : await options.proposeModule(session, { temple: t.id, module: r.module, state: r.to, reason: `${r.number}: ${note}`.slice(0, 250) }) : null;
       return guarded(op, own(t), r.id, async tx => {
         const x = (await tx.get('moduleRequests', r.id))!;
         if (x.status !== 'requested') throw new Refusal('request_already_handled', 409);
@@ -245,7 +305,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
         if (!await tx.update('moduleRequests', x.id, { version: x.version }, { ...set, version: x.version + 1, history: [...x.history, entry(op.actor.personId, at, outcome!)] } as never, ['openKey'])) throw new Refusal('concurrent_change', 409);
         await tx.append(event(op, 'allowed', own(t), x.id, { request: x.number, module: x.module, outcome: outcome!, ...(change ? { change: change.id } : {}), noteChars: note!.length }));
         return { request: reqView({ ...x, ...set, version: x.version + 1 } as ModuleRequest), change, replayed: false };
-      }).then(async done => approveNow && done.change ? { ...done, decided: await options.decideModule!(session, { change: done.change.id, decision: 'approve', reason: note }) } : done);
+      }).then(async done => approveNow && done.change ? { ...done, decided: ext ? await ext.decide(session, done.change.id, note!) : await options.decideModule!(session, { change: done.change.id, decision: 'approve', reason: note }) } : done);
     },
     async withdrawRequest(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'registry.module.request.withdraw');
@@ -255,7 +315,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       return guarded(op, { id: r.institution, jurisdiction: r.jurisdiction }, r.id, async tx => {
         const x = (await tx.get('moduleRequests', r.id))!;
         if (x.status === 'withdrawn') return { request: reqView(x), replayed: true };
-        if (x.status !== 'requested') throw new Refusal('request_already_handled', 409);
+        if (x.status !== 'requested' && x.status !== 'awaiting_eo') throw new Refusal('request_already_handled', 409);
         const at = tx.now().toISOString();
         if (!await tx.update('moduleRequests', x.id, { version: x.version }, { status: 'withdrawn', version: x.version + 1, history: [...x.history, entry(op.actor.personId, at, 'withdrawn')] } as never, ['openKey'])) throw new Refusal('concurrent_change', 409);
         await tx.append(event(op, 'allowed', { id: x.institution, jurisdiction: x.jurisdiction }, x.id, { request: x.number }));
@@ -307,7 +367,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
         const pending = changes.find(c => c.status === 'pending' && c.to === 'active') ?? null;
         const approved = changes.filter(c => c.status === 'approved' && c.to === 'active').sort((x, y) => (y.decidedAt ?? '').localeCompare(x.decidedAt ?? ''))[0];
         const request = (await store.find('moduleRequests', { institution: t.id, module }, 500)).sort((x, y) => y.requestedAt.localeCompare(x.requestedAt))[0] ?? null;
-        const milestones: Milestone[] = activationMilestones(state, request, pending, approved?.decidedAt);
+        const milestones: Milestone[] = activationMilestones(state, request, pending, approved?.decidedAt, module);
         const needs = edgesOf(s).filter(([m]) => m === module).map(([, n]) => n);
         if (needs.length) {
           const missing = [];

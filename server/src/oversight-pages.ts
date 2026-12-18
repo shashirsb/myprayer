@@ -1,3 +1,4 @@
+import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 18 screens (Government oversight). Temple: /temple/oversight (the temple's red flags with responses due, remediation steps, scheduled
 // visits, the inbox). Ministry: /ministry/oversight (the jurisdiction-scoped dashboard with drill-down lists, one flag with its evidence and the
@@ -239,7 +240,7 @@ function modulesSection(v: Mods) {
       const next = x.module === 'active' ? [['suspended', 'Suspend'], ['retired', 'Retire']] : [['active', 'Activate']];
       const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'oversight-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), `Approve: ${ch.from} → ${ch.to}`)
           : `<span data-module-pending>${e(ch.from)} → ${e(ch.to)} proposed by ${e(ch.proposedBy)}; a different approver with jurisdiction decides</span>`)
-        : v.canPropose ? form('/v1/hospitality/module/propose', 'oversight-module-propose', hidden('temple', x.temple.id) + hidden('module', 'oversight') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
+        : v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', 'oversight-module-propose', hidden('temple', x.temple.id) + hidden('module', 'oversight') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
       return [e(x.temple.name), `<span data-oversight-module="${e(x.temple.id)}:${e(x.module)}">${e(moduleWords[x.module] ?? x.module)}</span>`, `<small>${x.rulesMissing.length}</small>`, action];
     }), empty: 'No temples in your scope.' }));
 }

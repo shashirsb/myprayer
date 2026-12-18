@@ -4,7 +4,10 @@ import { drawer, escapeHtml } from './drawer.ts';
 import { serviceKinds } from './registry.ts';
 import type { ModuleState, RegistryChange, TempleRecord, TicketingSettings } from './registry.ts';
 import { chip, table } from './layout.ts';
-import { ministryTicketingCard, pathCard, personCard, roleEmptyCard, REQUEST_REASON, SUBMIT_REASON, ticketingStops } from './eticket-path.ts';
+import { ministryTicketingCard, pathCard, personCard, roleEmptyCard, ticketingStops } from './eticket-path.ts';
+import type { TicketingRequest } from './eticket-path.ts';
+import { moduleRequestForm } from './module-path.ts';
+import { randomUUID } from 'node:crypto';
 import type { People } from './eticket-path.ts';
 
 export const registryUrl = '/ministry/registry';
@@ -208,25 +211,21 @@ export function ministryRegistryDrawer(options: {
 // (same endpoints, same fields), one stop at a time, with the people who act next. Only an independent Ministry approval makes the module active.
 // `people`: role holders for the stops (src/eticket-path.ts); `staff`: role counts for the last stop; `viewer`: the viewer's role and EO authority.
 export function templeSettingsDrawer(temple: TempleRecord, changes: RegistryChange[], permissions: string[],
-  options: { people?: People; staff?: Record<string, number> | null; viewer?: { role: string; eoFinal?: boolean } } = {}) {
+  options: { people?: People; staff?: Record<string, number> | null; viewer?: { role: string; eoFinal?: boolean }; request?: TicketingRequest; counters?: number | null } = {}) {
   const selector = permissions.includes('registry.module.request');
   const { state, kinds } = temple.ticketing;
   const viewer = options.viewer ?? { role: selector ? 'executive-officer' : 'staff' };
   const people = options.people ?? {};
-  const stops = ticketingStops(temple, changes, viewer, options.staff);
-  const prefilled = (value: string) => `<label>Reason for the Ministry (you can change it) <textarea name="reason" maxlength="250" required>${escapeHtml(value)}</textarea></label>`;
-  const forms = selector ? {
-    request: form('module/request', `<fieldset><legend>Services to sell</legend>${kindBoxes(kinds.length ? kinds : serviceKinds)}</fieldset>` + prefilled(REQUEST_REASON), 'Send the request to the Ministry', 'request'),
-    submit: form('module/submit', prefilled(SUBMIT_REASON), 'Ask the Ministry to switch on', 'submit'),
-  } : {};
+  const stops = ticketingStops(temple, changes, viewer, options.staff, options.request ?? null, options.counters);
+  // MA-1: the request goes to the Executive Officer, then the District Commissioner (src/module-catalogue.ts).
+  const forms = selector ? { request: moduleRequestForm('ticketing', 'e-tickets', 'tk-' + randomUUID()) } : {};
   // Kept from the old page: the setup form (service types) while the request is open, and the change history with its withdraw form.
-  const setup = selector && (state === 'requested' || state === 'configuring')
-    ? '<h3>Change the services</h3><p class="note">Tick the services the temple will sell. The Ministry sees the change on the request.</p>' +
-      form('module/setup', `<fieldset><legend>Services to sell</legend>${kindBoxes(kinds)}</fieldset>` + reasonField, 'Save services', 'setup') : '';
+  const setup = '';
+  void kinds;
   const history = changes.slice(0, 8).map(c => changeSection(c, { withdraw: selector && c.kind === 'activation' })).join('');
   const more = (itmsIdentity(temple).temple_id ? '<p>Temple ID <strong>' + escapeHtml(temple.temple_id!) + '</strong></p>' : '') + facts(temple) + setup +
     '<h3>Recent changes</h3>' + (history || '<p>No registry changes yet.</p>');
   const status = `<span class="chip chip-${state === 'active' ? 'ok' : state === 'not_requested' ? 'neutral' : 'warn'}">${escapeHtml(stateLabel[state] ?? state)}</span>`;
-  return drawer({ id: 'registry-title', title: 'Open e-ticketing', subtitle: temple.name, status, close: '/temple', back: catalogueUrl, backLabel: 'Setup and catalogue',
+  return drawer({ id: 'registry-title', title: 'Open e-tickets', subtitle: temple.name, status, close: '/temple', back: catalogueUrl, backLabel: 'Setup and catalogue',
     body: pathCard(stops, people, { forms, more, moreLabel: 'More details: registry record, services and recent changes' }) });
 }

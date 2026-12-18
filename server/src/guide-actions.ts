@@ -4,6 +4,7 @@ export type GuideAction = { label: string; kind: 'Create' | 'Modify' | 'Review' 
 export const guideActions: Record<string, GuideAction[]> = {
   'Module activation': [
     { label: 'Request or withdraw', kind: 'Create', anyOf: ['registry.module.request'] },
+    { label: 'Executive Officer approves', kind: 'Review', anyOf: ['registry.module.request'] },
     { label: 'Ministry review', kind: 'Review', anyOf: ['registry.propose'] },
     { label: 'Decision', kind: 'Review', anyOf: ['registry.approve'] },
   ],

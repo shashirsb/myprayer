@@ -1,3 +1,4 @@
+import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 16 screens (Tenders, Contracts & Works). Temple: the board (tenders, vendors, contracts), the tender page (timeline, sealed bids until the
 // opening, evaluation, award signatures, the public notice) and the contract page (items, amendments, milestones, measurement book, bills,
@@ -373,7 +374,7 @@ function ministryPage(v: MinistryView, people: People = {}) {
       const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'tender-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), `Approve: ${ch.from} → ${ch.to}`)
           : `<span data-module-pending>${e(ch.from)} → ${e(ch.to)} proposed by ${e(named(ch.proposedBy)?.p.name ?? ch.proposedBy)}; a different registry approver decides</span>` +
             ((people['registry-approver'] ?? []).filter(p => p.login !== ch.proposedBy).length ? `<div class="person-grid">${(people['registry-approver'] ?? []).filter(p => p.login !== ch.proposedBy).slice(0, 2).map(p => personCard(p, 'registry-approver', 'Decides')).join('')}</div>` : ''))
-        : v.canPropose ? form('/v1/hospitality/module/propose', 'tender-module-propose', hidden('temple', x.temple.id) + hidden('module', 'tenders') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Send for approval') : '—';
+        : v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', 'tender-module-propose', hidden('temple', x.temple.id) + hidden('module', 'tenders') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Send for approval') : '—';
       return [e(x.temple.name), e(x.module), action];
     }), empty: 'No temples in your scope.' })) : '';
   const missing = [...new Set(v.rows.flatMap(x => x.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));

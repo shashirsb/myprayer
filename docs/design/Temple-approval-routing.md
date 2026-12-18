@@ -215,3 +215,17 @@ A temple module that is not open shows one sidebar line with a "Not open" tag
 and no sub-menus (`temple.ts` closeModules). The line opens the module's own
 page, which says how to open it. E-ticketing keeps its setup pages while it is
 being set up; Counter and Gate show "Not open" until ticketing is live.
+
+## MA-1 One administrator per module (Shashi, 2026-12-18)
+
+**Roles.** Each module has one administrator role (e-ticket administrator, hundi administrator, accommodation administrator, and so on; the list is `moduleAdministrators` in `server/src/module-administrators.ts`). The administrator creates, changes, deletes and sets up everything in that module and puts workers on the work. Workers only do the work. The supervisor-type roles an administrator replaces (ticketing supervisor, accommodation supervisor, module supervisor, maintenance supervisor, ritual lead, grievance officer, procurement officer, evaluation panel member, finance approver, asset valuer, works certifier, access administrator) are retired: no new grants, and grants that already exist keep working until they are reissued. At a small temple one person can hold several administrator roles.
+
+**Opening or closing a module.** Three steps, nothing else:
+
+1. The module's administrator asks (Modules page). An administrator can ask only for their own module. The EO may also ask.
+2. The Executive Officer approves or sends it back. When the EO asked, this step is skipped (same-person rule).
+3. The District Commissioner approves (ML-1; under `MYPRAYER_MINISTRY_APPROVALS=cascade` the Ministry operator forwards and an approver decides). The approval opens or closes the module. There is no separate switch-on.
+
+This applies to the registry modules, e-tickets and donations/hundi alike. The Ministry's own "propose a module change" forms are hidden unless cascade is on. Workflows inside a module (hundi counting and corrections, refunds, prices, purchases...) keep their own approvals.
+
+**E-tickets.** The e-ticket administrator creates a counter and puts a worker on it on one page (`/temple/counters`). No opening cash (till), no device set-up: outside production a new counter gets the built-in test printer. A cash sale no longer needs an open till (`counter_till.requireOpenTillForCash` defaults to false). When the worker closes the counter they enter the cash they counted; the administrator counts it again and confirms. A difference goes to the EO.

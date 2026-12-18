@@ -71,7 +71,9 @@ export const pilotDefaults: { [K in PolicyKind]: { parameters: PolicyParams[K]; 
     basis: '30-minute expiry kept for the pilot by the owner on 2026-12-05. Booked-day limit is an open decision: the conservative pilot default allows exceptions only on the booked IST day.',
   },
   counter_till: {
-    parameters: { maxFloatMinor: 500_000, varianceToleranceMinor: 0, blindCount: true, requireOpenTillForCash: true },
+    // MA-1 (Shashi 2026-12-18): no till and no opening float; cash is counted when the cashier closes the counter (closeCounter).
+    // MYPRAYER_COUNTER_TILLS=required restores the earlier pilot default (cash only into an open till), for the till tests.
+    get parameters() { return { maxFloatMinor: 500_000, varianceToleranceMinor: 0, blindCount: true, requireOpenTillForCash: process.env.MYPRAYER_COUNTER_TILLS === 'required' }; },
     label: 'Pilot default v0 (demo/pilot only)',
     basis: 'Engineering proposal (pre-GCP batch 2, M04-02): float up to Rs 5,000 per counter, no tolerated variance, blind counts, cash only into an open till (pre-GCP batch 3). Not a departmental decision; the cash-handling rules need the department.',
   },

@@ -1,3 +1,4 @@
+import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 13 screens (Festival Control). Temple: the festival board, the festival page (plan, zone board, shifts, counts and queue actions, incidents,
 // notices, sanitation requests, departures, after-action review, audit trail) with right drawers for every action: a new plan, plan sections, the
@@ -392,7 +393,7 @@ function ministryPage(v: MinistryView) {
       const next = x.module === 'active' ? [['suspended', 'Suspend'], ['retired', 'Retire']] : [['active', 'Activate']];
       const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'festival-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), `Approve: ${ch.from} → ${ch.to}`)
           : `<span data-module-pending>${e(ch.from)} → ${e(ch.to)} proposed by ${e(ch.proposedBy)}; a different approver with jurisdiction decides</span>`)
-        : v.canPropose ? form('/v1/hospitality/module/propose', 'festival-module-propose', hidden('temple', x.temple.id) + hidden('module', 'festivals') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
+        : v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', 'festival-module-propose', hidden('temple', x.temple.id) + hidden('module', 'festivals') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
       return [e(x.temple.name), e(x.module), action];
     }), empty: 'No temples in your scope.' })) : '';
   const missing = [...new Set(v.rows.flatMap(x => x.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));

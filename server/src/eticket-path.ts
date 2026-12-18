@@ -12,7 +12,7 @@ export type Person = { name: string; phone?: string; login?: string; personId?: 
 export type People = Record<string, Person[]>;
 export type StopState = 'done' | 'now' | 'waiting' | 'later';
 export type Stop = {
-  id: 'ask' | 'open' | 'setup' | 'submit' | 'on' | 'staff'; n: number; title: string; state: StopState;
+  id: 'ask' | 'eo' | 'dc' | 'open' | 'setup' | 'submit' | 'on' | 'staff'; n: number; title: string; state: StopState;
   // Roles that act on this stop, in order. `mine`: the viewer's own role acts here.
   who: string[]; mine: boolean; detail: string; status?: string; wait?: { text: string; href: string; label: string };
   form?: 'request' | 'submit'; action?: { label: string; href: string };
@@ -28,48 +28,43 @@ export const SUBMIT_REASON = 'Darshan and seva, prices and time slots are set up
 export const FORWARD_REASON = 'Forwarding the temple’s request to open e-ticketing setup.';
 export const APPROVE_REASON = 'Checked the temple and its request. Approved.';
 
-export function ticketingStops(temple: TempleRecord, changes: RegistryChange[], viewer: Viewer, staff?: Record<string, number> | null): Stop[] {
+// MA-1 (Shashi 2026-12-18): the e-ticket administrator asks (or the EO), the EO approves, the District Commissioner approves, and e-tickets
+// are open. There is no setup stage before opening and no second "switch on". After it opens: tickets and prices, then counters and workers.
+// `request`: the temple's latest module request for e-tickets (src/module-catalogue.ts).
+export type TicketingRequest = { status: string; to: string; requestedAt: string; reason: string; eoApproved?: { at: string; note: string }; declined?: { note: string } } | null;
+export function ticketingStops(temple: TempleRecord, changes: RegistryChange[], viewer: Viewer, staff?: Record<string, number> | null, request: TicketingRequest = null, counters?: number | null): Stop[] {
   const state = legacyStates[temple.ticketing.state] ?? temple.ticketing.state;
   const pending = changes.find(c => c.status === 'pending' && (c.kind === 'ticketing' || c.kind === 'activation'));
-  const toActive = pending && (pending.kind === 'activation' || pending.proposed.ticketing.state === 'active');
   const open = state === 'active';
-  const setupOpen = open || state === 'configuring' || state === 'awaiting_approval';
   const eo = viewer.role === 'executive-officer';
-  const supervisor = viewer.eoFinal ? 'ticketing-supervisor' : 'executive-officer';
+  const admin = viewer.role === 'ticketing-administrator';
+  const live = request && request.to === 'active' ? request.status : null;
+  const withEo = live === 'awaiting_eo', withDc = live === 'requested' || live === 'forwarded' || !!pending;
   const closed = state === 'suspended' || state === 'retired';
-  const asking = state === 'requested' || (!!pending && !toActive && !setupOpen);
-  const ask: Stop = { id: 'ask', n: 1, title: closed ? 'Ask the Ministry to reopen e-ticketing' : 'Ask the Ministry', who: ['executive-officer'], mine: eo,
-    state: setupOpen || asking ? 'done' : 'now',
-    detail: 'Tell the Ministry which services you will sell. Darshan and seva are ticked for you; change them if needed.',
-    status: setupOpen ? 'Done' : asking ? 'Sent ' + day(temple.updatedAt) : closed ? 'E-ticketing is ' + state : undefined, form: setupOpen || asking ? undefined : 'request' };
-  const openStop: Stop = { id: 'open', n: 2, title: 'Ministry opens setup', who: pending && !toActive ? ['registry-approver'] : ['registry-operator', 'registry-approver'], mine: false,
-    state: setupOpen ? 'done' : asking ? 'waiting' : 'later',
-    detail: pending && !toActive ? 'The registry operator has forwarded your request. A registry approver now approves it.'
-      : 'A registry operator forwards your request, then a different registry approver approves it. Setup opens as soon as it is approved.',
-    status: setupOpen ? 'Done' : pending && !toActive ? 'Forwarded ' + day(pending.proposedAt) : asking ? 'With the Ministry' : undefined,
-    wait: !setupOpen && eo ? { text: 'Get your ticketing supervisor on the roster so prices can be set up the day setup opens.', href: '/temple/staff', label: 'Open staff and roster' } : undefined };
-  const setup: Stop = { id: 'setup', n: 3, title: 'Set up tickets and prices', who: [supervisor], mine: viewer.role === supervisor || (eo && state === 'configuring'),
-    state: open || state === 'awaiting_approval' ? 'done' : state === 'configuring' ? 'now' : 'later',
-    detail: (viewer.eoFinal ? 'The ticketing supervisor adds each darshan and seva, proposes its price and opens time slots. ' : 'Add each darshan and seva, propose its price and open time slots. ') +
-      (eo ? 'You approve each price.' : 'The Executive Officer approves each price.'),
-    status: open || state === 'awaiting_approval' ? 'Done' : state === 'configuring' ? 'In progress' : undefined,
-    action: state === 'configuring' ? { label: 'Open the catalogue', href: '/temple/catalogue' } : undefined };
-  const submit: Stop = { id: 'submit', n: 4, title: 'Ask the Ministry to switch on', who: ['executive-officer'], mine: eo,
-    state: open || state === 'awaiting_approval' ? 'done' : state === 'configuring' ? 'now' : 'later',
-    detail: 'When the prices are approved and the first slots are open, send the temple for switch-on.',
-    status: open ? 'Done' : state === 'awaiting_approval' ? 'Sent ' + day(pending?.proposedAt ?? temple.updatedAt) : undefined,
-    form: state === 'configuring' ? 'submit' : undefined };
-  const on: Stop = { id: 'on', n: 5, title: 'Ministry switches on', who: ['registry-approver'], mine: false,
-    state: open ? 'done' : state === 'awaiting_approval' ? 'waiting' : 'later',
-    detail: 'A registry approver checks the setup and switches e-ticketing on. Sales start the moment it is on.',
-    status: open ? 'On' : state === 'awaiting_approval' ? 'With the Ministry' : undefined };
-  const stops = [ask, openStop, setup, submit, on];
+  const ask: Stop = { id: 'ask', n: 1, title: closed ? 'Ask to reopen e-tickets' : 'Ask to open e-tickets', who: ['ticketing-administrator', 'executive-officer'], mine: eo || admin,
+    state: open || withEo || withDc ? 'done' : 'now',
+    detail: 'The e-ticket administrator (or the Executive Officer) sends a short request. The EO approves it, then the District Commissioner.',
+    status: open ? 'Done' : withEo || withDc ? 'Sent ' + day(request?.requestedAt ?? pending?.proposedAt) : live === null && request?.status === 'declined' ? 'Sent back: ' + (request.declined?.note ?? '') : closed ? 'E-tickets are ' + state : undefined,
+    form: open || withEo || withDc ? undefined : 'request' };
+  const eoStop: Stop = { id: 'eo', n: 2, title: 'Executive Officer approves', who: ['executive-officer'], mine: eo,
+    state: open || withDc ? 'done' : withEo ? (eo ? 'now' : 'waiting') : 'later',
+    detail: eo ? 'Check the request. If you approve, it goes to the District Commissioner.' : 'The Executive Officer checks the request and sends it to the District Commissioner.',
+    status: open || withDc ? 'Approved' : withEo ? 'Waiting since ' + day(request!.requestedAt) : undefined,
+    action: withEo && eo ? { label: 'Approve or send back', href: '/temple/modules' } : undefined };
+  const dc: Stop = { id: 'dc', n: 3, title: 'District Commissioner approves', who: ['registry-approver'], mine: false,
+    state: open ? 'done' : withDc ? 'waiting' : 'later',
+    detail: 'One decision. E-tickets open the moment the District Commissioner approves.',
+    status: open ? 'Open' : withDc ? 'With the District Commissioner' : undefined };
+  const stops = [ask, eoStop, dc];
   if (open) {
+    stops.push({ id: 'setup', n: 4, title: 'Add tickets and prices', who: ['ticketing-administrator'], mine: admin, state: 'now',
+      detail: 'The e-ticket administrator adds each darshan and seva, proposes its price and opens time slots. The Executive Officer approves each price.',
+      action: { label: 'Open the catalogue', href: '/temple/catalogue' } });
     const roles = ['cashier', 'gate-verifier'];
     const missing = staff ? roles.filter(r => !staff[r]) : [];
-    stops.push({ id: 'staff', n: 6, title: 'Assign a cashier and a gate verifier', who: ['access-administrator', 'executive-officer'], mine: eo || viewer.role === 'access-administrator',
-      state: !staff || missing.length ? 'now' : 'done', detail: 'The access administrator proposes each person and their counter; you approve. Selling starts when a cashier signs in at a counter.',
-      status: staff ? roles.map(r => roleLabel(r) + ' ' + (staff[r] ?? 0)).join(' · ') : undefined, action: { label: 'Open staff and roster', href: '/temple/staff' } });
+    stops.push({ id: 'staff', n: 5, title: 'Create counters and put workers on them', who: ['ticketing-administrator'], mine: admin || eo,
+      state: !staff || missing.length || !counters ? 'now' : 'done', detail: 'Create each counter and choose the cashier who works it. Selling starts when that cashier signs in.',
+      status: staff ? (counters != null ? `Counters ${counters} · ` : '') + roles.map(r => roleLabel(r) + ' ' + (staff[r] ?? 0)).join(' · ') : undefined, action: { label: 'Open counters', href: '/temple/counters' } });
   }
   return stops;
 }
@@ -119,9 +114,9 @@ export function pathCard(stops: Stop[], people: People, options: { forms?: PathF
   const total = stops.filter(s => s.id !== 'staff').length;
   const done = doneCount(stops);
   const allDone = stops.every(s => s.state === 'done');
-  const lead = allDone ? 'E-ticketing is on. Tickets can be sold at the counter and checked at the gate.'
-    : current.id === 'staff' ? 'E-ticketing is on. One more thing before selling starts.'
-    : current.state === 'waiting' ? `Step ${current.n} of ${total} · with the Ministry` : `Step ${current.n} of ${total} · ${current.mine ? 'your turn' : 'your team’s turn'}`;
+  const lead = allDone ? 'E-tickets are open. Tickets can be sold at the counter and checked at the gate.'
+    : current.id === 'staff' || current.id === 'setup' ? 'E-tickets are open. A few things before selling starts.'
+    : current.state === 'waiting' ? `Step ${current.n} of ${total} · ${current.id === 'eo' ? 'with the Executive Officer' : 'with the District Commissioner'}` : `Step ${current.n} of ${total} · ${current.mine ? 'your turn' : 'your team’s turn'}`;
   const bar = `<div class="path-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${Math.min(done, total)}" aria-label="${done} of ${total} steps done">` +
     stops.filter(s => s.id !== 'staff').map(s => `<span data-mark="${s.state}"></span>`).join('') + '</div>';
   const items = stops.map(stop => {
@@ -130,7 +125,7 @@ export function pathCard(stops: Stop[], people: People, options: { forms?: PathF
     const head = `<span class="path-mark" data-mark="${stop.state}" aria-hidden="true">${mark}</span>`;
     const whoLine = stop.who.map(r => roleLabel(r)).join(' or ');
     if (!here) return `<li data-stop="${stop.id}:${stop.state}">${head}<div class="path-row"><b>${e(stop.title)}</b><small>${e(stop.status ?? (stop.state === 'later' ? whoLine : ''))}</small></div></li>`;
-    const body = [`<div class="path-head"><span class="path-eyebrow">${stop.state === 'waiting' ? 'Waiting on the Ministry' : stop.mine ? 'Your turn' : 'Your team’s turn'}</span><h3>${e(stop.title)}</h3><p>${e(stop.detail)}</p></div>`];
+    const body = [`<div class="path-head"><span class="path-eyebrow">${stop.state === 'waiting' ? (stop.id === 'eo' ? 'Waiting on the Executive Officer' : 'Waiting on the District Commissioner') : stop.mine ? 'Your turn' : 'Your team’s turn'}</span><h3>${e(stop.title)}</h3><p>${e(stop.detail)}</p></div>`];
     if (stop.state === 'waiting') body.push(whoBlock(stop, people));
     else if (!stop.mine) body.push(whoBlock(stop, people, 'Whose turn'));
     else if (stop.who.length > 1 || !stop.who.includes('executive-officer')) body.push(whoBlock(stop, people, 'Who acts'));
@@ -153,11 +148,11 @@ export function pathStep(stops: Stop[], people: People) {
   const person = holder?.person ? { name: holder.person.name, role: roleLabel(holder.role), phone: holder.person.phone, phoneText: phoneText(holder.person.phone) } : undefined;
   const done = doneCount(stops), total = stops.filter(s => s.id !== 'staff').length;
   const status = stop.state === 'waiting' ? 'With the Ministry' : stop.state === 'done' ? 'E-ticketing is on' : stop.mine ? 'Needs you to start' : 'Waiting on your team';
-  const title = stop.state === 'done' ? 'E-ticketing is on' : stop.id === 'ask' ? 'Open e-ticketing: ask the Ministry' : 'Open e-ticketing: ' + stop.title;
+  const title = stop.state === 'done' ? 'E-tickets are open' : stop.id === 'ask' ? 'Open e-tickets: send the request' : 'Open e-tickets: ' + stop.title;
   const detail = stop.state === 'waiting' ? `${stop.detail} Nothing for you to do until the Ministry answers${stop.status?.startsWith('Sent') || stop.status?.startsWith('Forwarded') ? ' (' + stop.status.charAt(0).toLowerCase() + stop.status.slice(1) + ')' : ''}.`
     : stop.state === 'done' ? 'Tickets can be sold at the counter and checked at the gate.' : stop.detail;
   const action = stop.state === 'waiting' ? 'See the steps' : stop.form === 'request' ? 'Send the request' : stop.form === 'submit' ? 'Send for switch-on' : stop.action?.label ?? 'See the steps';
-  const href = stop.action && stop.id !== 'staff' ? stop.action.href : stop.id === 'staff' ? '/temple/staff' : '/temple/settings';
+  const href = stop.action ? stop.action.href : '/temple/settings';
   return { status, title, detail, action, href, waiting: stop.state === 'waiting', done, total, person, module: 'E-ticketing' };
 }
 export type PathStep = ReturnType<typeof pathStep>;

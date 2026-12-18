@@ -378,9 +378,10 @@ export const taskCards = {
     ['Decide the request','ministry-registry','Ministry / Temples and changes / Pending changes','Open the activation proposal for the correct temple.','Review the service types and reason. Record an independent approval or rejection.','The Executive Officer checks the decision in Recent changes and verifies the module is active.'],
   ],
   'Module activation':[
-    ['Request activation','temple-feature','Services / Module activation / Modules','Find the module and select Activation under Ask for.','Explain why it is needed under Why, then select Request once.','Check the request status before submitting again.'],
-    ['Review the request','ministry-inspections','Ministry / Temple modules / Requests','Select the requesting temple and check the module.','Review the reason and dependencies before forwarding the proposal.','A separate Registry Approver decides the request.'],
-    ['Approve or reject','ministry-governance','Ministry / Temple modules / Requests','Match the proposal to the temple and requested service.','Check the impact and record the decision with a reason.','Ask the temple to check that the module is active and its dependencies are ready.'],
+    ['Ask to open or close','temple-feature','Services / Module activation / Modules','As the module’s administrator, find your module. Only your own modules show the Ask button.','Explain why under Why, then select Ask to open (or Ask to close) once. It goes to the Executive Officer.','Check the steps on the module card before asking again.'],
+    ['Executive Officer approves','temple-feature','Services / Module activation / Modules / Waiting for you','As the Executive Officer, read the administrator’s reason.','Select Approve and send to the DC, or Send back with a note.','The card shows the District Commissioner as the next step.'],
+    ['District Commissioner reviews','ministry-inspections','Ministry / Temple modules / Requests','Select the requesting temple and check the module and the EO’s note.','Check the reason and dependencies. One decision opens or closes the module.','The temple sees the module open, or closed, straight away.'],
+    ['Decision','ministry-governance','Ministry / Temple modules / Requests','Match the request to the temple and module.','Approve or decline with a reason.','Ask the temple to check that the module is open and its people are on the roster.'],
   ],
   'Assign tickets':[
     ['Choose a counter','print-counter','Services / Counter / Assign tickets','Use your Ticketing Supervisor assignment.','Check the approved cashier assignment and match the counter ID. Device Support assigns the printer.','Select that counter to see its current tickets.'],

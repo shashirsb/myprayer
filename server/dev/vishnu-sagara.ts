@@ -10,6 +10,7 @@ import type { Document } from 'mongodb';
 import type { Dbish } from '../src/fixture.ts';
 import type { Account, Assignment } from '../src/access.ts';
 import { assignableRoles, isMinistryRole, isRetiredRole } from '../src/roles.ts';
+import { moduleAdministrators } from '../src/module-administrators.ts';
 import { registryCodeFor } from '../src/registry.ts';
 import type { TempleRecord } from '../src/registry.ts';
 import { assignmentFor, districts, fixtureId, state } from './roster.ts';
@@ -26,10 +27,9 @@ export const officer: Member = { name: 'Ramachandra Upadhyaya', title: 'Executiv
 // (prices, policies, purchases, leases, refunds, adjustments, contract payments and staff grants are the EO's), so the administrator
 // prepares and the EO approves. Under one approval line the administrator also evaluates tenders and records audit findings without a
 // case binding; the EO signs awards and closes findings.
+// MA-1 (Shashi 2026-12-18): one administrator role per module. At this small temple the same person holds every module's administrator role.
 export const administrator: Member = { name: 'Lakshmi Narayan Rao', title: 'Temple administrator', roles: [
-  'appointed-administrator', 'access-administrator', 'vendor-roster-sponsor', 'module-supervisor', 'ticketing-supervisor',
-  'accommodation-supervisor', 'maintenance-supervisor', 'procurement-officer', 'finance-approver', 'works-certifier', 'asset-custodian',
-  'asset-valuer', 'evaluation-panel-member', 'auditor',
+  'appointed-administrator', 'vendor-roster-sponsor', 'asset-custodian', 'auditor', ...Object.keys(moduleAdministrators),
 ] };
 
 // Eighteen workers, each with the role of their own job only.
@@ -39,7 +39,7 @@ export const workers: Member[] = [
   { name: 'Chandrika Pai', title: 'Accountant', roles: ['accountant', 'committee-member'] },
   { name: 'Dinesh Gowda', title: 'Gate staff, main gate', roles: [{ role: 'gate-verifier', station: 'syn-gate-01' }, 'crowd-worker'] },
   { name: 'Eshwari Naik', title: 'Gate staff, east gate', roles: [{ role: 'gate-verifier', station: 'syn-gate-02' }, 'crowd-worker'] },
-  { name: 'Gopalakrishna Bhatta', title: 'Chief priest', roles: ['ritual-lead', 'ritual-worker', 'committee-chair'] },
+  { name: 'Gopalakrishna Bhatta', title: 'Chief priest', roles: ['ritual-worker', 'committee-chair'] },
   { name: 'Harish Adiga', title: 'Priest', roles: ['ritual-worker'] },
   { name: 'Ishwara Joshi', title: 'Priest', roles: ['ritual-worker'] },
   { name: 'Jayanthi Hegde', title: 'Guest house front desk', roles: ['accommodation-worker'] },
@@ -50,7 +50,7 @@ export const workers: Member[] = [
   { name: 'Padma Shetty', title: 'Prasada counter', roles: ['meal-worker'] },
   { name: 'Prasanna Karanth', title: 'Storekeeper', roles: ['asset-custodian'] },
   { name: 'Ravi Salian', title: 'Maintenance', roles: ['maintenance-worker'] },
-  { name: 'Savitha Rai', title: 'Help desk', roles: ['helpdesk-operator', 'grievance-officer'] },
+  { name: 'Savitha Rai', title: 'Help desk', roles: ['helpdesk-operator'] },
   { name: 'Umesh Devadiga', title: 'Volunteer coordinator', roles: ['volunteer', 'crowd-worker'] },
 ];
 

@@ -1211,9 +1211,11 @@ export type OvAccessReview = {
 // Module catalogue, impact and temple identity (M02-01..03; pre-GCP batch 7; src/module-catalogue.ts, src/temple-identity.ts).
 export type ModuleRequest = {
   id: string; institution: string; jurisdiction?: string; stateScope: string; number: string; requestKey: string; module: string; to: 'active' | 'suspended' | 'retired'; reason: string;
-  status: 'requested' | 'forwarded' | 'declined' | 'withdrawn'; openKey?: string; requestedBy: string; requestedAt: string;
+  // awaiting_eo: an administrator asked; the Executive Officer approves (status requested: with the Ministry) or sends it back (MA-1).
+  status: 'awaiting_eo' | 'requested' | 'forwarded' | 'declined' | 'withdrawn'; openKey?: string; requestedBy: string; requestedRole?: string; requestedAt: string;
+  eoApproved?: { by: string; at: string; note: string };
   preview: { from: string; missingDependencies: string[]; activeDependents: string[]; setup: Record<string, number>; rulesReady: boolean; commitments: number };
-  forwarded?: { by: string; at: string; changeId: string }; declined?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+  forwarded?: { by: string; at: string; changeId: string }; declined?: { by: string; at: string; note: string; eo?: boolean }; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 export type ModuleImpact = {
   id: string; kind: 'assessment' | 'reactivation'; changeId: string; institution: string; jurisdiction?: string; module: string; from: string; to: string; at: string; by: string;

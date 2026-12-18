@@ -230,6 +230,45 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
       });
     },
 
+    // ---- MA-1 (Shashi 2026-12-18): no till, no float. At the end of the day the cashier closes the counter and counts the cash; expected =
+    // the cashier's cash collections at this counter taken without a till since their last close, less cash refunds. The e-ticket administrator
+    // then receives and counts it (receive); a count that differs goes to the Executive Officer (decide, adjustment.approve). ----
+    async closeCounter(session: string, body: Record<string, unknown>) {
+      const op = await core.operation(session, 'ticketing.counter.close');
+      const a = op.actor.assignment, counter = a?.station;
+      const temple = a ? await options.registry.temple(a.institution) : null;
+      if (!a || !temple || !counter) return refuse(op, 'counter_assignment_required', 403);
+      const place = { id: temple.id, jurisdiction: temple.jurisdiction };
+      if (!can(op, CASH, place, { station: counter })) return refuse(op, reasonFor(op, [CASH], place), 403, place, temple.id);
+      const count = countOf(body);
+      if ('invalid' in count) return refuse(op, count.invalid, 400, place, temple.id);
+      const pol = await policyFor(op, place);
+      const mine = await store.find('counterTills', { institution: temple.id, counter } as never, 500);
+      const pendingClose = mine.find(t => t.cashier.personId === op.actor.personId && t.status === 'closing');
+      if (pendingClose) return refuse(op, 'counter_close_pending', 409, place, pendingClose.id);
+      const last = mine.filter(t => t.cashier.personId === op.actor.personId && t.close).map(t => t.close!.at).sort().at(-1);
+      const today = istDay(op.at), since = last ?? '';
+      const fromDay = last ? last.slice(0, 10) : today;
+      const entries = options.ledger ? (await options.ledger(temple.id, fromDay < today ? fromDay : today, today))
+        .filter(e => e.counter === counter && e.cashier === op.actor.personId && e.tender === 'cash' && !e.till && e.at > since) : [];
+      const sum = (kind: string) => entries.filter(e => e.kind === kind).reduce((n, e) => n + e.amountMinor, 0);
+      const cashMinor = sum('collection') - sum('refund'), collections = entries.filter(e => e.kind === 'collection').length;
+      return guarded(op, place, temple.id, async tx => {
+        const at = tx.now().toISOString();
+        const seq = await tx.nextNumber(temple.id, 'TICKET-TILL');
+        const varianceMinor = count.minor - cashMinor;
+        const till: CounterTill = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number: `${temple.registryCode}/TILL/${String(seq).padStart(6, '0')}`,
+          requestKey: 'close-' + randomUUID(), counter, cashier: { personId: op.actor.personId, assignmentId: a.id }, status: 'closing', floatMinor: 0, issuedBy: op.actor.personId, issuedAt: at,
+          businessDay: today, openedAt: since || at, policy: { version: pol.applied.version, source: pol.applied.source, ...pol.parameters },
+          close: { at, countedMinor: count.minor, ...(count.denominations ? { denominations: count.denominations } : {}), cashCollectionsMinor: cashMinor, cashCollections: collections,
+            expectedMinor: cashMinor, varianceMinor, withinTolerance: Math.abs(varianceMinor) <= pol.parameters.varianceToleranceMinor },
+          version: 1, history: [entry(op.actor.personId, at, 'counter closed', { countedMinor: count.minor, expectedMinor: cashMinor })], ...synthetic(op) };
+        if (await tx.insert('counterTills', till) === 'duplicate') throw new Refusal('till_changed_meanwhile', 409);
+        await tx.append(event(op, 'allowed', place, till.id, { till: till.number, counter, countedMinor: count.minor, expectedMinor: cashMinor, varianceMinor, cashCollections: collections }));
+        return { till };
+      });
+    },
+
     // ---- A supervisor other than the cashier receives the cash and counts it (blind). ----
     async receive(session: string, body: Record<string, unknown>) {
       const op = await core.operation(session, 'ticketing.till.receive');

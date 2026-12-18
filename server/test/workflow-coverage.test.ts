@@ -114,10 +114,10 @@ test('secondary staff pages and nested module routes have orientation', async ()
 test('blocked accommodation names the responsible officer without asking front desk staff to request activation', async () => {
   const { activationMilestones, handoff } = await import('../src/module-milestones.ts');
   const r = { label: 'Accommodation', module: 'accommodation', state: 'not_requested', open: false,
-    milestones: activationMilestones('not_requested', null, null) };
-  assert.match(handoff(r, 'accommodation-worker'), /Executive Officer needs to request activation of Accommodation/);
+    milestones: activationMilestones('not_requested', null, null, undefined, 'accommodation') };
+  assert.match(handoff(r, 'accommodation-worker'), /Accommodation administrator or the Executive Officer needs to ask to open Accommodation/);
   assert.match(handoff({ ...r, contact: 'Room supervisor' }, 'housekeeper'), /Contact Room supervisor first.*Executive Officer/);
-  assert.match(handoff(r, 'executive-officer'), /Ask the Ministry/);
+  assert.match(handoff(r, 'executive-officer'), /Ask to open it/);
 });
 
 test('follow-up shortcuts require a fresh successful action and an unambiguous next form', async () => {

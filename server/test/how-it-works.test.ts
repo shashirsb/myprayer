@@ -129,7 +129,7 @@ test('close till preserves all seven examples, independent receipt and condition
   const data=describeRoles('counter','Close till',new Map([['counter',['cashier']]]),{role:'cashier',permissions:['ticket.issue']})!;
   assert.deepEqual(data.steps.map(s=>s.current),[true,true,false,false]);
   assert.ok(data.steps[2].roles.includes('ticketing-supervisor'));
-  assert.deepEqual(data.steps[3].roles,['finance-approver']);
+  assert.deepEqual(data.steps[3].roles,['finance-approver','hundi-administrator']);
   assert.ok(choices('accommodation',false,[]).includes('Housekeeping'));
   assert.deepEqual(walkthrough('accommodation','Housekeeping',[]).at(-1).buttons,['Release as ready']);
   assert.equal(walkthrough('counter','Ticketing activation',links).at(-1).trail[0],'Ministry');
