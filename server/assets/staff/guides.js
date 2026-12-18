@@ -133,6 +133,15 @@ export const topics = {
 
 // Sample records, never submitted. Each pair describes one stage of a module's main task.
 export const stories = {
+  'Deity home visit': [
+    ['Choose the deity and the first and last day. Both days are charged. Enter the devotee\'s name, 10-digit mobile number and full house address.', 'Utsava Srinivasa · 3 days × ₹1,500 = ₹4,500'],
+    ['Take the full amount in cash or UPI, at booking or later. The deity cannot go out until the visit is paid.', '₹4,500 · Cash · Paid'],
+    ['Send the deity from the day before the visit. Record who carries it, what goes with it and its condition.', 'Carried by the priest · Box, lamp and bell'],
+    ['When the deity returns, check its condition and that everything came back. Note anything missing or damaged; the Executive Officer settles it.', 'Back at the temple · Everything returned'],
+    ['Cancel with a reason before the deity goes out; its days become free again. If the visit was paid, the Executive Officer decides the refund.', 'Cancelled · Refund waiting for EO']],
+  'Deity day rate': [
+    ['Add the deity with its rate per day and the most days for one visit. A changed rate applies only to new bookings.', 'Utsava Srinivasa · ₹1,500 per day · Up to 3 days'],
+    ['The Executive Officer checks the rate and the day limit, then approves or rejects. A new deity can be booked only after approval.', '₹1,500 per day · Approved']],
   'Temple profile': [
     ['Match the official name and temple identifier with the register. Check the district and location.', 'Lotus Temple · District 01'],
     ['Review the proposed public details. Submit the draft for review and keep its reference.', 'Profile P-12 · Submitted'],
