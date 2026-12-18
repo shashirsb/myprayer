@@ -153,7 +153,7 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Request', kind: 'Create', anyOf: ['purchase.request.raise'] },
     { label: 'Decision', kind: 'Review', anyOf: ['purchase.request.approve'] },
     { label: 'Delivery', kind: 'Modify', anyOf: ['stores.receipt.record'] },
-    { label: 'Kitchen issue', kind: 'Modify', anyOf: ['stores.issue.record'] },
+    { label: 'Send or hand out', kind: 'Modify', anyOf: ['stores.issue.record'] },
     { label: 'Confirm', kind: 'Modify', anyOf: ['meal.stock.record'] },
   ],
   'Purchase': [

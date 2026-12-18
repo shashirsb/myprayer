@@ -207,10 +207,19 @@ export type PilotRuleVersion = {
 };
 
 // ---------------- Procurement and stores (src/stores.ts, module 7) ----------------
+// Procurement of any kind of goods (Shashi 2026-12-18, GK-1): a request is for a kitchen ingredient (no `goods`, the original flow: the stock goes
+// to the kitchen lot) or for other goods the temple uses (bulbs, pooja items, cleaning supplies...), named in free text with its own unit; that
+// stock is handed out to a person or place instead of the kitchen. `ingredientId` of other goods is a stable key ('goods:<kind>:<name>|<unit>').
+export const goodsKinds = { electrical: 'Electrical and lighting (bulbs, wires, switches)', pooja: 'Pooja items (camphor, oil, wicks, flowers)', cleaning: 'Cleaning supplies',
+  stationery: 'Stationery and office', hardware: 'Repairs and hardware', other: 'Other goods' } as const;
+export type GoodsKind = keyof typeof goodsKinds;
+export const goodsUnits = ['piece', 'packet', 'box', 'set', 'pair', 'roll', 'bundle', 'metre', 'litre', 'kg'] as const;
+export type GoodsUnit = typeof goodsUnits[number];
+export type StoresUnit = Ingredient['unit'] | GoodsUnit;
 export type PurchaseRequestStatus = 'pending' | 'approved' | 'rejected' | 'partially_received' | 'received';
 export type PurchaseRequest = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
-  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; purpose: string; requiredBy: string;
+  ingredientId: string; ingredientName: string; unit: StoresUnit; quantity: number; purpose: string; requiredBy: string; goods?: { kind: GoodsKind };
   status: PurchaseRequestStatus; requestedBy: string; requestedAt: string;
   decision?: { outcome: 'approved' | 'rejected'; by: string; at: string; reason: string; authorityReference: string };
   // Cumulative over every goods receipt against this request: received (= accepted + rejected) never exceeds quantity (PS-2);
@@ -222,13 +231,13 @@ export type PurchaseRequest = {
 };
 export type GoodsReceipt = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; requestId: string; requestNumber: string;
-  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; supplier: string; supplierRef: string; supplierLot: string; expiresOn?: string;
+  ingredientId: string; ingredientName: string; unit: StoresUnit; supplier: string; supplierRef: string; supplierLot: string; expiresOn?: string; goods?: { kind: GoodsKind };
   receivedQty: number; acceptedQty: number; rejectedQty: number; rejectionReason?: string; storesLotId?: string; receivedBy: string; receivedAt: string; synthetic?: boolean;
 };
 // One stores lot per temple, ingredient and supplier lot code: every accepted receipt of that supplier lot adds to it.
 //   acceptedQty = onHand + issuedQty (always)
 export type StoresLot = {
-  id: string; institution: string; jurisdiction?: string; ingredientId: string; ingredientName: string; unit: Ingredient['unit']; supplierLot: string; supplier: string;
+  id: string; institution: string; jurisdiction?: string; ingredientId: string; ingredientName: string; unit: StoresUnit; supplierLot: string; supplier: string; goods?: { kind: GoodsKind };
   expiresOn?: string; acceptedQty: number; issuedQty: number; onHand: number; status: 'available' | 'depleted';
   receipts: { receiptId: string; number: string; requestId: string; requestNumber: string; supplierRef: string; quantity: number; at: string }[];
   issues: { issueId: string; number: string; quantity: number; at: string }[]; kitchenLotId?: string; version: number; createdAt: string; synthetic?: boolean;
@@ -244,7 +253,7 @@ export type StoresLot = {
 // counts with their adjustments. One record per movement, numbered per temple and series, idempotent by request key.
 export type StoreMovement = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string;
-  type: 'qc' | 'return' | 'transfer' | 'count'; storesLotId: string; supplierLot: string; ingredientName: string; unit: Ingredient['unit'];
+  type: 'qc' | 'return' | 'transfer' | 'count'; storesLotId: string; supplierLot: string; ingredientName: string; unit: StoresUnit;
   quantity: number; location: string; toLocation?: string; reason?: string; supplierRef?: string; qcResult?: 'held' | 'passed' | 'failed'; certificateRef?: string;
   // Counts: the book balance at the location when counted, what was counted and the difference (applied only on an independent approval).
   bookQty?: number; countedQty?: number; deltaQty?: number;
@@ -254,7 +263,9 @@ export type StoreMovement = {
 };
 export type StoreIssue = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string;
-  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; destination: 'kitchen'; kitchenLotId: string;
+  ingredientId: string; ingredientName: string; unit: StoresUnit; quantity: number;
+  // 'kitchen': an ingredient that became (or added to) the kitchen lot; 'handout': other goods given to a person or place (GK-1), no kitchen lot.
+  destination: 'kitchen' | 'handout'; kitchenLotId?: string; handedTo?: string; goods?: { kind: GoodsKind };
   issuedBy: string; issuedAt: string; synthetic?: boolean;
   // M07-02: the store location issued from (absent: main) and the kitchen's acknowledgement (a different person counts what arrived).
   location?: string; ack?: { by: string; at: string; receivedQty: number; matches: boolean; note?: string };

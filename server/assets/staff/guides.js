@@ -583,7 +583,7 @@ export const stageButtons = {
   "Stock count": {"Review": ["Approve adjustment", "Reject"], "Count": ["Record count"]},
   "Stock quality": {"Quality check": ["Record check"], "Return if needed": ["Record return"]},
   "Stock transfer": {"Dispatch": ["Dispatch"]},
-  "Supplies": {"Confirm": ["Acknowledge"], "Request": ["Submit request"], "Decision": ["Approve request", "Reject"], "Delivery": ["Record receipt"], "Kitchen issue": ["Issue to kitchen"]},
+  "Supplies": {"Confirm": ["Acknowledge"], "Request": ["Submit request"], "Decision": ["Approve request", "Reject"], "Delivery": ["Record receipt"], "Send or hand out": ["Issue to kitchen", "Hand out"]},
   "Support restriction": {"Review": ["Approve block", "Reject", "Lift block"], "Request": ["Propose source block"]},
   "Temple policy": {"Decision": ["Approve", "Reject"]},
   "Temple profile": {"Submit": ["Submit for publication"], "Publication review": ["Record"]},

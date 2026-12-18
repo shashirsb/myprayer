@@ -434,7 +434,7 @@ const taskHints = new Map(Object.entries({
   'box-open': 'Compare the physical seal with the seal on record before beginning the count.',
   'hundi-count': 'Count each denomination separately. A witness must verify the count.',
   'remittance-record': 'Match the deposit amount and bank reference to the collection.',
-  'request-create': 'Choose the ingredient, quantity and date needed. A different officer reviews your request.',
+  'request-create': 'Choose the kind of purchase, then the item, quantity and date needed. A different officer reviews your request.',
   'indent-raise': 'An indent is a purchase request. List the items and estimated costs against an approved budget.',
   'quote-record': 'Match this supplier quotation to the approved purchase request.',
   'order-prepare': 'Check the supplier, quantities and prices before sending the order for approval.',
@@ -2412,3 +2412,20 @@ if (location.hash === '#find-sale') {
     lookup.querySelector('input')?.focus();
   }
 }
+
+// GK-1 (procurement of any kind of goods): the purchase request's "What kind of purchase" select shows the kitchen ingredient fields or the
+// other-goods fields. The hidden fieldset is disabled, so its fields are neither required nor sent.
+function applyKindSwitch(select) {
+  const form = select.form;
+  if (!form) return;
+  const kind = select.value === 'kitchen' ? 'kitchen' : 'goods';
+  for (const part of form.querySelectorAll('[data-kind-only]')) {
+    const on = part.dataset.kindOnly === kind;
+    part.hidden = !on;
+    part.disabled = !on;
+  }
+}
+document.addEventListener('change', event => {
+  const select = event.target.closest?.('select[data-kind-switch]');
+  if (select) applyKindSwitch(select);
+});

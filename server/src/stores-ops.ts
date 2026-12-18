@@ -223,6 +223,8 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       const i0 = typeof body.issue === 'string' && uuidPattern.test(body.issue) ? await store.get('storeIssues', body.issue) : null;
       await require(op, [ACK], i0 ? placeOf(i0) : null, typeof body.issue === 'string' ? body.issue.slice(0, 64) : undefined);
       const issue = i0!, place = placeOf(issue);
+      // GK-1: goods handed out to a person or place are not kitchen deliveries; there is nothing for the kitchen to confirm.
+      if (issue.destination === 'handout') return refuse(op, 'not_a_kitchen_issue', 409, place, issue.id);
       if (issue.issuedBy === op.actor.personId) return refuse(op, 'self_custody_refused', 403, place, issue.id);
       const received = qty(body.receivedQty, 0);
       const note = body.note === undefined || body.note === '' ? undefined : text(body.note, 5, 200);

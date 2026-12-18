@@ -91,6 +91,8 @@ export function movingRow(o: { title: string; href?: string; stop: string; marks
 export function amount(qty: number, unit: string) {
   if (unit === 'g' && qty >= 1000 && qty % 100 === 0) return `${qty / 1000} kg`;
   if (unit === 'ml' && qty >= 1000 && qty % 100 === 0) return `${qty / 1000} litres`;
-  return `${qty} ${unit === 'piece' ? (qty === 1 ? 'piece' : 'pieces') : unit}`;
+  // GK-1: units of other goods read as words (40 packets, 2 boxes); g, ml and kg stay as symbols.
+  const plural: Record<string, string> = { piece: 'pieces', packet: 'packets', box: 'boxes', set: 'sets', pair: 'pairs', roll: 'rolls', bundle: 'bundles', metre: 'metres', litre: 'litres' };
+  return `${qty} ${plural[unit] ? (qty === 1 ? unit : plural[unit]) : unit}`;
 }
 export const day = (iso?: string) => iso ? new Date(iso.length === 10 ? iso + 'T00:00:00+05:30' : iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '';
