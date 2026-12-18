@@ -287,3 +287,13 @@ test('staff and budgets: daily rates entered as rows, budget card and tabs on th
   assert.match(page, /sb-budget/);
   for (const tab of ['Contract workers', 'Temple staff', 'Pay and attendance', 'History']) assert.match(page, new RegExp('<h2[^>]*>' + tab));
 });
+
+test('Users & Roles: a person who holds many roles can be saved with all of them ticked (laptop: 14 held + 15 module administrators)', async () => {
+  const g = await world(), { w, h } = g;
+  const many = Array.from({ length: 30 }, (_, i) => 'role-' + i);
+  const ok = await h.request('/v1/users/roles', g.officer.a, { account: 'nobody', key: w.next('ur'), roles: many });
+  assert.doesNotMatch(ok.text, /invalid_request|too_many_roles/, '30 ticked roles are read, not refused as a whole');
+  const tooMany = await h.request('/v1/users/roles', g.officer.a, { account: 'nobody', key: w.next('ur'), roles: Array.from({ length: 101 }, (_, i) => 'role-' + i) });
+  assert.equal(tooMany.status, 400);
+  assert.match(tooMany.text, /too_many_roles/);
+});

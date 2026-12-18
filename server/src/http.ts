@@ -789,7 +789,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   const rolesOf = (body: Record<string, unknown>) => {
     if (body.roles !== undefined && !Array.isArray(body.roles)) throw new AccessError(400, 'invalid_request');
     const roles = [...new Set(((body.roles ?? []) as unknown[]).map(r => field(r, 80)))];
-    if (roles.length > 20) throw new AccessError(400, 'invalid_request');
+    // The form sends every ticked role, including the ones already held: a temple administrator can hold 30 or more.
+    if (roles.length > 100) throw new AccessError(400, 'too_many_roles');
     return roles;
   };
   const untilOf = (body: Record<string, unknown>) => {
