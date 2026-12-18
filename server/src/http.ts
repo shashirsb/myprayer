@@ -1441,7 +1441,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const known = modules.map(m => ready.get(m)).filter(r => !!r);
             return [card, { open: known.filter(r => r.open).length, total: known.length }];
           }));
-          return html(res, templeShell(active, t.visible, name, current, 'Overview', templeOverview(active, t.visible, name, search, status, ready, focus, t.identity?.name), view));
+          // The welcome card names the counter like the top bar does, never by its generated id.
+          const ownCounter = active.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
+          return html(res, templeShell(active, t.visible, name, current, 'Overview', templeOverview(ownCounter ? { ...active, station: stationLabel(ownCounter) } : active, t.visible, name, search, status, ready, focus, t.identity?.name), view));
         }
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
