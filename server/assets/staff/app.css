@@ -3869,3 +3869,16 @@ body.app dialog.org-chart .oc-table :is(th,td){white-space:normal;overflow:visib
 body.app .topbar .job-pill{flex:none;margin-left:8px}
 body.app .topbar .search-trigger{min-width:0;overflow:hidden}
 .org-chart .oc-tile-name{overflow-wrap:break-word;font-size:11.5px}
+/* Org chart polish (laptop review 2026-12-18): the EO's line comes down from the EO, branches share one row, module names stay whole,
+   and the job pill leaves the search box its room. */
+.org-chart .oc-row{display:grid;grid-template-columns:1fr 280px 1fr;gap:16px;align-items:center;width:100%}
+.org-chart .oc-side{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-start}
+.org-chart .oc-side .oc-node{width:220px}
+.org-chart .oc-branch{width:auto;min-width:220px;max-width:100%}
+.org-chart .oc-branches.is-single .oc-branch{flex:none;width:min(1000px,100%)}
+.org-chart .oc-tiles{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.org-chart .oc-tile-name{overflow-wrap:normal;word-break:normal;hyphens:manual}
+body.app .topbar:has(.job-pill) .search-trigger{flex:0 1 200px}
+/* The place-and-role chip is hidden now (the job pill names both), so its grid column would squeeze the account links over the search box. */
+@media(min-width:1300px){body.app .topbar:has(.crumbs):has(.job-pill){grid-template-columns:auto auto auto minmax(0,1fr) minmax(180px,320px) auto}}
+@media (max-width:900px){.org-chart .oc-branch{flex:none!important;width:min(330px,100%)}.org-chart .oc-row{grid-template-columns:1fr}.org-chart .oc-row-gap{display:none}.org-chart .oc-side{justify-content:center}}

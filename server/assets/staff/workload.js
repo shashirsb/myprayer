@@ -622,5 +622,7 @@ assignmentPicker(document.getElementById('assignment-card'));
     const id = small.dataset.stationId.replace(/^syn-/,'');
     for (const node of [small, ...document.querySelectorAll('#assignment-card .job-current small')])
       node.textContent = node.textContent.replace(id, stationName);
+    const trigger = small.closest('.assignment-trigger');
+    trigger?.setAttribute('aria-label', trigger.getAttribute('aria-label').replace(id, stationName));
   } catch {}
 })();

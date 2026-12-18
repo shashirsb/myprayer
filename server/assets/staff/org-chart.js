@@ -109,12 +109,16 @@ export function mountOrgChart(dialog) {
       personNode(chart.ministry.title, chart.ministry.people, { you: true }),
       el('span', { class: 'oc-v is-you', 'aria-hidden': 'true' }),
       el('p', { class: 'oc-band' }, 'Temple'),
-      el('div', { class: 'oc-row' }, personNode('Executive Officer', chart.eo, { dark: true, you: true }),
-        chart.side.map(s => personNode(s.title, s.people, { dashed: true }))),
+      // The EO sits in the middle column so the line runs straight down from the EO; the people beside the EO sit in the right column.
+      el('div', { class: 'oc-row' }, el('span', { class: 'oc-row-gap', 'aria-hidden': 'true' }),
+        personNode('Executive Officer', chart.eo, { dark: true, you: true }),
+        el('div', { class: 'oc-side' }, chart.side.map(s => personNode(s.title, s.people, { dashed: true })))),
       el('span', { class: 'oc-v is-you', 'aria-hidden': 'true' }),
       el('div', { class: 'oc-branches' + (branches.length === 1 ? ' is-single' : '') }, branches.map(b => {
         const mine = b.modules.some(k => youSet.has(k));
-        return el('section', { class: 'oc-branch' + (mine ? ' is-you' : ''), 'aria-label': b.title },
+        // Each branch grows with its number of modules, so three or four administrators still share one row.
+        const n = b.modules.length;
+        return el('section', { class: 'oc-branch' + (mine ? ' is-you' : ''), 'aria-label': b.title, 'data-grow': n },
           el('div', { class: 'oc-node oc-admin' + (mine ? ' is-you' : '') + (b.empty ? ' oc-dashed' : '') },
             b.empty ? el('span', { class: 'oc-avatar oc-empty', 'aria-hidden': 'true' }, '–') : avatar(b.name),
             el('span', { class: 'oc-node-text' }, el('strong', { text: b.title }), el('small', { text: b.sub }))),
@@ -177,6 +181,8 @@ export function mountOrgChart(dialog) {
     const row = dialog.querySelector('.oc-branches');
     if (!row) return;
     const branches = [...row.children];
+    // Set through the CSSOM: the page's content policy refuses style attributes.
+    if (!row.classList.contains('is-single')) for (const b of branches) { const n = +b.dataset.grow || 1; b.style.flex = `${n} 1 ${Math.max(230, Math.min(n, 4) * 112 + 40)}px`; }
     const top = branches[0]?.offsetTop;
     const first = branches.filter(b => b.offsetTop === top);
     for (const b of branches) b.classList.toggle('first-row', first.includes(b));
