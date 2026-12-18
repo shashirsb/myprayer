@@ -236,16 +236,31 @@ function assignmentMenu(context: ShellContext) {
     [/cashier|counter/i.test(role) ? 'Counter' : 'Station', station],
     ['Shift', shift], ['Case', caseId], ['Work order', workOrderId],
   ].map(([name, value]) => value ? '<dt>'+name+'</dt><dd>'+escapeHtml(value)+'</dd>' : '').join('');
-  return `<button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="My assignment">${icon('identity',16)}<span>My assignment</span> ▾</button>
+  // The top bar names the job in use (Shashi 2026-12-18): role, then counter or station and the place, instead of "My assignment". The Org
+  // chart button sits joined to it and opens the full-screen org chart (assets/staff/org-chart.js, GET /v1/org-chart).
+  const roleName = ministry && jurisdiction ? role : context.role;
+  const where = [station ? stationLabel(station) : '', context.place].filter(Boolean).join(' · ');
+  const detail = [where, shift && 'Shift ' + shift, caseId && 'Case ' + caseId, workOrderId && 'Work order ' + workOrderId].filter(Boolean).join(' · ');
+  const orgIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg>';
+  return `<div class="job-pill"><button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="${escapeHtml('Working as ' + roleName + (where ? ', ' + where : '') + '. Change assignment')}">` +
+`<span class="job-avatar" aria-hidden="true">${escapeHtml(initials(roleName))}</span><span class="job-text"><strong>${escapeHtml(roleName)}</strong>${where ? `<small>${escapeHtml(where)}</small>` : ''}</span>` +
+`<svg aria-hidden="true" class="job-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>` +
+`<button type="button" class="org-chart-trigger" data-org-chart-open aria-haspopup="dialog">${orgIcon}<span>Org chart</span></button></div>
 <section id="assignment-card" popover aria-label="Current assignment">
 <img src="/staff/art/${scene}" loading="lazy" alt="">
 <button type="button" popovertarget="assignment-card" popovertargetaction="hide" aria-label="Close assignment">×</button>
-<small>Current assignment</small><strong>${escapeHtml(ministry && jurisdiction ? role : context.role)}</strong>
-<dl>${fields}</dl>
+<div class="job-who"><span class="job-avatar" aria-hidden="true" data-person-initials>${escapeHtml(initials(roleName))}</span><span><strong data-person-name>${escapeHtml(roleName)}</strong><small>${escapeHtml(context.place)}</small></span></div>
+<p class="job-heading">Your jobs</p>
+<div class="job-current" aria-current="true"><span class="job-radio" aria-hidden="true"></span><span><strong>${escapeHtml(roleName)}</strong><small>${escapeHtml(detail)}</small></span><em>Now</em></div>
+<dl hidden>${fields}</dl>
 <div class="assignment-options"><p role="status">Loading assignments…</p>
 <input type="search" aria-label="Filter assignments" placeholder="Find a role or location" hidden>
-<div data-assignment-list></div></div></section>`;
+<div data-assignment-list></div></div>
+<div class="job-foot"><button type="button" data-org-chart-open>Where do I fit? Org chart</button></div></section>
+<dialog id="org-chart" class="org-chart" aria-label="Org chart"></dialog>`;
 }
+const stationLabel = (station: string) => station.replace(/^syn-/, '').replace(/^counter-0*(\d+)$/i, 'Counter $1').replace(/^gate-0*(\d+)$/i, 'Gate $1');
+const initials = (text: string) => text.split(/[\s·-]+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•';
 
 // Only link to tasks already granted in this assignment's navigation.
 function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, route:ReturnType<typeof workspaceRoute>, dedicatedSale:boolean) {
@@ -325,7 +340,7 @@ export function shell(options: { registryCode?: string; title: string; context: 
 ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-registry-code" content="' + escapeHtml(options.registryCode) + '">' : ''}
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
-<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
+<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script><script type="module" src="/staff/org-chart.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
 <body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}${guide ? ` data-guide="${escapeHtml(guide.id)}" data-guide-label="${escapeHtml(guide.label)}"${guide.page ? ` data-guide-page="${escapeHtml(guide.page)}"` : ''}` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a>${mainClass === 'cashier-home' ? '<a class="cw-services" href="/temple?desk=services">All services</a>' : ''}<span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>

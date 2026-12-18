@@ -563,11 +563,18 @@ function assignmentPicker(card) {
     try {
       const res = await fetch('/v1/session',{headers,cache:'no-store',signal:request.signal});
       if (!res.ok) throw new Error();
-      const {active,assignments} = await res.json();
+      const {active,assignments,name} = await res.json();
       if (request.signal.aborted) return;
+      // The person's own name and initials head the switcher.
+      if (name) {
+        const who = card.querySelector('[data-person-name]');
+        const initials = card.querySelector('[data-person-initials]');
+        if (who) who.textContent = name;
+        if (initials) initials.textContent = name.split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,1).concat(name.split(/\s+/).filter(Boolean).slice(1).slice(-1).map(w=>w[0])).join('').toUpperCase();
+      }
       const others = assignments.filter(a=>a.id!==active.id);
       if (!others.length) {
-        status.textContent = 'This is your only active assignment.';
+        status.textContent = 'This is your only job.';
         return;
       }
       const buttons = others.map(seat=>{
@@ -577,7 +584,11 @@ function assignmentPicker(card) {
         const place = seat.displayName || seat.institution;
         const detail = [seat.workspace === 'ministry' ? 'Ministry' : 'Temple',place,seat.jurisdiction,
           seat.station?.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),seat.shift,seat.caseId,seat.workOrderId].filter(Boolean).join(' · ');
-        button.append(title,element('small',detail));
+        const text = element('span');
+        text.append(title,element('small',detail));
+        const radio = element('span','','job-radio');
+        radio.setAttribute('aria-hidden','true');
+        button.append(radio,text,element('em','Switch'));
         button.onclick = () => switchTo(active,seat);
         return button;
       });
@@ -590,7 +601,7 @@ function assignmentPicker(card) {
           button.hidden = !button.textContent.toLowerCase().includes(query);
           if (!button.hidden) count++;
         }
-        status.textContent = count ? 'Switch assignment ('+count+')' : 'No matching assignments.';
+        status.textContent = count ? 'Switch to' : 'No matching jobs.';
       };
       search.oninput();
     } catch {
