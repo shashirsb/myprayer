@@ -569,8 +569,10 @@ body.app:has(#main .fund-temple) .page-help>:is(details.work-help,details.approv
 body.app [data-chain]{padding:14px 18px;border-radius:8px;background:#e3f3ea;color:#0d4f35;font-weight:600}
 body.app [data-chain=broken]{background:#fbe3e6;color:var(--main-dark)}
 @media(max-width:959px){
-  /* On a phone the list below already shows these; only real waiting work stays on top */
-  body.app main .work-queue:is([data-records],[data-count="0"]){display:none}
   body.app .work .form-footer>[data-drawer-cancel]{display:none!important}
   body.app .work form button[type=submit]:not(.btn-secondary,[data-footer-extra]){min-height:56px}
 }
+/* On the page itself (phone and focused view) the list below already shows today's records; only real waiting work stays on top */
+body.app main .work-queue:is([data-records],[data-count="0"]){display:none}
+body.app main .work-queue ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:none}
+body.app main .work-queue ul li{max-width:none}

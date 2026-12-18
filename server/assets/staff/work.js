@@ -171,7 +171,9 @@ async function otherWork(queue) {
 function place() {
   const side = document.querySelector('#sidebar'), body = document.querySelector('main#main .page-body');
   const fresh = document.querySelector('main#main [data-work-queue]'), moved = side?.querySelector('[data-work-queue]');
-  if (laptop.matches && side) {
+  // The focused view has no side panel.
+  const focused = !!document.querySelector('#main [data-focused]');
+  if (laptop.matches && side && !focused) {
     if (fresh) {
       moved?.remove();
       side.querySelector('.mobile-menu-head')?.after(fresh);
@@ -208,5 +210,7 @@ document.addEventListener('myp:record-open', event => { enhance(); current(event
 document.addEventListener('myp:record-closed', () => current(''));
 document.addEventListener('myp:main-updated', () => { elsewhere = undefined; place(); enhance(); });
 laptop.addEventListener('change', place);
+const main = document.querySelector('main#main');
+if (main) new MutationObserver(place).observe(main, { subtree: true, attributes: true, attributeFilter: ['data-focused'] });
 place();
 enhance();
