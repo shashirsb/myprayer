@@ -223,7 +223,8 @@ function template(role: string, eoFinal = false, singleLine = false): readonly s
     // The supervisor decisions are the EO's only for requests escalated by the same-person rule (src/escalation.ts checks the record).
     if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','staff.invite','staff.account.create','oversight.flag.respond',
       'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions, ...escalatedDecisions];
-    return [...roles[role].filter(p => !templeDecisions.has(p)), ...(preparation[role] ?? [])];
+    // A set: an administrator (MA-1) can hold a preparation permission in its own template too; a duplicate makes a grant proposal fail.
+    return [...new Set([...roles[role].filter(p => !templeDecisions.has(p)), ...(preparation[role] ?? [])])];
   }
   return Object.hasOwn(roles, role) ? roles[role] : [];
 }
