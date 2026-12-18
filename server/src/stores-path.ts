@@ -13,8 +13,8 @@ import type { WorkStop } from './work-path.ts';
 const e = escapeHtml;
 export type StoresView = Awaited<ReturnType<HospitalityServices['stores']['overview']>>;
 // The temple roles that act in the stores loop (people are read from the roster for these only).
-export const storesRoles = ['kitchen-lead', 'executive-officer', 'appointed-administrator', 'asset-custodian'];
-const raisers = ['kitchen-lead', 'executive-officer'];
+export const storesRoles = ['kitchen-lead', 'executive-officer', 'appointed-administrator', 'asset-custodian', 'procurement-administrator'];
+const raisers = ['kitchen-lead', 'procurement-administrator', 'executive-officer'];
 export const APPROVE_PURCHASE = 'Checked the quantity and the date. Approved.';
 const prefilled = (name: string, label: string, value: string, attrs = 'minlength="5" maxlength="250" required') =>
   `<label>${e(label)} <input name="${e(name)}" value="${e(value)}" ${attrs} autocomplete="off"></label>`;
@@ -39,7 +39,8 @@ export function receiveForm(v: StoresView, r: PurchaseRequest) {
     '<fieldset class="form-group"><legend>Who delivered</legend>' +
     input('supplier', 'Supplier name (for example: Mysuru Rice Traders)', 'required minlength="2" maxlength="80"') +
     input('supplierRef', 'Bill or delivery challan number', 'required maxlength="64" spellcheck="false"') +
-    input('supplierLot', 'Batch number printed on the sack or box', 'required maxlength="32" spellcheck="false"') + '</fieldset>' +
+    (r.goods ? input('supplierLot', 'Batch number on the box (optional: the bill number is used when empty)', 'maxlength="32" spellcheck="false"')
+      : input('supplierLot', 'Batch number printed on the sack or box', 'required maxlength="32" spellcheck="false"')) + '</fieldset>' +
     `<fieldset class="form-group" data-receipt-sum><legend>How much (in ${e(r.unit)}; ${e(amount(remaining, r.unit))} still to come)</legend>` +
     input('receivedQty', `Received (${r.unit}, at most ${remaining} more of ${r.quantity} approved)`, `type="number" min="1" max="${remaining}" value="${remaining}" required`) +
     input('acceptedQty', `Accepted (${r.unit}): good to use`, `type="number" min="0" value="${remaining}" required`) +
@@ -68,7 +69,7 @@ export function requestStops(v: StoresView, r: PurchaseRequest, people: People):
   const unconfirmed = issues.filter(i => !i.ack);
   const decider = r.decision ? holder(people, r.decision.by, 'appointed-administrator') : undefined;
   const stops: WorkStop[] = [
-    { id: 'ask', title: 'Ask for ' + r.ingredientName.toLowerCase(), state: 'done', who: raisers, mine: false, holder: asker,
+    { id: 'ask', title: 'Ask for ' + (r.goods ? r.ingredientName : r.ingredientName.toLowerCase()), state: 'done', who: raisers, mine: false, holder: asker,
       detail: '', status: `${asker?.name ?? r.requestedBy} asked for ${amount(r.quantity, r.unit)} on ${day(r.requestedAt)}` },
     { id: 'decide', title: 'Approve the request', who: ['appointed-administrator'], holder: decided ? decider : undefined,
       mine: !decided && v.can.approve && r.requestedBy !== me,
@@ -79,12 +80,30 @@ export function requestStops(v: StoresView, r: PurchaseRequest, people: People):
       wait: r.requestedBy === me ? 'Nothing to do. Call the approver if it is needed sooner than the date you gave.' : undefined },
   ];
   if (rejected) return stops;
+  // GK-1: other goods end with a hand-out to a person or place; there is no kitchen and no kitchen confirmation.
+  if (r.goods) {
+    const handedTo = [...new Set(issues.map(i => i.handedTo).filter(Boolean))].join(', ');
+    stops.push(
+      { id: 'receive', title: 'Receive the delivery', who: ['asset-custodian', 'procurement-administrator'], mine: decided && !fullyReceived && v.can.receive,
+        state: fullyReceived ? 'done' : !decided ? 'later' : v.can.receive ? 'now' : 'waiting',
+        detail: `When the supplier delivers, count what arrived and record it against this request. ${anyReceived ? amount(r.receivedQty, r.unit) + ' received so far.' : ''}`.trim(),
+        status: fullyReceived ? `${amount(r.acceptedQty, r.unit)} accepted${r.rejectedQty ? `, ${amount(r.rejectedQty, r.unit)} rejected` : ''}` : anyReceived ? `${amount(r.receivedQty, r.unit)} of ${amount(r.quantity, r.unit)} received` : undefined,
+        form: receiveForm(v, r), after: 'The accepted goods go into stores. The storekeeper then hands them out where they are needed.',
+        wait: decided && !v.can.receive ? 'Tell the storekeeper the day the supplier will come.' : undefined },
+      { id: 'handout', title: 'Hand it out', who: ['asset-custodian', 'procurement-administrator'], mine: v.can.issue && stock > 0,
+        state: !anyReceived ? 'later' : sent > 0 && stock === 0 && fullyReceived ? 'done' : stock > 0 ? (v.can.issue ? 'now' : 'waiting') : sent > 0 ? 'done' : 'later',
+        detail: `In stores: ${amount(stock, r.unit)}. Open it and record who gets it, or where it goes.`,
+        status: sent ? `${amount(sent, r.unit)} handed out${handedTo ? ' to ' + handedTo : ''}` : undefined,
+        form: lots.filter(l => l.onHand > 0).map(l => `<a class="button path-action" data-opens-drawer href="${e(storesLotUrl(l.id))}" data-open-lot="${e(l.supplierLot)}">Open stock ${e(l.supplierLot)} (${e(amount(l.onHand, l.unit))} in stock) →</a>`).join(' ') },
+    );
+    return stops;
+  }
   stops.push(
     { id: 'receive', title: 'Receive the delivery', who: ['asset-custodian'], mine: decided && !fullyReceived && v.can.receive,
       state: fullyReceived ? 'done' : !decided ? 'later' : v.can.receive ? 'now' : 'waiting',
       detail: `When the supplier delivers, count what arrived and record it against this request. ${anyReceived ? amount(r.receivedQty, r.unit) + ' received so far.' : ''}`.trim(),
       status: fullyReceived ? `${amount(r.acceptedQty, r.unit)} accepted${r.rejectedQty ? `, ${amount(r.rejectedQty, r.unit)} rejected` : ''}` : anyReceived ? `${amount(r.receivedQty, r.unit)} of ${amount(r.quantity, r.unit)} received` : undefined,
-      form: receiveForm(v, r), after: 'The accepted stock goes into stores under the batch number. The storekeeper then sends it to the kitchen.',
+      form: receiveForm(v, r), after: r.goods ? 'The accepted goods go into stores. The storekeeper then hands them out where they are needed.' : 'The accepted stock goes into stores under the batch number. The storekeeper then sends it to the kitchen.',
       wait: decided && !v.can.receive ? 'Tell the storekeeper the day the supplier will come.' : undefined },
     { id: 'send', title: 'Send it to the kitchen', who: ['asset-custodian'], mine: v.can.issue && stock > 0,
       state: !anyReceived ? 'later' : sent > 0 && (stock === 0 || fullyReceived) ? 'done' : stock > 0 ? (v.can.issue ? 'now' : 'waiting') : 'later',
@@ -101,7 +120,7 @@ export function requestStops(v: StoresView, r: PurchaseRequest, people: People):
 }
 export function requestPath(v: StoresView, r: PurchaseRequest, people: People, more: string) {
   return workPath(requestStops(v, r, people), people, { kicker: `Purchase request ${r.number} · ${r.ingredientName} · ${amount(r.quantity, r.unit)}`, viewer: v.personId,
-    done: r.status === 'rejected' ? 'Sent back. Ask again with a new request if it is still needed.' : 'Done. The kitchen has confirmed everything that was sent.',
+    done: r.status === 'rejected' ? 'Sent back. Ask again with a new request if it is still needed.' : r.goods ? 'Done. Everything received has been handed out.' : 'Done. The kitchen has confirmed everything that was sent.',
     more, moreLabel: 'More details: dates, deliveries, decision and history', attr: `data-request-path="${e(r.number)}"` });
 }
 
@@ -120,14 +139,17 @@ export function yourWork(v: StoresView, people: People) {
   }
   for (const l of v.lots) {
     const blocked = l.qc?.status === 'held' || l.qc?.status === 'failed';
-    if (l.onHand > 0 && v.can.issue && !blocked && !l.issues.length)
+    if (l.goods && l.onHand > 0 && v.can.issue && !blocked && !l.issues.length)
+      cards.push(workCard({ eyebrow: 'Hand out', title: `${amount(l.onHand, l.unit)} ${l.ingredientName} in stores`, detail: `From ${l.supplier} · ${l.supplierLot}`,
+        action: `<a class="button" data-opens-drawer href="${e(storesLotUrl(l.id))}">Open and hand out</a>`, attr: `data-work="handout:${e(l.supplierLot)}"` }));
+    else if (l.onHand > 0 && v.can.issue && !blocked && !l.issues.length)
       cards.push(workCard({ eyebrow: 'Send to the kitchen', title: `${amount(l.onHand, l.unit)} ${l.ingredientName} in stock`, detail: `Batch ${l.supplierLot} from ${l.supplier}`,
         action: `<a class="button" data-opens-drawer href="${e(storesLotUrl(l.id))}">Open the batch</a>`, attr: `data-work="send:${e(l.supplierLot)}"` }));
     if (l.qc?.status === 'held' && (v.can.qc || v.can.receive))
       cards.push(workCard({ eyebrow: 'On quality hold', tone: 'urgent', title: `${l.ingredientName}, batch ${l.supplierLot}`, detail: `Held: ${l.qc.note}. It cannot go to the kitchen until it is checked again.`,
         action: `<a class="button" data-opens-drawer href="${e(storesLotUrl(l.id))}">Open the batch</a>`, attr: `data-work="qc:${e(l.supplierLot)}"` }));
   }
-  for (const i of v.issues) if (!i.ack && v.can.acknowledge && i.issuedBy !== me) {
+  for (const i of v.issues) if (!i.ack && i.destination !== 'handout' && v.can.acknowledge && i.issuedBy !== me) {
     const by = nameOf(people, i.issuedBy);
     cards.push(workCard({ eyebrow: 'Confirm what arrived', title: `${amount(i.quantity, i.unit)} ${i.ingredientName} sent to the kitchen`, detail: `Sent ${day(i.issuedAt)} · batch ${i.supplierLot} · ${i.number}`,
       from: by ? { person: by, role: 'asset-custodian', heading: 'Sent by' } : undefined, action: acknowledgeForm(i), attr: `data-work="confirm:${e(i.number)}"` }));

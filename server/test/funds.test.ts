@@ -191,7 +191,18 @@ test('hundi: sealed box → count by denomination → independent witness → fi
   // Count: 10 x ₹500, 7 x ₹100, 3 x ₹10 coin = ₹5,730.00 = 573000 paise.
   assert.equal((await w.count(o.id, { n500: '-1' })).json().error, 'invalid_denomination_count');
   assert.equal((await w.count(o.id, { n3: '1' })).json().error, 'invalid_denomination_count');
+  // Save draft keeps the pieces typed so far without locking the count; the next draft replaces it and sending the count clears it.
+  const draft = (lines: Record<string, string>) => w.h.request('/v1/hundi/openings/count', w.hundi.a, { opening: o.id, intent: 'draft', lines });
+  assert.equal((await draft({ n500: 'x' })).json().error, 'invalid_denomination_count');
+  const d1 = await draft({ n500: '4' });
+  assert.equal(d1.status, 200, d1.text);
+  assert.deepEqual([d1.json().opening.status, d1.json().opening.draft.lines, d1.json().opening.draft.totalMinor], ['counting', { n500: 4 }, 200000]);
+  const d2 = (await draft({ n500: '10', n100: '7' })).json().opening;
+  assert.deepEqual([d2.draft.lines, d2.draft.totalMinor, w.h.fundStore.data.openings.get(o.id)!.draft!.totalMinor], [{ n500: 10, n100: 7 }, 570000, 570000]);
+  assert.equal((await w.h.request('/v1/hundi/openings/count', w.counter.a, { opening: o.id, intent: 'draft', lines: { n500: '1' } })).status, 403);
   const counted = await w.count(o.id);
+  assert.equal(w.h.fundStore.data.openings.get(o.id)!.draft, undefined, 'sending the count clears the draft');
+  assert.equal((await draft({ n500: '1' })).json().error, 'invalid_opening_state', 'no draft once the count is sent');
   assert.deepEqual([counted.json().opening.status, counted.json().opening.count.totalMinor], ['awaiting_witness', 573000]);
   assert.equal((await w.count(o.id)).json().error, 'invalid_opening_state', 'the count is locked for witnessing');
   // Witnessing: never the preparer or counter (the super user also holds witness roles), a witness role is required, totals must agree.
@@ -227,14 +238,14 @@ test('hundi: sealed box → count by denomination → independent witness → fi
   assert.match(page.text, /data-hundi-totals data-counted="573000"/);
   const ev = (await w.funds()).filter(e => e.record === o.id);
   assert.deepEqual([...new Set(ev.filter(e => e.outcome === 'allowed').map(e => e.action))],
-    ['hundi.opening.start', 'hundi.count.record', 'hundi.count.witness', 'hundi.count.finalize', 'hundi.remittance.record']);
+    ['hundi.opening.start', 'hundi.count.draft', 'hundi.count.record', 'hundi.count.witness', 'hundi.count.finalize', 'hundi.remittance.record']);
   assert.ok(ev.filter(e => e.outcome === 'denied').length >= 8);
 });
 
-test('hundi exceptions: a seal discrepancy needs evidence and an independent review before finalization', async () => {
+test('hundi exceptions: a seal discrepancy needs a note (a photo is optional) and an independent review before finalization', async () => {
   const w = await fundWorld();
   const b = await w.box('a', 'HB-SEAL', 'SEAL-S-0001');
-  assert.equal((await w.open(b.id, { sealFound: 'SEAL-S-9999' })).json().error, 'evidence_reference_required');
+  assert.equal((await w.open(b.id, { sealFound: 'SEAL-S-9999' })).json().error, 'discrepancy_note_required');
   assert.equal((await w.open(b.id, { sealFound: 'SEAL-S-0001', sealIntact: 'no', evidenceRefs: ['IMG-SYN-1'] })).json().error, 'discrepancy_note_required');
   assert.equal((await w.open(b.id, { sealFound: 'SEAL-S-0001', sealIntact: 'no', evidenceRefs: ['bad ref!'], note: 'Seal cut at the hasp' })).json().error, 'invalid_evidence_reference');
   const opened = await w.open(b.id, { sealFound: 'SEAL-S-9999', evidenceRefs: 'IMG-SYN-0001, VID-SYN-0002', note: 'Seal number does not match the register' });

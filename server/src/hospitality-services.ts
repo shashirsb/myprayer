@@ -32,6 +32,7 @@ import { makeEstateRevenue } from './estate-revenue.ts';
 import { makeGrievanceSupport } from './grievance-support.ts';
 import { makeGrievances } from './grievances.ts';
 import { makeRituals } from './rituals.ts';
+import { makeDeityVisits } from './deity-visits.ts';
 import { makeSanitation } from './sanitation.ts';
 import { makeGovernance } from './governance-bodies.ts';
 import { makeStaffing } from './staffing.ts';
@@ -198,6 +199,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // performed; src/ritual-ops.ts) and sanitation insights (M12-01 location report and repeat failures; src/sanitation-insights.ts).
   const ritualOps = makeRitualOps(store, access, { ...base, schedule: (s, b) => rituals.schedule(s, b), payout: options.sanitationPayout });
   const sanitationInsights = makeSanitationInsights(store, access, base);
+  // Deity Home Booking (Calendar & Rituals): deities sent to devotees' houses, charged per day (src/deity-visits.ts).
+  const deityVisits = makeDeityVisits(store, access, base);
   // Module 13: Festival Control (plans, shifts, counts, incidents, notices, sanitation requests, shuttles, after-action review).
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
@@ -242,6 +245,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   if (heritage && heritageOps && heritageRecords) {
     // Valuations above the JH-11 threshold rest on a current appraisal document; postings and notices follow a closure or claim decision.
     heritage.ctx.appraisalLookup.current = heritageRecords.currentAppraisal;
+    heritage.ctx.evidenceFiles.check = heritageRecords.intakeFiles; heritage.ctx.evidenceFiles.link = heritageRecords.linkIntakeFiles; heritage.ctx.evidenceFiles.list = heritageRecords.filesOf;
     const close = heritageOps.closeIncident, decide = heritageOps.decideClaim, report = heritageOps.reportIncident;
     heritageOps.closeIncident = async (session, body) => { const r = await close(session, body); await heritageRecords.settleIncident(r.id).catch(() => undefined); return r; };
     heritageOps.decideClaim = async (session, body) => { const r = await decide(session, body); await heritageRecords.settleIncident(r.id).catch(() => undefined); return r; };
@@ -306,7 +310,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
     // Pre-GCP batch 8.
-    ritualOps, sanitationInsights,
+    ritualOps, sanitationInsights, deityVisits,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.

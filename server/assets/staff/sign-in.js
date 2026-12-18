@@ -291,19 +291,19 @@ function openWorkspace(profile, choose = false) {
     group.label = workspace === 'temple' ? 'Temple workspace' : 'Ministry oversight';
     for (const item of items) {
       const place = item.displayName && item.displayName !== item.institution ? `${item.displayName} (${item.institution})` : item.institution;
-      const label = [roleName(item.role), place, item.jurisdiction, item.station, item.shift, item.caseId, item.workOrderId].filter(Boolean).join(' · ');
+      const label = [(item.label || roleName(item.role)), place, item.jurisdiction, item.station, item.shift, item.caseId, item.workOrderId].filter(Boolean).join(' · ');
       const option = new Option(label, item.id);
       // Plain words for the card: the role and the temple's name. Codes (temple id, district, case, work order) stay on the option, which
       // is what the form posts, and show on the card only when two cards would otherwise read the same.
       const ministry = workspace === 'ministry';
-      Object.assign(option.dataset, { roleName: roleName(item.role), placeName: ministry ? 'Ministry (HRI&CE)' : item.displayName || item.institution,
+      Object.assign(option.dataset, { roleName: (item.label || roleName(item.role)), placeName: ministry ? 'Ministry (HRI&CE)' : item.displayName || item.institution,
         station: ministry ? (item.jurisdiction ? 'District ' + item.jurisdiction : 'All districts') : item.station ? 'Counter or gate ' + item.station : '', codes: [item.displayName && item.displayName !== item.institution ? item.institution : '', item.jurisdiction, item.shift, item.caseId, item.workOrderId].filter(Boolean).join(' · ') });
       if (workspace === 'temple') Object.assign(option.dataset, { temple: item.institution, templeName: place });
       group.append(option);
     }
     select.append(group);
   }
-  for (const item of profile.assignments.filter(item => !['temple', 'ministry'].includes(item.workspace))) select.add(new Option([roleName(item.role), item.institution].join(' · '), item.id));
+  for (const item of profile.assignments.filter(item => !['temple', 'ministry'].includes(item.workspace))) select.add(new Option([(item.label || roleName(item.role)), item.institution].join(' · '), item.id));
   const native = select.closest('label');
   native.setAttribute('aria-hidden', 'true');
   select.tabIndex = -1;

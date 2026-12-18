@@ -2,6 +2,8 @@
 // endpoints and shows only what they return. The pages carry no personal data. English wording; a Kannada version awaits departmental
 // language review like the complaint page (GR-8).
 import { escapeHtml as e } from './drawer.ts';
+import { slotTimeLabel } from './slots.ts';
+// A real limit is at most 10,000 places; more means the day has no limit (src/slots.ts NO_LIMIT).
 import { addDays } from './hospitality-core.ts';
 import { entitlementLabels } from './devotee-services-policy.ts';
 
@@ -58,7 +60,7 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
       `<td class="num" data-amount="${p.amountMinor}">${money(p.amountMinor)}<br><span class="muted">since ${e(p.effectiveOn)}</span></td><td>${p.upcoming.map(u => `<span data-upcoming="${e(u.effectiveOn)}:${u.amountMinor}">${money(u.amountMinor)} from ${e(u.effectiveOn)}</span>`).join('<br>') || '—'}</td></tr>`).join('') +
     '</tbody></table></section>' : '';
   const rows = a.slots.map(s => `<tr data-slot-row="${e(s.slot)}"><td><label><input type="radio" name="slot" value="${e(s.slot)}" form="book" data-price-minor="${s.amountMinor}" ${s.onlineRemaining ? 'required' : 'disabled'}> ${e(s.name)}</label></td>` +
-    `<td>${e(s.start)}–${e(s.end)}</td><td class="num" data-remaining="${s.remaining}">${s.remaining}</td><td class="num" data-online-remaining="${s.onlineRemaining}">${s.onlineRemaining}</td><td class="num">${money(s.amountMinor)}</td>` +
+    `<td>${e(slotTimeLabel(s))}</td><td class="num" data-remaining="${s.remaining}">${s.remaining > 10000 ? 'No limit' : s.remaining}</td><td class="num" data-online-remaining="${s.onlineRemaining}">${s.onlineRemaining > 10000 ? 'No limit' : s.onlineRemaining}</td><td class="num">${money(s.amountMinor)}</td>` +
     `<td>${s.onlineRemaining ? '' : `<label><input type="radio" name="slot" value="${e(s.slot)}" form="waitlist" required> Join waitlist</label>`}</td></tr>`).join('');
   const table = a.slots.length ? `<table data-slots><thead><tr><th>Offering</th><th>Time (IST)</th><th>Places left</th><th>Online places left</th><th>Per person</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
     : empty;

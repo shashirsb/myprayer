@@ -1,5 +1,6 @@
-import { homeAction } from './home-action.ts';
 import type { HomeAction } from './home-action.ts';
+import { threadModule, todayFirst, todayHead, todayWork } from './role-view.ts';
+import type { SetupStep, TodayWork } from './role-view.ts';
 import { matchesTask, taskWords } from './workflow.ts';
 import { moduleForPath, nextMilestone } from './module-milestones.ts';
 import { personCard, roleEmptyCard } from './eticket-path.ts';
@@ -8,8 +9,8 @@ import type { Readiness } from './module-milestones.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
-import { art, hero, section, shell, table } from './layout.ts';
-import type { Card, NavGroup, ShellContext } from './layout.ts';
+import { guideFor, identityGroup, art, hero, section, shell, stationLabel, table } from './layout.ts';
+import type { Card, NavGroup, NavLink, ShellContext } from './layout.ts';
 import { permissionConditions } from './roles.ts';
 import type { makeAccess } from './access.ts';
 
@@ -28,6 +29,8 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
   if (name.startsWith('ministry-') && ministryArt.has(name.slice('ministry-'.length))) {
     return { body: Buffer.from(await readFile(new URL('../assets/ministry/' + name.slice('ministry-'.length) + '.jpg.b64', import.meta.url), 'utf8'), 'base64'), type: 'image/jpeg' };
   }
+  // The mytemple logo (Karnataka map, temple tower and ribbon) has a clear background, so it is a PNG.
+  if (name === 'mytemple-logo') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), type: 'image/png' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
 export const title = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
@@ -60,7 +63,9 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
   devotee?: boolean;
   // Modules not open at the temple (registry module keys, 'funds', 'ticketing'; 'ticketing-setup' while e-ticketing is not even in setup).
-  closed?: string[] };
+  closed?: string[];
+  // The Modules page (/temple/modules): the EO, the appointed administrator and every module administrator (Shashi 2026-12-18).
+  modules?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -71,20 +76,35 @@ export function groupsOf(active: Active) {
   return groups;
 }
 
-export function templeNav(caps: TempleCaps): NavGroup[] {
+// `hideClosed`: the sidebar (templeShell) leaves closed modules out; work lists (role view, workload, task search) keep one "Not open" line
+// that leads to what the module still needs.
+export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/temple', exact: true }];
-  if (caps.catalogue) nav.push({ id: 'eticketing', label: 'E-ticketing', icon: 'ticketing', match: ['/temple/catalogue', '/temple/slots', '/temple/settings'], links: [
-    { label: 'Setup and catalogue', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] },
-    ...(caps.addItem ? [{ label: 'Add item', href: '/temple/catalogue/new' }] : []),
-    ...(caps.statewide ? [{ label: 'Statewide definitions', href: '/temple/catalogue/statewide' }] : []),
-    ...(caps.registry ? [{ label: 'Registry and modules', href: '/temple/settings' }] : []),
-  ] });
-  if (caps.counter || caps.reprints || caps.tills || caps.assignTickets) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
-    ...(caps.counter ? [{ label: caps.selling ? 'Sell tickets' : 'Find a sale', href: '/temple/counter', match: [] }] : []),
-    ...(caps.assignTickets ? [{ label: 'Assign tickets', href: '/temple/counter/tickets' }] : []),
+  // One place for every module's status (Shashi 2026-12-18): open or not, who asks, who decides next. Closed modules are listed only there.
+  if (caps.modules) nav.push({ id: 'activation', label: 'Modules', icon: 'modules', href: '/temple/modules', match: ['/temple/modules'] });
+  // One E-ticketing menu (Shashi 2026-12-18: "counter is twice in the menu ... combine both"): setup, counters and daily work in one group,
+  // under three small headings. A cashier without setup pages keeps the same group with only their own pages.
+  const setup: NavLink[] = [
+    ...(caps.catalogue ? [{ label: 'Darshan, seva and prices', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] }] : []),
+    ...(caps.addItem ? [{ label: 'Add a darshan or seva', href: '/temple/catalogue/new' }] : []),
+    ...(caps.statewide ? [{ label: 'Statewide offerings', href: '/temple/catalogue/statewide' }] : []),
+    ...(caps.registry ? [{ label: 'Open or close e-tickets', href: '/temple/settings' }] : []),
+    ...(caps.policies ? [{ label: 'Ticket rules', href: '/temple/policies' }] : []),
+  ];
+  const counters: NavLink[] = [
+    ...(caps.devices ? [{ label: 'Counters and workers', href: '/temple/counters', match: ['/temple/counters', '/temple/devices'] }] : []),
+    ...(caps.assignTickets ? [{ label: 'What each counter sells', href: '/temple/counter/tickets' }] : []),
     ...(caps.tills ? [{ label: 'Cash handover', href: '/temple/counter/tills' }] : []),
-    ...(caps.reprints ? [{ label: 'Reprint approvals', href: '/temple/reprints' }] : []),
-  ] });
+  ];
+  // Selling pages stay listed while e-tickets are not open yet; each shows what is still needed (module milestones).
+  const daily: NavLink[] = [
+    ...(caps.counter ? [{ label: caps.selling ? 'Sell tickets' : 'Find a sale', href: '/temple/counter', match: [] }] : []),
+    ...(caps.reprints ? [{ label: 'Reprints', href: '/temple/reprints' }] : []),
+  ];
+  const sections = ([['Set up', setup], ['Counters', counters], ['Every day', daily]] as const).filter(([, l]) => l.length);
+  const ticketLinks = sections.flatMap(([title, l]) => l.map((link, i) => i === 0 && sections.length > 1 ? { ...link, section: title } : link));
+  if (ticketLinks.length) nav.push({ id: caps.catalogue ? 'eticketing' : 'counter', label: caps.catalogue ? 'E-ticketing' : 'Counter', icon: caps.catalogue ? 'ticketing' : 'counter',
+    match: ['/temple/catalogue', '/temple/slots', '/temple/settings', '/temple/counter', '/temple/counters', '/temple/devices', '/temple/reprints', '/temple/policies'], links: ticketLinks });
   if (caps.gate || caps.exceptions) nav.push({ id: 'gate', label: 'Gate', icon: 'gate', links: [
     ...(caps.gate ? [{ label: 'Gate scanner', href: '/temple/gate', match: ['/temple/gate?'] }] : []),
     ...(caps.exceptions ? [{ label: 'Gate exceptions', href: '/temple/gate/exceptions' }] : []),
@@ -114,7 +134,10 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
-  if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
+  if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/ritual-operations', '/temple/deity-visits'], links: [
+    { label: 'Ritual calendar', href: '/temple/rituals', match: ['/temple/rituals', '/temple/ritual-operations'] },
+    { label: 'Deity Home Booking', href: '/temple/deity-visits', match: ['/temple/deity-visits'] },
+  ] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', href: '/temple/governance', match: ['/temple/governance'] });
   if (caps.verification) nav.push({id:'verification',label:'Verification queue',icon:'people',href:'/temple/verification'});
   if (caps.users) nav.push({ id: 'users', label: 'Users & Roles', icon: 'people', href: '/temple/users' });
@@ -131,38 +154,41 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
   if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/temple/reports', match: ['/temple/reports'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
-  // MA-1: counters are created and staffed on one page; the device screen (real receipt printers, gate devices) stays reachable from it.
-  if (caps.devices) nav.push({ id: 'devices', label: 'Counters', icon: 'devices', href: '/temple/counters', match: ['/temple/counters', '/temple/devices'] });
-  if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
+  // Counters (MA-1) and ticket rules sit in the E-ticketing group above.
   if (caps.upi) nav.push({ id: 'upi-setup', label: 'UPI payments', icon: 'finance', href: '/temple/upi-setup' });
   if (caps.audit) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', match: ['/audit'], links: [
     { label: 'Audit evidence', href: '/audit', match: ['/audit?'] }, { label: 'Lineage', href: '/audit/lineage' },
     ...(caps.fundsAudit ? [{ label: 'Funds lineage', href: '/audit/funds' }] : []),
     ...(caps.hospitalityAudit ? [{ label: 'Accommodation and prasada lineage', href: '/audit/hospitality' }] : []),
   ] });
-  return caps.closed?.length ? closeModules(nav, new Set(caps.closed)) : nav;
+  return caps.closed?.length ? closeModules(nav, new Set(caps.closed), hideClosed) : nav;
 }
 
-// A module that is not open shows one line with a "Not open" tag that leads to its milestone page (Shashi, 2026-12-15): no pages under it.
-// Counter and Gate are e-ticketing's daily pages: "Not open" until e-ticketing is switched on; the E-ticketing group keeps its setup pages
-// while setup is in progress. Hospitality accounts belong to accommodation and prasada and disappear while both are closed.
+// A module that is not open is not in the sidebar at all (Shashi, 2026-12-18; replaces the 2026-12-15 "Not open" line there). The Modules
+// page lists every module with its status. Work lists still show one "Not open" line that leads to the module's milestone page.
+// Counter and Gate are e-ticketing's daily pages: closed until e-ticketing is open; the E-ticketing group keeps its setup pages while setup
+// is in progress. Hospitality accounts belong to accommodation and prasada; housekeeping to accommodation; the kitchen to prasada; stores to
+// prasada or procurement (kitchen and other goods, GK-1); assets to maintenance (these four only leave the sidebar).
 const closedHome: Record<string, string> = { eticketing: '/temple/catalogue', counter: '/temple/counter', gate: '/temple/gate', funds: '/temple/donations', accommodation: '/temple/accommodation', prasada: '/temple/prasada',
   rituals: '/temple/rituals', governance: '/temple/governance', staffing: '/temple/staffing', institutions: '/temple/institutions', oversight: '/temple/oversight',
   tenders: '/temple/tenders', heritage: '/temple/heritage', festivals: '/temple/festivals', amenities: '/temple/amenities', sanitation: '/temple/sanitation',
   estate: '/temple/estate', grievances: '/temple/grievances' };
-export function closeModules(nav: NavGroup[], closed: Set<string>): NavGroup[] {
+const sidebarOnly: Record<string, string[]> = { housekeeping: ['accommodation'], kitchen: ['prasada'], stores: ['prasada', 'procurement'], assets: ['maintenance'] };
+export function closeModules(nav: NavGroup[], closed: Set<string>, hide = false): NavGroup[] {
   const isClosed = (id: string) => {
     if (id === 'eticketing') return closed.has('ticketing-setup');
     if (id === 'counter' || id === 'gate') return closed.has('ticketing');
-    const modules = cardModules[id];
+    const modules = cardModules[id] ?? (hide ? sidebarOnly[id] : undefined);
     return !!modules?.length && modules.every(m => closed.has(m));
   };
   return nav.flatMap(g => {
     if (g.id === 'hospitality-accounts' && closed.has('accommodation') && closed.has('prasada')) return [];
+    if (hide) return isClosed(g.id) ? [] : [g];
     if (!closedHome[g.id] || !isClosed(g.id)) return [g];
     // The line opens the person's own first page of the module (its milestone page while it is closed), so it never leads to a page they
     // cannot open (a hundi counter's Donations line opens Hundi counting).
-    const href = g.href ?? g.links?.[0]?.href ?? closedHome[g.id];
+    // The one e-ticketing group starts with its setup pages: while closed it opens the module's own home (catalogue or counter).
+    const href = g.id === 'eticketing' || g.id === 'counter' ? closedHome[g.id] : g.href ?? g.links?.[0]?.href ?? closedHome[g.id];
     return [{ id: g.id, label: g.label, icon: g.icon, href, match: g.match ?? [href], closed: true }];
   });
 }
@@ -172,8 +198,20 @@ export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housek
   'accountant', 'finance-approver', 'procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner', 'works-certifier', 'asset-valuer', 'access-administrator', 'grant-approver', 'photo-enrollment-operator', 'device-support', 'module-supervisor', 'vendor-roster-sponsor', 'temple-sponsor',
   'executive-officer', 'appointed-administrator', 'committee-member', 'committee-chair', 'trustee', 'auditor']);
 export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
+// Pages of a module that live outside its menu address; their guide is the module's.
+const modulePages: Record<string, string> = { 'bank-reconciliation': 'finance', 'festival-extensions': 'festivals', 'governance-automation': 'governance',
+  'heritage-records': 'heritage', procurement: 'stores', 'sanitation-locations': 'sanitation', 'tender-market': 'tenders', 'identity-lifecycle': 'access' };
+export function templeGuide(caps: TempleCaps, current: string, staff = !!caps.staff) {
+  const [, , page] = current.split('?')[0].split('/');
+  const path = Object.hasOwn(modulePages, page ?? '') ? '/temple/' + modulePages[page] : current;
+  // A page can also be open to someone whose menu does not list its module: then the whole menu names it.
+  return guideFor([...templeNav({ ...caps, closed: undefined }), identityGroup('temple', staff)], path) ?? guideFor(templeNav(everything), path);
+}
+const everything = new Proxy({}, { get: (_, name) => name === 'closed' ? undefined : true }) as TempleCaps;
 export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { mainClass?: string; registryCode?: string; drawer?: string; scripts?: string[]; workScope?: string; } = {}) {
-  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav({...caps,selling:active.permissions.includes('ticket.issue')}), current, main, staff: !!caps.staff, ...options });
+  const seen = { ...caps, selling: active.permissions.includes('ticket.issue') };
+  // The guide is named from the full menu, so a module that is not open yet still offers How it works on its pages.
+  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(seen, true), guide: templeGuide(seen, current), current, main, staff: !!caps.staff, ...options });
 }
 
 function scopeLine(active: Active) {
@@ -209,7 +247,7 @@ function overviewCard(card: Card, status?: CardStatus) {
   return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}${cardStatus(status)}<strong>${escapeHtml(card.title)}</strong><span class="module-description">${escapeHtml(card.description)}</span></a>`;
 }
 
-export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction, person?: string) {
+export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction, person?: string, work?: TodayWork, fromTasks = false) {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
   if (caps.staff && active.permissions.includes('photo.enroll'))
@@ -233,7 +271,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     if (caps.counter) steps.push(issue ? ['/temple/counter', 'Sell tickets', 'Choose a ticket or resume a pending sale.'] :
       ['/temple/counter', 'Find a booking', 'Enter a sale reference to see payment and ticket status.']);
     if (caps.assignTickets) steps.push(['/temple/counter/tickets', 'Assign tickets', 'Choose which darshan and seva tickets each counter can sell.']);
-    if (caps.tills) steps.push(['/temple/counter/tills', 'Cash tills', 'Check the opening float and till status.']);
+    if (caps.tills) steps.push(['/temple/counter/tills', 'Cash handover', 'Confirm the cash each worker hands over at day end.']);
   }
   if (caps.gate || caps.exceptions) {
     cards.push({ id: 'gate', href: caps.gate ? '/temple/gate' : '/temple/gate/exceptions', title: 'Gate and admission', description: 'Scan tickets, confirm offline scans and decide exceptions.', art: art.gate, icon: 'gate' });
@@ -354,18 +392,20 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   }).join('');
   // Use only cards in this assignment. A pending request belongs to the Ministry
   // after submission, so it must disappear from the officer's own list.
-  const due = new Map<string, string>();
-  for (const card of visible) {
-    for (const key of cardModules[card.id!] ?? []) {
+  const due = new Map<string, SetupStep>();
+  const places = [...visible.map(card => ({ href: card.href, title: card.title, keys: cardModules[card.id!] ?? [] })),
+    // Services with no card of their own (Procurement) still show their next step.
+    ...(work?.threads ?? []).filter(t => t.milestones).map(t => ({ href: t.href, title: t.title, keys: [threadModule[t.id]].filter((k): k is string => !!k) }))];
+  for (const card of places) {
+    for (const key of card.keys) {
       const r = readiness.get(key);
       if (!r || r.open || due.has(key)) continue;
       const step = nextMilestone(r);
       if (!step?.roles.includes(active.role) || !step.action || !step.href) continue;
       if (step.id === 'request' && !active.permissions.includes('registry.module.request')) continue;
-      due.set(key, `<a href="${escapeHtml(card.href)}">${escapeHtml(r.label)} · ${escapeHtml(step.title)}</a>`);
+      due.set(key, { key, href: card.href, label: r.label, step: step.title, service: card.title });
     }
   }
-  const todo = [...due.values()];
   const preferred = issue ? ['/temple/counter', '/temple/counter/tills']
     : active.role === 'accountant' ? ['/temple/finance','/temple/refunds']
     : active.role === 'ticketing-supervisor' || active.role === 'ticketing-administrator' ? ['/temple/counters','/temple/counter/tickets']
@@ -383,18 +423,17 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   const service = templeNav(caps).find(g => g.id !== 'overview' && [g.href, ...(g.links ?? []).map(l => l.href)]
     .some(url => url && (primary?.href === url || primary?.href.startsWith(url + '/'))));
   const guide = service ? '<button type="button" class="desk-guide" data-open-guide="'+escapeHtml(service.id)+'">How it works</button>' : '';
-  const name = person?.trim().split(/\s+/)[0];
-  const intro = '<div class="desk-intro"><p class="eyebrow">' + escapeHtml(new Date().toLocaleDateString('en-IN', {timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long'})) +
-    '</p><strong>'+escapeHtml(name ? 'Welcome, '+name : 'Today')+'</strong></div>';
   const image = issue && caps.tills ? art.counter : active.role === 'executive-officer' ? 'scene-staffing' : active.role === 'accommodation-worker' ? 'scene-accommodation' : art.templeHero;
-  return `<div class="overview temple-overview">${needle ? '' : intro}${hero({ eyebrow: displayName, title: 'Temple workspace', image, id: 'page-title',
-    afterLines: homeAction(primary) + guide, lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
-    (!needle && todo.length ? '<nav class="overview-actions" aria-label="Your setup tasks"><details><summary>Your setup tasks (' +
-      todo.length + ')</summary><div>' + todo.join('') + '</div></details></nav>' : '') +
-    (!needle && issue && caps.tills && caps.counter && readiness.get('ticketing')?.open !== false ? shiftPlan(primary) : '') +
-    (links.length ? `<nav class="overview-actions"  aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +
-    (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' : '') +
-    section(`Modules (${visible.length})`, groups || (cards.length ? `<p>${links.length ? 'Use a matching task above.' : 'Try a shorter task or check your assignment.'} <a href="/temple">Clear search</a></p>` : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>'), {actions: searchForm}) + '</div>';
+  const head = todayHead({ art: image, title: needle ? 'Search results' : undefined, person: needle ? undefined : person,
+    lines: [escapeHtml(displayName), escapeHtml(title(active.role)), scope] });
+  const shortcuts = links.length ? `<nav class="overview-actions" aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +
+    (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' : '';
+  const services = groups || (cards.length ? `<p>${links.length ? 'Use a matching task above.' : 'Try a shorter task or check your assignment.'} <a href="/temple">Clear search</a></p>` : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>');
+  if (needle) return `${head}<div class="overview temple-overview today">${shortcuts}${section(`Modules (${visible.length})`, services, { actions: searchForm })}</div>`;
+  const parts = todayWork(work ?? { threads: [], canSeeAudit: false }, [...due.values()], primary?.href);
+  return `${head}<div class="overview temple-overview today"${fromTasks ? ' data-role-home' : ''}>${todayFirst(primary, guide)}` +
+    (issue && caps.tills && caps.counter && readiness.get('ticketing')?.open !== false ? shiftPlan(primary) : '') + parts.live + parts.recent + parts.closed +
+    section('Find a service', shortcuts + `<details class="today-fold today-browse"><summary>Browse services with pictures (${visible.length})</summary>${services}</details>`, { actions: searchForm }) + parts.parts + '</div>';
 }
 
 function shiftPlan(action?: HomeAction) {
@@ -417,7 +456,7 @@ export function accessPanel(active: Active, displayName: string, workspace: 'tem
     permissions.map(p => escapeHtml(title(p))).join(', ')]);
   const scope = [['Institution', displayName], ['Jurisdiction', active.jurisdiction], ['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
     .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v!)}</dd>`).join('');
-  const where = [active.station ? 'counter or gate ' + active.station : '', active.shift ? 'shift ' + active.shift : ''].filter(Boolean).join(', ');
+  const where = [active.station ? 'counter or gate ' + stationLabel(active.station) : '', active.shift ? 'shift ' + active.shift : ''].filter(Boolean).join(', ');
   const areas = `<ul class="links access-areas">${Array.from(groups.keys(), area => `<li><a href="${escapeHtml(base + '/' + encodeURIComponent(area))}">${escapeHtml(title(area))} ›</a></li>`).join('') || '<li>Nothing yet.</li>'}</ul>`;
   const change = workspace === 'temple'
     ? `<div class="access-change"><p class="ap-intro"><b>To change your job,</b> call the access administrator. They ask for the change and the Executive Officer approves it.</p><div class="path-people">${admins.length ? admins.slice(0, 2).map(p => personCard(p, 'access-administrator')).join('') : roleEmptyCard('access-administrator')}</div></div>`

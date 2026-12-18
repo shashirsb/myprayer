@@ -44,6 +44,7 @@ const newPage = async (b, label) => {
   const page = await (await b.createBrowserContext()).newPage();
   await page.setViewport({ width: 1366, height: 900 });
   page.on('pageerror', e => errors.push(label + ': ' + String(e)));
+  page.on('dialog', d => d.accept().catch(() => {}));   // the shell asks before leaving an edited form
   page.on('response', async r => { if (r.url().includes('/v1/') && r.status() >= 400) refusals.push(label + ' ' + r.request().method() + ' ' + new URL(r.url()).pathname + ' ' + r.status() + ' ' + (await r.text().catch(() => '')).slice(0, 160)); });
   return page;
 };
@@ -72,7 +73,9 @@ const api = (page, path, body) => page.evaluate(async (p, b) => { const r = awai
 const getJson = (page, path) => page.evaluate(async p => (await fetch(p)).status, path);
 const openDetails = (page, selector) => page.$eval(selector, d => { d.open = true; });
 const fill = async (page, selector, value) => { await page.$eval(selector, el => { el.value = ''; }); await page.type(selector, value); };
-const submit = async (page, formName, scope = '') => { await page.click(`${scope} form[data-form="${formName}"] button[type=submit]`); await wait(1200); };
+// Sections the page keeps folded are opened first, as a person would, so hidden fields can be reached.
+const unfold = page => page.$$eval('main details:not([open]), dialog[open] details:not([open])', all => { for (const d of all) d.open = true; });
+const submit = async (page, formName, scope = '') => { await unfold(page); await page.click(`${scope} form[data-form="${formName}"] button[type=submit]`); await wait(1200); };
 const formError = (page, formName, scope = '') => page.$eval(`${scope} form[data-form="${formName}"] [data-form-error]`, el => el.textContent);
 const ids = (page, prefix) => page.$$eval(`a[href^="${prefix}"]`, as => [...new Set(as.map(a => a.getAttribute('href')))]);
 // Chrome's synthetic camera: start, capture front, capture turned (sign-in #frame or the drawer's step-up capture button).
@@ -85,9 +88,9 @@ try {
 
   await check('Inactive module: role-aware guidance with next steps on temple B; temple A was seeded (opt-in) through the two-person activation', async () => {
     await go(counter, '/temple/donations');
-    assert.match(await text(counter), /Fund collection is not requested for this temple/);
-    assert.match(await text(counter), /Your role here: Donation counter worker/);
-    assert.ok(await counter.$('[data-demo-seed-hint]'));
+    assert.match(await text(counter), /Not open yet/);
+    assert.match(await text(counter), /Donation counter worker/);
+    assert.equal(await counter.$('a[href="/temple/donations/new"]'), null);
     await shot(counter, 'x01-inactive-guidance-temple-b');
     await switchTo(counter, 'donation-counter-worker@temple-a');
     await go(counter, '/temple/donations');
@@ -100,6 +103,7 @@ try {
     const receipts = (await ids(counter, '/temple/donations/receipts/')).filter(h => !h.includes('/print'));
     state.receipt = receipts.at(-1);   // the first seeded receipt (cash, general)
     await go(counter, state.receipt);
+    await unfold(counter);
     const input = await counter.waitForSelector('[data-image-file]');
     await input.uploadFile(fixture);
     await counter.waitForSelector('[data-image-attach]', { visible: true });
@@ -107,6 +111,7 @@ try {
     await counter.click('[data-image-attach]');
     await counter.waitForSelector('[data-image-current="1"]', { timeout: 15000 });
     await go(counter, state.receipt);
+    await unfold(counter);
     assert.ok(await counter.$('figure.receipt-photo img'));
     await shot(counter, 'x04-donation-photo-attached');
     await go(counter, state.receipt + '/print');
@@ -116,6 +121,7 @@ try {
 
   await check('Corrected receipt: requested in the drawer; the requester cannot approve; an independent approver approves; original kept as voided with lineage', async () => {
     await go(counter, state.receipt);
+    await unfold(counter);
     await openDetails(counter, '[data-correction-forms]');
     await counter.select('form[data-form="correction-reissue"] [name=fund]', 'goshala');
     await fill(counter, 'form[data-form="correction-reissue"] [name="donor.name"]', 'Synthetic Donor One');
@@ -138,10 +144,12 @@ try {
     await finance.type('form[data-form="correction-approve"] [name=reason]', 'Checked with the donor slip');
     await submit(finance, 'correction-approve');
     await go(finance, '/temple/donations/corrections');
+    await unfold(finance);
     assert.match(await text(finance), /approved/i);
     await shot(finance, 'x08-correction-approved');
     await go(finance, state.receipt);
     assert.ok(await finance.$('[data-replaced-by]'));
+    await unfold(finance);
     assert.match(await text(finance), /Voided/i);
     await shot(finance, 'x09-original-voided-lineage');
   });
@@ -169,11 +177,13 @@ try {
     await counter.waitForSelector('dialog[open] form[data-form="hundi-count"]', { visible: true });
     state.opening = new URL(counter.url()).pathname;
     for (const [k, v] of [['n500', '4'], ['n100', '3']]) await counter.type(`dialog[open] [name="lines.${k}"]`, v);
+    await unfold(counter);
     await counter.select('dialog[open] [name="finds.1.category"]', 'gold');
     await counter.type('dialog[open] [name="finds.1.description"]', 'Synthetic gold ring'); await counter.type('dialog[open] [name="finds.1.quantity"]', '1');
     await counter.type('dialog[open] [name="finds.1.weightGrams"]', '3.2');
     await submit(counter, 'hundi-count', 'dialog[open]');
     await go(counter, state.opening);
+    await unfold(counter);
     const input = await counter.waitForSelector('[data-image-file]');
     await input.uploadFile(fixture);
     await counter.waitForSelector('[data-image-attach]', { visible: true });
@@ -270,9 +280,10 @@ try {
     await submit(counter, 'hundi-remit');
     await switchTo(counter, 'hundi-counter@temple-a');
     await go(counter, state.opening);
+    await unfold(counter);
     await openDetails(counter, '[data-adjustment-form]');
     await fill(counter, 'form[data-form="hundi-adjustment"] [name="lines.n100"]', '2');
-    await counter.type('form[data-form="hundi-adjustment"] [name=evidenceRefs]', 'IMG-SYN-RECOUNT-1');
+    await counter.type('form[data-form="hundi-adjustment"] .staff-row input', 'IMG-SYN-RECOUNT-1');
     await counter.type('form[data-form="hundi-adjustment"] [name=reason]', 'Recount: one ₹100 note was counted twice');
     await shot(counter, 'x17-adjustment-request');
     await submit(counter, 'hundi-adjustment');
@@ -295,7 +306,7 @@ try {
     const item = (await ids(custodian, '/temple/hundi/valuables/'))[0];
     await go(custodian, item);
     await openDetails(custodian, 'details:has(form[data-form="valuable-transfer"])');
-    await custodian.type('form[data-form="valuable-transfer"] [name=to]', 'demo-second-custodian');
+    await custodian.select('form[data-form="valuable-transfer"] [name=to]', 'demo-second-custodian');
     await custodian.type('form[data-form="valuable-transfer"] [name=location]', 'Strong room B');
     await custodian.type('form[data-form="valuable-transfer"] [name=reason]', 'Strong room A under maintenance');
     await submit(custodian, 'valuable-transfer');

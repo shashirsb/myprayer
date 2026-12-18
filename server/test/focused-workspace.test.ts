@@ -90,7 +90,7 @@ test('assignment details are escaped, optional and illustrated alongside work sh
   assert.match(card,/data-assignment-list/);
   assert.doesNotMatch(card,/sign-in/);
   const pictures = [...(card + tasks(html)).matchAll(/src="\/staff\/art\/([^"]+)"/g)];
-  assert.equal(pictures.length,5);
+  assert.equal(pictures.length,4);   // My tasks was merged into Today (Shashi 2026-12-19)
   for (const [,name] of pictures) assert.ok((await staffImage(name))?.body.length, name);
 });
 

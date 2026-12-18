@@ -207,6 +207,8 @@ test('UPI set-up: temple B\'s Executive Officer enters its own Razorpay test key
   const tested = await h.request('/v1/upi/setup/test', eoB, { setting: id });
   assert.equal(tested.json().test.ok, true, tested.text);
   assert.ok([...h.fakeGateway.qrs.values()].some(q => q.key === keys.keyId && q.status === 'closed'), 'test QR created and closed on temple B\'s account');
+  assert.ok((await h.bell(adminB)).some(i => i.href === '/temple/upi-setup'), 'the bell tells the approver');
+  assert.ok(!(await h.bell(eoB)).some(i => i.href === '/temple/upi-setup'), 'never the person who proposed it');
   assert.match((await h.request('/temple/upi-setup', adminB)).text, /name="decision"/);
   const approved = await h.request('/v1/upi/setup/decide', adminB, { setting: id, decision: 'approve', reason: 'Temple B account verified' });
   assert.equal(approved.json().setting.status, 'active', approved.text);

@@ -153,7 +153,7 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Request', kind: 'Create', anyOf: ['purchase.request.raise'] },
     { label: 'Decision', kind: 'Review', anyOf: ['purchase.request.approve'] },
     { label: 'Delivery', kind: 'Modify', anyOf: ['stores.receipt.record'] },
-    { label: 'Kitchen issue', kind: 'Modify', anyOf: ['stores.issue.record'] },
+    { label: 'Send or hand out', kind: 'Modify', anyOf: ['stores.issue.record'] },
     { label: 'Confirm', kind: 'Modify', anyOf: ['meal.stock.record'] },
   ],
   'Purchase': [
@@ -833,6 +833,17 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Generate', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
     { label: 'End', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
   ],
+  'Deity home visit': [
+    { label: 'Book', kind: 'Create', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
+    { label: 'Pay', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
+    { label: 'Send out', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
+    { label: 'Bring back', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
+    { label: 'Cancel or refund', kind: 'Review', anyOf: ['ritual.schedule.propose', 'slot.configure', 'refund.approve'] },
+  ],
+  'Deity day rate': [
+    { label: 'Add or change', kind: 'Create', anyOf: ['slot.configure'] },
+    { label: 'EO decision', kind: 'Review', anyOf: ['tariff.approve'] },
+  ],
   'Ritual supplies': [
     { label: 'Set requirements', kind: 'Create', anyOf: ['slot.configure'] },
     { label: 'Issue materials', kind: 'Modify', anyOf: ['stores.issue.record'] },
@@ -1006,6 +1017,10 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Publication media': [
     { label: 'Attach media', kind: 'Modify', anyOf: ['slot.configure'] },
     { label: 'Review rights', kind: 'Review', anyOf: ['policy.approve'] },
+  ],
+  'Ornament photos': [
+    { label: 'Add photo or document', kind: 'Modify', anyOf: ['asset.custody.record', 'asset.valuation.record'] },
+    { label: 'Check it on the item', kind: 'View', anyOf: ['asset.custody.record', 'asset.valuation.record'] },
   ],
   'Appraisal evidence': [
     { label: 'Appraiser details', kind: 'Modify', anyOf: ['asset.valuation.record'] },

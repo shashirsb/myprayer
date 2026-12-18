@@ -9,7 +9,7 @@ test('Today separates opening cash from noncash and keeps the shift guide and as
   const w = await bookingWorld({ capacity: 2, gate: true });
   const get = async (path:string) => (await w.h.request('/temple'+path,w.cashier.a)).text;
   const today = await get('');
-  assert.match(today,/desk-nav[^]*Today[^]*My tasks[^]*Services[^]*How it works/);
+  assert.match(today,/desk-nav[^]*Today[^]*Services[^]*How it works/);
   assert.match(today,/Opening cash needed[^]*Check my till[^]*Sell tickets by UPI or card/);
   assert.match(today,/Your shift[^]*Close your counter/);
   assert.match(await get('/counter/tills'),/Copy request/);

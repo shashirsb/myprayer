@@ -6,6 +6,7 @@ import type { CashCheck } from './counter-tills.ts';
 // Each hold form carries a request key minted for this page load, so a retried submission (double click, network error) returns the same
 // hold instead of holding places twice; a reload mints new keys.
 import { randomBytes } from 'node:crypto';
+import { isNoLimit, isWholeDay, slotTimeLabel } from './slots.ts';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, icon, table } from './layout.ts';
 
@@ -38,7 +39,7 @@ function holdForm(slot: Board['slots'][number]) {
   const max = Math.min(10, slot.remaining);
   if (max < 1) return chip('Sold out', 'warn');
   const options = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
-  return `<form class="inline-form" data-drawer-form data-form="hold-create" data-slot="${escapeHtml(slot.slot)}" data-name="${escapeHtml(slot.name)}" data-kind="${escapeHtml(slot.kind)}" data-time="${escapeHtml(slot.start + ' – ' + slot.end)}" data-remaining="${slot.remaining}" data-photo="${!!slot.imageRequired}" data-sale-end="${escapeHtml(slot.endsAt ?? '')}" action="/v1/ticketing/holds" method="post">` +
+  return `<form class="inline-form" data-drawer-form data-form="hold-create" data-slot="${escapeHtml(slot.slot)}" data-name="${escapeHtml(slot.name)}" data-kind="${escapeHtml(slot.kind)}" data-time="${escapeHtml(isWholeDay(slot) ? 'Whole day' : slot.start + ' – ' + slot.end)}" data-remaining="${slot.remaining}" data-no-limit="${isNoLimit(slot.capacity)}" data-photo="${!!slot.imageRequired}" data-sale-end="${escapeHtml(slot.endsAt ?? '')}" action="/v1/ticketing/holds" method="post">` +
     `<input type="hidden" name="slot" value="${escapeHtml(slot.slot)}"><input type="hidden" name="requestKey" value="${key()}">` +
     `<label><span class="sr-only">Places for ${escapeHtml(slot.name)} ${escapeHtml(slot.date)} ${escapeHtml(slot.start)}</span><select name="quantity">${options}</select></label>` +
     `<output data-unit-minor="${slot.unitAmountMinor}" aria-label="Total for selected quantity">${money(slot.unitAmountMinor)}</output>` +
@@ -49,8 +50,8 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
   const slots = table({
     caption: 'Open slots with remaining places', attrs: 'data-counter-slots', stackActions: true,
     head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Quantity'], numeric: [3, 4],
-    rows: board.slots.map(s => [escapeHtml(s.date), `${escapeHtml(s.start)}–${escapeHtml(s.end)}${s.ongoing ? ' ' + chip('In progress', 'ok') : ''}`, `${escapeHtml(s.name)} <span class="muted">${escapeHtml(s.kind)}</span>${photoChip(s.imageRequired)}`,
-      money(s.unitAmountMinor), `<span data-remaining>${s.remaining}</span> of ${s.capacity}`, holdForm(s)]),
+    rows: board.slots.map(s => [escapeHtml(s.date), `${escapeHtml(slotTimeLabel(s))}${s.ongoing ? ' ' + chip('In progress', 'ok') : ''}`, `${escapeHtml(s.name)} <span class="muted">${escapeHtml(s.kind)}</span>${photoChip(s.imageRequired)}`,
+      money(s.unitAmountMinor), isNoLimit(s.capacity) ? '<span data-remaining>No limit</span>' : `<span data-remaining>${s.remaining}</span> of ${s.capacity}`, holdForm(s)]),
     empty: 'No more slots available today.',
   });
   const holds = table({
@@ -58,7 +59,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     head: ['Sale', 'Offering and slot', 'Places', 'Total', 'Expires (IST)', 'Cancel sale'], numeric: [2, 3],
     rows: board.holds.map(h => [
       h.expired ? 'Expired' : `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}" title="${escapeHtml(h.id)}">Resume · ${escapeHtml(h.id.slice(0,8))}</a>`,
-      `${escapeHtml(h.name)}${photoChip(h.imageRequired)}<br><span class="muted">${escapeHtml(h.slot.date)} ${escapeHtml(h.slot.start)}–${escapeHtml(h.slot.end)}</span>`,
+      `${escapeHtml(h.name)}${photoChip(h.imageRequired)}<br><span class="muted">${escapeHtml(h.slot.date)} ${escapeHtml(slotTimeLabel(h.slot))}</span>`,
       String(h.quantity), money(h.totalMinor),
       h.expired ? chip('Expired, places return at the next sweep', 'warn') : escapeHtml(istTime(h.expiresAt)),
       canRelease && !h.expired ? `<form class="inline-form" data-drawer-form data-form="hold-release" action="/v1/ticketing/holds/release" method="post">` +

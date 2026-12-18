@@ -13,6 +13,7 @@ import { disclosureUrl, packUrl, packsUrl, publicDisclosurePage } from './oversi
 import { ministryModulesPage, publicIdentityPage, templeModulesPage, ministryModulesUrl, templeModulesUrl } from './module-catalogue-pages.ts';
 import { batch10Json, batch10MinistryPage, batch10PublicRead, batch10Routes, batch10TemplePage, batch10TempleFile, batch10Uploads } from './batch10-http.ts';
 import { festivalExtraJson, festivalExtraMinistryPage, festivalExtraRoutes, festivalExtraTemplePage } from './festival-extra-http.ts';
+import { heritageItemUrl } from './heritage-pages.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 import type { RitualPeople } from './rituals-ux.ts';
 import { batch8Json, batch8MinistryPage, batch8Routes, batch8TempleFile, batch8TemplePage } from './batch8-http.ts';
@@ -104,6 +105,8 @@ function withContent(b: Body): Body {
 // Raw-body uploads (image or CSV), read by src/http.ts up to the image size limit.
 export const extraUploads: Record<string, Upload> = {
   '/v1/heritage/appraisals': async (h, s, q, t, d) => { const r = await records(h).attachAppraisal(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsItemUrl(r.appraisal.valuableId) }); },
+  // Photo or document of an ornament: held for the intake form, or added to an item (?valuable=) from its drawer.
+  '/v1/heritage/evidence': async (h, s, q, t, d) => { const r = await records(h).uploadEvidence(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, ...(r.file.valuableId ? { drawerUrl: heritageItemUrl(r.file.valuableId) } : {}) }); },
   '/v1/heritage/imports': async (h, s, q, t, d) => { const r = await records(h).stageImport(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },  ...batch10Uploads,
 };
 
@@ -133,7 +136,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
   if (a === 'modules' && !b) return templeModulesPage(h.moduleCatalogue, h.templeIdentity, session);
   if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session);
   if (a === 'identity-lifecycle' && !b) return identityLifecyclePage(h.identity, session, staff);
-  if (a === 'heritage-records' && !d) { if (!h.heritageRecords) return null; if (c && b === 'appraisals') return undefined; return heritageRecordsPage(h.heritageRecords, session, [b, c]); }
+  if (a === 'heritage-records' && !d) { if (!h.heritageRecords) return null; if (c && (b === 'appraisals' || b === 'evidence')) return undefined; return heritageRecordsPage(h.heritageRecords, session, [b, c]); }
   if (a === 'assets' && b === 'lifecycle') {
     if (c === 'tags' && d && d.endsWith('.svg')) return undefined;
     return assetLifecyclePage(h.assetLifecycle, session, name, [c, d]);
@@ -148,6 +151,8 @@ export async function extraTempleFile(h: HospitalityServices, session: string, p
   { const r = /^\/temple\/reports\/report\.(csv|pdf)$/.exec(path); if (r) return reportFile(h.reports, session, query, r[1] as 'csv' | 'pdf'); }
   const b10 = await batch10TempleFile(h, session, path);
   if (b10) return b10;
+  const ev = /^\/temple\/heritage-records\/evidence\/([0-9a-f-]{36})\/file$/.exec(path);
+  if (ev) { const f = await records(h).readEvidence(session, ev[1]); return { type: f.contentType, body: f.body, disposition: `${f.contentType === 'application/pdf' ? 'attachment' : 'inline'}; filename="${f.name.replace(/[^A-Za-z0-9._-]/g, '-')}"` }; }
   const ap = /^\/temple\/heritage-records\/appraisals\/([0-9a-f-]{36})\/image$/.exec(path);
   if (ap) { const img = await records(h).readAppraisal(session, ap[1]); return { type: img.contentType, body: img.body }; }
   const m = /^\/temple\/assets\/lifecycle\/tags\/([0-9a-f-]{36})\/label\.svg$/.exec(path);

@@ -52,14 +52,13 @@ function queueReview(link, row) {
   });
 }
 
-function renderDesk(hero, data) {
+function renderDesk(root, data) {
   const routes = [...document.querySelectorAll('#sidebar [data-nav-group] a[href^="/"]')].map(a=>a.pathname);
   const supervisor = data.role === 'ticketing-supervisor';
   const plan = supervisor ? supervisorPlan(data,routes) : rolePlan(data,routes);
   if (!plan) return;
   const {step, shortcuts} = plan;
   const name = plan.name ?? 'Ticketing supervisor';
-  const root = hero.parentElement;
   const desk = element('section','','cw-desk role-desk');
   desk.dataset.roleDesk = data.role;
   let image = document.querySelector('#assignment-card img')?.cloneNode();
@@ -69,7 +68,7 @@ function renderDesk(hero, data) {
     image.src = '/staff/art/' + plan.art;
   }
   if (image) desk.append(image);
-  const greeting = root.querySelector('.desk-intro strong')?.textContent;
+  const greeting = document.querySelector('#main > .today-head [data-greeting]')?.textContent;
   const state = element('div',step.status ?? (greeting?.startsWith('Welcome') ? greeting : name),'cw-state');
   if (step.ready) state.dataset.ready = 'true';
   // The page keeps its single h1 (the overview's, used by Classic view); the desk title is styled to match.
@@ -162,18 +161,21 @@ function mount() {
   document.querySelector("main#main > .role-desk")?.remove();
   current?.abort();
   overviewRequest = null;
-  const hero = document.querySelector('main#main :is(.temple-overview,.ministry-overview) > .hero, main#main .role-home > .role-hero');
+  // Today: the job to do first, the live queues on the left and the day's checklist on the right (src/role-view.ts todayWork).
+  const root = document.querySelector('main#main > .overview.today');
+  const panel = root?.querySelector('[data-today-work]');
   const scope = document.querySelector('meta[name=work-scope]')?.content;
-  if (!hero || !scope || new URLSearchParams(location.search).get('q')?.trim()) return;
+  if (!panel || !scope || new URLSearchParams(location.search).get('q')?.trim()) return;
   const path = location.pathname.split('/')[1];
   if (!['temple','ministry'].includes(path)) return;
-  hero.parentElement.querySelector('.workload')?.remove();
+  const first = root.querySelector('.today-first');
+  const body = panel.querySelector('[data-live=work]'), day = panel.querySelector('[data-live=day]');
   // Keep explicit recommendations (resume a sale, accept cash, finish setup)
   // intact. Only replace a generic starting point, and never move a focused link.
-  const fallback = hero.querySelector('[data-default-action]');
+  const fallback = first?.querySelector(':is([data-default-action],[data-blocked-action])');
   const original = fallback?.cloneNode(true);
   // Live work can change the suggested service. Keep the adjacent guide in sync.
-  const guide = hero.querySelector('[data-open-guide]');
+  const guide = first?.querySelector('[data-open-guide]');
   const originalGroup = guide?.dataset.openGuide;
   function syncGuide(href) {
     if (!guide) return;
@@ -192,10 +194,14 @@ function mount() {
       fallback.replaceChildren(...original.cloneNode(true).childNodes);
       return;
     }
+    // A count reads as the job itself ("3 unremitted donations"); a duty keeps its service name and what to check.
+    const label = /^[A-Z][a-z]/.test(row.label ?? '') ? row.label[0].toLowerCase() + row.label.slice(1) : row.label;
+    const job = row.detail ? row.module : row.count > 1 || row.priority ? row.count.toLocaleString('en-IN') + ' ' + label : row.label;
     const link = element('a', row.action === 'View' ? 'Open ' + row.module : row.action, 'button');
     link.href = row.href;
     syncGuide(row.href);
-    fallback.replaceChildren(element('strong', row.module), element('p', row.detail ?? (row.label + ' · ' + row.count.toLocaleString('en-IN'))), link);
+    fallback.replaceChildren(element('strong', job), element('p', row.detail ?? row.module), link);
+    return row;
   }
   const ending = new URLSearchParams(location.search).get('plan') === 'end';
   const focusedHome = !ending && !location.hash && !new URLSearchParams(location.search).has('desk') &&
@@ -204,15 +210,16 @@ function mount() {
     const loading = element('section','','cw-desk role-desk');
     loading.append(element('p','Checking your work…'));
     loading.setAttribute('role','status');
-    hero.parentElement.before(loading);
+    root.before(loading);
   }
-  const panel = element('section', '', 'workload');
+  panel.classList.add('workload');
   panel.dataset.plan = ending ? 'end' : 'start';
   const modes = element('nav', '', 'day-modes');
   modes.setAttribute('aria-label', 'Daily checklist');
   for (const end of [false, true]) {
     const url = new URL(location.href);
     url.hash = '';
+    if (url.searchParams.get('desk') === 'tasks') url.searchParams.delete('desk');
     if (end) url.searchParams.set('plan', 'end');
     else url.searchParams.delete('plan');
     const link = element('a', end ? 'End my day' : 'Start my day');
@@ -220,7 +227,6 @@ function mount() {
     if (end === ending) link.setAttribute('aria-current', 'page');
     modes.append(link);
   }
-  panel.setAttribute('aria-label', 'Work by module');
   const head = element('div', '', 'work-head');
   const refresh = element('button', 'Refresh');
   refresh.type = 'button';
@@ -229,26 +235,50 @@ function mount() {
   filter.hidden = true;
   const status = element('span');
   status.setAttribute('role', 'status');
-  const body = element('div');
-  head.append(modes, status, filter, refresh);
-  panel.append(head, body);
-  hero.after(panel);
+  head.append(status, filter, refresh);
+  panel.querySelectorAll(':scope > .work-head, .day-modes').forEach(old => old.remove());
+  panel.append(head);
+  day.before(modes);
+  panel.querySelector('[data-work-title]').textContent = ending ? '1 · Finish or hand over open work' : 'Also waiting for you';
+  // Single requests are listed by name on the page already. Their count is left out when it says nothing more.
+  const listed = new Map();
+  for (const a of panel.querySelectorAll('[data-group=waiting] [data-step=waiting] strong a')) listed.set(a.pathname, (listed.get(a.pathname) ?? 0) + 1);
 
   function show(data) {
-    if (!ending) suggest(suggestedWork(data));
-    if (focusedHome) renderDesk(hero,data);
     const reviews = data.reviews ?? [];
+    let next = suggestedWork(data);
+    // A service that is not open never stands in front of work this person can do now.
+    const duty1 = fallback?.matches('[data-blocked-action]') && (!next || next.priority === 'info') && reviews.find(r => !r.secondary);
+    if (duty1) next = { module: duty1.label, href: duty1.href, action: 'Open ' + duty1.label, detail: duty1.start };
+    const shown = ending ? undefined : suggest(next);
+    if (focusedHome) renderDesk(root,data);
     const work = ending ? [...data.rows.filter(r => r.priority !== 'info'), ...(data.closing ?? [])] : data.rows;
+    // Each closed service is listed once, under "Services not open yet". Name the people who act next there.
+    const places = [...root.querySelectorAll('[data-paths]')];
+    const placeOf = entry => places.find(p => p.dataset.paths.split(' ').includes(entry.href.split(/[?#]/)[0]));
+    root.querySelectorAll('[data-paths] .today-people').forEach(old => old.remove());
+    for (const entry of data.setup) {
+      const place = placeOf(entry), names = (entry.owners ?? []).filter(o => o !== data.role && data.names?.[o]);
+      if (!place || !names.length || place.querySelector('.today-people')) continue;
+      const people = element('div', '', 'today-people');
+      people.append(...names.map(o => duty(data, o)));
+      place.querySelector('details').append(people);
+    }
     const selected = filter.value;
     const modules = [...new Set([...work.map(r => r.module), ...reviews.map(r => r.label), ...data.setup.map(r => r.label)])].sort();
     filter.replaceChildren(new Option('All modules', ''), ...modules.map(m => new Option(m, m)));
     filter.hidden = ending || modules.length < 2;
     if (!ending && modules.includes(selected)) filter.value = selected;
     function render() {
-      const rows = work.filter(r => !filter.value || r.module === filter.value);
+      const chosen = work.filter(r => !filter.value || r.module === filter.value);
+      // The job at the top of the page is not repeated here, unless it also offers "Who can review?".
+      const rows = chosen.filter(r => !(r === shown && !/approv|awaiting|for review/i.test(r.label)) &&
+        !(r.priority !== 'info' && (listed.get(r.href.split(/[?#]/)[0]) ?? 0) >= r.count));
+      const info = ending ? [] : rows.filter(r => r.priority === 'info');
       body.replaceChildren();
+      day.replaceChildren();
       const steps = reviews.filter(r => !filter.value || r.label === filter.value);
-      const setup = data.setup.filter(entry => !filter.value || entry.label === filter.value);
+      const setup = data.setup.filter(entry => !placeOf(entry) && (!filter.value || entry.label === filter.value));
       const pending = rows.some(r => r.priority !== 'info');
       const opening = !ending && data.opening;
       const primary = steps.filter(step => !step.secondary);
@@ -258,10 +288,7 @@ function mount() {
       }
       const openingSteps = filter.value ? steps : primary.length || setup.length ? primary : steps;
       if (!ending) {
-        const intro = element('div', '', 'day-intro');
-        intro.append(duty(data, data.role), element('h2', data.role === 'executive-officer'
-          ? 'Before temple activities begin today' : 'Before you start work today'));
-        body.append(intro);
+        day.append(element('h3', data.role === 'executive-officer' ? 'Before temple activities begin today' : 'Before you start work today'));
         const checks = element('div', '', 'day-reviews');
         for (const step of openingSteps) {
           const next = step.key === 'counter' && opening;
@@ -273,16 +300,25 @@ function mount() {
           if (owner !== data.role) card.append(duty(data, owner));
           checks.append(card);
         }
-        if (checks.childElementCount) body.append(checks);
-        else if (setup.length) body.append(element('p','Check setup below to see which services need activation and who can help.'));
+        // A long checklist (a Ministry officer's) shows the first six; the rest are one press away.
+        const later = [...checks.children].slice(6);
+        if (later.length > 1) {
+          const rest = element('details'), list = element('div', '', 'day-reviews');
+          list.append(...later);
+          rest.append(element('summary', 'Show ' + later.length + ' more'), list);
+          day.append(checks, rest);
+        } else if (checks.childElementCount) day.append(checks);
+        else if (data.setup.length) day.append(element('p','Check the services not open yet to see which need activation and who can help.'));
       }
-      body.append(element('h2', ending ? '1 · Finish or hand over open work' : 'What needs attention'));
       if (ending) body.append(element('p', 'Review urgent items first. If something must wait, tell the next person what is open, who owns it and when it is due.'));
       if (!pending && data.checked.length && !data.unavailable.length && !data.limited.length &&
-          !setup.length && (!filter.value || data.checked.includes(filter.value))) {
-        body.append(element('p', 'No pending items reported by the queues checked.'));
+          (!filter.value || data.checked.includes(filter.value))) {
+        const none = element('p', '', 'today-none');
+        const more = !ending && (shown || listed.size || panel.querySelector('.today-ask'));
+        none.append(element('strong', more ? 'Nothing else is waiting' : 'Nothing is waiting for you'), element('small', 'No pending items reported by the queues checked.'));
+        body.append(none);
       }
-      if (!rows.length && !steps.length && !data.checked.length && !data.limited.length && !data.unavailable.length && !setup.length) {
+      if (!rows.length && !steps.length && !data.checked.length && !data.limited.length && !data.unavailable.length && !data.setup.length) {
         const access = element('a', 'Check your assignment');
         access.href = '/staff/sign-in?manage';
         body.append(element('p', 'No queues assigned to this role.'), access);
@@ -290,22 +326,32 @@ function mount() {
       const more = element('details');
       more.append(element('summary'));
       let extraCount = 0;
-      rows.forEach((r, i) => {
+      const item = (r, parent) => {
         const link = element('a', '', 'work-item');
         link.href = r.href;
         link.dataset.priority = r.priority;
         const detail = element('span');
         detail.append(element('small', r.module), element('strong', r.label));
         link.append(element('span', r.count.toLocaleString('en-IN'), 'work-number'), detail,
-          element('small', { urgent: 'Urgent', due: 'Pending', info: 'Status' }[r.priority]), element('span', r.action + ' →'));
-        const parent = ending || i < 4 || r.priority === 'urgent' ? body : more;
-        if (parent===more) extraCount++;
+          element('small', { urgent: 'Urgent', due: 'Pending', info: '' }[r.priority]), element('span', (r.action === 'Open ' + r.module ? 'Open' : r.action) + ' →'));
         parent.append(link);
         queueReview(link,r);
+      };
+      rows.filter(r => !info.includes(r)).forEach((r, i) => {
+        const keep = ending || i < 4 || r.priority === 'urgent';
+        if (!keep) extraCount++;
+        item(r, keep ? body : more);
       });
       if (extraCount) {
         more.firstChild.textContent = 'Show ' + extraCount + ' more';
         body.append(more);
+      }
+      if (info.length) {
+        body.append(element('h2', 'Today so far'));
+        const rest = element('details');
+        rest.append(element('summary', 'Show ' + (info.length - 4) + ' more'));
+        info.forEach((r, i) => item(r, i < 4 ? body : rest));
+        if (info.length > 4) body.append(rest);
       }
       if (data.limited.length) body.append(element('p', 'Some counts are outside this assignment for ' + data.limited.join(', ') + '.'));
       for (const note of data.guidance) body.append(element('p', note));
@@ -340,7 +386,7 @@ function mount() {
       }
       const remaining = ending ? steps : steps.filter(step => !openingSteps.includes(step));
       if (remaining.length) {
-        if (ending) body.append(element('h2', '2 · Check before you leave'));
+        if (ending) day.append(element('h3', '2 · Check before you leave'));
         const list = element('div', '', 'day-reviews');
         const other = element('div', '', 'day-reviews');
         const hasFocus = !ending || primary.length > 0;
@@ -350,11 +396,11 @@ function mount() {
           link.append(element('strong', step.label + ' →'), element('span', ending ? step.end : step.start));
           (step.secondary && hasFocus ? other : list).append(link);
         }
-        if (ending) body.append(element('p', 'Manual checks for your current assignment. Open a service to verify the details.'), list);
+        if (ending) day.append(element('p', 'Manual checks for your current assignment. Open a service to verify the details.'), list);
         if (other.childElementCount) {
           const details = element('details');
           details.append(element('summary', 'Other services you can check (' + other.childElementCount + ')'), other);
-          body.append(details);
+          day.append(details);
         }
       }
       if (ending) {
@@ -362,7 +408,7 @@ function mount() {
         const exit = element('a', 'Sign out', 'button');
         exit.href = '/staff/sign-in?signout';
         footer.append(element('p', 'Refresh after making changes. Signing out leaves open work, tills and handovers unchanged.'), exit);
-        body.append(footer);
+        day.append(footer);
       }
     }
     filter.onchange = render;
@@ -385,6 +431,7 @@ function mount() {
     } catch (err) {
       if (controller.signal.aborted) return;
       body.replaceChildren();
+      day.replaceChildren();
       document.querySelector('main#main > .role-desk')?.remove();
       if (!ending) suggest();
       filter.hidden = true;
@@ -528,7 +575,7 @@ function assignmentPicker(card) {
     switching = true;
     search.hidden = true;
     list.replaceChildren();
-    status.textContent = 'Switching to '+label(seat.role)+'…';
+    status.textContent = 'Switching to '+(seat.label || label(seat.role))+'…';
     try {
       const res = await fetch('/v1/assignment',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
         body:JSON.stringify({assignment:seat.id})});
@@ -563,21 +610,32 @@ function assignmentPicker(card) {
     try {
       const res = await fetch('/v1/session',{headers,cache:'no-store',signal:request.signal});
       if (!res.ok) throw new Error();
-      const {active,assignments} = await res.json();
+      const {active,assignments,name} = await res.json();
       if (request.signal.aborted) return;
+      // The person's own name and initials head the switcher.
+      if (name) {
+        const who = card.querySelector('[data-person-name]');
+        const initials = card.querySelector('[data-person-initials]');
+        if (who) who.textContent = name;
+        if (initials) initials.textContent = name.split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,1).concat(name.split(/\s+/).filter(Boolean).slice(1).slice(-1).map(w=>w[0])).join('').toUpperCase();
+      }
       const others = assignments.filter(a=>a.id!==active.id);
       if (!others.length) {
-        status.textContent = 'This is your only active assignment.';
+        status.textContent = 'This is your only job.';
         return;
       }
       const buttons = others.map(seat=>{
         const button = element('button','','assignment-option');
         button.type = 'button';
-        const title = element('b',label(seat.role));
+        const title = element('b',seat.label || label(seat.role));
         const place = seat.displayName || seat.institution;
         const detail = [seat.workspace === 'ministry' ? 'Ministry' : 'Temple',place,seat.jurisdiction,
           seat.station?.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),seat.shift,seat.caseId,seat.workOrderId].filter(Boolean).join(' · ');
-        button.append(title,element('small',detail));
+        const text = element('span');
+        text.append(title,element('small',detail));
+        const radio = element('span','','job-radio');
+        radio.setAttribute('aria-hidden','true');
+        button.append(radio,text,element('em','Switch'));
         button.onclick = () => switchTo(active,seat);
         return button;
       });
@@ -590,7 +648,7 @@ function assignmentPicker(card) {
           button.hidden = !button.textContent.toLowerCase().includes(query);
           if (!button.hidden) count++;
         }
-        status.textContent = count ? 'Switch assignment ('+count+')' : 'No matching assignments.';
+        status.textContent = count ? 'Switch to' : 'No matching jobs.';
       };
       search.oninput();
     } catch {
@@ -599,3 +657,19 @@ function assignmentPicker(card) {
   });
 }
 assignmentPicker(document.getElementById('assignment-card'));
+// The top bar shows a counter by its own name where the assignment carries a generated counter id.
+(async () => {
+  const small = document.querySelector('.job-pill [data-station-id]');
+  const scope = document.querySelector('meta[name=work-scope]')?.content;
+  if (!small || !scope) return;
+  try {
+    const res = await fetch('/v1/session',{headers:{'X-Work-Scope':scope},cache:'no-store'});
+    const {stationName} = res.ok ? await res.json() : {};
+    if (!stationName) return;
+    const id = small.dataset.stationId.replace(/^syn-/,'');
+    for (const node of [small, ...document.querySelectorAll('#assignment-card .job-current small')])
+      node.textContent = node.textContent.replace(id, stationName);
+    const trigger = small.closest('.assignment-trigger');
+    trigger?.setAttribute('aria-label', trigger.getAttribute('aria-label').replace(id, stationName));
+  } catch {}
+})();

@@ -43,6 +43,14 @@ export type HoldResult = { result: 'saved' } | { result: 'replay' | 'key_reused'
 export const startInstant = (date: string, start: string) => new Date(`${date}T${start}:00+05:30`);
 export const slotStart = (slot: Pick<Slot, 'date' | 'start'> & { startsAt?: string }) => slot.startsAt ?? startInstant(slot.date, slot.start).toISOString();
 export const slotEnd = (slot: Pick<Slot, 'date' | 'end' | 'endsAt'>) => slot.endsAt ?? startInstant(slot.date, slot.end).toISOString();
+// Whole-day slots (Shashi 2026-12-18): the temple picks only the date; the slot runs 00:00–24:00 IST.
+export const WHOLE_DAY = { start: '00:00', end: '24:00' } as const;
+export const isWholeDay = (slot: { start: string; end: string }) => slot.start === WHOLE_DAY.start && slot.end === WHOLE_DAY.end;
+export const slotTimeLabel = (slot: { start: string; end: string }) => isWholeDay(slot) ? 'Whole day' : `${slot.start}–${slot.end}`;
+// No limit is the default capacity: stored as a ceiling no temple reaches, so every held + booked <= capacity check stays as it is.
+export const NO_LIMIT = 1_000_000;
+export const isNoLimit = (capacity: number) => capacity >= NO_LIMIT;
+export const placesLabel = (places: number, capacity: number) => isNoLimit(capacity) ? 'No limit' : String(places);
 const effectiveSlot = (slot: Slot, now: string): Slot => slot.status === 'open' && slotEnd(slot) <= now ? { ...slot, status: 'closed' } : slot;
 export interface SlotStore {
   endedSlots(now: string, limit: number): Promise<Slot[]>;
@@ -68,6 +76,7 @@ export interface SlotStore {
 
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+const blank = (value: unknown) => value === undefined || value === null || (typeof value === 'string' && !value.trim());
 const keyPattern = /^[A-Za-z0-9_-]{8,64}$/;
 const registryCodePattern = /^TR-[A-Z0-9-]+-\d{6}$/;
 const realDay = (value: unknown): value is string => {
@@ -140,10 +149,15 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const item = await own(op, op.actor.assignment?.eoFinal ? 'ticket.slot.configure' : 'slot.configure', itemId ? await items.item(itemId) : null, itemId);
       const place = { id: item.institution, jurisdiction: item.jurisdiction };
       const today = localDay(op.at);
-      const capacity = intIn(body.capacity, 1, 10000);
-      const { date, start, end } = body;
-      if (!realDay(date) || date < today || date > localDay(new Date(op.at.getTime() + 366 * 86400_000)) || typeof start !== 'string' || !timePattern.test(start)
-        || typeof end !== 'string' || !timePattern.test(end) || end <= start || capacity === null || startInstant(date, start).getTime() <= op.at.getTime()) {
+      // Capacity is optional: blank means no limit. Start and end are optional together: both blank means the whole day.
+      const capacity = blank(body.capacity) ? NO_LIMIT : intIn(body.capacity, 1, 10000);
+      const wholeDay = blank(body.start) && blank(body.end);
+      const { date } = body;
+      const start = wholeDay ? WHOLE_DAY.start : body.start, end = wholeDay ? WHOLE_DAY.end : body.end;
+      // A whole-day slot for today may be added during the day (it closes at midnight); a timed slot must not have started.
+      const opensBy = wholeDay && typeof date === 'string' ? startInstant(date, end as string) : typeof date === 'string' && typeof start === 'string' ? startInstant(date, start) : new Date(NaN);
+      if (!realDay(date) || date < today || date > localDay(new Date(op.at.getTime() + 366 * 86400_000)) || typeof start !== 'string' || (!wholeDay && !timePattern.test(start))
+        || typeof end !== 'string' || (!wholeDay && !timePattern.test(end)) || end <= start || capacity === null || !(opensBy.getTime() > op.at.getTime())) {
         return refuse(op, 'invalid_slot', 400, place, item.id);
       }
       const refusal = ticketingRefusal(await registry.temple(item.institution), item.kind);
@@ -163,7 +177,8 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const slotId = typeof body.slot === 'string' && idPattern.test(body.slot) ? body.slot : undefined;
       const slot = await own(op, op.actor.assignment?.eoFinal ? 'ticket.slot.configure' : 'slot.configure', slotId ? await store.slot(slotId) : null, slotId);
       const place = { id: slot.institution, jurisdiction: slot.jurisdiction };
-      const capacity = body.capacity === undefined || body.capacity === '' ? undefined : intIn(body.capacity, 1, 10000);
+      // The capacity form sends `limit=set`: there a blank capacity means no limit. Elsewhere a blank capacity means no change.
+      const capacity = body.limit === 'set' && blank(body.capacity) ? NO_LIMIT : blank(body.capacity) ? undefined : intIn(body.capacity, 1, 10000);
       const status: Slot['status'] | undefined = body.status === 'open' || body.status === 'closed' ? body.status : undefined;
       const reason = clean(body.reason, 250);
       if (capacity === null || (capacity === undefined && !status) || !reason) return refuse(op, 'invalid_slot_change', 400, place, slot.id);

@@ -44,7 +44,7 @@ path('Stay', 'Check the guest, stay dates and booking status. Verify room readin
 path('Housekeeping', 'Match the task to the room. Cleaning must pass inspection before the room is released.', ['Assign','task-claim task-assign'], ['Start','task-start'], ['Clean','task-complete'], ['Inspect','task-pass task-fail'], ['Release','room-release']);
 path('Meal service', 'Check the service date, remaining portions and coupon status before serving.', ['Issue coupon','coupon-issue'], ['Serve','coupon-serve coupon-fulfil']);
 path('Kitchen', 'Compare the production plan with available ingredients. Reconcile waste and servings before closure.', ['Plan','plan-create'], ['Produce','batch-produce batch-waste'], ['Reconcile','plan-close']);
-path('Supplies', 'Check the ingredient, unit and quantity. Only receive goods against an approved request.', ['Request','request-create'], ['Decision','request-approve request-reject'], ['Delivery','/v1/stores/receipts'], ['Kitchen issue','issue-record'], ['Confirm','issue-acknowledge']);
+path('Supplies', 'Check the item, unit and quantity. Only receive goods against an approved request.', ['Request','request-create'], ['Decision','request-approve request-reject'], ['Delivery','/v1/stores/receipts'], ['Send or hand out','issue-record goods-handout'], ['Confirm','issue-acknowledge']);
 path('Purchase', 'Confirm budget and approval before ordering. Compare supplier quotations on the same quantities.', ['Request','indent-raise'], ['Review','indent-decide'], ['Quotes','quote-record'], ['Order','order-prepare'], ['Decision','order-decide']);
 path('Invoice', 'Match the invoice with the order and accepted goods before releasing payment.', ['Record','invoice-record'], ['Review','invoice-decide'], ['Release if approved','invoice-release']);
 path('Asset', 'Check the asset number, location and assigned custodian before verification.', ['Register','asset-register'], ['Custody','custody-assign'], ['Verify','asset-verify']);
@@ -313,6 +313,7 @@ const results = {
 };
 export function outcome(name, action, result) {
   if (result.replayed) return 'This action was already recorded. Check the existing record.';
+  if (name === 'hundi-count' && result.opening?.status === 'counting' && result.opening.draft) return 'Draft saved. You can close the drawer and carry on later with Continue the count.';
   if (result.error || result.ok === false || result.success === false || result.status === 'failed')
     return 'Check the result on the record before trying again.';
   if (name === 'issue-acknowledge' && result.issue?.ack) {
@@ -458,7 +459,7 @@ export function resumeWork() {
     dismiss.type = 'button';
     dismiss.onclick = () => { banner.remove(); try { db.clear(); if (home) memory('workspace').clear(); } catch {} };
     banner.append(dismiss);
-    const target = main.querySelector('.page-body,.overview-actions,.thread-group');
+    const target = main.querySelector('.page-body,.today-cols,.overview-actions');
     if (target?.matches('.page-body')) target.prepend(banner);
     else if (target) target.before(banner);
     else main.prepend(banner);

@@ -35,3 +35,9 @@ body { margin: 0; padding: 16px; background: #eceae4; font: 15px/1.4 system-ui, 
   .ticket dl { font-size: 12px; }
   .qr svg { width: 42mm; height: 42mm; }
 }
+/* A receipt carries more lines than a ticket (name, address, payment), so its QR is smaller to keep it on one page. */
+.ticket.receipt figcaption { text-align: center; }
+@media print {
+  .ticket.receipt dl { font-size: 11px; line-height: 1.3; }
+  .ticket.receipt .qr svg { width: 30mm; height: 30mm; }
+}

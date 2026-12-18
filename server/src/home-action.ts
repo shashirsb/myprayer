@@ -8,7 +8,7 @@ export type HomeAction = { label: string; detail: string; href: string; action: 
 
 export function homeAction(item?: HomeAction) {
   if (!item) return '';
-  return '<div class="home-action"' + (item.label === 'Start here' ? ' data-default-action' : '') + ' data-home-action><strong>' + e(item.label) + '</strong>' +
+  return '<div class="home-action"' + (item.label === 'Start here' ? ' data-default-action' : item.action === 'View setup status' && item.label !== 'Ticket sales are not open yet' ? ' data-blocked-action' : '') + ' data-home-action><strong>' + e(item.label) + '</strong>' +
     '<p>' + e(item.detail) + '</p><a class="button" href="' + e(item.href) + '">' + e(item.action) + '</a>' +
     (item.alternative ? '<a class="desk-alternate" href="'+e(item.alternative.href)+'">'+e(item.alternative.label)+'</a>' : '') + '</div>';
 }

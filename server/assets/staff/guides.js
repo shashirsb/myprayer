@@ -25,9 +25,9 @@ export const counterGuide = [
 ['Read the total aloud','For example, two places at ₹30 each cost ₹60. Ask how the visitor wants to pay.'],
 ['Open the Payment list','Select Cash, UPI or Card. Never use Not recorded to get around a blocked cash sale.'],
 ['For cash, check the till first','If cash is paused, do not accept money. Follow Open the till. When it is open, count the cash and confirm any change due.'],
-['Select Continue to payment once','Wait for the result. Creating an order alone does not confirm payment. For UPI or card, check the result in MyPrayer.'],
+['Select Continue to payment once','Wait for the result. Creating an order alone does not confirm payment. For UPI or card, check the result in mytemple.'],
 ['Check for a receipt','Only move to Print tickets when you see Payment received and the receipt for this booking.']
-],'Payment still pending?','MyPrayer has not confirmed the payment yet.','Keep the sale reference. Reopen the same sale with Find sale. If the visitor has paid but there is no receipt, give the supervisor the reference, time and amount. Do not collect twice.','Ticketing Supervisor','Payment received and a receipt appear for the same booking.',[['How do I use the development simulator?','For a simulated sale only, find Local payment simulator and select Simulate successful payment. This does not collect real money.'],['Cash is unavailable','Return to step 1. If the visitor chooses to pay by UPI or card instead, select that method before creating the order.']]],
+],'Payment still pending?','mytemple has not confirmed the payment yet.','Keep the sale reference. Reopen the same sale with Find sale. If the visitor has paid but there is no receipt, give the supervisor the reference, time and amount. Do not collect twice.','Ticketing Supervisor','Payment received and a receipt appear for the same booking.',[['How do I use the development simulator?','For a simulated sale only, find Local payment simulator and select Simulate successful payment. This does not collect real money.'],['Cash is unavailable','Return to step 1. If the visitor chooses to pay by UPI or card instead, select that method before creating the order.']]],
 ['ticketing-3','Print tickets','You','Print and hand over the tickets',[
 ['Open the paid sale','In Sell tickets, open My paid sales today and select the payment. For older sales, use Find a sale or reprint.'],
 ['Find the receipt','Check Payment received. Select View tickets if shown. Look for the printing section beside or below the receipt.'],
@@ -90,15 +90,16 @@ export function shiftExample(n){
 // Navigation IDs select existing workflows. Names are checked against the action registry in tests.
 export const topics = {
   'eticketing': ['Offering', 'Ticket slot', 'Offering revision', 'Offering settings', 'Statewide catalogue', 'Ticketing activation', 'Module activation', 'Temple profile', 'Module change'],
+  'activation': ['Module activation', 'Module change'],
   'counter': ['Ticket sale', 'Cash handover', 'Reprint', 'Release reservation'],
   'gate': ['Admission exception', 'Gate enrolment', 'Gate access'],
   'refunds': ['Refund', 'Bank settlement'],
-  'funds': ['Donation', 'Hundi', 'Hundi register', 'Receipt correction', 'Valuables', 'Count discrepancy', 'Donation certificate', 'Valuable transfer', 'Valuable disposal', 'Fund alerts', 'Endowment', 'Appraisal evidence'],
+  'funds': ['Donation', 'Hundi', 'Hundi register', 'Receipt correction', 'Valuables', 'Count discrepancy', 'Donation certificate', 'Valuable transfer', 'Valuable disposal', 'Fund alerts', 'Endowment', 'Appraisal evidence', 'Ornament photos'],
   'accommodation': ['Stay', 'Housekeeping', 'Room setup', 'Rate', 'Room maintenance', 'Guest identity', 'Room block', 'Room deposit', 'Booking cancellation', 'Printed slip', 'Test payment'],
   'prasada': ['Meal service', 'Rate', 'Kitchen', 'Kitchen stock', 'Meal availability', 'Meal dispatch', 'Coupon cancellation', 'Printed slip', 'Test payment'],
   'stores': ['Supplies', 'Purchase', 'Invoice', 'Stock transfer', 'Stock count', 'Stock quality', 'Vendor register'],
   'assets': ['Asset', 'Repair', 'Asset maintenance', 'Spare parts', 'Asset value', 'Asset evidence', 'Asset tag', 'Asset disposal', 'Asset transfer'],
-  'rituals': ['Ritual', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
+  'rituals': ['Ritual', 'Deity home visit', 'Deity day rate', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
   'governance': ['Decision', 'Government case', 'Committee meeting', 'Governance follow-up', 'Inspection findings', 'Direction compliance', 'Court order'],
   'verification':['Workflow verification'],
   'users': ['Users and roles', 'Staff access'],
@@ -132,6 +133,15 @@ export const topics = {
 
 // Sample records, never submitted. Each pair describes one stage of a module's main task.
 export const stories = {
+  'Deity home visit': [
+    ['Choose the deity and the first and last day. Both days are charged. Enter the devotee\'s name, 10-digit mobile number and full house address.', 'Utsava Srinivasa · 3 days × ₹1,500 = ₹4,500'],
+    ['Take the full amount in cash or UPI, at booking or later. The deity cannot go out until the visit is paid.', '₹4,500 · Cash · Paid'],
+    ['Send the deity from the day before the visit. Record who carries it, what goes with it and its condition.', 'Carried by the priest · Box, lamp and bell'],
+    ['When the deity returns, check its condition and that everything came back. Note anything missing or damaged; the Executive Officer settles it.', 'Back at the temple · Everything returned'],
+    ['Cancel with a reason before the deity goes out; its days become free again. If the visit was paid, the Executive Officer decides the refund.', 'Cancelled · Refund waiting for EO']],
+  'Deity day rate': [
+    ['Add the deity with its rate per day and the most days for one visit. A changed rate applies only to new bookings.', 'Utsava Srinivasa · ₹1,500 per day · Up to 3 days'],
+    ['The Executive Officer checks the rate and the day limit, then approves or rejects. A new deity can be booked only after approval.', '₹1,500 per day · Approved']],
   'Temple profile': [
     ['Match the official name and temple identifier with the register. Check the district and location.', 'Lotus Temple · District 01'],
     ['Review the proposed public details. Submit the draft for review and keep its reference.', 'Profile P-12 · Submitted'],
@@ -197,7 +207,7 @@ export const stories = {
     ['Compare the amount and date, enter a decision reason and select Approve tariff. Only the price is approved.', '₹10 active · Offering still in draft'],
     ['Open the same item as Executive Officer. Enter a reason and select Submit for Ministry review.', 'Tade Seva · Submitted for Ministry review'],
     ['Select the temple’s jurisdiction. Open the submission, check the temple and enter a reason. Select Approve offering or Reject offering.', 'Tade Seva · Approved by Ministry'],
-    ['Open Slots and capacity. Check existing slots before adding a date, start, end and capacity. Select Add slot.', '08:00–09:00 · 50 places']],
+    ['Open Slots and capacity. Choose a date; leave times and Limit blank for a whole day with no limit. Select Add day.', 'Whole day · No limit']],
   Donation: [
     ['Select the fund, enter the amount and payment method, then keep the receipt number.', 'General fund · ₹500 cash · D-104'],
     ['Match the receipt to the collection. Record the deposit reference from the bank.', 'D-104 · Deposit B-20 · ₹500'],
@@ -345,7 +355,7 @@ export const artwork = {
   'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance', 'upi-setup':'stay-4', 'upi-readiness':'ministry-audit', reports:'ministry-audit',
   verification:'scene-staffing', users:'scene-staffing',
   audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', 'first-hires':'scene-staffing', approvals:'ministry-registry', registry:'ministry-registry',
-  catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',
+  catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', activation:'ministry-registry', devotee:'ticketing-2',
 };
 
 // Additional entry points into existing tasks. Keep the complete record journeys
@@ -562,6 +572,8 @@ export const stageButtons = {
   "Ritual": {"Schedule or cancel": ["Schedule", "Move ritual", "Cancel ritual"], "Record service": ["Record as performed"], "Service profile": ["Save requirement"]},
   "Ritual restrictions": {"Lift": ["Lift"], "Declare": ["Declare window", "Declare blackout"]},
   "Ritual statement": {"Decision": ["Record decision"], "Prepare": ["Prepare statement"]},
+  "Deity home visit": {"Book": ["Book the visit"], "Pay": ["Record payment received"], "Send out": ["Send out now"], "Bring back": ["Record the return", "Mark the problem settled"], "Cancel or refund": ["Cancel the visit", "Approve the refund", "Refuse the refund"]},
+  "Deity day rate": {"Add or change": ["Add the deity", "Send to the EO for approval", "Save the new rate", "Send the new rate to the EO", "Pause bookings"], "EO decision": ["Approve", "Reject"]},
   "Ritual supplies": {"Set requirements": ["Save material"], "Issue materials": ["Issue to ritual"]},
   "Room block": {"Decision": ["Approve block", "Reject"], "Release": ["Release"], "Request": ["Request block"]},
   "Room deposit": {"Collect": ["Take deposit"], "Check out": ["Record check-out"], "Review deductions": ["Decide"]},
@@ -583,7 +595,7 @@ export const stageButtons = {
   "Stock count": {"Review": ["Approve adjustment", "Reject"], "Count": ["Record count"]},
   "Stock quality": {"Quality check": ["Record check"], "Return if needed": ["Record return"]},
   "Stock transfer": {"Dispatch": ["Dispatch"]},
-  "Supplies": {"Confirm": ["Acknowledge"], "Request": ["Submit request"], "Decision": ["Approve request", "Reject"], "Delivery": ["Record receipt"], "Kitchen issue": ["Issue to kitchen"]},
+  "Supplies": {"Confirm": ["Acknowledge"], "Request": ["Submit request"], "Decision": ["Approve request", "Reject"], "Delivery": ["Record receipt"], "Send or hand out": ["Issue to kitchen", "Hand out"]},
   "Support restriction": {"Review": ["Approve block", "Reject", "Lift block"], "Request": ["Propose source block"]},
   "Temple policy": {"Decision": ["Approve", "Reject"]},
   "Temple profile": {"Submit": ["Submit for publication"], "Publication review": ["Record"]},
@@ -657,6 +669,9 @@ export const stageNotes = {
   'Publication media':{
     'Attach media':'Open the intended publication and select its file. Check the attached preview before continuing.',
     'Review rights':'Verify permission to display the file and any restrictions before making it public.'},
+  'Ornament photos':{
+    'Add photo or document':'Open the ornament by its register number. Take a clear photo or choose the gift deed or register page (JPEG, PNG or PDF).',
+    'Check it on the item':'Check that the photo or document now shows on the ornament and is the right one.'},
   'Appraisal evidence':{
     'Appraiser details':'Match the item number with the appraisal. Check the appraiser’s identity and credentials.',
     'Attach report':'Attach the report to that item and verify its date and valuation before sending it for review.'},

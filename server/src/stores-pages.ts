@@ -9,6 +9,8 @@ import { ministryStoresLineageUrl, ministryStoresUrl, storesLineageUrl, storesLo
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PurchaseRequest } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, reason, select } from './hospitality-view.ts';
+import { goodsKinds } from './hospitality-store.ts';
+import type { GoodsKind } from './hospitality-store.ts';
 import { chip, countLinks, section, table } from './layout.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { balancesOf } from './stores.ts';
@@ -26,7 +28,10 @@ export const newRequestUrl = storesUrl + '/requests/new';
 const expiry = (d?: string) => !d || d === storesPolicy.noExpirySentinel ? 'No expiry' : d;
 const statusChip = (s: PurchaseRequest['status'] | 'approved' | 'rejected') => s === 'pending' ? chip('Awaiting decision', 'warn') : s === 'approved' ? chip('Approved', 'ok')
   : s === 'partially_received' ? chip('Partially received', 'warn') : s === 'received' ? chip('Received in full', 'ok') : chip('Rejected', 'danger');
+// GK-1: what each kind of purchase is called on screen ("Kitchen ingredients" when the request has no goods kind).
+export const kindLabel = (goods?: { kind: GoodsKind }) => goods ? goodsKinds[goods.kind].replace(/ \(.*\)$/, '') : 'Kitchen ingredients';
 function kitchenStatus(i: StoresView['issues'][number], who: (login: string) => string = x => x) {
+  if (i.destination === 'handout') return `<span data-kitchen-issue-status="${e(i.number)}:handed_out">${chip('Handed out', 'ok')}<br><small data-handed-to="${e(i.number)}">to ${e(i.handedTo ?? '')} · by ${e(who(i.issuedBy))}</small></span>`;
   const ack = i.ack;
   const state = !ack ? 'awaiting_kitchen_confirmation' : ack.matches && ack.receivedQty === i.quantity ? 'closed_successfully' : 'discrepancy';
   const badge = !ack ? chip('Awaiting kitchen confirmation', 'warn') : state === 'closed_successfully'
@@ -40,18 +45,18 @@ const pendingNote = (pending: { id: string; rule: string }[]) => `<details class
 
 function storesPage(v: StoresView, templeName: string, people: People = {}) {
   const who = (login: string) => personName(people, login);
-  const requests = table({ caption: 'Purchase requests', head: ['Number', 'Ingredient', 'Approved', 'Required by', 'Received / accepted', 'Status'], numeric: [2, 4], attrs: 'data-requests',
-    rows: v.requests.map(r => [`<a data-opens-drawer href="${e(storesRequestUrl(r.id))}" data-request="${e(r.number)}">${e(r.number)}</a>`, e(r.ingredientName), `${r.quantity} ${e(r.unit)}`,
+  const requests = table({ caption: 'Purchase requests', head: ['Number', 'Item', 'Approved', 'Required by', 'Received / accepted', 'Status'], numeric: [2, 4], attrs: 'data-requests',
+    rows: v.requests.map(r => [`<a data-opens-drawer href="${e(storesRequestUrl(r.id))}" data-request="${e(r.number)}">${e(r.number)}</a>`, `${e(r.ingredientName)}<br><small data-request-kind="${e(r.number)}:${e(r.goods?.kind ?? 'kitchen')}">${e(kindLabel(r.goods))}</small>`, `${r.quantity} ${e(r.unit)}`,
       e(r.requiredBy), `<span data-request-received="${e(r.number)}:${r.receivedQty}">${r.receivedQty}</span> / <span data-request-accepted="${e(r.number)}:${r.acceptedQty}">${r.acceptedQty}</span> ${e(r.unit)}`, `<span data-request-status="${e(r.number)}:${r.status}">${statusChip(r.status)}</span>`]),
     empty: 'No purchase requests yet.' });
-  const lots = table({ caption: 'Stores lots', head: ['Supplier lot', 'Ingredient', 'Accepted', 'Issued', 'On hand', 'Expiry', 'Check'], numeric: [2, 3, 4], attrs: 'data-stores-lots',
+  const lots = table({ caption: 'Stores lots', head: ['Supplier lot', 'Item', 'Accepted', 'Issued', 'On hand', 'Expiry', 'Check'], numeric: [2, 3, 4], attrs: 'data-stores-lots',
     rows: v.recon.map(r => [`<a data-opens-drawer href="${e(storesLotUrl(r.lot.id))}" data-stores-lot="${e(r.lot.supplierLot)}">${e(r.lot.supplierLot)}</a>`, e(r.lot.ingredientName),
       `${r.accepted} ${e(r.unit)}`, `${r.issued} ${e(r.unit)}`, `<span data-on-hand="${e(r.lot.supplierLot)}:${r.onHand}">${r.onHand} ${e(r.unit)}</span>`, e(expiry(r.lot.expiresOn)),
       `<span data-lot-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span>`]), empty: 'Nothing received into stores yet.' });
   const ackCell = (i: StoresView['issues'][number]) => kitchenStatus(i, who) +
-    (!i.ack && v.can.acknowledge && i.issuedBy !== v.personId ? form('/v1/stores/issues/acknowledge', 'issue-acknowledge', hidden('issue', i.id) + input('receivedQty', `Received (${i.unit})`, `type="number" min="0" max="${i.quantity}" value="${i.quantity}" required`) +
+    (!i.ack && i.destination !== 'handout' && v.can.acknowledge && i.issuedBy !== v.personId ? form('/v1/stores/issues/acknowledge', 'issue-acknowledge', hidden('issue', i.id) + input('receivedQty', `Received (${i.unit})`, `type="number" min="0" max="${i.quantity}" value="${i.quantity}" required`) +
       input('note', 'Note (needed when short)', 'minlength="5" maxlength="200"'), 'Acknowledge') : '');
-  const issues = table({ caption: 'Issues to the kitchen', head: ['Number', 'Supplier lot', 'Ingredient', 'Quantity', 'Issued', 'Kitchen acknowledgement'], numeric: [3], attrs: 'data-issues',
+  const issues = table({ caption: 'Sent to the kitchen or handed out', head: ['Number', 'Supplier lot', 'Item', 'Quantity', 'Issued', 'Kitchen acknowledgement or who got it'], numeric: [3], attrs: 'data-issues',
     rows: v.issues.slice(0, 50).map(i => [`<a data-opens-drawer href="${e(storesLineageUrl(i.number))}" data-issue="${e(i.number)}">${e(i.number)}</a>`, e(i.supplierLot), e(i.ingredientName),
       `${i.quantity} ${e(i.unit)}${i.location ? `<br><small>from ${e(i.location)}</small>` : ''}`, e(ist(i.issuedAt)), ackCell(i)]), empty: 'No issues yet.' });
   const movementLabel = { qc: 'Quality check', return: 'Return to supplier', transfer: 'Transfer', count: 'Stock count' } as const;
@@ -73,33 +78,54 @@ function storesPage(v: StoresView, templeName: string, people: People = {}) {
   ]) + '</div>';
   const lookup = `<form class="filters filters-inline" method="get" action="${storesUrl}/lineage" data-lineage-lookup><label>Trace a request, receipt, issue, supplier lot or kitchen batch <input name="ref" required maxlength="80" spellcheck="false"></label><button type="submit" class="btn-secondary">Trace</button></form>`;
   const eo = people['executive-officer']?.[0];
-  const banner = v.moduleState === 'active' ? '' : `<div class="note work-blocked" data-stores-module="${e(v.moduleState)}"><p><strong>Kitchen stores is not open yet.</strong> It opens with the Food and prasada module (now ${e(v.moduleState.replace('_', ' '))}). Until the Ministry opens it, requests and deliveries are refused. The Executive Officer asks the Ministry under Modules.</p>${eo ? personCard(eo, 'executive-officer', 'Ask') : roleEmptyCard('executive-officer', 'Ask')}</div>`;
-  const work = v.moduleState === 'active' ? yourWork(v, people) : [];
-  const start = v.moduleState === 'active' && v.can.raise && !v.ingredients.length
-    ? '<p class="work-empty" data-no-ingredients>Add the ingredient in Kitchen production first (for example rice, in grams). Then ask for it here. <a href="/temple/prasada/setup">Open ingredients and stock</a></p>' : '';
+  // GK-1: other goods are open while the prasada or the procurement module is active; kitchen ingredients only with prasada (PS-6).
+  const open = v.moduleState === 'active' || v.goodsOpen;
+  const banner = v.moduleState === 'active' ? '' : v.goodsOpen
+    ? `<p class="note" data-stores-module="${e(v.moduleState)}" data-goods-open>Other goods can be bought now. Kitchen ingredients open with the Food and prasada module (now ${e(v.moduleState.replace('_', ' '))}).</p>`
+    : `<div class="note work-blocked" data-stores-module="${e(v.moduleState)}"><p><strong>Procurement and stores is not open yet.</strong> It opens with the Food and prasada module or the Procurement module (Food and prasada is now ${e(v.moduleState.replace('_', ' '))}). Until the Ministry opens one, requests and deliveries are refused. The Executive Officer asks the Ministry under Modules.</p>${eo ? personCard(eo, 'executive-officer', 'Ask') : roleEmptyCard('executive-officer', 'Ask')}</div>`;
+  const work = open ? yourWork(v, people) : [];
   const mine = `<div class="work-now" data-your-work="${work.length}"><h2>Your work</h2>${work.length ? `<div class="work-cards">${work.join('')}</div>`
-    : `<p class="work-empty">Nothing is waiting for you right now.${v.can.raise && v.ingredients.length ? ' To buy something for the kitchen, press Ask for ingredients.' : ''}</p>`}${start}</div>`;
+    : `<p class="work-empty">Nothing is waiting for you right now.${v.can.raise && open ? ' To buy something, press New purchase request.' : ''}</p>`}</div>`;
   const moving = `<div class="work-moving" data-moving-now><h2>Moving now</h2>${movingNow(v, people)}</div>`;
-  const old = (v.moduleState === 'active' && v.can.raise ? v.ingredients.length ?
-      guide('Buy ingredients', 'Choose Ask for ingredients. Enter the ingredient, quantity and date needed. A different person reviews your request.') :
-      guide('No ingredients yet', 'Ask the kitchen lead to add ingredients in Kitchen production before you request a purchase.') : '') + exceptions + lookup +
+  const old = (open && v.can.raise ? guide('Buy something', 'Choose New purchase request and pick what kind of purchase it is. Kitchen ingredients come from the kitchen list; anything else (bulbs, pooja items, cleaning supplies...) you name yourself. A different person reviews your request.') : '') + exceptions + lookup +
       `<details class="note"><summary>How purchase approval and batch tracking work</summary><p>Another authorised person reviews each purchase request. The storekeeper records deliveries against approved requests. The batch number on the supplier’s sack follows the stock into the kitchen and into what the kitchen cooks. Every step and refusal is recorded.</p></details>` +
       pendingNote(v.pending) + section('Purchase requests', requests) + section('Stock batches in stores', lots, { id: 'lots' }) +
-      section('Sent to the kitchen', issues, { id: 'issues' }) + section('Quality checks, returns, transfers and counts', movements, { id: 'movements' });
-  return drawer({ id: 'page-title', title: 'Kitchen stores', subtitle: `${templeName} · ask for ingredients, receive deliveries and send them to the kitchen`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>Ask for ingredients</a>` : '',
+      section('Sent to the kitchen or handed out', issues, { id: 'issues' }) + section('Quality checks, returns, transfers and counts', movements, { id: 'movements' });
+  return drawer({ id: 'page-title', title: 'Procurement and stores', subtitle: `${templeName} · buy what the temple needs, receive deliveries, send ingredients to the kitchen and hand out other goods`, close: '/temple', back: '/temple', backLabel: 'Overview',
+    actions: v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>New purchase request</a>` : '',
     body: banner + mine + moving + `<details class="path-more stores-more" data-stores-more><summary>More details: counts, tracing, rules and every record</summary><div class="path-more-body">${old}</div></details>` });
 }
 function newRequestDrawer(v: StoresView, people: People = {}) {
   const approvers = (people['appointed-administrator'] ?? []).filter(p => p.login !== v.personId).slice(0, 2);
   const goesTo = `<div class="path-who"><b>Goes to</b><div class="person-grid">${approvers.length ? approvers.map(p => personCard(p, 'appointed-administrator')).join('') : roleEmptyCard('appointed-administrator')}</div></div>`;
   const soon = new Date(Date.parse(v.today + 'T00:00:00Z') + 3 * 86_400_000).toISOString().slice(0, 10);
-  const body = v.can.raise && v.ingredients.length ? '<p class="drawer-lead">Say what the kitchen needs, how much and by when. A different person approves it, then the storekeeper receives the delivery.</p>' + goesTo +
-      form('/v1/stores/requests', 'request-create', hidden('requestKey', key('pr')) + select('ingredient', 'What is needed', v.ingredients.map(i => [i.id, `${i.name} (counted in ${i.unit})`])) +
-      input('quantity', 'How much, in the unit shown above (for example 50000 g = 50 kg)', 'type="number" min="1" required') + input('purpose', 'What it is for (for example: anna dana rice for the week)', 'required minlength="5" maxlength="200"') +
-      input('requiredBy', 'Needed by', `type="date" min="${e(v.today)}" value="${e(soon)}" required`) + '<p class="consequence">The request waits for a decision by a different authorised approver.</p>', 'Send for approval')
-    : v.can.raise ? '<p>Add the ingredient in Kitchen production first (Ingredients and stock), then come back here.</p><p><a class="button" href="/temple/prasada/setup">Open ingredients and stock</a></p>' : '<p>Purchase requests are raised by the kitchen lead or the executive officer.</p>';
-  return drawer({ id: 'request-new-title', title: 'Ask for ingredients', subtitle: 'One ingredient per request', close: storesUrl, body });
+  if (!v.can.raise) return drawer({ id: 'request-new-title', title: 'New purchase request', close: storesUrl, body: '<p>Purchase requests are raised by the kitchen lead, the procurement administrator or the executive officer.</p>' });
+  // GK-1: the first question is the kind of purchase. Kitchen ingredients keep the ingredient list; every other kind names the item and its unit.
+  // Only the chosen kind's fieldset is enabled (drawer.js [data-kind-switch]), so the form posts either `ingredient` or `item` + `unit`.
+  const kitchenOpen = v.moduleState === 'active';
+  const kinds: [string, string][] = [...(kitchenOpen ? [['kitchen', 'Kitchen ingredients (rice, ghee, jaggery...)'] as [string, string]] : []),
+    ...(v.goodsOpen ? Object.entries(goodsKinds) as [string, string][] : [])];
+  if (!kinds.length) return drawer({ id: 'request-new-title', title: 'New purchase request', close: storesUrl, body: '<p>Procurement and stores is not open yet. The Executive Officer asks the Ministry under Modules.</p>' });
+  const chosen = kitchenOpen && v.ingredients.length ? 'kitchen' : kinds.find(k => k[0] !== 'kitchen')?.[0] ?? 'kitchen';
+  const part = (kind: 'kitchen' | 'goods', inner: string) => {
+    const on = kind === 'kitchen' ? chosen === 'kitchen' : chosen !== 'kitchen';
+    return `<fieldset class="form-group" data-kind-only="${kind}"${on ? '' : ' hidden disabled'}>${inner}</fieldset>`;
+  };
+  const kitchen = kitchenOpen ? part('kitchen', v.ingredients.length
+    ? select('ingredient', 'Which ingredient', v.ingredients.map(i => [i.id, `${i.name} (counted in ${i.unit})`])) +
+      input('quantity', 'How much, in the unit shown above (for example 50000 g = 50 kg)', 'type="number" min="1" required')
+    : '<p data-no-ingredients>No kitchen ingredients are set up yet. The kitchen lead adds them first in Kitchen production (Ingredients and stock), for example rice in grams. Then ask for it here.</p>') : '';
+  const units: [string, string][] = v.goodsUnits.map(u => [u, u === 'piece' ? 'pieces' : u === 'box' ? 'boxes' : u === 'kg' ? 'kg' : u + 's']);
+  const goods = v.goodsOpen ? part('goods', input('item', 'What is needed (for example: LED bulb 9W, white)', 'required minlength="2" maxlength="80"') +
+    input('quantity', 'How many', 'type="number" min="1" required') + select('unit', 'Counted in', units, 'piece')) : '';
+  const body = '<p class="drawer-lead">Say what is needed, how much and by when. A different person approves it, then the storekeeper records the delivery.</p>' + goesTo +
+    form('/v1/stores/requests', 'request-create', hidden('requestKey', key('pr')) +
+      `<label>What kind of purchase is this? <select name="kind" required data-kind-switch>${kinds.map(([k, l]) => `<option value="${e(k)}"${k === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>` +
+      kitchen + goods +
+      input('purpose', 'What it is for (for example: replace fused bulbs in the main hall)', 'required minlength="5" maxlength="200"') +
+      input('requiredBy', 'Needed by', `type="date" min="${e(v.today)}" value="${e(soon)}" required`) +
+      '<p class="consequence">Kitchen ingredients go to the kitchen when they arrive. Other goods are kept in stores and handed out to a person or place.</p>', 'Send for approval');
+  return drawer({ id: 'request-new-title', title: 'New purchase request', subtitle: 'One item per request', close: storesUrl, body });
 }
 function requestDrawer(v: StoresView, r: PurchaseRequest, people: People = {}) {
   const who = (login: string) => personName(people, login);
@@ -134,7 +160,12 @@ function lotDrawer(v: StoresView, r: StoresView['recon'][number], people: People
   const count = v.can.receive ? section('Stock count', form('/v1/stores/counts', 'count-record', hidden('storesLot', lot.id) + hidden('requestKey', key('cnt')) + where +
     input('counted', `Counted (${lot.unit})`, 'type="number" min="0" required') + input('reason', 'Reason for any difference', 'maxlength="200"') +
     '<p class="consequence">A difference is applied only when a different approver approves it, and only if nothing moved at that location since the count.</p>', 'Record count')) : '';
-  const issue = v.can.issue && lot.onHand > 0 && !qcBlocked ? section('Send to the kitchen', form('/v1/stores/issues', 'issue-record', hidden('storesLot', lot.id) + hidden('requestKey', key('iss')) +
+  // GK-1: other goods are handed out to a person or place instead of being sent to the kitchen.
+  const handout = lot.goods && v.can.issue && lot.onHand > 0 && !qcBlocked ? section('Hand out', form('/v1/stores/issues', 'goods-handout', hidden('storesLot', lot.id) + hidden('requestKey', key('iss')) +
+    (places.length > 1 ? where : '') + input('quantity', `How many to hand out (${amount(lot.onHand, lot.unit)} in stock)`, `type="number" min="1" max="${lot.onHand}" required`) +
+    input('handedTo', 'Given to whom or where (for example: Electrician Ravi, main hall)', 'required minlength="3" maxlength="120"') +
+    '<p class="consequence">The stock leaves stores and the hand-out is recorded with your name.</p>', 'Hand out')) : '';
+  const issue = lot.goods ? handout : v.can.issue && lot.onHand > 0 && !qcBlocked ? section('Send to the kitchen', form('/v1/stores/issues', 'issue-record', hidden('storesLot', lot.id) + hidden('requestKey', key('iss')) +
     (places.length > 1 ? where : '') + input('quantity', `How much to send (${lot.unit}; ${lot.onHand} in stock = ${amount(lot.onHand, lot.unit)})`, `type="number" min="1" max="${lot.onHand}" required`) +
     '<p class="consequence">The kitchen receives it under the same supplier lot code; production batches consume it first-expiring first.</p>', 'Issue to kitchen')) : '';
   const checks = Object.entries(r.checks).map(([k, ok]) => `<li data-check="${e(k)}:${ok}">${ok ? '✓' : '✗'} ${e(k.replace(/([A-Z])/g, ' $1').toLowerCase())}</li>`).join('');
@@ -142,15 +173,18 @@ function lotDrawer(v: StoresView, r: StoresView['recon'][number], people: People
   const primary = issue || qc;
   const others = [issue ? qc : '', transfer, ret, count].filter(Boolean).join('');
   const lead = qcBlocked ? `On quality hold: ${lot.qc!.note}. It cannot go to the kitchen until it is checked again.`
-    : lot.onHand > 0 ? `${amount(lot.onHand, lot.unit)} in stock. ${issue ? 'Send what the kitchen needs.' : qc ? 'Check the quality before it is used.' : ''}` : 'Nothing left in stock from this batch.';
-  const facts = `<dl data-lot-detail="${e(lot.supplierLot)}"><dt>Accepted into stores</dt><dd>${r.accepted} ${e(lot.unit)}</dd><dt>Sent to the kitchen</dt><dd>${r.issued} ${e(lot.unit)}</dd><dt>In stock</dt><dd data-lot-on-hand="${r.onHand}">${r.onHand} ${e(lot.unit)}</dd>` +
-      `<dt>Use by</dt><dd>${e(expiry(lot.expiresOn))}</dd><dt>In the kitchen</dt><dd data-kitchen="${r.kitchenReceived}|${r.kitchenRemaining}|${r.batchConsumption}">received ${r.kitchenReceived}, left ${r.kitchenRemaining}, cooked ${r.batchConsumption}${r.discarded ? `, thrown away ${r.discarded}` : ''}</dd>` +
+    : lot.onHand > 0 ? `${amount(lot.onHand, lot.unit)} in stock. ${issue ? (lot.goods ? 'Hand out what is needed.' : 'Send what the kitchen needs.') : qc ? 'Check the quality before it is used.' : ''}` : 'Nothing left in stock from this batch.';
+  const handedOut = lot.goods ? v.issues.filter(i => i.storesLotId === lot.id) : [];
+  const facts = `<dl data-lot-detail="${e(lot.supplierLot)}"><dt>Kind</dt><dd>${e(kindLabel(lot.goods))}</dd><dt>Accepted into stores</dt><dd>${r.accepted} ${e(lot.unit)}</dd><dt>${lot.goods ? 'Handed out' : 'Sent to the kitchen'}</dt><dd>${r.issued} ${e(lot.unit)}</dd><dt>In stock</dt><dd data-lot-on-hand="${r.onHand}">${r.onHand} ${e(lot.unit)}</dd>` +
+      `<dt>Use by</dt><dd>${e(expiry(lot.expiresOn))}</dd>` + (lot.goods ? '' : `<dt>In the kitchen</dt><dd data-kitchen="${r.kitchenReceived}|${r.kitchenRemaining}|${r.batchConsumption}">received ${r.kitchenReceived}, left ${r.kitchenRemaining}, cooked ${r.batchConsumption}${r.discarded ? `, thrown away ${r.discarded}` : ''}</dd>`) +
       `<dt>Where it is kept</dt><dd data-lot-locations="${e(places.map(p => p + ':' + balances[p]).join(','))}">${places.map(p => `${e(p)} ${balances[p]}`).join(' · ')}${lot.inTransitQty ? ` · on the way ${lot.inTransitQty}` : ''}</dd>` +
       `<dt>Quality check</dt><dd data-lot-qc="${e(lot.qc?.status ?? 'none')}">${lot.qc ? `${e(lot.qc.status)} by ${e(who(lot.qc.by))} · ${e(lot.qc.note)}` : 'Not checked'}</dd>` +
       (lot.returnedQty ? `<dt>Returned</dt><dd>${lot.returnedQty} ${e(lot.unit)}</dd>` : '') + (lot.countAdjustedQty ? `<dt>Count adjustments</dt><dd>${lot.countAdjustedQty} ${e(lot.unit)}</dd>` : '') +
       `<dt>Does it add up?</dt><dd>${okChip(r.ok)}<ul class="checks">${checks}</ul></dd></dl>` +
       table({ caption: 'Deliveries into this batch', head: ['Delivery record', 'Request', 'Bill or challan', 'Accepted'], numeric: [3], rows: lot.receipts.map(x => [e(x.number), e(x.requestNumber), e(x.supplierRef), String(x.quantity)]), empty: '' }) +
-      table({ caption: 'Sent to the kitchen from this batch', head: ['Record', 'Quantity', 'When'], numeric: [1], attrs: 'data-lot-issues', rows: lot.issues.map(x => [e(x.number), String(x.quantity), e(ist(x.at))]), empty: 'Not sent yet.' }) +
+      (lot.goods ? table({ caption: 'Handed out from this batch', head: ['Record', 'Quantity', 'Given to', 'When'], numeric: [1], attrs: 'data-lot-issues',
+        rows: handedOut.map(x => [e(x.number), String(x.quantity), `${e(x.handedTo ?? '')}<br><small>by ${e(who(x.issuedBy))}</small>`, e(ist(x.issuedAt))]), empty: 'Not handed out yet.' })
+      : table({ caption: 'Sent to the kitchen from this batch', head: ['Record', 'Quantity', 'When'], numeric: [1], attrs: 'data-lot-issues', rows: lot.issues.map(x => [e(x.number), String(x.quantity), e(ist(x.at))]), empty: 'Not sent yet.' })) +
       `<p><a data-opens-drawer href="${e(storesLineageUrl(lot.supplierLot))}" data-trace="${e(lot.supplierLot)}">Trace this batch both ways</a></p>`;
   return drawer({ id: 'lot-title', title: `${lot.ingredientName}, batch ${lot.supplierLot}`, subtitle: `From ${lot.supplier} · ${amount(lot.onHand, lot.unit)} in stock`, close: storesUrl, status: okChip(r.ok),
     body: `<p class="drawer-lead" data-lot-lead>${e(lead)}</p>` + (primary ? `<div class="path-act lot-primary">${primary}</div>` : '') +
@@ -161,14 +195,14 @@ function lotDrawer(v: StoresView, r: StoresView['recon'][number], people: People
 function lineageBody(l: Lineage, link: (ref: string) => string, who: (login: string) => string = x => x) {
   const a = (ref: string, attr: string) => `<a data-opens-drawer href="${e(link(ref))}" ${attr}="${e(ref)}">${e(ref)}</a>`;
   const step = (n: number, title: string, body: string) => `<section class="lineage-step"><h3>${n}. ${e(title)}</h3>${body}</section>`;
-  const requests = l.requests.length ? l.requests.map(r => `<dl data-lineage-requests><dt>Request</dt><dd>${a(r.number, 'data-lineage-request')}</dd><dt>Ingredient</dt><dd>${e(r.ingredientName)} · approved ${r.quantity} · received ${r.receivedQty} · accepted ${r.acceptedQty} ${e(r.unit)}</dd>` +
+  const requests = l.requests.length ? l.requests.map(r => `<dl data-lineage-requests><dt>Request</dt><dd>${a(r.number, 'data-lineage-request')}</dd><dt>Item</dt><dd>${e(r.ingredientName)} (${e(kindLabel(r.goods))}) · approved ${r.quantity} · received ${r.receivedQty} · accepted ${r.acceptedQty} ${e(r.unit)}</dd>` +
     `<dt>Asked by</dt><dd>${e(who(r.requestedBy))} · ${e(ist(r.requestedAt))}</dd><dt>Decision</dt><dd>${r.decision ? `<span data-lineage-decision="${e(r.number)}:${e(r.decision.outcome)}">${statusChip(r.decision.outcome)} by ${e(who(r.decision.by))} · ${e(ist(r.decision.at))} · “${e(r.decision.reason)}”${r.decision.authorityReference ? ` · authority ${e(r.decision.authorityReference)}` : ''}</span>` : 'waiting for a decision'}</dd></dl>`).join('') : '<p>This stock did not come from a kitchen request.</p>';
   const receipts = table({ caption: 'Deliveries', head: ['Delivery', 'Supplier batch', 'Received / accepted / sent back'], attrs: 'data-lineage-receipts',
     rows: l.receipts.map(g => [a(g.number, 'data-lineage-receipt'), e(g.supplierLot), `${g.receivedQty} / ${g.acceptedQty} / ${g.rejectedQty} ${e(g.unit)}`]), empty: 'None.' });
   const lots = l.storesLots.length ? l.storesLots.map(r => `<dl data-lineage-lots><dt>Supplier batch</dt><dd>${a(r.lot.supplierLot, 'data-lineage-lot')} · ${e(r.lot.supplier)} · expiry ${e(expiry(r.lot.expiresOn))}</dd>` +
     `<dt>Stores</dt><dd>accepted ${r.accepted}${r.countAdjustment ? ` ${r.countAdjustment < 0 ? "−" : "+"} count adjustment ${Math.abs(r.countAdjustment)}` : ""} = on hand ${r.onHand} + issued ${r.issued}${r.ritualIssued ? ` + issued to rituals ${r.ritualIssued}` : ""}${r.returned ? ` + returned to supplier ${r.returned}` : ""} ${e(r.unit)}</dd><dt>Kitchen</dt><dd>received ${r.kitchenReceived} = remaining ${r.kitchenRemaining} + used by batches ${r.batchConsumption}${r.discarded ? ` + discarded ${r.discarded}` : ''}</dd>` +
     `<dt>Adds up?</dt><dd><span data-lineage-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span></dd></dl>`).join('') : '<p>None.</p>';
-  const issues = table({ caption: 'Sent to the kitchen', head: ['Sent', 'Quantity', 'When', 'Kitchen confirmed'], numeric: [1], attrs: 'data-lineage-issues',
+  const issues = table({ caption: 'Sent to the kitchen or handed out', head: ['Sent', 'Quantity', 'When', 'Kitchen confirmed or given to'], numeric: [1], attrs: 'data-lineage-issues',
     rows: l.issues.map(i => [a(i.number, 'data-lineage-issue'), `${i.quantity} ${e(i.unit)}`, e(ist(i.issuedAt)), kitchenStatus(i, who)]), empty: 'Nothing sent yet.' });
   const batches = table({ caption: 'Cooked batches', head: ['Batch', 'Offering', 'Used from this stock'], numeric: [2], attrs: 'data-lineage-batches',
     rows: l.batches.map(b => [a(b.batch.batchCode, 'data-lineage-batch'), `${e(b.offering)} · ${e(b.serviceDate)} · produced ${b.batch.producedQty}${b.otherLots.length ? ` · also ${e(b.otherLots.join(', '))}` : ''}`,
@@ -179,7 +213,7 @@ function lineageBody(l: Lineage, link: (ref: string) => string, who: (login: str
   const verdict = l.reconciled ? 'Every gram is accounted for, from the request to the cooked batches.' : 'Something does not add up. Look at step 3 for the batch that is off, and call the storekeeper.';
   return `<p class="drawer-lead" data-lineage-root="${e(l.root.kind)}:${e(l.root.label)}">Where <strong>${e(l.root.label)}</strong> came from and where it went. ${okChip(l.reconciled)}</p><p data-lineage-verdict>${verdict}</p>` +
     step(1, 'Who asked and who approved', requests) + step(2, 'Deliveries', receipts) + step(3, 'In stores', lots) +
-    step(4, 'Sent to the kitchen', issues) + step(5, 'Cooked batches that used it', batches) + events;
+    step(4, 'Sent to the kitchen or handed out', issues) + step(5, 'Cooked batches that used it', batches) + events;
 }
 
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {

@@ -18,6 +18,8 @@ async function showSection(page, selector) {
   // inside a closed row; open each one as a person would.
   const more = await page.$eval(selector, el => { let n = 0; for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) { d.open = true; n++; } return n > 0; });
   if (more) await page.waitForSelector(selector, {visible:true});
+  // The side menu scrolls behind the red block at its foot; bring a low item up before the real click, as a person would.
+  await page.$eval(selector, el => { if (el.closest('#sidebar .nav-list')) el.scrollIntoView({ block: 'center' }); });
 }
 async function clickControl(page, selector, ...args) {
   await showSection(page, selector);
@@ -496,8 +498,8 @@ await check('slots: the EO adds an IST slot on the slots page and edits it in th
     await officer.$eval(main + ' form[data-form="slot-create"] [name=end]', input => { input.value = '07:00'; });
     await typeControl(officer, main + ' form[data-form="slot-create"] [name=capacity]', '2');
     await clickControl(officer, main + ' form[data-form="slot-create"] button[type=submit]');
-    await officer.waitForFunction((s, d) => [...document.querySelectorAll(s + ' a[data-slot]')].some(a => a.textContent.includes(d + ' 06:00')), {}, main, date);
-    const slotHref = await officer.$$eval(main + ' a[data-slot]', (links, d) => links.find(a => a.textContent.includes(d + ' 06:00')).getAttribute('href'), date);
+    await officer.waitForFunction((s, d) => [...document.querySelectorAll(s + ' a[data-slot]')].some(a => a.textContent.includes(d + ' · 06:00–07:00')), {}, main, date);
+    const slotHref = await officer.$$eval(main + ' a[data-slot]', (links, d) => links.find(a => a.textContent.includes(d + ' · 06:00–07:00')).getAttribute('href'), date);
     const slotId = slotHref.split('/').pop();
     // The slot opens in the drawer over the slots table; Escape returns to the same table with focus on the row link.
     await clickControl(officer, `${main} a[href="${slotHref}"]`); await officer.waitForSelector('dialog[open] [data-capacity]');

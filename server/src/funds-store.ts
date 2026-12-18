@@ -76,6 +76,9 @@ export type HundiOpening = {
   preparedBy: string; preparedRole: string; openedAt: string; expectedSeal: string; sealFound: string; sealIntact: boolean; evidenceRefs: string[];
   status: HundiStatus; open?: true; recounts: number;
   count?: { lines: Record<string, number>; totalMinor: number; finds: HundiFind[]; countedAt: string; countedBy: string };
+  // A count saved part-way (Save draft) while the box is being counted, so the counting team can close the drawer and carry on later.
+  // It is only a working copy: it never reaches the witness, the books or the totals, and it is cleared when the count is sent.
+  draft?: { lines: Record<string, number>; totalMinor: number; finds: HundiFind[]; savedAt: string; savedBy: string };
   witnesses: HundiWitness[]; exceptions: HundiException[];
   finalizedAt?: string; finalizedBy?: string; newSeal?: string;
   remittance?: { reference: string; depositedOn: string; amountMinor: number; varianceMinor: number; status: 'matched' | 'variance_review' | 'variance_accepted'; by: string; at: string };

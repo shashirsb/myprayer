@@ -17,7 +17,8 @@ test('My tasks keeps one thread per module without a role toggle', async () => {
   const classic = await h.request('/temple', officer);
   assert.equal(classic.status, 200);
   assert.doesNotMatch(classic.text, /data-view-toggle|Role view/);
-  assert.match(classic.text, /<h1 id="page-title" tabindex="-1">Temple workspace<\/h1>/, 'the classic overview is unchanged');
+  assert.match(classic.text, /<h1 id="page-title" tabindex="-1">Today<\/h1>/, 'one Today page (My tasks was merged into it, Shashi 2026-12-19)');
+  assert.doesNotMatch(classic.text, /desk=tasks|My tasks/, 'no separate My tasks page in the menu');
   assert.doesNotMatch(classic.text, /data-role-home/);
 
   const saved = await h.request('/temple?view=role', withView(officer,'executive-officer'));
@@ -25,16 +26,20 @@ test('My tasks keeps one thread per module without a role toggle', async () => {
   const home = await h.request('/temple?desk=tasks',officer);
   assert.equal(home.status, 200);
   assert.match(home.text, /data-role-home/);
-  assert.match(home.text, /My temple today/);
+  assert.match(home.text, /<h1 id="page-title" tabindex="-1">Today<\/h1>/, 'the old My tasks address opens Today');
+  const ids = (html: string) => [...html.matchAll(/data-thread="([a-z-]+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids(home.text), ids(classic.text), 'Today itself holds the same work');
   assert.doesNotMatch(home.text,/data-view-toggle/);
   // Every module of the sidebar is a thread, and no picture repeats on the page.
   const sidebar = classic.text.split('<ul class="nav-list">')[1].split('nav-footer')[0];
   // Today and the other workspace shortcuts now sit outside the module list.
-  // A module that is not open is one "Not open" line (data-nav-closed) and still has its thread, which shows what it needs.
-  const reachable = (sidebar.match(/data-nav-(?:group|closed)=/g) ?? []).length;
+  // A module that is not open is not in the sidebar (Shashi 2026-12-18) but keeps its thread here, which shows what it needs.
+  assert.doesNotMatch(sidebar, /data-nav-closed=/);
+  const listed = [...sidebar.matchAll(/data-nav-group="([a-z-]+)"/g)].map(m => m[1]).filter(id => id !== 'activation');
   const threads = [...home.text.matchAll(/data-thread="([a-z-]+)"/g)].map(m => m[1]);
-  assert.ok(reachable > 10);
-  assert.equal(threads.length, reachable, 'one thread per sidebar module (Overview aside)');
+  assert.ok(threads.length > 10);
+  for (const id of listed) assert.ok(threads.includes(id), 'thread for sidebar module ' + id);
+  assert.equal(new Set(threads).size, threads.length, 'one thread per module');
   for (const id of ['funds', 'oversight', 'governance', 'festivals']) assert.ok(threads.includes(id), 'thread for ' + id);
   const pictures = [...home.text.matchAll(/class="(?:thread-avatar|role-hero-art)" data-art="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(pictures).size, pictures.length, 'no illustration is repeated');
@@ -70,7 +75,7 @@ test('role view: a cashier\'s counter thread starts with their open holds and li
 
   const home = await h.request('/temple?desk=tasks', withView(cashier, 'cashier'));
   assert.equal(home.status, 200);
-  assert.match(home.text, /My counter today/);
+  assert.match(home.text, /<h1 id="page-title" tabindex="-1">Today<\/h1>/);
   const counter = home.text.split('data-thread="counter"')[1]?.split('</article>')[0] ?? '';
   assert.match(counter, /data-step="waiting"[\s\S]*Take payment: Role Darshan × 1/);
   assert.match(counter, /Sell Role Darshan · 06:00–07:00/);
@@ -83,7 +88,7 @@ test('role view: Ministry officers get their jurisdiction home; the role switche
   const dc = await h.signIn(demoLogin, 'deputy-commissioner@state@dist-1');
   const home = await h.request('/ministry?desk=tasks', withView(dc, 'deputy-commissioner'));
   assert.equal(home.status, 200);
-  assert.match(home.text, /My jurisdiction today/);
+  assert.match(home.text, /<h1 id="page-title" tabindex="-1">Today<\/h1>/);
   assert.match(home.text, /data-thread="districts"/);
   assert.match(home.text, /data-assignment-list/);
   assert.doesNotMatch(home.text, /data-form="role-switch"/);

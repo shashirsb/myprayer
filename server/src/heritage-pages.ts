@@ -166,7 +166,7 @@ function intakeDrawer(v: Overview, dir?: Directory) {
     input('description', 'Description', 'required minlength="5" maxlength="200"') + input('quantity', 'Quantity', 'inputmode="numeric" pattern="\\d{1,3}" value="1"') +
     input('weight', `Weight in grams${s.weightRequired ? ' (required)' : ''}`, `inputmode="decimal" pattern="\\d{1,6}(\\.\\d{1,3})?"${s.weightRequired ? ' required' : ''}`) +
     input('purity', 'Purity or hallmark (optional)', 'maxlength="40"') + input('deity', 'Deity or shrine (optional)', 'maxlength="80"') +
-    input('evidenceRef', `Evidence reference: photograph or register page${s.evidenceRefRequired ? ' (required)' : ''}`, `maxlength="64"${s.evidenceRefRequired ? ' required' : ''}`) +
+    filePicker(s.evidenceRefRequired) + input('evidenceRef', 'Register page or other reference (optional)', 'maxlength="64"') +
     select('condition', 'Condition', conditionLabels) + input('assetNumber', 'Linked asset number (optional)', 'maxlength="64"') +
     '<p class="consequence">The item gets its register number now and waits for a different asset custodian to take it into custody; nothing else can happen to it first.</p>', 'Record intake');
   // Who takes it into custody next (a different asset custodian). With nobody else in the role, say so before the custodian fills the form.
@@ -175,7 +175,33 @@ function intakeDrawer(v: Overview, dir?: Directory) {
   const after = !v.can.intake || !dir ? '' : next.length ? `<div class="path-who"><b>Next, takes it into custody</b><div class="person-grid">${next.slice(0, 2).map(h => personCard(h.p, h.role)).join('')}</div></div>`
     : `<p class="path-wait" data-heritage-no-second-custodian><b>Before you start</b> Nobody else holds the asset custodian role here, so nobody can take a new item into custody yet. ${admin ? `Ask ${e(admin.p.name)}${admin.p.phone ? ' (' + e(phoneText(admin.p.phone)) + ')' : ''}, the access administrator, to add a second custodian.` : 'Ask the access administrator to add a second custodian.'}</p>`;
   return drawer({ id: 'heritage-intake-title', title: 'Record a new ornament', subtitle: 'A gift, old inventory or a transfer from another temple', close: heritageUrl,
-    body: `<section class="eticket-path heritage-path hx-item"><p class="hx-lead">Fill in what is written on the gift receipt or old register, weigh it, and photograph it. Fields marked required must be filled.</p>${after}<div class="path-act">${body}</div></section>` });
+    body: `<section class="eticket-path heritage-path hx-item"><p class="hx-lead">Fill in what is written on the gift receipt or old register, weigh it, and add a photo of it. Fields marked required must be filled.</p>${after}<div class="path-act">${body}</div></section>` });
+}
+
+// Photos and documents of an ornament: the picker in the intake form and the item drawer (assets/staff/drawer.js uploads the chosen files
+// before the form is sent, then names them in evidenceFiles), and the files already attached to an item.
+export const heritageFileUrl = (id: string) => `/temple/heritage-records/evidence/${encodeURIComponent(id)}/file`;
+function filePicker(required: boolean, valuable?: string) {
+  return `<fieldset class="receipt-image hx-files" data-hx-files${required ? ' data-required' : ''}${valuable ? ` data-valuable="${e(valuable)}"` : ''}>` +
+    `<legend>${valuable ? 'Add a photo or document' : `Photo or document of the ornament${required ? ' (required)' : ''}`}</legend>` +
+    (valuable ? '' : '<p>At least one: a clear photo of the ornament and, if you have it, the gift deed or old register page (photo or PDF).</p>') +
+    `<div class="image-actions"><label class="btn file-pick">Take photo<input type="file" accept="image/*" capture="environment" data-hx-file></label>` +
+    `<label class="btn btn-secondary file-pick">Choose photo or PDF from files<input type="file" accept="image/jpeg,image/png,image/*,application/pdf" multiple data-hx-file></label></div>` +
+    `<ul class="hx-chosen" data-hx-chosen aria-live="polite"><li class="note" data-hx-none>Nothing added yet.</li></ul>` +
+    `<p class="note">JPEG, PNG or PDF, up to 5 MB each, at most 4 files. Location and camera details are removed from photos.</p>` +
+    `<p role="alert" data-hx-error></p>${valuable ? '' : '<input type="hidden" name="evidenceFiles" value="" data-hx-ids>'}</fieldset>`;
+}
+type FileView = ItemView['files'][number];
+function fileList(files: FileView[], dir?: Directory) {
+  if (!files.length) return '<p class="note" data-item-files="0">No photo or document yet.</p>';
+  return `<ul class="hx-files-list" data-item-files="${files.length}">${files.map(f => `<li data-item-file="${e(f.id)}">` + (f.contentType === 'application/pdf'
+    ? `<a class="hx-pdf" href="${e(heritageFileUrl(f.id))}" download="${e(f.name)}"><span aria-hidden="true">PDF</span>${e(f.name)}</a>`
+    : `<a href="${e(heritageFileUrl(f.id))}" target="_blank" rel="noopener"><img src="${e(heritageFileUrl(f.id))}" alt="${e('Photo: ' + f.name)}" width="${f.width ?? 160}" height="${f.height ?? 120}" loading="lazy"></a>`) +
+    `<small>${e(nameOf(dir, f.uploadedBy))} · ${e(ist(f.uploadedAt))}</small></li>`).join('')}</ul>`;
+}
+function filesSection(d: ItemView, dir?: Directory) {
+  const add = d.can.addFile ? `<form class="hx-add-file" data-hx-add action="/v1/heritage/evidence">${filePicker(false, d.valuable.id)}<button type="submit">Upload</button></form>` : '';
+  return `<section class="hx-photos" data-heritage-files><h3>Photos and documents</h3>${fileList(d.files, dir)}${add}</section>`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -225,7 +251,7 @@ function itemDrawer(d: ItemView, c: Choices | null, dir?: Directory) {
   const reportFold = incident ? `<details class="path-more hx-report"><summary>Report loss, theft or damage</summary><div class="path-more-body">${strip(incident)}</div></details>` : '';
   const more = facts + section('Valuation history', valuationTable(v)) + related + section('Custody and change history', v.history?.length ? historyList(v.history) : '<p>No history.</p>') + trail(d.events);
   return drawer({ id: 'heritage-item-title', title: v.description, subtitle: `${v.registerNumber ?? ''} · ${label(heritageKindLabels, v.heritage?.kind ?? v.category)}`, close: heritageUrl,
-    body: `<section class="eticket-path heritage-path hx-item">${essentials}${out}${turns}${waiting}${hand}${reportFold}<details class="path-more"><summary>More details</summary><div class="path-more-body">${more}</div></details></section>` });
+    body: `<section class="eticket-path heritage-path hx-item">${essentials}${out}${turns}${waiting}${hand}${filesSection(d, dir)}${reportFold}<details class="path-more"><summary>More details</summary><div class="path-more-body">${more}</div></details></section>` });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------

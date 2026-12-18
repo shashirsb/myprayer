@@ -17,6 +17,7 @@ import type { FestivalAnnouncement, FestivalBroadcast, FestivalCalendarReview, F
 import type { RitualEndowmentLink, RitualMaterialIssue, RitualMaterialProfile, RitualPayClaim, RitualRate, RitualStatement, RitualWindow } from './ritual-ops-store.ts';
 import type { DonationPrint, Endowment, PublicStay, GuestDocument, RoomDeposit, MealDispatch, PublicAmenityBooking, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates', 'procurement', 'maintenance'] as const;
+import type { DeityDay, DeityVisit, HomeDeity } from './deity-visits.ts';
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -207,10 +208,19 @@ export type PilotRuleVersion = {
 };
 
 // ---------------- Procurement and stores (src/stores.ts, module 7) ----------------
+// Procurement of any kind of goods (Shashi 2026-12-18, GK-1): a request is for a kitchen ingredient (no `goods`, the original flow: the stock goes
+// to the kitchen lot) or for other goods the temple uses (bulbs, pooja items, cleaning supplies...), named in free text with its own unit; that
+// stock is handed out to a person or place instead of the kitchen. `ingredientId` of other goods is a stable key ('goods:<kind>:<name>|<unit>').
+export const goodsKinds = { electrical: 'Electrical and lighting (bulbs, wires, switches)', pooja: 'Pooja items (camphor, oil, wicks, flowers)', cleaning: 'Cleaning supplies',
+  stationery: 'Stationery and office', hardware: 'Repairs and hardware', other: 'Other goods' } as const;
+export type GoodsKind = keyof typeof goodsKinds;
+export const goodsUnits = ['piece', 'packet', 'box', 'set', 'pair', 'roll', 'bundle', 'metre', 'litre', 'kg'] as const;
+export type GoodsUnit = typeof goodsUnits[number];
+export type StoresUnit = Ingredient['unit'] | GoodsUnit;
 export type PurchaseRequestStatus = 'pending' | 'approved' | 'rejected' | 'partially_received' | 'received';
 export type PurchaseRequest = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
-  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; purpose: string; requiredBy: string;
+  ingredientId: string; ingredientName: string; unit: StoresUnit; quantity: number; purpose: string; requiredBy: string; goods?: { kind: GoodsKind };
   status: PurchaseRequestStatus; requestedBy: string; requestedAt: string;
   decision?: { outcome: 'approved' | 'rejected'; by: string; at: string; reason: string; authorityReference: string };
   // Cumulative over every goods receipt against this request: received (= accepted + rejected) never exceeds quantity (PS-2);
@@ -222,13 +232,13 @@ export type PurchaseRequest = {
 };
 export type GoodsReceipt = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; requestId: string; requestNumber: string;
-  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; supplier: string; supplierRef: string; supplierLot: string; expiresOn?: string;
+  ingredientId: string; ingredientName: string; unit: StoresUnit; supplier: string; supplierRef: string; supplierLot: string; expiresOn?: string; goods?: { kind: GoodsKind };
   receivedQty: number; acceptedQty: number; rejectedQty: number; rejectionReason?: string; storesLotId?: string; receivedBy: string; receivedAt: string; synthetic?: boolean;
 };
 // One stores lot per temple, ingredient and supplier lot code: every accepted receipt of that supplier lot adds to it.
 //   acceptedQty = onHand + issuedQty (always)
 export type StoresLot = {
-  id: string; institution: string; jurisdiction?: string; ingredientId: string; ingredientName: string; unit: Ingredient['unit']; supplierLot: string; supplier: string;
+  id: string; institution: string; jurisdiction?: string; ingredientId: string; ingredientName: string; unit: StoresUnit; supplierLot: string; supplier: string; goods?: { kind: GoodsKind };
   expiresOn?: string; acceptedQty: number; issuedQty: number; onHand: number; status: 'available' | 'depleted';
   receipts: { receiptId: string; number: string; requestId: string; requestNumber: string; supplierRef: string; quantity: number; at: string }[];
   issues: { issueId: string; number: string; quantity: number; at: string }[]; kitchenLotId?: string; version: number; createdAt: string; synthetic?: boolean;
@@ -244,7 +254,7 @@ export type StoresLot = {
 // counts with their adjustments. One record per movement, numbered per temple and series, idempotent by request key.
 export type StoreMovement = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string;
-  type: 'qc' | 'return' | 'transfer' | 'count'; storesLotId: string; supplierLot: string; ingredientName: string; unit: Ingredient['unit'];
+  type: 'qc' | 'return' | 'transfer' | 'count'; storesLotId: string; supplierLot: string; ingredientName: string; unit: StoresUnit;
   quantity: number; location: string; toLocation?: string; reason?: string; supplierRef?: string; qcResult?: 'held' | 'passed' | 'failed'; certificateRef?: string;
   // Counts: the book balance at the location when counted, what was counted and the difference (applied only on an independent approval).
   bookQty?: number; countedQty?: number; deltaQty?: number;
@@ -254,7 +264,9 @@ export type StoreMovement = {
 };
 export type StoreIssue = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string;
-  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; destination: 'kitchen'; kitchenLotId: string;
+  ingredientId: string; ingredientName: string; unit: StoresUnit; quantity: number;
+  // 'kitchen': an ingredient that became (or added to) the kitchen lot; 'handout': other goods given to a person or place (GK-1), no kitchen lot.
+  destination: 'kitchen' | 'handout'; kitchenLotId?: string; handedTo?: string; goods?: { kind: GoodsKind };
   issuedBy: string; issuedAt: string; synthetic?: boolean;
   // M07-02: the store location issued from (absent: main) and the kitchen's acknowledgement (a different person counts what arrived).
   location?: string; ack?: { by: string; at: string; receivedQty: number; matches: boolean; note?: string };
@@ -1161,6 +1173,12 @@ export type HeritageAppraisal = {
   appraisedOn: string; valueMinor: number; key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg';
   uploadedBy: string; uploadedAt: string; status: 'attached' | 'withdrawn'; withdrawn?: { by: string; at: string; reason: string }; synthetic?: boolean;
 };
+// A photo or document (PDF) of an ornament, chosen in the intake form or added to the item later. Uploaded first and held unlinked by its
+// uploader until the intake is recorded; then linked to the item. Photos are re-encoded (metadata removed); PDFs are kept as sent.
+export type HeritageEvidenceFile = {
+  id: string; institution: string; jurisdiction?: string; valuableId?: string; registerNumber?: string; name: string; key: string; sha256: string; size: number;
+  contentType: 'image/jpeg' | 'application/pdf'; width?: number; height?: number; uploadedBy: string; uploadedAt: string; status: 'unlinked' | 'linked'; linkedAt?: string; synthetic?: boolean;
+};
 export type HeritageImportRow = { line: number; fields: Record<string, string>; errors: string[]; valuableId?: string; registerNumber?: string; outcome?: 'intaken' | 'replayed' | 'refused'; refusal?: string };
 export type HeritageImport = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; reference: string; status: 'staged' | 'approved' | 'rejected' | 'applied';
@@ -1325,7 +1343,7 @@ export type Kinds = {
   ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint; publicStays: PublicStay; guestDocuments: GuestDocument; roomDeposits: RoomDeposit; mealDispatches: MealDispatch; publicAmenityBookings: PublicAmenityBooking;
   assetValuations: AssetValuation; assetDepreciationRuns: AssetDepreciationRun; assetDisposals: AssetDisposal; assetTransfers: AssetTransfer; assetSchedules: AssetSchedule;
   assetSpares: AssetSpare; assetSpareMoves: AssetSpareMove; assetTags: AssetTag;
-  heritageAppraisals: HeritageAppraisal; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
+  heritageAppraisals: HeritageAppraisal; heritageEvidence: HeritageEvidenceFile; deityHomeDeities: HomeDeity; deityHomeVisits: DeityVisit; deityHomeDays: DeityDay; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
   govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
@@ -1367,7 +1385,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
   assetValuations: 'id', assetDepreciationRuns: 'key', assetDisposals: 'id', assetTransfers: 'id', assetSchedules: 'id', assetSpares: 'id', assetSpareMoves: 'id', assetTags: 'id',
-  heritageAppraisals: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
+  heritageAppraisals: 'id', heritageEvidence: 'id', deityHomeDeities: 'id', deityHomeVisits: 'id', deityHomeDays: 'key', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
   govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
@@ -1590,6 +1608,11 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   assetSpareMoves: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   assetTags: [['id'], ['code'], ['assetId', 'active']],
   heritageAppraisals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  heritageEvidence: [['id']],
+  // Deity Home Booking: one deity name per temple; one live visit per deity and day (the day fence).
+  deityHomeDeities: [['id'], ['institution', 'nameKey'], ['institution', 'requestKey']],
+  deityHomeVisits: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  deityHomeDays: [['key']],
   heritageImports: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   heritageNotices: [['id'], ['dedupeKey']],
   heritageJournal: [['id'], ['institution', 'sourceKey']],

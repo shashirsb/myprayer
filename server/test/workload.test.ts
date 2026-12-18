@@ -38,8 +38,9 @@ test('workload follows the active desk, booking and check-in without exposing gu
   assert.ok(officer.setup.some((m: {href: string}) => m.href === '/temple/rituals'));
   await load(w.operator, '/ministry');
   const cashier = await load(w.cashier);
-  assert.ok(cashier.setup.some((m: {label: string}) => m.label === 'Counter'));
-  assert.match(cashier.setup.find((m: { label: string }) => m.label === 'Counter').next, /Executive Officer|Responsible role/);
+  const ticketing = (m: {label: string}) => m.label === 'Counter' || m.label === 'E-ticketing';
+  assert.ok(cashier.setup.some(ticketing));
+  assert.match(cashier.setup.find(ticketing).next, /Executive Officer|Responsible role/);
   assert.ok(!cashier.checked.includes('Accommodation'));
   const count = async (cookie: string, label: string) => (await load(cookie)).rows.find((r: { label: string }) => r.label === label)?.count ?? 0;
   assert.equal(await count(w.desk.a, 'Rooms available tonight'), 3);

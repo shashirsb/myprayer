@@ -61,10 +61,27 @@ const paths: Record<string, string> = {
 export const icon = (name: string, size = 20) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${paths[name] ?? paths.modules}"/></svg>`;
 
 // ---- Navigation model.
-export type NavLink = { label: string; href: string; match?: string[] };
+// section: a small heading shown above this link in the menu (E-ticketing groups its pages under Set up, Counters and Every day).
+export type NavLink = { label: string; href: string; match?: string[]; section?: string };
 // closed: the module behind this group is not open at the temple. It shows as one line with a "Not open" tag and no pages under it.
 export type NavGroup = { id: string; label: string; icon: string; href?: string; links?: NavLink[]; match?: string[]; exact?: boolean; closed?: boolean };
 const matches = (current: string, prefixes: string[]) => prefixes.some(p => current === p || current.startsWith(p + '/') || current.startsWith(p + '?'));
+// The module a page belongs to, by its most specific menu address, for the How it works button (assets/staff/how.js).
+export type PageGuide = { id: string; label: string; page?: string };
+export function guideFor(groups: NavGroup[], current: string): PageGuide | undefined {
+  const path = current.split('?')[0];
+  let best: PageGuide | undefined, length = 0;
+  const consider = (prefix: string | undefined, guide: PageGuide) => {
+    const p = prefix?.split('?')[0];
+    if (p && p.length > length && (path === p || path.startsWith(p + '/'))) { best = guide; length = p.length; }
+  };
+  for (const g of groups) {
+    if (g.id === 'overview') continue;
+    for (const l of g.links ?? []) for (const p of [l.href, ...(l.match ?? [])]) consider(p, { id: g.id, label: g.label, page: l.label });
+    for (const p of [g.href, ...(g.match ?? [])]) consider(p, { id: g.id, label: g.label, page: g.links ? undefined : g.label });
+  }
+  return best;
+}
 function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context: ShellContext) {
   const route = workspaceRoute(current, context.workspace);
   const shortcuts = (context.workspace === 'temple' && context.role === 'Cashier' && context.issueTickets ?
@@ -72,7 +89,8 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
   const menu = groups.filter(g => g.id !== 'overview' || route.selected);
   // A link is current on its own path, or under its match prefixes (its own path's prefix when it lists none).
   const linkHere = (l: NavLink) => l.href.startsWith('/ministry?manage=') ? current === l.href : current.split('?')[0] === l.href.split('?')[0] || matches(current, l.match ?? [l.href.split('?')[0]]);
-  const linkHtml = (l: NavLink) => `<li><a href="${escapeHtml(l.href)}"${linkHere(l) ? ' aria-current="page"' : ''}>${escapeHtml(l.label)}</a></li>`;
+  const linkHtml = (l: NavLink) => (l.section ? `<li class="nav-section" aria-hidden="true">${escapeHtml(l.section)}</li>` : '') +
+    `<li><a href="${escapeHtml(l.href)}"${linkHere(l) ? ' aria-current="page"' : ''}>${escapeHtml(l.label)}</a></li>`;
   const group = (g: NavGroup) => {
     if (g.closed && g.href) {
       const here = matches(current, g.match ?? [g.href]);
@@ -90,11 +108,17 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
     return `<li><details class="nav-group" data-nav-group="${g.id}"${open ? ' open' : ''}><summary>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></summary><ul data-label="${escapeHtml(g.label)}">${g.links.map(linkHtml).join('')}<li><a href="#how-${escapeHtml(g.id)}" data-how="${escapeHtml(g.id)}" aria-haspopup="dialog" aria-label="How it works · ${escapeHtml(g.label)}">How it works</a></li></ul></details></li>`;
   };
   return `<nav class="sidebar" id="sidebar" aria-label="Workspace">
-    <div class="mobile-menu-head"><div><strong>Workspace</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}</button></div>
+    <div class="mobile-menu-head"><div><strong><img class="brand-logo" src="/staff/art/mytemple-logo" alt="" width="60" height="60">mytemple</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}<span>Close</span></button></div>
     <label>${icon('search', 16)}<input type="search" autocomplete="off" data-nav-filter aria-label="Find a destination" placeholder="Find a destination" enterkeyhint="go"></label>
     <span role="status" data-nav-status></span></div><ul class="nav-list desk-nav">${shortcuts}</ul>
-    <details class="desk-all"${current.split('?')[0] !== '/'+context.workspace || route.selected ? ' open' : ''}><summary>All destinations</summary><ul class="nav-list">${menu.map(group).join('')}</ul></details>` +
-    `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
+    <details class="desk-all" open><summary>All services</summary><ul class="nav-list">${menu.map(group).join('')}</ul></details>` +
+    `<ul class="nav-list nav-footer">${group(footer)}</ul>` +
+    // The red block of the side panel: the Org chart, How it works (assets/staff/how.js opens this page's guide, else the guides page), search
+    // and Sign out stay in reach on every page. On a phone the same block closes the menu.
+    `<div class="side-foot"><div class="side-help"><button type="button" data-org-chart-open aria-haspopup="dialog"><img src="/staff/art/ministry-governance" alt="" loading="lazy"><span>Org chart<small>Where do I fit?</small></span></button>` +
+    `<a href="/${context.workspace}?desk=guides" data-side-guide><img src="/staff/art/scene-institutions" alt="" loading="lazy"><span>How it works<small>Your job, step by step</small></span></a></div>` +
+    `<div class="side-find"><span aria-hidden="true">Find anything else</span><button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search tasks and help</span></button></div>` +
+    `<a class="side-out" href="/staff/sign-in?signout">Sign out</a></div></nav>`;
 }
 
 type AssignmentDetails = { station?: string; shift?: string; jurisdiction?: string; caseId?: string; workOrderId?: string };
@@ -218,40 +242,69 @@ function assignmentMenu(context: ShellContext) {
     [/cashier|counter/i.test(role) ? 'Counter' : 'Station', station],
     ['Shift', shift], ['Case', caseId], ['Work order', workOrderId],
   ].map(([name, value]) => value ? '<dt>'+name+'</dt><dd>'+escapeHtml(value)+'</dd>' : '').join('');
-  return `<button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="My assignment">${icon('identity',16)}<span>My assignment</span> ▾</button>
+  // The top bar names the job in use (Shashi 2026-12-18): role, then counter or station and the place, instead of "My assignment". The Org
+  // chart button sits joined to it and opens the full-screen org chart (assets/staff/org-chart.js, GET /v1/org-chart).
+  const roleName = ministry && jurisdiction ? role : context.role;
+  const where = [station ? stationLabel(station) : '', context.place].filter(Boolean).join(' · ');
+  // A generated counter id has no readable form here: the switcher script (workload.js) puts the counter's own name in its place.
+  const rawStation = !!station && stationLabel(station) === station.replace(/^syn-/, '');
+  const detail = [where, shift && 'Shift ' + shift, caseId && 'Case ' + caseId, workOrderId && 'Work order ' + workOrderId].filter(Boolean).join(' · ');
+  const orgIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg>';
+  return `<div class="job-pill"><button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="${escapeHtml('Working as ' + roleName + (where ? ', ' + where : '') + '. Change assignment')}">` +
+`<span class="job-avatar" aria-hidden="true">${escapeHtml(initials(roleName))}</span><span class="job-text"><strong>${escapeHtml(roleName)}</strong>${where ? `<small${rawStation ? ` data-station-id="${escapeHtml(station!)}"` : ''}>${escapeHtml(where)}</small>` : ''}</span>` +
+`<svg aria-hidden="true" class="job-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>` +
+`<button type="button" class="org-chart-trigger" data-org-chart-open aria-haspopup="dialog">${orgIcon}<span>Org chart</span></button></div>
 <section id="assignment-card" popover aria-label="Current assignment">
 <img src="/staff/art/${scene}" loading="lazy" alt="">
 <button type="button" popovertarget="assignment-card" popovertargetaction="hide" aria-label="Close assignment">×</button>
-<small>Current assignment</small><strong>${escapeHtml(ministry && jurisdiction ? role : context.role)}</strong>
-<dl>${fields}</dl>
+<div class="job-who"><span class="job-avatar" aria-hidden="true" data-person-initials>${escapeHtml(initials(roleName))}</span><span><strong data-person-name>${escapeHtml(roleName)}</strong><small>${escapeHtml(context.place)}</small></span></div>
+<p class="job-heading">Your jobs</p>
+<div class="job-current" aria-current="true"><span class="job-radio" aria-hidden="true"></span><span><strong>${escapeHtml(roleName)}</strong><small>${escapeHtml(detail)}</small></span><em>Now</em></div>
+<dl hidden>${fields}</dl>
 <div class="assignment-options"><p role="status">Loading assignments…</p>
 <input type="search" aria-label="Filter assignments" placeholder="Find a role or location" hidden>
-<div data-assignment-list></div></div></section>`;
+<div data-assignment-list></div></div>
+<div class="job-foot"><button type="button" data-org-chart-open>Where do I fit? Org chart</button></div></section>
+<dialog id="org-chart" class="org-chart" aria-label="Org chart"></dialog>`;
 }
+export const stationLabel = (station: string) => station.replace(/^syn-/, '').replace(/^counter-0*(\d+)$/i, 'Counter $1').replace(/^gate-0*(\d+)$/i, 'Gate $1');
+const initials = (text: string) => text.split(/[\s·-]+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•';
 
 // Only link to tasks already granted in this assignment's navigation.
 function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, route:ReturnType<typeof workspaceRoute>, dedicatedSale:boolean) {
   const path=current.split('?')[0];
   const labels:Record<string,string>={
-    '/temple/catalogue':'Offerings and prices', '/temple/catalogue/new':'Add an offering',
-    '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Module setup',
+    '/temple/catalogue':'Darshan, seva and prices', '/temple/catalogue/new':'Add a darshan or seva',
+    '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Open or close e-tickets',
     '/temple/counter':context.issueTickets?'Sell tickets':'Find a sale',
-    '/temple/counter/tickets':'Assign tickets','/temple/counter/tills':context.issueTickets?'My cash till':'Cash tills',
-    '/temple/counters':'Counters','/temple/devices':'Counters and printers','/temple/reprints':'Review reprints',
+    '/temple/counter/tickets':'What each counter sells','/temple/counter/tills':context.issueTickets?'My cash handover':'Cash handover',
+    '/temple/counters':'Counters and workers','/temple/devices':'Counters and printers','/temple/reprints':'Reprints',
     '/temple/gate':'Scan tickets','/temple/gate/exceptions':'Gate exceptions',
     '/temple/refunds':'Refunds','/temple/finance':'Reconcile collections',
-    '/temple/verification':'Verification queue','/temple/policies':'Ticket policies','/ministry/catalogue':'Review offerings',
+    '/temple/verification':'Verification queue','/temple/policies':'Ticket rules','/ministry/catalogue':'Review offerings',
     '/ministry/catalogue/publish':'Publish a definition','/ministry/registry':'Temple requests'
+  };
+  // Three groups, each with its own heading (Shashi 2026-12-18: make the e-ticket functions visible).
+  const sectionOf:Record<string,string>={
+    '/temple/catalogue':'Set up','/temple/catalogue/new':'Set up','/temple/catalogue/statewide':'Set up','/temple/settings':'Set up','/temple/policies':'Set up',
+    '/temple/counters':'Counters','/temple/devices':'Counters','/temple/counter/tickets':'Counters','/temple/counter/tills':'Counters',
   };
   const entries=nav.flatMap(g=>g.links ?? (g.href?[{href:g.href,label:g.label}]:[]))
     .filter(l=>Object.hasOwn(labels,l.href));
   const active=entries.filter(l=>matches(path,[l.href]) || l.href==='/temple/catalogue' && path.startsWith('/temple/slots'))
     .sort((a,b)=>b.href.length-a.href.length)[0];
-  const links=entries.map(l=>'<a href="'+escapeHtml(l.href)+'"'+(l===active?' aria-current="page"':'')+'>'+
-    escapeHtml(l.href==='/ministry/catalogue' ? l.label : labels[l.href])+'</a>');
+  const link=(l:{href:string;label:string})=>'<a href="'+escapeHtml(l.href)+'"'+(l===active?' aria-current="page"':'')+'>'+
+    escapeHtml(l.href==='/ministry/catalogue' ? l.label : labels[l.href])+'</a>';
+  const links=entries.map(link);
   if (context.role === 'Cashier' && context.issueTickets && context.workspace === 'temple')
     links.unshift('<a href="/temple/counter/work">My work</a>');
-  const classic = '<nav class="ticket-tasks" aria-label="E-ticketing tasks"><strong>E-ticketing</strong>'+links.join('')+'</nav>';
+  const grouped=context.workspace==='temple' && !(context.role === 'Cashier' && context.issueTickets) && entries.length>3;
+  const groupHtml=['Set up','Counters','Every day'].map(title=>{
+    const mine=entries.filter(l=>(sectionOf[l.href] ?? 'Every day')===title);
+    return mine.length ? '<div class="ticket-task-group"><span>'+title+'</span>'+mine.map(link).join('')+'</div>' : '';
+  }).join('');
+  const classic = grouped ? '<nav class="ticket-tasks ticket-tasks-grouped" aria-label="E-ticketing tasks"><strong>E-ticketing</strong>'+groupHtml+'</nav>'
+    : '<nav class="ticket-tasks" aria-label="E-ticketing tasks"><strong>E-ticketing</strong>'+links.join('')+'</nav>';
   if (dedicatedSale) return classic;
   const ticketBar = active && entries.length > 1 && !path.startsWith('/ministry/registry') ? classic : '';
   const here = activeDestination(nav,current);
@@ -263,7 +316,7 @@ function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, rout
     : '';
   const shortcutArt: Record<string,string> = {
     '': context.workspace === 'ministry' ? art.ministryHero : 'overview-hero',
-    tasks: 'scene-staffing', services: 'temple-feature', guides: 'scene-institutions',
+    services: 'temple-feature', guides: 'scene-institutions',
   };
   const destinations = route.pages.filter(page=>!page.active).map(page=>
     '<a href="'+escapeHtml(page.href)+'"><img loading="lazy" alt="" src="/staff/art/'+shortcutArt[page.id]+'">'+escapeHtml(page.id==='services'?'All services':page.label)+'</a>').join('');
@@ -276,8 +329,28 @@ function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, rout
   return toolbar + menu;
 }
 
+// Page details in the top bar (Shashi 2026-12-18): the page's date line and its module status sit beside the job in use, not under the title.
+// The temple's name is left off the line because the job button next to it already names it. A subtitle that is not about the temple and day
+// stays under its title. The page keeps its own copy (.in-topbar) for widths and focused views where the top bar has no room (app.css).
+export function topbarDetails(content: string, place: string) {
+  let line = '', status = '';
+  const name = escapeHtml(place);
+  const main = content
+    .replace(/^<p class="module-line"([^]*?)<\/p>/, (all, rest: string) => {
+      status = '<p class="topbar-status"' + rest.replace(/ role="status"| data-module-readiness="[^"]*"/g, '') + '</p>';
+      return all.replace('class="module-line"', 'class="module-line in-topbar"');
+    })
+    .replace(/(<header class="page-head">[^]*?)<p class="subtitle">([^<]*)<\/p>/, (all, before: string, text: string) => {
+      if (before.includes('</header>') || (text !== name && !text.startsWith(name + ' · '))) return all;
+      line = text.slice(name.length + 3);
+      return before + '<p class="subtitle in-topbar">' + text + '</p>';
+    });
+  const html = line || status ? `<div class="topbar-details" role="group" aria-label="Page details">${line ? `<p class="topbar-line" title="${line}">${line}</p>` : ''}${status}</div>` : '';
+  return { main: html ? main : content, html };
+}
+
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
-export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; workScope?: string; }) {
+export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; workScope?: string; guide?: PageGuide }) {
   const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false } = options;
   const home = '/' + context.workspace;
   const footer = identityGroup(context.workspace, staff);
@@ -286,30 +359,31 @@ export function shell(options: { registryCode?: string; title: string; context: 
     if (photo) photo.label = 'Photo enrollment';
   }
   const scene = sceneFor(current);
+  const guide = options.guide ?? guideFor([...nav, footer], current);
   const route = workspaceRoute(current, context.workspace);
   const listing = directory(current, context, [...nav, footer], sceneFor);
   const deskTitle = route.pages.find(p=>p.active && p.id)?.label;
-  const content = listing ? (route.selected ? main : '') + listing : main;
+  const details = topbarDetails(listing ? (route.selected ? main : '') + listing : main, context.place);
+  const content = details.main;
+  const crumbs = crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-registry-code" content="' + escapeHtml(options.registryCode) + '">' : ''}
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
-<title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
-<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
-<body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
-<header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
-<a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a>${mainClass === 'cashier-home' ? '<a class="cw-services" href="/temple?desk=services">All services</a>' : ''}<span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
-${crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title))}
-<button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search tasks and help</span><kbd data-mod-key>Ctrl K</kbd></button>
+<title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · mytemple</title>
+<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><link rel="stylesheet" href="/staff/mytemple.css"><script type="module" blocking="render" src="/staff/menu.js"></script><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script><script type="module" src="/staff/org-chart.js"></script><script type="module" src="/staff/work.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
+<body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}${guide ? ` data-guide="${escapeHtml(guide.id)}" data-guide-label="${escapeHtml(guide.label)}"${guide.page ? ` data-guide-page="${escapeHtml(guide.page)}"` : ''}` : ''}><a class="skip" href="#main">Skip to content</a>
+<header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="menu-word">Menu</span></button>
+<a class="brand" href="${home}"><img class="brand-logo" src="/staff/art/mytemple-logo" alt="" width="48" height="48">mytemple</a><span class="topbar-title" aria-hidden="true">${escapeHtml(route.pages.find(p=>p.active)?.label ?? title)}</span>${mainClass === 'cashier-home' ? '<a class="cw-services" href="/temple?desk=services">All services</a>' : ''}<span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
 <p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>
-<nav class="topbar-account" aria-label="Account">${assignmentMenu(context)}${options.workScope ? `
+${details.html}<nav class="topbar-account" aria-label="Account">${assignmentMenu(context)}${options.workScope ? `
 <button type="button" class="approval-bell" popovertarget="approval-center" aria-label="Pending approvals" title="Pending approvals">${icon('bell', 19)}<span hidden></span></button>
 <div id="approval-center" role="region" popover aria-label="Pending approvals">
 <div class="approval-heading"><strong>Pending approvals</strong><button type="button" aria-label="Close approvals" popovertarget="approval-center" popovertargetaction="hide">×</button></div>
 <p role="status">Checking your assignment…</p><div class="approval-items"></div>
 </div>` : ''}<a href="/staff/sign-in?signout">Sign out</a></nav></header>
 <div class="frame">${sidebar(nav, current, footer, context)}<div class="scrim" data-scrim hidden></div>
-<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${mainClass === 'cashier-home' ? '' : workspaceTasks(nav,current,context,route,content.includes('data-sale-layout'))}${illustrate(content, scene)}</main></div>
-<footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
+<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${crumbs}${mainClass === 'cashier-home' ? '' : workspaceTasks(nav,current,context,route,content.includes('data-sale-layout'))}${illustrate(content, scene)}</main></div>
+<footer class="footer"><p>mytemple · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
 <div class="toasts" data-toasts role="status" aria-live="polite"></div>
 <script type="application/json" id="app-commands">${commands(nav, footer, context, current)}</script>
 ${drawer ?? ''}</body></html>`;

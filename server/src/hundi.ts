@@ -104,7 +104,8 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
     },
 
     // Open a sealed box: record the seal found against the seal on record. A mismatch or a broken seal raises a seal discrepancy that
-    // needs evidence references now and an independent review before the count can be finalized. Idempotent by request key.
+    // needs a note now (a photo is optional, attached to the opening) and an independent review before the count can be finalized.
+    // Idempotent by request key.
     async open(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'hundi.opening.start');
       const box = typeof body.box === 'string' && uuidPattern.test(body.box) ? await store.get('boxes', body.box) : null;
@@ -122,7 +123,7 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
       const discrepancy = sealFound !== null && sealIntact !== null && (sealFound !== box!.seal.number || !sealIntact);
       const invalid = !requestKey ? 'request_key_required' : !sealFound ? 'seal_number_required' : sealIntact === null ? 'seal_condition_required'
         : refs.length > 10 || refs.some(r => !refPattern.test(r)) ? 'invalid_evidence_reference'
-        : discrepancy && refs.length === 0 ? 'evidence_reference_required' : discrepancy && !note ? 'discrepancy_note_required' : note === null ? 'invalid_note' : null;
+        : discrepancy && !note ? 'discrepancy_note_required' : note === null ? 'invalid_note' : null;
       if (invalid) return refuse(op, invalid, 400, place, box!.id, { field: invalid });
       return guarded(op, place, box!.id, async tx => {
         await activeIn(tx, box!.institution);
@@ -170,11 +171,31 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
         const o = await current(tx, opening.id, ['counting']);
         const at = tx.now().toISOString();
         const count = { lines, totalMinor, finds, countedAt: at, countedBy: op.actor.personId };
-        await save(tx, o, { count, status: 'awaiting_witness' });
+        await save(tx, o, { count, status: 'awaiting_witness' }, o.draft ? ['draft'] : []);
         const notes = denominations.filter(d => d.key.startsWith('n')).reduce((s, d) => s + (lines[d.key] ?? 0) * d.paise, 0);
         await tx.append(event(op, 'allowed', place, o.id, { ...base(o), totalMinor, notesMinor: notes, coinsMinor: totalMinor - notes, denominations: Object.entries(lines).map(([k, n]) => k + 'x' + n),
           finds: finds.length, findCategories: finds.map(f => f.category), recount: o.recounts }));
         return { ...o, count, status: 'awaiting_witness' as const, version: o.version + 1 };
+      });
+    },
+
+    // Save draft: keep the pieces typed so far on the opening while it is being counted, so the drawer can be closed and the count carried
+    // on later (by the same or another hundi counter). Nothing is locked or sent to the witness; the latest draft replaces the previous one.
+    async saveDraft(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'hundi.count.draft');
+      const opening = await loadOpening(op, body.opening, ['hundi.count.record']);
+      const place = placeOf(opening);
+      const { lines, finds, bad } = parseCount(body);
+      if (bad || finds.length > 50) return refuse(op, 'invalid_denomination_count', 400, place, opening.id);
+      const totalMinor = denominations.reduce((s, d) => s + (lines[d.key] ?? 0) * d.paise, 0);
+      if (!Number.isSafeInteger(totalMinor)) return refuse(op, 'invalid_denomination_count', 400, place, opening.id);
+      return guarded(op, place, opening.id, async tx => {
+        await activeIn(tx, opening.institution);
+        const o = await current(tx, opening.id, ['counting']);
+        const draft = { lines, totalMinor, finds, savedAt: tx.now().toISOString(), savedBy: op.actor.personId };
+        await save(tx, o, { draft });
+        await tx.append(event(op, 'allowed', place, o.id, { ...base(o), draftTotalMinor: totalMinor, denominations: Object.entries(lines).map(([k, n]) => k + 'x' + n), finds: finds.length }));
+        return { ...o, draft, version: o.version + 1 };
       });
     },
 

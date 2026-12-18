@@ -1,3 +1,4 @@
+import { slotTimeLabel, isWholeDay } from './slots.ts';
 import { cashSteps } from './till-view.ts';
 import type { CashCheck } from './counter-tills.ts';
 import { guide } from './workflow.ts';
@@ -15,7 +16,7 @@ const form = (action: string, name: string, fields: string, label: string) =>
 export function receiptSection(receipt: Receipt) {
   return `<section class="receipt" data-receipt="${escapeHtml(receipt.id)}"><h3>Ticket and receipt</h3><dl>` +
     `<dt>Number</dt><dd data-receipt-number>${escapeHtml(receipt.number)}</dd><dt>Temple</dt><dd>${escapeHtml(receipt.templeName)} (${escapeHtml(receipt.registryCode)})</dd>` +
-    `<dt>Offering</dt><dd>${escapeHtml(receipt.offeringName)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(receipt.slot.date)} ${escapeHtml(receipt.slot.start)}–${escapeHtml(receipt.slot.end)}</dd>` +
+    `<dt>Offering</dt><dd>${escapeHtml(receipt.offeringName)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(receipt.slot.date)} ${escapeHtml(slotTimeLabel(receipt.slot))}</dd>` +
     `<dt>Quantity</dt><dd>${receipt.quantity}</dd><dt>Paid</dt><dd>${money(receipt.totalMinor)}</dd><dt>Issued</dt><dd>${escapeHtml(receipt.issuedAt)}</dd></dl>` +
     // The receipt QR proves payment; it is not an admission pass. Each printed ticket carries its own QR (src/printing.ts).
     `<figure class="qr-image" data-qr-image>${qrSvg(receipt.qr, 'QR code for ticket ' + receipt.number)}<figcaption>Scan to verify</figcaption></figure>` +
@@ -26,7 +27,7 @@ export function receiptSection(receipt: Receipt) {
 export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '', expired = false, tills = false, contact?: string, cash?: CashCheck | null,
   upi?: { available: boolean; simulator?: boolean; link: { status: 'open' | 'paid'; amountMinor: number; closeBy: string } | null } | null) {
   const issue = permissions.includes('ticket.issue');
-  const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
+  const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(slotTimeLabel(hold.slot))}</dd>` +
     (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
     `<dt>Quantity</dt><dd>${hold.quantity}</dd><dt>Price</dt><dd>${hold.quantity} × ${money(hold.unit.amountMinor)} = ${money(hold.totalMinor)} (tariff from ${escapeHtml(hold.unit.effectiveOn)})</dd>` +
     `<dt>Reservation</dt><dd data-hold-status="${hold.status}">${hold.status === 'active' && expired ? 'Expired' : hold.status}${hold.status === 'active' && !expired ? ' · expires '+escapeHtml(new Date(hold.expiresAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}))+' IST' : ''}</dd>` +
@@ -69,7 +70,7 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
       form('/v1/dev/payment-simulator', 'simulate-failed', hidden('order', order.id) + hidden('outcome', 'failed'), 'Simulate failed payment') : '';
   const log = events.length ? '<details><summary>Payment history</summary><ul class="payment-events">' +
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul></details>' : '';
-  return drawer({ id: 'booking-title', title: 'Sale · ' + hold.offering.name, subtitle: hold.slot.date + ' · ' + hold.slot.start + '–' + hold.slot.end + ' IST', close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
+  return drawer({ id: 'booking-title', title: 'Sale · ' + hold.offering.name, subtitle: hold.slot.date + ' · ' + slotTimeLabel(hold.slot) + (isWholeDay(hold.slot) ? '' : ' IST'), close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
     // Two columns on a wide page: the order and its payment on the left, the receipt and printing on the right.
-    body: guidance + `<div class="split" data-sale-name="${escapeHtml(hold.offering.name)}" data-sale-time="${hold.slot.date} · ${hold.slot.start}–${hold.slot.end}" data-quantity="${hold.quantity}" data-unit="${hold.unit.amountMinor}" data-total="${hold.totalMinor}"><div>${facts + create + upiPay + pay + refund}<details class="sale-reference"><summary>Sale reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
+    body: guidance + `<div class="split" data-sale-name="${escapeHtml(hold.offering.name)}" data-sale-time="${hold.slot.date} · ${slotTimeLabel(hold.slot)}" data-quantity="${hold.quantity}" data-unit="${hold.unit.amountMinor}" data-total="${hold.totalMinor}"><div>${facts + create + upiPay + pay + refund}<details class="sale-reference"><summary>Sale reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
 }

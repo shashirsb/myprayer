@@ -150,19 +150,20 @@ test('ticketing tasks follow the active role and keep sales separate from approv
   const tasks=async(cookie:string,url:string)=>{
     const response=await w.h.request(url,cookie);
     assert.equal(response.status,200);
-    const bar=response.text.match(/<nav class="ticket-tasks"[^]*?<\/nav>/)?.[0];
+    const bar=response.text.match(/<nav class="ticket-tasks[^"]*"[^]*?<\/nav>/)?.[0];
     assert.ok(bar);
     return bar;
   };
   const cashier=await tasks(w.cashier.a,'/temple/counter');
   assert.match(cashier,/Sell tickets/);
-  assert.match(cashier,/My cash till/);
-  assert.doesNotMatch(cashier,/Assign tickets|Review reprints|Counters/);
+  assert.match(cashier,/My cash handover/);
+  assert.doesNotMatch(cashier,/What each counter sells|Reprints|Counters and workers/);
   const manager=await tasks(supervisor,'/temple/counter/tickets');
-  assert.match(manager,/Assign tickets/);
-  assert.match(manager,/>Counters</);
+  assert.match(manager,/What each counter sells/);
+  assert.match(manager,/>Counters and workers</);
+  assert.match(manager,/<span>Set up<\/span>[^]*<span>Counters<\/span>[^]*<span>Every day<\/span>/,'three labelled groups');
   assert.doesNotMatch(manager,/Sell tickets/);
   const officer=await tasks(w.officer.a,'/temple/catalogue');
-  assert.match(officer,/Offerings and prices/);
+  assert.match(officer,/Darshan, seva and prices/);
   assert.doesNotMatch(officer,/Sell tickets/);
 });

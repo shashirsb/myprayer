@@ -116,6 +116,13 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
       if (!assignment || !roleDecision(assignment,'staff.invite',{institution:assignment.institution,jurisdiction:assignment.jurisdiction},personId,op.at)) return [];
       return (await store.listCounters(assignment.institution)).filter(c=>c.status==='active').map(({id,name})=>({id,name}));
     },
+    // The name of the counter the viewer's own active assignment is stationed at (top bar). Own station only; no permission beyond it.
+    async ownCounterName(session: string) {
+      const op = await operation(session, 'ticketing.device.read');
+      const { assignment } = op.actor;
+      if (!assignment?.station) return null;
+      return (await store.listCounters(assignment.institution)).find(c => c.id === assignment.station)?.name ?? null;
+    },
     // Counters with their printers and the staff stationed at each, plus printers not yet assigned. Either permission may read.
     async overview(session: string) {
       const op = await operation(session, 'ticketing.device.read');

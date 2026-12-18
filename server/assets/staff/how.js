@@ -15,6 +15,14 @@ const submenus = {
   identity: { 'Staff and roster':'Staff access|Worker induction|Staff departure|Temporary access|Organisation structure|Officer succession|Delegation', 'Your access':'Access review', 'My assignment':'Workspace' },
   registry: { 'Onboard a temple':'New temple', 'Temples and changes':'Registry change|Temple profile|Module activation|Module change' },
   gate: { 'Gate scanner':'Gate enrolment|Gate access', 'Gate exceptions':'Admission exception' },
+  rituals: { 'Ritual calendar':'Ritual|Service closure|Ritual statement|Ritual restrictions|Endowed service|Ritual supplies|Calendar source|Priest qualification',
+    'Deity Home Booking':'Deity home visit|Deity day rate' },
+};
+// The module this page belongs to, as the server names it (src/layout.ts guideFor). A module that is not open has no menu entry, so its
+// guide opens from this instead; `current` is the menu page whose tasks come first.
+const pageGuide = () => {
+  const { guide, guideLabel, guidePage } = document.body.dataset;
+  return guide ? { id:guide, label:guideLabel, current:guidePage } : undefined;
 };
 // For less common tasks, explain what to check at this particular stage.
 // These are checks, never instructions to approve or to bypass role separation.
@@ -429,11 +437,12 @@ function liveSummary(panel,record,dialog) {
 }
 
 function openGuide(trigger, opener = trigger) {
-  const group=trigger.closest('[data-nav-group]');
-  const id=trigger.dataset.how;
-  if(!group || !topics[id]) return;
-  const label=group.querySelector('summary').textContent.trim();
-  const links=[...group.querySelectorAll('a:not([data-how])')].map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')}));
+  const group=trigger?.closest('[data-nav-group]');
+  const own=pageGuide();
+  const id=trigger ? trigger.dataset.how : own?.id;
+  if(!topics[id] || (!group && !own)) return;
+  const label=group ? group.querySelector('summary').textContent.trim() : own.label;
+  const links=!group ? [] : [...group.querySelectorAll('a:not([data-how])')].map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')}));
   const ministry=document.body.dataset.workspace==='ministry';
   const role=document.querySelector('.topbar-role')?.textContent;
   const helper=document.querySelector('main .work-help p')?.textContent;
@@ -449,7 +458,7 @@ function openGuide(trigger, opener = trigger) {
   const picker=node('label',null,'guide-picker');
   const names=choices(id,ministry,links);
   // Prefer the current submenu when a worker opens help midway through a task.
-  const current=group.querySelector('a[aria-current=page]')?.textContent.trim();
+  const current=group?.querySelector('a[aria-current=page]')?.textContent.trim() ?? (own?.id===id ? own.current : undefined);
   const task=id==='eticketing' && current==='Registry and modules' ? 'Ticketing activation' : submenus[id]?.[current]?.split('|')[0];
   if(task && names.includes(task) && ![mainGuide,oversight].includes(names[0])) {
     names.splice(names.indexOf(task),1);
@@ -692,10 +701,22 @@ function openGuide(trigger, opener = trigger) {
         const primary=listed.find(p=>p.role===data.current && step.current) || listed.find(p=>p.role==='ticketing-supervisor') || listed[0];
         caption.textContent=primary ? roleName(primary.role)+(people.length>1?' + '+(people.length-1)+' more':'') :
           people.length>3 ? people.length+' eligible roles' : step.roles.map(roleName).join(' or ');
-        if (primary) {
-          const count=data.owners?.[index]?.find(r=>r.role===primary.role)?.contacts.length;
-          card.append(node('small',count>1 ? count+' people · see step' : primary.person,'step-person'));
-        }
+        // Name the people responsible, each with their role (Shashi 2026-12-18). The full list, with sign-in names, stays under the step.
+        const named=(data.owners?.[index] ?? []).filter(r=>step.roles.includes(r.role))
+          .flatMap(r=>r.contacts.map(c=>({name:c.name || c.login,you:c.you,role:roleName(r.role)})));
+        if (named.length) {
+          named.sort((a,b)=>Number(!!b.you)-Number(!!a.you));
+          caption.remove();
+          const people=node('span',null,'step-people');
+          for (const p of named.slice(0,3)) {
+            const who=node('span',null,'step-person');
+            who.append(node('strong',p.name+(p.you?' (you)':'')),node('small',p.role));
+            people.append(who);
+          }
+          if (named.length>3) people.append(node('small','+'+(named.length-3)+' more · see step','step-more'));
+          card.append(people);
+          if (named.some(p=>p.you)) { card.append(node('em','Your step','step-yours')); card.dataset.yours=''; }
+        } else if (primary) card.append(node('small',primary.person,'step-person'));
         if (offering && step.roles.length===1) {
           const actor=roleName(step.roles[0]);
           steps[i].items[0][1]=actor+' · '+(i===4?'Select the correct jurisdiction.':'Check the temple in the header.');
@@ -715,10 +736,21 @@ function openGuide(trigger, opener = trigger) {
   dialog.showModal();
   render();
 }
+// "How it works" in the side panel opens this page's own guide. Where a page has none, the link goes to the page of all guides.
+if(typeof document!=='undefined') document.addEventListener('click',event=>{
+  const side=event.target.closest?.('[data-side-guide]');
+  if(!side || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const own=pageGuide();
+  const id=own?.id ?? document.querySelector('#sidebar [data-nav-group] a[aria-current=page]')?.closest('[data-nav-group]')?.dataset.navGroup;
+  const trigger=id && topics[id] && document.querySelector('#sidebar [data-how="'+CSS.escape(id)+'"]');
+  if(!trigger && !(id && topics[id] && own)) return;
+  event.preventDefault();
+  openGuide(trigger || null, side);
+});
 if(typeof document!=='undefined') document.addEventListener('click',event=>{
   const shortcut=event.target.closest?.('[data-open-guide]');
   const trigger=shortcut ? document.querySelector('#sidebar [data-how="'+CSS.escape(shortcut.dataset.openGuide)+'"]') : event.target.closest?.('#sidebar [data-how]');
-  if(!trigger)return;
+  if(!trigger && (!shortcut || shortcut.dataset.openGuide!==pageGuide()?.id))return;
   event.preventDefault();
   event.stopPropagation();
   openGuide(trigger, shortcut ?? trigger);
@@ -739,18 +771,27 @@ function mountPageGuide() {
   if (document.querySelector('main [data-open-guide].desk-guide')) return;
   const active = document.querySelector('#sidebar [data-nav-group] a[aria-current="page"]');
   const group = active?.closest('[data-nav-group]');
-  const id = group?.dataset.navGroup;
+  const own = pageGuide();
+  const id = own?.id ?? group?.dataset.navGroup;
   if (!id || !topics[id]) return;
   const button = node('button','How it works','desk-guide');
   button.type = 'button';
   button.dataset.openGuide = id;
   button.setAttribute('aria-haspopup','dialog');
-  button.setAttribute('aria-label','How it works · '+group.querySelector('summary').textContent.trim());
+  button.setAttribute('aria-label','How it works · '+(own?.label ?? group.querySelector('summary').textContent.trim()));
   // The guide always opens the help row, so it is in the same place on every page.
-  if (dock) { dock.prepend(button); dock.hidden = false; return; }
+  if (dock) {
+    dock.prepend(button);
+    dock.hidden = false;
+    // Many module pages carry their own steps and hide the help row. There the guide sits under the page title instead.
+    if (button.getClientRects().length) return;
+  }
   const actions = row ?? node('div',null,'page-actions');
   actions.append(button);
-  if (!actions.isConnected) head.after(actions);
+  if (!actions.isConnected) {
+    if (titleBlock) { actions.classList.add('head-actions'); titleBlock.append(actions); }
+    else head.after(actions);
+  }
 }
 
 // Gather the page's help (who approves, who can help, find an action, rules) into one compact row under the title.

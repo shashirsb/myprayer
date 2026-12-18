@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { templeNav, staffImage } from '../src/temple.ts';
+import { templeGuide, templeNav, staffImage } from '../src/temple.ts';
 import { ministryNav } from '../src/ministry.ts';
-import { shell, identityGroup } from '../src/layout.ts';
+import { guideFor, shell, identityGroup } from '../src/layout.ts';
 import { bookingWorld } from './booking-world.ts';
 
 const load = (file: string) => import(new URL('../assets/staff/'+file+'.js',import.meta.url).href);
@@ -37,7 +37,9 @@ test('each staff navigation group exposes a read-only guide with permitted desti
     }
   }
   for(const image of images)assert.ok(await staffImage(image),image);
-  assert.deepEqual(groups,new Set(Object.keys(topics)));
+  // With every capability the e-ticketing pages sit in one E-ticketing group; 'counter' (a cashier's own group) and the old 'devices' and
+  // 'policies' topics are still used for narrower roles and older links.
+  assert.deepEqual(groups,new Set(Object.keys(topics).filter(k=>!['counter','devices','policies'].includes(k))));
   assert.deepEqual(new Set(Object.values(topics).flat()),new Set(workflowIndex.keys()));
   for(const [name,story] of Object.entries(stories))assert.equal((story as unknown[]).length,workflowIndex.get(name).stages.length,name);
   t.diagnostic(groups.size+' navigation groups, '+workflowIndex.size+' workflows, '+images.size+' illustrations');
@@ -157,4 +159,36 @@ test('staff walkthrough separates account, counter, verification, EO and optiona
     assert.equal(plan[4].optional,true);
     assert.equal(plan[4].done,status==='ministry_approved');
   }
+});
+
+test('every module page names its guide, with or without a menu entry',()=>{
+  const full=templeNav(new Proxy({}, {get:(_,k)=>k==='closed'?undefined:true}) as Parameters<typeof templeNav>[0]);
+  for(const g of full) {
+    if(g.id==='overview')continue;
+    for(const href of [g.href,...(g.links??[]).map(l=>l.href)]) if(href) {
+      const guide=guideFor(full,href);
+      assert.equal(guide?.id,g.id,href);
+      assert.ok(topics[guide!.id],href);
+      assert.equal(guideFor(full,href+'/some-record')?.id,g.id,href);
+    }
+  }
+  assert.equal(guideFor(full,'/temple'),undefined);
+  assert.deepEqual(guideFor(full,'/temple/ritual-operations'),{id:'rituals',label:'Calendar & Rituals',page:'Ritual calendar'});
+  assert.deepEqual(guideFor(full,'/temple/deity-visits/book?deity=x'),{id:'rituals',label:'Calendar & Rituals',page:'Deity Home Booking'});
+  // Also for a role whose menu does not list the module.
+  const caps={} as Parameters<typeof templeGuide>[0];
+  for(const [path,id] of [['/temple/procurement/new','stores'],['/temple/festival-extensions','festivals'],['/temple/tender-market','tenders'],['/temple/bank-reconciliation','refunds'],
+    ['/temple/heritage-records','heritage'],['/temple/governance-automation','governance'],['/temple/sanitation-locations','sanitation'],['/temple/identity-lifecycle','identity']])
+    assert.equal(templeGuide(caps,path)?.id,id,path);
+  const html=shell({title:'Closed',nav:full.filter(g=>g.id!=='rituals'),guide:guideFor(full,'/temple/rituals'),current:'/temple/rituals',main:'',
+    context:{workspace:'temple',workspaceLabel:'temple',place:'Test',role:'Reviewer'}});
+  assert.match(html,/<body[^>]*data-guide="rituals" data-guide-label="Calendar &amp; Rituals" data-guide-page="Ritual calendar"/);
+  assert.doesNotMatch(html,/data-how="rituals"/);
+});
+
+test('the deity booking guide links to its own page and still explains itself without a menu entry',()=>{
+  const links=[{label:'Ritual calendar',href:'/temple/rituals'},{label:'Deity Home Booking',href:'/temple/deity-visits'}];
+  for(const s of walkthrough('rituals','Deity home visit',links))assert.equal(s.link,links[1]);
+  for(const s of walkthrough('rituals','Ritual',links))assert.equal(s.link,links[0]);
+  for(const name of choices('rituals',false,[]))for(const s of walkthrough('rituals',name,[]))assert.equal(s.link,undefined,name);
 });

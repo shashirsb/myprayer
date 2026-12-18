@@ -1,11 +1,12 @@
-import { homeAction } from './home-action.ts';
+import { todayFirst, todayHead, todayWork } from './role-view.ts';
+import type { TodayWork } from './role-view.ts';
 import type { HomeAction } from './home-action.ts';
 import { taskWords } from './workflow.ts';
 import type { WorkSummary } from './workload.ts';
 import type { TempleSummary } from './oversight.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
-import { art, cardRow, chip, hero, icon, section, shell, table } from './layout.ts';
+import { art, cardRow, chip, icon, section, shell, table } from './layout.ts';
 import type { Card, NavGroup } from './layout.ts';
 
 // Oversight modules (the approved reference surface). Each card has its own approved illustration; the catalogue card uses the seva
@@ -91,7 +92,7 @@ export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: s
     nav, current, main, ...options });
 }
 
-export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '', focus?: HomeAction) {
+export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '', focus?: HomeAction, work?: TodayWork, fromTasks = false, between = '') {
   const terms = search.trim().toLowerCase().split(/\s+/);
   const matches = (text: string) => terms.every(term => text.toLowerCase().includes(term));
   const links = nav.filter(group => group.id !== 'overview').flatMap(group =>
@@ -117,13 +118,16 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
   const filter = `<form action="/ministry" role="search"><input type="search" name="q" aria-label="Search assigned pages" placeholder="Search assigned pages" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
   const results = (cards.length ? cardRow(cards) : '') +
     (directoryHtml ? `<nav class="ministry-directory" aria-label="Assigned pages">${directoryHtml}</nav>` : '');
-  return `<div class="overview ministry-overview">${hero({ eyebrow: 'Karnataka · HRI&CE', title: 'Ministry oversight', image: art.ministryHero, id: 'page-title',
-    afterLines: homeAction(primary), lines: [`<strong>${escapeHtml(roleTitle(a.role))}</strong> · ${escapeHtml(scopeOf(a))}`] })}` +
-    (quick ? `<nav class="overview-actions" aria-label="Assigned work"><strong>Assigned work</strong>${quick}</nav>` : '') +
-    (districts && !nav.length ? '<p><a href="/ministry/districts">Temples in your scope</a></p>' : '') +
-    section('Oversight modules', (search.trim() ? '<p class="search-reset"><a href="/ministry">Clear search</a></p>' : '') +
-      (results || `<p class="empty">${search.trim() ? 'No assigned pages match your search.' : 'No oversight modules are assigned.'}</p>`),
-      { id: 'modules', actions: filter }) + '</div>';
+  const searching = !!search.trim();
+  const head = todayHead({ art: art.ministryHero, title: searching ? 'Search results' : undefined, lines: ['Ministry oversight', escapeHtml(roleTitle(a.role)), escapeHtml(scopeOf(a))] });
+  const shortcuts = quick ? `<nav class="overview-actions" aria-label="Assigned work"><strong>Assigned work</strong>${quick}</nav>` : '';
+  const pages = (districts && !nav.length ? '<p><a href="/ministry/districts">Temples in your scope</a></p>' : '') +
+    (searching ? '<p class="search-reset"><a href="/ministry">Clear search</a></p>' : '') +
+    (results || `<p class="empty">${searching ? 'No assigned pages match your search.' : 'No oversight modules are assigned.'}</p>`);
+  if (searching) return `${head}${between}<div class="overview ministry-overview today">${shortcuts}${section('Oversight modules', pages, { id: 'modules', actions: filter })}</div>`;
+  const parts = todayWork(work ?? { threads: [], canSeeAudit: false }, [], primary?.href);
+  return `${head}${between}<div class="overview ministry-overview today"${fromTasks ? ' data-role-home' : ''}>${todayFirst(primary)}${parts.live}${parts.recent}${parts.closed}` +
+    section('Find a service', shortcuts + `<details class="today-fold today-browse"><summary>Browse oversight modules</summary>${pages}</details>`, { id: 'modules', actions: filter }) + parts.parts + '</div>';
 }
 
 // Use the same scoped rows as the Overview. Decisions remain on the source pages.

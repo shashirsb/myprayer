@@ -176,8 +176,11 @@ export function makeHeritageContext(store: FundStore, access: FundAccess, option
   const valueOf = (v: Pick<Valuable, 'valuation'>) => v.valuation?.valueMinor ?? 0;
   // M15-01 (pre-GCP batch 7): set by src/heritage-records.ts; the current appraisal document of an item (none when records are not wired).
   const appraisalLookup: { current?: (valuableId: string, at: Date, maxAgeDays: number) => Promise<{ id: string; number: string; valueMinor: number } | null> } = {};
+  // Photos and documents of an ornament: set by src/heritage-records.ts (needs the image store). Without it, intake takes the reference text only.
+  const evidenceFiles: { check?: (op: Operation, institution: string, ids: string[]) => Promise<unknown[] | null>; link?: (ids: string[], v: Valuable) => Promise<void>;
+    list?: (valuableId: string) => Promise<{ id: string; name: string; contentType: string; size: number; width?: number; height?: number; uploadedBy: string; uploadedAt: string }[]> } = {};
   return { core, store, hosp, options, production, settingsOf, templeOf, moduleState, gate, numberFor, entry, stepValuable, stepRecord, facts, synthetic, loadValuable, loadRecord, reader, holderOf,
-    people, notify, systemEvent, lineageEvents, valueOf, appraisalLookup, operation, event, refuse, guarded, can, require, readAs, activeIn };
+    people, notify, systemEvent, lineageEvents, valueOf, appraisalLookup, evidenceFiles, operation, event, refuse, guarded, can, require, readAs, activeIn };
 }
 export type HeritageContext = ReturnType<typeof makeHeritageContext>;
 type Eff = Awaited<ReturnType<HeritageContext['settingsOf']>>;
@@ -211,20 +214,26 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
       const quantity = typeof body.quantity === 'string' && /^\d{1,3}$/.test(body.quantity) ? Number(body.quantity) : typeof body.quantity === 'number' && Number.isInteger(body.quantity) ? body.quantity : 1;
       const weight = body.weight === undefined || body.weight === '' ? undefined : milligrams(body.weight);
       const evidenceRef = typeof body.evidenceRef === 'string' && body.evidenceRef.trim() ? (referencePattern.test(body.evidenceRef.trim()) ? body.evidenceRef.trim() : null) : undefined;
+      // Photos or documents chosen in the form, uploaded first (src/heritage-records.ts uploadEvidence); comma separated ids or a list.
+      const fileIds = [...new Set((Array.isArray(body.evidenceFiles) ? body.evidenceFiles : typeof body.evidenceFiles === 'string' ? body.evidenceFiles.split(',') : [])
+        .map(x => typeof x === 'string' ? x.trim() : '').filter(Boolean))];
+      const files = !fileIds.length ? [] : !ctx.evidenceFiles.check || fileIds.some(x => !uuidPattern.test(x)) ? null : await ctx.evidenceFiles.check(op, temple.id, fileIds);
+      // A retried intake names files that the first attempt already linked: return what the first one stored.
+      if (files === null && requestKey) { const prior = (await store.find('valuables', { institution: temple.id, intakeKey: requestKey }, 1))[0]; if (prior) return { valuable: prior, replayed: true }; }
       const condition = conditionOf(body.condition ?? 'good');
       const purity = typeof body.purity === 'string' && body.purity.trim() ? text(body.purity, 2, 40) : undefined;
       const deity = typeof body.deity === 'string' && body.deity.trim() ? text(body.deity, 2, 80) : undefined;
       const assetNumber = typeof body.assetNumber === 'string' && body.assetNumber.trim() ? body.assetNumber.trim().slice(0, 64) : undefined;
       const invalid = !requestKey ? 'request_key_required' : !source ? 'invalid_source' : !reference ? 'source_reference_required' : !kind ? 'invalid_kind' : !material ? 'invalid_material'
         : !description ? 'invalid_description' : quantity < 1 || quantity > 999 ? 'invalid_quantity' : weight === null ? 'invalid_weight' : s.settings.weightRequired && weight === undefined ? 'weight_required'
-        : evidenceRef === null ? 'invalid_evidence_reference' : s.settings.evidenceRefRequired && !evidenceRef ? 'evidence_reference_required' : !condition ? 'invalid_condition'
+        : evidenceRef === null ? 'invalid_evidence_reference' : files === null ? 'invalid_evidence_file' : s.settings.evidenceRefRequired && !evidenceRef && !files.length ? 'evidence_reference_required' : !condition ? 'invalid_condition'
         : purity === null || deity === null ? 'invalid_description' : null;
       if (invalid || weight === null) return refuse(op, invalid ?? 'invalid_weight', 400, place, temple.id);
       // An optional link to the Module 8 asset register (same temple only).
       if (assetNumber && !(await ctx.hosp.find('assets', { institution: temple.id, number: assetNumber }, 1)).length) return refuse(op, 'asset_not_found', 404, place, temple.id);
       const existing = (await store.find('valuables', { institution: temple.id, intakeKey: requestKey }, 1))[0];
-      if (existing) return { valuable: existing, replayed: true };
-      return guarded(op, place, temple.id, async tx => {
+      if (existing) { await ctx.evidenceFiles.link?.(fileIds, existing); return { valuable: existing, replayed: true }; }
+      const result = await guarded(op, place, temple.id, async tx => {
         await activeIn(tx, temple.id);
         // A retried transaction (a concurrent twin of this request) returns what the first one stored.
         const twin = (await tx.find('valuables', { institution: temple.id, intakeKey: requestKey! }))[0];
@@ -238,9 +247,11 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
           condition: condition!, valuations: [], history: [{ at, by: op.actor.personId, action: 'intake_recorded', detail: { intakeNumber, source: source!, kind: kind!, material: material!, condition: condition! } }], ...synthetic(op) };
         if (await tx.insert('valuables', v) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, v.id, { ...facts(v), intakeNumber, source: source!, sourceReference: redactText(reference!), kind: kind!, material: material!,
-          ...(weight !== undefined ? { weightMilligrams: weight } : {}), condition: condition!, ...(assetNumber ? { assetNumber } : {}) }));
+          ...(weight !== undefined ? { weightMilligrams: weight } : {}), condition: condition!, ...(assetNumber ? { assetNumber } : {}), ...(fileIds.length ? { evidenceFiles: fileIds.length } : {}) }));
         return { valuable: v, replayed: false };
       });
+      await ctx.evidenceFiles.link?.(fileIds, result.valuable);
+      return result;
     },
 
     // JH-2: valuation (first) or revaluation; a revaluation above the change threshold (or every one, by rule) waits for independent approval.

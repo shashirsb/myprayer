@@ -245,10 +245,17 @@ function syncMenu() {
 function revealCurrentLink() {
   const sidebar = find('#sidebar');
   const link = find('#sidebar [aria-current=page]');
-  if (!sidebar || !link || narrow()) return;
-  const target = app.classList.contains('nav-collapsed') ? link.closest('.nav-group')?.querySelector('summary') ?? link : link;
-  const pane = sidebar.getBoundingClientRect(), row = target.getBoundingClientRect();
-  if (row.bottom > pane.bottom || row.top < pane.top) sidebar.scrollTop += row.top - pane.top - pane.height / 2;
+  if (!sidebar || !link || (narrow() && !app.classList.contains('nav-open'))) return;
+  revealInMenu(app.classList.contains('nav-collapsed') ? link.closest('.nav-group')?.querySelector('summary') ?? link : link);
+}
+function revealInMenu(target) {
+  const sidebar = find('#sidebar'), pane = sidebar.getBoundingClientRect(), row = target.getBoundingClientRect();
+  // The red block stays in view at the foot of the panel, so a link behind it counts as out of sight.
+  const foot = sidebar.querySelector('.side-foot');
+  const bottom = foot && getComputedStyle(foot).position === 'sticky' ? foot.getBoundingClientRect().top : pane.bottom;
+  // Only as far as needed, so the menu hardly moves.
+  if (row.bottom > bottom - 12) sidebar.scrollTop += row.bottom - bottom + 12;
+  else if (row.top < pane.top + 12) sidebar.scrollTop += row.top - pane.top - 12;
 }
 function closeNav(focusButton = true) {
   if (!app.classList.contains('nav-open')) return;
@@ -271,6 +278,16 @@ document.addEventListener('myp:toggle-nav', toggleNav);
 document.addEventListener('click', event => {
   const summary = event.target instanceof Element ? event.target.closest('#sidebar summary') : null;
   if (summary && app.classList.contains('nav-collapsed') && !narrow()) event.preventDefault();
+  // A group opened low in the menu would unfold behind the red block: bring its links into view, but never push its own name out.
+  else if (summary?.closest('.nav-group')) requestAnimationFrame(() => {
+    const group = summary.closest('.nav-group');
+    if (!group.open) return;
+    revealInMenu(group); if (summary.getBoundingClientRect().top < find('#sidebar').getBoundingClientRect().top) revealInMenu(summary);
+  });
+});
+// Moving through the menu with the keyboard: the focused link is never left behind the red block.
+document.addEventListener('focusin', event => {
+  if (event.target instanceof Element && event.target.matches('#sidebar .nav-list :is(a,summary):focus-visible') && !app.classList.contains('nav-collapsed')) revealInMenu(event.target);
 });
 find('[data-scrim]')?.addEventListener('click', () => closeNav());
 document.addEventListener('keydown', event => { if (!event.defaultPrevented && event.key === 'Escape' && app.classList.contains('nav-open') && !dialog) closeNav(); });
@@ -303,6 +320,11 @@ async function refreshMain(url = location.href, message = '') {
   const known = new Set([...document.querySelectorAll('main#main a[data-opens-drawer]')].map(a => a.getAttribute('href')));
   find('main#main').innerHTML = main.innerHTML;
   find('main#main').removeAttribute('aria-busy');
+  // The date and module status shown in the top bar belong to the page, so they refresh with it.
+  find('.topbar .topbar-details')?.remove();
+  const details = doc.querySelector('.topbar .topbar-details');
+  if (details) find('.topbar .topbar-account')?.before(details);
+  const menuAt = find('#sidebar')?.scrollTop ?? 0;
   const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) { find('#sidebar').innerHTML = nav.innerHTML; syncMenu(); }
   scrollTo(0, scroll);
   const again = key && (find(`main#main a[href="${CSS.escape(key)}"]`) ?? (key.startsWith('[') ? find('main#main ' + key) : null));
@@ -317,6 +339,7 @@ async function refreshMain(url = location.href, message = '') {
   const status = find('[data-page-status]'); if (status && message) status.textContent = message;
   if (message) toast(message);
   document.dispatchEvent(new CustomEvent('myp:main-updated'));
+  if (find('#sidebar') && !narrow()) find('#sidebar').scrollTop = menuAt;
 }
 
 // ---- Drawer width: the server's tier, or one chosen from the content density. ----
@@ -416,7 +439,7 @@ const taskHints = new Map(Object.entries({
   '/v1/ticketing/items': 'Name the darshan or seva and choose its type. You can propose the price after saving.',
   '/v1/ticketing/tariffs': 'Enter the proposed price and the first day it should apply. Another authorised person must approve it.',
   '/v1/ticketing/tariffs/approve': 'Check the amount and effective date against the approved terms before recording your decision.',
-  '/v1/ticketing/slots': 'Choose the date, start and end time, then enter how many places can be sold.',
+  '/v1/ticketing/slots': 'Choose the date. The day runs 24 hours with no limit; set times or a limit only if the day needs them.',
   'module-request': 'Check the module name and requested change. Explain why the temple needs it. The Ministry reviews the request.',
   'module-request-handle': 'Check the dependencies. Forwarding creates a proposal for a different officer to review.',
   'module-decision': 'Check the proposed change and its impact on existing commitments before deciding.',
@@ -434,7 +457,7 @@ const taskHints = new Map(Object.entries({
   'box-open': 'Compare the physical seal with the seal on record before beginning the count.',
   'hundi-count': 'Count each denomination separately. A witness must verify the count.',
   'remittance-record': 'Match the deposit amount and bank reference to the collection.',
-  'request-create': 'Choose the ingredient, quantity and date needed. A different officer reviews your request.',
+  'request-create': 'Choose the kind of purchase, then the item, quantity and date needed. A different officer reviews your request.',
   'indent-raise': 'An indent is a purchase request. List the items and estimated costs against an approved budget.',
   'quote-record': 'Match this supplier quotation to the approved purchase request.',
   'order-prepare': 'Check the supplier, quantities and prices before sending the order for approval.',
@@ -548,8 +571,9 @@ function enhanceForms(layer) {
   note.innerHTML = '<kbd>Ctrl</kbd> <kbd>Enter</kbd> to save';
   submit.before(footer);
   if (error) footer.append(error);
-  // Cancel comes after the submit button, so the form's first button is still the one that submits.
-  footer.append(note, submit, cancel);
+  // Cancel comes after the submit button, so the form's first button is still the one that submits. A second action of the same form
+  // (data-footer-extra, e.g. the hundi count's Save draft) sits between them.
+  footer.append(note, submit, ...form.querySelectorAll(':scope > button[data-footer-extra]'), cancel);
 }
 // Add durable guidance alongside native browser validation. Keep existing hint IDs intact.
 let fieldNoteId = 0;
@@ -1666,7 +1690,7 @@ const formErrors = {
   box_code_taken: 'A box with this code already exists at this temple.',
   box_already_open: 'This box is already open for counting.',
   seal_number_required: 'Enter the seal number.',
-  evidence_reference_required: 'A seal discrepancy needs at least one evidence reference (photo or video ID).',
+  evidence_reference_required: 'Add an evidence reference.',
   discrepancy_note_required: 'Describe the seal discrepancy in the note.',
   invalid_evidence_reference: 'Evidence references are IDs of 3 to 64 letters, digits, dots, dashes or slashes, separated by commas.',
   invalid_denomination_count: 'Enter whole numbers of pieces for each denomination, and complete or clear each find row.',
@@ -1844,7 +1868,7 @@ const formErrors = {
   offering_not_submitted: 'This offering is not awaiting review.',
   offering_review_changed: 'The offering changed since it was opened. Reopen it and try again.',
   hold_not_active: 'This reservation has expired or closed. Check payment before starting another sale.',
-  invalid_slot: 'Enter a date from today, a start before the end (IST) and a capacity from 1 to 10000.',
+  invalid_slot: 'Choose a date from today. If you set times, fill in both Start and End (IST), with Start before End and not already passed. A limit, if you enter one, is from 1 to 10000.',
   slot_already_exists: 'A slot already starts at that time for this offering.',
   invalid_slot_change: 'Enter a capacity or a status change, and a reason.',
   capacity_below_held: 'Capacity cannot be lower than the places already held.',
@@ -1858,6 +1882,23 @@ const formErrors = {
   no_change: 'It is already in that state.',
   invalid_id: 'Use 3–40 lowercase letters, digits or hyphens.',
   adapter_not_supported: 'Only the local test printer adapter is available.',
+  // Deity Home Booking (src/deity-visits.ts).
+  deity_already_booked: 'This deity is already booked on one of those days. Choose other dates or another deity.',
+  deity_rate_not_approved: 'The EO has not approved this deity\'s rate yet.',
+  deity_paused: 'Bookings for this deity are paused.',
+  deity_name_taken: 'A deity with this name already exists.',
+  too_many_days: 'This deity cannot go out for that many days at a time.',
+  visit_in_past: 'The visit cannot start before today.',
+  visit_too_far_ahead: 'Visits can be booked up to 180 days ahead.',
+  invalid_devotee_phone: 'Enter a 10-digit mobile number.',
+  invalid_address: 'Enter the full house address.',
+  visit_not_paid: 'Take the payment first. The deity goes out only once the visit is paid.',
+  too_early_to_send: 'The deity can be sent out from the day before the visit.',
+  visit_days_over: 'The visit days are over. Cancel the visit instead.',
+  problem_note_required: 'Say what is wrong: something is missing or damaged.',
+  rate_change_waiting: 'A rate change is already waiting for the EO.',
+  visit_status_changed: 'Someone has already moved this visit on. Reload the page.',
+  second_person_required: 'Someone else must approve this.',
 };
 
 // Form fields to JSON. Plain names map to strings (as before); `name[]` collects every checked or filled value into an array;
@@ -1940,13 +1981,16 @@ document.addEventListener('submit', async event => {
     const consequence = form.querySelector('.consequence')?.textContent.trim() || form.dataset.confirm || 'This cannot be undone from here.';
     if (!await confirmModal({ title: label + '?', body: consequence, confirm: label })) return;
   }
+  // Jewellery and heritage intake: chosen photos and documents are uploaded first and named in the form (see heritageFiles below).
+  if (form.querySelector('[data-hx-files] [data-hx-ids]') && !heritageFilesReady(form)) return;
   const finishSave = savedForms([form, ...otherDrafts]);
   clearFormNotes(form);
   submit.disabled = true;
   submit.setAttribute('aria-busy', 'true');
   try {
+    if (form.querySelector('[data-hx-files] [data-hx-ids]') && !await uploadHeritageFiles(form.querySelector('[data-hx-files]'))) return;
     const response = await fetch(form.getAttribute('action'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(formBody(form)) });
+      body: JSON.stringify({ ...formBody(form), ...(submit.name ? { [submit.name]: submit.value } : {}) }) });
     const result = await response.json();
     if (!response.ok) {
       if (form.dataset.form === 'staffing-payroll-new' && result.error === 'invalid_period') {
@@ -1961,6 +2005,7 @@ document.addEventListener('submit', async event => {
       revealFormError(error, field, response.status, result.error);
       return;
     }
+    if (form.dataset.form === 'box-open' && result.opening?.id) await uploadOpenPhoto(form, result.opening.id);
     finishSave();
     if (form.closest('[data-quick]')) {
       form.dispatchEvent(new CustomEvent('qp-result', { bubbles: true, detail: result }));
@@ -2288,16 +2333,67 @@ async function upiChange(select) {
   };
 }
 document.addEventListener('change', event => { if (event.target.matches?.(upiModeSelector)) upiChange(event.target); });
-// Hundi count: a running total while pieces are typed (browser only; the server computes the count it records).
+// Hundi opening: the optional seal photo chosen in the Open box drawer is attached to the new opening once the box is opened (the server
+// validates it, strips camera details and keeps a resized copy). A failed upload does not undo the opening: the count drawer offers it again.
+async function uploadOpenPhoto(form, opening) {
+  const file = form.querySelector('[data-open-photo-file]')?.files?.[0];
+  if (!file) return;
+  try {
+    const response = await fetch('/v1/hundi/openings/image?opening=' + encodeURIComponent(opening), { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': file.type || 'image/jpeg' }, body: file });
+    if (!response.ok) throw new Error('upload_failed');
+  } catch {
+    toast('The box is open, but the photo was not attached. Add it again in the count drawer.', { tone: 'error', timeout: 9000 });
+  }
+}
+document.addEventListener('change', event => {
+  const input = event.target.closest?.('[data-open-photo-file]');
+  if (!input) return;
+  const out = input.closest('[data-open-photo]')?.querySelector('[data-open-photo-name]');
+  if (out) out.textContent = input.files?.[0] ? 'Photo chosen: ' + input.files[0].name + '. It is attached when the box is opened.' : '';
+});
+// Amount in words, Indian style (lakh, crore), for whole rupees: "Fifty six lakh twenty four thousand three hundred forty rupees only".
+const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',
+  'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const below100 = n => n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
+const below1000 = n => (n >= 100 ? ones[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' : '') : '') + (n % 100 ? below100(n % 100) : '');
+export function rupeesInWords(rupees) {
+  if (!Number.isSafeInteger(rupees) || rupees < 0) return '';
+  if (rupees === 0) return 'Zero rupees';
+  const parts = [];
+  const crore = Math.floor(rupees / 10_000_000), lakh = Math.floor(rupees / 100_000) % 100, thousand = Math.floor(rupees / 1000) % 100, rest = rupees % 1000;
+  if (crore) parts.push((crore >= 1000 ? rupeesInWords(crore).replace(/ rupees only$/, '').toLowerCase() : below1000(crore)) + ' crore');
+  if (lakh) parts.push(below100(lakh) + ' lakh');
+  if (thousand) parts.push(below100(thousand) + ' thousand');
+  if (rest) parts.push(below1000(rest));
+  const words = parts.join(' ');
+  return words[0].toUpperCase() + words.slice(1) + ' rupees only';
+}
+// Hundi count: each row's amount, the notes and coins totals, the grand total and the amount in words while pieces are typed (browser
+// only; the server computes the count it records).
 function syncCountTotals() {
   document.querySelectorAll('form[data-form="hundi-count"]').forEach(form => {
     const out = form.querySelector('[data-count-running] strong');
     if (!out || form.dataset.countReady) return;
     form.dataset.countReady = '1';
+    const money = paise => (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
     const update = () => {
       let paise = 0;
-      form.querySelectorAll('input[data-paise]').forEach(input => { const n = Number(input.value); if (Number.isInteger(n) && n > 0) paise += n * Number(input.dataset.paise); });
-      out.textContent = (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+      const totals = { notes: 0, coins: 0 };
+      form.querySelectorAll('input[data-paise]').forEach(input => {
+        const n = Number(input.value);
+        const line = Number.isInteger(n) && n > 0 ? n * Number(input.dataset.paise) : 0;
+        paise += line;
+        const kind = input.closest('table')?.dataset.denominations;
+        if (kind in totals) totals[kind] += line;
+        const cell = input.closest('tr')?.querySelector('[data-line-amount]');
+        if (cell) cell.textContent = money(line);
+      });
+      for (const kind of Object.keys(totals)) { const cell = form.querySelector(`[data-${kind}-total] strong`); if (cell) cell.textContent = money(totals[kind]); }
+      out.textContent = money(paise);
+      const words = form.querySelector('[data-count-words]');
+      if (words) words.textContent = paise ? rupeesInWords(Math.floor(paise / 100)) : '';
     };
     form.addEventListener('input', update);
     update();
@@ -2359,3 +2455,125 @@ if (location.hash === '#find-sale') {
     lookup.querySelector('input')?.focus();
   }
 }
+
+// GK-1 (procurement of any kind of goods): the purchase request's "What kind of purchase" select shows the kitchen ingredient fields or the
+// other-goods fields. The hidden fieldset is disabled, so its fields are neither required nor sent.
+function applyKindSwitch(select) {
+  const form = select.form;
+  if (!form) return;
+  const kind = select.value === 'kitchen' ? 'kitchen' : 'goods';
+  for (const part of form.querySelectorAll('[data-kind-only]')) {
+    const on = part.dataset.kindOnly === kind;
+    part.hidden = !on;
+    part.disabled = !on;
+  }
+}
+document.addEventListener('change', event => {
+  const select = event.target.closest?.('select[data-kind-switch]');
+  if (select) applyKindSwitch(select);
+});
+
+// Jewellery and heritage: photos and documents of an ornament. The picker keeps the chosen files (at most 4) with a preview and a Remove
+// button. Photos are redrawn on a canvas (orientation applied, at most 2048 px, JPEG) so camera details never leave the device and phone
+// photos fit the 5 MB limit; PDFs are sent as they are. In the intake form the files are uploaded when the form is sent and their ids go in
+// evidenceFiles; in the item drawer, Upload attaches them to the item at once.
+const hxChosen = new WeakMap();
+const hxMessages = {
+  file_too_large: 'A file is larger than 5 MB. Choose a smaller file.', image_too_large: 'A photo is larger than 5 MB. Take it again or choose a smaller one.',
+  file_type_mismatch: 'A file is not a real PDF. Choose another file.', unsupported_image_type: 'Only photos (JPEG or PNG) and PDF documents can be added.',
+  invalid_image: 'A photo could not be read. Choose another one.', image_type_mismatch: 'A file is not the type it claims to be.', too_many_files: 'This ornament already has the most files allowed.',
+  image_storage_unavailable: 'Files cannot be stored right now. Try again shortly.', permission_denied: 'You are not allowed to add files here.', item_closed: 'This ornament is closed; no files can be added.',
+};
+const hxList = box => { let list = hxChosen.get(box); if (!list) hxChosen.set(box, list = []); return list; };
+function hxRender(box) {
+  const ul = box.querySelector('[data-hx-chosen]');
+  for (const li of ul.querySelectorAll('[data-hx-item]')) { const img = li.querySelector('img'); if (img) URL.revokeObjectURL(img.src); li.remove(); }
+  const list = hxList(box);
+  ul.querySelector('[data-hx-none]').hidden = list.length > 0;
+  list.forEach((entry, i) => {
+    const li = document.createElement('li');
+    li.dataset.hxItem = entry.file.name;
+    if (entry.file.type === 'application/pdf') li.append(Object.assign(document.createElement('span'), { className: 'hx-pdf', textContent: 'PDF' }));
+    else li.append(Object.assign(document.createElement('img'), { src: URL.createObjectURL(entry.file), alt: 'Chosen photo ' + entry.file.name, width: 96, height: 72 }));
+    li.append(Object.assign(document.createElement('span'), { textContent: `${entry.file.name} (${Math.max(1, Math.round(entry.file.size / 1024))} KB)${entry.id ? ' · uploaded' : ''}` }));
+    const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-secondary', textContent: 'Remove' });
+    remove.onclick = () => { list.splice(i, 1); hxSync(box); hxRender(box); };
+    li.append(remove);
+    ul.append(li);
+  });
+}
+function hxSync(box) { const ids = box.querySelector('[data-hx-ids]'); if (ids) ids.value = hxList(box).map(x => x.id).filter(Boolean).join(','); }
+document.addEventListener('change', event => {
+  const input = event.target.closest?.('[data-hx-file]');
+  if (!input) return;
+  const box = input.closest('[data-hx-files]'), list = hxList(box), error = box.querySelector('[data-hx-error]');
+  error.textContent = '';
+  for (const file of input.files ?? []) {
+    if (list.length >= 4) { error.textContent = 'At most 4 files. Remove one to add another.'; break; }
+    if (file.type !== 'application/pdf' && !file.type.startsWith('image/')) { error.textContent = hxMessages.unsupported_image_type; continue; }
+    if (file.type === 'application/pdf' && file.size > 5 * 1024 * 1024) { error.textContent = hxMessages.file_too_large; continue; }
+    list.push({ file });
+  }
+  input.value = '';
+  hxSync(box); hxRender(box);
+});
+function heritageFilesReady(form) {
+  const box = form.querySelector('[data-hx-files]');
+  if (box.hasAttribute('data-required') && !hxList(box).length && !form.elements.namedItem('evidenceRef')?.value.trim()) {
+    box.querySelector('[data-hx-error]').textContent = 'Add a photo or document of the ornament.';
+    box.scrollIntoView({ block: 'center' });
+    return false;
+  }
+  return true;
+}
+async function hxPrepare(file) {
+  if (file.type === 'application/pdf') return file;
+  let bitmap;
+  try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { throw new Error('invalid_image'); }
+  try {
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('invalid_image')), 'image/jpeg', 0.88));
+    if (blob.size > 5 * 1024 * 1024) throw new Error('image_too_large');
+    return blob;
+  } finally { bitmap.close?.(); }
+}
+// Uploads every chosen file not yet uploaded. True when all are stored (their ids are then in the form).
+async function uploadHeritageFiles(box) {
+  const error = box.querySelector('[data-hx-error]');
+  error.textContent = '';
+  for (const entry of hxList(box)) {
+    if (entry.id) continue;
+    try {
+      const body = await hxPrepare(entry.file);
+      const q = new URLSearchParams({ name: entry.file.name.slice(0, 80) });
+      if (box.dataset.valuable) q.set('valuable', box.dataset.valuable);
+      const response = await fetch('/v1/heritage/evidence?' + q, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': entry.file.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' }, body });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.file?.id) throw new Error(result.error || 'upload_failed');
+      entry.id = result.file.id;
+    } catch (e) {
+      error.textContent = `${entry.file.name}: ${hxMessages[e.message] ?? 'The file could not be uploaded. Check your connection and try again.'}`;
+      hxSync(box); hxRender(box);
+      revealFormError(error);
+      return false;
+    }
+  }
+  hxSync(box); hxRender(box);
+  return true;
+}
+// Item drawer: Upload attaches the chosen files to the ornament, then shows the drawer again.
+document.addEventListener('submit', async event => {
+  const form = event.target.closest?.('[data-hx-add]');
+  if (!form) return;
+  event.preventDefault();
+  const box = form.querySelector('[data-hx-files]'), button = form.querySelector('button[type=submit]');
+  if (!hxList(box).length) { box.querySelector('[data-hx-error]').textContent = 'Choose a photo or document first.'; return; }
+  button.disabled = true; button.setAttribute('aria-busy', 'true');
+  try {
+    if (!await uploadHeritageFiles(box)) return;
+    toast('Added to the ornament.');
+    location.reload();
+  } finally { button.disabled = false; button.removeAttribute('aria-busy'); }
+});

@@ -31,6 +31,7 @@ import { contractPanelUrl, contractUrl, newTenderUrl, tenderPanelUrl, tenderUrl,
 import { heritageCoverageUrl, heritageDiscrepancyUrl, heritageInboxUrl, heritageIncidentUrl, heritageInspectionUrl, heritageIssueUrl, heritageItemUrl, heritageUrl, ministryHeritageRuleUrl } from './heritage-pages.ts';
 import { ministryDevoteeRuleUrl } from './devotee-ministry-pages.ts';
 import { amenitiesUrl, amenityPanelUrl, amenityPointUrl, amenityRoutesUrl, amenityServicesUrl, ministryAmenityRuleUrl } from './amenities-pages.ts';
+import { deitiesUrl, deityVisitUrl } from './deity-visits-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
 export const housekeepingUrl = '/temple/accommodation/housekeeping';
@@ -258,6 +259,18 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/qualifications/revoke': async (h, s, b) => { const r = await h.rituals.config.revokeQualification(s, b); return ok(200, { ...r, drawerUrl: qualificationsUrl }); },
   '/v1/rituals/seva-profiles': async (h, s, b) => { const r = await h.rituals.config.setSevaProfile(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: qualificationsUrl }); },
   '/v1/rituals/notifications/read': async (h, s, b) => { const r = await h.rituals.markRead(s, b); return ok(200, { ...r, drawerUrl: inboxUrl }); },
+  // Deity Home Booking (Calendar & Rituals): deities and day rates, visits from booking to return (src/deity-visits.ts).
+  '/v1/deity-visits/deities': async (h, s, b) => { const r = await h.deityVisits.addDeity(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: deitiesUrl }); },
+  '/v1/deity-visits/deities/rate': async (h, s, b) => { const r = await h.deityVisits.changeRate(s, b); return ok(200, { ...r, drawerUrl: deitiesUrl }); },
+  '/v1/deity-visits/deities/decide': async (h, s, b) => { const r = await h.deityVisits.decideRate(s, b); return ok(200, { ...r, drawerUrl: deitiesUrl }); },
+  '/v1/deity-visits/deities/status': async (h, s, b) => { const r = await h.deityVisits.setDeityStatus(s, b); return ok(200, { ...r, drawerUrl: deitiesUrl }); },
+  '/v1/deity-visits': async (h, s, b) => { const r = await h.deityVisits.book(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: deityVisitUrl(r.visit.id) }); },
+  '/v1/deity-visits/pay': async (h, s, b) => { const r = await h.deityVisits.pay(s, b); return ok(200, { ...r, drawerUrl: deityVisitUrl(r.visit.id) }); },
+  '/v1/deity-visits/send': async (h, s, b) => { const r = await h.deityVisits.sendOut(s, b); return ok(200, { ...r, drawerUrl: deityVisitUrl(r.visit.id) }); },
+  '/v1/deity-visits/return': async (h, s, b) => { const r = await h.deityVisits.bringBack(s, b); return ok(200, { ...r, drawerUrl: deityVisitUrl(r.visit.id) }); },
+  '/v1/deity-visits/settle': async (h, s, b) => { const r = await h.deityVisits.settleIssue(s, b); return ok(200, { ...r, drawerUrl: deityVisitUrl(r.visit.id) }); },
+  '/v1/deity-visits/cancel': async (h, s, b) => { const r = await h.deityVisits.cancel(s, b); return ok(200, { ...r, drawerUrl: deityVisitUrl(r.visit.id) }); },
+  '/v1/deity-visits/refund': async (h, s, b) => { const r = await h.deityVisits.decideRefund(s, b); return ok(200, { ...r, drawerUrl: deityVisitUrl(r.visit.id) }); },
   // Staff & Governance, workforce side (module 17)
   '/v1/staffing/org/units': async (h, s, b) => { const r = await h.staffing.createUnit(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
   '/v1/staffing/org/positions': async (h, s, b) => { const r = await h.staffing.createPosition(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },

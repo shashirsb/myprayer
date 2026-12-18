@@ -28,6 +28,7 @@ const tasks: Record<string, string> = {
   '/temple/prasada': 'serve food meals coupons',
   '/temple/assets': 'report fault repair equipment',
   '/temple/rituals': 'schedule priest seva festival',
+  '/temple/deity-visits': 'deity home visit utsava murti house devotee book per day rent send out return',
   '/temple/governance': 'committee resolutions court orders audit objections',
   '/temple/verification': 'verification queue workflow verifier check request review pending shared approval',
   '/temple/users': 'users roles people team staff directory permissions username account assignment supervisor who help',
@@ -97,7 +98,6 @@ const tasks: Record<string, string> = {
 };
 export function taskWords(href: string, issue = false) {
   if (href.includes('desk=guides')) return 'help instructions learn steps tutorial walkthrough';
-  if (href.includes('desk=tasks')) return 'my tasks pending progress waiting work history responsibilities';
   if (href.includes('desk=services')) return 'services modules directory';
   if (href.startsWith('/ministry?manage=')) {
     const key = new URLSearchParams(href.split('?')[1]).get('task');
