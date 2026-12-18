@@ -18,6 +18,7 @@ import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav,
 import type { Step } from './role-view.ts';
 import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, roleLabel, soleOfficerReadiness, templeRolesWith, ticketingReadiness } from './module-milestones.ts';
 import { moduleAdministrators, replacedByAdministrator } from './module-administrators.ts';
+import { buildOrgChart, orgChartRoles, type Holders } from './org-chart.ts';
 import { directoryOf } from './festival-ux.ts';
 import { pathCard, pathStep, phoneText, ticketingStops } from './eticket-path.ts';
 import { sanitationDeskStep, sanitationPeople } from './sanitation-guide.ts';
@@ -956,7 +957,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -2755,6 +2756,32 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const direct = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote) && !req.headers['x-forwarded-for'] && !req.headers.forwarded && !req.headers['x-real-ip'];
         if (!outboxStatus || !direct) return respond(res, 404, { error: 'not_found' });
         return respond(res, 200, await outboxStatus());
+      }
+      // Org chart (src/org-chart.ts): the temple's line from the District Commissioner down, built from who holds each role today. Any signed-in
+      // assignment may read its own temple's chart; a Ministry assignment reads a temple of its own scope (?temple=, else its first temple).
+      if (req.method === 'GET' && path === '/v1/org-chart') {
+        const profile = await access.profile(session);
+        const active = profile.active;
+        if (!active) throw new AccessError(409, 'assignment_required');
+        if (!registry) return respond(res, 503, { error: 'registry_unavailable' });
+        let templeId = active.institution;
+        let choices: { id: string; name: string }[] = [];
+        if (active.workspace === 'ministry') {
+          const { temples } = await registry.overview(session);
+          choices = temples.map(t => ({ id: t.id, name: t.name }));
+          const asked = new URL(req.url ?? '/', 'http://localhost').searchParams.get('temple');
+          templeId = (asked && choices.some(t => t.id === asked) ? asked : choices[0]?.id) ?? '';
+          if (!templeId) return respond(res, 200, { temples: [], chart: null });
+        }
+        const temple = await registry.settings(templeId);
+        if (!temple) return respond(res, 404, { error: 'not_found' });
+        const [ministry, local] = await Promise.all([
+          temple.stateScope ? access.roleHolders(session, temple.stateScope, ['deputy-commissioner'], temple.jurisdiction).catch(() => ({})) : {},
+          access.roleHolders(session, temple.id, orgChartRoles()).catch(() => ({})),
+        ]);
+        const strip = (h: Holders) => Object.fromEntries(Object.entries(h).map(([r, l]) => [r, l.map(p => ({ name: p.name, personId: p.personId, ...(p.you ? { you: true } : {}) }))]));
+        const chart = buildOrgChart({ temple: { id: temple.id, name: temple.name }, ministry: strip(ministry), local: strip(local), activeRole: active.role, roleLabel });
+        return respond(res, 200, { temples: choices, chart });
       }
       if (req.method === 'GET' && path === '/v1/session') {
         // Temple assignments carry the registry display name for the assignment chooser (names only; scope is unchanged).

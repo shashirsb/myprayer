@@ -1153,11 +1153,13 @@ export function makeAccess(store: Store, providers: Providers, development: bool
           ...(a.eoFinal ? {eoFinal:true} : {}), ...(isSoleOfficer(a) ? { soleOfficer: true } : {}), contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
     },
     async profile(raw: string) {
-      const { assignment, assignments } = await context(raw);
+      const { account, assignment, assignments } = await context(raw);
       const summary = ({ id, role, institution, jurisdiction, station, shift, caseId, workOrderId }: Assignment) => ({
         id, role, workspace: assignmentWorkspace(role), institution, jurisdiction, station, shift, caseId, workOrderId,
       });
-      return { active: assignment ? { ...summary(assignment), ...(assignment.eoFinal ? {eoFinal:true} : {}), ...(isSoleOfficer(assignment) ? { soleOfficer: true } : {}), permissions: grantedPermissions(assignment) } : null, assignments: assignments.map(summary) };
+      return { active: assignment ? { ...summary(assignment), ...(assignment.eoFinal ? {eoFinal:true} : {}), ...(isSoleOfficer(assignment) ? { soleOfficer: true } : {}), permissions: grantedPermissions(assignment) } : null, assignments: assignments.map(summary),
+        // The signed-in person's name for the assignment switcher in the top bar (their own name only).
+        ...(account.displayName ? { name: account.displayName } : {}) };
     },
     async select(raw: string, assignmentId: string) {
       const { account, session, assignments } = await context(raw);
