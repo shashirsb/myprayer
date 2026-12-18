@@ -610,3 +610,17 @@ function assignmentPicker(card) {
   });
 }
 assignmentPicker(document.getElementById('assignment-card'));
+// The top bar shows a counter by its own name where the assignment carries a generated counter id.
+(async () => {
+  const small = document.querySelector('.job-pill [data-station-id]');
+  const scope = document.querySelector('meta[name=work-scope]')?.content;
+  if (!small || !scope) return;
+  try {
+    const res = await fetch('/v1/session',{headers:{'X-Work-Scope':scope},cache:'no-store'});
+    const {stationName} = res.ok ? await res.json() : {};
+    if (!stationName) return;
+    const id = small.dataset.stationId.replace(/^syn-/,'');
+    for (const node of [small, ...document.querySelectorAll('#assignment-card .job-current small')])
+      node.textContent = node.textContent.replace(id, stationName);
+  } catch {}
+})();
