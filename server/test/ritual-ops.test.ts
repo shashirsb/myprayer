@@ -98,6 +98,7 @@ test('M11-02 priest remuneration: two-person rates, monthly statement from fulfi
   assert.equal((await req('/v1/ritual-ops/rates', accountant.a, { requestKey: w.next('rrt'), seva: x.S.rudra.id, amount: '500', effectiveFrom: '2027-01-01', reason: 'Synthetic' })).status, 403);
   const rate1 = (await w.ok(propose(x.S.rudra.id, '501', '2027-01-01'))).rate;
   assert.equal((await propose(x.S.rudra.id, '600', '2027-01-01')).json().error, 'rate_proposal_open');
+  assert.ok((await h.bell(approver)).some(i => i.href === '/temple/ritual-operations#approval-' + rate1.id), 'the bell tells the approver');
   assert.equal((await req('/v1/ritual-ops/rates/decide', selfApprover, { rate: rate1.id, outcome: 'approved', note: 'Synthetic decision' })).json().error, 'second_person_required');
   assert.equal((await req('/v1/ritual-ops/rates/decide', approver, { rate: rate1.id, outcome: 'approved', note: 'Synthetic decision' })).json().rate.status, 'approved');
   // Archane's rate starts after the ritual day, so it is not paid.
@@ -131,6 +132,7 @@ test('M11-02 priest remuneration: two-person rates, monthly statement from fulfi
   assert.equal((await req('/v1/ritual-ops/statement?id=' + st.id, accB)).status, 403);
   // Release before approval is refused; a provider failure is retried with backoff; the payout is idempotent by statement.
   assert.equal((await req('/v1/ritual-ops/statements/release', acc2, { statement: st.id })).json().error, 'statement_not_approved');
+  assert.ok((await h.bell(fin)).some(i => i.href === '/temple/ritual-operations/statements/' + st.id), 'the bell tells the approver');
   assert.equal((await req('/v1/ritual-ops/statements/decide', fin, { statement: st.id, outcome: 'approved', note: 'Checked against the fulfilment register' })).json().statement.status, 'approved');
   payout.script('transient');
   const first = (await w.ok(req('/v1/ritual-ops/statements/release', acc2, { statement: st.id }), 200)).statement;

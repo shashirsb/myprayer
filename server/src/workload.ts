@@ -48,12 +48,15 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
   const approvals: Approval[] = [];
   let incomplete = false;
   // Only decision readers run for the bell. Dashboard counts never imply authority.
-  const read = (href: string, reader: Reader, decisions = false) => {
+  // `unlisted` names a module whose decisions also reach approvers without it in their menu (a finance approver and Calendar & Rituals).
+  const read = (href: string, reader: Reader, decisions = false, unlisted?: string) => {
     if (approvalsOnly && !decisions) return;
-    const module = destinations.get(href);
+    const listed = destinations.has(href);
+    const module = destinations.get(href) ?? unlisted;
     if (!module) return;
     const key = moduleForPath(href);
     const state = key && ready.get(key);
+    if (!listed && state && !state.open) return;
     registered.add(module);
     if (state && !state.open) {
       if (!setup.has(module)) setup.set(module, { href, next: handoff(state, role), owners: nextMilestone(state)?.roles ?? [] });
@@ -79,6 +82,7 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
         closing.push(...handovers);
       } catch (err) {
         if (err instanceof AccessError && err.status === 403) {
+          if (!listed) return;
           limited.add(module);
           if (role === 'auditor') guidance.add('Ask the access administrator to check the audit case linked to your assignment.');
           if (href === '/temple/amenities' && role === 'cashier') guidance.add('Ask the Executive Officer to check the amenity point assigned to your counter.');
@@ -264,6 +268,34 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.attention, 'Calendar items needing attention');
     add(v.unread, 'Unread notices');
   });
+  // Seva rates and priest pay statements (Ritual operations) wait for an approver other than the person who prepared them.
+  if (has('adjustment.approve')) read('/temple/rituals', async (_add, notify) => {
+    const v = await h.ritualOps.overview(session);
+    if (!v.can.rateApprove) return;
+    for (const x of v.rates) if (x.status === 'pending' && x.proposedBy !== v.me && decisionReady(x,v.me))
+      notify('Seva rate · ' + rupees(x.amountMinor), approvalLink('/temple/ritual-operations', x.id));
+    for (const x of v.statements) if (x.status === 'prepared' && x.preparedBy !== v.me && x.priestId !== v.me && decisionReady(x,v.me))
+      notify('Priest pay statement · ' + x.number, '/temple/ritual-operations/statements/' + encodeURIComponent(x.id));
+  }, true, 'Calendar & Rituals');
+  // Deity Home Booking: day rates, refunds and return problems are the EO's; sending out and bringing back are the desk's.
+  read('/temple/deity-visits', async (add, notify) => {
+    const v = await h.deityVisits.overview(session);
+    if (!v.moduleActive) return;
+    const visitUrl = (id: string) => '/temple/deity-visits/visits/' + encodeURIComponent(id);
+    if (v.can.approveRates) for (const d of v.deities) if (d.pending && d.pending.by !== v.me)
+      notify('Deity day rate · ' + d.name, approvalLink('/temple/deity-visits/deities', d.id), 1,
+        { status: 'Needs your decision', action: 'Approve or reject', detail: rupees(d.pending.rateMinor) + ' a day, up to ' + d.pending.maxDays + (d.pending.maxDays === 1 ? ' day' : ' days') + ' a visit.' + (d.rateMinor === undefined ? ' It cannot be booked until you approve.' : '') });
+    if (v.can.approveRefunds) for (const x of v.visits) {
+      if (x.cancel?.refund?.status === 'pending' && x.cancel.by !== v.me)
+        notify('Deity visit refund · ' + rupees(x.cancel.refund.amountMinor), visitUrl(x.id), 1, { status: 'Needs your decision', action: 'Approve or refuse', detail: x.number + ' was cancelled after it was paid.' });
+      if (x.returned?.issue && !x.returned.settled)
+        notify('Problem on return · ' + x.deityName, visitUrl(x.id), 1, { status: 'Needs your decision', action: 'Settle the problem', detail: 'Something was missing or damaged when the deity came back.' });
+    }
+    if (v.can.move) {
+      add(v.visits.filter(x => x.status === 'out' && x.to < v.today).length, 'Deities late coming back', 'urgent', 'View visits');
+      add(v.visits.filter(x => x.status === 'paid' && x.from <= v.today && x.to >= v.today).length, 'Deities to send out today', 'due', 'View visits');
+    }
+  }, has('tariff.approve') || has('refund.approve'));
   const sanitation = sanitationPolicy.permissions;
   // Finance and stores staff have their own screens without access to rounds.
   if ([sanitation.invoiceRecord, sanitation.paymentApprove, sanitation.paymentRelease, sanitation.approveChecklist].some(has)) {
@@ -437,11 +469,15 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const v = await h.stayOperations.deskBoard(session);
     add(v.deposits.length, 'Guest deposits', 'info', 'View deposits', '/temple/devotee/stay-desk');
   });
-  read('/temple/modules', async add => {
+  read('/temple/modules', async (add, notify) => {
     const v = await h.moduleCatalogue.catalogue(session);
+    // A module administrator's request waits for the Executive Officer first (MA-1), never for the person who asked.
+    if (v.eo) for (const q of v.requests) if (q.status === 'awaiting_eo' && q.requestedBy !== v.personId)
+      notify((q.to === 'active' ? 'Open ' : 'Close ') + (v.modules.find(m => m.module === q.module)?.label ?? q.module), '/temple/modules#ma-eo-' + encodeURIComponent(q.module), 1,
+        { status: 'Needs your decision', action: 'Approve or send back', detail: 'The District Commissioner decides after you approve.' });
     add(v.requests.filter(r => r.status === 'requested').length, 'Requests with the Ministry', 'info');
     add(v.modules.filter(m => m.pendingChange).length, 'Pending module changes', 'info');
-  });
+  }, has('registry.module.request'));
   read('/temple/procurement', async add => {
     const { exceptions: x } = await h.procurement.overview(session);
     add(x.invoiceExceptions, 'Invoice exceptions', 'urgent');

@@ -1323,12 +1323,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(rows.filter(r=>r.canVerify).length,'Shared requests to verify','due','Verify requests');
             add(rows.filter(r=>!r.canVerify).length,'Awaiting verification','info','Track requests');
           });
-          if (upiSetup) read('/temple/upi-setup', async add => {
+          if (upiSetup) read('/temple/upi-setup', async (add, notify) => {
             const v = await upiSetup.view(session);
+            if (v.pending && v.can.approve && v.pending.proposedBy !== v.me) notify('UPI payment set-up', '/temple/upi-setup', 1, { status: 'Needs your decision', action: 'Review the set-up' });
             if (v.pending && v.can.approve && v.pending.proposedBy !== v.me) add(1, 'UPI set-up awaiting your approval', 'due', 'Review UPI set-up', '/temple/upi-setup');
             if (!v.active && !v.pending && v.can.propose && !v.production) add(1, 'UPI payments are not set up for this temple', 'info', 'Set up UPI', '/temple/upi-setup');
             if (v.active && !v.active.test?.ok && (v.can.propose || v.can.approve)) add(1, 'UPI account approved but not tested', 'info', 'Test connection', '/temple/upi-setup');
-          });
+          }, has('policy.approve'));
           if (!has('photo.enroll')) read('/temple/staff', async (add, notify) => {
             const v = await access.rosterView(session);
             const others = v.requests.filter(r => r.proposedBy !== v.self.person);

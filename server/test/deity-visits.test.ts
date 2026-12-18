@@ -5,6 +5,8 @@ import test from 'node:test';
 import { demoApprover, demoModuleAdmin } from '../dev/demo.ts';
 import { hospitalityRoutes } from '../src/hospitality-http.ts';
 import { visitDays } from '../src/deity-visits.ts';
+import { roleTemplate } from '../src/roles.ts';
+import { templeWork, workload } from '../src/workload.ts';
 import { ritualWorld } from './ritual-world.ts';
 
 async function world() {
@@ -166,4 +168,50 @@ test('pages: desk, book, visit and deities render per role; every form posts to 
   assert.match(await page('/temple/deity-visits/deities', approver), /data-form="deity-rate-approve"/);
   await page('/temple/deity-visits', officer.a);
   await page('/temple/deity-visits/visits/' + v.id, admin.b, 404);
+});
+
+test('the approval bell tells the approver about day rates, refunds and problems on return, and clears once decided', async () => {
+  const x = await world();
+  const { w, h, req, addDeity, book, admin, approver, officer, priest } = x;
+  const deityItems = async (who: string) => (await h.bell(who)).filter(i => i.href.startsWith('/temple/deity-visits'));
+  const d = (await w.ok(addDeity(), 201)).deity;
+  const [rate] = await deityItems(approver);
+  assert.equal(rate.label, 'Deity day rate · Utsava Srinivasa');
+  assert.equal(rate.href, '/temple/deity-visits/deities#approval-' + d.id);
+  assert.match((await req(rate.href.split('#')[0], approver)).text, new RegExp('deity-rate-approve[^]*' + d.id));
+  assert.deepEqual(await deityItems(admin.a), [], 'never the person who asked');
+  await w.ok(req('/v1/deity-visits/deities/decide', approver, { deity: d.id, outcome: 'approved' }), 200);
+  assert.deepEqual(await deityItems(approver), []);
+  // A cancelled paid visit: the refund waits for the EO.
+  const v = (await w.ok(book(d.id), 201)).visit;
+  assert.deepEqual(await deityItems(officer.a), []);
+  await w.ok(req('/v1/deity-visits/cancel', admin.a, { visit: v.id, reason: 'Devotee changed the date' }), 200);
+  const [refund] = await deityItems(officer.a);
+  assert.match(refund.label, /^Deity visit refund · /);
+  assert.match((await req(refund.href, officer.a)).text, /data-form="deity-refund"/);
+  await w.ok(req('/v1/deity-visits/refund', officer.a, { visit: v.id, outcome: 'approved' }), 200);
+  // Something missing on return.
+  const out = (await w.ok(book(d.id, { from: w.day(0), to: w.day(0) }), 201)).visit;
+  await w.ok(req('/v1/deity-visits/send', priest.a, { visit: out.id, carriedBy: 'Venkataramana Bhatta', items: 'Two lamps', condition: 'Good' }), 200);
+  await w.ok(req('/v1/deity-visits/return', priest.a, { visit: out.id, receivedBy: 'Lakshmi', conditionOk: 'yes', condition: 'Good', allBack: 'no', note: 'One lamp is missing' }), 200);
+  assert.deepEqual((await deityItems(officer.a)).map(i => i.label), ['Problem on return · Utsava Srinivasa']);
+  await w.ok(req('/v1/deity-visits/settle', officer.a, { visit: out.id, note: 'Devotee returned the lamp' }), 200);
+  assert.deepEqual(await deityItems(officer.a), []);
+});
+
+test('where the Executive Officer decides rates (EO-final temples), the bell lists deity day rates and refunds from others only', async () => {
+  const visit = (id: string, by: string) => ({ id, number: 'SYN/DHB/' + id, cancel: { by, refund: { status: 'pending', amountMinor: 150000 } } });
+  const overview = { me: 'eo', today: '2027-01-10', moduleActive: true, can: { approveRates: true, approveRefunds: true, move: false },
+    deities: [{ id: 'd1', name: 'Utsava Murthy', pending: { rateMinor: 150000, maxDays: 3, by: 'admin' } }, { id: 'd2', name: 'Kai Murthy', pending: { rateMinor: 100000, maxDays: 1, by: 'eo' } }, { id: 'd3', name: 'Decided', rateMinor: 1 }],
+    visits: [visit('1', 'admin'), visit('2', 'eo')] };
+  const items = async (role: string) => {
+    const nav = [{ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: [], links: [{ label: 'Deity Home Booking', href: '/temple/deity-visits' }] }] as unknown as Parameters<typeof workload>[0];
+    const board = workload(nav, new Map(), role, true);
+    templeWork(board.read, { deityVisits: { overview: async () => overview }, ritualOps: { overview: async () => ({ can: {} }) } } as unknown as Parameters<typeof templeWork>[1], 'session', [...roleTemplate(role, true)]);
+    const v = await board.collect();
+    assert.equal(v.incomplete, false);
+    return v.approvals.map(a => a.href);
+  };
+  assert.deepEqual((await items('executive-officer')).sort(), ['/temple/deity-visits/deities#approval-d1', '/temple/deity-visits/visits/1']);
+  assert.deepEqual(await items('ritual-worker'), []);
 });

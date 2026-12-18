@@ -42,9 +42,13 @@ test('MA-1: a module opens after the administrator asks, the EO approves and the
   // The Ministry cannot act before the EO; the administrator cannot approve their own request.
   assert.equal((await h.request('/v1/modules/requests/handle', w.operator, { request: asked.id, outcome: 'forward', note: 'Synthetic early forward' })).status, 409);
   assert.equal((await h.request('/v1/modules/requests/eo', admin, { request: asked.id, outcome: 'approve', note: 'Synthetic self approval' })).status, 403);
+  const moduleItems = async () => (await h.bell(eo)).filter(i => i.href.startsWith('/temple/modules'));
+  assert.deepEqual((await moduleItems()).map(i => i.href), ['/temple/modules#ma-eo-festivals'], 'the bell tells the EO');
+  assert.match((await h.request('/temple/modules', eo)).text, /id="ma-eo-festivals"/);
   // The EO sees it on the Modules page and approves.
   assert.match((await h.request('/temple/modules', eo)).text, /data-ma-eo="festivals:active"/);
   const approved = (await w.ok(h.request('/v1/modules/requests/eo', eo, { request: asked.id, outcome: 'approve', note: 'Synthetic: checked, please open' }), 200)).request;
+  assert.deepEqual(await moduleItems(), [], 'cleared once decided');
   assert.equal(approved.status, 'requested'); assert.ok(approved.eoApproved);
   const handled = await w.ok(h.request('/v1/modules/requests/handle', w.operator, { request: asked.id, outcome: 'forward', note: 'Synthetic forward' }), 200);
   await w.ok(h.request('/v1/hospitality/module/decide', w.approver, { change: handled.change.id, decision: 'approve', reason: 'Synthetic approval' }), 200);

@@ -63,6 +63,15 @@ export async function harness(options: { startAt?: number; agentTimings?: object
     assert.deepEqual(data.unavailable, []);
     return data.rows.find((row: { label: string }) => row.label === label)?.count ?? 0;
   };
+  // What the approval bell shows this person.
+  const bell = async (cookie: string): Promise<{ label: string; href: string }[]> => {
+    const scope = (await request('/temple', cookie)).text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+    assert.ok(scope);
+    const result = await once('/temple/workload?approvals=1', cookie, undefined, { 'x-work-scope': scope });
+    assert.equal(result.status, 200);
+    assert.equal(result.json().incomplete, false);
+    return result.json().approvals;
+  };
   const events = () => demo.evidence.all();
   const decide = async (change: string, verb = 'approve', assignment = 'registry-approver@syn-state@syn-dist-1') => {
     const approver = await signIn(demoRegistryApprover, assignment);
@@ -107,6 +116,6 @@ export async function harness(options: { startAt?: number; agentTimings?: object
   };
   // Forget cached sessions (after a large clock jump, sessions expire like real ones; sign in again).
   const resetSessions = () => sessions.clear();
-  return { ...demo, request, once, workCount, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
+  return { ...demo, request, once, workCount, bell, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
 }
 
