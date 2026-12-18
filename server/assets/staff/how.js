@@ -18,13 +18,12 @@ const submenus = {
   rituals: { 'Ritual calendar':'Ritual|Service closure|Ritual statement|Ritual restrictions|Endowed service|Ritual supplies|Calendar source|Priest qualification',
     'Deity Home Booking':'Deity home visit|Deity day rate' },
 };
-// Calendar & Rituals pages hide the generic help row, and the menu leaves the module out until it is open at the temple. These pages get
-// their own guide button under the title, which also opens without a menu entry. `current` is the menu page whose tasks come first.
-const ritualPages = [['/temple/rituals','Ritual calendar'],['/temple/ritual-operations','Ritual calendar'],['/temple/deity-visits','Deity Home Booking']];
-export function pageGuide(path) {
-  const page = ritualPages.find(([href]) => path === href || path.startsWith(href + '/'));
-  return page && { id:'rituals', label:'Calendar & Rituals', current:page[1] };
-}
+// The module this page belongs to, as the server names it (src/layout.ts guideFor). A module that is not open has no menu entry, so its
+// guide opens from this instead; `current` is the menu page whose tasks come first.
+const pageGuide = () => {
+  const { guide, guideLabel, guidePage } = document.body.dataset;
+  return guide ? { id:guide, label:guideLabel, current:guidePage } : undefined;
+};
 // For less common tasks, explain what to check at this particular stage.
 // These are checks, never instructions to approve or to bypass role separation.
 function stageCheck(title) {
@@ -439,7 +438,7 @@ function liveSummary(panel,record,dialog) {
 
 function openGuide(trigger, opener = trigger) {
   const group=trigger?.closest('[data-nav-group]');
-  const own=pageGuide(location.pathname);
+  const own=pageGuide();
   const id=trigger ? trigger.dataset.how : own?.id;
   if(!topics[id] || (!group && !own)) return;
   const label=group ? group.querySelector('summary').textContent.trim() : own.label;
@@ -728,7 +727,7 @@ function openGuide(trigger, opener = trigger) {
 if(typeof document!=='undefined') document.addEventListener('click',event=>{
   const shortcut=event.target.closest?.('[data-open-guide]');
   const trigger=shortcut ? document.querySelector('#sidebar [data-how="'+CSS.escape(shortcut.dataset.openGuide)+'"]') : event.target.closest?.('#sidebar [data-how]');
-  if(!trigger && (!shortcut || shortcut.dataset.openGuide!==pageGuide(location.pathname)?.id))return;
+  if(!trigger && (!shortcut || shortcut.dataset.openGuide!==pageGuide()?.id))return;
   event.preventDefault();
   event.stopPropagation();
   openGuide(trigger, shortcut ?? trigger);
@@ -749,7 +748,7 @@ function mountPageGuide() {
   if (document.querySelector('main [data-open-guide].desk-guide')) return;
   const active = document.querySelector('#sidebar [data-nav-group] a[aria-current="page"]');
   const group = active?.closest('[data-nav-group]');
-  const own = pageGuide(location.pathname);
+  const own = pageGuide();
   const id = own?.id ?? group?.dataset.navGroup;
   if (!id || !topics[id]) return;
   const button = node('button','How it works','desk-guide');
@@ -758,11 +757,16 @@ function mountPageGuide() {
   button.setAttribute('aria-haspopup','dialog');
   button.setAttribute('aria-label','How it works · '+(own?.label ?? group.querySelector('summary').textContent.trim()));
   // The guide always opens the help row, so it is in the same place on every page.
-  if (dock && !own) { dock.prepend(button); dock.hidden = false; return; }
+  if (dock) {
+    dock.prepend(button);
+    dock.hidden = false;
+    // Many module pages carry their own steps and hide the help row. There the guide sits under the page title instead.
+    if (button.getClientRects().length) return;
+  }
   const actions = row ?? node('div',null,'page-actions');
   actions.append(button);
   if (!actions.isConnected) {
-    if (own && titleBlock) { actions.classList.add('head-actions'); titleBlock.append(actions); }
+    if (titleBlock) { actions.classList.add('head-actions'); titleBlock.append(actions); }
     else head.after(actions);
   }
 }
