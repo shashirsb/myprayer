@@ -833,6 +833,17 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Generate', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
     { label: 'End', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
   ],
+  'Deity home visit': [
+    { label: 'Book', kind: 'Create', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
+    { label: 'Pay', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
+    { label: 'Send out', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
+    { label: 'Bring back', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
+    { label: 'Cancel or refund', kind: 'Review', anyOf: ['ritual.schedule.propose', 'slot.configure', 'refund.approve'] },
+  ],
+  'Deity day rate': [
+    { label: 'Add or change', kind: 'Create', anyOf: ['slot.configure'] },
+    { label: 'EO decision', kind: 'Review', anyOf: ['tariff.approve'] },
+  ],
   'Ritual supplies': [
     { label: 'Set requirements', kind: 'Create', anyOf: ['slot.configure'] },
     { label: 'Issue materials', kind: 'Modify', anyOf: ['stores.issue.record'] },

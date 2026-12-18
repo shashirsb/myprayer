@@ -28,6 +28,7 @@ const tasks: Record<string, string> = {
   '/temple/prasada': 'serve food meals coupons',
   '/temple/assets': 'report fault repair equipment',
   '/temple/rituals': 'schedule priest seva festival',
+  '/temple/deity-visits': 'deity home visit utsava murti house devotee book per day rent send out return',
   '/temple/governance': 'committee resolutions court orders audit objections',
   '/temple/verification': 'verification queue workflow verifier check request review pending shared approval',
   '/temple/users': 'users roles people team staff directory permissions username account assignment supervisor who help',

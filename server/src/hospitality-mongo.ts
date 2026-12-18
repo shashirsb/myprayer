@@ -35,7 +35,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   maintBills: 'maintenance_bills', maintReworks: 'maintenance_reworks',
   assetValuations: 'asset_valuations', assetDepreciationRuns: 'asset_depreciation_runs', assetDisposals: 'asset_disposals', assetTransfers: 'asset_transfers',
   assetSchedules: 'asset_schedules', assetSpares: 'asset_spares', assetSpareMoves: 'asset_spare_moves', assetTags: 'asset_tags',
-  heritageAppraisals: 'heritage_appraisals', heritageEvidence: 'heritage_evidence', heritageImports: 'heritage_imports', heritageNotices: 'heritage_notices', heritageJournal: 'heritage_journal', heritageArchives: 'heritage_archives',
+  heritageAppraisals: 'heritage_appraisals', heritageEvidence: 'heritage_evidence', deityHomeDeities: 'deity_home_deities', deityHomeVisits: 'deity_home_visits', deityHomeDays: 'deity_home_days', heritageImports: 'heritage_imports', heritageNotices: 'heritage_notices', heritageJournal: 'heritage_journal', heritageArchives: 'heritage_archives',
   govActualMaps: 'governance_actual_maps', govMartRuns: 'governance_mart_runs', payrollTransmissions: 'governance_payroll_transmissions',
   successions: 'identity_successions', accessReviews: 'identity_access_reviews', offboardings: 'identity_offboardings',
   ovPacks: 'oversight_packs', ovDisclosures: 'oversight_disclosures', ovAccessReviews: 'oversight_access_reviews',

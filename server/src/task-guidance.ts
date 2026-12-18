@@ -45,6 +45,7 @@ const topics: Record<string, string> = {
   procurement: 'An indent is a purchase request. Check its budget, quotations and approval before placing an order.',
   assets: 'Find the asset by tag or name. Check its custodian and any open repairs.',
   rituals: 'Choose the date and service. Check the priest assignment and any schedule conflicts.',
+  'deity-visits': 'See which deity is free on which day. Book, take the payment, send the deity out and record its return.',
   governance: 'Open the meeting, resolution or case. Check the latest decision and follow-up deadline.',
   verification: 'Compare the reference and details with the original request. One verifier checks it before the Executive Officer decides.',
   users: 'Find someone by name, phone or role. Open Change roles on a person to add or remove roles, or Add a person for someone new.',

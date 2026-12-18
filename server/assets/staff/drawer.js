@@ -1859,6 +1859,23 @@ const formErrors = {
   no_change: 'It is already in that state.',
   invalid_id: 'Use 3–40 lowercase letters, digits or hyphens.',
   adapter_not_supported: 'Only the local test printer adapter is available.',
+  // Deity Home Booking (src/deity-visits.ts).
+  deity_already_booked: 'This deity is already booked on one of those days. Choose other dates or another deity.',
+  deity_rate_not_approved: 'The EO has not approved this deity\'s rate yet.',
+  deity_paused: 'Bookings for this deity are paused.',
+  deity_name_taken: 'A deity with this name already exists.',
+  too_many_days: 'This deity cannot go out for that many days at a time.',
+  visit_in_past: 'The visit cannot start before today.',
+  visit_too_far_ahead: 'Visits can be booked up to 180 days ahead.',
+  invalid_devotee_phone: 'Enter a 10-digit mobile number.',
+  invalid_address: 'Enter the full house address.',
+  visit_not_paid: 'Take the payment first. The deity goes out only once the visit is paid.',
+  too_early_to_send: 'The deity can be sent out from the day before the visit.',
+  visit_days_over: 'The visit days are over. Cancel the visit instead.',
+  problem_note_required: 'Say what is wrong: something is missing or damaged.',
+  rate_change_waiting: 'A rate change is already waiting for the EO.',
+  visit_status_changed: 'Someone has already moved this visit on. Reload the page.',
+  second_person_required: 'Someone else must approve this.',
 };
 
 // Form fields to JSON. Plain names map to strings (as before); `name[]` collects every checked or filled value into an array;

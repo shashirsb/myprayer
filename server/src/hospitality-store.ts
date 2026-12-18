@@ -17,6 +17,7 @@ import type { FestivalAnnouncement, FestivalBroadcast, FestivalCalendarReview, F
 import type { RitualEndowmentLink, RitualMaterialIssue, RitualMaterialProfile, RitualPayClaim, RitualRate, RitualStatement, RitualWindow } from './ritual-ops-store.ts';
 import type { DonationPrint, Endowment, PublicStay, GuestDocument, RoomDeposit, MealDispatch, PublicAmenityBooking, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates', 'procurement', 'maintenance'] as const;
+import type { DeityDay, DeityVisit, HomeDeity } from './deity-visits.ts';
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -1342,7 +1343,7 @@ export type Kinds = {
   ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint; publicStays: PublicStay; guestDocuments: GuestDocument; roomDeposits: RoomDeposit; mealDispatches: MealDispatch; publicAmenityBookings: PublicAmenityBooking;
   assetValuations: AssetValuation; assetDepreciationRuns: AssetDepreciationRun; assetDisposals: AssetDisposal; assetTransfers: AssetTransfer; assetSchedules: AssetSchedule;
   assetSpares: AssetSpare; assetSpareMoves: AssetSpareMove; assetTags: AssetTag;
-  heritageAppraisals: HeritageAppraisal; heritageEvidence: HeritageEvidenceFile; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
+  heritageAppraisals: HeritageAppraisal; heritageEvidence: HeritageEvidenceFile; deityHomeDeities: HomeDeity; deityHomeVisits: DeityVisit; deityHomeDays: DeityDay; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
   govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
@@ -1384,7 +1385,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
   assetValuations: 'id', assetDepreciationRuns: 'key', assetDisposals: 'id', assetTransfers: 'id', assetSchedules: 'id', assetSpares: 'id', assetSpareMoves: 'id', assetTags: 'id',
-  heritageAppraisals: 'id', heritageEvidence: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
+  heritageAppraisals: 'id', heritageEvidence: 'id', deityHomeDeities: 'id', deityHomeVisits: 'id', deityHomeDays: 'key', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
   govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
@@ -1608,6 +1609,10 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   assetTags: [['id'], ['code'], ['assetId', 'active']],
   heritageAppraisals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   heritageEvidence: [['id']],
+  // Deity Home Booking: one deity name per temple; one live visit per deity and day (the day fence).
+  deityHomeDeities: [['id'], ['institution', 'nameKey'], ['institution', 'requestKey']],
+  deityHomeVisits: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  deityHomeDays: [['key']],
   heritageImports: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   heritageNotices: [['id'], ['dedupeKey']],
   heritageJournal: [['id'], ['institution', 'sourceKey']],

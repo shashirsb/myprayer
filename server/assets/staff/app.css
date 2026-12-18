@@ -3695,3 +3695,28 @@ body.app .ma-actions{min-width:150px}
 body.app .ma-actions>a{display:block;margin-bottom:6px}
 body.app .ma-ask summary{cursor:pointer;color:#9a3412;font-weight:600}
 @media (max-width:720px){body.app .ma-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Deity Home Booking (src/deity-visits-pages.ts) */
+.dhb-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 16px}
+.dhb-stat{display:flex;flex-direction:column;gap:4px;margin:0}
+.dhb-stat small{font-size:12px;font-weight:600;color:#5f6a64;text-transform:uppercase;letter-spacing:.02em}
+.dhb-stat b{font-size:28px;line-height:1.1}
+.dhb-stat span{font-size:13px;color:#5f6a64}
+.dhb-grid th,.dhb-grid td{text-align:center;padding:6px 4px;font-size:12px;white-space:nowrap}
+.dhb-grid th[scope=row]{text-align:left;font-size:14px}
+.dhb-grid th[scope=row] small,.dhb-page table th small{display:block;font-weight:400;color:#5f6a64;font-size:12px}
+.dhb-free{color:#5f6a64;text-decoration:none}
+a.dhb-free:hover{text-decoration:underline}
+.dhb-held{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600;text-decoration:none;background:#e3e8f7;color:#283c7a}
+.dhb-held[data-state=out]{background:#fff3dc;color:#7a4a0c}
+.dhb-held[data-state=returned]{background:#eef0ee;color:#3d4641}
+.dhb-total{font-size:16px;margin:0 0 8px}
+.dhb-total b{font-size:20px}
+[data-dhb-check][data-tone=ok]{color:#1f6b4a;font-weight:600}
+[data-dhb-check][data-tone=danger]{color:#a1281d;font-weight:600}
+.dhb-receipt{max-width:560px}
+@media print{.dhb-page .acc-note{display:none}}
+body.app .dhb-page .acc-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+body.app .dhb-page .acc-toolbar .acc-btn{width:auto}
+body.app .dhb-page fieldset.acc-choices{flex-direction:row;align-items:center;border:0;padding:0;margin:4px 0 12px}
+body.app .dhb-page fieldset.acc-choices legend{width:100%;font-weight:600;margin:0 0 8px;padding:0}
+body.app .dhb-page .acc-choice{width:auto;margin:0}
