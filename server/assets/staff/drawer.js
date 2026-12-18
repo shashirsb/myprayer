@@ -246,8 +246,10 @@ function revealCurrentLink() {
   const sidebar = find('#sidebar');
   const link = find('#sidebar [aria-current=page]');
   if (!sidebar || !link || (narrow() && !app.classList.contains('nav-open'))) return;
-  const target = app.classList.contains('nav-collapsed') ? link.closest('.nav-group')?.querySelector('summary') ?? link : link;
-  const pane = sidebar.getBoundingClientRect(), row = target.getBoundingClientRect();
+  revealInMenu(app.classList.contains('nav-collapsed') ? link.closest('.nav-group')?.querySelector('summary') ?? link : link);
+}
+function revealInMenu(target) {
+  const sidebar = find('#sidebar'), pane = sidebar.getBoundingClientRect(), row = target.getBoundingClientRect();
   // The red block stays in view at the foot of the panel, so a link behind it counts as out of sight.
   const foot = sidebar.querySelector('.side-foot');
   const bottom = foot && getComputedStyle(foot).position === 'sticky' ? foot.getBoundingClientRect().top : pane.bottom;
@@ -276,6 +278,16 @@ document.addEventListener('myp:toggle-nav', toggleNav);
 document.addEventListener('click', event => {
   const summary = event.target instanceof Element ? event.target.closest('#sidebar summary') : null;
   if (summary && app.classList.contains('nav-collapsed') && !narrow()) event.preventDefault();
+  // A group opened low in the menu would unfold behind the red block: bring its links into view, but never push its own name out.
+  else if (summary?.closest('.nav-group')) requestAnimationFrame(() => {
+    const group = summary.closest('.nav-group');
+    if (!group.open) return;
+    revealInMenu(group); if (summary.getBoundingClientRect().top < find('#sidebar').getBoundingClientRect().top) revealInMenu(summary);
+  });
+});
+// Moving through the menu with the keyboard: the focused link is never left behind the red block.
+document.addEventListener('focusin', event => {
+  if (event.target instanceof Element && event.target.matches('#sidebar .nav-list :is(a,summary):focus-visible') && !app.classList.contains('nav-collapsed')) revealInMenu(event.target);
 });
 find('[data-scrim]')?.addEventListener('click', () => closeNav());
 document.addEventListener('keydown', event => { if (!event.defaultPrevented && event.key === 'Escape' && app.classList.contains('nav-open') && !dialog) closeNav(); });
