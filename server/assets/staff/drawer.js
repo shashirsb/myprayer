@@ -1823,6 +1823,7 @@ const formErrors = {
   registry_changed_since_read: 'The temple record changed. Reload the page and try again.',
   invalid_module_step: 'Choose at least one service type, give a reason and make a real change.',
   invalid_decision_reason: 'Enter a reason for the decision.',
+  too_many_roles: 'Too many roles ticked at once (more than 100). Untick some and save again.',
   invalid_authority_order: 'Enter the government order reference (4 to 80 letters, digits, spaces, / . _ ( ) -), or leave all three order fields empty.',
   invalid_authority_order_end: 'Choose the date the order is valid until (after today), or leave all three order fields empty.',
   invalid_authority_order_limit: 'Enter the limit in rupees (1 to 10,00,00,000), or leave it empty for no amount limit.',
