@@ -8,7 +8,7 @@ import type { Readiness } from './module-milestones.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
-import { art, hero, section, shell, table } from './layout.ts';
+import { guideFor, identityGroup, art, hero, section, shell, table } from './layout.ts';
 import type { Card, NavGroup, NavLink, ShellContext } from './layout.ts';
 import { permissionConditions } from './roles.ts';
 import type { makeAccess } from './access.ts';
@@ -131,8 +131,8 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
-  if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/deity-visits'], links: [
-    { label: 'Ritual calendar', href: '/temple/rituals', match: ['/temple/rituals'] },
+  if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/ritual-operations', '/temple/deity-visits'], links: [
+    { label: 'Ritual calendar', href: '/temple/rituals', match: ['/temple/rituals', '/temple/ritual-operations'] },
     { label: 'Deity Home Booking', href: '/temple/deity-visits', match: ['/temple/deity-visits'] },
   ] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', href: '/temple/governance', match: ['/temple/governance'] });
@@ -195,8 +195,20 @@ export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housek
   'accountant', 'finance-approver', 'procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner', 'works-certifier', 'asset-valuer', 'access-administrator', 'grant-approver', 'photo-enrollment-operator', 'device-support', 'module-supervisor', 'vendor-roster-sponsor', 'temple-sponsor',
   'executive-officer', 'appointed-administrator', 'committee-member', 'committee-chair', 'trustee', 'auditor']);
 export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
+// Pages of a module that live outside its menu address; their guide is the module's.
+const modulePages: Record<string, string> = { 'bank-reconciliation': 'finance', 'festival-extensions': 'festivals', 'governance-automation': 'governance',
+  'heritage-records': 'heritage', procurement: 'stores', 'sanitation-locations': 'sanitation', 'tender-market': 'tenders', 'identity-lifecycle': 'access' };
+export function templeGuide(caps: TempleCaps, current: string, staff = !!caps.staff) {
+  const [, , page] = current.split('?')[0].split('/');
+  const path = Object.hasOwn(modulePages, page ?? '') ? '/temple/' + modulePages[page] : current;
+  // A page can also be open to someone whose menu does not list its module: then the whole menu names it.
+  return guideFor([...templeNav({ ...caps, closed: undefined }), identityGroup('temple', staff)], path) ?? guideFor(templeNav(everything), path);
+}
+const everything = new Proxy({}, { get: (_, name) => name === 'closed' ? undefined : true }) as TempleCaps;
 export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { mainClass?: string; registryCode?: string; drawer?: string; scripts?: string[]; workScope?: string; } = {}) {
-  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav({...caps,selling:active.permissions.includes('ticket.issue')}, true), current, main, staff: !!caps.staff, ...options });
+  const seen = { ...caps, selling: active.permissions.includes('ticket.issue') };
+  // The guide is named from the full menu, so a module that is not open yet still offers How it works on its pages.
+  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(seen, true), guide: templeGuide(seen, current), current, main, staff: !!caps.staff, ...options });
 }
 
 function scopeLine(active: Active) {

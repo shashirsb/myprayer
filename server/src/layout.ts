@@ -66,6 +66,22 @@ export type NavLink = { label: string; href: string; match?: string[]; section?:
 // closed: the module behind this group is not open at the temple. It shows as one line with a "Not open" tag and no pages under it.
 export type NavGroup = { id: string; label: string; icon: string; href?: string; links?: NavLink[]; match?: string[]; exact?: boolean; closed?: boolean };
 const matches = (current: string, prefixes: string[]) => prefixes.some(p => current === p || current.startsWith(p + '/') || current.startsWith(p + '?'));
+// The module a page belongs to, by its most specific menu address, for the How it works button (assets/staff/how.js).
+export type PageGuide = { id: string; label: string; page?: string };
+export function guideFor(groups: NavGroup[], current: string): PageGuide | undefined {
+  const path = current.split('?')[0];
+  let best: PageGuide | undefined, length = 0;
+  const consider = (prefix: string | undefined, guide: PageGuide) => {
+    const p = prefix?.split('?')[0];
+    if (p && p.length > length && (path === p || path.startsWith(p + '/'))) { best = guide; length = p.length; }
+  };
+  for (const g of groups) {
+    if (g.id === 'overview') continue;
+    for (const l of g.links ?? []) for (const p of [l.href, ...(l.match ?? [])]) consider(p, { id: g.id, label: g.label, page: l.label });
+    for (const p of [g.href, ...(g.match ?? [])]) consider(p, { id: g.id, label: g.label, page: g.links ? undefined : g.label });
+  }
+  return best;
+}
 function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context: ShellContext) {
   const route = workspaceRoute(current, context.workspace);
   const shortcuts = (context.workspace === 'temple' && context.role === 'Cashier' && context.issueTickets ?
@@ -291,7 +307,7 @@ function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, rout
 }
 
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
-export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; workScope?: string; }) {
+export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; workScope?: string; guide?: PageGuide }) {
   const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false } = options;
   const home = '/' + context.workspace;
   const footer = identityGroup(context.workspace, staff);
@@ -300,6 +316,7 @@ export function shell(options: { registryCode?: string; title: string; context: 
     if (photo) photo.label = 'Photo enrollment';
   }
   const scene = sceneFor(current);
+  const guide = options.guide ?? guideFor([...nav, footer], current);
   const route = workspaceRoute(current, context.workspace);
   const listing = directory(current, context, [...nav, footer], sceneFor);
   const deskTitle = route.pages.find(p=>p.active && p.id)?.label;
@@ -309,7 +326,7 @@ ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-r
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
 <link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
-<body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
+<body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}${guide ? ` data-guide="${escapeHtml(guide.id)}" data-guide-label="${escapeHtml(guide.label)}"${guide.page ? ` data-guide-page="${escapeHtml(guide.page)}"` : ''}` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a>${mainClass === 'cashier-home' ? '<a class="cw-services" href="/temple?desk=services">All services</a>' : ''}<span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
 ${crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title))}
