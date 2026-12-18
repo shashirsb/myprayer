@@ -45,6 +45,7 @@ const tasks: Record<string, string> = {
   '/temple/hospitality-accounts': 'rooms payments refunds deposits',
   '/temple/reports': 'reports analytics collection summary transactions register seva darshan ticket numbers pdf csv excel print monthly',
   '/temple/devices': 'assign printer counter scanner',
+  '/temple/counters': 'create counter add counter assign worker cashier put on counter close counter cash handover count confirm',
   '/temple/catalogue/new': 'add create darshan seva offering',
   '/temple/catalogue/statewide': 'adopt statewide offering definition',
   '/temple/settings': 'change temple service settings registry',

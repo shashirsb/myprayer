@@ -2,6 +2,7 @@
 // complaint on a devotee's behalf, triage and assignment, internal notes, the response shown to the devotee and the resolution; and the
 // Ministry grievance page (counts and overdue cases per temple in scope, module enablement, a case drawer with the audit history and no
 // personal data). Every read and action is authorized by src/grievances.ts; these pages only decide what to show.
+import { ministryCascade } from './ministry-line.ts';
 import { AccessError } from './access.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
@@ -232,7 +233,7 @@ function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
       const asked = ch ? `${moduleWord(ch.from)} → ${moduleWord(ch.to)}` : '';
       const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'grievance-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), `Approve: ${asked}`)
           : `<span data-module-pending>${e(asked)} asked for; a different Ministry approver decides</span>`)
-        : v.canPropose ? form('/v1/hospitality/module/propose', 'grievance-module-propose', hidden('temple', x.temple.id) + hidden('module', 'grievances') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
+        : v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', 'grievance-module-propose', hidden('temple', x.temple.id) + hidden('module', 'grievances') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
       return [e(x.temple.name), e(moduleWord(x.module)), action];
     }), empty: 'No temples in your scope.' })) : '';
   const lead = late.length ? `${late.length} late complaint${late.length === 1 ? '' : 's'} across ${new Set(late.map(l => l.x.temple.id)).size} temple${new Set(late.map(l => l.x.temple.id)).size === 1 ? '' : 's'} in your scope.` : 'Devotee complaints at the temples in your scope.';

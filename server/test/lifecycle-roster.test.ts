@@ -65,7 +65,7 @@ test('roster workflow: vendor proposes on its own contract, a different temple s
   const c = cast(); const w = world([c.vendor, c.sponsor, c.approver, c.worker, c.admin, c.head]);
   const vs = await w.signIn('vendor-sponsor', 'vs@a');
   // Refused proposals: privileged powers, no own contract data, bad dates, unknown subject, a key that is not usable.
-  await assert.rejects(w.access.roster.propose(vs, proposal({ role: 'access-administrator', permissions: ['staff.invite'] })), { status: 403 });
+  await assert.rejects(w.access.roster.propose(vs, proposal({ role: 'staff-administrator', permissions: ['staff.invite'] })), { status: 403 });
   await assert.rejects(w.access.roster.propose(vs, proposal({ contract: undefined })), { status: 403 });
   await assert.rejects(w.access.roster.propose(vs, proposal({ validUntil: new Date(t0.getTime() + 26 * day) })), { status: 400 });     // beyond the contract end
   await assert.rejects(w.access.roster.propose(vs, proposal({ subjectAccountId: 'nobody' })), { status: 403 });

@@ -9,37 +9,39 @@ const people = { 'registry-operator': [{ name: 'Latha Kulkarni', phone: '9000010
 const setup = { id: 'setup', title: 'Record the setup', who: 'Module supervisor', roles: ['module-supervisor'], block: false, state: 'todo' as const, status: 'Festival plans 0', href: '', action: 'Set up' };
 const rules = { id: 'rules', title: 'Decide rules', who: 'Ministry', roles: ['registry-operator', 'registry-approver'], block: true, state: 'todo' as const, status: '0 of 13 decided' };
 const readiness = (state: string, request: Parameters<typeof activationMilestones>[1], pending: Parameters<typeof activationMilestones>[2]): Readiness =>
-  ({ module: 'festivals', label: 'Festival control', state, open: state === 'active', milestones: [...activationMilestones(state, request, pending), rules, setup] });
+  ({ module: 'festivals', label: 'Festival control', state, open: state === 'active', milestones: [...activationMilestones(state, request, pending, undefined, 'festivals'), rules, setup] });
 
-test('module path: the Executive Officer asks first, with the request form and who it goes to', () => {
+// MA-1: the module's administrator (or the EO) asks, the EO approves, the District Commissioner approves.
+test('module path: the administrator asks first, with the request form; then the EO; then the District Commissioner', () => {
   const r = readiness('not_requested', null, null);
-  const stops = readinessStops(r, { role: 'executive-officer' }, { setupHref: '/temple/festivals?setup=1' });
-  assert.deepEqual(stops.map(s => s.id + ':' + s.state), ['request:now', 'forward:later', 'approve:later', 'setup:later']);
+  const stops = readinessStops(r, { role: 'festival-administrator' }, { setupHref: '/temple/festivals?setup=1' });
+  assert.deepEqual(stops.map(s => s.id + ':' + s.state), ['request:now', 'eo:later', 'approve:later', 'setup:later']);
   assert.equal(stops[0].form, 'request');
+  assert.equal(readinessStops(r, { role: 'executive-officer' })[0].form, 'request', 'the EO may ask too');
   const html = modulePathCard(stops, people, { label: 'Festival control', forms: { request: moduleRequestForm('festivals', 'Festival control', 'mr-test-000000000001') } });
   assert.match(html, /action="\/v1\/modules\/requests"/);
   assert.match(html, /name="module" value="festivals"/);
   assert.match(html, /data-stay-here/);
-  assert.match(html, /Goes to[\s\S]*Latha Kulkarni/);
-  assert.match(html, /Step 1 of 3 · your turn/);
+  // Waiting for the EO: the EO's own turn, with the way to the Modules page.
+  const eoTurn = readinessStops(readiness('not_requested', { status: 'awaiting_eo', to: 'active', requestedAt: '2026-12-14T10:00:00Z' }, null), { role: 'executive-officer' });
+  assert.deepEqual(eoTurn.map(s => s.id + ':' + s.state), ['request:done', 'eo:now', 'approve:later', 'setup:later']);
+  assert.equal(eoTurn[1].action?.href, '/temple/modules');
 });
 
-test('module path: while the Ministry has it, the card names the person, phone, what to do meanwhile and who to call', () => {
+test('module path: while the District Commissioner has it, the card names the person and who to call', () => {
   const r = readiness('not_requested', { status: 'requested', to: 'active', requestedAt: '2026-12-14T10:00:00Z' }, null);
   const stops = readinessStops(r, { role: 'executive-officer' });
-  assert.equal(stops.find(s => s.id === 'forward')!.state, 'waiting');
+  assert.deepEqual(stops.map(s => s.id + ':' + s.state), ['request:done', 'eo:done', 'approve:waiting', 'setup:later']);
   const html = modulePathCard(stops, people, { label: 'Festival control' });
   assert.match(html, /Waiting on the Ministry/);
-  assert.match(html, /Latha Kulkarni[\s\S]*tel:\+919000010012/);
-  assert.match(html, /While you wait[\s\S]*Module supervisor/);
+  assert.match(html, /Mahesh Shenoy[\s\S]*tel:\+919000010013/);
   assert.match(html, /Need help\?/);
   const step = modulePathStep(stops, people, 'Festival control', '/temple/festivals');
   assert.equal(step.status, 'With the Ministry');
-  assert.equal(step.person?.name, 'Latha Kulkarni');
-  // A temple worker sees the same path as the team's turn, never a request form.
-  const worker = readinessStops(readiness('not_requested', null, null), { role: 'module-supervisor' });
+  assert.equal(step.person?.name, 'Mahesh Shenoy');
+  // A temple worker sees the same path, never a request form.
+  const worker = readinessStops(readiness('not_requested', null, null), { role: 'crowd-worker' });
   assert.equal(worker[0].form, undefined);
-  assert.match(modulePathCard(worker, people, { label: 'Festival control' }), /Whose turn[\s\S]*Rajesh Hebbar/);
 });
 
 test('module path: Ministry cards post to the same endpoints and keep the two-person rule visible', () => {
@@ -59,15 +61,12 @@ test('module path: Ministry cards post to the same endpoints and keep the two-pe
   assert.match(theirs, /“Checked\.”/);
 });
 
-test('module path: a module the Ministry switches on (no temple request) never says it is the temple team’s turn', () => {
+test('module path: donations and hundi open the same way as every other module', () => {
   const r = fundsReadiness('not_active', null, null, true);
-  const stops = readinessStops(r, { role: 'executive-officer' });
-  assert.equal(stops[0].title, 'Ministry switches it on');
-  const html = modulePathCard(stops, {}, { label: r.label });
-  assert.match(html, /Waiting on the Ministry/);
-  assert.doesNotMatch(html, /Your team’s turn/);
-  assert.match(html, /with the Ministry/);
-  assert.match(modulePathStep(stops, {}, r.label, '/temple/donations').status ?? '', /With the Ministry/);
+  const stops = readinessStops(r, { role: 'hundi-administrator' });
+  assert.equal(stops[0].title, 'Ask to open it');
+  assert.equal(stops[0].form, 'request');
+  assert.deepEqual(stops.slice(0, 3).map(s => s.id), ['request', 'eo', 'approve']);
 });
 
 test('module path: a module that needs Donations and hundi open first shows that as its first stop, with the Ministry to call', () => {

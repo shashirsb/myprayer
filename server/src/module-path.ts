@@ -52,14 +52,18 @@ export function prerequisiteMilestone(prereqs: { label: string; href: string; op
 function words(m: Milestone, r: Readiness, viewer: ModuleViewer) {
   const eo = viewer.role === 'executive-officer';
   switch (m.id) {
-    case 'request': if (r.sole) return { title: r.state === 'not_requested' ? 'Ask the District Commissioner to open it' : 'Ask the District Commissioner to open it again',
+    case 'request': if (r.milestones.some(x => x.id === 'eo')) return { title: r.state !== 'suspended' && r.state !== 'retired' ? 'Ask to open it' : 'Ask to open it again',
+      detail: 'The module’s administrator (or the Executive Officer) sends a short request. The EO approves it, then the District Commissioner.' };
+      if (r.sole) return { title: r.state === 'not_requested' ? 'Ask the District Commissioner to open it' : 'Ask the District Commissioner to open it again',
       detail: eo ? 'Send a short request. It goes straight to the District Commissioner (DC); nobody else in the Ministry checks it first.' : 'The Executive Officer sends a short request to the District Commissioner.' };
       return { title: r.state === 'not_requested' ? 'Ask the Ministry to open it' : 'Ask the Ministry to open it again',
       detail: eo ? `Send a short request. It goes to the Ministry registry operator for your district.` : `The Executive Officer sends a short request to the Ministry.` };
+    case 'eo': return { title: 'Executive Officer approves', detail: eo ? 'Check the request. If you approve, it goes to the District Commissioner.' : 'The Executive Officer checks the request and sends it to the District Commissioner.' };
     // Modules with no temple request (Donations and hundi): the Ministry starts it, so the stop says the Ministry switches it on.
     case 'forward': return r.milestones.some(x => x.id === 'request') ? { title: 'Ministry checks the request', detail: 'A Ministry registry operator checks the temple and forwards the request for approval.' }
       : { title: 'Ministry switches it on', detail: `A Ministry registry operator proposes opening ${r.label} for this temple. The temple does not send a request for this module.` };
-    case 'approve': if (r.sole) return r.milestones.some(x => x.id === 'request') ? { title: 'District Commissioner approves', detail: `One decision by the District Commissioner. ${r.label} opens the moment he approves.` }
+    case 'approve': if (r.milestones.some(x => x.id === 'eo')) return { title: 'District Commissioner approves', detail: `One decision. ${r.label} opens the moment the District Commissioner approves.` };
+      if (r.sole) return r.milestones.some(x => x.id === 'request') ? { title: 'District Commissioner approves', detail: `One decision by the District Commissioner. ${r.label} opens the moment he approves.` }
       : { title: 'District Commissioner switches it on', detail: `The District Commissioner opens ${r.label} for this temple in one step. The temple does not send a request for this module.` };
       return { title: 'Ministry approves', detail: `A different Ministry officer, the registry approver, approves it. ${r.label} opens the moment it is approved.` };
     case 'dependencies': {
@@ -81,7 +85,7 @@ function words(m: Milestone, r: Readiness, viewer: ModuleViewer) {
 // line (rulesLine) and the full milestone table stays under "More details".
 export function readinessStops(r: Readiness, viewer: ModuleViewer, options: { setupHref?: string } = {}): ModuleStop[] {
   const list = r.milestones.filter(m => m.id !== 'rules');
-  const order = ['dependencies', 'request', 'forward', 'approve', 'setup', 'rates', 'staff'];
+  const order = ['dependencies', 'request', 'eo', 'forward', 'approve', 'setup', 'rates', 'staff'];
   list.sort((a, b) => (order.indexOf(a.id) + 100) % 100 - (order.indexOf(b.id) + 100) % 100);
   let first = true;
   return list.map((m, i) => {
@@ -90,13 +94,14 @@ export function readinessStops(r: Readiness, viewer: ModuleViewer, options: { se
     // The first unfinished stop is "now" (or "waiting" when the milestone itself is waiting); setup, rates and staff can be worked on in any
     // order once the module is open, so they are "now" too then.
     let state: StopState = m.state === 'done' ? 'done' : m.state === 'waiting' ? 'waiting' : 'later';
-    if (state !== 'done' && first) { first = false; if (state === 'later') state = 'now'; }
+    if (state !== 'done' && first) { first = false; if (state === 'later' || (m.id === 'eo' && viewer.role === 'executive-officer')) state = 'now'; }
     else if (state === 'later' && r.open && !m.block) state = 'now';
     const mine = m.roles.includes(viewer.role) || (m.id === 'setup' && viewer.role === 'executive-officer' && m.roles.length === 0);
     const href = m.href === '' ? options.setupHref : m.href;
     const stop: ModuleStop = { id: m.id, n: i + 1, title: w.title, state, who: m.roles.length ? m.roles : ['executive-officer'], mine, ministry, detail: w.detail,
       status: m.state === 'done' ? (m.id === 'approve' ? m.status.replace(/^Active$/, 'Done') : 'Done') : m.state === 'waiting' ? m.status : undefined, soft: !m.block };
-    if (m.id === 'request' && state === 'now' && viewer.role === 'executive-officer') stop.form = 'request';
+    if (m.id === 'request' && state === 'now' && m.roles.includes(viewer.role)) stop.form = 'request';
+    else if (m.id === 'eo' && m.state === 'waiting' && viewer.role === 'executive-officer') stop.action = { label: 'Approve or send back', href: '/temple/modules' };
     else if (href && m.action && state !== 'done' && state !== 'waiting' && (mine || m.id === 'dependencies')) stop.action = { label: m.id === 'setup' ? 'Start setting up' : m.id === 'staff' ? 'Open staff and roster' : m.action, href };
     if (state !== 'done' && state !== 'later' && ministry && viewer.role === 'executive-officer') {
       const setup = r.milestones.find(x => x.id === 'staff' && x.state !== 'done');
@@ -192,7 +197,7 @@ export function modulePathStep(stops: ModuleStop[], people: People, label: strin
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Ministry: one card per open request or pending change, with the one action the viewer takes and the people named.
-type QueueRequest = { id: string; institution: string; module: string; to: string; reason: string; requestedAt: string; requestedBy: string;
+type QueueRequest = { id: string; institution: string; module: string; to: string; reason: string; requestedAt: string; requestedBy: string; requestedRole?: string; eoApproved?: { by: string; at: string; note: string };
   preview: { missingDependencies: string[]; commitments: number; rulesReady: boolean } };
 type QueueChange = { id: string; templeId: string; module: string; from: string; to: string; proposedBy: string; proposedAt: string; reason?: string; needsImpact?: boolean };
 export type MinistryCardContext = { templeName: string; label: string; people: People; personId: string; canForward: boolean; canDecide: boolean; nameOf: (personId: string) => Person | undefined;
@@ -207,8 +212,10 @@ const postForm = (action: string, name: string, fields: string, label: string) =
 const hidden = (name: string, value: string) => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
 
 export function ministryRequestCard(r: QueueRequest, c: MinistryCardContext) {
-  const eo = c.nameOf(r.requestedBy);
-  const asked = eo ? personCard(eo, 'executive-officer', 'Asked by') : roleEmptyCard('executive-officer', 'Asked by');
+  const eo = c.nameOf(r.requestedBy), askRole = r.requestedRole ?? 'executive-officer';
+  // MA-1: the module's administrator asked and the Executive Officer approved; both are named.
+  const approver = r.eoApproved && r.eoApproved.by !== r.requestedBy ? c.nameOf(r.eoApproved.by) : undefined;
+  const asked = (eo ? personCard(eo, askRole, 'Asked by') : roleEmptyCard(askRole, 'Asked by')) + (approver ? personCard(approver, 'executive-officer', 'Approved by the EO') : '');
   const approvers = c.people['registry-approver']?.filter(p => !p.you).slice(0, 2).map(p => personCard(p, 'registry-approver', 'Goes to')).join('') || roleEmptyCard('registry-approver', 'Goes to');
   const facts = [`Asked ${day(r.requestedAt)}`, r.preview.missingDependencies.length ? `Needs first: ${r.preview.missingDependencies.join(', ')}` : '',
     r.preview.commitments ? `${r.preview.commitments} booking(s) or plans already dated` : ''].filter(Boolean).join(' · ');

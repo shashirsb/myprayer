@@ -73,14 +73,14 @@ test('nearest active contact follows the exact assignment, skips vacancies, neve
 });
 
 test('milestones separate the reporting contact from the person who acts, and show actions only to the responsible role', () => {
-  const ready = ticketingReadiness('configuring', null);
+  const ready = ticketingReadiness('not_requested', null);
   ready.contact = 'Shift lead <West>';
   const page = (role: string) => milestonesPanel(ready, 'Example', role, '/temple/counter?setup=1').page();
   assert.match(page('cashier'), /Contact Shift lead &lt;West&gt; first[^]*Executive Officer/);
   assert.doesNotMatch(page('cashier'), /href="\/temple\/catalogue"/);
-  assert.match(page('executive-officer'), /Your turn[^]*Continue setup/);
-  assert.match(handoff(ticketingReadiness('awaiting_approval', null), 'cashier'), /Switch e-ticketing on/);
-  assert.match(handoff(fundsReadiness('not_requested', null, null), 'hundi-counter'), /Reporting contact unavailable[^]*Ministry registry operator/);
+  assert.match(page('executive-officer'), /Your turn[^]*Ask to open it/);
+  assert.match(handoff(ticketingReadiness('not_requested', null), 'cashier'), /E-ticket administrator or the Executive Officer needs to ask to open E-tickets/);
+  assert.match(handoff(fundsReadiness('not_requested', null, null), 'hundi-counter'), /Hundi administrator or the Executive Officer/);
 });
 
 test('task words match natural terms across module boundaries', () => {
@@ -157,10 +157,10 @@ test('ticketing tasks follow the active role and keep sales separate from approv
   const cashier=await tasks(w.cashier.a,'/temple/counter');
   assert.match(cashier,/Sell tickets/);
   assert.match(cashier,/My cash till/);
-  assert.doesNotMatch(cashier,/Assign tickets|Review reprints|Counters and printers/);
+  assert.doesNotMatch(cashier,/Assign tickets|Review reprints|Counters/);
   const manager=await tasks(supervisor,'/temple/counter/tickets');
   assert.match(manager,/Assign tickets/);
-  assert.match(manager,/Counters and printers/);
+  assert.match(manager,/>Counters</);
   assert.doesNotMatch(manager,/Sell tickets/);
   const officer=await tasks(w.officer.a,'/temple/catalogue');
   assert.match(officer,/Offerings and prices/);

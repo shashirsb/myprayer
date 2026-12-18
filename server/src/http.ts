@@ -1,3 +1,4 @@
+import type { TempleRecord } from './registry.ts';
 import { counterOpening } from './day-plan.ts';
 import { taskWords, matchesTask } from './workflow.ts';
 import { administration, templeTasks, templeNavigation, adminUrl } from './ministry-admin.ts';
@@ -57,6 +58,7 @@ import type { makeAdmission } from './admission.ts';
 import type { makeRefunds } from './refunds.ts';
 import { martTotals, traceReceipt } from './lineage.ts';
 import type { makeDeviceAdmin } from './device-admin.ts';
+import { countersPage } from './counters-page.ts';
 import { devicesDrawer, devicesUrl, ticketAssignments } from './device-view.ts';
 import type { makeGateDevices } from './gate-devices.ts';
 import { exceptionsDrawer, exceptionsUrl } from './exception-view.ts';
@@ -296,6 +298,20 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': pageCsp });
     return res.end(content);
   };
+  // MA-1: e-tickets and donations and hundi open through the same module requests as every other module (administrator, EO, District
+  // Commissioner). Their own services hold the state and the Ministry's change.
+  hospitality?.moduleCatalogue.bindExternal({
+    ...(registry ? { ticketing: { label: 'E-tickets, darshan and seva', state: async (t: TempleRecord) => t.ticketing.state,
+      propose: async (session: string, t: TempleRecord, to: string, reason: string) => {
+        const kinds = to === 'retired' ? [] : t.ticketing.kinds.length ? t.ticketing.kinds : ['darshan', 'seva'];
+        const r = await registry.proposeTicketing(session, { temple: t.id, state: to, reason, ...Object.fromEntries(kinds.map((k: string) => [k, 'on'])) });
+        return { id: r.change };
+      },
+      decide: (session: string, change: string, reason: string) => registry.approve(session, { change, reason }) } } : {}),
+    ...(funds ? { funds: { label: 'Donations and hundi', state: async (t: TempleRecord) => (await funds.donations.module(t.id)).state,
+      propose: (session: string, t: TempleRecord, to: string, reason: string) => funds.donations.proposeModule(session, { temple: t.id, state: to, reason }),
+      decide: (session: string, change: string, reason: string) => funds.donations.decideModule(session, { change, decision: 'approve', reason }) } } : {}),
+  });
   // The temple workspace of the active assignment: what it can reach (each flag mirrors the check of its route below) and its display name.
   async function templeFor(session: string) {
     const { active } = await access.profile(session);
@@ -557,6 +573,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         ? { state: 'next', title: 'Gate exception for ticket ' + e.ticketNumber + ' (your request)', detail: 'Another approver decides it.', href: '/temple/gate/exceptions', at: e.requestedAt, badges: ['Needs another person'] }
         : { state: 'waiting', title: 'Decide gate exception for ticket ' + e.ticketNumber, detail: (e.windowState === 'too_early' ? 'Too early' : 'Too late') + ' · ' + e.reason, href: approvalLink('/temple/gate/exceptions',e.id), at: e.requestedAt, badges: ['Expires ' + e.expiresAt.slice(11, 16) + ' UTC'] }));
     }
+    // MA-1: module opening and closing requests from administrators wait for the Executive Officer's approval.
+    if (hospitality && active.role === 'executive-officer' && has('registry.module.request')) {
+      const q = await quietly(() => hospitality.moduleCatalogue.awaitingEo(active.institution));
+      add('activation', (q ?? []).filter(r => r.requestedBy !== personId).slice(0, 8).map(r => ({ state: 'waiting' as const, title: `Approve: ${r.to === 'active' ? 'open' : 'close'} ${r.module}`,
+        detail: r.reason, href: '/temple/modules', at: r.requestedAt, badges: ['Goes to the District Commissioner next'] })));
+    }
     // Cashiers: today's open slots on the counter board (places left), so the counter thread starts with the sale.
     const cashier = !!slots && caps.counter && has('ticket.issue');
     if (cashier) {
@@ -593,6 +615,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const { active, caps, name } = t;
     const { waiting, personId, cashier } = await templeQueues(session, t);
     const nav = templeNav(t.visible);
+    if (waiting.has('activation') && !nav.some(g => g.id === 'activation')) nav.unshift({ id: 'activation', label: 'Modules', href: '/temple/modules', icon: 'modules' });
     const readiness = await readinessFor(session, active.institution, [...new Set(nav.map(g => threadModule[g.id]).filter((m): m is string => !!m))]);
     const threads = withReadiness(threadsFromNav(nav, await activity(personId, active.institution, caps.audit ? '/audit' : undefined), waiting), readiness, active.role);
     const eo = active.role === 'executive-officer';
@@ -700,7 +723,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const byId = new Map(temples.map(t => [t.id, t]));
     const cache = new Map<string, Promise<People>>();
     const peopleOf = (id: string) => { const t = byId.get(id); if (!t) return Promise.resolve({} as People); if (!cache.has(id)) cache.set(id, modulePeople(session, t, [])); return cache.get(id)!; };
-    const labelOf = (m: string) => moduleMeta[m as keyof typeof moduleMeta]?.label ?? m;
+    const labelOf = (m: string) => m === 'ticketing' ? 'E-tickets' : m === 'funds' ? 'Donations and hundi' : moduleMeta[m as keyof typeof moduleMeta]?.label ?? m;
     const ctx = async (templeId: string, module: string) => {
       const people = await peopleOf(templeId);
       const all = Object.values(people).flat();
@@ -798,12 +821,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       const registryModules = modules.filter(m => m !== 'funds' && m !== 'ticketing');
       if (hospitality && registryModules.length) for (const r of await hospitality.moduleCatalogue.readiness(session, registryModules, staff)) out.set(r.module, r);
       if (funds && modules.includes('funds')) {
-        const [m, pending] = await Promise.all([funds.donations.module(institution), funds.donations.pendingModuleChange(institution)]);
-        out.set('funds', fundsReadiness(m.state, pending, staff,eoFinal));
+        const [m, pending, request] = await Promise.all([funds.donations.module(institution), funds.donations.pendingModuleChange(institution),
+          hospitality ? hospitality.moduleCatalogue.latestRequest(institution, 'funds').catch(() => null) : null]);
+        out.set('funds', fundsReadiness(m.state, pending, staff,eoFinal, request));
       }
       const temple = registry && modules.includes('ticketing') ? await registry.settings(institution).catch(() => null) : null;
       const devices = temple && deviceAdmin ? await deviceAdmin.counts(institution).catch(() => null) : null;
-      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff,eoFinal, devices));
+      const ticketRequest = temple && hospitality ? await hospitality.moduleCatalogue.latestRequest(institution, 'ticketing').catch(() => null) : null;
+      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff,eoFinal, devices, ticketRequest));
       // Prerequisites a service checks itself (Jewellery and heritage needs Donations and hundi open): a first stop on the path, display only.
       for (const [module, r] of out) {
         const pre = modulePrerequisites[module];
@@ -1246,7 +1271,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               add(v.openings.filter(o => o.status === 'counting').length, 'Hundi counts in progress');
             });
           }
-          if (deviceAdmin) read('/temple/devices', async add => add((await deviceAdmin.overview(session)).unassigned.length, 'Unassigned devices'));
+          if (deviceAdmin) read('/temple/counters', async add => add((await deviceAdmin.overview(session)).counters.filter(c => c.status === 'active' && !c.staff.length).length, 'Counters without a worker'));
           if (policies) read('/temple/policies', async (add, notify) => {
             const v = await policies.view(session);
             const pending = v.versions.filter(r => r.status === 'proposed');
@@ -1284,15 +1309,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }, has('staff.assignment.approve'));
           // The Executive Officer's desk leads with the "Open e-ticketing" path until the module is on (src/eticket-path.ts).
           let extra: Record<string, unknown> = {};
-          if (registry && t.templeScope && ((active.role === 'executive-officer' && has('registry.module.request')) || (active.role === 'ticketing-supervisor' && has('tariff.propose'))) && !query.has('approvals')) {
+          if (registry && t.templeScope && ((active.role === 'executive-officer' && has('registry.module.request')) || ((active.role === 'ticketing-supervisor' || active.role === 'ticketing-administrator') && has('tariff.propose'))) && !query.has('approvals')) {
             try {
               const { temple, changes } = await registry.temple(session, active.institution);
               if ((legacyStates[temple.ticketing.state] ?? temple.ticketing.state) !== 'active') {
                 const [people, staff] = await Promise.all([ticketingPeople(session, t.templeScope), access.roleCounts(session).catch(() => null)]);
-                const step = pathStep(ticketingStops(temple, changes, { role: active.role, eoFinal: active.eoFinal }, staff), people);
+                const request = hospitality ? await hospitality.moduleCatalogue.latestRequest(active.institution, 'ticketing').catch(() => null) : null;
+                const step = pathStep(ticketingStops(temple, changes, { role: active.role, eoFinal: active.eoFinal }, staff, request), people);
                 // The supervisor's own stop names the Executive Officer, who approves each price.
                 const eo = people['executive-officer']?.find(p => !p.you);
-                if (!step.person && active.role === 'ticketing-supervisor' && eo) step.person = { name: eo.name, role: 'Executive Officer', phone: eo.phone, phoneText: phoneText(eo.phone) };
+                if (!step.person && active.role !== 'executive-officer' && eo) step.person = { name: eo.name, role: 'Executive Officer', phone: eo.phone, phoneText: phoneText(eo.phone) };
                 extra = { path: step };
               }
             } catch { /* the desk falls back to the module's setup entry */ }
@@ -1317,12 +1343,6 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const orderContact = a === 'governance' && caps.governance && t.templeScope && active.role === 'executive-officer'
           ? await access.courtOrderContact(session, t.templeScope).catch(() => undefined) : undefined;
         if (readiness) readiness.contact = contact;
-        const ticketPath = readiness?.module === 'ticketing' && !readiness.open && registry && t.templeScope && active.role === 'executive-officer' && active.permissions.includes('registry.module.request')
-          ? await (async () => { try {
-              const { temple, changes } = await registry.temple(session, active.institution);
-              const [people, staff] = await Promise.all([ticketingPeople(session, t.templeScope!), access.roleCounts(session).catch(() => null)]);
-              return { temple, changes, people, staff };
-            } catch { return null; } })() : null;
         // Every other module that opens through a Ministry decision: the "Open a module" path for every role at the temple (src/module-path.ts).
         const modulePath = readiness && readiness.module !== 'ticketing' && !readiness.open && t.templeScope
           ? await modulePeople(session, t.templeScope, readiness.milestones.flatMap(m => m.roles)).catch(() => null) : null;
@@ -1345,18 +1365,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               const milestones = milestonesPanel(readiness, name, active.role, home + '?setup=1');
               main = milestones.page(); heading = milestones.options.title;
               // E-ticketing, seen by the Executive Officer: the "Open e-ticketing" path leads; the milestone table stays under "More details".
-              if (readiness.module === 'ticketing' && !readiness.open && registry && t.templeScope && active.role === 'executive-officer' && active.permissions.includes('registry.module.request') && ticketPath) {
-                const { temple, changes, people, staff } = ticketPath;
-                const stops = ticketingStops(temple, changes, { role: active.role, eoFinal: active.eoFinal }, staff);
-                const body = pathCard(stops, people, { more: milestonesBody(readiness, active.role, home + '?setup=1'), moreLabel: 'More details: every milestone' }) +
-                  `<p class="note"><a href="${escapeHtml(templeSettingsUrl)}">Open e-ticketing</a> has the request form and the registry record.</p>`;
-                const pathPanel = buildPanel({ id: 'page-title', title: 'Open e-ticketing', subtitle: name + ' · ' + readiness.label, status: '<span class="chip chip-warn">Not open yet</span>', close: '/temple', back: '/temple', backLabel: 'Overview', body });
-                main = pathPanel.page(); heading = pathPanel.options.title;
-              }
               if (modulePath && !readiness.open && query.get('milestones') !== '1') {
                 const stops = readinessStops(readiness, { role: active.role, eoFinal: active.eoFinal }, { setupHref: home + '?setup=1' });
                 const eo = modulePath['executive-officer']?.find(p => !p.you);
-                const forms = active.permissions.includes('registry.module.request') && readiness.module !== 'funds' ? { request: moduleRequestForm(readiness.module, readiness.label, requestKeyFor('mr')) } : {} as Record<string, string>;
+                const forms = active.permissions.includes('registry.module.request') ? { request: moduleRequestForm(readiness.module, readiness.label, requestKeyFor('mr')) } : {} as Record<string, string>;
                 const body = modulePathCard(stops, modulePath, { label: readiness.label, forms, rules: rulesLine(readiness), escalate: eo ? { ...eo, role: 'executive-officer' } : undefined,
                   more: milestonesBody(readiness, active.role, home + '?setup=1'), moreLabel: 'More details: every step and who acts' });
                 const pathPanel = buildPanel({ id: 'page-title', title: readiness.label, subtitle: name + ' · not open yet', status: '<span class="chip chip-warn">Not open yet</span>', close: '/temple', back: '/temple', backLabel: 'Overview', body });
@@ -1469,7 +1481,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const { temple, changes } = await registry.temple(session, active.institution);
           if (!t.groups.has('tariff')) return notFound();
           const [people, staff] = await Promise.all([t.templeScope ? ticketingPeople(session, t.templeScope) : Promise.resolve({}), access.roleCounts(session).catch(() => null)]);
-          return page(templeSettingsDrawer(temple, changes, active.permissions, { people, staff, viewer: { role: active.role, eoFinal: active.eoFinal } }));
+          const request = hospitality ? await hospitality.moduleCatalogue.latestRequest(active.institution, 'ticketing').catch(() => null) : null;
+          const counters = deviceAdmin ? (await deviceAdmin.counts(active.institution).catch(() => null))?.counters ?? null : null;
+          return page(templeSettingsDrawer(temple, changes, active.permissions, { people, staff, viewer: { role: active.role, eoFinal: active.eoFinal }, request, counters }));
         }
         if (a === 'counter' && b === 'work' && !c) {
           if (active.role !== 'cashier' || !caps.counter || !active.permissions.includes('ticket.issue') || !slots || !bookings) return notFound();
@@ -1893,6 +1907,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return page(detail.coupon.date === view.date ? main : prasadaPage(await pr.overview(session, detail.coupon.date), name, crew), couponDrawer(detail, await couponExtras(hospitality, session, detail.coupon), crew));
           }
           return notFound();
+        }
+        // MA-1: the e-ticket administrator's Counters page (src/counters-page.ts): create a counter, put a worker on it, count the cash handed over.
+        if (a === 'counters' && !b) {
+          if (!deviceAdmin || !caps.devices) return notFound();
+          const ov = await deviceAdmin.overview(session);
+          const workers = active.permissions.includes('counter.manage') ? await access.counterWorkers(session).catch(() => []) : [];
+          const day = hospitality && caps.tills ? await hospitality.tills.day(session, {}).catch(() => null) : null;
+          const names = new Map(workers.map(w => [w.personId, w.name]));
+          return page(countersPage({ temple: name, counters: ov.counters, workers, handovers: day?.tills ?? [], canCreate: ov.canRegister,
+            canAssign: active.permissions.includes('counter.manage'), nameOf: id => names.get(id) ?? id }));
         }
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
@@ -3121,6 +3145,25 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (path === '/v1/gate-devices/enroll') return respond(res, 201, { device: await gateDevices.enroll(session, body) });
           if (path === '/v1/gate-devices/revoke') return respond(res, 200, { device: await gateDevices.revoke(session, body), drawerUrl: devicesUrl });
           return respond(res, 200, await gateDevices.submitBatch(session, body));
+        }
+        // MA-1: one step to a working counter. Outside production the counter gets the built-in test printer, so nobody sets up devices first.
+        case '/v1/counters/create':
+        case '/v1/counters/assign': {
+          if (!deviceAdmin) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const person = typeof body.person === 'string' ? body.person.trim() : '';
+          if (path === '/v1/counters/assign') {
+            const r = await access.assignCounter(session, { person, station: String(body.counter ?? '') });
+            return respond(res, 200, { ...r, drawerUrl: '/temple/counters' });
+          }
+          const counterId = 'counter-' + printKey().slice(0, 8);
+          const counter = await deviceAdmin.registerCounter(session, { id: counterId, name: body.name });
+          if (process.env.MYPRAYER_TEST_PRINTER === 'local') {
+            const printer = await deviceAdmin.registerPrinter(session, { id: counterId + '-printer', name: String(counter.name).slice(0, 50) + ' printer', adapter: 'local-test' });
+            await deviceAdmin.assignPrinter(session, { printer: printer.id, counter: counter.id, version: printer.version, reason: 'Printer for the new counter' });
+          }
+          const assignment = person ? await access.assignCounter(session, { person, station: counter.id }) : null;
+          return respond(res, 201, { counter, assignment, drawerUrl: '/temple/counters' });
         }
         case '/v1/devices/counters/offerings':
         case '/v1/devices/counters':

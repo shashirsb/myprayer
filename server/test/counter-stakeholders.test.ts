@@ -114,6 +114,10 @@ test('Nanjungudu EO-final roster: each ticketing route is focused or denied for 
     'deputy-commissioner':'registry first-hires','registry-operator':'registry','registry-approver':'registry',
     'assistant-commissioner':'registry','jurisdiction-reviewer':'registry',
     'catalogue-reviewer':'catalogue','catalogue-publisher':'catalogue catalogue/publish',
+    // MA-1: the e-ticket administrator does the ticketing supervisor's and device support's work; the staff administrator the access administrator's.
+    'ticketing-administrator':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills reprints devices gate gate/exceptions refunds staff',
+    'staff-administrator':'counter/tills staff',
+    'hundi-administrator':'policies counter/tills refunds finance verification',
   };
   const checked=new Set<string>();
   for(const user of users) for(const a of user.assignments){

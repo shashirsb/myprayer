@@ -113,8 +113,8 @@ export function cashierWork(w: CashierWork) {
   const live = own.find(t => t.open);
   const pending = board?.holds.find(h => h.mine && !h.expired);
   const link = (url: string, label: string) => '<a class="cw-action" href="'+escapeHtml(url)+'">'+escapeHtml(label)+' <span aria-hidden="true">→</span></a>';
-  const supervisor = w.supervisor ? w.supervisor + ' · Ticketing Supervisor' : 'your Ticketing Supervisor';
-  const devices = w.devices ? w.devices + ' · Ticketing Supervisor' : 'your Ticketing Supervisor';
+  const supervisor = w.supervisor ? w.supervisor + ' · E-ticket administrator' : 'your e-ticket administrator';
+  const devices = w.devices ? w.devices + ' · E-ticket administrator' : 'your e-ticket administrator';
   const schedulerRole = w.eoFinal ? 'Ticketing Supervisor' : 'Executive Officer';
   const scheduler = w.scheduler ? w.scheduler + ' · ' + schedulerRole : 'your '+schedulerRole;
   const request = (person: string, task: string, label: string) =>
@@ -126,6 +126,12 @@ export function cashierWork(w: CashierWork) {
     '<p>'+escapeHtml(detail)+'</p>'+action+(digital ? '<a class="cw-check" href="/temple/counter">Sell by UPI or card</a>' : '');
   const printerProblem = board?.printerState === 'unpaired' ? 'Printer pairing needed' :
     board?.printerState === 'offline' ? 'Print agent has not checked in' : board?.printerState === 'unknown' ? 'Printer status unavailable' : '';
+  function closeCounterForm() {
+    const notes = [500, 200, 100, 50, 20, 10, 5, 2, 1];
+    return '<form data-drawer-form data-form="counter-close" action="/v1/ticketing/counter/close" method="post"><fieldset class="denominations"><legend>Cash counted by denomination</legend>'+
+      notes.map(n => '<label>₹'+n+' × <input name="denominations.'+n+'" type="number" min="0" max="99999" value="0"></label>').join('')+
+      '</fieldset><button class="cw-action" type="submit">Close counter and hand over cash</button><p role="alert" data-form-error></p></form>';
+  }
   function requestCash() {
     return w.tills ? '<form class="inline-form" data-drawer-form data-form="till-request" action="/v1/ticketing/tills/request" method="post"><button class="cw-action" type="submit">Request opening cash</button><p role="alert" data-form-error></p></form>' :
       request(supervisor,'Please issue my opening cash for today.','Request opening cash');
@@ -142,8 +148,9 @@ export function cashierWork(w: CashierWork) {
       return show('Sales paused',title,detail,link(counterUrl,'View setup status'));
     }
     if (!w.station) return show('Assignment needed','No counter assigned','Ask your staff administrator to assign you a counter.',link('/staff/sign-in?manage','Check my assignment'));
-    if (w.closing && live?.status === 'open') return show(place,'Close your counter','Count the cash before handing it to '+supervisor+'.',
-      cashierCount(live.id,'open')+'<a class="cw-check" href="'+home+'">Cancel</a>');
+    // MA-1: closing the counter needs no till. The worker counts the cash; the e-ticket administrator counts it again and confirms.
+    if (w.closing && (!live || live.status === 'open')) return show(place,'Close your counter','Count the cash before handing it to '+supervisor+'.',
+      (live ? cashierCount(live.id,'open') : closeCounterForm())+'<a class="cw-check" href="'+home+'">Cancel</a>');
     if (live?.status === 'closing') return show('Handover pending','Hand over your cash','Ask '+supervisor+' to count and receive it.',link('/temple/counter/tills','Check handover'));
     if (live?.stale || (live && !['issued','open'].includes(live.status))) return show('Cash paused', live.stale ? 'Finish your previous shift' : 'Check the cash difference',
       'Ask '+supervisor+' to review this till before taking cash.', link('/temple/counter/tills','Review till'));
@@ -199,8 +206,8 @@ export function cashierWork(w: CashierWork) {
   const omitted = !board?.issue && board?.missing?.length ? '<details class="cw-checklist"><summary>Why are some tickets missing?</summary><p>'+
     escapeHtml(board.missing.join(' ')+' Ask '+scheduler+' to review.')+'</p></details>' : '';
   return '<section class="cw-desk"><img src="/staff/art/print-counter" alt="">'+heading+step()+progress+omitted+
-    (w.setup || !w.station || (w.closing && live?.status === 'open') ? '' : '<nav aria-label="Counter actions"><details><summary>'+icon('registry')+'Today’s sales</summary><small>Latest 25 paid sales at this counter</small><ul>'+
+    (w.setup || !w.station || (w.closing && (!live || live.status === 'open')) ? '' : '<nav aria-label="Counter actions"><details><summary>'+icon('registry')+'Today’s sales</summary><small>Latest 25 paid sales at this counter</small><ul>'+
       (sales || '<li>No paid sales yet.</li>')+'</ul><a href="/temple/counter#find-sale">Find a sale or reprint</a></details>'+
       (w.refunds ? '<a href="/temple/refunds">'+icon('refunds')+'Refunds</a>' : '')+
-      (live?.status === 'open' ? '<a href="'+home+'?close=1">'+icon('counter')+'Close counter</a>' : w.tills ? '<a href="/temple/counter/tills">'+icon('counter')+'Cash till</a>' : '')+'</nav>')+'</section>';
+      (!live || live.status === 'open' ? '<a href="'+home+'?close=1">'+icon('counter')+'Close counter</a>' : w.tills ? '<a href="/temple/counter/tills">'+icon('counter')+'Cash till</a>' : '')+'</nav>')+'</section>';
 }

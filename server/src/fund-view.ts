@@ -1,3 +1,4 @@
+import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
 import { guide } from './workflow.ts';
 // Fund collection screens: donation counter page, record-donation and receipt drawers, the printable donation receipt (A4, browser print,
@@ -343,12 +344,12 @@ function ministryTempleCard(r: MinistryView['rows'][number], view: MinistryView,
   }
   const next: [string, string][] = r.module.state === 'active' ? [['suspended', 'Pause (suspend)'], ['retired', 'Close (retire)']] : r.module.state === 'suspended' ? [['active', 'Switch back on'], ['retired', 'Close (retire)']] : [['active', 'Switch on']];
   const propose = (label: string, state: string, value: string) => form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', t.id) + hidden('state', state) + reason(value), label);
-  if (view.canPropose && r.module.state === 'not_requested') {
+  if (view.canPropose && ministryCascade() && r.module.state === 'not_requested') {
     return wrap('Donations and hundi · your turn', 'switch on donations and hundi',
       `<div class="person-grid">${eo}${peopleCards(people, ['registry-approver'], 'Goes to', [view.personId], 1)}</div><p>The temple cannot ask for this itself: call the Executive Officer to confirm they are ready, then propose it. ${view.sole ? 'You then approve it here: you are the only Ministry officer.' : 'A different registry approver switches it on.'}</p>` +
       `<div class="path-act">${propose('Propose switching on', 'active', FUND_PROPOSE_REASON)}</div>`, 'propose');
   }
-  const changeForm = view.canPropose ? moreDetails(form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', t.id) + select('state', 'Change to', next) +
+  const changeForm = view.canPropose && ministryCascade() ? moreDetails(form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', t.id) + select('state', 'Change to', next) +
     '<label>Reason <textarea name="reason" minlength="5" maxlength="250" required></textarea></label>', 'Propose the change'), r.module.state === 'active' ? 'Pause or close donations and hundi' : 'Change the module') : '';
   return wrap('Donations and hundi', r.module.state === 'not_requested' ? 'not switched on' : r.module.state === 'active' ? 'on' : e(stateWords[r.module.state] ?? r.module.state), eo + summary + changeForm, r.module.state);
 }

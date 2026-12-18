@@ -120,7 +120,7 @@ const scenePrefixes: [string, string][] = [
   // E-ticketing, counter, gate and refunds.
   ['/temple/catalogue', 'module-4'], ['/temple/catalogue/new', 'ticket-1'], ['/temple/catalogue/statewide', 'ministry-hero'], ['/temple/slots', 'ticketing-1'],
   ['/temple/settings', 'temple-feature'], ['/temple/counter', 'print-counter'], ['/temple/counter/tills', 'ticket-6'], ['/temple/reprints', 'ticketing-3'],
-  ['/temple/devices', 'ticket-2'], ['/temple/gate', 'ministry-performance'], ['/temple/gate/exceptions', 'ticket-4'],
+  ['/temple/devices', 'ticket-2'], ['/temple/counters', 'ticket-2'], ['/temple/gate', 'ministry-performance'], ['/temple/gate/exceptions', 'ticket-4'],
   ['/temple/refunds', 'ministry-finance'], ['/temple/refunds/*', 'ticketing-5'], ['/temple/finance', 'ministry-finance'],
   // Funds and hundi.
   ['/temple/donations', 'scene-funds'], ['/temple/donations/ledger', 'ticketing-6'], ['/temple/donations/certificates', 'ministry-registry'],
@@ -237,7 +237,7 @@ function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, rout
     '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Module setup',
     '/temple/counter':context.issueTickets?'Sell tickets':'Find a sale',
     '/temple/counter/tickets':'Assign tickets','/temple/counter/tills':context.issueTickets?'My cash till':'Cash tills',
-    '/temple/devices':'Counters and printers','/temple/reprints':'Review reprints',
+    '/temple/counters':'Counters','/temple/devices':'Counters and printers','/temple/reprints':'Review reprints',
     '/temple/gate':'Scan tickets','/temple/gate/exceptions':'Gate exceptions',
     '/temple/refunds':'Refunds','/temple/finance':'Reconcile collections',
     '/temple/verification':'Verification queue','/temple/policies':'Ticket policies','/ministry/catalogue':'Review offerings',

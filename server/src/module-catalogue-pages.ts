@@ -7,6 +7,7 @@ import { form, hidden, input, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
 import type { ModuleCatalogue } from './module-catalogue.ts';
 import type { TempleIdentity } from './temple-identity.ts';
+import { administratorLabel, administratorOf } from './module-administrators.ts';
 
 const e = escapeHtml;
 export const templeModulesUrl = '/temple/modules';
@@ -27,7 +28,7 @@ function catalogueBody(v: Catalogue) {
       m.preview.suspend ? `Suspension affects ${m.preview.suspend.commitments} commitment(s)${m.preview.suspend.blockedBy.length ? '; suspend ' + e(m.preview.suspend.blockedBy.join(', ')) + ' first' : ''}` : '',
       m.preview.retire?.refusedForCommitments ? 'Retirement refused while commitments remain' : ''].filter(Boolean).join('. ');
     const open = v.requests.find(r => r.module === m.module && r.status === 'requested');
-    const req = v.can.request && !open && !m.pendingChange && m.next.length ? form('/v1/modules/requests', 'module-request', hidden('requestKey', key('mr')) + hidden('module', m.module) + select('to', 'Ask for', m.next.map(n => [n, n === 'active' ? 'Activation' : n === 'suspended' ? 'Suspension' : 'Retirement'] as [string, string])) +
+    const req = v.viewer === 'ministry' && v.can.request && !open && !m.pendingChange && m.next.length ? form('/v1/modules/requests', 'module-request', hidden('requestKey', key('mr')) + hidden('module', m.module) + select('to', 'Ask for', m.next.map(n => [n, n === 'active' ? 'Activation' : n === 'suspended' ? 'Suspension' : 'Retirement'] as [string, string])) +
       textarea('reason', 'Why', 'rows="2" required minlength="10" maxlength="300"'), 'Request', true) : open ? `<span data-request-open="${e(m.module)}">Requested ${e(open.to)}</span>` : m.pendingChange ? `<span data-change-pending="${e(m.module)}">Ministry change pending: ${e(m.pendingChange.to)}</span>` : '';
     const decision = m.pendingChange?.canDecide ? form('/v1/hospitality/module/decide', 'module-decision', hidden('change', m.pendingChange.id) + hidden('returnTo', 'module-catalogue') +
       select('decision', 'Decision', [['', 'Choose a decision'], ['approve', 'Approve'], ['reject', 'Reject']]) + input('reason', 'Decision reason', 'required minlength="5" maxlength="250"'), 'Record decision') : '';
@@ -49,6 +50,46 @@ function catalogueBody(v: Catalogue) {
     rules + `<p data-ticketing-state="${e(v.ticketing.state)}">Ticketing (darshan and seva): ${state(v.ticketing.state)} — managed in the temple registry.</p>` + catalogue + section('Requests', requests) + impacts;
 }
 
+// MA-1 (Shashi 2026-12-18): the temple's own view. One card per module: open or not, the request in flight with its three steps (the module's
+// administrator asks, the Executive Officer approves, the District Commissioner approves), and the one thing the viewer can do. The Executive
+// Officer sees the requests waiting for them first. No switch: the District Commissioner's approval opens or closes the module.
+const stepsOf = (r: Catalogue['requests'][number] | undefined, open: boolean) => {
+  const eoDone = !!r && (r.status === 'requested' || r.status === 'forwarded');
+  const steps: [string, 'done' | 'now' | 'later', string][] = [
+    ['Administrator asks', r ? 'done' : 'now', r ? 'Asked ' + r.requestedAt.slice(0, 10) + ': “' + r.reason + '”' : 'Not asked yet'],
+    ['Executive Officer approves', eoDone ? 'done' : r ? 'now' : 'later', eoDone ? (r!.eoApproved?.note ?? 'Approved') : r ? 'Waiting for the EO' : 'After the request'],
+    ['District Commissioner approves', eoDone ? 'now' : 'later', eoDone ? 'Waiting for the District Commissioner' : 'After the EO approves'],
+    [r?.to === 'active' || !r ? 'Open' : 'Closed', 'later', r?.to === 'active' || !r ? (open ? 'Open' : 'Opens the moment the DC approves') : 'Closes the moment the DC approves']];
+  return `<ol class="ma-steps" data-ma-steps>${steps.map(([t, st, d]) => `<li data-ma-step="${st}"><b>${e(t)}</b><small>${e(d)}</small></li>`).join('')}</ol>`;
+};
+export function templeModulesBody(v: Catalogue) {
+  const rows = [...v.others.map(o => ({ module: o.module, label: o.label, does: o.module === 'ticketing' ? 'Darshan and seva tickets at the counter and gate.' : 'Donation receipts, hundi counting and bank deposits.', state: o.state, next: o.next })),
+    ...v.modules.map(m => ({ module: m.module, label: m.label, does: m.does, state: m.state, next: m.next }))];
+  const labelOf = (module: string) => rows.find(r => r.module === module)?.label ?? module;
+  const awaiting = v.eo ? v.requests.filter(r => r.status === 'awaiting_eo') : [];
+  const eoCards = awaiting.map(r => `<section class="ma-card" data-ma-eo="${e(r.module)}:${e(r.to)}"><p class="ma-kicker">${r.to === 'active' ? 'Open a module' : 'Close a module'}</p><h3>${e(labelOf(r.module))}</h3>` +
+    `<p>${e(administratorLabel(r.requestedRole ?? '') ?? 'Administrator')} asks: “${e(r.reason)}”</p>` +
+    form('/v1/modules/requests/eo', 'module-request-eo-approve', hidden('request', r.id) + hidden('outcome', 'approve') + textarea('note', 'Note for the District Commissioner', 'rows="2" required minlength="5" maxlength="300"', `Checked. Please ${r.to === 'active' ? 'open' : 'close'} ${labelOf(r.module)}.`), 'Approve and send to the DC') +
+    `<details class="decide-back"><summary>Send back instead</summary>${form('/v1/modules/requests/eo', 'module-request-eo-back', hidden('request', r.id) + hidden('outcome', 'send_back') + textarea('note', 'Why it goes back', 'rows="2" required minlength="5" maxlength="300"'), 'Send back')}</details></section>`).join('');
+  const cards = rows.map(m => {
+    const open = m.state === 'active';
+    const r = v.requests.find(x => x.module === m.module && (x.status === 'awaiting_eo' || x.status === 'requested'));
+    const mine = v.asks.includes(m.module);
+    const status = r ? (r.status === 'awaiting_eo' ? chip('Waiting for the EO', 'neutral') : chip('Waiting for the District Commissioner', 'neutral')) : open ? chip('Open', 'ok') : chip('Not open', 'neutral');
+    const to = open ? 'suspended' : 'active';
+    const ask = !r && mine && m.next.includes(to) ? form('/v1/modules/requests', open ? 'module-close-request' : 'module-open-request', hidden('requestKey', key('mr')) + hidden('module', m.module) + hidden('to', to) +
+      textarea('reason', open ? 'Why it should close (goes to the EO)' : 'Why (goes to the EO)', 'rows="2" required minlength="10" maxlength="300"', open ? '' : `We are ready to start using ${m.label}.`), open ? 'Ask to close' : 'Ask to open', true) : '';
+    const withdraw = r && r.requestedBy === v.personId ? form('/v1/modules/requests/withdraw', 'module-request-withdraw', hidden('request', r.id), 'Withdraw the request', true) : '';
+    const admin = administratorOf(m.module);
+    const who = !r && !mine && !open ? `<p class="note">Only the ${e(administratorLabel(admin ?? '') ?? 'module administrator')} asks to open it.</p>` : '';
+    return `<section class="ma-card" data-ma-module="${e(m.module)}:${e(m.state)}"><header><div><h3>${e(m.label)}</h3><small>${e(m.does)}</small></div>${status}</header>` +
+      (r ? stepsOf(r, open) : '') + who + ask + withdraw + `</section>`;
+  }).join('');
+  return (awaiting.length ? section('Waiting for you', `<p class="note">If you approve, the request goes to the District Commissioner. One decision each.</p>${eoCards}`) : '') +
+    `<p class="note">The module’s administrator asks to open or close it. The EO approves, then the District Commissioner approves, and the module is open (or closed). Nothing else to switch on.</p>` +
+    `<div class="ma-cards" data-module-cards>${cards}</div>`;
+}
+
 function identityBody(v: Versions, back: string) {
   const langs = v.languages;
   const current = v.current ? `<div data-identity-current="${v.current.version}">${langs.map(l => `<p lang="${e(l)}" data-identity-name="${e(l)}"><strong>${e(v.current!.content.names[l] ?? '')}</strong> · ${e(v.current!.content.deity[l] ?? '')}</p>`).join('')}` +
@@ -66,7 +107,8 @@ function identityBody(v: Versions, back: string) {
 export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string): Promise<{ main: Panel }> {
   const v = await cat.catalogue(session);
   const i = await id.versions(session).catch(() => null);
-  return { main: drawer({ id: 'page-title', title: 'Modules and identity', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: catalogueBody(v) + (i ? identityBody(i, templeModulesUrl) : '') }) };
+  const more = `<details class="path-more" data-module-tables><summary>More details: dependencies, setup, rules and every request as a table</summary><div class="path-more-body">${catalogueBody(v)}</div></details>`;
+  return { main: drawer({ id: 'page-title', title: 'Modules', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: templeModulesBody(v) + more + (i ? identityBody(i, templeModulesUrl) : '') }) };
 }
 // `ticketing`: temples that asked to open e-ticketing (the registry path, src/registry.ts), listed with the other requests so the Ministry
 // operator finds them where the desk sends them. Each row links to the temple's registry page, where the forward form is.

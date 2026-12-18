@@ -1,3 +1,4 @@
+import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Jewellery & Heritage (Module 15) screens: the temple register page (items, ritual issues, inspections, discrepancies, insurance cover, loss and
 // damage incidents) with right-drawer flows for each, a recipient-only view for priests, and the Ministry page (counts and statuses per temple in
@@ -406,7 +407,7 @@ function ministryPage(v: MinistryView) {
       const next = x.module === 'active' ? [['suspended', 'Suspend'], ['retired', 'Retire']] : [['active', 'Switch on']];
       const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'heritage-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + `<label>Reason (you can change it) <input name="reason" minlength="5" maxlength="250" required autocomplete="off" value="Checked the temple and its request. Approved."></label>`, ch.to === 'active' ? 'Approve switching it on' : `Approve: ${words(ch.from)} to ${words(ch.to)}`)
           : `<span data-module-pending>${e(words(ch.from))} to ${e(words(ch.to))}, proposed by ${e(ch.proposedBy)}. A different approver with jurisdiction decides.</span>`)
-        : v.canPropose ? form('/v1/hospitality/module/propose', 'heritage-module-propose', hidden('temple', x.temple.id) + hidden('module', 'heritage') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
+        : v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', 'heritage-module-propose', hidden('temple', x.temple.id) + hidden('module', 'heritage') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
       return [e(x.temple.name), x.module === 'active' ? 'On' : e(words(x.module)), action];
     }), empty: 'No temples in your scope.' }), { id: 'module-enablement' }) : '';
   const missing = v.rows.reduce((n, r) => Math.max(n, r.rulesMissing), 0);

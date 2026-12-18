@@ -1,5 +1,6 @@
 // Synthetic test roster (isolated development only; excluded from the production image via .dockerignore and the Dockerfile).
 // Pure data: no credentials live here. Passwords are generated at seed time and written to a gitignored local file.
+import { moduleAdministrators } from '../src/module-administrators.ts';
 import { allRoles, isAuthorityPermission, isMinistryRole, needsCase, needsStation, needsWorkOrder, roleTemplate } from '../src/roles.ts';
 import type { Account, Assignment } from '../src/access.ts';
 import type { TempleSummary } from '../src/oversight.ts';
@@ -22,6 +23,8 @@ const requesterRole: Record<string, string> = {
   'hrice-commissioner': 'department-secretariat', 'deputy-commissioner': 'jurisdiction-reviewer', 'assistant-commissioner': 'jurisdiction-reviewer',
   'sanctioner': 'jurisdiction-reviewer', 'committee-chair': 'executive-officer', 'trustee': 'executive-officer', 'appointed-administrator': 'executive-officer',
 };
+// MA-1: a module administrator's requester is the one of the role it replaces (the accountant where none is named).
+for (const [role, a] of Object.entries(moduleAdministrators)) requesterRole[role] = a.from.map(f => requesterRole[f]).find(Boolean) ?? 'accountant';
 
 type Place = { institution: string; jurisdiction?: string };
 // Every tenant in which a role can be exercised: ministry roles at state (and per district for jurisdictional ones), temple roles at each temple.

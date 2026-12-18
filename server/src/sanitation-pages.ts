@@ -1,3 +1,4 @@
+import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 12 screens. Temple: the sanitation board (rounds in a window, overdue rounds and inspections, open corrective actions, areas,
 // checklists and the SN rules in effect) with right drawers for a new area, an area (links to rooms and assets, schedule rounds), checklist
@@ -515,7 +516,7 @@ function ministryPage(v: MinistryView) {
       const next = x.module === 'active' ? [['suspended', 'Suspend'], ['retired', 'Retire']] : [['active', 'Activate']];
       const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'sanitation-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), `Approve: ${ch.from} → ${ch.to}`)
           : `<span data-module-pending>${e(ch.from)} → ${e(ch.to)} proposed by ${e(ch.proposedBy)}; a different approver with jurisdiction decides</span>`)
-        : v.canPropose ? form('/v1/hospitality/module/propose', 'sanitation-module-propose', hidden('temple', x.temple.id) + hidden('module', 'sanitation') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
+        : v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', 'sanitation-module-propose', hidden('temple', x.temple.id) + hidden('module', 'sanitation') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
       return [e(x.temple.name), e(x.module), action];
     }), empty: 'No temples in your scope.' })) : '';
   const w = v.rows[0]?.window ?? sanitationDefaults.ministryWindowDays;

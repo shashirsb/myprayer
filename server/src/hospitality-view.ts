@@ -1,3 +1,4 @@
+import { ministryCascade } from './ministry-line.ts';
 import { guide } from './workflow.ts';
 // Accommodation and food/prasada screens: the accommodation front-desk page (availability, arrivals, in-house, departures, rates and blocks)
 // with setup, new-booking and booking drawers; the prasada counter page (slots, coupons, counter fulfilment) with setup, issue and coupon
@@ -304,7 +305,7 @@ export function ministryHospitalityPage(v: MinistryView) {
         + form('/v1/hospitality/module/decide', module + '-module-reject', hidden('change', change.id) + hidden('decision', 'reject') + '<label>Reason <input name="reason" minlength="5" maxlength="250" required></label>', 'Reject', true)
       : change.proposedBy === v.personId ? ' (you proposed it; an independent approver decides)' : '') : '';
     const next = state === 'active' ? [['suspended', 'Suspend'], ['retired', 'Retire']] : state === 'suspended' ? [['active', 'Reactivate'], ['retired', 'Retire']] : [['active', 'Activate']];
-    const propose = !change && v.canPropose ? form('/v1/hospitality/module/propose', module + '-module-propose', hidden('temple', r.temple.id) + hidden('module', module) + select('state', 'Change to', next as [string, string][]) +
+    const propose = !change && v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', module + '-module-propose', hidden('temple', r.temple.id) + hidden('module', module) + select('state', 'Change to', next as [string, string][]) +
       '<label>Reason <input name="reason" minlength="5" maxlength="250" required></label>', 'Propose') : '';
     return `<span data-module-state="${module}:${e(state)}">${e(state.replace('_', ' '))}</span>${pending}${propose}`;
   };

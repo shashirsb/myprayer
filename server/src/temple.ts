@@ -82,7 +82,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.counter || caps.reprints || caps.tills || caps.assignTickets) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
     ...(caps.counter ? [{ label: caps.selling ? 'Sell tickets' : 'Find a sale', href: '/temple/counter', match: [] }] : []),
     ...(caps.assignTickets ? [{ label: 'Assign tickets', href: '/temple/counter/tickets' }] : []),
-    ...(caps.tills ? [{ label: 'Cash tills', href: '/temple/counter/tills' }] : []),
+    ...(caps.tills ? [{ label: 'Cash handover', href: '/temple/counter/tills' }] : []),
     ...(caps.reprints ? [{ label: 'Reprint approvals', href: '/temple/reprints' }] : []),
   ] });
   if (caps.gate || caps.exceptions) nav.push({ id: 'gate', label: 'Gate', icon: 'gate', links: [
@@ -131,7 +131,8 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
   if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/temple/reports', match: ['/temple/reports'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
-  if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
+  // MA-1: counters are created and staffed on one page; the device screen (real receipt printers, gate devices) stays reachable from it.
+  if (caps.devices) nav.push({ id: 'devices', label: 'Counters', icon: 'devices', href: '/temple/counters', match: ['/temple/counters', '/temple/devices'] });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
   if (caps.upi) nav.push({ id: 'upi-setup', label: 'UPI payments', icon: 'finance', href: '/temple/upi-setup' });
   if (caps.audit) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', match: ['/audit'], links: [
@@ -334,8 +335,8 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     steps.push(['/temple/prasada', 'Prasada counter', 'Issue coupons for a service slot and serve them at the counter.']);
   }
   if (caps.devices) {
-    cards.push({ id: 'devices', href: '/temple/devices', title: 'Devices', description: 'Counters, printers and enrolled gate devices.', icon: 'devices' });
-    steps.push(['/temple/devices', 'Manage devices', 'Register, assign, disable and enroll; every change is audited.']);
+    cards.push({ id: 'devices', href: '/temple/counters', title: 'Counters', description: 'Create a counter, put a worker on it and count the cash handed over.', icon: 'devices' });
+    steps.push(['/temple/counters', 'Counters', 'Create a counter and put a worker on it; every change is audited.']);
   }
   if (caps.audit) {
     cards.push({ id: 'audit', href: '/audit', title: 'Audit and lineage', description: 'Evidence for this temple and the trace of any booking.', art: art.audit, icon: 'audit' });
@@ -367,7 +368,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   const todo = [...due.values()];
   const preferred = issue ? ['/temple/counter', '/temple/counter/tills']
     : active.role === 'accountant' ? ['/temple/finance','/temple/refunds']
-    : active.role === 'ticketing-supervisor' ? ['/temple/counter/tickets','/temple/counter/tills']
+    : active.role === 'ticketing-supervisor' || active.role === 'ticketing-administrator' ? ['/temple/counters','/temple/counter/tickets']
     : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
   const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];
   const available = ordered.filter(([url]) => {
@@ -398,11 +399,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
 
 function shiftPlan(action?: HomeAction) {
   const steps = [
-    ['Cash till', 'Check your till status. If opening cash is issued, count it and accept the amount before taking cash.', '/temple/counter/tills'],
     ['Sell tickets', 'Choose tickets and confirm payment before printing. Resume an existing sale first.', '/temple/counter'],
-    ['Finish your shift', 'Count all the cash, close the till and hand it to the supervisor for a separate count.', '/temple/counter/tills'],
+    ['Close your counter', 'Count all the cash, close the counter and hand the cash to the e-ticket administrator, who counts it again.', '/temple/counter/work?close=1'],
   ];
-  if (action?.href.startsWith('/temple/counter/holds/')) steps[1] = ['Resume sale', 'Check the payment status before collecting any money.', action.href];
+  if (action?.href.startsWith('/temple/counter/holds/')) steps[0] = ['Resume sale', 'Check the payment status before collecting any money.', action.href];
   return '<section class="desk-steps"><h2>Your shift</h2>' + steps.map(([label, detail, href], index) =>
     '<a href="'+escapeHtml(href)+'"><span>'+ (index + 1) +'</span><div><b>'+label+'</b><small>'+detail+'</small></div><span aria-hidden="true">→</span></a>').join('') + '</section>';
 }

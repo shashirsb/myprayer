@@ -1,3 +1,4 @@
+import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 19 screens (Institutional Extensions). Temple: the institutions hub (six capabilities and their state), one page per capability
 // (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions) and the public cards, each
@@ -557,7 +558,7 @@ function ministryPage(v: Ministry, people: People = {}) {
       const next = state === 'active' ? [['suspended', 'Pause'], ['retired', 'Close']] : [['active', 'Switch on']];
       const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'institution-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + why('Checked the request'), 'Approve: ' + changeWords(ch.to).toLowerCase())
         : `<span data-module-pending>${e(changeWords(ch.to))} asked by ${e(nameOf(people, ch.proposedBy))}; a different approver for this district decides</span>`)
-        : v.canPropose ? form('/v1/hospitality/module/propose', 'institution-module-propose', hidden('temple', r.temple.id) + hidden('module', c.id) + select('state', 'Change to', next as [string, string][]) + input('reason', 'Why', 'minlength="5" maxlength="250" required placeholder="For example: the temple asked for it"'), 'Send for approval') : '';
+        : v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', 'institution-module-propose', hidden('temple', r.temple.id) + hidden('module', c.id) + select('state', 'Change to', next as [string, string][]) + input('reason', 'Why', 'minlength="5" maxlength="250" required placeholder="For example: the temple asked for it"'), 'Send for approval') : '';
       return [e(r.temple.name), e(services[c.id as Capability]?.name ?? c.label), `<span title="${e(state)}">${e(stateWords(state))}</span>`, action];
     })), empty: 'No temples in your scope.' })) : '';
   const missing = [...new Set(v.rows.flatMap(r => r.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));

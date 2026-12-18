@@ -14,6 +14,7 @@ import { guide, resolution } from './workflow.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { assignableRoles, isMinistryRole, roleTemplate } from './roles.ts';
+import { administratorLabel, administratorOf, moduleAdministrators, replacedByAdministrator } from './module-administrators.ts';
 
 export type MilestoneState = 'done' | 'waiting' | 'todo';
 export type Milestone = {
@@ -48,7 +49,7 @@ const e = escapeHtml;
 export const roleLabel = (role: string) => ({
   'executive-officer': 'Executive Officer', 'registry-operator': 'Ministry registry operator', 'registry-approver': 'Ministry registry approver',
   'appointed-administrator': 'Appointed administrator', 'access-administrator': 'Access administrator', 'grant-approver': 'Grant approver',
-  'deputy-commissioner': 'District Commissioner',
+  'deputy-commissioner': 'District Commissioner', ...Object.fromEntries(Object.keys(moduleAdministrators).map(r => [r, administratorLabel(r)!])),
 } as Record<string, string>)[role] ?? (role[0].toUpperCase() + role.slice(1)).replace(/-/g, ' ');
 // Temple roles whose permission template holds a permission (the people who can act on a step at the temple).
 export const templeRolesWith = (permission: string, eoFinal=false) => assignableRoles().filter(r => !isMinistryRole(r) && roleTemplate(r,eoFinal).includes(permission));
@@ -87,7 +88,7 @@ export const moduleHome: Record<string, string> = {
 };
 
 // The people who do the module's daily work (the staff milestone). Oversight is answered by the executive officer; it has none.
-export const workingRoles: Record<string, string[]> = {
+const baseWorkingRoles: Record<string, string[]> = {
   accommodation: ['accommodation-worker', 'accommodation-supervisor', 'housekeeper'], prasada: ['kitchen-lead', 'meal-worker'],
   grievances: ['helpdesk-operator', 'grievance-officer'], rituals: ['ritual-lead', 'ritual-worker'], sanitation: ['module-supervisor'],
   festivals: ['module-supervisor', 'crowd-worker'], governance: ['committee-member', 'committee-chair'], amenities: ['module-supervisor'],
@@ -97,6 +98,11 @@ export const workingRoles: Record<string, string[]> = {
   scholarships: ['module-supervisor'], affiliates: ['module-supervisor'], funds: ['cashier', 'hundi-counter', 'accountant'],
   ticketing: ['cashier', 'gate-verifier'],
 };
+// MA-1: each module's administrator plus its workers. A retired supervisor-type role is shown as the module's administrator.
+export const workingRoles: Record<string, string[]> = Object.fromEntries(Object.entries(baseWorkingRoles).map(([module, roles]) => {
+  const admin = administratorOf(module);
+  return [module, [...new Set([...(admin ? [admin] : []), ...roles.filter(r => !replacedByAdministrator[r])])]];
+}));
 // The permission that records each kind of setup record (the service checks it when the record is created).
 export const setupPermission: Record<string, string | null> = {
   facilities: 'slot.configure', roomTypes: 'slot.configure', offerings: 'slot.configure', ingredients: 'slot.configure', sanitationAreas: 'slot.configure',
@@ -114,26 +120,32 @@ export function staffMilestone(module: string, counts: Record<string, number> | 
   const roles = workingRoles[module];
   if (!roles?.length || !counts) return null;
   const missing = roles.filter(r => !counts[r]);
-  return { id: 'staff', title: 'Assign staff to the working roles', who: eoFinal ? 'Access Administrator proposes, Executive Officer approves' : 'Access administrator or Executive Officer proposes, Grant approver approves',
-    roles: eoFinal ? ['access-administrator','executive-officer'] : ['access-administrator', 'executive-officer', 'grant-approver'], state: missing.length ? 'todo' : 'done', block: false,
+  return { id: 'staff', title: 'Assign staff to the working roles', who: eoFinal ? 'Staff administrator proposes, Executive Officer approves' : 'Staff administrator or Executive Officer proposes, Grant approver approves',
+    roles: eoFinal ? ['staff-administrator','executive-officer'] : ['staff-administrator', 'executive-officer', 'grant-approver'], state: missing.length ? 'todo' : 'done', block: false,
     status: roles.map(r => `${roleLabel(r)} ${counts[r] ?? 0}`).join(' · '), note: 'Needed to work; the system does not block on it', href: '/temple/staff', action: 'Staff roster' };
 }
 
 // Activation milestones from the module state, the latest request and the pending change (hospitality registry modules).
-export function activationMilestones(state: string, request: { status: string; to: string; requestedAt: string; declined?: { note: string } } | null,
-  pending: { proposedAt: string; to: string } | null, approvedAt?: string): Milestone[] {
+// MA-1 (Shashi 2026-12-18): three steps, nothing else. The module's administrator asks (the EO may ask too), the Executive Officer approves,
+// the District Commissioner approves (the Ministry's registry approver while cascading Ministry approval is switched on), and it is open.
+export function activationMilestones(state: string, request: { status: string; to: string; requestedAt: string; declined?: { note: string; eo?: boolean }; eoApproved?: { at: string } } | null,
+  pending: { proposedAt: string; to: string } | null, approvedAt?: string, module?: string): Milestone[] {
   const open = state === 'active';
-  const asking = request && request.to === 'active' && (request.status === 'requested' || request.status === 'forwarded');
-  const verb = state === 'not_requested' ? 'activate' : 'reactivate';
-  const ask: Milestone = { id: 'request', title: `Ask the Ministry to ${verb}`, who: 'Executive Officer', roles: ['executive-officer'], block: true,
-    state: open || pending || asking ? 'done' : 'todo',
-    status: open ? 'Done' : asking ? `Requested ${day(request!.requestedAt)}` : pending ? 'Proposed by the Ministry' : request?.status === 'declined' ? `Declined: ${request.declined?.note ?? ''}` : state === 'not_requested' ? 'Not requested yet' : `Module ${state}`,
-    href: '/temple/modules', action: open || pending || asking ? undefined : 'Request' };
-  const forward: Milestone = { id: 'forward', title: 'Forward as a module change', who: 'Ministry registry operator', roles: ['registry-operator'], block: true,
-    state: open || pending ? 'done' : asking ? 'waiting' : 'todo', status: open ? 'Done' : pending ? `Proposed ${day(pending.proposedAt)}` : asking ? `Waiting since ${day(request!.requestedAt)}` : 'After the request' };
-  const approve: Milestone = { id: 'approve', title: 'Approve activation', who: 'Ministry registry approver', roles: ['registry-approver'], block: true, note: 'A different officer from the one who forwarded it',
-    state: open ? 'done' : pending ? 'waiting' : 'todo', status: open ? (approvedAt ? `Approved ${day(approvedAt)}` : 'Active') : pending ? `Waiting since ${day(pending.proposedAt)}` : 'After it is forwarded' };
-  return [ask, forward, approve];
+  const live = request && request.to === 'active' ? request.status : null;
+  const withEo = live === 'awaiting_eo';
+  const withMinistry = live === 'requested' || live === 'forwarded' || !!pending;
+  const closed = state === 'suspended' || state === 'retired';
+  const verb = closed ? 'reopen' : 'open';
+  const admin = module ? administratorOf(module) : undefined;
+  const ask: Milestone = { id: 'request', title: `Ask to ${verb} it`, who: admin ? `${administratorLabel(admin)} (or the Executive Officer)` : 'Executive Officer', roles: admin ? [admin, 'executive-officer'] : ['executive-officer'], block: true,
+    state: open || withEo || withMinistry ? 'done' : 'todo',
+    status: open ? 'Done' : withEo || withMinistry ? `Asked ${day(request?.requestedAt ?? pending?.proposedAt)}` : request?.status === 'declined' ? `Sent back: ${request.declined?.note ?? ''}` : closed ? `Module ${state}` : 'Not asked yet',
+    href: '/temple/modules', action: open || withEo || withMinistry ? undefined : 'Ask' };
+  const eo: Milestone = { id: 'eo', title: 'Executive Officer approves', who: 'Executive Officer', roles: ['executive-officer'], block: true,
+    state: open || withMinistry ? 'done' : withEo ? 'waiting' : 'todo', status: open || withMinistry ? 'Approved' : withEo ? `Waiting since ${day(request!.requestedAt)}` : 'After the request', href: '/temple/modules' };
+  const approve: Milestone = { id: 'approve', title: 'District Commissioner approves', who: 'District Commissioner', roles: ['registry-approver'], block: true,
+    state: open ? 'done' : withMinistry ? 'waiting' : 'todo', status: open ? (approvedAt ? `Approved ${day(approvedAt)}` : 'Active') : withMinistry ? `Waiting since ${day(request?.eoApproved?.at ?? pending?.proposedAt)}` : 'After the EO approves' };
+  return [ask, eo, approve];
 }
 
 const segments = (r: Readiness) => r.milestones.map(m => `<span data-segment="${m.state}"></span>`).join('');
@@ -143,8 +155,6 @@ const markLabel = { done: 'Done', waiting: 'In progress', todo: 'Not started' } 
 
 export function nextMilestone(r: Readiness) {
   const unfinished = r.milestones.filter(m => m.state !== 'done');
-  if (r.module === 'ticketing' && r.state === 'awaiting_approval') return unfinished.find(m => m.id === 'approve');
-  if (r.module === 'ticketing' && r.state === 'configuring') return unfinished.find(m => m.id === 'setup');
   return unfinished.find(m => m.id === 'dependencies') ?? unfinished[0];
 }
 export function handoff(r: Readiness, role: string) {
@@ -156,9 +166,9 @@ export function handoff(r: Readiness, role: string) {
       'The Executive Officer needs to finish setting up darshan, seva, prices and time slots before sales can start.';
   }
   if (step.id === 'request' && step.roles.includes('executive-officer')) {
-    return (r.contact ? 'Contact ' + r.contact + ' first. ' : '') +
-      'The Executive Officer needs to request ' + (r.state === 'not_requested' ? 'activation' : 'reactivation') +
-      ' of ' + r.label + ' from the Ministry.';
+    const admin = step.roles.find(x => x !== 'executive-officer');
+    return (r.contact ? 'Contact ' + r.contact + ' first. ' : '') + (admin ? 'The ' + (administratorLabel(admin) ?? 'module administrator') + ' or the Executive Officer' : 'The Executive Officer') +
+      ' needs to ask to ' + (r.state === 'suspended' || r.state === 'retired' ? 'reopen ' : 'open ') + r.label + '. The EO approves, then the District Commissioner.';
   }
   const contact = r.contact ? 'Contact ' + r.contact + ' first.' :
     'Reporting contact unavailable. ' + (role === 'executive-officer' || step.roles.includes('executive-officer')
@@ -214,42 +224,27 @@ export function readinessLine(r: Readiness, milestonesHref: string) {
 }
 
 // Fund collection: the Ministry proposes and a different Ministry officer approves the fund module (src/funds.ts proposeModule/decideModule).
-export function fundsReadiness(state: string, pending: { proposedAt: string } | null, staff: Record<string, number> | null, eoFinal=false): Readiness {
+type ActivationRequest = Parameters<typeof activationMilestones>[1];
+// Donations and hundi (MA-1): the hundi administrator asks, the EO approves, the District Commissioner approves.
+export function fundsReadiness(state: string, pending: { proposedAt: string; to?: string } | null, staff: Record<string, number> | null, eoFinal=false, request: ActivationRequest = null): Readiness {
   const open = state === 'active';
-  const milestones: Milestone[] = [
-    { id: 'forward', title: 'Propose the fund module for this temple', who: 'Ministry registry operator', roles: ['registry-operator'], block: true,
-      state: open || pending ? 'done' : 'todo', status: open ? 'Done' : pending ? `Proposed ${day(pending.proposedAt)}` : state === 'not_requested' ? 'Not proposed yet' : `Module ${state}` },
-    { id: 'approve', title: 'Approve the fund module', who: 'Ministry registry approver', roles: ['registry-approver'], block: true, note: 'A different officer from the one who proposed it',
-      state: open ? 'done' : pending ? 'waiting' : 'todo', status: open ? 'Active' : pending ? `Waiting since ${day(pending.proposedAt)}` : 'After it is proposed' },
-  ];
+  const milestones: Milestone[] = activationMilestones(state, request, pending ? { proposedAt: pending.proposedAt, to: pending.to ?? 'active' } : null, undefined, 'funds');
   const people = staffMilestone('funds', staff,eoFinal);
   if (people) milestones.push(people);
   return { module: 'funds', label: 'Donations and hundi', state, open, milestones };
 }
 
-// E-ticketing: the Ministry opens setup (configuring), the temple sets up its catalogue, tariffs and slots, and the Ministry switches it on
-// (src/registry.ts proposeTicketing and decide; the temple's sales are refused until the state is active).
-export function ticketingReadiness(state: string, staff: Record<string, number> | null, eoFinal=false, devices?: { counters: number; printers: number } | null): Readiness {
-  const open = state === 'active', past = (states: string[]) => open || states.includes(state);
-  const milestones: Milestone[] = [
-    { id: 'forward', title: 'Open e-ticketing setup for this temple', who: 'Ministry registry operator proposes, Ministry registry approver approves', roles: ['registry-operator', 'registry-approver'],
-      block: true, state: past(['configuring', 'awaiting_approval']) ? 'done' : 'todo', status: past(['configuring', 'awaiting_approval']) ? 'Done' : state === 'not_requested' || state === 'requested' ? 'Not opened yet' : `Module ${state}` },
-    { id: 'setup', title: 'Set up darshan and seva, tariffs and slots', who: eoFinal ? 'Ticketing Supervisor' : 'Executive Officer', roles: [eoFinal ? 'ticketing-supervisor' : 'executive-officer'], block: false,
-      state: open ? 'done' : state === 'configuring' || state === 'awaiting_approval' ? 'waiting' : 'todo', status: open ? 'Done' : state === 'configuring' ? 'In progress' : state === 'awaiting_approval' ? 'Submitted' : 'After setup is opened',
-      href: '/temple/catalogue', action: 'Continue setup' },
-    { id: 'approve', title: 'Switch e-ticketing on', who: 'Ministry registry operator proposes, Ministry registry approver approves', roles: ['registry-operator', 'registry-approver'], block: true,
-      state: open ? 'done' : state === 'configuring' || state === 'awaiting_approval' ? 'waiting' : 'todo', status: open ? 'Active' : state === 'suspended' || state === 'retired' ? `Module ${state}` : 'After setup' },
-  ];
-  // Counters and printers (src/device-admin.ts counts): the ticketing supervisor registers them during setup; a cashier is assigned to a
-  // registered counter, so the staff milestone depends on it. Nothing refuses on it at switch-on, so it is not a block.
-  if (devices) {
-    const ready = devices.counters > 0 && devices.printers > 0;
-    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-    milestones.splice(2, 0, { id: 'devices', title: 'Register counters and printers', who: 'Ticketing Supervisor', roles: ['ticketing-supervisor'], block: false,
-      state: ready ? 'done' : 'todo', status: !devices.counters ? 'No counter yet' : `${plural(devices.counters, 'counter')} · ${plural(devices.printers, 'printer')} assigned`,
-      note: 'Needed before a cashier can be given a counter', href: '/temple/devices', action: ready ? undefined : devices.counters ? 'Add a printer' : 'Register a counter' });
-  }
+// E-tickets (MA-1): asked for, approved by the EO and the District Commissioner, and open. Then the e-ticket administrator adds tickets and
+// prices, creates counters and puts workers on them (nothing refuses on those: they are not blocks).
+export function ticketingReadiness(state: string, staff: Record<string, number> | null, eoFinal=false, devices?: { counters: number; printers: number } | null, request: ActivationRequest = null, pending: { proposedAt: string; to: string } | null = null): Readiness {
+  const open = state === 'active';
+  const milestones: Milestone[] = activationMilestones(state, request, pending, undefined, 'ticketing');
+  milestones.push({ id: 'setup', title: 'Add darshan and seva, prices and slots', who: 'E-ticket administrator', roles: ['ticketing-administrator'], block: false,
+    state: open ? 'done' : 'todo', status: open ? 'Open the catalogue any time' : 'After it opens', href: '/temple/catalogue', action: 'Open the catalogue' });
+  if (devices) milestones.push({ id: 'devices', title: 'Create counters and put workers on them', who: 'E-ticket administrator', roles: ['ticketing-administrator'], block: false,
+    state: devices.counters > 0 ? 'done' : 'todo', status: devices.counters ? `${devices.counters} counter${devices.counters === 1 ? '' : 's'}` : 'No counter yet',
+    href: '/temple/counters', action: devices.counters ? undefined : 'Create a counter' });
   const people = staffMilestone('ticketing', staff,eoFinal);
   if (people) milestones.push(people);
-  return { module: 'ticketing', label: 'E-ticketing counter and gate', state, open, milestones };
+  return { module: 'ticketing', label: 'E-tickets', state, open, milestones };
 }

@@ -60,6 +60,7 @@ const topics: Record<string, string> = {
   grievances: 'Find a complaint by reference. Check who owns it, the latest response and the due date.',
   devotee: 'Find the booking or service. Review the latest change before assisting the devotee.',
   devices: 'Choose the counter and check its assigned printer or gate device.',
+  counters: 'Create a counter and put a worker on it. When a worker closes their counter, count the cash they hand you and confirm it.',
   'upi-setup': 'Check the active set-up and its last connection test. Only test keys from the temple’s own Razorpay account are accepted.',
   'upi-readiness': 'Find temples with no active UPI set-up or a failed connection test, and follow up with their Executive Officer.',
   policies: 'Check which version is in force and when the next approved change takes effect.',

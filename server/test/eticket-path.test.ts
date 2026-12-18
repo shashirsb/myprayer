@@ -23,20 +23,18 @@ const eo = { role: 'executive-officer', eoFinal: true };
 const people = eoPeople;
 const states = (stops: ReturnType<typeof ticketingStops>) => stops.map(s => s.id + ':' + s.state).join(' ');
 
-test('the five stops follow the registry states for the Executive Officer', () => {
-  assert.equal(states(ticketingStops(temple('not_requested'), [], eo)), 'ask:now open:later setup:later submit:later on:later');
-  assert.equal(states(ticketingStops(temple('requested'), [], eo)), 'ask:done open:waiting setup:later submit:later on:later');
-  assert.equal(states(ticketingStops(temple('requested'), [change('ticketing', 'configuring')], eo)), 'ask:done open:waiting setup:later submit:later on:later');
-  assert.equal(states(ticketingStops(temple('configuring'), [change('ticketing', 'configuring', 'approved')], eo)), 'ask:done open:done setup:now submit:now on:later');
-  assert.equal(states(ticketingStops(temple('awaiting_approval'), [change('activation', 'active')], eo)), 'ask:done open:done setup:done submit:done on:waiting');
-  assert.equal(states(ticketingStops(temple('active'), [], eo, { cashier: 0 })), 'ask:done open:done setup:done submit:done on:done staff:now');
-  assert.equal(states(ticketingStops(temple('active'), [], eo, { cashier: 1, 'gate-verifier': 1 })), 'ask:done open:done setup:done submit:done on:done staff:done');
-  // Forwarded: only the approver is named; before that, operator then approver.
-  assert.deepEqual(ticketingStops(temple('requested'), [], eo)[1].who, ['registry-operator', 'registry-approver']);
-  assert.deepEqual(ticketingStops(temple('requested'), [change('ticketing', 'configuring')], eo)[1].who, ['registry-approver']);
-  // An EO with final authority has a ticketing supervisor set up prices; otherwise the EO does it.
-  assert.deepEqual(ticketingStops(temple('configuring'), [], eo)[2].who, ['ticketing-supervisor']);
-  assert.deepEqual(ticketingStops(temple('configuring'), [], { role: 'executive-officer' })[2].who, ['executive-officer']);
+// MA-1 (Shashi 2026-12-18): the e-ticket administrator asks, the EO approves, the District Commissioner approves; e-tickets are open.
+const asked = (status: string) => ({ id: 'r1', status, to: 'active', requestedAt: '2027-01-10T04:30:00Z', requestedBy: 'syn-admin', reason: 'Counters are ready' }) as never;
+test('three stops: the administrator asks, the EO approves, the District Commissioner approves', () => {
+  assert.equal(states(ticketingStops(temple('not_requested'), [], eo)), 'ask:now eo:later dc:later');
+  assert.equal(states(ticketingStops(temple('not_requested'), [], eo, null, asked('awaiting_eo'))), 'ask:done eo:now dc:later');
+  assert.equal(states(ticketingStops(temple('not_requested'), [], { role: 'ticketing-administrator' }, null, asked('awaiting_eo'))), 'ask:done eo:waiting dc:later');
+  assert.equal(states(ticketingStops(temple('not_requested'), [], eo, null, asked('requested'))), 'ask:done eo:done dc:waiting');
+  assert.equal(states(ticketingStops(temple('active'), [], eo, { cashier: 0 })), 'ask:done eo:done dc:done setup:now staff:now');
+  assert.equal(states(ticketingStops(temple('active'), [], eo, { cashier: 1, 'gate-verifier': 1 }, null, 1)), 'ask:done eo:done dc:done setup:now staff:done');
+  assert.deepEqual(ticketingStops(temple('not_requested'), [], eo)[0].who, ['ticketing-administrator', 'executive-officer']);
+  assert.deepEqual(ticketingStops(temple('not_requested'), [], eo)[2].who, ['registry-approver']);
+  assert.equal(ticketingStops(temple('active'), [], eo, { cashier: 1 })[4].action?.href, '/temple/counters');
 });
 
 test('the card opens one stop, names the people with a phone to tap and keeps the forms and details', () => {
@@ -45,33 +43,22 @@ test('the card opens one stop, names the people with a phone to tap and keeps th
   assert.match(html, /data-eticket-path="ask:now"/);
   assert.match(html, /<li class="path-now" data-stop="ask:now" aria-current="step">/);
   assert.match(html, /<form data-form="request"><\/form>/);
-  assert.match(html, /0 of 5 steps done/);
   assert.match(html, /<details class="path-more"><summary>More details<\/summary><div class="path-more-body"><dl>facts<\/dl>/);
-  const waiting = pathCard(ticketingStops(temple('requested'), [], eo), people, {});
-  assert.match(waiting, /data-stop="open:waiting"[^]*Who has this now[^]*<strong>Latha Kulkarni<\/strong><small>Ministry registry operator<\/small>[^]*<a class="person-call" href="tel:\+919000010012">[^]*Call 90000 10012<\/a><button type="button" class="person-copy" data-copy-text="9000010012">Copy number<\/button>/);
-  assert.match(waiting, /Mahesh Shenoy/);
-  assert.match(waiting, /Need help\?[^]*Call Latha Kulkarni/);
-  assert.match(waiting, /While you wait<\/b> Get your ticketing supervisor on the roster/);
-  assert.doesNotMatch(waiting, /syn-latha-kulkarni/, 'no logins on the card');
-  const nobody = pathCard(ticketingStops(temple('requested'), [], eo), {}, {});
-  assert.match(nobody, /<strong>Nobody yet<\/strong><small>Ministry registry operator · not on the roster<\/small>/);
-  assert.match(nobody, /Nobody holds this role yet/);
+  const waiting = pathCard(ticketingStops(temple('not_requested'), [], eo, null, asked('requested')), people, {});
+  assert.match(waiting, /data-stop="dc:waiting"[^]*Mahesh Shenoy/);
+  assert.doesNotMatch(waiting, /syn-mahesh-shenoy/, 'no logins on the card');
   assert.equal(phoneText('9000010012'), '90000 10012');
   assert.equal(phoneText('+919000010012'), '90000 10012');
 });
 
 test('the desk step says who has it now and what to do', () => {
-  const step = pathStep(ticketingStops(temple('requested'), [change('ticketing', 'configuring')], eo), people);
-  assert.deepEqual([step.status, step.title, step.waiting, step.href, step.action, step.done, step.total], ['With the Ministry', 'Open e-ticketing: Ministry opens setup', true, '/temple/settings', 'See the steps', 1, 5]);
-  assert.deepEqual(step.person, { name: 'Mahesh Shenoy', role: 'Ministry registry approver', phone: '9000010013', phoneText: '90000 10013' });
+  const step = pathStep(ticketingStops(temple('not_requested'), [], eo, null, asked('requested')), people);
+  assert.equal(step.waiting, true);
+  assert.equal(step.person?.name, 'Mahesh Shenoy');
   const start = pathStep(ticketingStops(temple('not_requested'), [], eo), people);
-  assert.deepEqual([start.status, start.action, start.href, start.person], ['Needs you to start', 'Send the request', '/temple/settings', undefined]);
-  const setup = pathStep(ticketingStops(temple('configuring'), [], eo), { ...people, 'ticketing-supervisor': [{ name: 'Anita Rao', phone: '9000020002' }] });
-  assert.deepEqual([setup.status, setup.action, setup.href, setup.person?.name], ['Needs you to start', 'Open the catalogue', '/temple/catalogue', 'Anita Rao']);
-  // Setup and switch-on are open together: the submit form is reachable while prices are being set up.
-  const both = pathCard(ticketingStops(temple('configuring'), [], eo), people, { forms: { submit: '<form data-form="submit"></form>' } });
-  assert.match(both, /<li class="path-now" data-stop="setup:now" aria-current="step">/);
-  assert.match(both, /<li class="path-now" data-stop="submit:now">[^]*<form data-form="submit"><\/form>/);
+  assert.deepEqual([start.action, start.person], ['Send the request', undefined]);
+  const eoTurn = pathStep(ticketingStops(temple('not_requested'), [], eo, null, asked('awaiting_eo')), people);
+  assert.equal(eoTurn.href, '/temple/modules');
 });
 
 test('the Ministry card gives the operator the forward form and the approver the decision, never the proposer', () => {

@@ -350,23 +350,29 @@ await check('registry: operator onboards and proposes activation on the registry
       body: JSON.stringify({ temple: 'kabbalamma-demo', state: 'retired', reason: 'Probe' }) })).status);
     assert.equal(api, 403);
 
-    // EO module selector: the officer submits its own temple's setup; it stays inactive until the in-district Ministry approver decides.
+    // MA-1: the EO asks to open e-tickets (their own request skips the EO step); the Ministry operator forwards (cascade) and the in-district
+    // approver approves; e-tickets are open at once. Nothing to submit or switch on at the temple.
     await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' });
-    await officer.waitForSelector(dialog + ' form[data-form="submit"] [name=reason]');
-    await typeControl(officer, dialog + ' form[data-form="submit"] [name=reason]', 'Synthetic setup complete');
-    await clickControl(officer, dialog + ' form[data-form="submit"] button[type=submit]');
-    await officer.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="awaiting_approval"]') && document.querySelector(s + ' form[data-form="withdraw"]'), {}, dialog);
-    assert.equal(await officer.$(dialog + ' form[data-form="approve"]'), null, 'no approve control on the temple side');
-    await outsider.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' });
+    await officer.waitForSelector(dialog + ' form[data-form="module-request"] [name=reason]');
+    await clickControl(officer, dialog + ' form[data-form="module-request"] button[type=submit]');
+    const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+    let asked;
+    for (let i = 0; i < 20 && !asked; i++) {
+      asked = (await officer.evaluate(async () => (await (await fetch('/v1/modules/catalogue')).json()).requests)).find(r => r.module === 'ticketing' && r.status === 'requested');
+      if (!asked) await wait(500);
+    }
+    assert.ok(asked, 'the EO request reached the Ministry');
+    assert.equal(await officer.$(dialog + ' form[action$="changes/approve"]'), null, 'no approve control on the temple side');
+    const forwarded = await post(operator, '/v1/modules/requests/handle', { request: asked.id, outcome: 'forward', note: 'Synthetic forward' });
+    assert.equal(forwarded.status, 200, JSON.stringify(forwarded.body));
     assert.equal((await outsider.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' })).status(), 404);
     await approver.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' });
-    await approver.waitForSelector(dialog + ' form[data-form="approve"] [name=reason]');
-    await typeControl(approver, dialog + ' form[data-form="approve"] [name=reason]', 'Synthetic activation decision');
-    await clickControl(approver, dialog + ' form[data-form="approve"] button[type=submit]');
+    await approver.waitForSelector(dialog + ' form[action$="changes/approve"] [name=reason]');
+    await typeControl(approver, dialog + ' form[action$="changes/approve"] [name=reason]', 'Synthetic activation decision');
+    await clickControl(approver, dialog + ' form[action$="changes/approve"] button[type=submit]');
     await approver.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="active"]'), {}, dialog);
     await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' });
     await officer.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="active"]'), {}, dialog);
-    assert.match(await textOf(officer), /Temple activation request · Approved/);
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }

@@ -718,6 +718,40 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: session.attemptId, actor: actor.actor, event: 'sessions_ended', outcome: 'allowed', reason: request.reason, subject: target.personId, ...snapshot(actor.assignment), ...(request.station ? { station: request.station } : {}) });
       return { ended: true as const };
     },
+    // MA-1 (Shashi 2026-12-18): the e-ticket administrator puts a worker on a counter (or a gate). The worker's current counter or gate
+    // assignment (cashier or gate verifier) at the same temple moves to the new station: the old grant ends, an identical one with the new
+    // station starts. No second approval: the worker's role was already approved when they were hired; only the place changes.
+    // MA-1 (src/module-administrators.ts): the e-ticket administrator puts a worker (cashier or gate verifier of the same temple) on a counter.
+    // The worker's assignment moves to the new station; nothing else about it changes.
+    async counterWorkers(raw: string) {
+      const { assignment } = await context(raw);
+      if (!assignment || !store.staffAt) return [];
+      await authorize(raw, 'counter.manage', { institution: assignment.institution, jurisdiction: assignment.jurisdiction });
+      const now = clock();
+      return (await store.staffAt(assignment.institution)).filter(p => p.enabled && !p.developmentTester).flatMap(p => openAssignments(p, now)
+        .filter(x => !x.delegation && x.institution === assignment.institution && (x.role === 'cashier' || x.role === 'gate-verifier'))
+        .map(x => ({ personId: p.personId, name: p.displayName ?? p.personId, role: x.role, station: x.station ?? null })));
+    },
+    async assignCounter(raw: string, request: { person: string; station: string }) {
+      const { account, session, assignment } = await context(raw);
+      const refuse = (status: number, reason: string) => deny(session.attemptId, 'counter_assigned', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment) return refuse(403, 'assignment_required');
+      const station = typeof request.station === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(request.station) ? request.station : '';
+      if (!station) return refuse(400, 'invalid_station');
+      const actor = await authorize(raw, 'counter.manage', { institution: assignment.institution, jurisdiction: assignment.jurisdiction });
+      const target = store.staffAt ? (await store.staffAt(assignment.institution)).find(p => p.personId === request.person) : undefined;
+      const now = clock();
+      const held = target ? openAssignments(target, now).find(x => !x.delegation && x.institution === assignment.institution && (x.role === 'cashier' || x.role === 'gate-verifier')) : undefined;
+      if (!target?.enabled || !held) return refuse(403, 'worker_not_in_scope');
+      if (held.station === station) return { assignmentId: held.id, unchanged: true as const };
+      if (!store.addAssignment || !store.revokeAssignment) return refuse(503, 'lifecycle_unavailable');
+      const { id: _id, validFrom: _f, revoked: _r, expiryRecorded: _e, ...rest } = held;
+      const moved: Assignment = { ...rest, id: 'counter:' + newId(), station, validFrom: now };
+      if (!await store.addAssignment(target.id, moved)) return refuse(503, 'lifecycle_unavailable');
+      if (!await store.revokeAssignment(target.id, held.id)) return refuse(503, 'lifecycle_unavailable');
+      await record({ attemptId: session.attemptId, actor: actor.actor, event: 'counter_assigned', outcome: 'allowed', subject: target.personId, ...snapshot(moved), reason: 'from:' + (held.station ?? 'none') });
+      return { assignmentId: moved.id, unchanged: false as const };
+    },
     // Acting/delegated assignment: a strict subset of the delegator's own granted permissions, same scope, explicit end date, no re-delegation.
     // Decision powers also need a delegable authority instrument; the independent-approval rule still applies to the delegate.
     // `modules` (module approvers, src/module-approvers.ts): the EO hands one module's decisions to an administrator; the acting assignment

@@ -117,7 +117,7 @@ const approver = (v: CatalogueViewer) => v.eoFinal ? 'executive-officer' : 'appo
 // The counter step after slots: with no counter registered yet the supervisor registers one first (/temple/devices), otherwise they choose
 // what each counter sells.
 export const counterStep = (v: CatalogueViewer, label = 'Choose which counter sells it') => !v.manageDevices ? undefined
-  : v.counters === 0 ? { href: '/temple/devices', label: 'Register a counter' } : { href: '/temple/counter/tickets', label };
+  : v.counters === 0 ? { href: '/temple/counters', label: 'Create a counter' } : { href: '/temple/counter/tickets', label };
 const switchOnLead = (v: CatalogueViewer) => (v.manageDevices && v.counters === 0 ? 'Next, register a counter and its printer. ' : v.manageDevices ? 'Choose which counter sells it. ' : '') +
   'Selling starts when the Executive Officer sends e-ticketing for switch-on and the Ministry switches it on.';
 
@@ -312,8 +312,8 @@ export function devicesGuide(o: { counters: number; activePrinters: number; unas
 export function assignTicketsGuide(counter: string | null, summary: string | null, counters: number, canRegister = false): Guide {
   const base = { id: 'assign-tickets', kicker: 'E-ticketing · Counters', more: 'plain' as const };
   if (!counters) return canRegister
-    ? { ...base, state: 'now', title: 'Register your first counter', lead: 'A counter is the desk where a cashier sells. Register it and its printer under Counters and printers, then come back here to choose what it sells.',
-      action: { href: '/temple/devices', label: 'Register a counter' }, who: [{ heading: 'Who sells there', roles: ['cashier'] }] }
+    ? { ...base, state: 'now', title: 'Register your first counter', lead: 'A counter is the desk where a cashier sells. Create it on the Counters page, then come back here to choose what it sells.',
+      action: { href: '/temple/counters', label: 'Create a counter' }, who: [{ heading: 'Who sells there', roles: ['cashier'] }] }
     : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers the counters first, under Counters and printers.', who: [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
   if (!counter) return { ...base, state: 'now', title: 'Choose a counter', lead: 'Pick the counter below to see and change which tickets it sells.' };
   return { ...base, state: 'now', title: `Choose what ${counter} sells`, lead: `Now: ${summary ?? 'all tickets'}. All tickets, selected ones, or pause sales; give a reason and save.`, forms: ['counter-offerings'], who: [{ heading: 'Who sells here', roles: ['cashier'] }] };

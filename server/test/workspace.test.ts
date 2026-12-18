@@ -1,3 +1,4 @@
+process.env.MYPRAYER_COUNTER_TILLS = 'required';   // these tests exercise the till flow (MA-1 turned it off by default)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bookingWorld } from './booking-world.ts';
@@ -10,10 +11,10 @@ test('Today separates opening cash from noncash and keeps the shift guide and as
   const today = await get('');
   assert.match(today,/desk-nav[^]*Today[^]*My tasks[^]*Services[^]*How it works/);
   assert.match(today,/Opening cash needed[^]*Check my till[^]*Sell tickets by UPI or card/);
-  assert.match(today,/Your shift[^]*Finish your shift/);
+  assert.match(today,/Your shift[^]*Close your counter/);
   assert.match(await get('/counter/tills'),/Copy request/);
   const services = (await get('?desk=services&q=how+do+i+open+my+cash+till')).split('<main')[1].split('</main>')[0];
-  assert.match(services,/Cash tills/);
+  assert.match(services,/Cash handover/);
   assert.doesNotMatch(services,/Refunds|Staff and roster|Add item/);
   assert.match(await get('?desk=guides'),/data-open-guide="counter"/);
   assert.match(await get('?desk=tasks'),/data-role-home/);

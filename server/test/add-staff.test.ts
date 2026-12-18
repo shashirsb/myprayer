@@ -160,7 +160,7 @@ test('a contractor added by the temple can hold work roles but never approval, v
   const s = await w.signIn('admin', 'admin@new');
   await w.access.addStaffMember(s, { name: 'Clean Crew One', login: 'crew.one', contractor: { firm: 'Shubha Cleaning', duties: ['Cleaning and sanitation'] } }, w.setPassword);
   assert.equal(w.byId.get('crew.one')?.contractor?.firm, 'Shubha Cleaning');
-  await assert.rejects(w.access.roster.propose(s, proposal('crew.one', 'access-administrator', ['roster.confirm'])), { status: 403, message: 'contractor_privileged_grant' });
+  await assert.rejects(w.access.roster.propose(s, proposal('crew.one', 'staff-administrator', ['roster.confirm'])), { status: 403, message: 'contractor_privileged_grant' });
   const ok = await w.access.roster.propose(s, proposal('crew.one', 'housekeeper', [...roleTemplate('housekeeper')]));
   // The access administrator confirms what they propose (roles-simplify RS-5): the request goes straight to the approver.
   assert.equal(ok.state, 'confirmed');

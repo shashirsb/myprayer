@@ -1,4 +1,5 @@
 // Local development only. The ten-person budget belongs to these two fixtures only.
+import { moduleAdministrators } from '../src/module-administrators.ts';
 import { randomUUID } from 'node:crypto';
 import { syntheticPhoto } from './sanitation-demo.ts';
 import { createDemo } from './demo.ts';
@@ -27,7 +28,7 @@ const teams = [
 const bundles = [
   'executive-officer committee-chair',
   'appointed-administrator grant-approver procurement-sanctioner',
-  'ticketing-supervisor module-supervisor temple-sponsor accommodation-supervisor maintenance-supervisor',
+  'ticketing-supervisor module-supervisor temple-sponsor accommodation-supervisor maintenance-supervisor ' + Object.keys(moduleAdministrators).join(' '),
   'cashier donation-counter-worker print-operator helpdesk-operator',
   'ritual-lead ritual-worker volunteer',
   'accountant hundi-counter auditor committee-member',

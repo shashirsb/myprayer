@@ -48,10 +48,12 @@ test('issued cash, unavailable modules and independent decisions get different a
 
 test('setup passes from the officer to the Ministry and district reviews stay in the supplied navigation', () => {
   const nav = [{ id: 'eticketing', icon: 'ticketing', label: 'Catalogue', href: '/temple/catalogue' }];
-  const setup = (state: string) => recommend(nav, new Map(), new Map([['ticketing', ticketingReadiness(state, null)]]),
-    'executive-officer', [], { eticketing: ['ticketing'] });
-  assert.equal(setup('configuring')?.action, 'Continue setup');
-  assert.match(setup('awaiting_approval')!.detail, /Ministry registry/);
+  const setup = (state: string, request: Parameters<typeof ticketingReadiness>[4] = null) => recommend(nav, new Map(), new Map([['ticketing', ticketingReadiness(state, null, false, null, request)]]),
+    'executive-officer', ['registry.module.request'], { eticketing: ['ticketing'] });
+  assert.equal(setup('not_requested')?.action, 'Continue setup');
+  assert.equal(setup('not_requested')?.detail, 'Ask to open it');
+  // MA-1: once the EO approved, the District Commissioner has it.
+  assert.match(setup('not_requested', { status: 'requested', to: 'active', requestedAt: '2026-12-18T05:00:00Z' })!.detail, /District Commissioner/);
   const district = [{ id: 'districts', icon: 'districts', label: 'Districts', href: '/ministry/districts' }];
   const queue = new Map<string, Step[]>([['districts', [{ state: 'waiting', title: 'Temple A', href: '/ministry/districts/a' }]]]);
   assert.equal(recommend(district, queue, new Map(), 'deputy-commissioner', [], {})?.action, 'Review temple');

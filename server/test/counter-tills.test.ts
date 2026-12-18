@@ -3,6 +3,7 @@
 // a supervisor other than the cashier receives the cash (blind); a variance over the tolerance, or a differing count, waits for an independent
 // finance approver. Temple isolation, counter binding, idempotent issue, the one-live-till rule, policy versions and the production refusal.
 // Synthetic data only.
+process.env.MYPRAYER_COUNTER_TILLS = 'required';   // these tests exercise the till flow (MA-1 turned it off by default)
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { demoFinanceApprover, demoLogin, demoSecondCounter, demoTicketingSupervisor } from '../dev/demo.ts';
