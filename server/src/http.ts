@@ -14,8 +14,8 @@ import type { OversightStore } from './oversight.ts';
 import { approvalLink, decisionReady, ministryWork, templeWork, workload } from './workload.ts';
 import { procurementPermissions } from './procurement.ts';
 import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
-import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
-import type { Step } from './role-view.ts';
+import { activityByModule, orderThreads, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
+import type { Step, TodayWork } from './role-view.ts';
 import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, roleLabel, soleOfficerReadiness, templeRolesWith, ticketingReadiness } from './module-milestones.ts';
 import { moduleAdministrators, replacedByAdministrator } from './module-administrators.ts';
 import { buildOrgChart, orgChartRoles, type Holders } from './org-chart.ts';
@@ -532,7 +532,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     }
     return { current: roleTitle(active.role), place, tasks };
   }
-  // My tasks (src/role-view.ts): the same reachable modules as the classic overview, as threads of the person's work.
+  // Today's work (src/role-view.ts): the reachable modules as threads of the person's work.
   // Live queues are read through the services, which apply their own permission and scope checks; a refusal leaves the thread without them.
   const quietly = async <T>(read: () => Promise<T>) => { try { return await read(); } catch { return null; } };
   async function activity(personId: string, institution: string | null, auditHref?: string) {
@@ -618,21 +618,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     }
     return { waiting, personId, cashier };
   }
-  async function templeRoleHome(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
-    const { active, caps, name } = t;
-    const { waiting, personId, cashier } = await templeQueues(session, t);
+  // Procurement has no menu group of its own; Today and the work counts both show it to the same people.
+  const procurementPlace = { id: 'procurement', label: 'Procurement', href: '/temple/procurement', icon: 'box' };
+  const seesProcurement = ({ active, caps }: Awaited<ReturnType<typeof templeFor>>) => !!hospitality && (caps.stores || caps.tenders) && procurementPermissions.read.some(p => p !== 'audit.read' && active.permissions.includes(p));
+  // The work half of Today: live queues, recent steps from the evidence log and the setup steps of services not open yet.
+  // A queue or log that cannot be read leaves Today without it; the page itself always opens.
+  async function templeToday(session: string, t: Awaited<ReturnType<typeof templeFor>>): Promise<{ work: TodayWork; waiting: Map<string, Step[]>; ready: Awaited<ReturnType<typeof readinessFor>> }> {
+    const { active, caps } = t;
     const nav = templeNav(t.visible);
+    if (seesProcurement(t)) nav.push(procurementPlace);
+    const [live, ready] = await Promise.all([quietly(() => templeQueues(session, t)),
+      readinessFor(session, active.institution, [...new Set([...Object.values(cardModules).flat(), ...nav.map(g => threadModule[g.id]).filter((m): m is string => !!m)])])]);
+    const waiting = live?.waiting ?? new Map<string, Step[]>();
     if (waiting.has('activation') && !nav.some(g => g.id === 'activation')) nav.unshift({ id: 'activation', label: 'Modules', href: '/temple/modules', icon: 'modules' });
-    const readiness = await readinessFor(session, active.institution, [...new Set(nav.map(g => threadModule[g.id]).filter((m): m is string => !!m))]);
-    const threads = withReadiness(threadsFromNav(nav, await activity(personId, active.institution, caps.audit ? '/audit' : undefined), waiting), readiness, active.role);
-    const eo = active.role === 'executive-officer';
-    const pinned = cashier ? ['counter', 'refunds', 'funds'] : eo ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
-    // A counter shows by its own name (tidied like the top bar), never by its generated id.
-    const counterName = active.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
-    const scope = [['Station', active.station ? stationLabel(counterName ?? active.station) : undefined], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
-      .filter(([, v]) => v).map(([k, v]) => `${k} <strong>${escapeHtml(v!)}</strong>`).join(' · ');
-    return roleHome({ focus: recommend(nav, waiting, readiness, active.role, active.permissions, cardModules), heading: cashier ? 'My counter today' : eo ? 'My temple today' : 'My work today', eyebrow: name, roleLabel: roleTitle(active.role), place: name, scope,
-      hero: cashier ? 'ticket-1' : 'temple-hero', threads: orderThreads(threads, pinned), canSeeAudit: caps.audit, now: new Date() });
+    const recent = live && await quietly(() => activity(live.personId, active.institution, caps.audit ? '/audit' : undefined));
+    const threads = withReadiness(threadsFromNav(nav, recent || new Map(), waiting), ready, active.role);
+    const pinned = live?.cashier ? ['counter', 'refunds', 'funds'] : active.role === 'executive-officer' ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
+    return { work: { threads: orderThreads(threads, pinned), canSeeAudit: caps.audit }, waiting, ready };
   }
   // ML-1: the sole Ministry officer's decisions in one list (src/ministry-approvals.ts). Each queue is read by its own service; a queue that
   // cannot be read is named, never shown as empty.
@@ -694,15 +696,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     }
     return waiting;
   }
-  async function ministryRoleHome(session: string, m: Awaited<ReturnType<typeof ministryFor>>) {
-    const { active, nav } = m;
-    const me = await access.activeActor(session);
+  async function ministryToday(session: string, m: Awaited<ReturnType<typeof ministryFor>>): Promise<{ work: TodayWork; waiting: Map<string, Step[]> }> {
+    const { nav } = m, audit = nav.some(g => g.id === 'audit');
     const waiting = await ministryQueues(m);
     // Ministry evidence carries the temple it concerns; the person's own actions are shown whatever the temple.
-    const threads = threadsFromNav(nav, await activity(me.personId, null, nav.some(g => g.id === 'audit') ? '/audit' : undefined), waiting);
-    return roleHome({ focus: recommend(nav, waiting, new Map(), active.role, [], {}), heading: 'My jurisdiction today', eyebrow: 'Karnataka · HRI&CE', roleLabel: roleTitle(active.role), place: scopeOf(active), scope: '',
-      hero: 'ministry-hero', threads: orderThreads(threads, ['districts', 'oversight', 'governance', 'registry', 'catalogue']),
-      canSeeAudit: nav.some(g => g.id === 'audit'), now: new Date() });
+    const recent = await quietly(async () => activity((await access.activeActor(session)).personId, null, audit ? '/audit' : undefined));
+    return { waiting, work: { threads: orderThreads(threadsFromNav(nav, recent ?? new Map(), waiting), ['districts', 'oversight', 'governance', 'registry', 'catalogue']), canSeeAudit: audit } };
   }
   // Module readiness milestones for the active temple assignment (src/module-milestones.ts). A failure here never breaks a page: the page then
   // shows as before, and every service still refuses transactions while its module is not active.
@@ -1195,8 +1194,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             nav.push({ id: 'activation', label: 'Module activation', href: '/temple/modules', icon: 'modules' });
           // Enrollment is an individual lookup. Operators have no staff list or approval queue.
           if (caps.staff && !has('photo.enroll')) nav.push({ id: 'staff', label: 'Staff access', href: '/temple/staff', icon: 'people' });
-          if (hospitality && (caps.stores || caps.tenders) && procurementPermissions.read.some(p => p !== 'audit.read' && has(p)))
-            nav.push({ id: 'procurement', label: 'Procurement', href: '/temple/procurement', icon: 'box' });
+          if (seesProcurement(t)) nav.push(procurementPlace);
           const keys = new Set(nav.flatMap(g => g.id === 'procurement' ? ['procurement'] : cardModules[g.id] ?? []));
           const board = workload(nav, await readinessFor(session, active.institution, [...keys], !query.has('approvals')), active.role, query.has('approvals'));
           const { read } = board;
@@ -1429,21 +1427,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (!a && ['guides','services'].includes(query.get('desk') ?? ''))
           return html(res, templeShell(active, t.visible, name, current, 'Services', '', view));
-        if (!a && (query.get('desk') === 'tasks')) return html(res, templeShell(active, t.visible, name, current, 'My work', await templeRoleHome(session, t), view));
         if (!a) {
           const search = query.get('q') ?? '';
-          const [ready, live] = await Promise.all([
-            readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())], !search.trim()),
-            search.trim() || !(caps.counter || caps.exceptions || caps.refunds || caps.reprints) ? null : quietly(() => templeQueues(session, t)),
-          ]);
-          const focus = search.trim() ? undefined : recommend(templeNav(t.visible), live?.waiting ?? new Map(), ready, active.role, active.permissions, cardModules);
+          const today = search.trim() ? null : await templeToday(session, t);
+          const ready = today?.ready ?? await readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())], false);
+          const focus = today ? recommend(templeNav(t.visible), today.waiting, ready, active.role, active.permissions, cardModules) : undefined;
           const status = Object.fromEntries(Object.entries(cardModules).map(([card, modules]) => {
             const known = modules.map(m => ready.get(m)).filter(r => !!r);
             return [card, { open: known.filter(r => r.open).length, total: known.length }];
           }));
           // The welcome card names the counter like the top bar does, never by its generated id.
           const ownCounter = active.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
-          return html(res, templeShell(active, t.visible, name, current, 'Overview', templeOverview(ownCounter ? { ...active, station: stationLabel(ownCounter) } : active, t.visible, name, search, status, ready, focus, t.identity?.name), view));
+          return html(res, templeShell(active, t.visible, name, current, 'Overview', templeOverview(ownCounter ? { ...active, station: stationLabel(ownCounter) } : active, t.visible, name, search, status, ready, focus, t.identity?.name, today?.work, query.get('desk') === 'tasks'), view));
         }
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
@@ -2235,12 +2230,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               default: return notFound();
             }
           }
-          if (query.get('desk') === 'tasks') return html(res, ministryShell(active, nav, current, 'My work', bar + await ministryRoleHome(session, m), view));
           const search = query.get('q') ?? '';
-          const focus = search.trim() ? undefined : recommend(nav, await ministryQueues(m), new Map(), active.role, [], {});
+          const today = search.trim() ? null : await ministryToday(session, m);
+          const focus = today ? recommend(nav, today.waiting, new Map(), active.role, [], {}) : undefined;
           // ML-1: the sole officer sees how many decisions wait for him before anything else.
           const waitingLine = caps.approvals ? await soleApprovals(session, m).then(x => `<section class="approvals-banner" data-approvals-banner="${x.total}"><p><strong>${x.total ? `${x.total} ${x.total === 1 ? 'thing waits' : 'things wait'} for your approval` : 'Nothing waits for your approval'}</strong> · You are the only Ministry officer; your decision is final.</p><a class="button" href="/ministry/approvals">Open the list →</a></section>`).catch(() => '') : '';
-          return html(res, ministryShell(active, nav, current, 'Overview', bar + waitingLine + ministryOverview(active, caps.districts, nav, search, focus), view));
+          return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, search, focus, today?.work, query.get('desk') === 'tasks', bar + waitingLine), view));
         }
         // ML-1: the sole Ministry officer's one list of decisions (src/ministry-approvals.ts). Each queue is read by its own service; a queue that
         // cannot be read is named, never shown as empty.

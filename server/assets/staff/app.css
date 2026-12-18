@@ -1244,17 +1244,6 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
   .app .form-footer [data-edit-status]{flex-basis:100%;order:-1}
   .app :is(.modal-actions,.page-actions,.form-footer) :is(button,a.btn){white-space:normal;overflow-wrap:anywhere;max-width:100%}
 }
-.role-home{max-width:1040px}
-.role-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,340px);gap:var(--s5);align-items:center;margin-bottom:var(--s4)}
-.role-hero .role-hero-art{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius);mix-blend-mode:multiply}
-.role-hero h1{font-size:var(--t-h1);margin:4px 0 8px}
-@media (max-width:720px){.role-hero{grid-template-columns:1fr}.role-hero .role-hero-art{display:none}}
-.role-strip{display:flex;flex-wrap:wrap;gap:0;margin:0 0 var(--s4);border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
-.role-strip div{padding:10px 16px;border-right:1px solid var(--line);min-width:0}
-.role-strip div:last-child{border-right:0}
-.role-strip dt{font-size:var(--t-xs);color:var(--ink-2)}
-.role-strip dd{margin:2px 0 0;font-weight:700}
-.role-strip [data-count=waiting]{color:var(--gold-ink)}
 .thread-group{margin:0 0 var(--s6)}
 .thread-group>h2{font-size:var(--t-h2);margin:0 0 var(--s3);display:flex;gap:8px;align-items:baseline}
 .thread-count{font-size:var(--t-sm);color:var(--ink-2);font-weight:400}
@@ -1302,8 +1291,6 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .thread-earlier{margin:0}
 .thread-earlier>summary{position:relative;padding:6px 0 6px 76px;font-size:var(--t-sm);color:var(--ink-2);cursor:pointer}
 .thread-earlier>summary::after{content:'';position:absolute;left:23px;top:0;width:36px;height:18px;border-left:2px solid var(--line-strong);border-bottom:2px solid var(--line-strong);border-bottom-left-radius:16px}
-.role-note{border-top:1px solid var(--line);padding-top:var(--s4);color:var(--ink-2);font-size:var(--t-sm);max-width:var(--measure)}
-.role-note h2{font-size:var(--t-lg);color:var(--ink)}
 @media (prefers-reduced-motion:no-preference){.thread{transition:box-shadow var(--fast)}.thread:hover{box-shadow:var(--shadow-2)}}
 .thread-group[data-group=quiet]{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--s3)}
 .thread-group[data-group=quiet]>h2,.thread-group[data-group=quiet]>.empty{grid-column:1/-1}
@@ -1680,7 +1667,7 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .app .day-reviews a:is(:hover,:focus-visible){background:var(--desk-soft);border-color:var(--desk-green)}
 .app .day-finish{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
 .app .day-finish p{flex:1 1 230px}
-.app :is(.overview,.role-home):has(> .workload[data-plan=end]) :is(.home-action,.desk-steps,.hero-copy .desk-guide){display:none}
+.app .overview:has(> .workload[data-plan=end]) :is(.today-first,.desk-steps){display:none}
 @media(max-width:640px){
   .app .day-modes{width:100%}
   .app .day-modes a{flex:1;text-align:center;padding:9px 4px}
@@ -2282,8 +2269,8 @@ body.app:has([data-task-layout][data-focused]) .topbar{display:flex;gap:12px}
 /* A separate single-action desk. Original boards stay mounted for Classic and deep links. */
 #main .role-desk,#main .section-desk,#main .change-work{display:none}
 #main [data-task-layout][data-focused]~.role-desk{display:block;padding-top:2vh}
-#main [data-task-layout][data-focused]~.role-desk+:is(.overview,.role-home):not(:has(:target)){display:none}
-#main [data-task-layout][data-focused]~.role-desk+:is(.overview,.role-home) :is(.hero,.role-hero,.desk-intro){display:none}
+#main [data-task-layout][data-focused]~.role-desk+.overview:not(:has(:target)){display:none}
+#main [data-task-layout][data-focused]~.role-desk+.overview :is(.hero,.role-hero,.desk-intro){display:none}
 #main .role-desk .duty-holder{justify-content:center;margin:0 auto 16px}
 #main .role-desk nav{flex-wrap:wrap}
 #main .role-desk nav>*{flex:1 1 145px}

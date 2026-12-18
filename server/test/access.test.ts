@@ -225,7 +225,7 @@ test('Ministry oversight renders assigned modules in the shared shell and reject
   const caps = { districts: true, registry: true, onboard: false, catalogue: false, publish: false, review: false };
   const overview = ministryOverview(profile, true);
   assert.match(overview, /Ministry oversight[\s\S]+Temple registry/);
-  assert.match(overview, /class="hero-art" data-art="ministry-hero"/);
+  assert.match(overview, /class="page-art" data-art="ministry-hero"/);
   assert.doesNotMatch(overview, /Finance oversight/);
   assert.equal(modulePanel(profile, 'finance'), null);
   const page = ministryShell(profile, ministryNav(profile, caps), '/ministry/districts', 'District oversight', districtsPanel(profile, []).page());

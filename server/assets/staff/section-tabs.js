@@ -62,12 +62,6 @@ function heading(el) {
 
 // Older boards use standalone headings. Keep the following controls and rows together.
 function panelsFor(root, drawer = false) {
-  if (root.matches('.role-home')) {
-    return [...root.querySelectorAll(':scope > .thread-group')].map(panel => {
-      const title = heading(panel);
-      return {panel, title, label: title.firstChild.textContent.trim()};
-    });
-  }
   const pair = root.querySelector(':scope > .paired-sections');
   if (pair) pair.replaceWith(...pair.childNodes);
   const children = [...root.children];
@@ -395,7 +389,7 @@ function moduleDesk(board) {
 function mount() {
   mountTaskView();
   activeBoard?.disconnect();
-  activeBoard = build(document.querySelector('main#main .page-body, main#main .role-home'));
+  activeBoard = build(document.querySelector('main#main .page-body'));
   moduleDesk(activeBoard);
 }
 function mountRecord() {

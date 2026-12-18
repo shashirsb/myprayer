@@ -459,7 +459,7 @@ export function resumeWork() {
     dismiss.type = 'button';
     dismiss.onclick = () => { banner.remove(); try { db.clear(); if (home) memory('workspace').clear(); } catch {} };
     banner.append(dismiss);
-    const target = main.querySelector('.page-body,.overview-actions,.thread-group');
+    const target = main.querySelector('.page-body,.today-cols,.overview-actions');
     if (target?.matches('.page-body')) target.prepend(banner);
     else if (target) target.before(banner);
     else main.prepend(banner);

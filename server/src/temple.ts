@@ -1,5 +1,6 @@
-import { homeAction } from './home-action.ts';
 import type { HomeAction } from './home-action.ts';
+import { threadModule, todayFirst, todayHead, todayWork } from './role-view.ts';
+import type { SetupStep, TodayWork } from './role-view.ts';
 import { matchesTask, taskWords } from './workflow.ts';
 import { moduleForPath, nextMilestone } from './module-milestones.ts';
 import { personCard, roleEmptyCard } from './eticket-path.ts';
@@ -246,7 +247,7 @@ function overviewCard(card: Card, status?: CardStatus) {
   return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}${cardStatus(status)}<strong>${escapeHtml(card.title)}</strong><span class="module-description">${escapeHtml(card.description)}</span></a>`;
 }
 
-export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction, person?: string) {
+export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction, person?: string, work?: TodayWork, fromTasks = false) {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
   if (caps.staff && active.permissions.includes('photo.enroll'))
@@ -391,18 +392,20 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   }).join('');
   // Use only cards in this assignment. A pending request belongs to the Ministry
   // after submission, so it must disappear from the officer's own list.
-  const due = new Map<string, string>();
-  for (const card of visible) {
-    for (const key of cardModules[card.id!] ?? []) {
+  const due = new Map<string, SetupStep>();
+  const places = [...visible.map(card => ({ href: card.href, title: card.title, keys: cardModules[card.id!] ?? [] })),
+    // Services with no card of their own (Procurement) still show their next step.
+    ...(work?.threads ?? []).filter(t => t.milestones).map(t => ({ href: t.href, title: t.title, keys: [threadModule[t.id]].filter((k): k is string => !!k) }))];
+  for (const card of places) {
+    for (const key of card.keys) {
       const r = readiness.get(key);
       if (!r || r.open || due.has(key)) continue;
       const step = nextMilestone(r);
       if (!step?.roles.includes(active.role) || !step.action || !step.href) continue;
       if (step.id === 'request' && !active.permissions.includes('registry.module.request')) continue;
-      due.set(key, `<a href="${escapeHtml(card.href)}">${escapeHtml(r.label)} · ${escapeHtml(step.title)}</a>`);
+      due.set(key, { key, href: card.href, label: r.label, step: step.title, service: card.title });
     }
   }
-  const todo = [...due.values()];
   const preferred = issue ? ['/temple/counter', '/temple/counter/tills']
     : active.role === 'accountant' ? ['/temple/finance','/temple/refunds']
     : active.role === 'ticketing-supervisor' || active.role === 'ticketing-administrator' ? ['/temple/counters','/temple/counter/tickets']
@@ -420,18 +423,17 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   const service = templeNav(caps).find(g => g.id !== 'overview' && [g.href, ...(g.links ?? []).map(l => l.href)]
     .some(url => url && (primary?.href === url || primary?.href.startsWith(url + '/'))));
   const guide = service ? '<button type="button" class="desk-guide" data-open-guide="'+escapeHtml(service.id)+'">How it works</button>' : '';
-  const name = person?.trim().split(/\s+/)[0];
-  const intro = '<div class="desk-intro"><p class="eyebrow">' + escapeHtml(new Date().toLocaleDateString('en-IN', {timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long'})) +
-    '</p><strong>'+escapeHtml(name ? 'Welcome, '+name : 'Today')+'</strong></div>';
   const image = issue && caps.tills ? art.counter : active.role === 'executive-officer' ? 'scene-staffing' : active.role === 'accommodation-worker' ? 'scene-accommodation' : art.templeHero;
-  return `<div class="overview temple-overview">${needle ? '' : intro}${hero({ eyebrow: displayName, title: 'Temple workspace', image, id: 'page-title',
-    afterLines: homeAction(primary) + guide, lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
-    (!needle && todo.length ? '<nav class="overview-actions" aria-label="Your setup tasks"><details><summary>Your setup tasks (' +
-      todo.length + ')</summary><div>' + todo.join('') + '</div></details></nav>' : '') +
-    (!needle && issue && caps.tills && caps.counter && readiness.get('ticketing')?.open !== false ? shiftPlan(primary) : '') +
-    (links.length ? `<nav class="overview-actions"  aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +
-    (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' : '') +
-    section(`Modules (${visible.length})`, groups || (cards.length ? `<p>${links.length ? 'Use a matching task above.' : 'Try a shorter task or check your assignment.'} <a href="/temple">Clear search</a></p>` : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>'), {actions: searchForm}) + '</div>';
+  const head = todayHead({ art: image, title: needle ? 'Search results' : undefined, person: needle ? undefined : person,
+    lines: [escapeHtml(displayName), escapeHtml(title(active.role)), scope] });
+  const shortcuts = links.length ? `<nav class="overview-actions" aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +
+    (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' : '';
+  const services = groups || (cards.length ? `<p>${links.length ? 'Use a matching task above.' : 'Try a shorter task or check your assignment.'} <a href="/temple">Clear search</a></p>` : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>');
+  if (needle) return `${head}<div class="overview temple-overview today">${shortcuts}${section(`Modules (${visible.length})`, services, { actions: searchForm })}</div>`;
+  const parts = todayWork(work ?? { threads: [], canSeeAudit: false }, [...due.values()], primary?.href);
+  return `${head}<div class="overview temple-overview today"${fromTasks ? ' data-role-home' : ''}>${todayFirst(primary, guide)}` +
+    (issue && caps.tills && caps.counter && readiness.get('ticketing')?.open !== false ? shiftPlan(primary) : '') + parts.live + parts.recent + parts.closed +
+    section('Find a service', shortcuts + `<details class="today-fold today-browse"><summary>Browse services with pictures (${visible.length})</summary>${services}</details>`, { actions: searchForm }) + parts.parts + '</div>';
 }
 
 function shiftPlan(action?: HomeAction) {

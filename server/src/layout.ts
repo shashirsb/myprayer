@@ -316,7 +316,7 @@ function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, rout
     : '';
   const shortcutArt: Record<string,string> = {
     '': context.workspace === 'ministry' ? art.ministryHero : 'overview-hero',
-    tasks: 'scene-staffing', services: 'temple-feature', guides: 'scene-institutions',
+    services: 'temple-feature', guides: 'scene-institutions',
   };
   const destinations = route.pages.filter(page=>!page.active).map(page=>
     '<a href="'+escapeHtml(page.href)+'"><img loading="lazy" alt="" src="/staff/art/'+shortcutArt[page.id]+'">'+escapeHtml(page.id==='services'?'All services':page.label)+'</a>').join('');

@@ -98,7 +98,6 @@ const tasks: Record<string, string> = {
 };
 export function taskWords(href: string, issue = false) {
   if (href.includes('desk=guides')) return 'help instructions learn steps tutorial walkthrough';
-  if (href.includes('desk=tasks')) return 'my tasks pending progress waiting work history responsibilities';
   if (href.includes('desk=services')) return 'services modules directory';
   if (href.startsWith('/ministry?manage=')) {
     const key = new URLSearchParams(href.split('?')[1]).get('task');

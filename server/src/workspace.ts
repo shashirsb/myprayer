@@ -9,11 +9,12 @@ export function workspaceRoute(current: string, workspace: string) {
   const params = url.searchParams;
   const selected = workspace === 'ministry' && url.pathname === root ? params.get('manage') : null;
   const home = selected ? root + '?manage=' + encodeURIComponent(selected) : root;
-  const desk = url.pathname === root && !params.has('task') ? params.get('desk') : null;
+  // My tasks is part of Today. Its old address still works and opens Today.
+  const asked = url.pathname === root && !params.has('task') ? params.get('desk') : null;
+  const desk = asked === 'tasks' && !selected ? null : asked;
   const href = (key: string) => home + (key ? (selected ? '&' : '?') + 'desk=' + key : '');
   const pages = [
     { id:'', label: selected ? 'Temple actions' : 'Today', icon:'overview' },
-    ...(!selected ? [{ id:'tasks', label:'My tasks', icon:'clipboard' }] : []),
     { id:'services', label:'Services', icon:'modules' },
     { id:'guides', label:'How it works', icon:'help' },
   ].map(p => ({ ...p, href:href(p.id), active: url.pathname === root && !params.has('task') && (desk ?? '') === p.id }));

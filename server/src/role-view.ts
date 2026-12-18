@@ -1,7 +1,7 @@
 import { homeAction } from './home-action.ts';
 import type { HomeAction } from './home-action.ts';
-// My tasks: the same modules, permissions and server checks as the classic view, arranged as the person's work.
-// The home page shows one thread per module this assignment can reach. A thread's lineage is built from records only:
+// Today's work: the same modules, permissions and server checks as the service pages, arranged as the person's work.
+// It keeps one thread per module this assignment can reach. A thread's lineage is built from records only:
 //   - "waiting on you": live queues the person can decide (refunds, reprints, gate exceptions), the counter board for cashiers, and,
 //     for Ministry officers, temples in their scope with open exceptions or an inspection due;
 //   - "moving" and "closed": the evidence chain of this temple, limited to the person's own actions and later actions by others on
@@ -152,43 +152,98 @@ function threadHtml(t: Thread, used: Set<string>, open: boolean) {
     '</details></article>';
 }
 
-export type RoleHome = {
-  focus?: HomeAction; heading: string; eyebrow: string; roleLabel: string; place: string; scope: string; hero: string;
-  threads: Thread[]; canSeeAudit: boolean; now: Date;
-};
-export function roleHome(h: RoleHome) {
-  const first = h.threads.find(t => !t.milestones && t.href !== '#');
-  const focus = h.focus ?? (first ? { label: 'Start here', action: 'Open ' + first.title, href: first.href,
-    detail: duty[first.id] ?? 'Check the work available to your current role.' } : undefined);
-  const used = new Set<string>([h.hero]);
-  const groups = { waiting: [] as Thread[], moving: [] as Thread[], quiet: [] as Thread[] };
-  for (const t of h.threads) groups[statusOf(t)].push(t);
-  const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-  const today = h.now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' });
-  const strip = `<dl class="role-strip"><div><dt>Role</dt><dd>${escapeHtml(h.roleLabel)}</dd></div><div><dt>Place</dt><dd>${escapeHtml(h.place)}</dd></div>` +
-    (h.scope ? `<div><dt>Scope</dt><dd>${h.scope}</dd></div>` : '') + `<div><dt>Today</dt><dd>${escapeHtml(today)}</dd></div>` +
-    `<div><dt>Your assigned steps</dt><dd data-count="waiting">${groups.waiting.reduce((n, t) => n + t.steps.filter(s => s.state === 'waiting').length, 0)}</dd></div>` +
-    `<div><dt>Moving</dt><dd data-count="moving">${groups.moving.length}</dd></div></dl>`;
-  const section = (key: keyof typeof groups, title: string, empty: string) => `<section class="thread-group" data-group="${key}"><h2>${title} <span class="thread-count">${groups[key].length}</span></h2>` +
-    (groups[key].length ? groups[key].map(t => threadHtml(t, used, key !== 'quiet')).join('') : `<p class="empty">${empty}</p>`) + '</section>';
-  return `<div class="role-home" data-role-home>` +
-    `<section class="role-hero"><div class="hero-copy"><p class="eyebrow">${escapeHtml(h.eyebrow)}</p><h1 id="page-title" tabindex="-1">${escapeHtml(h.heading)}</h1>` +
-    `<p class="hero-line">Your work as ${escapeHtml(h.roleLabel)}, at ${escapeHtml(h.place)}.</p>${homeAction(focus)}</div>` +
-    `<img class="role-hero-art" data-art="${h.hero}" src="/staff/art/${h.hero}" alt=""></section>` + strip +
-    section('waiting', 'Your assigned steps', 'No individual steps listed. Check the module queues above for team work.') +
-    section('moving', 'Recent activity', 'No recent steps by you in the last 14 days.') +
-    section('quiet', 'Your other modules', 'Every module you can reach has recent work above.') +
-    `<aside class="role-note" aria-label="What this view can do"><h2>What this view can do</h2><p>It arranges the same work as the classic view. ` +
-    `It uses the same permissions and server checks, and it decides nothing itself. Each step opens the module page where the work is done. ` +
-    `Guidance may identify the person to contact for a blocked task. Recent steps come from the evidence log${h.canSeeAudit ? ', and each reference opens the event in Audit' : ''}.</p>` +
-    `<p>Choose Today to return to the overview. Use My assignment to change your active role.</p></aside></div>`;
+// ---- Today (My tasks was merged into it; /temple?desk=tasks still opens it) --------------------------------------------------------------
+// The page has one place for each thing: the job to do first, what else waits, the day's checklist, recent steps, services not open yet,
+// and the service finder. The page head and first job are drawn here; temple.ts and ministry.ts add their own finder.
+export type TodayWork = { threads: Thread[]; canSeeAudit: boolean };
+export type SetupStep = { key: string; href: string; label: string; step: string; service: string };
+export const todayDate = (now = new Date()) => now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' });
+
+export function todayHead(h: { art: string; title?: string; person?: string; lines: string[] }) {
+  const name = h.person?.trim().split(/\s+/)[0];
+  return `<header class="page-head has-art today-head"><img class="page-art" data-art="${h.art}" src="/staff/art/${h.art}" alt="" loading="eager" decoding="async"><div class="page-title"><div>` +
+    `<p class="eyebrow">${name ? `<span data-greeting>${escapeHtml('Welcome, ' + name)}</span> · ` : ''}${escapeHtml(todayDate())}</p>` +
+    `<h1 id="page-title" tabindex="-1">${escapeHtml(h.title ?? 'Today')}</h1><p class="subtitle">${h.lines.filter(Boolean).join(' · ')}</p></div></div></header>`;
+}
+// A request this person makes first reads as the job itself: "Ask to open E-tickets".
+const asJob = (a: HomeAction): HomeAction => a.detail === 'Ask to open it' ? { ...a, label: 'Ask to open ' + a.label, detail: 'The approvals follow after you ask.' } : a;
+export const todayFirst = (action: HomeAction | undefined, guide = '') => action
+  ? `<section class="today-first" aria-label="Do this first"><p class="today-kicker">Do this first</p>${homeAction(asJob(action))}${guide}</section>` : '';
+
+const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+// A thread with steps waiting: the steps are in view, the rest of the thread (next, recent, escalation) is folded under it.
+function waitingHtml(t: Thread, first?: string) {
+  const own = t.steps.filter(s => s.state === 'waiting' && s.href !== first);
+  const rest = [...t.steps.filter(s => s.state === 'waiting' && s.href === first), ...t.steps.filter(s => s.state !== 'waiting')];
+  return `<article class="today-thread" data-thread="${escapeHtml(t.id)}" data-status="waiting"><h3><a href="${escapeHtml(t.href)}">${escapeHtml(t.title)}</a></h3>` +
+    (own.length ? `<ol class="today-steps">${own.map(stepHtml).join('')}</ol>` : '') +
+    (rest.length ? `<details class="today-fold"><summary>More in ${escapeHtml(t.title)}</summary><ol class="today-steps">${rest.map(stepHtml).join('')}</ol></details>` : '') + '</article>';
+}
+// The same step done several times in a row of records reads as one line ("Donation issue · 3 times").
+function logHtml(threads: Thread[]) {
+  const rows: { title: string; module: string; who: string; state: StepState; at?: string; n: number }[] = [];
+  const steps = threads.flatMap(t => t.steps.filter(s => (s.state === 'done' || s.state === 'refused') && s.at).map(s => ({ s, module: t.title })))
+    .sort((a, b) => b.s.at!.localeCompare(a.s.at!));
+  for (const { s, module } of steps) {
+    const who = s.detail?.split(' · ')[0] ?? 'You';
+    const same = rows.find(r => r.title === s.title && r.module === module && r.who === who && r.state === s.state);
+    if (same) same.n++; else rows.push({ title: s.title, module, who, state: s.state, at: s.at, n: 1 });
+  }
+  return rows.slice(0, 5).map(r => `<li><strong>${escapeHtml(r.title)}${r.n > 1 ? ` · ${r.n} times` : ''}${r.state === 'refused' ? ' · refused' : ''}</strong>` +
+    `<span>${escapeHtml(r.module)}${r.who === 'You' ? '' : ' · ' + escapeHtml(r.who)} · ${when(r.at)}</span></li>`).join('');
+}
+// Services that share one activation (E-ticketing, Counter and Gate) are one entry, so the same steps never appear twice.
+function closedServices(threads: Thread[]) {
+  const out = new Map<string, { key: string; thread: Thread; titles: string[]; paths: string[] }>();
+  for (const t of threads.filter(t => t.milestones)) {
+    const key = threadModule[t.id] ?? t.id, item = out.get(key);
+    if (item) { item.titles.push(t.title); item.paths.push(t.href); } else out.set(key, { key, thread: t, titles: [t.title], paths: [t.href] });
+  }
+  return [...out.values()];
+}
+function closedHtml(c: ReturnType<typeof closedServices>[number], mine?: SetupStep) {
+  const { steps, id } = c.thread, done = steps.filter(s => s.state === 'done').length;
+  return `<article data-thread="${escapeHtml(id)}" data-paths="${escapeHtml([...c.paths, ...(mine ? [mine.href] : [])].join(' '))}"><details><summary><span>${escapeHtml(c.titles.join(', '))}</span>` +
+    `<span class="sr-only">Not open yet · ${done} of ${steps.length} milestones met</span><span class="today-dots" aria-hidden="true">${steps.map((_, i) => `<i${i < done ? ' data-on' : ''}></i>`).join('')}<small>${done} of ${steps.length} done</small></span></summary>` +
+    `<ol class="today-steps">${steps.map(stepHtml).join('')}</ol>` +
+    (mine ? `<a class="button today-go" href="${escapeHtml(mine.href)}">${escapeHtml(mine.label)} · ${escapeHtml(mine.step)}</a>` : `<a class="today-link" href="${escapeHtml(c.thread.href)}">Open ${escapeHtml(c.thread.title)}</a>`) + '</details></article>';
+}
+
+export function todayWork(work: TodayWork, setup: SetupStep[] = [], first?: string) {
+  const open = work.threads.filter(t => !t.milestones);
+  const waiting = open.filter(t => statusOf(t) === 'waiting'), moving = open.filter(t => statusOf(t) === 'moving'), quiet = open.filter(t => statusOf(t) === 'quiet');
+  const closed = closedServices(work.threads), keys = new Set(closed.map(c => c.key));
+  const mineOf = (key: string) => setup.find(s => s.key === key);
+  const mine = closed.filter(c => mineOf(c.key)), others = closed.filter(c => !mineOf(c.key));
+  // Modules that share one service page (Temple institutions) have no entry of their own; they are listed by name under that service.
+  const extra = new Map<string, SetupStep[]>();
+  for (const s of setup) if (!keys.has(s.key)) extra.set(s.service, [...(extra.get(s.service) ?? []), s]);
+  const extraHtml = [...extra].map(([service, list]) => `<article data-paths="${escapeHtml([...new Set(list.map(s => s.href))].join(' '))}"><details><summary><span>${escapeHtml(service)}</span><span class="today-dots"><small>${plural(list.length, 'service')} to ask for</small></span></summary>` +
+    `<ul class="today-links">${list.map(s => `<li><a href="${escapeHtml(s.href)}">${escapeHtml(s.label)} · ${escapeHtml(s.step)}</a></li>`).join('')}</ul></details></article>`).join('');
+  const log = logHtml(open), used = new Set<string>();
+  const total = closed.length + extra.size, yours = mine.length + extra.size;
+  return {
+    live: '<div class="today-cols" data-today-work><section class="today-waiting"><h2 data-work-title>Also waiting for you</h2>' +
+      (yours ? `<p class="today-ask"><b>${yours}</b><span>${yours === 1 ? 'Service needs' : 'Services need'} your step to open</span><a href="#not-open">See ${yours === 1 ? 'it' : 'the list'} →</a></p>` : '') +
+      (waiting.length ? `<div data-group="waiting">${waiting.map(t => waitingHtml(t, first)).join('')}</div>` : '') + '<div data-live="work"></div></section>' +
+      '<section class="today-checks"><h2>Your checklist</h2><div data-live="day"></div></section></div>',
+    recent: log ? `<section class="today-recent" data-group="moving"><h2>What you did lately</h2><ol class="today-log">${log}</ol>` +
+      (moving.length ? `<details class="today-fold"><summary>See every step and its record</summary>${moving.map(t => threadHtml(t, used, true)).join('')}</details>` : '') + '</section>' : '',
+    closed: total ? `<section class="today-closed" id="not-open" data-group="closed"><h2>Services not open yet (${total})</h2><p class="today-note">Press one to see its steps and who does each.</p>` +
+      (yours ? `<h3>Your step is next (${yours})</h3><nav class="today-open" aria-label="Your setup tasks">${mine.map(c => closedHtml(c, mineOf(c.key))).join('')}${extraHtml}</nav>` : '') +
+      (others.length ? `${yours ? `<h3>With someone else (${others.length})</h3>` : ''}<div class="today-open">${others.map(c => closedHtml(c)).join('')}</div>` : '') + '</section>' : '',
+    parts: `<section class="today-parts" data-group="quiet"><details class="today-fold"><summary>What you do in each service${quiet.length ? ` (${quiet.length})` : ''}</summary>` +
+      (quiet.length ? `<div class="today-quiet">${quiet.map(t => threadHtml(t, used, false)).join('')}</div>` : '') +
+      `<p class="today-note"><strong>What this view can do</strong><br>Today arranges the work of your current assignment. It uses the same permissions and server checks, and it decides nothing itself. ` +
+      `Each step opens the page where the work is done. Recent steps come from the evidence log${work.canSeeAudit ? ', and each reference opens the event in Audit' : ''}. Use My assignment to change your active role.</p></details></section>`,
+  };
 }
 
 // Module readiness in the role view (src/module-milestones.ts). A module that is not open shows its milestones as the thread's steps: steps
 // this role takes are "waiting on you", steps of other roles are named by role. An open module keeps its thread and gets the one-line status.
 export const threadModule: Record<string, string> = {
   counter: 'ticketing', gate: 'ticketing', accommodation: 'accommodation', prasada: 'prasada', rituals: 'rituals', governance: 'governance', staffing: 'governance', oversight: 'oversight', tenders: 'tenders',
-  heritage: 'heritage', festivals: 'festivals', amenities: 'amenities', sanitation: 'sanitation', estate: 'estate', grievances: 'grievances', funds: 'funds', eticketing: 'ticketing',
+  heritage: 'heritage', festivals: 'festivals', amenities: 'amenities', sanitation: 'sanitation', estate: 'estate', grievances: 'grievances', funds: 'funds', eticketing: 'ticketing', procurement: 'procurement',
 };
 export function withReadiness(threads: Thread[], readiness: Map<string, Readiness>, role: string) {
   return threads.map(t => {
