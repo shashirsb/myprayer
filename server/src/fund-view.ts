@@ -363,7 +363,7 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
 
 // ---------------- Ministry ----------------
 type MinistryView = Awaited<ReturnType<ReturnType<typeof makeFunds>['ministryView']>>;
-const FUND_PROPOSE_REASON = 'The temple wants to take donations and count its hundi in MyPrayer. Proposing to switch it on.';
+const FUND_PROPOSE_REASON = 'The temple wants to take donations and count its hundi in mytemple. Proposing to switch it on.';
 const FUND_APPROVE_REASON = 'Checked the temple and the proposal. Approved.';
 const stateWords: Record<string, string> = { not_requested: 'Not switched on', active: 'On', suspended: 'Paused', retired: 'Closed' };
 // One card per temple with the one action this Ministry officer takes (propose, approve, or wait), people named with phones.
@@ -424,7 +424,7 @@ export function ministryFundsPage(view: MinistryView, escalated: { temple: strin
         `<h4 id="fund-totals">All temples</h4>` + table({ caption: 'Fund collection by temple', head: ['Temple', 'Fund module', 'Donations', 'Banked', 'Not banked', 'Deposits with a difference', 'Hundi counted', 'Hundi banked', 'Waiting for witness / open problems / differences'],
           rows, numeric: [2, 3, 4, 5, 6, 7], empty: 'No temples in scope.', attrs: 'data-funds-oversight' }) +
         `<h4>Rules waiting for the department to confirm</h4><ul data-pending-confirmation>${view.pendingConfirmation.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>` +
-        `<h4>Other decisions waiting outside MyPrayer</h4><ul data-pending-external>${view.pendingExternal.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`, 'More details: all temples table, rules waiting for confirmation') });
+        `<h4>Other decisions waiting outside mytemple</h4><ul data-pending-external>${view.pendingExternal.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`, 'More details: all temples table, rules waiting for confirmation') });
 }
 
 // ---------------- Audit lineage ----------------
