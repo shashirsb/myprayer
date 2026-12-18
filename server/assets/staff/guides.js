@@ -101,7 +101,7 @@ export const topics = {
   'rituals': ['Ritual', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
   'governance': ['Decision', 'Government case', 'Committee meeting', 'Governance follow-up', 'Inspection findings', 'Direction compliance', 'Court order'],
   'verification':['Workflow verification'],
-  'users': ['Staff access'],
+  'users': ['Users and roles', 'Staff access'],
   'staffing': ['Shift', 'Payroll', 'Budget', 'Contract labour', 'Budget reconciliation', 'Payroll exception', 'Organisation structure', 'Worker induction', 'Staff departure'],
   'institutions': ['Programme', 'Course', 'Scholarship', 'Publication', 'Hall setup', 'Programme changes', 'Course certificate', 'Animal register', 'Goshala records', 'Scholarship scheme', 'Affiliate listing', 'Public card', 'Publication media'],
   'oversight': ['Oversight', 'Visit', 'Evidence pack', 'Evidence disclosure', 'Oversight escalation', 'Evidence export'],
@@ -120,7 +120,7 @@ export const topics = {
   'upi-setup': ['UPI payment set-up'],
   'upi-readiness': ['UPI payment set-up'],
   'audit': ['Evidence export', 'Evidence pack', 'Evidence disclosure'],
-  'identity': ['Staff access', 'Access review', 'Organisation structure', 'Delegation', 'Worker induction', 'Officer succession', 'Staff departure', 'Temporary access', 'Module approver', 'Workspace'],
+  'identity': ['Users and roles', 'Staff access', 'Access review', 'Organisation structure', 'Delegation', 'Worker induction', 'Officer succession', 'Staff departure', 'Temporary access', 'Module approver', 'Workspace'],
   'districts': ['Temple profile', 'Registry change'],
   'approvals': ['Module activation', 'Registry change', 'Staff access'],
   'first-hires': ['Staff access'],
@@ -357,13 +357,17 @@ export const guideExtras = {
 };
 export const taskLabels = {
   'Ticketing activation':'Get module approved', 'Module activation':'Module activation', Offering:'Create a ticket type',
-  'Staff access':'Create an account and approve a role', 'Counter setup':'Set up a counter', 'Ticket sale':'Sell & print',
+  'Users and roles':'Add a person or change roles', 'Staff access':'Create an account and approve a role', 'Counter setup':'Set up a counter', 'Ticket sale':'Sell & print',
   'Cash handover':'Full cash handover', 'Counter sale and shift':'Full shift',
 };
 
 // Only the current navigation supplies clickable destinations. These paths also
 // explain handoffs to users who cannot open the other person's screen.
 export const taskCards = {
+  'Users and roles':[
+    ['Add a person or change roles','scene-staffing','Users & Roles / Add a person or Change roles','Find the person by name, phone or role. To add someone new, choose Add a person, fill in who they are, set a sign-in and tick their roles. To change an existing person, choose Change roles (Change my roles for yourself).','Tick a role to add it, untick to remove it. Select Save changes (Send to the EO on Add a person). Removing a role or a person works at once.','The person shows Waiting for the EO beside each new role. What the Executive Officer changes works at once.'],
+    ['Executive Officer approval','temple-hero','Users & Roles / Waiting for you','As Executive Officer, read each card: who asked, for whom, which roles. A request to change one’s own roles is marked.','Select Approve, or Send back with a reason.','Approved roles show Active in the list. The person signs in again to use them.'],
+  ],
   'Staff access':[
     ['Create an account','scene-staffing','Services / Staff and roster / Add a staff member','As Access Administrator, enter the person’s name, sign-in name and a temporary password of at least 15 characters.','Choose Temple staff or contractor. Select Create account. You can add a photo reference later.','People added shows No role yet. The account has no access. You can assign duties later.'],
     ['Propose a role','print-counter','Services / Staff and roster / People added','Choose Propose a role beside the person. For a cashier, choose the counter here. Check the end date and review the permissions.','Leave Ministry approval unchecked unless a district decision is needed. Select Propose assignment.','Track the request in Roster requests. A Temple Sponsor verifies it unless the internal requester also holds the verifier duty.'],

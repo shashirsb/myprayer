@@ -276,3 +276,14 @@ test('contract labour: budget with daily rates, independent approval, engagement
   assert.equal((await w.ok(engage({ worker: 'One more cleaner', from: '2027-01-20', to: '2027-01-20' }))).engagement.totalMinor, 75000);
   assert.equal((await post('engage', g.supervisor.a, { firm: 'X Firm', worker: 'Someone', trade: 'CLEAN', from: '2027-01-20' })).status, 403, 'the roster office engages, not the shift supervisor');
 });
+
+test('staff and budgets: daily rates entered as rows, budget card and tabs on the page', async () => {
+  const g = await world(), { w, h } = g;
+  const res = await w.ok(h.request('/v1/contract-labour/budgets', g.officer.a, { requestKey: w.next('cl'), period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '200000',
+    rate: { label: ['Cleaner', 'Mason', ''], daily: ['750', '1100', ''] }, reason: 'Synthetic rows budget' }));
+  assert.deepEqual(res.budget.rates.map((r: { trade: string; dailyMinor: number }) => [r.trade, r.dailyMinor]), [['CLEANER', 75000], ['MASON', 110000]]);
+  const page = (await h.request('/temple/staffing', g.officer.a)).text;
+  assert.match(page, /Staff and budgets/);
+  assert.match(page, /sb-budget/);
+  for (const tab of ['Contract workers', 'Temple staff', 'Pay and attendance', 'History']) assert.match(page, new RegExp('<h2[^>]*>' + tab));
+});

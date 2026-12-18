@@ -1,49 +1,225 @@
+// Users & Roles (redesign UR-3, Shashi 2026-12-18). One list of everyone who can sign in at the temple, a "What do you want to do?" box,
+// a page per person to tick or untick roles (your own included), and one page to add a person with their roles in one send.
+// Every rule stays in access.ts: adding a role goes to the Executive Officer (UR-1, also when you change your own roles); what the EO
+// does takes effect at once (UR-2); removing a role or a person takes effect at once.
+import { randomBytes } from 'node:crypto';
 import type { makeAccess } from './access.ts';
 import { drawer, escapeHtml as e } from './drawer.ts';
 import { chip } from './layout.ts';
 import { roleLabel } from './module-milestones.ts';
+import { moduleAdministrators } from './module-administrators.ts';
+import { assignableRoles, isMinistryRole, isPrivilegedPermission, needsCase, needsStation, needsWorkOrder, roleTemplate } from './roles.ts';
+import { roleOrderFields } from './staff-view.ts';
 import type { People } from './eticket-path.ts';
 
-type Users = Awaited<ReturnType<ReturnType<typeof makeAccess>['usersAndRoles']>>;
-const date = (d: Date) => d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
-const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase();
-const pretty = (phone: string) => phone.replace(/^(\d{5})(\d{5})$/, '$1 $2');
+type Access = ReturnType<typeof makeAccess>;
+export type Users = Awaited<ReturnType<Access['usersAndRoles']>>;
+type User = Users[number];
+type Roster = Awaited<ReturnType<Access['rosterView']>>;
+type Request = Roster['requests'][number];
+export type Counters = { id: string; name: string }[];
+export type UsersContext = { temple: string; users: Users; roster?: Roster; people?: People; counters?: Counters; activeAssignment?: string;
+  approver?: string; approverPhone?: string };
 
-// Users & Roles: one line per person, name and work phone first, the jobs they do in plain words. Sign-in name, staff ID, dates and
-// the permission list are kept under "More details". Search and the role filter are unchanged (same GET form, same names).
-export function usersPage(temple: string, users: Users, manage: boolean, role = '', query = '', people: People = {}) {
-  const phones = new Map<string, string>();
-  for (const list of Object.values(people)) for (const p of list) if (p.login && p.phone) phones.set(p.login, p.phone);
-  const roles = [...new Set(users.flatMap(u => u.roles.map(r => r.role)))].sort((a, b) => roleLabel(a).localeCompare(roleLabel(b)));
-  const active = users.filter(u => u.roles.some(r => r.status === 'Active'));
-  const matches = users.filter(u => (!role || u.roles.some(r => r.role === role)) &&
-    [u.name, u.person, u.login, ...u.roles.flatMap(r => [r.role, roleLabel(r.role), r.station])].some(s => s?.toLowerCase().includes(query.trim().toLowerCase())));
-  const controls = '<form class="inline users-find" method="get" action="/temple/users">' +
-    '<label>Find a person<input type="search" name="q" placeholder="Name or job" value="' + e(query) + '"></label>' +
-    '<label>Job<select name="role"><option value="">All jobs</option>' +
-    roles.map(r => '<option value="' + e(r) + '"' + (role === r ? ' selected' : '') + '>' + e(roleLabel(r)) + '</option>').join('') +
-    '</select></label><button type="submit">Find</button>' + (query || role ? '<a href="/temple/users">Show everyone</a>' : '') + '</form>' +
-    (query || role ? `<p class="muted" role="status">${matches.length} of ${users.length} users shown</p>` : '');
-  const rows = matches.map(u => {
-    const phone = phones.get(u.person) ?? phones.get(u.login ?? '');
-    const state = !u.enabled ? chip('Cannot sign in', 'danger') : active.includes(u) ? '' : chip('No active job', 'neutral');
-    const jobs = [...new Set(u.roles.filter(r => r.status === 'Active').map(r => roleLabel(r.role)))];
-    const other = u.roles.filter(r => r.status !== 'Active').map(r => roleLabel(r.role) + ' (' + r.status.toLowerCase() + ')');
-    return `<li class="ap-person" data-person="${e(u.person)}"><span class="person-avatar" aria-hidden="true">${e(initials(u.name))}</span>` +
-      `<div class="ap-person-body"><strong>${e(u.name)}${u.self ? ' (you)' : ''}</strong> ` +
-      (phone ? `<a href="tel:+91${e(phone)}">Call ${e(pretty(phone))}</a> ` : '') + state +
-      `<small>${e([...jobs, ...other].join(' · ') || 'No job')}</small>` +
-      `<details class="ap-more"><summary>More details</summary><p class="muted">Sign-in name <code>${e(u.login ?? '—')}</code> · Staff ID <code>${e(u.person)}</code></p><ul class="ap-roles">` +
-      u.roles.map(r => '<li><b>' + e(roleLabel(r.role)) + '</b> · ' + e(r.status) + (r.station ? ' · counter or gate ' + e(r.station) : '') +
-        '<span class="muted"> · ' + date(r.start) + ' to ' + (r.end ? date(r.end) : 'no end date') +
-        (r.delegatedBy ? ' · acting for ' + e(r.delegatedBy) : '') + (r.vendor ? ' · vendor ' + e(r.vendor) : '') + '</span>' +
-        '<details><summary>What this job can do (' + r.permissions.length + ')</summary><ul>' +
-        r.permissions.map(p => '<li>' + e(p.replaceAll('.', ' ').replaceAll('_', ' ')) + '</li>').join('') + '</ul></details></li>').join('') +
-      '</ul></details></div></li>';
+export const usersUrl = '/temple/users';
+const day = (d?: Date) => d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' }) : '';
+const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase();
+const pretty = (phone: string) => phone.replace(/^(?:\+91)?(\d{5})(\d{5})$/, '$1 $2');
+const key = () => 'usr-' + randomBytes(12).toString('base64url');
+const waiting = new Set(['proposed', 'confirmed', 'exception', 'ministry']);
+const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${e(value)}">`;
+const defaultEnd = () => new Date(Date.now() + 365 * 86400_000).toISOString().slice(0, 10);
+
+// The roles a temple can give, in three plain groups. Retired roles, Ministry roles and the EO's own seat are never offered.
+export function roleGroups(eoFinal = false) {
+  const all = assignableRoles().filter(r => !isMinistryRole(r) && r !== 'executive-officer' && (r !== 'workflow-verifier' || eoFinal));
+  const admins = all.filter(r => Object.hasOwn(moduleAdministrators, r) && r !== 'staff-administrator')
+    .sort((a, b) => roleLabel(a).localeCompare(roleLabel(b)));
+  const running: string[] = all.filter(r => ['staff-administrator', 'appointed-administrator', 'workflow-verifier'].includes(r));
+  const workers = all.filter(r => !admins.includes(r) && !running.includes(r)).sort((a, b) => roleLabel(a).localeCompare(roleLabel(b)));
+  return [
+    { id: 'running', title: 'Running the temple', hint: 'Adds people, gives roles, staff and budgets', roles: running },
+    { id: 'admins', title: 'Module administrators', hint: 'Sets up and runs one module', roles: admins },
+    { id: 'workers', title: 'Workers', hint: 'Does the daily work', roles: workers },
+  ];
+}
+const roleHint = (role: string) => role === 'staff-administrator' ? 'Adds people, gives and removes roles, runs Staff & Budgets'
+  : Object.hasOwn(moduleAdministrators, role) ? 'Sets up and runs this module' : '';
+
+type Status = { kind: 'active' | 'waiting' | 'removed' | 'new'; text: string; tone: 'ok' | 'warn' | 'neutral' | 'danger' };
+function statusOf(u: User, pending: Request[]): Status {
+  const active = u.roles.filter(r => r.status === 'Active');
+  if (!u.enabled) return { kind: 'removed', text: 'Cannot sign in', tone: 'danger' };
+  if (pending.length) return { kind: 'waiting', text: pending.length === 1 ? 'Waiting for the EO: ' + roleLabel(pending[0].role) : `Waiting for the EO: ${pending.length} roles`, tone: 'warn' };
+  if (active.length) return { kind: 'active', text: 'Active', tone: 'ok' };
+  if (u.roles.length) return { kind: 'removed', text: 'No active role', tone: 'neutral' };
+  return { kind: 'new', text: 'No role yet', tone: 'neutral' };
+}
+const pendingFor = (ctx: UsersContext, u: User) => (ctx.roster?.requests ?? []).filter(r => r.subjectAccountId === u.accountId && waiting.has(r.state));
+const nameOf = (ctx: UsersContext, person?: string) => ctx.users.find(u => u.person === person)?.name ?? person ?? '';
+const phoneOf = (ctx: UsersContext, u: User) => {
+  if (u.phone) return u.phone;
+  for (const list of Object.values(ctx.people ?? {})) for (const p of list) if (p.phone && (p.login === u.person || p.login === u.login)) return p.phone;
+  return undefined;
+};
+const can = (ctx: UsersContext) => {
+  const c = ctx.roster?.caps;
+  return { manage: !!c && !!c.propose && !c.vendor, add: !!c?.add && !c.vendor, remove: !!c?.offboard, approve: !!c?.approve };
+};
+
+// "What do you want to do?": the four jobs the access administrator asked to be told how to do.
+function howTo(ctx: UsersContext) {
+  const eo = can(ctx).approve;
+  const steps = [
+    ['Create a new user', `Press <b>Add a person</b>. Type the name and mobile, tick their roles and send. ${eo ? 'You are the EO, so they can sign in at once.' : 'They can sign in once the EO approves.'}`],
+    ['Add or remove a role', `Press <b>Change roles</b> on the person. Tick or untick roles and press Save. ${eo ? 'Your changes work at once.' : 'New roles wait for the EO; removed roles stop at once.'}`],
+    ['Change your own roles', eo ? 'Your Executive Officer role is set by the Ministry. You can still add or remove other people\'s roles.' : 'Press <b>Change my roles</b> on your own row. It works the same way; anything you add for yourself goes to the EO.'],
+    ['Remove a person', 'Press <b>Change roles</b>, then <b>Remove this person</b>. They are signed out at once. Their history is kept.'],
+  ];
+  return `<details class="ur-help" open data-users-help><summary>What do you want to do?</summary><ol class="ur-steps">${steps.map(([t, d]) =>
+    `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol></details>`;
+}
+
+// EO approvals: everything waiting for this EO, as cards with Approve and Send back.
+function approvals(ctx: UsersContext) {
+  if (!can(ctx).approve || !ctx.roster) return '';
+  const me = ctx.roster.self.person;
+  const open = ctx.roster.requests.filter(r => (r.state === 'confirmed' || r.state === 'exception') && r.proposedBy !== me && r.subject !== me);
+  if (!open.length) return '';
+  const cards = open.map(r => {
+    const subject = ctx.users.find(u => u.accountId === r.subjectAccountId);
+    const own = r.subject === r.proposedBy;
+    const isNew = subject && !subject.roles.length;
+    const kind = own ? 'Changing their own roles' : isNew ? 'New person' : 'New role';
+    const title = own ? `${nameOf(ctx, r.subject)} wants to add ${roleLabel(r.role)} to their own roles`
+      : `${subject?.name ?? r.subject} as ${roleLabel(r.role)}${r.station ? ' at ' + r.station : ''}`;
+    const held = subject?.roles.filter(x => x.status === 'Active').map(x => roleLabel(x.role)) ?? [];
+    return `<article class="ur-card${own ? ' ur-card-own' : ''}" data-user-request="${e(r.id)}"><p class="ur-eyebrow">${kind}</p><h3>${e(title)}</h3>` +
+      `<p class="ur-meta">Asked by ${e(nameOf(ctx, r.proposedBy))} on ${day(r.createdAt)}. Until ${day(r.validUntil)}.${held.length ? ' Already: ' + e(held.join(', ')) + '.' : ''}</p>` +
+      `<form class="ur-inline" data-drawer-form data-form="user-approve" action="/v1/roster/approve" method="post">${hidden('request', r.id)}${roleOrderFields(r.role, r.permissions)}` +
+      `<button type="submit" class="ur-approve">Approve</button><p role="alert" data-form-error></p></form>` +
+      `<details class="ur-return"><summary>Send back with a note</summary><form data-drawer-form data-form="user-return" action="/v1/roster/return" method="post">${hidden('request', r.id)}` +
+      `<label>Note for ${e(nameOf(ctx, r.proposedBy))}<input name="correction" required maxlength="300" autocomplete="off"></label><button type="submit">Send back</button><p role="alert" data-form-error></p></form></details></article>`;
   });
-  const list = `<ul class="ap-people ap-people-all" data-users-roles aria-label="Temple users and assignments">${rows.join('') ||
-    `<li class="muted">${users.length ? 'Nobody matches. Choose Show everyone.' : 'Nobody has a job at this temple yet.'}</li>`}</ul>`;
-  return drawer({ id: 'page-title', title: 'Users & Roles', subtitle: temple, close: '/temple',
-    body: `<p class="task-start">${active.length} people are working here. Call anyone from this list.` +
-      (manage ? ' To give someone a job or take one away, open <a href="/temple/staff">Staff and roster</a>.' : '') + '</p>' + controls + list });
+  return `<section class="ur-approvals" aria-labelledby="ur-waiting"><h2 id="ur-waiting">Waiting for you (${open.length})</h2><div class="ur-cards">${cards.join('')}</div>` +
+    `<p class="ur-note">When you change users yourself, it works at once: you are the final approver. Removing a role also works at once. Your own Executive Officer role is set by the Ministry.</p></section>`;
+}
+
+const filters = [['all', 'All'], ['active', 'Active'], ['waiting', 'Waiting'], ['removed', 'Removed']] as const;
+export function usersPage(ctx: UsersContext, show = 'all', query = '') {
+  const { manage, add } = can(ctx);
+  const rows = ctx.users.map(u => ({ u, status: statusOf(u, pendingFor(ctx, u)) }));
+  const kindOf = (s: Status) => s.kind === 'new' ? 'waiting' : s.kind;
+  const q = query.trim().toLowerCase();
+  const shown = rows.filter(({ u, status }) => (show === 'all' || kindOf(status) === show) &&
+    (!q || [u.name, u.person, u.login, phoneOf(ctx, u), ...u.roles.flatMap(r => [r.role, roleLabel(r.role), r.station])].some(s => s?.toLowerCase().includes(q))));
+  const count = (k: string) => k === 'all' ? rows.length : rows.filter(r => kindOf(r.status) === k).length;
+  const link = (k: string) => usersUrl + '?' + new URLSearchParams({ ...(k !== 'all' ? { show: k } : {}), ...(q ? { q: query } : {}) }).toString();
+  const find = `<form class="ur-find" method="get" action="${usersUrl}">${show !== 'all' ? hidden('show', show) : ''}<label>Find a person<input type="search" name="q" placeholder="Name, phone or role" value="${e(query)}"></label><button type="submit">Find</button></form>` +
+    `<nav class="ur-filters" aria-label="Show">${filters.map(([k, label]) => `<a href="${e(link(k))}"${show === k ? ' aria-current="true"' : ''}>${label} (${count(k)})</a>`).join('')}</nav>`;
+  const waitingCount = rows.filter(r => r.status.kind === 'waiting').length;
+  const body = shown.map(({ u, status }) => {
+    const phone = phoneOf(ctx, u);
+    const active = [...new Set(u.roles.filter(r => r.status === 'Active').map(r => roleLabel(r.role) + (r.station ? ' · ' + r.station : '')))];
+    const action = manage ? (u.self ? 'Change my roles' : 'Change roles') : 'View';
+    const eoRow = u.roles.some(r => r.role === 'executive-officer' && r.status === 'Active');
+    return `<tr data-user="${e(u.accountId)}"><td><div class="ur-person"><span class="person-avatar" aria-hidden="true">${e(initials(u.name))}</span><div><b>${e(u.name)}${u.self ? ' (you)' : ''}</b>` +
+      `${phone ? `<a href="tel:+91${e(phone.replace(/^\+91/, ''))}">${e(pretty(phone))}</a>` : ''}${u.contractor ? `<small>Contractor · ${e(u.contractor)}</small>` : ''}</div></div></td>` +
+      `<td>${e(active.join(' · ') || 'No role yet')}</td><td>${chip(status.text, status.tone)}</td>` +
+      `<td class="ur-act"><a class="button btn-secondary" href="${usersUrl}/${encodeURIComponent(u.accountId)}">${eoRow && manage ? 'View' : action}</a></td></tr>`;
+  });
+  const table = `<div class="ur-table-wrap"><table class="ur-table" data-users-roles aria-label="Temple users and roles"><thead><tr><th scope="col">Person</th><th scope="col">Roles</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>` +
+    `<tbody>${body.join('') || `<tr><td colspan="4" class="muted">${rows.length ? 'Nobody matches. Choose All or clear the search.' : 'Nobody has been added at this temple yet.'}</td></tr>`}</tbody></table></div>` +
+    (q || show !== 'all' ? `<p class="muted" role="status">${shown.length} of ${rows.length} users shown</p>` : '');
+  const summary = `${rows.length} people${waitingCount ? ` · ${waitingCount} waiting for the EO` : ''}.`;
+  return drawer({ id: 'page-title', title: 'Users & Roles', subtitle: ctx.temple, close: '/temple',
+    actions: add ? `<a class="button" href="${usersUrl}/new" data-add-person>+ Add a person</a>` : '',
+    body: `<p class="task-start">Everyone who can sign in, and what each person can do. ${summary}</p>` + (manage ? howTo(ctx) : '') + approvals(ctx) + find + table +
+      (manage ? `<p class="ur-more"><a href="/temple/staff">Acting arrangements, module approvers and older requests</a></p>` : '') });
+}
+
+// Role checkboxes. `held`: active roles (checked). `pending`: roles waiting for the EO (checked, locked). `locked`: roles that cannot be
+// unticked here (the one you are signed in with). Station and work/case reference fields sit under the role that needs them.
+function roleFields(ctx: UsersContext, o: { held?: Map<string, string>; pending?: Set<string>; locked?: Set<string>; contractor?: boolean } = {}) {
+  const eoFinal = !!ctx.roster?.self.eoFinal;
+  const counters = ctx.counters ?? [];
+  // Roles a person holds that are no longer offered (retired, or replaced by an administrator role) are still listed, so they can be kept or
+  // removed; they cannot be given to anyone new.
+  const groups = roleGroups(eoFinal);
+  const offered = new Set(groups.flatMap(g => g.roles));
+  const older = [...(o.held?.keys() ?? [])].filter(r => !offered.has(r) && r !== 'executive-officer');
+  if (older.length) groups.unshift({ id: 'held', title: 'Roles they hold now', hint: 'No longer given to new people', roles: older });
+  return groups.filter(g => g.roles.length).map(g => {
+    const items = g.roles.map(r => {
+      const perms = [...roleTemplate(r, eoFinal, !!ctx.roster?.self.singleLine)];
+      if (o.contractor && perms.some(isPrivilegedPermission)) return '';
+      const held = o.held?.has(r), pending = o.pending?.has(r), locked = o.locked?.has(r);
+      const station = perms.some(needsStation) && !held && !pending;
+      const ref = !held && !pending && (needsWorkOrder(r) ? 'work' : perms.some(needsCase) && !ctx.roster?.self.singleLine ? 'case' : '');
+      const tag = pending ? chip('Waiting for the EO', 'warn') : held ? chip('Has it', 'ok') : '';
+      const hint = roleHint(r);
+      return `<div class="ur-role${pending ? ' ur-role-pending' : ''}" data-role="${e(r)}"><label class="check"><input type="checkbox" name="roles[]" value="${e(r)}"${held || pending ? ' checked' : ''}${pending || locked ? ' disabled' : ''}>` +
+        `<span><b>${e(roleLabel(r))}</b>${hint ? `<small>${e(hint)}</small>` : ''}${locked ? '<small>You are signed in with this role. Ask the EO to remove it.</small>' : ''}</span>${tag}</label>` +
+        (held && locked ? hidden('roles[]', r) : '') +
+        (station ? (counters.length && r === 'cashier'
+          ? `<label class="ur-sub">Counter<select name="station.${e(r)}"><option value="">Choose a counter</option>${counters.map(c => `<option value="${e(c.id)}">${e(c.name === c.id ? c.id : c.name + ' · ' + c.id)}</option>`).join('')}</select></label>`
+          : `<label class="ur-sub">${r === 'cashier' ? 'Counter' : 'Counter or gate'}<input name="station.${e(r)}" maxlength="120" autocomplete="off" spellcheck="false"></label>`) : '') +
+        (ref ? `<label class="ur-sub">${ref === 'work' ? 'Work contract it covers, for example MC-2026-01' : 'Case or desk reference, for example GRV-DESK-2026'}<input name="ref.${e(r)}" maxlength="40" autocomplete="off" spellcheck="false"></label>` : '') + '</div>';
+    }).join('');
+    const open = true;
+    return `<details class="ur-group" data-group="${g.id}"${open ? ' open' : ''}><summary>${e(g.title)} <small>${e(g.hint)}</small></summary><div class="ur-roles">${items}</div></details>`;
+  }).join('');
+}
+
+const whoApproves = (ctx: UsersContext) => ctx.approver
+  ? `${e(ctx.approver)}, Executive Officer${ctx.approverPhone ? ` · <a href="tel:+91${e(ctx.approverPhone.replace(/^\+91/, ''))}">Call ${e(pretty(ctx.approverPhone))}</a>` : ''}` : 'The Executive Officer';
+
+export function personPage(ctx: UsersContext, accountId: string) {
+  const u = ctx.users.find(x => x.accountId === accountId);
+  if (!u) return null;
+  const { manage, remove, approve } = can(ctx);
+  const pending = pendingFor(ctx, u);
+  const activeRoles = u.roles.filter(r => r.status === 'Active' && !r.delegatedBy);
+  const held = new Map(activeRoles.map(r => [r.role, r.assignmentId]));
+  const locked = new Set(u.self ? activeRoles.filter(r => r.assignmentId === ctx.activeAssignment).map(r => r.role) : []);
+  const eoRow = activeRoles.some(r => r.role === 'executive-officer');
+  const phone = phoneOf(ctx, u);
+  const facts = [phone ? pretty(phone) : '', u.login ? 'sign-in name ' + u.login : '', u.addedAt ? 'added ' + day(u.addedAt) : '', u.contractor ? 'contractor · ' + u.contractor : ''].filter(Boolean);
+  const head = `<div class="ur-head"><span class="person-avatar ur-avatar" aria-hidden="true">${e(initials(u.name))}</span><p class="ur-sub-head">${facts.length ? facts.map(e).join(' · ') : 'No phone or sign-in details recorded.'}</p></div>`;
+  const selfNote = u.self && !approve ? `<p class="ur-banner" data-own-roles><b>You are changing your own roles.</b> That is allowed. Any role you add for yourself goes to ${whoApproves(ctx)} before it works. Roles you take off yourself stop at once.</p>` : '';
+  const editable = manage && !eoRow && !(u.self && approve);
+  const form = editable ? `<form class="ur-form" data-drawer-form data-form="user-roles" action="/v1/users/roles" method="post">${hidden('account', u.accountId)}${hidden('key', key())}` +
+      `<p class="ur-lead">Tick a role to add it, untick to remove it. Then press Save changes.</p>${roleFields(ctx, { held, pending: new Set(pending.map(r => r.role)), locked, contractor: !!u.contractor })}` +
+      `<label class="ur-date">New roles last until<input type="date" name="validUntil" required value="${defaultEnd()}"></label>` +
+      `<p class="consequence">${approve ? 'Your changes work at once.' : 'Added roles go to the EO. Removed roles stop at once.'}</p><button type="submit">Save changes</button><p role="alert" data-form-error></p></form>`
+    : `<ul class="ur-held">${activeRoles.map(r => `<li><b>${e(roleLabel(r.role))}</b>${r.station ? ' · ' + e(r.station) : ''} <span class="muted">until ${r.end ? day(r.end) : 'no end date'}</span></li>`).join('') || '<li class="muted">No active role.</li>'}</ul>` +
+      (eoRow ? '<p class="muted">The Executive Officer\'s role is set by the Ministry.</p>' : '');
+  const acting = u.roles.filter(r => r.delegatedBy && r.status === 'Active');
+  const history = [...pending.map(r => `${day(r.createdAt)} · ${e(nameOf(ctx, r.proposedBy))} asked for ${e(roleLabel(r.role))}${r.correction ? ' · sent back: ' + e(r.correction) : ''}`),
+    ...u.roles.slice().sort((a, b) => +new Date(b.start) - +new Date(a.start)).map(r => `${day(r.start)} · ${e(roleLabel(r.role))} ${r.status === 'Active' ? 'started' : '· ' + e(r.status.toLowerCase())}`)].slice(0, 12);
+  const next = `<section class="ur-side"><h3>What happens next</h3><ol><li>You save. Removed roles stop at once.</li>${approve ? '<li>Added roles work at once: you are the final approver.</li>' : `<li>Added roles show “Waiting for the EO”.</li><li>${whoApproves(ctx)} approves, or sends it back with a note.</li><li>Approved roles work at the next sign-in.</li>`}</ol></section>`;
+  const removable = remove && !u.self && !eoRow && activeRoles.length;
+  const removal = removable ? `<section class="ur-side ur-danger"><h3>Remove this person</h3><form data-drawer-form data-form="user-remove" action="/v1/users/remove" method="post" data-confirm="Takes away every role and signs them out now. Their records and history stay. You can add roles again later.">${hidden('account', u.accountId)}` +
+      `<p>Takes away every role and stops sign-in now. Their records and history stay. You can add them back later.</p><button type="submit" class="danger">Remove this person</button><p role="alert" data-form-error></p></form></section>` : '';
+  return drawer({ id: 'page-title', title: u.name + (u.self ? ' (you)' : ''), subtitle: ctx.temple, close: usersUrl, back: usersUrl, backLabel: 'All users',
+    body: head + selfNote + `<div class="ur-split"><section class="ur-main"><h3>Roles</h3>${form}${acting.length ? `<p class="muted">Acting for someone: ${acting.map(r => e(roleLabel(r.role)) + ' for ' + e(nameOf(ctx, r.delegatedBy))).join(', ')}. Change these under acting arrangements.</p>` : ''}</section>` +
+      `<aside class="ur-aside">${editable ? next : ''}<section class="ur-side"><h3>History</h3>${history.length ? `<p class="ur-history">${history.join('<br>')}</p>` : '<p class="muted">Nothing yet.</p>'}</section>${removal}</aside></div>` });
+}
+
+const contractorDuties = ['Maintenance', 'Cleaning and sanitation', 'Electrical', 'Plumbing', 'Gardening'];
+export function addPersonPage(ctx: UsersContext) {
+  const { approve } = can(ctx);
+  const step = (n: number, title: string, body: string) => `<section class="ur-step"><h3><span class="ur-num">${n}</span>${title}</h3>${body}</section>`;
+  const who = `<div class="ur-grid"><label>Full name<input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>` +
+    `<label>Mobile number<input name="mobile" type="tel" inputmode="numeric" pattern="(\\+91)?[6-9][0-9]{9}" maxlength="13" autocomplete="off"><small>10 digits. Colleagues see it so they can call.</small></label>` +
+    `<label>Sign-in name<input name="login" required pattern="[a-z0-9][a-z0-9._-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" data-login-from-name><small>Lowercase, for example ravi.kumar.</small></label>` +
+    `<label>Temporary password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password"><small>At least 15 characters. Tell the person privately.</small></label></div>` +
+    `<fieldset class="ur-kind"><legend>This person is</legend><label class="check"><input type="radio" name="kind" value="staff" checked> Temple staff</label><label class="check"><input type="radio" name="kind" value="contractor"> A contractor's worker</label></fieldset>` +
+    `<details class="ur-contractor" data-contractor-fields><summary>Contractor details (only for a contractor's worker)</summary><label>Contractor firm<input name="contractor.firm" maxlength="80" autocomplete="off"></label>` +
+    contractorDuties.map(d => `<label class="check"><input type="checkbox" name="contractor.duties[]" value="${e(d)}"> ${e(d)}</label>`).join('') + '<p class="hint">A contractor\'s worker cannot hold approval, money or staff roles.</p></details>';
+  const roles = `<p class="ur-lead">Tick one or more roles. You can also send with no role and add roles later.</p>${roleFields(ctx)}<label class="ur-date">Roles last until<input type="date" name="validUntil" required value="${defaultEnd()}"></label>`;
+  const send = `<p class="consequence">${approve ? 'You are the EO: the person can sign in as soon as you send.' : `The person can sign in once ${whoApproves(ctx)} approves.`}</p><button type="submit">${approve ? 'Add the person' : 'Send to the EO'}</button> <a href="${usersUrl}">Cancel</a><p role="alert" data-form-error></p>`;
+  return drawer({ id: 'page-title', title: 'Add a person', subtitle: ctx.temple, close: usersUrl, back: usersUrl, backLabel: 'All users',
+    body: `<p class="task-start">One page, three parts. ${approve ? 'Press Add the person at the bottom.' : 'Press Send to the EO at the bottom; the EO approves the person and their roles together.'}</p>` +
+      `<form class="ur-form" data-drawer-form data-form="user-add" action="/v1/users/add" method="post">${hidden('key', key())}${step(1, 'Who is it?', who)}${step(2, 'What will they do?', roles)}${step(3, 'Check and send', send)}</form>` });
 }

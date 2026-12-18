@@ -18,6 +18,10 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label:'Check details',kind:'Review',anyOf:['*'] },
     { label:'Decide',kind:'Review',anyOf:['policy.approve'] },
   ],
+  'Users and roles': [
+    { label: 'Add or change', kind: 'Create', anyOf: ['staff.account.create', 'staff.invite', 'roster.propose', 'staff.offboard'] },
+    { label: 'EO approval', kind: 'Review', anyOf: ['staff.assignment.approve'] },
+  ],
   'Staff access': [
     { label: 'Add the person', kind: 'Create', anyOf: ['staff.account.create', 'registry.propose'] },
     { label: 'Propose', kind: 'Create', anyOf: ['roster.propose', 'staff.invite'] },
@@ -1024,9 +1028,10 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Independent decision', kind: 'Review', anyOf: ['registry.approve'] },
   ],
   'Find a user or role': [
-    { label: 'Find a person', kind: 'View', anyOf: ['staff.roster.read', 'staff.assignment.propose'] },
-    { label: 'Find everyone in a role', kind: 'View', anyOf: ['staff.roster.read', 'staff.assignment.propose'] },
-    { label: 'Check their access', kind: 'View', anyOf: ['staff.roster.read', 'staff.assignment.propose'] },
+    { label: 'Create a new user', kind: 'Create', anyOf: ['staff.account.create'] },
+    { label: 'Add or remove a role', kind: 'Modify', anyOf: ['staff.invite', 'staff.assignment.propose'] },
+    { label: 'Change your own roles', kind: 'Modify', anyOf: ['staff.invite'] },
+    { label: 'Remove a person', kind: 'Modify', anyOf: ['staff.offboard', 'staff.assignment.approve'] },
   ],
   'Counter sale and shift': [
     { label: 'Open the till', kind: 'Create', anyOf: ['staff.session.end'] },

@@ -19,6 +19,7 @@ function path(name, hint, ...parts) {
 path('Module activation', 'The module administrator asks, the Executive Officer approves, then the District Commissioner approves and the module opens or closes.', ['Request or withdraw','module-request module-request-withdraw module-open-request module-close-request'], ['Executive Officer approves','module-request-eo-approve module-request-eo-back'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
 path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
 path('Workflow verification','If you hold both duties, submission goes directly to the Executive Officer. Mandatory checks still apply.', ['Find the request',''],['Check details','workflow-verify'],['Decide','']);
+path('Users and roles', 'Users & Roles → Add a person, or Change roles on a person. Ticking a role asks the Executive Officer; unticking ends it at once. What the Executive Officer changes works at once.', ['Add or change','user-add user-roles user-remove'], ['EO approval','user-approve user-return']);
 path('Staff access', 'Staff and roster → Add a staff member → Create account. In People added, choose Propose a role. Select the counter when proposing a cashier assignment. Leave Ministry review off unless required. After verification the Executive Officer approves. If selected, the District Commissioner then decides under Ministry → Staff approvals.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['EO approval','roster-approve roster-reject roster-return'], ['Ministry if required','first-hire-approve first-hire-reject']);
 path('Access review', 'Compare the current assignment with the duties the worker still needs.', ['Start','access-review-start review-start'], ['Review','access-review-decide review-decide']);
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
@@ -325,6 +326,17 @@ export function outcome(name, action, result) {
     if (result.state === 'confirmed') return 'Checked. It now waits for the Executive Officer; the request card names them.';
     if (result.state === 'exception') return 'No eligible Executive Officer is available. Check the approval assignment before re-routing.';
   }
+  if (name === 'user-add' || name === 'user-roles') {
+    const asked = [result.state, ...(result.added ?? []).map(r => r.state)].filter(Boolean);
+    const lead = name === 'user-add' ? 'Person added.' : 'Changes recorded.';
+    if (!asked.length) return lead + (result.removed ? ' Removed roles stopped now.' : ' Add a role when you are ready.');
+    if (asked.every(s => s === 'approved')) return lead + ' The roles work now.';
+    return lead + (result.removed ? ' Removed roles stopped now.' : '') + ' New roles wait for the Executive Officer; this page shows Waiting for the EO.';
+  }
+  if (name === 'user-remove') return 'Person removed. Every role ended and they were signed out. Their history stays.';
+  if (name === 'user-approve' && result.state === 'approved') return 'Approved. The role works from their next sign-in.';
+  if (name === 'user-approve' && result.state === 'ministry') return 'Approved. The District Commissioner decides next.';
+  if (name === 'user-return') return 'Sent back with your note. The role stays off until it is asked again.';
   if (name === 'roster-approve' && result.state === 'ministry') return 'Executive Officer approved. Access is pending the District Commissioner’s decision.';
   if (name === 'roster-approve' && result.state === 'approved') return 'Executive Officer approved. The role is now active.';
   if (name === 'roster-return' && result.state === 'returned') return 'Returned for correction. The role remains inactive.';
