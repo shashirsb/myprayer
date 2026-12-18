@@ -5,7 +5,7 @@ import { demoApprover, demoCatalogueReviewer, demoLogin } from '../dev/demo.ts';
 import { verifyChain } from '../src/evidence.ts';
 import { currentSubmission } from '../src/offerings.ts';
 import { localDay } from '../src/ticketing.ts';
-import { startInstant } from '../src/slots.ts';
+import { NO_LIMIT, startInstant } from '../src/slots.ts';
 import { harness } from './demo-harness.ts';
 
 type T = 'a' | 'b';
@@ -255,4 +255,42 @@ test('public booking closes at the IST start, counter holds close at the end and
   const events = await h.events();
   assert.equal(events.filter(e => e.action === 'ticketing.hold.create' && e.reason === 'slot_ended').length, 2);
   assert.ok(events.some(e => e.action === 'ticketing.hold.expire' && e.record === before.json().hold.id));
+});
+
+test('whole-day slots: date only means 00:00–24:00 IST, blank limit means no limit, today is allowed during the day, and a limit can be set or cleared', async () => {
+  const w = await world();
+  const { h } = w;
+  const a = await w.offering('a', 'Day Darshan', '20');
+  const create = (body: object) => h.request('/v1/ticketing/slots', w.officer.a, { item: a, ...body });
+  // Today: a timed slot that has already started is refused, the whole day is not.
+  const today = await create({ date: w.day(0), capacity: '' });
+  assert.equal(today.status, 201, today.text);
+  const slot = h.slotStore.slotsById.get(today.json().slot.id)!;
+  assert.deepEqual([slot.start, slot.end, slot.capacity, slot.status], ['00:00', '24:00', NO_LIMIT, 'open']);
+  assert.equal(slot.endsAt, startInstant(w.day(1), '00:00').toISOString(), 'the whole day closes at the next midnight IST');
+  assert.equal((await create({ date: w.day(0) })).status, 409, 'one whole day per date');
+  assert.equal((await create({ date: w.day(1), start: '06:00' })).status, 400, 'a start without an end is refused');
+  // An optional limit.
+  const capped = await create({ date: w.day(2), capacity: '3' });
+  assert.equal(capped.status, 201, capped.text);
+  const cappedId = capped.json().slot.id;
+  assert.equal((await w.hold('a', cappedId, 3)).status, 201);
+  assert.equal((await w.hold('a', cappedId, 1)).status, 409, 'the limit is enforced');
+  // Clearing the limit from the limit form (limit=set, blank) means no limit; a status change keeps the limit.
+  assert.equal((await h.request('/v1/ticketing/slots/update', w.officer.a, { slot: cappedId, limit: 'set', capacity: '', reason: 'No cap needed' })).status, 200);
+  assert.equal(h.slotStore.slotsById.get(cappedId)!.capacity, NO_LIMIT);
+  assert.equal((await w.hold('a', cappedId, 10)).status, 201, 'no limit after clearing');
+  assert.equal((await h.request('/v1/ticketing/slots/update', w.officer.a, { slot: cappedId, status: 'closed', reason: 'Closed for a festival' })).status, 200);
+  assert.equal(h.slotStore.slotsById.get(cappedId)!.capacity, NO_LIMIT);
+  // The page shows the date and "No limit", and the add form asks for the date only.
+  const page = await h.request('/temple/catalogue/items/' + a + '/slots', w.officer.a);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Whole day/);
+  assert.match(page.text, /No limit/);
+  assert.doesNotMatch(page.text, /name="start"|name="end"/);
+  assert.match(page.text, /name="capacity" inputmode="numeric" pattern="\[0-9\]\{1,5\}" placeholder="No limit">/);
+  // The counter sees today's whole day with no limit.
+  const counter = await h.request('/temple/counter', w.cashier.a);
+  assert.match(counter.text, /Whole day/);
+  assert.match(counter.text, /data-no-limit="true"/);
 });

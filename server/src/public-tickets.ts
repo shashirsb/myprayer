@@ -30,7 +30,7 @@ import { offeringEligibility } from './offerings.ts';
 import { qrSvg } from './qr-image.ts';
 import type { TempleRecord } from './registry.ts';
 import type { Hold, Slot, SlotStore } from './slots.ts';
-import { slotStart } from './slots.ts';
+import { isWholeDay, slotStart, slotTimeLabel } from './slots.ts';
 import type { CatalogueItem, Tariff } from './ticketing.ts';
 import { localDay } from './ticketing.ts';
 
@@ -434,7 +434,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
           if (!offeringEligibility({ tenant: item.institution, temple, item, tariffs, definition, now, on: slot.date }).eligible) continue;
           // Assisted sales draw from the whole slot. Waitlisting follows the online allocation.
           const free = waitlist ? await onlineFree(slot, now.toISOString()) : await remainingOf(slot, now.toISOString());
-          result.push({ id: slot.id, free, label: slot.date + ' · ' + slot.start + '–' + slot.end + ' IST · ' + item.name + ' · ' + free + (waitlist ? ' available online' : ' available') });
+          result.push({ id: slot.id, free, label: slot.date + ' · ' + slotTimeLabel(slot) + (isWholeDay(slot) ? '' : ' IST') + ' · ' + item.name + ' · ' + free + (waitlist ? ' available online' : ' available') });
         }
       }
       if (!result.length) return unavailable('No upcoming visits are open. Ask the ticketing supervisor to check the service and open a future slot. For a visit already in progress, check the counter.', 'counter');

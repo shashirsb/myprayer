@@ -1,3 +1,4 @@
+import { slotTimeLabel, isWholeDay } from './slots.ts';
 // A4 receipt with the attached receipt image, for a regular laser/inkjet printer (browser print or Print to PDF). It carries the receipt's
 // details and its payment-proof QR, the issued ticket numbers with their current copy, and the image. It never carries a ticket admission
 // QR: admission stays with the printed ticket and its reprint rules. Thermal tickets keep their own path (src/print-view.ts, ESC/POS).
@@ -24,7 +25,7 @@ export function a4ReceiptPage(input: { receipt: Receipt; image: ReceiptImage; ti
     `<main class="sheet"><header><div><p class="temple">${escapeHtml(receipt.templeName)}</p><p class="code">Registry code ${escapeHtml(receipt.registryCode)}</p></div>` +
     `<div class="title"><h1>Receipt</h1><p class="number" data-a4-number>${escapeHtml(receipt.number)}</p></div></header>${refunded}` +
     `<section class="details"><dl><dt>Offering</dt><dd>${escapeHtml(receipt.offeringName)} (${receipt.kind === 'darshan' ? 'Darshan' : 'Seva'})</dd>` +
-    `<dt>Date and time</dt><dd>${escapeHtml(receipt.slot.date)} · ${escapeHtml(receipt.slot.start)}–${escapeHtml(receipt.slot.end)} IST</dd>` +
+    `<dt>Date and time</dt><dd>${escapeHtml(receipt.slot.date)} · ${escapeHtml(slotTimeLabel(receipt.slot))}${isWholeDay(receipt.slot) ? '' : ' IST'}</dd>` +
     `<dt>Quantity</dt><dd>${receipt.quantity}</dd><dt>Unit price</dt><dd>${money(receipt.unitAmountMinor)}</dd><dt>Total paid</dt><dd class="total">${money(receipt.totalMinor)}</dd>` +
     `<dt>Receipt issued</dt><dd>${escapeHtml(ist(receipt.issuedAt))}</dd></dl>` +
     `<figure class="qr" data-a4-qr data-qr-content="${escapeHtml(receipt.qr)}">${qrSvg(receipt.qr, 'Receipt QR code ' + receipt.number)}<figcaption>Receipt QR: proof of payment, not an admission pass</figcaption></figure></section>` +

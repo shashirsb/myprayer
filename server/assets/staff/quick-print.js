@@ -160,7 +160,7 @@ export function mountSales(desk) {
           /archan/i.test(d.name) ? 3 : /tade/i.test(d.name) ? 2 : 2 + index % 4;
         card.innerHTML = art(d.kind === 'darshan' ? index % 2 : illustration);
         const bottom = make('div','','qp-row');
-        bottom.append(make('strong',money(f.querySelector('output').dataset.unitMinor)), make('small',d.remaining + ' left'));
+        bottom.append(make('strong',money(f.querySelector('output').dataset.unitMinor)), make('small',d.noLimit === 'true' ? 'No limit' : d.remaining + ' left'));
         card.append(make('b', d.name),make('small', d.time + (d.photo === 'true' ? ' · Photo required' : '')),bottom);
         grid.append(card);
       }

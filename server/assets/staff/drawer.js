@@ -416,7 +416,7 @@ const taskHints = new Map(Object.entries({
   '/v1/ticketing/items': 'Name the darshan or seva and choose its type. You can propose the price after saving.',
   '/v1/ticketing/tariffs': 'Enter the proposed price and the first day it should apply. Another authorised person must approve it.',
   '/v1/ticketing/tariffs/approve': 'Check the amount and effective date against the approved terms before recording your decision.',
-  '/v1/ticketing/slots': 'Choose the date, start and end time, then enter how many places can be sold.',
+  '/v1/ticketing/slots': 'Choose the date. The day runs 24 hours with no limit; enter a limit only if the day needs one.',
   'module-request': 'Check the module name and requested change. Explain why the temple needs it. The Ministry reviews the request.',
   'module-request-handle': 'Check the dependencies. Forwarding creates a proposal for a different officer to review.',
   'module-decision': 'Check the proposed change and its impact on existing commitments before deciding.',

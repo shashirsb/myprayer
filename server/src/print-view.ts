@@ -1,3 +1,4 @@
+import { slotTimeLabel, isWholeDay } from './slots.ts';
 // Printing views: the printing section of the counter's hold drawer, the reprint approval drawer, and the one-time printable ticket page.
 import { escalationNote } from './escalation.ts';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -68,7 +69,7 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
     '<p>This preview does not send a print job or use a paid ticket.</p>' +
     '<div><strong>SAMPLE · NOT VALID FOR ENTRY</strong>' +
     `<p>${escapeHtml(receipt.templeName)}</p><b>${escapeHtml(receipt.offeringName)}</b>` +
-    `<p>${escapeHtml(receipt.slot.date)} · ${escapeHtml(receipt.slot.start)}–${escapeHtml(receipt.slot.end)} IST</p>` +
+    `<p>${escapeHtml(receipt.slot.date)} · ${escapeHtml(slotTimeLabel(receipt.slot))}${isWholeDay(receipt.slot) ? '' : ' IST'}</p>` +
     `<p>1 person · ${money(receipt.unitAmountMinor)}</p><small>No admission code issued</small></div></details>` : '';
   const enroll = configured && printing.stepUp.enrollmentRequired && (remaining>0 || printing.reprints.some(r=>r.status==='approved' && !r.dispatched) || printing.jobs.some(j=>j.status==='failed_no_paper')) ?
     '<section class="approval-next" data-print-blocked="enrollment"><b>Photo enrollment needed before printing</b>' +
@@ -158,7 +159,7 @@ function ticketCard(t: Ticket) {
   return `<article class="ticket${duplicate ? ' duplicate' : ''}" data-print-ticket="${escapeHtml(t.number)}" data-print-copy="${t.copy}">${duplicate ? watermark(t.copy, current.issuedAt) : ''}` +
     `<div class="ticket-content"><header><p class="temple">${escapeHtml(t.templeName)}</p><p class="code">${escapeHtml(t.registryCode)}</p></header>` +
     (duplicate ? `<p class="duplicate-label" data-duplicate-label>DUPLICATE · copy ${t.copy} · reprinted ${escapeHtml(ist(current.issuedAt))} · earlier copies are void</p>` : '') +
-    `<h1>${escapeHtml(t.offeringName)}</h1><dl><dt>Date and time</dt><dd>${escapeHtml(t.slot.date)} · ${escapeHtml(t.slot.start)}–${escapeHtml(t.slot.end)} IST</dd>` +
+    `<h1>${escapeHtml(t.offeringName)}</h1><dl><dt>Date and time</dt><dd>${escapeHtml(t.slot.date)} · ${escapeHtml(slotTimeLabel(t.slot))}${isWholeDay(t.slot) ? '' : ' IST'}</dd>` +
     `<dt>Admits</dt><dd>1 person · ticket ${t.index} of ${t.of}</dd><dt>Price</dt><dd>${money(t.unitAmountMinor)}</dd>` +
     `<dt>Ticket number</dt><dd class="number">${escapeHtml(t.number)}</dd><dt>Receipt</dt><dd>${escapeHtml(t.receiptNumber)}</dd></dl>` +
     `<figure class="qr" data-qr-content="${escapeHtml(t.qr)}">${qrSvg(t.qr, 'QR code for ticket ' + t.number)}<figcaption>Scan to verify · valid only for this copy</figcaption></figure></div></article>`;
