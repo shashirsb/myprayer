@@ -91,3 +91,15 @@ test('item drawer: a custodian or valuer adds a photo to an existing ornament; o
   const event = [...await w.h.events()].reverse().find(e => e.action === 'heritage.evidence.upload' && e.outcome === 'allowed');
   assert.equal(event?.detail?.metadataRemoved, true);
 });
+
+test('the S3 store client accepts the keys heritage photos and documents are saved under', async () => {
+  const { s3ObjectStore } = await import('../src/object-store.ts');
+  const sent: string[] = [];
+  const stub = (async (url: URL | string) => { sent.push(String(url)); return new Response('', { status: 200 }); }) as typeof fetch;
+  const store = s3ObjectStore({ endpoint: 'https://store.example.test', bucket: 'synthetic-bucket', region: 'us-east-1', accessKeyId: 'SYNKEY', secretAccessKey: 'SYNSECRET' }, stub);
+  const id = '0f1e2d3c-4b5a-4968-8776-655443322110';
+  await store.put(`heritage-evidence/v1/${id}.jpg`, Buffer.from('x'), 'image/jpeg');
+  await store.put(`heritage-evidence/v1/${id}.pdf`, Buffer.from('%PDF-'), 'application/pdf');
+  assert.equal(sent.length, 2);
+  await assert.rejects(store.put(`heritage-evidence/v1/${id}.exe`, Buffer.from('x'), 'application/octet-stream'), /object_key_invalid/);
+});

@@ -20,6 +20,8 @@ export const guestDocKeyPattern = /^guest-documents\/v1\/[0-9a-f]{8}-(?:[0-9a-f]
 
 // Pre-GCP batch 10 (IN-16): institutional publication media files (opaque bytes; the type is kept on the record).
 export const institutionalMediaKeyPattern = /^institutional-media\/v1\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.bin$/;
+// Photos (re-encoded JPEG) and PDF documents of a heritage ornament (src/heritage-records.ts uploadEvidence).
+export const heritageEvidenceKeyPattern = /^heritage-evidence\/v1\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpg|pdf)$/;
 export function memoryObjectStore(): ObjectStore & { objects: Map<string, { body: Buffer; contentType: string }>; failNext?: (op: string, key: string) => boolean } {
   const objects = new Map<string, { body: Buffer; contentType: string }>();
   const store = {
@@ -87,7 +89,7 @@ export function s3ObjectStore(config: S3Config, request: typeof fetch = fetch, c
       throw new ObjectStoreError('object_store_unreachable');
     }
   }
-  const check = (key: string) => { if (!keyPattern.test(key) && !guestDocKeyPattern.test(key) && !institutionalMediaKeyPattern.test(key)) throw new ObjectStoreError('object_key_invalid'); };
+  const check = (key: string) => { if (!keyPattern.test(key) && !guestDocKeyPattern.test(key) && !institutionalMediaKeyPattern.test(key) && !heritageEvidenceKeyPattern.test(key)) throw new ObjectStoreError('object_key_invalid'); };
   return {
     kind: 's3',
     async put(key, body, contentType) {
