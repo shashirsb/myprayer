@@ -21,8 +21,8 @@ body.app{--desk-green:var(--main);--desk-soft:var(--pick);--desk-border:var(--li
 body.app .topbar{background:var(--yellow)!important;color:var(--ink);border:0}
 body.app .topbar :is(.topbar-workspace,.topbar-context,.topbar-details){display:none!important}
 body.app .topbar .brand{font-size:22px}
-body.app .topbar .menu-button{width:auto;min-height:44px;gap:9px;padding:0 16px;border:0;border-radius:8px;background:#fff;color:var(--ink);font-size:16px;font-weight:700;box-shadow:none}
-body.app .topbar .menu-button:hover{background:var(--pick)}
+body.app .topbar .menu-button{width:auto;min-height:44px;gap:9px;padding:0 16px;border:0;border-radius:8px;background:var(--yellow);color:var(--ink);font-size:16px;font-weight:700;box-shadow:none}
+body.app .topbar .menu-button:hover{background:var(--yellow-soft)}
 body.app .topbar .job-pill{margin:0;border:0;background:none;box-shadow:none;min-width:0}
 body.app .topbar .job-pill .assignment-trigger{height:auto;min-width:0;min-height:44px;padding:6px 12px;gap:10px;border-radius:8px;background:var(--yellow-soft);color:var(--ink);text-align:left}
 body.app .topbar .job-pill .assignment-trigger:is(:hover,:has(+ :popover-open)){background:#fff}
@@ -145,7 +145,7 @@ body.app:has([data-focused]) .topbar .org-chart-trigger{display:inline-flex;alig
   body.app .mobile-menu-head{background:var(--yellow);border:0;gap:12px;padding:14px 16px 12px;margin:0}
   body.app .mobile-menu-head strong{display:flex;align-items:center;gap:12px;padding:0;font-size:24px;letter-spacing:-.4px}
   .mobile-menu-head .brand-logo{width:60px;height:60px}
-  body.app .mobile-menu-head button{width:auto;height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;border:0;background:#fff;font-weight:700;font-size:16px}
+  body.app .mobile-menu-head button{width:auto;height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;border:0;background:var(--yellow);font-weight:700;font-size:16px}
   body.app .mobile-menu-head label{background:#fff;border:0}
   body.app .sidebar :is(.desk-nav,.desk-all,.nav-footer){margin-inline:16px}
   body.app .sidebar .nav-footer{margin-top:0}
