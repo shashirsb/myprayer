@@ -72,11 +72,10 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
     `<p>${escapeHtml(receipt.slot.date)} · ${escapeHtml(slotTimeLabel(receipt.slot))}${isWholeDay(receipt.slot) ? '' : ' IST'}</p>` +
     `<p>1 person · ${money(receipt.unitAmountMinor)}</p><small>No admission code issued</small></div></details>` : '';
   const enroll = configured && printing.stepUp.enrollmentRequired && (remaining>0 || printing.reprints.some(r=>r.status==='approved' && !r.dispatched) || printing.jobs.some(j=>j.status==='failed_no_paper')) ?
-    '<section class="approval-next" data-print-blocked="enrollment"><b>Photo enrollment needed before printing</b>' +
+    // PH-1 (2026-12-19): the photo is added by the Staff administrator in Users & Roles; the retired photo enrolment operator is not named.
+    '<section class="approval-next" data-print-blocked="enrollment"><b>Your photo is needed before printing</b>' +
     '<p>Payment is recorded. Do not collect it again. A cashier photo is required for the identity check, even with a test printer.</p>' +
-    (simulated && printing.stepUp.localCashier ?
-      '<p>For this local test account, run <code>zsh ~/Documents/ChatGPT/myprayer/vajra-ux/server/dev/enroll-nanjungudu.command</code> in Terminal on the test Mac. Choose your own photo.</p>' :
-      '<p>Ask the Photo Enrollment Operator to register your staff photo.</p>') +
+    '<p>Ask the Staff administrator to add your photo in Users &amp; Roles.</p>' +
     '<p>Sign in again as Cashier. Reopen this receipt, select Verify face to print and follow the camera instructions. Then select Print tickets once.</p></section>' : '';
   const role = (name:string,i:number) => '<strong>'+name+'</strong>'+(contacts[i] ? ' <small>'+escapeHtml(contacts[i])+'</small>' : '');
   const help = !remaining || !printing.can.print || printing.printers.length || !station ? '' :

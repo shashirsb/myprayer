@@ -231,7 +231,7 @@ export function mountSales(desk) {
       }
       const needsPhoto = desk.hasAttribute('data-needs-print-enrollment');
       right.append(amount,make('small', needsPhoto
-        ? 'You cannot print yet. Before taking payment, arrange a Print Operator or ask the Photo Enrollment Operator to register your staff photo.'
+        ? 'You cannot print yet. Before taking payment, ask the Staff administrator to add your photo in Users & Roles.'
         : 'Print follows confirmed payment and any required verification.', needsPhoto ? 'qp-attention' : ''),form);
 
     }

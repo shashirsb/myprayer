@@ -963,7 +963,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -2045,9 +2045,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!caps.users) return notFound();
           const ctx = await usersContext(session, name, active.institution, active.id);
           if (!b) return page(usersPage(ctx, query.get('show') ?? 'all', query.get('q') ?? ''));
-          if (b === 'new') return ctx.roster?.caps.add ? page(addPersonPage(ctx)) : notFound();
+          if (b === 'new') return ctx.roster?.caps.add ? page(addPersonPage(ctx), undefined, ['/staff/staff-photo.js']) : notFound();
           const person = personPage(ctx, decodeURIComponent(b));
-          return person ? page(person) : notFound();
+          return person ? page(person, undefined, ['/staff/staff-photo.js']) : notFound();
         }
         if (a === 'staff' && !b) {
           if (!caps.staff) return notFound();
@@ -3230,6 +3230,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const results = [];
           for (const p of rest) results.push(await access.roster.propose(session, { ...p, subjectAccountId: added.accountId }));
           return respond(res, 201, { ...added, added: results, drawerUrl: usersUrl + '/' + encodeURIComponent(added.accountId) });
+        }
+        case '/v1/users/photo': {
+          // PH-1: a staff photo as the raw JPEG body (the page shrinks it first), read up to 2 MB plus one byte; account and reason in the query.
+          const chunks: Buffer[] = [];
+          let length = 0;
+          const cap = 2 * 1024 * 1024 + 1;
+          for await (const chunk of req as AsyncIterable<Buffer>) {
+            const room = cap - length;
+            if (room <= 0) break;
+            chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+            length += Math.min(chunk.length, room);
+          }
+          if ((req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '') !== 'image/jpeg') throw new AccessError(415, 'jpeg_required');
+          const params = new URL(req.url ?? '', 'http://local').searchParams;
+          const accountId = field(params.get('account') ?? '', 160);
+          const result = await access.uploadStaffPhoto(session, accountId, Buffer.concat(chunks), (params.get('reason') ?? '').slice(0, 250));
+          return respond(res, 201, { ...result, drawerUrl: usersUrl + '/' + encodeURIComponent(accountId) });
         }
         case '/v1/users/remove': {
           const body = await json(req);

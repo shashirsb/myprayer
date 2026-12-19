@@ -332,11 +332,11 @@ test('a cashier without an enrollment gets a safe local preview and the enrollme
   };
   const blocked=printingSection(receipt,state,'example');
   assert.match(blocked,/data-print-blocked="enrollment"/);
-  assert.match(blocked,/enroll-nanjungudu.command/);
+  assert.match(blocked,/Staff administrator to add your photo in Users &amp; Roles/);
   assert.match(blocked,/SAMPLE · NOT VALID FOR ENTRY/);
   assert.doesNotMatch(blocked,/data-step-up-start|data-form="ticket-print"|data-qr-content/);
   const real=printingSection(receipt,{...state,testPrinter:false},'example');
-  assert.doesNotMatch(real,/data-sample-ticket|enroll-nanjungudu.command/);
+  assert.doesNotMatch(real,/data-sample-ticket|enroll-nanjungudu.command|Photo Enrollment Operator/);
   const waiting=printingSection(receipt,{...state,stepUp:{fresh:false}},'example');
   assert.match(waiting,/data-step-up-start/);
   assert.doesNotMatch(waiting,/data-form="ticket-print"/);

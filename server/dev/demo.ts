@@ -11,6 +11,7 @@ import { credentialService, hashStaffPassword } from '../src/credentials.ts';
 import type { CredentialStore } from '../src/credentials.ts';
 import { accessServer } from '../src/http.ts';
 import { memoryEvidence, memoryMart } from '../src/evidence.ts';
+import { memoryStaffPhotos } from '../src/staff-photos.ts';
 import { localPhoto } from '../src/local-photo.ts';
 import { oversightFilter } from '../src/oversight.ts';
 import type { OversightStore, TempleSummary } from '../src/oversight.ts';
@@ -419,6 +420,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       return true;
     },
     async setEnrollment(accountId, enrollment) { const a = accounts.get(accountId); if (!a || a.enrollment) return false; a.enrollment = enrollment; return true; },
+    async replaceEnrollment(accountId, enrollment) { const a = accounts.get(accountId); if (!a) return false; a.enrollment = enrollment; return true; },
     async recruitsAt(institution) { return [...accounts.values()].filter(a => a.homeInstitution === institution).slice(0, 200); },
     async firstHires(jurisdiction) { return [...rosterRequests.values()].filter(r => r.ministryReview && r.eoApprovedBy && r.jurisdiction === jurisdiction).map(r => structuredClone(r)); },
     account: async id => accounts.get(id) ?? null,
@@ -474,10 +476,12 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   };
   // Controlled fixture: accepts a well-formed pair of camera JPEGs. It exists only in this launcher. Opt-in alternative for browser checks of
   // the verified and denied paths with a synthetic camera: MYPRAYER_DEMO_CAMERA=synthetic-content judges the frames' content (dev/fund-demo.ts).
-  const providers = localPhoto(new URL(origin), '/nonexistent', env.MYPRAYER_DEMO_CAMERA === 'synthetic-content' ? syntheticCameraVerifier : async () => true);
+  // Staff photos uploaded in Users & Roles (PH-1) stay in memory here; the demo camera accepts them like any other reference.
+  const staffPhotos = memoryStaffPhotos();
+  const providers = localPhoto(new URL(origin), '/nonexistent', env.MYPRAYER_DEMO_CAMERA === 'synthetic-content' ? syntheticCameraVerifier : async () => true, { photos: staffPhotos });
   const evidence = memoryEvidence(); const mart = memoryMart();
   const access = makeAccess(store, providers, true, clock, evidence, {
-    fullAuth: true, devShortcut: true, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
+    fullAuth: true, devShortcut: true, staffPhotos, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
   });
   const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()), accounts);
   const registry = makeRegistry(registryStore, access, clock);

@@ -236,3 +236,12 @@ This applies to the registry modules, e-tickets and donations/hundi alike. The M
 - **UR-2 EO edits.** The temple Executive Officer can add people, add roles and remove roles directly. Because the EO is the final approver, an EO's change is granted at once (recorded with reason `eo_direct`). The EO's own EO role stays with the Ministry.
 - **UR-3 Removals are immediate.** Removing a role or a person needs no approval; it ends the assignment and signs the person out (reason `role_change` / `offboarding`). History is kept.
 - **UR-4 One page.** Users & Roles (/temple/users) is the single place to find, add, change and remove people; Add a person creates the account and sends the first roles in one step. Staff & Budgets (/temple/staffing) shows the contract-labour budget first, then tabs for contract workers, temple staff, pay and attendance, and history. Daily rates are entered as rows.
+
+## PH-1 Staff photo upload (Shashi, 2026-12-19, decision card "Add photo upload")
+
+- The cashier face check before printing needs a reference photo. Until now the app only recorded a reference number from an outside photo desk, once.
+- Now the Staff administrator (anyone with `staff.account.create`, the EO included) uploads a person's photo on Add a person or on the person's page in Users & Roles. Never their own photo.
+- Replacing a photo needs a reason (3 to 250 characters). The old photo stops working at once (sessions tied to it must sign in again); both photos stay stored, and the change is audited (`photo_enrollment_uploaded`, `photo_enrollment_replaced`).
+- JPEG only, up to 2 MB after the page shrinks it to 720 pixels; on the local camera stack the same face model checks there is exactly one face before saving.
+- Photos are kept in `staff_photo_references` (database), used only for the face check. Only the local camera stack (`PHOTO_MODE=opencv`) offers upload; where an outside photo service keeps photos, upload is refused (`photo_upload_unavailable`) and that service's own enrolment step must be added before release.
+- The retired Photo Enrollment Operator role stays retired; messages that named it now name the Staff administrator.

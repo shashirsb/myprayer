@@ -144,7 +144,7 @@ test('cashier guidance distinguishes assignment, availability, printer, permissi
     cashierWork({...base,board:{...board,...changes}});
   assert.match(view({}), /A · Counter 3/);
   assert.doesNotMatch(view({}), /syn-counter-03/);
-  assert.match(view({needsPrintEnrollment:true}),/Staff photo needed to print.*Photo Enrollment Operator.*Print Operator/);
+  assert.match(view({needsPrintEnrollment:true}),/Staff photo needed to print.*Staff administrator to add your photo in Users &amp; Roles/);
   assert.doesNotMatch(view({needsPrintEnrollment:true}),/Ready to sell/);
   assert.match(view({station:'East entrance'}), /A · East entrance/);
   assert.match(view({issue:'tickets'}),/No tickets assigned.*Anita &amp; Co.*Request ticket access/);

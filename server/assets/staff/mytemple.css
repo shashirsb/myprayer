@@ -912,3 +912,18 @@ body.app .qp .qp-fold>[data-folded]{margin:8px 0 0;padding:0;border:0;background
   body.app [data-sales-desk][data-focused] .qp .qp-people-count{font-size:28px}
 }
 .qp-strip-tools.qp-strip-off{display:none!important}
+
+/* Staff photo (PH-1, mockup 2026-12-19): add on Add a person, add or replace on the person's page. */
+body.app .ur-photo-row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:start}
+body.app .ur-photo-frame{width:120px;height:146px;border:2px dashed var(--line-strong);border-radius:12px;display:grid;place-items:center;text-align:center;color:#666;font-size:13px;background:#fafafa;overflow:hidden}
+body.app .ur-photo-frame[data-has]{border:2px solid var(--ink);background:#eee;color:var(--ink);font-weight:700;font-size:24px;align-content:center;gap:4px}
+body.app .ur-photo-frame[data-has] small{font-size:11px;font-weight:600}
+body.app .ur-photo-frame canvas{width:100%;height:100%;object-fit:cover;display:block}
+body.app .ur-photo-hint{font-size:13px;color:#555;margin:4px 0 8px;line-height:1.45}
+body.app .ur-photo-pick{display:inline-flex;align-items:center;cursor:pointer;background:var(--yellow);color:var(--ink);border:1px solid var(--yellow);margin-right:6px}
+body.app .ur-photo-new{margin-top:16px;padding-top:16px;border-top:1px solid #e3e3e3}
+body.app .ur-photo [data-photo-status]{font-size:13px;margin:8px 0 0;color:#555}
+body.app .ur-photo-replace>summary{cursor:pointer;font-weight:600;display:inline-block;border:1px solid var(--line-strong);border-radius:8px;padding:6px 12px;margin-top:6px}
+body.app .ur-photo-replace label{display:block;margin:8px 0;font-size:13px;font-weight:600}
+body.app .ur-photo-replace input[name=photoReason]{display:block;width:100%;margin-top:4px}
+body.app .ur-aside .ur-photo-row{grid-template-columns:96px minmax(0,1fr)}body.app .ur-aside .ur-photo-frame{width:96px;height:118px}

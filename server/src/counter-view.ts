@@ -179,7 +179,7 @@ export function cashierWork(w: CashierWork) {
     }
     if (cash.blocker) return show(place,'Check your cash till', (cash.blocker.status === 'occupied' ? 'Another cashier has this till. ' : cash.blocker.status === 'other_counter' ? 'Your till is at another counter. ' : '')+'Check with '+supervisor+'.',link(w.tills ? '/temple/counter/tills' : home,'Check till'),true);
     if (board?.needsPrintEnrollment) return show(place, 'Staff photo needed to print',
-      'Ask the Photo Enrollment Operator to register your photo before taking payment, or arrange printing with a Print Operator.',link(counterUrl,'Sell tickets'));
+      'Ask the Staff administrator to add your photo in Users & Roles before taking payment.',link(counterUrl,'Sell tickets'));
     return show('Ready to sell',w.cashier ? 'Welcome, '+w.cashier.split(/\s+/)[0] : 'Welcome',place,link(counterUrl,'Sell tickets'));
   }
   const sales = board?.paid?.map(r => '<li><a href="/temple/counter/holds/'+encodeURIComponent(r.id)+'">'+

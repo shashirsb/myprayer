@@ -120,6 +120,8 @@ export interface Store {
   recruitsAt?(institution: string): Promise<Account[]>;
   // Records the photo service's enrollment reference once (only while the account has none). False when already set or unknown.
   setEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
+  // Replaces a staff photo reference (PH-1: a Staff administrator replaces a wrong or old photo, with a reason). False when the account is unknown.
+  replaceEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
   // First hires (rule SA-1) awaiting a district decision, across that district's temples.
   firstHires?(jurisdiction: string): Promise<RosterRequest[]>;
   audit(event: Audit): Promise<void>;
@@ -156,7 +158,17 @@ const snapshot = (a: Assignment): Partial<Audit> => ({
   validFrom: a.validFrom.toISOString(), validUntil: a.validUntil?.toISOString(), grantedPermissions: grantedPermissions(a),
 });
 
+// Staff photos uploaded in Users & Roles (PH-1, Shashi 2026-12-19): the temple keeps the reference photo used only for the cashier face check.
+// Absent where the photo service keeps its own photos (uploads are then refused and the outside photo desk's reference is recorded instead).
+export type StaffPhotoMeta = { accountId: string; by: string; at: Date; reason?: string };
+export type StaffPhotos = {
+  save(id: string, jpeg: Buffer, meta: StaffPhotoMeta): Promise<void>;
+  // One clear face, or why not. Absent => no face check before saving (the face check at printing still applies).
+  check?(jpeg: Buffer): Promise<'ok' | 'no_face' | 'many_faces' | 'unreadable'>;
+  about?(accountIds: string[]): Promise<Map<string, { at: Date; by: string }>>;
+};
 export type AccessOptions = {
+  staffPhotos?: StaffPhotos;
   // Release activation control: outside development the full sign-in flow is inert until the owner approves cutover.
   fullAuth?: boolean;
   // Development-only shared test login (no OTP, no camera). Never honoured outside development.
@@ -572,6 +584,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // People added here who hold no role yet (waiting for their first approval) are listed too, with no roles.
     const accounts = await store.staffAt(institution);
     const fresh = store.recruitsAt ? (await store.recruitsAt(institution)).filter(a => !accounts.some(b => b.id === a.id)) : [];
+    const photoAbout: Map<string, { at: Date; by: string }> = options.staffPhotos?.about
+      ? await options.staffPhotos.about([...accounts, ...fresh].map(a => a.id)).catch(() => new Map()) : new Map();
+    const photoOf = (id: string): { photoAt?: Date; photoBy?: string } => { const p = photoAbout.get(id); return p ? { photoAt: p.at, photoBy: p.by } : {}; };
     return [...accounts, ...fresh].flatMap(a => {
       const roles = a.assignments.filter(x => x.institution === institution).map(x => ({
         assignmentId: x.id, role: x.role, station: x.station, start: x.validFrom, end: x.validUntil, permissions: grantedPermissions(x),
@@ -581,7 +596,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }));
       return roles.length || fresh.includes(a) ? [{ accountId: a.id, person: a.personId, name: a.displayName || a.personId, login: a.staffLogin,
         self: a.id === account.id, enabled: a.enabled, roles, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), ...(a.contractor ? { contractor: a.contractor.firm } : {}),
-        ...(a.addedAt ? { addedAt: a.addedAt } : {}) }] : [];
+        ...(a.addedAt ? { addedAt: a.addedAt } : {}), ...(a.enrollment ? { photo: true as boolean } : {}), ...photoOf(a.id) }] : [];
     }).sort((a,b) => a.name.localeCompare(b.name));
   }
 
@@ -624,7 +639,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       .sort((a, b) => a.name.localeCompare(b.name)) : [];
     const canAdd = !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
     await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_read', outcome: 'allowed', ...snapshot(assignment), requestedInstitution: assignment.institution });
-    return { institution: assignment.institution, caps: { ...caps, add: canAdd }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
+    return { institution: assignment.institution, caps: { ...caps, add: canAdd, photos: canAdd && !!options.staffPhotos && !!store.replaceEnrollment }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
       // Module approvers (src/module-approvers.ts): the EO's decision powers this EO may hand over (current, delegable instruments).
       handover: assignment.role === 'executive-officer' && !assignment.delegation ? own.filter(p => isAuthorityPermission(p) && !handoverExcluded.has(p) &&
         !!assignment.authority?.some(g => g.permission === p && g.delegable === true && g.validFrom <= now && g.validUntil > now)) : [],
@@ -694,6 +709,35 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     if (target.enrollment || !await store.setEnrollment(target.id, enrollment)) return refuse(409, 'enrollment_already_recorded');
     await record({ attemptId: session.attemptId, actor: account.personId, event: 'photo_enrollment_recorded', outcome: 'allowed', subject: target.personId, ...snapshot(assignment) });
     return { accountId: target.id, enrolled: true };
+  }
+
+  // PH-1 (Shashi 2026-12-19): the Staff administrator (anyone with staff.account.create, the EO included) uploads a person's photo, or
+  // replaces it with a reason. The photo is kept by the temple and used only for the cashier face check; replacing it ends the old one
+  // at once (sessions bound to the old photo must sign in again). Never your own photo.
+  async function uploadStaffPhoto(raw: string, accountId: string, jpeg: Buffer, reasonText = '') {
+    const { account, session, assignment } = await context(raw);
+    const refuse = (status: number, reason: string) => deny(session.attemptId, 'photo_enrollment_uploaded', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+    if (!assignment) return refuse(403, 'assignment_required');
+    const now = clock(), place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction };
+    if (!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !roleDecision(assignment, 'photo.enroll', place, account.personId, now)) return refuse(403, 'permission_denied');
+    const photos = options.staffPhotos;
+    if (!photos || !store.setEnrollment || !store.replaceEnrollment) return refuse(503, 'photo_upload_unavailable');
+    if (jpeg.length < 2048 || jpeg.length > 2 * 1024 * 1024 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg[2] !== 0xff) return refuse(400, 'invalid_photo');
+    const target = await store.account(accountId);
+    if (!target || target.homeInstitution !== assignment.institution) return refuse(403, 'invalid_subject');
+    if (target.id === account.id) return refuse(403, 'own_photo');
+    const reason = redactText(reasonText.trim().replace(/\s+/g, ' '));
+    const replacing = !!target.enrollment;
+    if (replacing && (reason.length < 3 || reason.length > 250)) return refuse(400, 'reason_required');
+    const face = photos.check ? await photos.check(jpeg).catch(() => 'unreadable' as const) : 'ok';
+    if (face !== 'ok') return refuse(400, 'photo_' + face);
+    const enrollment = 'up-' + randomBytes(16).toString('hex');
+    await photos.save(enrollment, jpeg, { accountId: target.id, by: account.personId, at: now, ...(replacing ? { reason } : {}) });
+    const saved = replacing ? await store.replaceEnrollment(target.id, enrollment) : await store.setEnrollment(target.id, enrollment);
+    if (!saved) return refuse(409, 'photo_changed_meanwhile');
+    await record({ attemptId: session.attemptId, actor: account.personId, event: replacing ? 'photo_enrollment_replaced' : 'photo_enrollment_uploaded', outcome: 'allowed',
+      subject: target.personId, ...(replacing ? { reason } : {}), ...snapshot(assignment) });
+    return { accountId: target.id, enrolled: true, replaced: replacing };
   }
 
   // Rule SA-1 queue for a district Deputy Commissioner: first hires at temples in the active assignment's district.
@@ -1189,7 +1233,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
-    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles, addStaffMember, recordEnrollment, firstHireView,
+    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles, addStaffMember, recordEnrollment, uploadStaffPhoto, firstHireView,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),

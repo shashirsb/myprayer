@@ -1,4 +1,5 @@
 import { localPhoto } from './local-photo.ts';
+import { localFaceCheck, mongoStaffPhotos } from './staff-photos.ts';
 import { MongoClient } from 'mongodb';
 import { credentialService, mongoCredentials } from './credentials.ts';
 import { makeAccess } from './access.ts';
@@ -71,7 +72,9 @@ async function launch() {
   if (refusals.length) { console.error('staff_access_refused: ' + refusals.join('; ')); throw new Error('refused'); }
   const local = process.env.PHOTO_MODE === 'opencv';
   const origin = httpsOrigin(required('PORTAL_ORIGIN'));
-  const providers = local ? localPhoto(origin, required('PHOTO_REFERENCE_DIR')) : httpsProviders(
+  // Staff photos uploaded in Users & Roles (PH-1) are read through this holder once the database is open. Local camera stack only.
+  const uploaded: { photos?: import('./local-photo.ts').UploadedPhotos } = {};
+  const providers = local ? localPhoto(origin, required('PHOTO_REFERENCE_DIR'), undefined, uploaded) : httpsProviders(
     undefined,
     { url: httpsOrigin(required('PHOTO_PROVIDER_ORIGIN')), token: required('PHOTO_PROVIDER_TOKEN') },
     httpsOrigin(required('PHOTO_CAPTURE_ORIGIN')),
@@ -90,7 +93,10 @@ async function launch() {
     // Optional policy value: seconds of inactivity before a session ends. Unset means no idle limit (the blueprint gives none).
     const idle = process.env.MYPRAYER_IDLE_SECONDS ? Number(process.env.MYPRAYER_IDLE_SECONDS) : undefined;
     if (idle !== undefined && (!Number.isInteger(idle) || idle < 30 || idle > 86400)) throw new Error('Invalid idle timeout');
+    const staffPhotos = local ? await mongoStaffPhotos(database, localFaceCheck()) : undefined;
+    uploaded.photos = staffPhotos;
     const access = makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
+      ...(staffPhotos ? { staffPhotos } : {}),
       fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', ...(idle ? { idleSeconds: idle } : {}),
     });
     const registryStore = await mongoRegistry(database, evidence);

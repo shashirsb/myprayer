@@ -87,6 +87,7 @@ export async function mongoStore(db: Db): Promise<Store> {
       catch (error) { if (error instanceof MongoServerError && error.code === 11000) return false; throw error; }
     },
     async setEnrollment(accountId, enrollment) { return (await accounts.updateOne({ id: accountId, enrollment: null }, { $set: { enrollment } })).modifiedCount === 1; },
+    async replaceEnrollment(accountId, enrollment) { return (await accounts.updateOne({ id: accountId }, { $set: { enrollment } })).matchedCount === 1; },
     recruitsAt: institution => accounts.find({ homeInstitution: institution }).limit(200).toArray(),
     firstHires: jurisdiction => requests.find({ jurisdiction, ministryReview: true, eoApprovedBy:{$exists:true} }).sort({ createdAt: -1 }).limit(200).toArray(),
     async revokeAssignment(accountId, assignmentId) {

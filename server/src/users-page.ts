@@ -65,8 +65,31 @@ const phoneOf = (ctx: UsersContext, u: User) => {
 };
 const can = (ctx: UsersContext) => {
   const c = ctx.roster?.caps;
-  return { manage: !!c && !!c.propose && !c.vendor, add: !!c?.add && !c.vendor, remove: !!c?.offboard, approve: !!c?.approve };
+  return { manage: !!c && !!c.propose && !c.vendor, add: !!c?.add && !c.vendor, remove: !!c?.offboard, approve: !!c?.approve, photos: !!c?.photos && !c.vendor };
 };
+
+// Staff photo (PH-1, Shashi 2026-12-19): used only for the cashier face check before printing. The Staff administrator (anyone who can add
+// people, the EO included) adds it on Add a person or on the person's page, and replaces it with a reason. Never your own.
+const needsPhoto = (u: User) => u.roles.some(r => r.status === 'Active' && r.role === 'cashier');
+const photoHint = 'Needed before this person can print tickets as a cashier. One clear, front-facing face, good light, no cap or dark glasses. JPG or PNG, up to 5 MB.';
+const picker = (label: string) => `<label class="button ur-photo-pick">${label}<input type="file" accept="image/jpeg,image/png" capture="user" class="sr-only"></label>`;
+function photoChip(ctx: UsersContext, u: User) {
+  if (u.photo) return chip('✓ Added' + (u.photoAt ? ' ' + day(u.photoAt) : ''), 'ok');
+  return needsPhoto(u) ? chip('Needed to print', 'danger') : chip('Not added', 'neutral');
+}
+function photoSection(ctx: UsersContext, u: User) {
+  const { photos } = can(ctx);
+  const added = u.photo ? `<p class="ur-photo-state">${chip('✓ Added' + (u.photoAt ? ' ' + day(u.photoAt) : '') + (u.photoBy ? ' by ' + nameOf(ctx, u.photoBy) : ''), 'ok')}</p>` : '';
+  const frame = `<div class="ur-photo-frame" data-photo-frame${u.photo ? ' data-has' : ''}>${u.photo ? e(initials(u.name)) + '<small>Photo on file</small>' : 'No photo yet'}</div>`;
+  let act = '';
+  if (u.self) act = `<p class="muted">You cannot add or replace your own photo. Ask ${whoApproves(ctx)}.</p>`;
+  else if (!photos) act = `<p class="muted">${u.photo ? '' : 'Ask the Staff administrator to add this person\'s photo.'}</p>`;
+  else if (!u.photo) act = `<p class="ur-photo-hint">${photoHint}</p>${picker('Choose photo')} <button type="button" data-photo-save disabled>Save photo</button>`;
+  else act = `<details class="ur-photo-replace"><summary>Replace photo</summary><p class="ur-photo-hint">The old photo stops working at once and this change is kept in the history.</p>` +
+      `<label>Why are you replacing it?<input name="photoReason" maxlength="250" placeholder="For example: new photo, old one blurred" autocomplete="off"></label>${picker('Choose new photo')} <button type="button" data-photo-save disabled>Save new photo</button></details>`;
+  return `<section class="ur-side ur-photo" data-staff-photo data-account="${e(u.accountId)}"${u.photo ? ' data-has-photo' : ''}><h3>Staff photo</h3><div class="ur-photo-row">${frame}<div>` +
+    `${added}<p class="muted">Used only to check the cashier's face before printing tickets.</p>${act}<p role="status" data-photo-status></p></div></div></section>`;
+}
 
 // "What do you want to do?": the four jobs the access administrator asked to be told how to do.
 function howTo(ctx: UsersContext) {
@@ -128,11 +151,11 @@ export function usersPage(ctx: UsersContext, show = 'all', query = '') {
     const eoRow = u.roles.some(r => r.role === 'executive-officer' && r.status === 'Active');
     return `<tr data-user="${e(u.accountId)}"><td><div class="ur-person"><span class="person-avatar" aria-hidden="true">${e(initials(u.name))}</span><div><b>${e(u.name)}${u.self ? ' (you)' : ''}</b>` +
       `${phone ? `<a href="tel:+91${e(phone.replace(/^\+91/, ''))}">${e(pretty(phone))}</a>` : ''}${u.contractor ? `<small>Contractor · ${e(u.contractor)}</small>` : ''}</div></div></td>` +
-      `<td>${e(active.join(' · ') || 'No role yet')}</td><td>${chip(status.text, status.tone)}</td>` +
-      `<td class="ur-act"><a class="button btn-secondary" href="${usersUrl}/${encodeURIComponent(u.accountId)}">${eoRow && manage ? 'View' : action}</a></td></tr>`;
+      `<td>${e(active.join(' · ') || 'No role yet')}</td><td>${chip(status.text, status.tone)}</td><td data-photo-cell>${photoChip(ctx, u)}</td>` +
+      `<td class="ur-act">${!u.photo && !u.self && can(ctx).photos && needsPhoto(u) ? `<a class="button" href="${usersUrl}/${encodeURIComponent(u.accountId)}#photo">Add photo</a>` : `<a class="button btn-secondary" href="${usersUrl}/${encodeURIComponent(u.accountId)}">${eoRow && manage ? 'View' : action}</a>`}</td></tr>`;
   });
-  const table = `<div class="ur-table-wrap"><table class="ur-table" data-users-roles aria-label="Temple users and roles"><thead><tr><th scope="col">Person</th><th scope="col">Roles</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>` +
-    `<tbody>${body.join('') || `<tr><td colspan="4" class="muted">${rows.length ? 'Nobody matches. Choose All or clear the search.' : 'Nobody has been added at this temple yet.'}</td></tr>`}</tbody></table></div>` +
+  const table = `<div class="ur-table-wrap"><table class="ur-table" data-users-roles aria-label="Temple users and roles"><thead><tr><th scope="col">Person</th><th scope="col">Roles</th><th scope="col">Status</th><th scope="col">Photo</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>` +
+    `<tbody>${body.join('') || `<tr><td colspan="5" class="muted">${rows.length ? 'Nobody matches. Choose All or clear the search.' : 'Nobody has been added at this temple yet.'}</td></tr>`}</tbody></table></div>` +
     (q || show !== 'all' ? `<p class="muted" role="status">${shown.length} of ${rows.length} users shown</p>` : '');
   const summary = `${rows.length} people${waitingCount ? ` · ${waitingCount} waiting for the EO` : ''}.`;
   return drawer({ id: 'page-title', title: 'Users & Roles', subtitle: ctx.temple, close: '/temple',
@@ -210,7 +233,7 @@ export function personPage(ctx: UsersContext, accountId: string) {
       `<p>Takes away every role and stops sign-in now. Their records and history stay. You can add them back later.</p><button type="submit" class="danger">Remove this person</button><p role="alert" data-form-error></p></form></section>` : '';
   return drawer({ id: 'page-title', title: u.name + (u.self ? ' (you)' : ''), subtitle: ctx.temple, close: usersUrl, back: usersUrl, backLabel: 'All users',
     body: head + selfNote + `<div class="ur-split"><section class="ur-main"><h3>Roles</h3>${form}${acting.length ? `<p class="muted">Acting for someone: ${acting.map(r => e(roleLabel(r.role)) + ' for ' + e(nameOf(ctx, r.delegatedBy))).join(', ')}. Change these under acting arrangements.</p>` : ''}</section>` +
-      `<aside class="ur-aside">${editable ? next : ''}<section class="ur-side"><h3>History</h3>${history.length ? `<p class="ur-history">${history.join('<br>')}</p>` : '<p class="muted">Nothing yet.</p>'}</section>${removal}</aside></div>` });
+      `<aside class="ur-aside"><span id="photo"></span>${photoSection(ctx, u)}${editable ? next : ''}<section class="ur-side"><h3>History</h3>${history.length ? `<p class="ur-history">${history.join('<br>')}</p>` : '<p class="muted">Nothing yet.</p>'}</section>${removal}</aside></div>` });
 }
 
 const contractorDuties = ['Maintenance', 'Cleaning and sanitation', 'Electrical', 'Plumbing', 'Gardening'];
@@ -223,7 +246,9 @@ export function addPersonPage(ctx: UsersContext) {
     `<label>Temporary password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password"><small>At least 15 characters. Tell the person privately.</small></label></div>` +
     `<fieldset class="ur-kind"><legend>This person is</legend><label class="check"><input type="radio" name="kind" value="staff" checked> Temple staff</label><label class="check"><input type="radio" name="kind" value="contractor"> A contractor's worker</label></fieldset>` +
     `<details class="ur-contractor" data-contractor-fields><summary>Contractor details (only for a contractor's worker)</summary><label>Contractor firm<input name="contractor.firm" maxlength="80" autocomplete="off"></label>` +
-    contractorDuties.map(d => `<label class="check"><input type="checkbox" name="contractor.duties[]" value="${e(d)}"> ${e(d)}</label>`).join('') + '<p class="hint">A contractor\'s worker cannot hold approval, money or staff roles.</p></details>';
+    contractorDuties.map(d => `<label class="check"><input type="checkbox" name="contractor.duties[]" value="${e(d)}"> ${e(d)}</label>`).join('') + '<p class="hint">A contractor\'s worker cannot hold approval, money or staff roles.</p></details>' +
+    (can(ctx).photos ? `<div class="ur-photo ur-photo-new" data-staff-photo data-pending><div class="ur-photo-row"><div class="ur-photo-frame" data-photo-frame>No photo yet</div><div><b>Staff photo (optional)</b>` +
+      `<p class="ur-photo-hint">${photoHint}</p>${picker('Choose photo')}<p role="status" data-photo-status>The app checks that there is exactly one face before saving. You can also add it later.</p></div></div></div>` : '');
   const roles = `<p class="ur-lead">Tick one or more roles. You can also send with no role and add roles later.</p>${roleFields(ctx)}<label class="ur-date">Roles last until<input type="date" name="validUntil" required value="${defaultEnd()}"></label>`;
   const send = `<p class="consequence">${approve ? 'You are the EO: the person can sign in as soon as you send.' : `The person can sign in once ${whoApproves(ctx)} approves.`}</p><button type="submit">${approve ? 'Add the person' : 'Send to the EO'}</button> <a href="${usersUrl}">Cancel</a><p role="alert" data-form-error></p>`;
   return drawer({ id: 'page-title', title: 'Add a person', subtitle: ctx.temple, close: usersUrl, back: usersUrl, backLabel: 'All users',
