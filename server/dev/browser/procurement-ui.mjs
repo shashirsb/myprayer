@@ -56,6 +56,9 @@ const has = async (page, selector) => !!(await page.$(selector));
 // Fill a drawer form (inputs, textareas and selects by name) and submit it; resolves after the page settles.
 async function submit(page, form, values = {}) {
   const sel = `form[data-form="${form}"]`;
+  await page.waitForSelector(sel);
+  // A record with several actions shows them as tabs; open the one that holds this form.
+  await page.$eval(sel, el => { const panel = el.closest('[role=tabpanel][hidden]'); if (panel) document.getElementById(panel.getAttribute('aria-labelledby'))?.click(); });
   await page.waitForSelector(sel, { visible: true });
   for (const [k, v] of Object.entries(values)) {
     if (k === 'rates') {
