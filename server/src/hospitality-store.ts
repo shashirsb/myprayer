@@ -1024,7 +1024,7 @@ export type CounterTill = {
   cashier: { personId: string; assignmentId?: string }; status: CounterTillStatus; open?: true; cashierLive?: string;
   floatMinor: number; issuedBy: string; issuedAt: string; businessDay: string;
   floatCount?: { minor: number; at: string }; openedAt?: string;
-  close?: { at: string; countedMinor: number; denominations?: Record<string, number>; cashCollectionsMinor: number; cashCollections: number; expectedMinor: number; varianceMinor: number; withinTolerance: boolean };
+  close?: { at: string; countedMinor: number; denominations?: Record<string, number>; cashCollectionsMinor: number; cashCollections: number; cashBeforeTillMinor?: number; cashBeforeTill?: number; expectedMinor: number; varianceMinor: number; withinTolerance: boolean };
   receipt?: { by: string; at: string; countedMinor: number; matchesCashier: boolean };
   decision?: { by: string; at: string; reason: string; authorityReference: string };
   cancelled?: { by: string; at: string; reason: string };

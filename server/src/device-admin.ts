@@ -204,7 +204,8 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
     // CR-1 (Shashi 2026-12-19): removes a counter for good, with a reason. Refused while a sale started there waits for payment, while its cash
     // is not handed over, and while a worker is still stationed there (move them first). The record stays (disabled + removedAt), so printing and
     // selling keep refusing it and the ID is never registered again; its printers show as not assigned (overview). Undo = add a new counter.
-    async removeCounter(session: string, body: Record<string, unknown>) {
+    // CR-1b: `release` takes the counter's workers off it (src/access.ts releaseCounter) once nothing else blocks the removal.
+    async removeCounter(session: string, body: Record<string, unknown>, release?: () => Promise<{ released: string[] }>) {
       const op = await operation(session, 'ticketing.device.counter.remove');
       const institution = await place(op, 'device.manage');
       const id = String(body.counter ?? body.id ?? '').slice(0, 40), reason = text(body.reason, 5, 300);
@@ -220,11 +221,12 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
         if (now.waiting.count) throw new Refusal('sale_waiting', 409, { waiting: now.waiting.count });
         if (now.till) throw new Refusal('cash_not_handed_over', 409, { till: now.till.status });
         const workers = (await options.staffAt?.(institution) ?? []).filter(s => s.station === id);
-        if (workers.length) throw new Refusal('worker_on_counter', 409, { workers: workers.length });
+        if (workers.length && !release) throw new Refusal('worker_on_counter', 409, { workers: workers.length });
+        const freed = workers.length && release ? (await release()).released.length : 0;
         const at = op.at.toISOString();
         const patch: Partial<Counter> = { status: 'disabled', disabledReason: reason, removedAt: at, removedBy: op.actor.personId, removedReason: reason, updatedAt: at };
         if (!await tx.updateCounter(institution, id, version, patch)) throw new Refusal('stale_version', 409);
-        await tx.append(event(op, 'allowed', id, { reason, from: current.status }));
+        await tx.append(event(op, 'allowed', id, { reason, from: current.status, workersReleased: freed }));
         return { ...current, ...patch, version: version + 1 };
       });
     },

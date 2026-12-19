@@ -261,3 +261,12 @@ Mockup approved 2026-12-19 ("go ahead", covering the backend changes): https://c
 - The cash that should be in the drawer is shown to the cashier before counting: starting cash + cash sales − cash refunds, the same ledger entries the close uses (Shashi chose "Show amounts and drawer total").
 - The receiving administrator still counts blind; variance rules, tolerance and finance approval are unchanged.
 - Shown on the sell screen ("My sales" button) and beside the close count (/temple/counter/work?close=1), with a live "You counted ₹X / it should be ₹Y" line. Read-only; audit event `ticketing.sales.summary`.
+
+## CR-3 — Cash taken before the till opened (Shashi, 2026-12-19, "Include it, on its own line")
+
+- Cash a cashier takes at their counter without a till (before their till is opened) goes into the same drawer. My sales shows it on its own line ("Cash taken before the till opened"), and "Should be in the drawer" includes it.
+- The till close expects it too: expected = starting cash + cash taken into the till − cash refunds + cash taken without a till at this counter since the cashier's last close. The close records it (cashBeforeTillMinor, cashBeforeTill) and the Cash handover card shows it. The close moves "last close" forward, so it is never counted twice.
+
+## CR-1b — Remove takes the counter's workers off (Shashi, 2026-12-19)
+
+- Remove counter no longer refuses because a worker is stationed there. Once nothing else blocks it (no sale waiting for payment, the day's cash handed over), each cashier or gate worker at that counter keeps their role but is taken off the counter (their counter assignment ends, an identical one with no counter starts) and is signed out. Same permission as Remove (device.manage); evidenced per worker.

@@ -107,15 +107,16 @@ export function salesSummary(s: MySales, heading = true) {
     (s.refunds.count ? '<tr><td>Refunds</td><td class="n">'+s.refunds.count+'</td><td class="n"></td><td class="n">− '+money(s.refunds.amountMinor)+'</td></tr>' : '');
   const table = s.sales || s.refunds.count ? '<table class="ms-table"><thead><tr><th>Ticket</th><th class="n">Sales</th><th class="n">People</th><th class="n">Amount</th></tr></thead><tbody>'+rows+
     '<tr class="ms-total"><td>Total</td><td class="n">'+s.sales+'</td><td class="n">'+n(s.people)+'</td><td class="n" data-sales-total="'+s.totalMinor+'">'+money(s.totalMinor)+'</td></tr></tbody></table>'
-    : '<p class="ms-empty">No sales yet'+(s.since ? ' since you opened' : ' today')+'.</p>';
+    : '<p class="ms-empty">No sales yet'+(s.since ? ' since your last close' : ' today')+'.</p>';
   const tenders = '<div class="ms-tenders">'+s.tenders.map(t => '<div><span>'+tenderName[t.tender]+'</span><b>'+money(t.amountMinor)+'</b> <small>'+t.sales+' sale'+(t.sales === 1 ? '' : 's')+'</small></div>').join('')+'</div>';
   const d = s.drawer;
   const drawer = '<div class="ms-drawer" data-drawer-expected="'+d.expectedMinor+'"><b>Cash in your drawer</b>'+
     (s.mode === 'till' ? '<div><span>Starting cash</span><b>'+money(d.floatMinor)+'</b></div>' : '')+
-    '<div><span>'+(s.mode === 'till' ? '+ ' : '')+'Cash sales</span><b>'+money(d.cashMinor)+'</b></div>'+
+    '<div><span>'+(s.mode === 'till' ? '+ Cash sales since the till opened' : 'Cash sales')+'</span><b>'+money(d.cashMinor)+'</b></div>'+
+    (d.beforeTillMinor ? '<div data-before-till><span>+ Cash taken before the till opened'+(s.tillOpenedAt ? ' at '+istTime(s.tillOpenedAt) : '')+' <small>('+d.beforeTillSales+' sale'+(d.beforeTillSales === 1 ? '' : 's')+')</small></span><b>'+money(d.beforeTillMinor)+'</b></div>' : '')+
     (d.cashRefundsMinor ? '<div><span>− Cash refunds</span><b>'+money(d.cashRefundsMinor)+'</b></div>' : '')+
     '<div class="ms-big"><span>Should be in the drawer</span><span>'+money(d.expectedMinor)+'</span></div></div>';
-  const since = s.since ? 'since you opened at '+istTime(s.since) : 'today';
+  const since = s.since ? 'since your last close at '+istTime(s.since) : 'today';
   return (heading ? '<p class="ms-sub">'+escapeHtml(counterLabel(undefined, s.counter) || s.counter)+' · '+escapeHtml(since)+'</p>' : '')+table+tenders+drawer+
     '<p class="ms-note">Reprints and cancelled sales are not counted. UPI and card money goes to the temple’s bank, not your drawer.</p>';
 }

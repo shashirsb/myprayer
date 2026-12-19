@@ -102,8 +102,10 @@ function panel(o: Overview, c: Counter, v: Page) {
   ].filter(Boolean);
   const removeNeeds = [
     till ? `The day's cash is not handed over yet (${e(till.number)}). <a href="/temple/counter/tills">Cash handover</a>` : '',
-    people.length ? `${e(people.map(p => p.name).join(', '))} still ${people.length === 1 ? 'works' : 'work'} here. Put them on another counter first (step 1).` : '',
   ].filter(Boolean);
+  // CR-1b: workers no longer block Remove; it takes them off this counter (they keep their role and can be put on another counter).
+  const freeNote = people.length ? `<p class="ct-note" data-ct-release>Removing also takes ${e(people.map(p => p.name).join(', '))} off this counter. ` +
+    `They keep their role; put them on another counter when needed.</p>` : '';
   const off = (blocked: boolean) => blocked ? ' disabled' : '';
   const toggle = c.status === 'active'
     ? `<div class="ct-box"><b>Pause</b><p class="ct-note">Stops selling here until you start it again. The worker sees “Counter paused”.</p>` +
@@ -113,7 +115,7 @@ function panel(o: Overview, c: Counter, v: Page) {
       form('counter-enable', '/v1/devices/status', hidden('kind', 'counter') + hidden('id', c.id) + hidden('version', c.version) + hidden('status', 'active') + back +
         reason('Why (at least 5 letters)'), 'Start selling again') + '</div>';
   const remove = !o.canRemove ? '' : `<div class="ct-box" data-ct-remove><b>Remove</b><p class="ct-note">For a counter you no longer use. It leaves the lists for good; past sales and receipts keep its name. ` +
-    `To undo, add a new counter.</p>${removeNeeds.length ? `<ul class="ct-needs">${removeNeeds.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}` +
+    `To undo, add a new counter.</p>${removeNeeds.length ? '' : freeNote}${removeNeeds.length ? `<ul class="ct-needs">${removeNeeds.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}` +
     form('counter-remove', '/v1/devices/counters/remove', hidden('counter', c.id) + hidden('version', c.version) + back + reason('Why (at least 5 letters)'), 'Remove counter')
       .replace('<button type="submit">', `<button type="submit" class="btn-danger"${off(!!waiting || removeNeeds.length > 0)}>`) + '</div>';
   const end = o.canManage ? `<section class="ct-step" data-ct-step="pause"><h3>4. Pause or remove this counter</h3>` +

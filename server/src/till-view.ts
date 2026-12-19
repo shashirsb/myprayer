@@ -113,7 +113,7 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
       `<span data-till-status="${t.status}">${chip(status, tone)}</span></header>` +
       `<p class="th-meta"><span data-till="${escapeHtml(t.id)}">${escapeHtml(t.number)}</span>${t.stale ? ' ' + chip('From ' + t.businessDay, 'danger') : ''}</p>` + steps(t) +
       `<div class="th-figures">${figure('Starting cash', t.floatMinor === null ? '<span class="muted">count blind</span>' : money(t.floatMinor))}` +
-      (close ? figure('Cash taken', `${money(close.cashCollectionsMinor)} <small>(${close.cashCollections})</small>`) + figure('Counted', `${money(close.countedMinor)} <small>of ${money(close.expectedMinor)}</small>`) +
+      (close ? figure('Cash taken', `${money(close.cashCollectionsMinor)} <small>(${close.cashCollections})</small>`) + (close.cashBeforeTillMinor ? figure('Cash before the till opened', `${money(close.cashBeforeTillMinor)} <small>(${close.cashBeforeTill ?? 0})</small>`) : '') + figure('Counted', `${money(close.countedMinor)} <small>of ${money(close.expectedMinor)}</small>`) +
         figure('Difference', `<span data-variance="${close.varianceMinor}">${money(close.varianceMinor)}</span>` + (t.lateCashMinor ? ' ' + chip('Late cash ' + money(t.lateCashMinor), 'warn') : ''))
         : t.close ? figure('Counted', '<span class="muted">count blind</span>')
         : t.soFar ? figure('Cash so far', money(t.soFar.cashMinor)) + figure('Cash sales', String(t.soFar.sales)) : '') + '</div>' +

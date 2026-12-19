@@ -820,6 +820,32 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: session.attemptId, actor: actor.actor, event: 'counter_assigned', outcome: 'allowed', subject: target.personId, ...snapshot(moved), reason: 'from:' + (held.station ?? 'none') });
       return { assignmentId: moved.id, unchanged: false as const };
     },
+    // CR-1b (Shashi 2026-12-19): removing a counter takes its workers off it. Each cashier or gate worker stationed there keeps their role
+    // (an identical assignment with no counter starts, the counter one ends) and is signed out so the change takes effect at once.
+    // Only as part of Remove counter (same permission, device.manage), after it refused while a sale waits or the day's cash is not handed over.
+    async releaseCounter(raw: string, request: { station: string }) {
+      const { account, session, assignment } = await context(raw);
+      const refuse = (status: number, reason: string) => deny(session.attemptId, 'counter_assigned', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment) return refuse(403, 'assignment_required');
+      const station = typeof request.station === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(request.station) ? request.station : '';
+      if (!station) return refuse(400, 'invalid_station');
+      const actor = await authorize(raw, 'device.manage', { institution: assignment.institution, jurisdiction: assignment.jurisdiction });
+      if (!store.staffAt || !store.addAssignment || !store.revokeAssignment || !store.endSessions) return refuse(503, 'lifecycle_unavailable');
+      const now = clock();
+      const released: string[] = [];
+      for (const target of await store.staffAt(assignment.institution)) {
+        for (const held of openAssignments(target, now).filter(x => !x.delegation && x.institution === assignment.institution && x.station === station && (x.role === 'cashier' || x.role === 'gate-verifier'))) {
+          const { id: _id, validFrom: _f, revoked: _r, expiryRecorded: _e, station: _s, ...rest } = held;
+          const moved: Assignment = { ...rest, id: 'counter:' + newId(), validFrom: now };
+          if (!await store.addAssignment(target.id, moved)) return refuse(503, 'lifecycle_unavailable');
+          if (!await store.revokeAssignment(target.id, held.id)) return refuse(503, 'lifecycle_unavailable');
+          if (target.id !== account.id) await store.endSessions(target.id);
+          await record({ attemptId: session.attemptId, actor: actor.actor, event: 'counter_assigned', outcome: 'allowed', subject: target.personId, ...snapshot(moved), reason: 'released:' + station });
+          released.push(target.personId);
+        }
+      }
+      return { released };
+    },
     // Acting/delegated assignment: a strict subset of the delegator's own granted permissions, same scope, explicit end date, no re-delegation.
     // Decision powers also need a delegable authority instrument; the independent-approval rule still applies to the delegate.
     // `modules` (module approvers, src/module-approvers.ts): the EO hands one module's decisions to an administrator; the acting assignment

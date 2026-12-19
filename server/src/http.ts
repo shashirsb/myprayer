@@ -3393,7 +3393,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path === '/v1/devices/counters' ? { counter: await deviceAdmin.registerCounter(session, body) }
             : path === '/v1/devices/printers' ? { printer: await deviceAdmin.registerPrinter(session, body) }
             : path === '/v1/devices/printers/assign' ? { printer: await deviceAdmin.assignPrinter(session, body) }
-            : path === '/v1/devices/counters/remove' ? { counter: await deviceAdmin.removeCounter(session, body) }
+            : path === '/v1/devices/counters/remove' ? { counter: await deviceAdmin.removeCounter(session, body, async () => {
+              const r = await access.releaseCounter(session, { station: String(body.counter ?? body.id ?? '') });
+              if (!('released' in r)) throw new AccessError(503, 'lifecycle_unavailable');
+              return r;
+            }) }
             : { device: await deviceAdmin.setStatus(session, body) };
           // CR-1: forms in the Counters page panel return to that counter's panel (or to the list once it is removed).
           const panelOf = String(body.counter ?? body.id ?? '');
