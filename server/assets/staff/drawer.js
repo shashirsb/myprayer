@@ -620,6 +620,8 @@ function validationText(field) {
   if (field.validity.patternMismatch && field.name === 'amount' && field.closest('.money-field')) {
     return 'Enter up to 9 digits and 2 decimal places, for example 500.00.';
   }
+  // A field that says its own rule (title) shows that rule, not the browser's "Please match the requested format".
+  if (field.validity.patternMismatch && field.title) return field.title;
   return field.validationMessage;
 }
 document.addEventListener('invalid', event => {
@@ -1627,7 +1629,7 @@ const formErrors = {
   invalid_room_labels: 'Room numbers: letters, digits and dashes, comma separated, one per room at most.',
   units_below_reserved: 'Some nights already have more rooms booked or blocked than that.',
   code_taken: 'That code is already used at this temple.',
-  invalid_code: 'Enter a code of 2 to 24 letters, digits or dashes.',
+  invalid_code: 'The short code can only have letters, digits and dashes (2 to 24, no spaces). For example LADDU or ANNA-1.',
   invalid_name: 'Enter a name (at least 3 characters).',
   invalid_units: 'Enter a whole number of rooms.',
   invalid_max_guests: 'Enter the number of guests per room (1 to 20).',
@@ -2005,7 +2007,9 @@ document.addEventListener('submit', async event => {
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
       error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? recovery(response.status, result.error);
       // Field-level: when the server names the field, mark it and say it beside the field as well.
-      const field = typeof result.field === 'string' ? form.querySelector(`[name="${CSS.escape(result.field)}"]`) : null;
+      // Some services name the refusal instead of the field (field: 'invalid_code'): the field is then the name after "invalid_".
+      const named = name => form.querySelector(`[name="${CSS.escape(name)}"]`);
+      const field = typeof result.field === 'string' ? named(result.field) ?? (result.field.startsWith('invalid_') ? named(result.field.slice(8)) : null) : null;
       revealFormError(error, field, response.status, result.error);
       return;
     }

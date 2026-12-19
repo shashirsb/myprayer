@@ -139,7 +139,7 @@ export function accommodationSetupDrawer(v: AccommodationView, crew?: Crew) {
   const body = !v.can.configure && !v.can.proposeRate ? '<p>Open How it works and check who can set up rooms at this temple.</p>' :
     (v.can.configure ? section('Add a facility', form('/v1/accommodation/facilities', 'facility-create', input('code', 'Code (e.g. GH-A)', 'required maxlength="24" pattern="[A-Za-z0-9-]{2,24}"') +
       input('name', 'Name', 'required minlength="3" maxlength="80"') + input('location', 'Location', 'required minlength="3" maxlength="120"'), 'Add facility')) +
-      (facilities.length ? section('Add a room type', form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Facility', facilities) + input('code', 'Code (e.g. DBL-NAC)', 'required maxlength="24"') +
+      (facilities.length ? section('Add a room type', form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Facility', facilities) + input('code', 'Code: 2 to 24 letters, digits or dashes, no spaces (e.g. DBL-NAC)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"') +
         input('name', 'Name', 'required minlength="3" maxlength="80"') + input('units', 'Rooms of this type', 'type="number" min="1" max="500" required') + input('maxGuests', 'Guests per room', 'type="number" min="1" max="20" required') +
         select('charge', 'Charge', [['paid', 'Paid (needs an approved rate)'], ['free', 'Free']]), 'Add room type')) : '') +
       (types.length ? section('Change rooms or capacity', form('/v1/accommodation/room-types/update', 'roomtype-update', select('roomType', 'Room type', types.map(t => [t.id, `${t.name} (${t.units} rooms, ${t.maxGuests} guests)`])) +
@@ -258,7 +258,7 @@ export function prasadaSetupDrawer(v: PrasadaView, crew?: Crew) {
   const offerings = v.offerings.filter(o => o.status === 'active');
   const paid = offerings.filter(o => o.charge === 'paid').map(o => [o.id, o.name] as [string, string]);
   if (crew && (v.can.configure || v.can.stock || v.can.proposeRate)) return prasadaSetupPath(v, crew, offerings, paid);
-  const body = (v.can.configure ? section('Add an offering', form('/v1/prasada/offerings', 'offering-create', input('code', 'Code (e.g. LADDU)', 'required maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') +
+  const body = (v.can.configure ? section('Add an offering', form('/v1/prasada/offerings', 'offering-create', input('code', 'Code: 2 to 24 letters, digits or dashes, no spaces (e.g. LADDU)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"') + input('name', 'Name', 'required minlength="3" maxlength="80"') +
       select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) + input('unit', 'Unit (packet, plate…)', 'required minlength="2" maxlength="20"') +
       select('charge', 'Charge', [['free', 'Free'], ['paid', 'Paid (needs an approved price)']]) + input('perReservationLimit', 'Most per coupon', 'type="number" min="1" max="20" required'), 'Add offering')) : '') +
     ((v.can.configure || v.can.stock) && offerings.length ? section('Add a service slot', form('/v1/prasada/slots', 'slot-create', select('offering', 'Offering', offerings.map(o => [o.id, o.name])) +
@@ -362,7 +362,7 @@ function accommodationSetupPath(v: AccommodationView, crew: Crew, facilities: [s
     steps.push({ title: 'Add the kinds of rooms', done: types.length > 0, summary: types.length ? listWords(types.map(t => `${t.name} (${t.units})`)) : 'For example Double room, Dormitory bed.',
       body: facilities.length ? form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Building', facilities) + input('name', 'Kind of room', 'required minlength="3" maxlength="80"') +
         input('units', 'How many rooms of this kind', 'type="number" min="1" max="500" required') + input('maxGuests', 'Guests per room', 'type="number" min="1" max="20" required') +
-        select('charge', 'Do guests pay?', [['paid', 'Yes, a nightly price (approved before use)'], ['free', 'No, free']]) + input('code', 'Short code (e.g. DBL)', 'required maxlength="24"'), 'Add kind of room') : '<p>Add the building first.</p>' });
+        select('charge', 'Do guests pay?', [['paid', 'Yes, a nightly price (approved before use)'], ['free', 'No, free']]) + input('code', 'Short code: 2 to 24 letters, digits or dashes, no spaces (e.g. DBL)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"'), 'Add kind of room') : '<p>Add the building first.</p>' });
     steps.push({ title: 'Number each room', done: false, optional: true,
       summary: 'Room numbers (101, D1…) are added on the Housekeeping page, so cleaning can be tracked room by room.',
       body: `<p>Open Housekeeping, then More details, then “Register a room”.</p>${workButton('Open Housekeeping', '/temple/accommodation/housekeeping', { secondary: true, drawer: false })}` });
@@ -391,7 +391,7 @@ function prasadaSetupPath(v: PrasadaView, crew: Crew, offerings: PrasadaView['of
   if (v.can.configure) steps.push({ title: 'Add what is served', done: offerings.length > 0, summary: offerings.length ? listWords(offerings.map(o => o.name)) : 'For example Anna dana meal, Laddu.',
     body: form('/v1/prasada/offerings', 'offering-create', input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) +
       input('unit', 'Given as (packet, plate…)', 'required minlength="2" maxlength="20"') + select('charge', 'Do devotees pay?', [['free', 'No, free'], ['paid', 'Yes (price approved before use)']]) +
-      input('perReservationLimit', 'Most on one coupon', 'type="number" min="1" max="20" required value="2"') + input('code', 'Short code (e.g. LADDU)', 'required maxlength="24"'), 'Add') });
+      input('perReservationLimit', 'Most on one coupon', 'type="number" min="1" max="20" required value="2"') + input('code', 'Short code: 2 to 24 letters, digits or dashes, no spaces (e.g. LADDU or ANNA-1)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"'), 'Add') });
   if (v.can.proposeRate && paid.length) steps.push({ title: 'Set the prices', done: unpriced.length === 0,
     summary: unpriced.length ? `${unpriced.length} still without an approved price: ${listWords(unpriced.map(([id, n]) => n + (pending(id) ? ' (waiting for approval)' : '')))}` : 'Every paid item has an approved price.',
     body: form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Item', unpriced.length ? unpriced : paid) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') +

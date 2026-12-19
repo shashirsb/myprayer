@@ -137,7 +137,7 @@ function kitchenPage(v: KitchenView, templeName: string, crew?: Crew) {
 }
 function kitchenStockDrawer(v: KitchenView) {
   const ingredients = v.ingredients.map(i => [i.id, `${i.name} (${i.unit})`] as [string, string]);
-  const body = (v.can.stock || v.can.configure ? section('Add an ingredient', form('/v1/kitchen/ingredients', 'ingredient-create', input('code', 'Code (e.g. RICE)', 'required maxlength="24"') +
+  const body = (v.can.stock || v.can.configure ? section('Add an ingredient', form('/v1/kitchen/ingredients', 'ingredient-create', input('code', 'Code: 2 to 24 letters, digits or dashes, no spaces (e.g. RICE)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"') +
       input('name', 'Name', 'required minlength="2" maxlength="80"') + select('unit', 'Unit', [['g', 'grams'], ['ml', 'millilitres'], ['piece', 'pieces']]), 'Add ingredient', true)) : '') +
     (v.can.stock && ingredients.length ? section('Receive a stock lot', form('/v1/kitchen/lots', 'lot-receive', select('ingredient', 'Ingredient', ingredients) + input('lotCode', 'Lot or invoice code', 'required maxlength="40"') +
       input('supplier', 'Supplier', 'required minlength="2" maxlength="80"') + input('quantity', 'Quantity received', 'type="number" min="1" required') + input('expiresOn', 'Use by (IST)', 'type="date" required'), 'Receive lot')) : '') +
