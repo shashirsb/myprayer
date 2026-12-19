@@ -187,7 +187,8 @@ const templeDecisions = new Set([
   'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve',
   'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'staff.assignment.approve',
 ]);
-// Decided by the supervisor; the EO decides them only when escalated (same list as supervisorDecisions in src/escalation.ts).
+// At an EO-final temple the EO decides these for every request (ED-1, Shashi 2026-12-19; was: supervisor, EO only when escalated).
+// Elsewhere the supervisor decides them. Same list as supervisorDecisions in src/escalation.ts.
 const escalatedDecisions = ['ticket.reprint.approve', 'admission.exception.approve', 'room.block.approve'];
 const preparation: Record<string,string[]> = {
   'ticketing-supervisor': ['tariff.read','tariff.propose','ticket.slot.configure'],
@@ -226,7 +227,8 @@ function template(role: string, eoFinal = false, singleLine = false): readonly s
     if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','staff.invite','staff.account.create','oversight.flag.respond',
       'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions, ...escalatedDecisions];
     // A set: an administrator (MA-1) can hold a preparation permission in its own template too; a duplicate makes a grant proposal fail.
-    return [...new Set([...roles[role].filter(p => !templeDecisions.has(p)), ...(preparation[role] ?? [])])];
+    // ED-1 (Shashi 2026-12-19 "only EO can do this work"): ticket reprints, gate exceptions and room blocks are the EO's alone, whoever asks.
+    return [...new Set([...roles[role].filter(p => !templeDecisions.has(p) && !escalatedDecisions.includes(p)), ...(preparation[role] ?? [])])];
   }
   return Object.hasOwn(roles, role) ? roles[role] : [];
 }

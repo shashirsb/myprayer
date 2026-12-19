@@ -678,7 +678,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     if (waiting.has('activation') && !nav.some(g => g.id === 'activation')) nav.unshift({ id: 'activation', label: 'Modules', href: '/temple/modules', icon: 'modules' });
     const recent = live && await quietly(() => activity(live.personId, active.institution, caps.audit ? '/audit' : undefined));
     const threads = withReadiness(threadsFromNav(nav, recent || new Map(), waiting), ready, active.role);
-    const pinned = live?.cashier ? ['counter', 'refunds', 'funds'] : holdsRole(active, 'executive-officer') ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
+    const pinned = live?.cashier ? ['counter', 'refunds', 'funds'] : active.role === 'executive-officer' ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
     return { work: { threads: orderThreads(threads, pinned), canSeeAudit: caps.audit }, waiting, ready };
   }
   // ML-1: the sole Ministry officer's decisions in one list (src/ministry-approvals.ts). Each queue is read by its own service; a queue that
@@ -1265,7 +1265,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           });
           if (hospitality) read('/temple/counter/tills', async (add, notify) => {
             const v = await hospitality.tills.day(session, {});
-            if (holdsRole(active, 'cashier') && active.station && has('ticket.issue')) {
+            if (active.role === 'cashier' && active.station && has('ticket.issue')) {
               const check = await hospitality.tills.cashTill(active.institution, active.station, v.personId, new Date());
               const stale = v.tills.some(t => t.cashier.personId === v.personId && t.open && t.stale);
               board.setOpening(counterOpening(check, stale, active.station));
@@ -1276,7 +1276,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               if (p) notify('Review opening cash · ' + (p.name || 'Cashier') + ' · ' + r.counter.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),
                 '/temple/counter/tills?request=' + r.id + '#opening-cash');
             }
-            if (holdsRole(active, 'ticketing-supervisor') && v.canIssue && !query.has('approvals')) {
+            if (active.role === 'ticketing-supervisor' && v.canIssue && !query.has('approvals')) {
               const available = pairs?.filter(p => !v.tills.some(t => t.open && (t.counter === p.station || t.cashier.personId === p.person)));
               const disputed = v.tills.some(t => t.status === 'float_disputed');
               const issued = v.tills.some(t => t.status === 'issued');
@@ -1486,7 +1486,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return html(res, templeShell(active, t.visible, name, current, 'Services', '', view));
         if (!a) {
           // The E-ticket administrator's Today (mockup F01): counters, tickets on sale and who does what. Same data the e-ticket pages read.
-          if (holdsRole(active, 'ticketing-administrator') && !query.get('q') && !query.get('desk') && ticketing && slots && deviceAdmin && t.templeScope) {
+          if (active.role === 'ticketing-administrator' && !query.get('q') && !query.get('desk') && ticketing && slots && deviceAdmin && t.templeScope) {
             const [entries, ov, workers, people] = await Promise.all([ticketing.catalogue(session).catch(() => []), deviceAdmin.overview(session).catch(() => null),
               access.counterWorkers(session).catch(() => []), ticketPeople()]);
             const date = ticketing.today();
@@ -1720,7 +1720,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const rq = await printing.reprintQueue(session);
           return page(guided(reprintsDrawer(rq), queueGuide({ id: 'reprints', kicker: 'E-ticketing · Reprints', pending: rq.pending.length, canDecide: rq.pending.some(r => !r.waitingFor && r.requestedBy !== rq.personId) || !rq.pending.length,
             what: 'reprint request', whats: 'reprint requests', decider: 'ticketing-supervisor', asker: ['cashier'], moreLabel: 'Recent decisions',
-            note: active.eoFinal ? (holdsRole(active, 'executive-officer') ? 'Reprints are the E-ticket administrator’s; only one raised by someone who also approves reprints comes to you.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
+            note: active.eoFinal ? (holdsRole(active, 'executive-officer') ? 'Every reprint request comes to you: only the Executive Officer approves reprints.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
         }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();
@@ -1738,7 +1738,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(guided(exceptionsDrawer(q, q.canApprove && gateDevices ? await gateDevices.quarantineQueue(session) : null),
             queueGuide({ id: 'exceptions', kicker: 'E-ticketing · Gate exceptions', pending: pendingEx.length, canDecide: q.canApprove && pendingEx.some(x => x.requestedBy !== q.personId && !x.waitingFor) || (q.canApprove && !pendingEx.length),
               what: 'gate exception', whats: 'gate exceptions', decider: 'ticketing-supervisor', asker: ['gate-verifier'], emptyAction: q.canRequest ? { href: '/temple/gate', label: 'Back to the gate' } : undefined,
-              note: active.eoFinal ? (holdsRole(active, 'executive-officer') ? 'Gate exceptions are the E-ticket administrator’s; only one raised by someone who also approves exceptions comes to you.' : escalatedNote(pendingEx)) : undefined }), await ticketPeople()), undefined, ['/staff/gate.js']);
+              note: active.eoFinal ? (holdsRole(active, 'executive-officer') ? 'Every gate exception comes to you: only the Executive Officer approves them.' : escalatedNote(pendingEx)) : undefined }), await ticketPeople()), undefined, ['/staff/gate.js']);
         }
         if (a === 'refunds' && !b) {
           if (!refunds || !caps.refunds) return notFound();

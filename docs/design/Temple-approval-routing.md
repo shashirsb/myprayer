@@ -293,3 +293,17 @@ Mockup approved 2026-12-19 ("go ahead", covering the backend changes): https://c
   counter, refunds keep two levels.
 - Kept apart: two counters or gates (the person picks one at sign-in) and two places (a temple and the Ministry: a place picker in the jobs card).
 - Off for development testers and the demo's persona fixtures (`joinSeats: false`, `MYPRAYER_JOIN_SEATS=1` turns it on in the demo).
+
+## ED-1 · Only the EO approves reprints, gate exceptions and room blocks (Shashi, 2026-12-19)
+
+Shashi, 2026-12-19 19:30 IST: "only EO can do this work". At an EO-final temple, `ticket.reprint.approve`, `admission.exception.approve`
+and `room.block.approve` are the Executive Officer's alone, for every request, escalated or not. This replaces the 2026-12-14 rule
+(RS-7..RS-9) under which the supervisor or module administrator on the spot decided them and the EO decided only same-person escalations.
+
+- `src/roles.ts` template: at an EO-final temple no role but the EO holds the three decisions (the ticketing and accommodation
+  supervisors and administrators lose them, so they see no approve buttons, no Reprints page and no Gate exceptions page).
+- `src/escalation.ts` `escalationRefusal`: the EO decides ordinary requests too; anyone else at an EO-final temple is refused
+  (`escalated_to_eo`). `selfApprovals` finds nothing below the EO, so no new request carries an escalation stamp; older stamped records still go to the EO.
+- Unchanged: the requester never decides their own request; the EO still needs a current authority instrument for each decision.
+  A temple that is not EO-final keeps its supervisor deciding.
+

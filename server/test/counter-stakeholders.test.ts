@@ -98,12 +98,13 @@ test('Nanjungudu EO-final roster: each ticketing route is focused or denied for 
     assignments:[assignmentFor('workflow-verifier',{institution:temple.id,jurisdiction:temple.jurisdiction},h.clock().getTime(),true)]});
   h.useDirectory(users,temples.map(t=>({id:t.id,institution:t.id,name:t.name,jurisdiction:t.jurisdiction,stateScope:t.stateScope,inspection:'Current',exceptions:0})));
   // Requests follow redirects. The EO's gate link goes to exception review, never the scanner.
+  // ED-1 (Shashi 2026-12-19): only the EO approves reprints at an EO-final temple, so the supervisor and administrator have no Reprints or Gate exceptions page.
   const allow:Record<string,string>={
     // Reprints and gate exceptions: the ticketing supervisor decides; the EO only those escalated by the same-person rule.
     'executive-officer':'catalogue catalogue/statewide settings policies counter counter/tills reprints gate gate/exceptions refunds verification staff',
     // First-level refund check (verify.refunds): sees the refunds it checks, never the approve button.
     'appointed-administrator':'catalogue catalogue/statewide settings policies refunds verification',
-    'ticketing-supervisor':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills reprints devices gate gate/exceptions refunds staff',
+    'ticketing-supervisor':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills devices refunds staff',
     cashier:'policies counter counter/work counter/tills refunds',
     'print-operator':'counter',accountant:'policies counter/tills refunds finance',
     'device-support':'devices','gate-verifier':'gate gate/exceptions','workflow-verifier':'refunds verification',
@@ -115,7 +116,7 @@ test('Nanjungudu EO-final roster: each ticketing route is focused or denied for 
     'assistant-commissioner':'registry','jurisdiction-reviewer':'registry',
     'catalogue-reviewer':'catalogue','catalogue-publisher':'catalogue catalogue/publish',
     // MA-1: the e-ticket administrator does the ticketing supervisor's and device support's work; the staff administrator the access administrator's.
-    'ticketing-administrator':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills reprints devices gate gate/exceptions refunds staff',
+    'ticketing-administrator':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills devices refunds staff',
     'staff-administrator':'counter/tills staff',
     'hundi-administrator':'policies counter/tills refunds finance verification',
   };

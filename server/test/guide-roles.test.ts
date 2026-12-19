@@ -100,8 +100,9 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
   // Day-to-day decisions stay with the supervisor on the spot; the EO holds them only for requests escalated by the same-person rule
   // (src/escalation.ts checks the record). The procurement sanctioner signs tender awards, so the EO who sanctions the estimate is never
   // also the award signer (roles-simplify RS-7..RS-9).
-  for (const [permission, holders] of Object.entries({'room.block.approve':['executive-officer','accommodation-supervisor','accommodation-administrator'],'ticket.reprint.approve':['executive-officer','ticketing-supervisor','ticketing-administrator'],
-    'admission.exception.approve':['executive-officer','ticketing-supervisor','ticketing-administrator'],'tender.award':['procurement-sanctioner']}))
+  // ED-1 (Shashi 2026-12-19, "only EO can do this work"): reprints, gate exceptions and room blocks are the EO's alone at an EO-final temple.
+  for (const [permission, holders] of Object.entries({'room.block.approve':['executive-officer'],'ticket.reprint.approve':['executive-officer'],
+    'admission.exception.approve':['executive-officer'],'tender.award':['procurement-sanctioner']}))
     assert.deepEqual(allRoles().filter(role=>!isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),holders,permission);
 });
 

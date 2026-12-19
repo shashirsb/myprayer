@@ -3,8 +3,8 @@
 // where the counter clerk is also the ticketing supervisor, or the operations supervisor both requests and approves room blocks),
 // the request skips their own level and goes straight to the Executive Officer. Nothing is approved at the skipped level: the record
 // carries an `escalation` stamp and the evidence log an `approval.escalated` event, so the trail shows why the EO decided it.
-// Separation of duties is unchanged: the requester never decides, the EO decides only escalated requests, and the supervisor decides
-// only the others. Generalises the earlier "combined duties" rule (workflow verification and roster confirmation skip the
+// Separation of duties is unchanged: the requester never decides. ED-1 (Shashi 2026-12-19): at an EO-final temple the EO decides every
+// reprint, gate exception and room block (escalated or not), and the supervisor none. Generalises the earlier "combined duties" rule (workflow verification and roster confirmation skip the
 // requester's own check and go to the independent approver).
 import type { Assignment } from './roles.ts';
 import { grantedPermissions } from './roles.ts';
@@ -34,10 +34,10 @@ export const withEscalation = (actor: { selfApprovals?: string[] }, permission: 
 };
 
 // Why this decider may not decide this record (null: they may, subject to the usual authority and self-approval checks).
-export function escalationRefusal(decider: Assignment | undefined, record: { escalation?: Escalation }): 'escalated_to_eo' | 'supervisor_decides' | null {
+// ED-1 (Shashi 2026-12-19): at an EO-final temple the EO decides every one of these requests, escalated or not; nobody else does.
+export function escalationRefusal(decider: Assignment | undefined, record: { escalation?: Escalation }): 'escalated_to_eo' | null {
   const eo = decider?.role === escalationTarget;
-  if (record.escalation && !eo) return 'escalated_to_eo';
-  if (!record.escalation && eo) return 'supervisor_decides';
+  if (!eo && (record.escalation || decider?.eoFinal)) return 'escalated_to_eo';
   return null;
 }
 export const decidesHere = (decider: Assignment | undefined, record: { escalation?: Escalation }) => !escalationRefusal(decider, record);
