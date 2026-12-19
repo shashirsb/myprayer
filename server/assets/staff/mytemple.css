@@ -1009,3 +1009,5 @@ body.app #main .th-tools form.filters{display:flex!important;flex-direction:row;
 body.app #main .th-tools form.filters>*{flex:0 0 auto;margin:0}
 body.app #main .th-tools .filters label{margin:0}
 body.app #main .th-issue>h2{font-size:22px;margin:0 0 8px}
+/* For whoever runs the tills, the cards say what needs doing: the summary card without a form ("3 tills open") is left out. */
+body.app #main :has(> .guide-rest [data-th-admin]) > .eticket-path:not(:has(form)){display:none}

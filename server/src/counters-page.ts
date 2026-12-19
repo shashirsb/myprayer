@@ -14,8 +14,9 @@ export type Handover = { id: string; number: string; counter: string; cashier: {
   close?: { at: string; countedMinor?: number } };
 
 const money = (minor: number) => '₹' + (minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const counterName = (name: string) => name.replace(/^syn-counter-0*(\d+)$/i, 'Counter $1');
-const printerName = (name: string) => name.replace(/^syn-printer-0*(\d+)$/i, 'Printer $1');
+// Seeded codes read as plain names: "syn-counter-01-special-darshan" is Counter 1, "syn-printer-02" is Printer 2 (also inside a longer name).
+export const counterName = (name: string) => name.replace(/\b(?:syn-)?counter-0*(\d+)(?:-[a-z][a-z0-9-]*)?\b/gi, 'Counter $1');
+const printerName = (name: string) => counterName(name.replace(/\b(?:syn-)?printer-0*(\d+)(?:-[a-z][a-z0-9-]*)?\b/gi, 'Printer $1'));
 const roleName = (role: string) => role === 'gate-verifier' ? 'Gate checker' : role === 'cashier' ? 'Cashier' : 'Counter worker';
 // One line per person stationed here, with every role they hold at this counter.
 const grouped = (staff: { personId: string; role: string }[], nameOf: (id: string) => string) => [...staff.reduce((m, s) => m.set(s.personId, [...(m.get(s.personId) ?? []), s.role]), new Map<string, string[]>())]
@@ -28,12 +29,13 @@ const back = hidden('returnTo', 'counters');
 const reason = (label: string, name = 'reason') => `<label class="ct-reason"><span class="sr-only">${e(label)}</span><input name="${name}" required minlength="5" maxlength="300" placeholder="${e(label)}" autocomplete="off"></label>`;
 const form = (name: string, action: string, fields: string, button: string, extra = '') =>
   `<form data-drawer-form data-form="${name}" action="${action}" method="post"${extra}>${fields}<button type="submit">${button}</button><p role="alert" data-form-error></p></form>`;
+const stationNames = (o: Overview) => Object.fromEntries(o.counters.map(c => [c.id, c.name]));
 export const countersUrl = '/temple/counters';
 const panelUrl = (id: string) => countersUrl + '?counter=' + encodeURIComponent(id);
 
-function workerSelect(workers: CounterWorker[], name = 'person', required = true) {
+function workerSelect(workers: CounterWorker[], name = 'person', required = true, stations: Record<string, string> = {}) {
   return `<label>Worker <select name="${name}"${required ? ' required' : ''}>${required ? '' : '<option value="">Nobody yet</option>'}` +
-    workers.map(w => `<option value="${e(w.personId)}">${e(w.name)} · ${e(roleName(w.role))}${w.station ? ' (now at ' + e(counterName(w.station)) + ')' : ''}</option>`).join('') + '</select></label>';
+    workers.map(w => `<option value="${e(w.personId)}">${e(w.name)} · ${e(roleName(w.role))}${w.station ? ' (now at ' + e(counterName(stations[w.station] ?? w.station)) + ')' : ''}</option>`).join('') + '</select></label>';
 }
 
 function sells(o: Overview, c: Counter) {
@@ -72,7 +74,7 @@ function panel(o: Overview, c: Counter, v: Page) {
   // 1. Who works here
   const who = `<section class="ct-step" data-ct-step="worker"><h3>1. Who works here</h3>` +
     (people.length ? `<ul class="ct-people">${people.map(p => `<li><b>${e(p.name)}</b> <small>${e(p.role)}</small></li>`).join('')}</ul>` : '<p class="ct-none">Nobody works here yet.</p>') +
-    (v.canAssign && v.workers.length && c.status === 'active' ? form('counter-assign', '/v1/counters/assign', hidden('counter', c.id) + back + workerSelect(v.workers), people.length ? 'Put on this counter' : 'Give this worker') : '') +
+    (v.canAssign && v.workers.length && c.status === 'active' ? form('counter-assign', '/v1/counters/assign', hidden('counter', c.id) + back + workerSelect(v.workers, 'person', true, stationNames(o)), people.length ? 'Put on this counter' : 'Give this worker') : '') +
     '<p class="ct-note">Moving a worker takes effect at their next sign-in. To free this counter, put its worker on another counter.</p></section>';
   // 2. What it sells (same rules as What each counter sells: a reason, and the counter's version)
   const selected = c.offeringIds;
@@ -129,13 +131,13 @@ export function countersPage(v: Page) {
   const waiting = v.handovers.filter(h => h.status === 'closing');
   const handovers = waiting.length ? '<section class="ma-card" data-handovers><h2>Cash to count</h2><p>A worker closed their counter. Count the cash they hand you. ' +
     'If your count matches theirs, the day is closed. If not, the EO looks at the difference.</p>' +
-    waiting.map(h => `<article class="ma-card" data-handover="${e(h.id)}"><h3>${e(counterName(h.counter))} · ${e(v.nameOf(h.cashier.personId))}</h3>` +
+    waiting.map(h => `<article class="ma-card" data-handover="${e(h.id)}"><h3>${e(counterName(stationNames(o)[h.counter] ?? h.counter))} · ${e(v.nameOf(h.cashier.personId))}</h3>` +
       `<p>Closed ${h.close ? e(time(h.close.at)) + ' IST' : ''} · ${e(h.number)}</p>` +
       (h.canReceive ? `<form data-drawer-form data-form="handover-receive" action="/v1/ticketing/tills/receive" method="post"><input type="hidden" name="till" value="${e(h.id)}"><input type="hidden" name="returnTo" value="counters">` +
         `<fieldset class="denominations"><legend>Cash you counted, by note</legend>${notes.map(n => `<label>₹${n} × <input name="denominations.${n}" type="number" min="0" max="99999" value="0"></label>`).join('')}</fieldset>` +
         '<button type="submit">Confirm the count</button><p role="alert" data-form-error></p></form>' : '<p>Someone other than the worker counts this cash.</p>') + '</article>').join('') + '</section>' : '';
   const done = v.handovers.filter(h => h.status !== 'closing' && h.close);
-  const today = done.length ? '<details class="path-more"><summary>Counters closed today</summary><ul>' + done.map(h => `<li>${e(counterName(h.counter))} · ${e(v.nameOf(h.cashier.personId))} · ` +
+  const today = done.length ? '<details class="path-more"><summary>Counters closed today</summary><ul>' + done.map(h => `<li>${e(counterName(stationNames(o)[h.counter] ?? h.counter))} · ${e(v.nameOf(h.cashier.personId))} · ` +
     `${h.close?.countedMinor !== undefined ? e(money(h.close.countedMinor)) : ''} · ${e(h.status === 'closed' ? 'Count matched' : h.status === 'handover_disputed' || h.status === 'variance_review' ? 'Difference with the EO' : h.status.replace(/_/g, ' '))}</li>`).join('') + '</ul></details>' : '';
   const rows = counters.map(c => {
     const people = grouped(c.staff, v.nameOf);
@@ -155,7 +157,7 @@ export function countersPage(v: Page) {
   const create = v.canCreate ? '<section class="et-card" id="add-counter" data-counter-create><h2>Add a counter</h2>' +
     '<form data-drawer-form data-form="counter-create" action="/v1/counters/create" method="post">' +
     '<label>Counter name <input name="name" required minlength="3" maxlength="60" placeholder="For example Counter 4"></label>' +
-    (v.workers.length ? workerSelect(v.workers, 'person', false) : '') +
+    (v.workers.length ? workerSelect(v.workers, 'person', false, stationNames(o)) : '') +
     '<button type="submit">Add the counter</button><p role="alert" data-form-error></p></form></section>' : '';
   const workerless = !v.workers.length && v.canAssign ? '<p>No counter workers yet. Ask the EO to add a cashier on the Staff page, then put them on a counter here.</p>' : '';
   const removed = o.removedCount ? `<p class="ct-note">${o.removedCount} removed counter${o.removedCount === 1 ? ' is' : 's are'} not shown; past sales and receipts keep ${o.removedCount === 1 ? 'its' : 'their'} name.</p>` : '';

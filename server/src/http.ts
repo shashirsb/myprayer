@@ -1629,7 +1629,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const available = pairs?.filter(p => !view.tills.some(x => x.open && (x.counter === p.station || x.cashier.personId === p.person))) ?? [];
           const tillGuide = tillsGuide({ canIssue: view.canIssue, canDecide: view.canDecide, ownStatus: ownTill?.status, openCount: view.tills.filter(x => x.open).length,
             issueAvailable: view.day === view.today && available.length > 0, waitingReceive: view.tills.filter(x => x.canReceive).length, waitingReview: view.tills.filter(x => x.canReview).length }, station);
-          return page(guided(tillsPage(name, view, station, contact, pairs, query.get('request')), active.eoFinal ? { ...tillGuide, who: tillGuide.who?.map(w => ({ ...w, roles: w.roles.map(r => r === 'finance-approver' ? 'executive-officer' : r) })) } : tillGuide, await ticketPeople()));
+          const people = await ticketPeople();
+          const personNames = Object.fromEntries(Object.values(people).flat().filter(p => p.personId).map(p => [p.personId!, p.name]));
+          const counterNames = deviceAdmin && view.canIssue ? Object.fromEntries((await deviceAdmin.overview(session).catch(() => null))?.counters.map(c => [c.id, c.name]) ?? []) : {};
+          return page(guided(tillsPage(name, view, station, contact, pairs, query.get('request'), { counters: counterNames, people: personNames }), active.eoFinal ? { ...tillGuide, who: tillGuide.who?.map(w => ({ ...w, roles: w.roles.map(r => r === 'finance-approver' ? 'executive-officer' : r) })) } : tillGuide, people));
         }
         // The UPI QR picture for an open counter order of this temple (served from MyPrayer: pages load images only from here).
         // The QR picture of a UPI collection taken by staff of this temple (any module's counter form).

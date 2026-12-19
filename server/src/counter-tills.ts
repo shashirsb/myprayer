@@ -339,7 +339,11 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
         const canReview = (t.status === 'variance_review' || t.status === 'handover_disputed') &&
           t.receipt?.by !== op.actor.personId && t.cashier.personId !== op.actor.personId &&
           !!core.decide(op, FIN, place, { initiatorPersonId:t.cashier.personId, amountMinor:difference });
-        return { ...rest, canReview, floatMinor: hideFloat ? null : t.floatMinor, close: close && !hideClose ? close : close ? { at: close.at } : undefined, lateCashMinor,
+        // CR-1: cash taken so far on an open till, for the Cash handover card. Not shown where counts are blind (the receiver must not know
+        // the expected amount before counting) and only to those who see every till.
+        const now = full && t.status === 'open' && !t.policy.blindCount ? await cashOf(t, today) : null;
+        const soFar = now ? { cashMinor: t.floatMinor + now.collectionsMinor - now.refundsMinor, sales: now.collections } : undefined;
+        return { ...rest, canReview, floatMinor: hideFloat ? null : t.floatMinor, close: close && !hideClose ? close : close ? { at: close.at } : undefined, lateCashMinor, ...(soFar ? { soFar } : {}),
           stale: t.businessDay < day, canReceive: full && can(op, SUP, place) && t.status === 'closing' && t.cashier.personId !== op.actor.personId };
       }));
       const unattributedCash = full ? ledger.filter(e => e.kind === 'collection' && e.tender === 'cash' && !e.till).map(e => ({ orderId: e.orderId, amountMinor: e.amountMinor, counter: e.counter, cashier: e.cashier })) : [];

@@ -4,6 +4,7 @@ import { guide, resolution } from './workflow.ts';
 import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip } from './layout.ts';
+import { counterName as niceCounter } from './counters-page.ts';
 import type { CounterTills } from './counter-tills.ts';
 
 type View = Awaited<ReturnType<CounterTills['day']>>;
@@ -41,10 +42,13 @@ export function cashSteps(block: Blocker, contact?: string, atTill = false) {
   return resolution(reason, steps, contact, atTill ? undefined : [tillsUrl, 'Open Cash tills']);
 }
 
-export function tillsPage(templeName: string, view: View, station?: string, contact?: string, pairs?: { station: string; person: string; name?: string }[] | null, requestId?: string | null): Panel {
+export function tillsPage(templeName: string, view: View, station?: string, contact?: string, pairs?: { station: string; person: string; name?: string }[] | null, requestId?: string | null,
+  // CR-1: counter names by ID and people's names by person ID, so cards show names rather than codes (missing ones fall back to the code).
+  labels: { counters?: Record<string, string>; people?: Record<string, string> } = {}): Panel {
   const ownTill = view.tills.find(t => t.cashier.personId === view.personId && t.counter === station && t.open);
-  const counterName = (value:string) => value.replace(/^syn-counter-0*(\d+)$/i,'Counter $1');
-  const cashierName = (station:string,person:string) => pairs?.find(p=>p.station===station && p.person===person)?.name || person;
+  const counterName = (value:string) => niceCounter(labels.counters?.[value] ?? value);
+  const personName = (id: string) => labels.people?.[id] ?? pairs?.find(p => p.person === id)?.name ?? id;
+  const cashierName = (station:string,person:string) => pairs?.find(p=>p.station===station && p.person===person)?.name || personName(person);
   const counterLabel = station?.replace(/^syn-counter-0*/, 'Counter ');
   const request = station && view.today === view.day && !ownTill && !view.tills.some(t => t.open && (t.counter === station || t.cashier.personId === view.personId))
     ? '<section class="desk-request"><h3>Opening cash needed</h3><p>Opening cash is the change you start with. It is also called a float.</p>' +
@@ -111,15 +115,17 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
       `<div class="th-figures">${figure('Starting cash', t.floatMinor === null ? '<span class="muted">count blind</span>' : money(t.floatMinor))}` +
       (close ? figure('Cash taken', `${money(close.cashCollectionsMinor)} <small>(${close.cashCollections})</small>`) + figure('Counted', `${money(close.countedMinor)} <small>of ${money(close.expectedMinor)}</small>`) +
         figure('Difference', `<span data-variance="${close.varianceMinor}">${money(close.varianceMinor)}</span>` + (t.lateCashMinor ? ' ' + chip('Late cash ' + money(t.lateCashMinor), 'warn') : ''))
-        : t.close ? figure('Counted', '<span class="muted">count blind</span>') : '') + '</div>' +
-      (t.receipt ? `<p class="th-note">Received by ${escapeHtml(t.receipt.by)}${t.receipt.matchesCashier ? '' : ', count differs'}</p>` : '') +
-      (t.decision ? `<p class="th-note">Accepted by ${escapeHtml(t.decision.by)}: ${escapeHtml(t.decision.reason)}</p>` : '') +
+        : t.close ? figure('Counted', '<span class="muted">count blind</span>')
+        : t.soFar ? figure('Cash so far', money(t.soFar.cashMinor)) + figure('Cash sales', String(t.soFar.sales)) : '') + '</div>' +
+      (t.status === 'open' && !t.soFar && view.canIssue ? '<p class="th-note">Cash so far stays hidden: the ticket rules ask for a blind count, so you count the cash yourself when it is handed over.</p>' : '') +
+      (t.receipt ? `<p class="th-note">Received by ${escapeHtml(personName(t.receipt.by))}${t.receipt.matchesCashier ? '' : ', count differs'}</p>` : '') +
+      (t.decision ? `<p class="th-note">Accepted by ${escapeHtml(personName(t.decision.by))}: ${escapeHtml(t.decision.reason)}</p>` : '') +
       (actions ? `<div class="th-actions">${actions}</div>` : '') + '</article>';
   });
   const count = (f: (t: View['tills'][number]) => boolean) => view.tills.filter(f).length;
   const summary = view.tills.length ? `<p class="th-summary">${chip(count(t => !!t.canReceive) + ' to count and receive', 'warn')} ${chip(count(t => t.status === 'open') + ' selling')} ` +
     `${chip(count(t => t.status === 'closed' || t.status === 'variance_accepted') + ' done', 'ok')} ${chip(count(problem) + ' differences', count(problem) ? 'danger' : 'neutral')}</p>` : '';
-  const tills = `<section class="th-board" data-tills aria-label="${escapeHtml('Cash tills of ' + view.day)}">${summary}` +
+  const tills = `<section class="th-board"${view.canIssue ? ' data-th-admin' : ''} data-tills aria-label="${escapeHtml('Cash tills of ' + view.day)}">${summary}` +
     (cards.length ? `<div class="th-cards">${cards.join('')}</div>` : '<p class="th-empty">No tills for this day.</p>') +
     '<p class="th-note">Earlier days left open, and cash taken after a close, show here in red at the top until they are settled.</p></section>';
   const available = pairs?.filter(p => !view.tills.some(t => t.open && (t.counter === p.station || t.cashier.personId === p.person)));
