@@ -1587,7 +1587,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if ((await access.profile(session)).active?.id !== active.id) throw new AccessError(409,'assignment_changed');
           const main = cashierWork({ setupState:readiness?.state, support:person(3), approver:setup ? person(4) : undefined, operator:setup ? person(5) : undefined, temple:name, station:active.station, cashier:t.identity?.name,
             board:board && {...board,printerState,paid,needsPrintEnrollment:t.identity?.needsPrintEnrollment}, cash, day, setup, closing:query.get('close') === '1',
-            supervisor:person(0), devices:person(1), scheduler:person(2), schedulerIsAdmin, eoFinal:active.eoFinal, refunds:!!t.visible.refunds, tills:!!caps.tills });
+            supervisor:person(0), devices:person(1), scheduler:person(2), schedulerIsAdmin, eoFinal:active.eoFinal, refunds:!!t.visible.refunds, tills:!!caps.tills,
+            sales: query.get('close') === '1' && hospitality ? await hospitality.tills.mySales(session).catch(() => null) : null });
           return html(res, templeShell(active,t.visible,name,current,'My work',main,{
             registryCode:t.registryCode, workScope:view.workScope, mainClass:'cashier-home',
           }));
@@ -1609,7 +1610,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const board = { ...await slots.counterBoard(session), cashier: t.identity?.name, needsPrintEnrollment:t.identity?.needsPrintEnrollment,
               paid: bookings ? await bookings.recentPaid(session) : undefined };
             const cash = bookings ? await bookings.counterCash(session) : undefined;
-            return page(counterPage(name, board, true, caps.tills, contact, cash, !!bookings && !!printing, active.role === 'cashier'));
+            const sales = hospitality ? await hospitality.tills.mySales(session).catch(() => null) : null;
+            return page(counterPage(name, board, true, caps.tills, contact, cash, !!bookings && !!printing, active.role === 'cashier', sales));
           }
           return page(counterPanel(name,caps.assignTickets));
         }

@@ -46,7 +46,7 @@ function holdForm(slot: Board['slots'][number]) {
     `<button type="submit">Continue</button><p role="alert" data-form-error></p></form>`;
 }
 
-export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string, cash?: CashCheck | null, quick = false, cashierLayout = false): Panel {
+export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string, cash?: CashCheck | null, quick = false, cashierLayout = false, sales?: MySales | null): Panel {
   const slots = table({
     caption: 'Open slots with remaining places', attrs: 'data-counter-slots', stackActions: true,
     head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Quantity'], numeric: [3, 4],
@@ -89,12 +89,40 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
       (cashierLayout && quick ? '<div class="sale-layout" data-sale-layout hidden><a href="/temple/counter/work">← My work</a>'+
         '<span role="heading" aria-level="1">Sell tickets</span><button type="button" data-toggle-sales>Classic view</button></div>' : '') +
       '<div class="sales-tools"><details data-pending-sales id="active-holds"><summary>Pending sales ('+pending+')</summary>'+
-      '<p>Unpaid reservations expire after up to '+minutes+' minutes or when the slot ends. Check payment before cancelling.</p>'+holds+'</details>'+paid+
+      '<p>Unpaid reservations expire after up to '+minutes+' minutes or when the slot ends. Check payment before cancelling.</p>'+holds+'</details>'+paid+mySalesPanel(sales)+
       '<details data-find-sale id="find-sale"><summary>Find a sale or reprint</summary>'+lookup+'</details>'+
       '</div>'+
       '<div id="open-slots" data-selling></div><div data-sale-fallback>'+
       (available ? '<p>Choose a ticket and quantity to continue to payment.</p>' : '<p>'+escapeHtml(board.reason ?? 'No tickets available today.')+'</p>')+
       slots+'</div></div>' });
+}
+
+// CR-2 (mockup approved 2026-12-19, https://claude.ai/artifact/RyeUAVYpNYKvTX3yo4Eiv2): the cashier's own sales since they opened, by ticket
+// and by how people paid, and what should be in the drawer. Figures come from src/counter-tills.ts mySales (the same entries the close uses).
+type MySales = import('./counter-tills.ts').MySales;
+const tenderName = { cash: 'Cash', upi: 'UPI', card: 'Card', other: 'Other payment' } as const;
+export function salesSummary(s: MySales, heading = true) {
+  const n = (x: number | null) => x === null ? '–' : String(x);
+  const rows = s.tickets.map(t => '<tr><td>'+escapeHtml(t.name)+'</td><td class="n">'+t.sales+'</td><td class="n">'+n(t.people)+'</td><td class="n">'+money(t.amountMinor)+'</td></tr>').join('') +
+    (s.refunds.count ? '<tr><td>Refunds</td><td class="n">'+s.refunds.count+'</td><td class="n"></td><td class="n">− '+money(s.refunds.amountMinor)+'</td></tr>' : '');
+  const table = s.sales || s.refunds.count ? '<table class="ms-table"><thead><tr><th>Ticket</th><th class="n">Sales</th><th class="n">People</th><th class="n">Amount</th></tr></thead><tbody>'+rows+
+    '<tr class="ms-total"><td>Total</td><td class="n">'+s.sales+'</td><td class="n">'+n(s.people)+'</td><td class="n" data-sales-total="'+s.totalMinor+'">'+money(s.totalMinor)+'</td></tr></tbody></table>'
+    : '<p class="ms-empty">No sales yet'+(s.since ? ' since you opened' : ' today')+'.</p>';
+  const tenders = '<div class="ms-tenders">'+s.tenders.map(t => '<div><span>'+tenderName[t.tender]+'</span><b>'+money(t.amountMinor)+'</b> <small>'+t.sales+' sale'+(t.sales === 1 ? '' : 's')+'</small></div>').join('')+'</div>';
+  const d = s.drawer;
+  const drawer = '<div class="ms-drawer" data-drawer-expected="'+d.expectedMinor+'"><b>Cash in your drawer</b>'+
+    (s.mode === 'till' ? '<div><span>Starting cash</span><b>'+money(d.floatMinor)+'</b></div>' : '')+
+    '<div><span>'+(s.mode === 'till' ? '+ ' : '')+'Cash sales</span><b>'+money(d.cashMinor)+'</b></div>'+
+    (d.cashRefundsMinor ? '<div><span>− Cash refunds</span><b>'+money(d.cashRefundsMinor)+'</b></div>' : '')+
+    '<div class="ms-big"><span>Should be in the drawer</span><span>'+money(d.expectedMinor)+'</span></div></div>';
+  const since = s.since ? 'since you opened at '+istTime(s.since) : 'today';
+  return (heading ? '<p class="ms-sub">'+escapeHtml(counterLabel(undefined, s.counter) || s.counter)+' · '+escapeHtml(since)+'</p>' : '')+table+tenders+drawer+
+    '<p class="ms-note">Reprints and cancelled sales are not counted. UPI and card money goes to the temple’s bank, not your drawer.</p>';
+}
+export function mySalesPanel(s: MySales | null | undefined) {
+  if (!s) return '';
+  return '<details data-my-sales data-total="'+escapeHtml(money(s.totalMinor))+'"><summary>My sales today ('+escapeHtml(money(s.totalMinor))+')</summary>'+salesSummary(s)+
+    (s.pending ? '<p class="ms-note">Your count is with the E-ticket administrator.</p>' : '<p><a class="btn" href="/temple/counter/work?close=1">Close counter and count cash</a></p>')+'</details>';
 }
 
 type CashierDay = Awaited<ReturnType<import('./counter-tills.ts').CounterTills['day']>>;
@@ -103,7 +131,7 @@ type CashierWork = {
     issue?: 'full' | 'disabled' | 'tickets' | 'tariff' | 'ended' | 'schedule'; counterDisabled?: boolean;
   };
   day?: CashierDay | null; cash?: CashCheck | null; supervisor?: string; devices?: string; scheduler?: string; schedulerIsAdmin?: boolean; eoFinal?: boolean;
-  refunds: boolean; tills: boolean; closing: boolean; setup?: boolean; setupState?: string; support?: string; approver?: string; operator?: string;
+  refunds: boolean; tills: boolean; closing: boolean; sales?: MySales | null; setup?: boolean; setupState?: string; support?: string; approver?: string; operator?: string;
 };
 export function cashierWork(w: CashierWork) {
   const { board, day, cash } = w;
@@ -151,7 +179,9 @@ export function cashierWork(w: CashierWork) {
     if (!w.station) return show('Assignment needed','No counter assigned','Ask your staff administrator to assign you a counter.',link('/staff/sign-in?manage','Check my assignment'));
     // MA-1: closing the counter needs no till. The worker counts the cash; the e-ticket administrator counts it again and confirms.
     if (w.closing && (!live || live.status === 'open')) return show(place,'Close your counter','Count the cash before handing it to '+supervisor+'.',
-      (live ? cashierCount(live.id,'open') : closeCounterForm())+'<a class="cw-check" href="'+home+'">Cancel</a>');
+      '<div class="ms-close"><div data-count-against="'+(w.sales?.drawer.expectedMinor ?? '')+'">'+(live ? cashierCount(live.id,'open') : closeCounterForm())+'<p class="ms-diff" role="status" data-count-result></p></div>'+
+      (w.sales ? '<section class="ms-beside"><h2>Today at '+escapeHtml(counter || 'your counter')+'</h2>'+salesSummary(w.sales, false)+'</section>' : '')+'</div>'+
+      '<a class="cw-check" href="'+home+'">Cancel</a>');
     if (live?.status === 'closing') return show('Handover pending','Hand over your cash','Ask '+supervisor+' to count and receive it.',link('/temple/counter/tills','Check handover'));
     if (live?.stale || (live && !['issued','open'].includes(live.status))) return show('Cash paused', live.stale ? 'Finish your previous shift' : 'Check the cash difference',
       'Ask '+supervisor+' to review this till before taking cash.', link('/temple/counter/tills','Review till'));

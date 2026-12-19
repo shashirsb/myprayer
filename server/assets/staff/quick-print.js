@@ -258,7 +258,8 @@ export function mountSales(desk) {
     return box;
   }
   // The thin strip (focused view): Pending sales, Paid today and Find or reprint open the same lists in a side panel.
-  const tabs = [['Pending sales','[data-pending-sales]'],['Paid today','[data-recent-sales]'],['Find or reprint','[data-find-sale]']];
+  // CR-2: My sales (the cashier's own totals since they opened) sits beside Paid today.
+  const tabs = [['Pending sales','[data-pending-sales]'],['Paid today','[data-recent-sales]'],['My sales','[data-my-sales]'],['Find or reprint','[data-find-sale]']];
   let stripTools;
   function tools(which) {
     const panel = desk.querySelector('.sales-tools');
@@ -299,7 +300,7 @@ export function mountSales(desk) {
       const d = panel.querySelector(sel);
       if (!d) return '';
       const n = sel === '[data-pending-sales]' ? (d.querySelector('summary').textContent.match(/\((\d+)\)/)?.[1] ?? '0')
-        : sel === '[data-recent-sales]' ? String(d.querySelectorAll('li').length) : '';
+        : sel === '[data-recent-sales]' ? String(d.querySelectorAll('li').length) : sel === '[data-my-sales]' ? (d.dataset.total ?? '') : '';
       const b = button(label, () => tools(desk.hasAttribute('data-tools-open') && b.getAttribute('aria-expanded') === 'true' ? null : sel));
       b.dataset.tool = sel; b.setAttribute('aria-expanded', 'false');
       if (n) b.append(make('span', n, 'qp-count'));

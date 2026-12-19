@@ -1011,3 +1011,24 @@ body.app #main .th-tools .filters label{margin:0}
 body.app #main .th-issue>h2{font-size:22px;margin:0 0 8px}
 /* For whoever runs the tills, the cards say what needs doing: the summary card without a form ("3 tills open") is left out. */
 body.app #main :has(> .guide-rest [data-th-admin]) > .eticket-path:not(:has(form)){display:none}
+/* CR-2 My sales today (cashier): per ticket, how people paid, what should be in the drawer; also beside the close count. */
+body.app #main [data-my-sales] .ms-sub,body.app #main .ms-beside .ms-sub{color:#555;font-size:14px;margin:4px 0 10px}
+body.app #main table.ms-table{width:100%;border-collapse:collapse;font-size:15px;margin:0 0 12px}
+body.app #main table.ms-table :is(th,td){padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+body.app #main table.ms-table th{font-weight:500;color:#555;font-size:13px}
+body.app #main table.ms-table .n{text-align:right;font-variant-numeric:tabular-nums}
+body.app #main table.ms-table tr.ms-total td{font-weight:800;border-top:2px solid var(--ink);font-size:17px}
+body.app #main .ms-tenders{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 12px}
+body.app #main .ms-tenders div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+body.app #main .ms-tenders span{display:block;font-size:13px;color:#555}body.app #main .ms-tenders b{font-size:20px}body.app #main .ms-tenders small{display:block;color:#666}
+body.app #main .ms-drawer{background:var(--pick);border:1px solid #e2c36b;border-radius:10px;padding:10px 12px;margin:0 0 8px}
+body.app #main .ms-drawer>div{display:flex;justify-content:space-between;padding:2px 0}
+body.app #main .ms-drawer .ms-big{font-weight:800;font-size:18px;border-top:1px solid #d9b94b;margin-top:4px;padding-top:6px}
+body.app #main .ms-note{font-size:12.5px;color:#555;line-height:1.45}
+body.app #main .ms-empty{color:#555}
+body.app #main .ms-close{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;text-align:left}
+body.app #main .ms-close h2{font-size:18px;margin:0 0 8px}
+body.app #main .ms-diff{font-weight:700;margin:8px 0}
+body.app #main .ms-diff[data-state=differs]{border-left:4px solid var(--main);background:#fbe9ec;border-radius:6px;padding:8px 10px}
+body.app #main .ms-diff[data-state=match]{color:var(--ink)}
+@media (max-width:900px){body.app #main .ms-close{grid-template-columns:1fr}}

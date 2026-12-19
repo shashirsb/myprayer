@@ -48,7 +48,7 @@ export type TicketLink = {
     simulatorEnabled: boolean;
   };
   // Reports & Analytics (src/reports.ts) reads issued receipts by period through the same store.
-  bookingStore?: Pick<BookingStore, 'ordersForSlot'> & Partial<Pick<BookingStore, 'receipts' | 'receiptsBetween'>>;
+  bookingStore?: Pick<BookingStore, 'ordersForSlot'> & Partial<Pick<BookingStore, 'receipts' | 'receiptsBetween' | 'quantities'>>;
   // M03-03: the refund workflow, for full refunds of paid bookings on slots an emergency closure closes (DS-4).
   refunds?: { requestForTempleCancellation(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; assignmentId?: string; synthetic?: boolean; source: string; origin?: 'ritual.cancellation' | 'devotee.closure' }): Promise<{ refundId: string; created: boolean } | { error: string }> };
   // UPI on the devotee's page: the temple's own Razorpay QR for the booking's order (src/upi-payments.ts; development and tests only so far).

@@ -31,7 +31,14 @@ export type CashCheck = { required: boolean; till: string | null; blocker?: {
 export type TillOptions = HospitalityOptions & {
   policies?: { resolve(institution: string, kind: 'counter_till', at: Date): Promise<{ parameters: PolicyParams['counter_till']; applied: AppliedPolicy } | null> };
   ledger?: (institution: string, fromDay: string, toDay: string) => Promise<LedgerEntry[]>;
+  quantities?: (orderIds: string[]) => Promise<Record<string, number>>;
 };
+// CR-2 (Shashi 2026-12-19): the cashier's own sales at their counter since they opened (their open till) or since their last close (no till),
+// by ticket and by how the devotee paid, and the cash that should be in the drawer: the same ledger entries the close uses.
+export type MySales = { counter: string; since: string | null; mode: 'till' | 'counter'; pending: boolean;
+  tickets: { name: string; sales: number; people: number | null; amountMinor: number }[];
+  refunds: { count: number; amountMinor: number }; tenders: { tender: 'cash' | 'upi' | 'card' | 'other'; sales: number; amountMinor: number }[];
+  totalMinor: number; sales: number; people: number | null; drawer: { floatMinor: number; cashMinor: number; cashRefundsMinor: number; expectedMinor: number } };
 const SUP = 'staff.session.end', CASH = 'ticket.issue', FIN = 'adjustment.approve', RECON = 'finance.reconcile';
 const stationPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/;
 const personPattern = /^[A-Za-z0-9][A-Za-z0-9_.@:-]{1,127}$/;
@@ -267,6 +274,49 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
         await tx.append(event(op, 'allowed', place, till.id, { till: till.number, counter, countedMinor: count.minor, expectedMinor: cashMinor, varianceMinor, cashCollections: collections }));
         return { till };
       });
+    },
+
+    // CR-2: read-only. The cashier's own figures only (ticket.issue at their own counter). Shown to the cashier before they count (Shashi chose
+    // this 2026-12-19: the receiver still counts blind). The window matches what the close will use: the open till, or since the last close.
+    async mySales(session: string): Promise<MySales> {
+      const op = await core.operation(session, 'ticketing.sales.summary');
+      const a = op.actor.assignment, counter = a?.station;
+      const temple = a ? await options.registry.temple(a.institution) : null;
+      if (!a || !temple || !counter) return refuse(op, 'counter_assignment_required', 403);
+      const place = { id: temple.id, jurisdiction: temple.jurisdiction };
+      if (!can(op, CASH, place, { station: counter })) return refuse(op, reasonFor(op, [CASH], place), 403, place, temple.id);
+      const me = op.actor.personId, today = istDay(op.at);
+      const mine = (await store.find('counterTills', { institution: temple.id, counter } as never, 500)).filter(t => t.cashier.personId === me);
+      const till = mine.find(t => t.open && t.status === 'open');
+      const pending = mine.some(t => t.status === 'closing');
+      const last = mine.filter(t => t.close).map(t => t.close!.at).sort().at(-1);
+      const since = till ? (till.openedAt ?? till.issuedAt) : last ?? null;
+      const fromDay = till ? till.businessDay : last ? last.slice(0, 10) : today;
+      const entries = options.ledger ? (await options.ledger(temple.id, fromDay < today ? fromDay : today, today))
+        .filter(e => e.counter === counter && e.cashier === me && (!since || e.at > since)) : [];
+      const sales = entries.filter(e => e.kind === 'collection'), refunds = entries.filter(e => e.kind === 'refund');
+      const qty = options.quantities && sales.length ? await options.quantities(sales.map(e => e.orderId)).catch(() => null) : null;
+      const byName = new Map<string, { name: string; sales: number; people: number | null; amountMinor: number }>();
+      for (const e of sales) {
+        const row = byName.get(e.service) ?? { name: e.service || 'Ticket', sales: 0, people: qty ? 0 : null, amountMinor: 0 };
+        row.sales++; row.amountMinor += e.amountMinor;
+        if (row.people !== null) row.people += qty?.[e.orderId] ?? 0;
+        byName.set(e.service, row);
+      }
+      const tenders = (['cash', 'upi', 'card', 'other'] as const).map(tender => {
+        const of = sales.filter(e => (e.tender ?? 'other') === tender);
+        return { tender, sales: of.length, amountMinor: of.reduce((n, e) => n + e.amountMinor, 0) };
+      }).filter(t => t.sales || t.tender !== 'other');
+      // The drawer: what the close will expect. With a till, its float plus the cash taken into it; without one, cash taken without a till.
+      const inDrawer = (e: LedgerEntry) => e.tender === 'cash' && (till ? e.till === till.id : !e.till);
+      const cashMinor = sales.filter(inDrawer).reduce((n, e) => n + e.amountMinor, 0), cashRefundsMinor = refunds.filter(inDrawer).reduce((n, e) => n + e.amountMinor, 0);
+      const floatMinor = till?.floatMinor ?? 0;
+      const totalMinor = sales.reduce((n, e) => n + e.amountMinor, 0) - refunds.reduce((n, e) => n + e.amountMinor, 0);
+      await store.record(event(op, 'allowed', place, temple.id, { counter, sales: sales.length, mode: till ? 'till' : 'counter' }));
+      const tickets = [...byName.values()].sort((x, y) => y.amountMinor - x.amountMinor);
+      return { counter, since, mode: till ? 'till' : 'counter', pending, tickets, refunds: { count: refunds.length, amountMinor: refunds.reduce((n, e) => n + e.amountMinor, 0) },
+        tenders, totalMinor, sales: sales.length, people: qty ? tickets.reduce((n, t) => n + (t.people ?? 0), 0) : null,
+        drawer: { floatMinor, cashMinor, cashRefundsMinor, expectedMinor: floatMinor + cashMinor - cashRefundsMinor } };
     },
 
     // ---- A supervisor other than the cashier receives the cash and counts it (blind). ----

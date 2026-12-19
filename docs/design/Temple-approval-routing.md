@@ -254,3 +254,10 @@ Mockup approved 2026-12-19 ("go ahead", covering the backend changes): https://c
 - Pause (`/v1/devices/status`, counter → disabled) is refused with `sale_waiting` while a sale started by someone stationed at the counter is active and unexpired.
 - Remove (`/v1/devices/counters/remove`, `device.manage`, reason 5–300): refused with `sale_waiting`, `cash_not_handed_over` (a till of the counter is still open: issued, open or closing) or `worker_on_counter` (an active assignment is stationed there). The record stays (status disabled, `removedAt/By/Reason`), so printing and selling keep refusing it; it leaves every list, cannot be re-enabled, given tickets or registered again (`counter_removed`, `device_exists`). Evidence: `ticketing.device.counter.remove`.
 - Cash handover (`/temple/counter/tills`): one card per till with its steps; same forms and rules.
+
+## CR-2 — Cashier's own sales and drawer amount (Shashi, 2026-12-19)
+
+- The cashier sees their own sales at their own counter since they opened their till (or, with no till, since their last close): per ticket (sales, people, amount), refunds, by payment (cash, UPI, card) and the total.
+- The cash that should be in the drawer is shown to the cashier before counting: starting cash + cash sales − cash refunds, the same ledger entries the close uses (Shashi chose "Show amounts and drawer total").
+- The receiving administrator still counts blind; variance rules, tolerance and finance approval are unchanged.
+- Shown on the sell screen ("My sales" button) and beside the close count (/temple/counter/work?close=1), with a live "You counted ₹X / it should be ₹Y" line. Read-only; audit event `ticketing.sales.summary`.

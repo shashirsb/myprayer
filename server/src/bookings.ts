@@ -95,6 +95,8 @@ export interface BookingStore {
   // Orders of one slot (calendar cancellations find the paid bookings of a cancelled ritual's slot; module 11).
   recentPaid?(institution:string, counter:string, person:string, since:string): Promise<Order[]>;
   ordersForSlot?(slotId: string): Promise<Order[]>;
+  // CR-2: the number of people on each order's booking (orders without a booking are left out), for the cashier's sales summary.
+  quantities?(orderIds: string[]): Promise<Record<string, number>>;
   booking(id: string): Promise<Booking | null>;
   receipt(id: string): Promise<Receipt | null>;
   receiptForBooking(bookingId: string): Promise<Receipt | null>;

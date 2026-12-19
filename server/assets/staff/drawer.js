@@ -2403,6 +2403,33 @@ function syncCountTotals() {
     update();
   });
 }
+// CR-2: closing a counter, the count by note is compared with what should be in the drawer as the cashier types (data-count-against).
+function syncCountAgainst() {
+  document.querySelectorAll('[data-count-against]').forEach(box => {
+    if (box.dataset.countAgainstReady) return;
+    box.dataset.countAgainstReady = '1';
+    const expected = Number(box.dataset.countAgainst), out = box.querySelector('[data-count-result]'), form = box.querySelector('form');
+    if (!out || !form) return;
+    const fmt = paise => '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    const update = () => {
+      let paise = 0, counted = false;
+      form.querySelectorAll('input[name^="denominations."]').forEach(input => {
+        const n = Number(input.value), note = Number(input.name.split('.')[1]);
+        if (Number.isInteger(n) && n > 0) { paise += n * note * 100; counted = true; }
+      });
+      const known = box.dataset.countAgainst !== '' && Number.isFinite(expected);
+      const diff = paise - expected;
+      out.dataset.state = !counted ? 'empty' : !known ? 'counted' : diff === 0 ? 'match' : 'differs';
+      out.textContent = !counted ? '' : 'You counted ' + fmt(paise) + '.' + (!known ? '' : diff === 0 ? ' ✓ Matches what should be in the drawer.'
+        : ' It should be ' + fmt(expected) + ': ' + fmt(Math.abs(diff)) + (diff < 0 ? ' short.' : ' over.') + ' Check the drawer and Paid today before you send.');
+    };
+    form.addEventListener('input', update);
+    update();
+  });
+}
+document.addEventListener('myp:main-updated', syncCountAgainst);
+window.addEventListener('pageshow', syncCountAgainst);
+syncCountAgainst();
 document.addEventListener('myp:record-open', syncCountTotals);
 document.addEventListener('myp:main-updated', syncCountTotals);
 window.addEventListener('pageshow', syncCountTotals);

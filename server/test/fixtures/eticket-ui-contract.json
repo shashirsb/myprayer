@@ -3672,6 +3672,7 @@
     "/temple/counter/holds/{hold refunded}",
     "/temple/counter/tills",
     "/temple/counter/work",
+    "/temple/counter/work?close=1",
     "/temple/counter?milestones=1",
     "/temple/policies",
     "/temple/refunds"
@@ -4042,6 +4043,7 @@
     "/temple/counter/holds/{hold open}",
     "/temple/counter/tills",
     "/temple/counter/work",
+    "/temple/counter/work?close=1",
     "/temple/counter?milestones=1",
     "/temple/policies",
     "/temple/refunds"
@@ -4820,6 +4822,7 @@
     "/temple/counter",
     "/temple/counter/tills",
     "/temple/counter/work",
+    "/temple/counter/work?close=1",
     "/temple/counter?milestones=1",
     "/temple/policies",
     "/temple/refunds"

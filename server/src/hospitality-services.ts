@@ -318,7 +318,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Pre-GCP batch 9: Festival Control extensions and their local simulators.
     festivalExtensions, festivalPlanning, festivalPaSim, festivalAgencySim,
     // M04-02: ticket-counter cash tills (float, close, handover, variance).
-    tills: makeCounterTills(store, access, { ...base, policies: options.tillPolicies, ledger: options.ticketLedger }),
+    tills: makeCounterTills(store, access, { ...base, policies: options.tillPolicies, ledger: options.ticketLedger, quantities: options.tickets?.bookingStore?.quantities }),
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
     // Pre-GCP batch 10: institutional notices and media files; fund variance notices (only where fund collection is wired).
