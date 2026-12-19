@@ -1,0 +1,4508 @@
+{
+ "executive officer": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/counter?milestones=1",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/modules": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "accommodation",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "affiliates",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "amenities",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "education",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "estate",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "festivals",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "funds",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "goshala",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "governance",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "grievances",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "heritage",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "maintenance",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "mantapa",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "oversight",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "prasada",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "procurement",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "publications",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "rituals",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "sanitation",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "scholarships",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "tenders",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "ticketing",
+      "to": "suspended"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue"
+   ]
+  },
+  "/temple/catalogue": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/items/{item approved}/slots",
+    "/temple/catalogue/items/{item no price}",
+    "/temple/catalogue/items/{item no price}/slots",
+    "/temple/catalogue/items/{item price asked}",
+    "/temple/catalogue/items/{item price asked}/slots",
+    "/temple/catalogue/items/{item with the Ministry}",
+    "/temple/catalogue/items/{item with the Ministry}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/new": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/items",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "name": {
+       "type": "text",
+       "required": true,
+       "maxlength": "120"
+      },
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "kind": {
+       "type": "select",
+       "choices": [
+        "darshan",
+        "seva"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/statewide": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/items/setting",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tariffs",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]{1,9}(\\.[0-9]{1,2})?",
+       "inputmode": "decimal"
+      },
+      "effectiveOn": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/items/{item approved}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/catalogue/offerings/submit",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/setting",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}"
+     },
+     "fields": {
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tariffs",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]{1,9}(\\.[0-9]{1,2})?",
+       "inputmode": "decimal"
+      },
+      "effectiveOn": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item no price}",
+    "/temple/catalogue/items/{item no price}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/catalogue/offerings/submit",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/setting",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}"
+     },
+     "fields": {
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tariffs",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]{1,9}(\\.[0-9]{1,2})?",
+       "inputmode": "decimal"
+      },
+      "effectiveOn": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item price asked}",
+    "/temple/catalogue/items/{item price asked}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/items/setting",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}"
+     },
+     "fields": {
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tariffs",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]{1,9}(\\.[0-9]{1,2})?",
+       "inputmode": "decimal"
+      },
+      "effectiveOn": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item with the Ministry}",
+    "/temple/catalogue/items/{item with the Ministry}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/slots",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true
+      },
+      "start": {
+       "type": "time"
+      },
+      "end": {
+       "type": "time"
+      },
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/slots/{slot today}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/slots",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true
+      },
+      "start": {
+       "type": "time"
+      },
+      "end": {
+       "type": "time"
+      },
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/slots/update",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot today}",
+      "limit": "set"
+     },
+     "fields": {
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/slots/update",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot today}",
+      "status": "closed"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/slots/{slot later}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/slots",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true
+      },
+      "start": {
+       "type": "time"
+      },
+      "end": {
+       "type": "time"
+      },
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/slots/update",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot later}",
+      "limit": "set"
+     },
+     "fields": {
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/slots/update",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot later}",
+      "status": "closed"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/settings": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/policies": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/policies/propose",
+     "method": "post",
+     "fixed": {
+      "key": "{key}",
+      "kind": "counter_till"
+     },
+     "fields": {
+      "effectiveFrom": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      },
+      "parameters.maxFloatMinor": {
+       "type": "number",
+       "required": true,
+       "min": "0",
+       "max": "5000000"
+      },
+      "parameters.varianceToleranceMinor": {
+       "type": "number",
+       "required": true,
+       "min": "0",
+       "max": "100000"
+      },
+      "parameters.blindCount": {
+       "type": "checkbox",
+       "choices": [
+        "true (chosen)"
+       ]
+      },
+      "parameters.requireOpenTillForCash": {
+       "type": "checkbox",
+       "choices": [
+        "true"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/policies/propose",
+     "method": "post",
+     "fixed": {
+      "key": "{key}",
+      "kind": "gate_exception"
+     },
+     "fields": {
+      "effectiveFrom": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      },
+      "parameters.expiryMinutes": {
+       "type": "number",
+       "required": true,
+       "min": "5",
+       "max": "120"
+      },
+      "parameters.bookedDayOnly": {
+       "type": "checkbox",
+       "choices": [
+        "true (chosen)"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/policies/propose",
+     "method": "post",
+     "fixed": {
+      "key": "{key}",
+      "kind": "refund"
+     },
+     "fields": {
+      "effectiveFrom": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      },
+      "parameters.requestCutoffMinutesBeforeStart": {
+       "type": "number",
+       "min": "-10080",
+       "max": "43200",
+       "step": "1"
+      },
+      "parameters.allowDuringSuspension": {
+       "type": "checkbox",
+       "choices": [
+        "true (chosen)"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 404
+  },
+  "/temple/counter": {
+   "status": 404
+  },
+  "/temple/counter/work": {
+   "status": 404
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 403
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 403
+  },
+  "/temple/reprints": {
+   "status": 404
+  },
+  "/temple/gate": {
+   "status": 404
+  },
+  "/temple/gate/exceptions": {
+   "status": 404
+  },
+  "/temple/refunds": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/waitlist": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/closures": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/closures/propose",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "from": {
+       "type": "date",
+       "required": true
+      },
+      "to": {
+       "type": "date",
+       "required": true
+      },
+      "items[]": {
+       "type": "checkbox",
+       "choices": [
+        "{item approved}",
+        "{item with the Ministry}",
+        "{item no price}",
+        "{item price asked}"
+       ]
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "publicMessage": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "weather",
+        "security",
+        "ritual",
+        "crowd",
+        "infrastructure",
+        "order"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/closures/withdraw",
+     "method": "post",
+     "fixed": {
+      "closure": "{closure asked}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": []
+  },
+  "/temple/devotee/revisions": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/catalogue/revisions/propose",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "name": {
+       "type": "text",
+       "minlength": "3",
+       "maxlength": "80"
+      },
+      "description": {
+       "type": "text",
+       "minlength": "5",
+       "maxlength": "400"
+      },
+      "durationMinutes": {
+       "type": "number",
+       "min": "5",
+       "max": "600"
+      },
+      "confirm": {
+       "type": "checkbox",
+       "choices": [
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "item": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{item approved}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": []
+  },
+  "/temple/devotee/queue": {
+   "status": 403
+  },
+  "navigation": [
+   "/temple/catalogue",
+   "/temple/catalogue/new",
+   "/temple/catalogue/statewide",
+   "/temple/policies",
+   "/temple/refunds",
+   "/temple/settings"
+  ]
+ },
+ "appointed administrator": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/counter?milestones=1",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/modules": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue"
+   ]
+  },
+  "/temple/catalogue": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/items/{item approved}/slots",
+    "/temple/catalogue/items/{item no price}",
+    "/temple/catalogue/items/{item no price}/slots",
+    "/temple/catalogue/items/{item price asked}",
+    "/temple/catalogue/items/{item price asked}/slots",
+    "/temple/catalogue/items/{item with the Ministry}",
+    "/temple/catalogue/items/{item with the Ministry}/slots",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/new": {
+   "status": 404
+  },
+  "/temple/catalogue/statewide": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/items/{item approved}/slots",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item no price}",
+    "/temple/catalogue/items/{item no price}/slots",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/tariffs/approve",
+     "method": "post",
+     "fixed": {
+      "tariff": "{tariff asked}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item price asked}",
+    "/temple/catalogue/items/{item price asked}/slots",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item with the Ministry}",
+    "/temple/catalogue/items/{item with the Ministry}/slots",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/slots/{slot today}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/slots/{slot later}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/settings": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/policies": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 404
+  },
+  "/temple/counter": {
+   "status": 404
+  },
+  "/temple/counter/work": {
+   "status": 404
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 403
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 403
+  },
+  "/temple/reprints": {
+   "status": 404
+  },
+  "/temple/gate": {
+   "status": 404
+  },
+  "/temple/gate/exceptions": {
+   "status": 404
+  },
+  "/temple/refunds": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/statewide",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/settings"
+   ]
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/waitlist": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/closures": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/closures/confirm",
+     "method": "post",
+     "fixed": {
+      "closure": "{closure asked}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/ticketing/closures/withdraw",
+     "method": "post",
+     "fixed": {
+      "closure": "{closure asked}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": []
+  },
+  "/temple/devotee/revisions": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/queue": {
+   "status": 403
+  },
+  "navigation": [
+   "/temple/catalogue",
+   "/temple/catalogue/statewide",
+   "/temple/policies",
+   "/temple/refunds",
+   "/temple/settings"
+  ]
+ },
+ "e-ticket administrator": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/reprints#approval-{reprint asked}"
+   ]
+  },
+  "/temple/modules": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
+      "module": "ticketing",
+      "to": "suspended"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue"
+   ]
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counters": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/counters/assign",
+     "method": "post",
+     "fixed": {
+      "counter": "syn-counter-01"
+     },
+     "fields": {
+      "person": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-amenity-attendant",
+        "demo-amenity-attendant",
+        "demo-second-attendant",
+        "demo-parking-attendant"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/counters/assign",
+     "method": "post",
+     "fixed": {
+      "counter": "syn-counter-02"
+     },
+     "fields": {
+      "person": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-amenity-attendant",
+        "demo-amenity-attendant",
+        "demo-second-attendant",
+        "demo-parking-attendant"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/counters/assign",
+     "method": "post",
+     "fixed": {
+      "counter": "syn-counter-03"
+     },
+     "fields": {
+      "person": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-amenity-attendant",
+        "demo-amenity-attendant",
+        "demo-second-attendant",
+        "demo-parking-attendant"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/counters/assign",
+     "method": "post",
+     "fixed": {
+      "counter": "{counter north}"
+     },
+     "fields": {
+      "person": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-amenity-attendant",
+        "demo-amenity-attendant",
+        "demo-second-attendant",
+        "demo-parking-attendant"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/counters/create",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      },
+      "person": {
+       "type": "select",
+       "choices": [
+        "",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-second-counter",
+        "demo-amenity-attendant",
+        "demo-amenity-attendant",
+        "demo-second-attendant",
+        "demo-parking-attendant"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/devices": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/devices/counters",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "id": {
+       "type": "text",
+       "required": true,
+       "pattern": "[a-z0-9][a-z0-9-]{2,39}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/printers",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "id": {
+       "type": "text",
+       "required": true,
+       "pattern": "[a-z0-9][a-z0-9-]{2,39}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      },
+      "adapter": {
+       "type": "select",
+       "choices": [
+        "local-test",
+        "escpos-agent"
+       ]
+      },
+      "dots": {
+       "type": "select",
+       "choices": [
+        "576",
+        "512"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/printers/assign",
+     "method": "post",
+     "fixed": {
+      "printer": "syn-printer-01",
+      "version": "0"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      },
+      "counter": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{counter north}",
+        "syn-counter-02",
+        "syn-counter-03"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/printers/assign",
+     "method": "post",
+     "fixed": {
+      "printer": "syn-printer-02",
+      "version": "0"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      },
+      "counter": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{counter north}",
+        "syn-counter-01",
+        "syn-counter-03"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "counter",
+      "id": "syn-counter-01",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "counter",
+      "id": "syn-counter-02",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "counter",
+      "id": "syn-counter-03",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "counter",
+      "id": "{counter north}",
+      "version": "1",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "printer",
+      "id": "syn-printer-01",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "printer",
+      "id": "syn-printer-02",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tickets?counter=syn-counter-01",
+    "/temple/counter/tickets?counter=syn-counter-02",
+    "/temple/counter/tickets?counter=syn-counter-03",
+    "/temple/counter/tickets?counter={counter north}",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/policies",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter/tickets": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tickets?counter=syn-counter-01",
+    "/temple/counter/tickets?counter=syn-counter-02",
+    "/temple/counter/tickets?counter=syn-counter-03",
+    "/temple/counter/tickets?counter={counter north}",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter/tills": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/counter/tills",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tills/issue",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "float": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,7}(\\.\\d{1,2})?",
+       "inputmode": "decimal"
+      },
+      "undefined": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter/work": {
+   "status": 404
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/refunds/request",
+     "method": "post",
+     "fixed": {
+      "order": "{order paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/reprints": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/reprints/decide",
+     "method": "post",
+     "fixed": {
+      "request": "{reprint asked}",
+      "decision": "approve"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/reprints/decide",
+     "method": "post",
+     "fixed": {
+      "request": "{reprint asked}",
+      "decision": "reject"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/gate": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/gate/exceptions": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/refunds": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/waitlist": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/closures": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/closures/propose",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "from": {
+       "type": "date",
+       "required": true
+      },
+      "to": {
+       "type": "date",
+       "required": true
+      },
+      "items[]": {
+       "type": "checkbox",
+       "choices": [
+        "{item approved}",
+        "{item with the Ministry}",
+        "{item no price}",
+        "{item price asked}"
+       ]
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "publicMessage": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "weather",
+        "security",
+        "ritual",
+        "crowd",
+        "infrastructure",
+        "order"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/closures/withdraw",
+     "method": "post",
+     "fixed": {
+      "closure": "{closure asked}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": []
+  },
+  "/temple/devotee/revisions": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/catalogue/revisions/propose",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "name": {
+       "type": "text",
+       "minlength": "3",
+       "maxlength": "80"
+      },
+      "description": {
+       "type": "text",
+       "minlength": "5",
+       "maxlength": "400"
+      },
+      "durationMinutes": {
+       "type": "number",
+       "min": "5",
+       "max": "600"
+      },
+      "confirm": {
+       "type": "checkbox",
+       "choices": [
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "item": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{item approved}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": []
+  },
+  "/temple/devotee/queue": {
+   "status": 403
+  },
+  "navigation": [
+   "/temple/counter",
+   "/temple/counter/tickets",
+   "/temple/counter/tills",
+   "/temple/counters",
+   "/temple/gate/exceptions",
+   "/temple/policies",
+   "/temple/refunds",
+   "/temple/reprints"
+  ]
+ },
+ "ticketing supervisor (old role)": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/reprints#approval-{reprint asked}"
+   ]
+  },
+  "/temple/modules": {
+   "status": 403
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counters": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/counters/create",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/devices": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/devices/counters",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "id": {
+       "type": "text",
+       "required": true,
+       "pattern": "[a-z0-9][a-z0-9-]{2,39}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/printers",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "id": {
+       "type": "text",
+       "required": true,
+       "pattern": "[a-z0-9][a-z0-9-]{2,39}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      },
+      "adapter": {
+       "type": "select",
+       "choices": [
+        "local-test",
+        "escpos-agent"
+       ]
+      },
+      "dots": {
+       "type": "select",
+       "choices": [
+        "576",
+        "512"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/printers/assign",
+     "method": "post",
+     "fixed": {
+      "printer": "syn-printer-01",
+      "version": "0"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      },
+      "counter": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{counter north}",
+        "syn-counter-02",
+        "syn-counter-03"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/printers/assign",
+     "method": "post",
+     "fixed": {
+      "printer": "syn-printer-02",
+      "version": "0"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      },
+      "counter": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{counter north}",
+        "syn-counter-01",
+        "syn-counter-03"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "counter",
+      "id": "syn-counter-01",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "counter",
+      "id": "syn-counter-02",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "counter",
+      "id": "syn-counter-03",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "counter",
+      "id": "{counter north}",
+      "version": "1",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "printer",
+      "id": "syn-printer-01",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/devices/status",
+     "method": "post",
+     "fixed": {
+      "kind": "printer",
+      "id": "syn-printer-02",
+      "version": "0",
+      "status": "disabled"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tickets?counter=syn-counter-01",
+    "/temple/counter/tickets?counter=syn-counter-02",
+    "/temple/counter/tickets?counter=syn-counter-03",
+    "/temple/counter/tickets?counter={counter north}",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/policies",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter/tickets": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tickets?counter=syn-counter-01",
+    "/temple/counter/tickets?counter=syn-counter-02",
+    "/temple/counter/tickets?counter=syn-counter-03",
+    "/temple/counter/tickets?counter={counter north}",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter/tills": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/counter/tills",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tills/issue",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "float": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,7}(\\.\\d{1,2})?",
+       "inputmode": "decimal"
+      },
+      "undefined": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter/work": {
+   "status": 404
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/refunds/request",
+     "method": "post",
+     "fixed": {
+      "order": "{order paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/reprints": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/reprints/decide",
+     "method": "post",
+     "fixed": {
+      "request": "{reprint asked}",
+      "decision": "approve"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/reprints/decide",
+     "method": "post",
+     "fixed": {
+      "request": "{reprint asked}",
+      "decision": "reject"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/gate": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/gate/exceptions": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/refunds": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/waitlist": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/devotee/closures": {
+   "status": 403
+  },
+  "/temple/devotee/revisions": {
+   "status": 403
+  },
+  "/temple/devotee/queue": {
+   "status": 403
+  },
+  "navigation": [
+   "/temple/counter",
+   "/temple/counter/tickets",
+   "/temple/counter/tills",
+   "/temple/counters",
+   "/temple/gate/exceptions",
+   "/temple/policies",
+   "/temple/refunds",
+   "/temple/reprints"
+  ]
+ },
+ "cashier": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/holds/{hold open}",
+    "/temple/counter/tills",
+    "/temple/counter/work?close=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/modules": {
+   "status": 403
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/counter/tills",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/holds",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot later}",
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "quantity": {
+       "type": "select",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/holds",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot today}",
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "quantity": {
+       "type": "select",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/holds/release",
+     "method": "post",
+     "fixed": {
+      "hold": "{hold open}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/holds/{hold open}",
+    "/temple/counter/holds/{hold paid}",
+    "/temple/counter/holds/{hold refunded}",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter/work": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter#find-sale",
+    "/temple/counter/holds/{hold open}",
+    "/temple/counter/holds/{hold paid}",
+    "/temple/counter/holds/{hold refunded}",
+    "/temple/counter/work?close=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/orders",
+     "method": "post",
+     "fixed": {
+      "hold": "{hold open}"
+     },
+     "fields": {
+      "tender": {
+       "type": "select",
+       "choices": [
+        "",
+        "cash",
+        "upi",
+        "card"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/refunds/request",
+     "method": "post",
+     "fixed": {
+      "order": "{order paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/reprints",
+     "method": "post",
+     "fixed": {
+      "ticket": "{ticket 2}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/reprints": {
+   "status": 403
+  },
+  "/temple/gate": {
+   "status": 404
+  },
+  "/temple/gate/exceptions": {
+   "status": 404
+  },
+  "/temple/refunds": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/holds/{hold paid}#request-refund",
+    "/temple/counter/holds/{hold refunded}#request-refund",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/assisted/book",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "paid": {
+       "type": "number",
+       "min": "0",
+       "max": "30"
+      },
+      "free.child": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "free.disabled": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "free.escort": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "[6-9][0-9]{9}",
+       "inputmode": "numeric"
+      },
+      "assistance[]": {
+       "type": "checkbox",
+       "choices": [
+        "wheelchair",
+        "escort",
+        "seating",
+        "sign",
+        "visual"
+       ]
+      },
+      "slot": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "",
+        "{slot today}",
+        "{slot later}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": []
+  },
+  "/temple/devotee/waitlist": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/devotee/tickets"
+   ]
+  },
+  "/temple/devotee/closures": {
+   "status": 403
+  },
+  "/temple/devotee/revisions": {
+   "status": 403
+  },
+  "/temple/devotee/queue": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/devotee/queue?area=amenities"
+   ]
+  },
+  "navigation": [
+   "/temple/counter",
+   "/temple/counter/tills",
+   "/temple/counter/work",
+   "/temple/policies",
+   "/temple/refunds"
+  ]
+ },
+ "second cashier, new counter": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work?close=1",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/modules": {
+   "status": 403
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/counter/tills",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/holds",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot later}",
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "quantity": {
+       "type": "select",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/holds",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot today}",
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "quantity": {
+       "type": "select",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/holds/release",
+     "method": "post",
+     "fixed": {
+      "hold": "{hold open}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/holds/{hold open}",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter/work": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter#find-sale",
+    "/temple/counter/work",
+    "/temple/counter/work?close=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/orders",
+     "method": "post",
+     "fixed": {
+      "hold": "{hold open}"
+     },
+     "fields": {
+      "tender": {
+       "type": "select",
+       "choices": [
+        "",
+        "cash",
+        "upi",
+        "card"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/refunds/request",
+     "method": "post",
+     "fixed": {
+      "order": "{order paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/reprints",
+     "method": "post",
+     "fixed": {
+      "ticket": "{ticket 2}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "300"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/reprints": {
+   "status": 403
+  },
+  "/temple/gate": {
+   "status": 404
+  },
+  "/temple/gate/exceptions": {
+   "status": 404
+  },
+  "/temple/refunds": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/assisted/book",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "paid": {
+       "type": "number",
+       "min": "0",
+       "max": "30"
+      },
+      "free.child": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "free.disabled": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "free.escort": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "[6-9][0-9]{9}",
+       "inputmode": "numeric"
+      },
+      "assistance[]": {
+       "type": "checkbox",
+       "choices": [
+        "wheelchair",
+        "escort",
+        "seating",
+        "sign",
+        "visual"
+       ]
+      },
+      "slot": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "",
+        "{slot today}",
+        "{slot later}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": []
+  },
+  "/temple/devotee/waitlist": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/devotee/tickets"
+   ]
+  },
+  "/temple/devotee/closures": {
+   "status": 403
+  },
+  "/temple/devotee/revisions": {
+   "status": 403
+  },
+  "/temple/devotee/queue": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/devotee/queue?area=amenities"
+   ]
+  },
+  "navigation": [
+   "/temple/counter",
+   "/temple/counter/tills",
+   "/temple/counter/work",
+   "/temple/policies",
+   "/temple/refunds"
+  ]
+ },
+ "gate verifier": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter?milestones=1",
+    "/temple/gate",
+    "/temple/gate/exceptions"
+   ]
+  },
+  "/temple/modules": {
+   "status": 403
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 404
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 404
+  },
+  "/temple/counter": {
+   "status": 404
+  },
+  "/temple/counter/work": {
+   "status": 404
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 403
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 403
+  },
+  "/temple/reprints": {
+   "status": 404
+  },
+  "/temple/gate": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter?milestones=1",
+    "/temple/gate",
+    "/temple/gate/exceptions"
+   ]
+  },
+  "/temple/gate/exceptions": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter?milestones=1",
+    "/temple/gate",
+    "/temple/gate/exceptions"
+   ]
+  },
+  "/temple/refunds": {
+   "status": 404
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 404
+  },
+  "/temple/devotee/waitlist": {
+   "status": 404
+  },
+  "/temple/devotee/closures": {
+   "status": 404
+  },
+  "/temple/devotee/revisions": {
+   "status": 404
+  },
+  "/temple/devotee/queue": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/gate",
+   "/temple/gate/exceptions"
+  ]
+ },
+ "finance approver": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/modules": {
+   "status": 403
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 404
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/counter/tills",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter/tills",
+    "/temple/counter?milestones=1",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter": {
+   "status": 404
+  },
+  "/temple/counter/work": {
+   "status": 404
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 403
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 403
+  },
+  "/temple/reprints": {
+   "status": 404
+  },
+  "/temple/gate": {
+   "status": 404
+  },
+  "/temple/gate/exceptions": {
+   "status": 404
+  },
+  "/temple/refunds": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter/tills",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 404
+  },
+  "/temple/devotee/waitlist": {
+   "status": 404
+  },
+  "/temple/devotee/closures": {
+   "status": 404
+  },
+  "/temple/devotee/revisions": {
+   "status": 404
+  },
+  "/temple/devotee/queue": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/counter/tills",
+   "/temple/refunds"
+  ]
+ },
+ "auditor": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/modules": {
+   "status": 403
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 404
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 404
+  },
+  "/temple/counter": {
+   "status": 404
+  },
+  "/temple/counter/work": {
+   "status": 404
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 403
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 403
+  },
+  "/temple/reprints": {
+   "status": 404
+  },
+  "/temple/gate": {
+   "status": 404
+  },
+  "/temple/gate/exceptions": {
+   "status": 404
+  },
+  "/temple/refunds": {
+   "status": 404
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 404
+  },
+  "/temple/devotee/waitlist": {
+   "status": 404
+  },
+  "/temple/devotee/closures": {
+   "status": 404
+  },
+  "/temple/devotee/revisions": {
+   "status": 404
+  },
+  "/temple/devotee/queue": {
+   "status": 404
+  },
+  "navigation": []
+ },
+ "hundi counter (no e-tickets)": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/modules": {
+   "status": 403
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 404
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 404
+  },
+  "/temple/counter": {
+   "status": 404
+  },
+  "/temple/counter/work": {
+   "status": 404
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 403
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 403
+  },
+  "/temple/reprints": {
+   "status": 404
+  },
+  "/temple/gate": {
+   "status": 404
+  },
+  "/temple/gate/exceptions": {
+   "status": 404
+  },
+  "/temple/refunds": {
+   "status": 404
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 404
+  },
+  "/temple/devotee/waitlist": {
+   "status": 404
+  },
+  "/temple/devotee/closures": {
+   "status": 404
+  },
+  "/temple/devotee/revisions": {
+   "status": 404
+  },
+  "/temple/devotee/queue": {
+   "status": 404
+  },
+  "navigation": []
+ },
+ "other temple cashier": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work?close=1",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/modules": {
+   "status": 403
+  },
+  "/temple/catalogue": {
+   "status": 403
+  },
+  "/temple/catalogue/new": {
+   "status": 403
+  },
+  "/temple/catalogue/statewide": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 403
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 403
+  },
+  "/temple/slots/{slot today}": {
+   "status": 403
+  },
+  "/temple/slots/{slot later}": {
+   "status": 403
+  },
+  "/temple/settings": {
+   "status": 404
+  },
+  "/temple/policies": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counters": {
+   "status": 404
+  },
+  "/temple/devices": {
+   "status": 404
+  },
+  "/temple/counter/tickets": {
+   "status": 404
+  },
+  "/temple/counter/tills": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/counter/tills",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/holds",
+     "method": "post",
+     "fixed": {
+      "slot": "{id}",
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "quantity": {
+       "type": "select",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/counter?milestones=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter/work": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter#find-sale",
+    "/temple/counter/work?close=1",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/counter/holds/{hold open}": {
+   "status": 403
+  },
+  "/temple/counter/holds/{hold paid}": {
+   "status": 403
+  },
+  "/temple/reprints": {
+   "status": 403
+  },
+  "/temple/gate": {
+   "status": 404
+  },
+  "/temple/gate/exceptions": {
+   "status": 404
+  },
+  "/temple/refunds": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/counter",
+    "/temple/counter#find-sale",
+    "/temple/counter/tills",
+    "/temple/counter/work",
+    "/temple/policies",
+    "/temple/refunds"
+   ]
+  },
+  "/temple/finance": {
+   "status": 404
+  },
+  "/temple/devotee/tickets": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/assisted/book",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}"
+     },
+     "fields": {
+      "paid": {
+       "type": "number",
+       "min": "0",
+       "max": "30"
+      },
+      "free.child": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "free.disabled": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "free.escort": {
+       "type": "number",
+       "min": "0",
+       "max": "10"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "[6-9][0-9]{9}",
+       "inputmode": "numeric"
+      },
+      "assistance[]": {
+       "type": "checkbox",
+       "choices": [
+        "wheelchair",
+        "escort",
+        "seating",
+        "sign",
+        "visual"
+       ]
+      },
+      "slot": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "",
+        "{id}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": []
+  },
+  "/temple/devotee/waitlist": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/devotee/tickets"
+   ]
+  },
+  "/temple/devotee/closures": {
+   "status": 403
+  },
+  "/temple/devotee/revisions": {
+   "status": 403
+  },
+  "/temple/devotee/queue": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/devotee/queue?area=amenities"
+   ]
+  },
+  "navigation": [
+   "/temple/counter",
+   "/temple/counter/tills",
+   "/temple/counter/work",
+   "/temple/policies",
+   "/temple/refunds"
+  ]
+ },
+ "Ministry catalogue reviewer": {
+  "/ministry": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/catalogue",
+    "/ministry/devotee/revisions"
+   ]
+  },
+  "/ministry/catalogue": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/catalogue",
+    "/ministry/catalogue/offerings/{item with the Ministry}"
+   ]
+  },
+  "/ministry/catalogue/offerings/{item with the Ministry}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/catalogue/offerings/review",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}",
+      "submission": "{id}",
+      "decision": "approve"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/catalogue/offerings/review",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}",
+      "submission": "{id}",
+      "decision": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/ministry/catalogue"
+   ]
+  },
+  "/ministry/modules": {
+   "status": 403
+  },
+  "/ministry/registry": {
+   "status": 404
+  },
+  "navigation": [
+   "/ministry/catalogue",
+   "/ministry/devotee/revisions"
+  ]
+ },
+ "Ministry registry operator": {
+  "/ministry": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/ministry/catalogue": {
+   "status": 404
+  },
+  "/ministry/catalogue/offerings/{item with the Ministry}": {
+   "status": 404
+  },
+  "/ministry/modules": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/ministry/registry": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "navigation": []
+ },
+ "Ministry approver (DC)": {
+  "/ministry": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/ministry/catalogue": {
+   "status": 404
+  },
+  "/ministry/catalogue/offerings/{item with the Ministry}": {
+   "status": 404
+  },
+  "/ministry/modules": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/ministry/registry": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "navigation": []
+ },
+ "public": {
+  "/temples/{code}/tickets": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  }
+ }
+}
