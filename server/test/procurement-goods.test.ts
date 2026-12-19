@@ -6,7 +6,7 @@ import { demoLogin, demoSecondCustodian } from '../dev/demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 import { procurementWorld } from './procurement-world.ts';
 
-test('goods at a temple without prasada: check, return, transfer, count and hand out all work under the procurement module', async () => {
+test('goods at a temple without prasada: return, transfer, count and hand out all work under the procurement module', async () => {
   const w = await hospitalityWorld({ activate: { prasada: [] } });
   w.minute();
   await (w.setModule as (t: 'a', m: string, s: string) => Promise<void>)('a', 'procurement', 'active');
@@ -17,15 +17,8 @@ test('goods at a temple without prasada: check, return, transfer, count and hand
   const r = (await w.ok(post('requests', eo, { kind: 'electrical', item: 'LED bulb 9W', unit: 'piece', quantity: 40, purpose: 'Main hall lights', requiredBy: w.day(3) }))).request;
   await w.ok(w.h.request('/v1/stores/requests/decide', w.rateApprover.a, { request: r.id, decision: 'approve', reason: 'Synthetic decision' }), 200);
   const storesLot = (await w.ok(post('receipts', keeper2, { request: r.id, supplier: 'Synthetic Electricals', supplierRef: 'BILL-9', receivedQty: 40, acceptedQty: 40, rejectedQty: 0 }))).receipt.storesLotId;
-  // Quality check: someone who may raise requests and did not receive the goods; a storekeeper has no power to check.
-  assert.equal((await post('qc', keeper, { storesLot, result: 'held', note: 'Two boxes look wet' })).status, 403);
-  await w.ok(post('qc', eo, { storesLot, result: 'held', note: 'Two boxes look wet' }));
-  assert.equal((await post('issues', keeper, { storesLot, quantity: 1, handedTo: 'Electrician Ravi' })).json().error, 'stores_lot_qc_hold');
-  const held = (await w.h.request('/temple/stores', eo)).text;
-  assert.match(held, /It cannot be handed out until it is checked again/); assert.doesNotMatch(held, /It cannot go to the kitchen/);
-  assert.match((await w.h.request('/temple/stores/lots/' + storesLot, eo)).text, /data-form="qc-record"/);
-  assert.doesNotMatch((await w.h.request('/temple/stores/lots/' + storesLot, keeper2)).text, /data-form="qc-record"/);
-  await w.ok(post('qc', eo, { storesLot, result: 'passed', note: 'Dry and working' }));
+  // The quality check is the kitchen's food check: no check form for bulbs, for any role.
+  assert.doesNotMatch((await w.h.request('/temple/stores/lots/' + storesLot, eo)).text, /data-form="qc-record"/);
   // Return, transfer between stores, stock count with an approved difference.
   await w.ok(post('returns', keeper, { storesLot, quantity: 2, reason: 'Wrong wattage' }));
   const t = (await w.ok(post('transfers', keeper, { storesLot, quantity: 8, from: 'main', to: 'annexe' }))).movement;

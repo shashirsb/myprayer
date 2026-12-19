@@ -788,7 +788,7 @@ const states = {
   'Cash handover': { issued:[2,2], open:[3,3], closing:[4,4], closed:[5,null], variance_review:[5,5], variance_accepted:[6,null], float_disputed:[1,1], handover_disputed:[4,null] },
   Stay: { confirmed:[1,1], checked_in:[2,2], checked_out:[3,null] },
   Housekeeping: { open:[0,0], assigned:[1,1], in_progress:[2,2], cleaned:[3,3], passed:[4,null] },
-  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3], awaiting_kitchen_confirmation:[4,4], closed_successfully:[5,null], discrepancy:[4,null] },
+  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3], awaiting_kitchen_confirmation:[4,4], closed_successfully:[5,null], discrepancy:[4,null], handed_out:[5,null] },
   Payroll: { proposed:[1,1], issued:[2,2], rejected:[2,null] },
   Shift: { draft:[1,null] },
   'Government case': { draft:[1,1], routed:[2,2], reviewed:[3,null], decided:[4,null] },

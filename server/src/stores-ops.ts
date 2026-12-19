@@ -68,7 +68,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       if (invalid) return refuse(op, invalid, 400, place, lot.id, { field: invalid });
       // Independence: the inspector did not receive any delivery into this lot.
       const receivers = new Set((await store.find('goodsReceipts', { institution: lot.institution, storesLotId: lot.id })).map(r => r.receivedBy));
-      if (receivers.has(op.actor.personId)) return refuse(op, 'inspector_not_independent', 403, place, lot.id);
+      if (receivers.has(op.actor.personId)) return refuse(op, 'qc_by_receiver_refused', 403, place, lot.id);
       const print = fingerprint({ type: 'qc', lot: lot.id, result, note, certificateRef: certificateRef ?? null });
       return guarded(op, place, lot.id, async tx => {
         await gateFor(tx, lot.institution, !!lot.goods, ['suspended']);
@@ -225,7 +225,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       await require(op, [ACK], i0 ? placeOf(i0) : null, typeof body.issue === 'string' ? body.issue.slice(0, 64) : undefined);
       const issue = i0!, place = placeOf(issue);
       // GK-1: goods handed out to a person or place are not kitchen deliveries; there is nothing for the kitchen to confirm.
-      if (issue.destination === 'handout') return refuse(op, 'not_a_kitchen_issue', 409, place, issue.id);
+      if (issue.destination === 'handout') return refuse(op, 'handout_not_confirmed', 409, place, issue.id);
       if (issue.issuedBy === op.actor.personId) return refuse(op, 'self_custody_refused', 403, place, issue.id);
       const received = qty(body.receivedQty, 0);
       const note = body.note === undefined || body.note === '' ? undefined : text(body.note, 5, 200);

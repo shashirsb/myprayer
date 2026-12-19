@@ -315,8 +315,8 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     steps.push(['/temple/kitchen', 'Plan production', 'Plan a slot, record batches from stock lots, and reconcile served and wasted.']);
   }
   if (caps.stores) {
-    cards.push({ id: 'stores', href: '/temple/stores', title: 'Procurement and stores', description: 'Purchase requests, approvals, goods receipts by supplier lot and issues to the kitchen.', icon: 'meal' });
-    steps.push(['/temple/stores', 'Request and receive', 'Raise a purchase request, receive the delivery by supplier lot, and issue it to the kitchen.']);
+    cards.push({ id: 'stores', href: '/temple/stores', title: 'Procurement and stores', description: 'Purchase requests for anything the temple needs, approvals, deliveries, issues to the kitchen and hand-outs of other goods.', icon: 'meal' });
+    steps.push(['/temple/stores', 'Request and receive', 'Raise a purchase request, receive the delivery, then send ingredients to the kitchen or hand out other goods.']);
   }
   if (caps.assets) {
     cards.push({ id: 'assets', href: '/temple/assets', title: 'Assets and maintenance', description: 'Fixed asset register, custody, independent verification, faults, work orders and sign-off.', icon: 'devices' });

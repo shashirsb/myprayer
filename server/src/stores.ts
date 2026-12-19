@@ -317,7 +317,9 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
       const supplier = text(body.supplier, 2, 80);
       const supplierRef = typeof body.supplierRef === 'string' && refPattern.test(body.supplierRef.trim()) ? body.supplierRef.trim() : null;
       // GK-1: other goods often carry no batch number; when left empty the bill or challan number stands in for it.
-      const lotRaw = typeof body.supplierLot === 'string' ? body.supplierLot.trim() : '';
+      // Other goods: spaces and other characters in a typed batch become '-' (a box label like "LOT 2 10" is not refused).
+      const lotTyped = typeof body.supplierLot === 'string' ? body.supplierLot.trim() : '';
+      const lotRaw = request.goods && lotTyped ? lotTyped.replace(/[^A-Za-z0-9/._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 32) : lotTyped;
       const supplierLot = lotPattern.test(lotRaw) ? lotRaw : request.goods && !lotRaw && supplierRef && lotPattern.test(supplierRef.replace(/[^A-Za-z0-9/._-]/g, '-').slice(0, 32))
         ? supplierRef.replace(/[^A-Za-z0-9/._-]/g, '-').slice(0, 32) : null;
       const received = qty(body.receivedQty, 1), accepted = qty(body.acceptedQty ?? 0, 0), rejected = qty(body.rejectedQty ?? 0, 0);

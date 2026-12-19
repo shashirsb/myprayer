@@ -1,5 +1,5 @@
-// Procurement and stores, person first (UX phase 1): each purchase request as a path (ask, decide, receive, then for ingredients: send to the
-// kitchen and the kitchen confirms; for other goods: hand out), the
+// Procurement and stores, person first (UX phase 1): each purchase request as a path (ask, decide, receive, then send to the kitchen and the
+// kitchen confirms, or for other goods hand out), the
 // viewer's own jobs as "Your work" cards and everything else as "Moving now" with the person who holds it. Presentation only: every form
 // posts to the endpoint the stores page used before (src/stores.ts, src/stores-ops.ts), with the same field names.
 import { escapeHtml } from './drawer.ts';
@@ -16,7 +16,6 @@ export type StoresView = Awaited<ReturnType<HospitalityServices['stores']['overv
 // The temple roles that act in the stores loop (people are read from the roster for these only).
 export const storesRoles = ['kitchen-lead', 'executive-officer', 'appointed-administrator', 'asset-custodian', 'procurement-administrator'];
 const raisers = ['kitchen-lead', 'procurement-administrator', 'executive-officer'];
-const askerRole = (people: People, login: string) => raisers.find(role => people[role]?.some(p => p.login === login)) ?? 'executive-officer';
 export const APPROVE_PURCHASE = 'Checked the quantity and the date. Approved.';
 const prefilled = (name: string, label: string, value: string, attrs = 'minlength="5" maxlength="250" required') =>
   `<label>${e(label)} <input name="${e(name)}" value="${e(value)}" ${attrs} autocomplete="off"></label>`;
@@ -27,6 +26,8 @@ export function trailOf(v: StoresView, r: PurchaseRequest) {
   const issues = v.issues.filter(i => lots.some(l => l.id === i.storesLotId));
   return { lots, issues };
 }
+// The role shown under the person who asked: the raiser role they hold (procurement administrator for other goods when unknown).
+const askerRole = (people: People, r: PurchaseRequest) => raisers.find(role => people[role]?.some(p => p.login === r.requestedBy)) ?? (r.goods ? 'procurement-administrator' : 'kitchen-lead');
 const holder = (people: People, login: string, role: string) => { const p = nameOf(people, login); return p ? { ...p, role } : undefined; };
 
 export function decideForms(r: PurchaseRequest) {
@@ -61,7 +62,7 @@ export function acknowledgeForm(i: StoresView['issues'][number]) {
 export function requestStops(v: StoresView, r: PurchaseRequest, people: People): WorkStop[] {
   const { lots, issues } = trailOf(v, r);
   const me = v.personId;
-  const asker = holder(people, r.requestedBy, askerRole(people, r.requestedBy));
+  const asker = holder(people, r.requestedBy, askerRole(people, r));
   const rejected = r.status === 'rejected';
   const decided = r.status !== 'pending';
   const anyReceived = r.receivedQty > 0;
@@ -131,7 +132,7 @@ export function yourWork(v: StoresView, people: People) {
   const me = v.personId, cards: string[] = [];
   for (const r of v.requests) {
     const asker = nameOf(people, r.requestedBy);
-    const from = asker ? { person: asker, role: askerRole(people, r.requestedBy), heading: 'Asked by' } : undefined;
+    const from = asker ? { person: asker, role: askerRole(people, r), heading: 'Asked by' } : undefined;
     if (r.status === 'pending' && v.can.approve && r.requestedBy !== me)
       cards.push(workCard({ eyebrow: 'Needs your decision', title: `${amount(r.quantity, r.unit)} ${r.ingredientName} for ${r.purpose}`, detail: `Needed by ${day(r.requiredBy)} · ${r.number}`, from,
         action: `<a class="button" data-opens-drawer href="${e(storesRequestUrl(r.id))}">Review and decide</a>`, attr: `data-work="decide:${e(r.number)}"` }));

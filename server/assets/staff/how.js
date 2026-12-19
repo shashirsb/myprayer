@@ -408,6 +408,7 @@ function liveSummary(panel,record,dialog) {
     if(ack) panel.append(node('p',ack.textContent));
     if(record.status==='closed_successfully') panel.append(node('p','Received in full. No further action is needed for this issue.'));
     if(record.status==='discrepancy') panel.append(node('p','Review the shortage with Stores. Keep the original acknowledgement.'));
+    if(record.status==='handed_out') { const to=record.el.querySelector('[data-handed-to]'); panel.append(node('p',(to?.textContent ? 'Handed out '+to.textContent+'. ' : '')+'No further action is needed.')); }
   }
   if(record.history.length) {
     const log=node('details');

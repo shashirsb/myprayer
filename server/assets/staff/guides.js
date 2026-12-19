@@ -195,7 +195,7 @@ export const stories = {
     ['Check the approved offering, date, time and number of places. Include existing bookings and pending sales.', 'Morning Darshan · 50 places'],
     ['Check remaining places and the end time before changing availability.', '40 booked · 2 held · 8 remaining']],
   Purchase: [
-    ['Enter the item, unit, quantity and reason for the purchase.', 'Kitchen · Rice · 25 kg'],
+    ['Enter the item, unit, quantity and reason for the purchase.', 'Electrical · LED bulbs · 40 pieces'],
     ['The reviewer checks the request against available stock and budget.', 'Request P-03 · Reviewed'],
     ['Compare supplier quotes for the same quantity and delivery conditions.', '25 kg · Quote Q-16'],
     ['Check vendor, price, delivery date and terms on the draft order.', 'PO-19 · 25 kg rice'],
@@ -234,11 +234,11 @@ export const stories = {
     ['Record the batch output and any waste separately.', 'Batch 04 · 98 portions + 2 lost'],
     ['Compare production, servings and waste. Explain differences before closing.', '98 served · 2 lost · 100 planned']],
   Supplies: [
-    ['Choose the store and item. Enter the quantity and unit needed by the kitchen.', 'Rice · 25 kg'],
-    ['The reviewer checks the need and budget. Wait for a decision before receiving goods.', 'Request R-12 · 25 kg approved'],
-    ['Match the delivery to the approved request. Record the lot and accepted quantity after checking quality.', 'Lot A7 · 25 kg received'],
-    ['Choose released stock and enter the amount leaving the store. Keep the issue slip.', 'Lot A7 · 10 kg issued'],
-    ['The Kitchen Lead checks the slip and confirms the actual quantity. A full match closes the issue automatically. Record a note for any shortage so Stores can review it.', '10 kg received · 15 kg left']],
+    ['Choose what kind of purchase it is (electrical, pooja items, cleaning, stationery, hardware, kitchen ingredients or other). Enter the item, quantity and unit.', 'Electrical · LED bulb 9W · 40 pieces'],
+    ['The reviewer checks the need and budget. Wait for a decision before receiving goods.', 'Request PR-12 · 40 pieces approved'],
+    ['Match the delivery to the approved request. Record the bill and accepted quantity after checking it.', 'Bill 77 · 40 pieces received'],
+    ['Open the stock and hand it out to the person or place that needs it. Kitchen ingredients are sent to the kitchen instead.', '10 pieces · Electrician Ravi, main hall'],
+    ['For kitchen ingredients only: the kitchen lead confirms what arrived. Record a note for any shortage.', 'Rice · 10 kg received']],
   Asset: [
     ['Give the item a unique number and record where it is kept.', 'Pump P-09 · East tank'],
     ['Identify the worker receiving the item and record the handover.', 'P-09 · Facilities team'],

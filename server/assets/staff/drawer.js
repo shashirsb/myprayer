@@ -994,6 +994,15 @@ if (initial) {
   render();
 }
 
+// Purchases of any kind of goods (GK-1): these refusals mean something else in other modules, so the purchase forms say them in their own words.
+const purchaseErrors = {
+  invalid_kind: 'Choose the kind of purchase from the list.',
+  item_required: 'Name what is needed, in 2 to 80 characters (for example LED bulb 9W).',
+  goods_name_required: 'Say exactly what to buy on each "Other goods" row, in 2 to 80 characters (for example LED bulb 9W).',
+  invalid_unit: 'Choose how it is counted (piece, box, litre...).',
+  invalid_line: 'Enter a whole number for the quantity and a rate above zero on each row.',
+  duplicate_line: 'The same item is on two rows. Put the whole quantity on one row.',
+};
 const formErrors = {
   governance_module_not_active: 'The Governance module must be active for this temple. Check its status in the Ministry module catalogue.',
   period_already_exported: 'This period overlaps an existing payroll proposal or export. Review the payroll register before choosing another period.',
@@ -1593,6 +1602,9 @@ const formErrors = {
   rejection_reason_required: 'Give a reason for the rejected quantity.',
   supplier_reference_required: 'Enter the supplier invoice or delivery challan reference.',
   invalid_supplier_lot: 'The batch number on the box needs 2 to 32 letters, digits or / . _ - (no spaces). A single character such as 2 is too short.',
+  qc_by_receiver_refused: 'You received this delivery, so a different person must check its quality.',
+  handout_not_confirmed: 'This was handed out, not sent to the kitchen, so there is nothing for the kitchen to confirm.',
+  handed_to_required: 'Say who received it, or where it went.',
   lot_already_expired: 'That expiry date has already passed.',
   lot_supplier_mismatch: 'This supplier lot was received earlier from a different supplier. Check the lot code.',
   lot_expiry_mismatch: 'This supplier lot was received earlier with a different expiry. Check the lot code and expiry.',
@@ -2005,7 +2017,7 @@ document.addEventListener('submit', async event => {
         return;
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
-      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? recovery(response.status, result.error);
+      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : (['request-create', 'indent-raise'].includes(form.dataset.form) && purchaseErrors[result.error]) || (formErrors[result.error] ?? recovery(response.status, result.error));
       // Field-level: when the server names the field, mark it and say it beside the field as well.
       // Some services name the refusal instead of the field (field: 'invalid_code'): the field is then the name after "invalid_".
       const named = name => form.querySelector(`[name="${CSS.escape(name)}"]`);

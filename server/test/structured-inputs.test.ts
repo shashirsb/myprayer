@@ -26,3 +26,11 @@ test('every static row editor has a serializer', () => {
   assert.ok(keys.size >= 25);
   for (const key of keys) assert.deepEqual(decodeRows(key, ''), []);
 });
+
+test('purchase rows: other goods carry their name and unit after the rate; ingredient lines keep the old form', () => {
+  const wire = 'ingredient:x;1000;0.2\ngoods:electrical;40;90;LED bulb 9W;piece';
+  assert.deepEqual(decodeRows('indent', wire), [['ingredient:x', '', '', '1000', '0.2'], ['goods:electrical', 'LED bulb 9W', 'piece', '40', '90']]);
+  assert.equal(encodeRows('indent', decodeRows('indent', wire)), wire);
+  // A name typed before switching the row back to an ingredient is not sent.
+  assert.equal(encodeRows('indent', [['ingredient:x', 'LED bulb', 'piece', '5', '1']]), 'ingredient:x;5;1');
+});
