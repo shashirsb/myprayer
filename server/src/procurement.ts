@@ -6,8 +6,8 @@
 //   indent (kitchen lead / EO, 1..n lines, budget head) ─► approved by a different person, authority covering the estimate (PX-1)
 //   quotations from verified vendors (procurement officer)  │  awarded tender  │  active rate contract          (PX-3)
 //   purchase order (procurement officer, priced, synthetic GST) ─► approved by a different person (not the preparer or raiser), authority covering
-//       the value; the budget is committed; each ingredient line opens an approved purchase request for the existing goods receipt path (PX-4)
-//   goods receipt: ingredients through src/stores.ts (unchanged); sanitation consumables here into the sanitation store (PX-13)
+//       the value; the budget is committed; each ingredient or other-goods line opens an approved purchase request for the existing goods receipt path (PX-4)
+//   goods receipt: ingredients and other goods (GK-1) through src/stores.ts; sanitation consumables here into the sanitation store (PX-13)
 //   supplier invoice (accountant) ─► three-way match per line: rate = order rate, quantity ≤ accepted and not yet invoiced, tax = computed (PX-5)
 //       matched ─► approved by a finance approver (not the recorder, authority covering the payable) ─► budget spent; journal (PX-6, PX-8)
 //       exception ─► cannot be approved; rejected with a reason (the supplier issues a corrected invoice)
@@ -25,13 +25,14 @@ import { Refusal, Retry, addDays, hospitalityCore, keyPattern, refPattern, text,
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { HistoryEntry, HospitalityJournalEntry, Kinds, HospitalityStore, HospitalityTx, ProcBudget, ProcIndent, ProcInvoice, ProcLine, ProcOnboarding, ProcOrder, ProcOrderLine, ProcQuote,
   PurchaseRequest, SanitationMove, TenderVendor } from './hospitality-store.ts';
-import { moduleKey } from './hospitality-store.ts';
+import { goodsKinds, goodsUnits, moduleKey } from './hospitality-store.ts';
 import { gstPercentOf, pct, procurementAccounts, procurementMapVersion, procurementPending, procurementSettings } from './procurement-policy.ts';
 import type { ProcurementAccount, ProcurementSettings } from './procurement-policy.ts';
 import type { TempleRecord } from './registry.ts';
 import { assignmentWorkspace, policyVersion } from './roles.ts';
 import type { PayoutSeam } from './sanitation-simulators.ts';
 import { istDay } from './settlement.ts';
+import { goodsKey, isGoodsKind, isGoodsUnit } from './stores.ts';
 
 export type ProcurementOptions = HospitalityOptions & { payout?: PayoutSeam; evidenceLog?: { all(): Promise<EvidenceEvent[]> } };
 export const procurementPermissions = {
@@ -126,6 +127,12 @@ export function matchLine(line: ProcOrderLine | undefined, accepted: number, inv
   return { maxQty, rateMinor: line.rateMinor, taxMinor, issues };
 }
 
+// Ingredient and other-goods lines are received in stores against the request the order opened; a reader sees those quantities on the order line
+// (the stored line is only counted up for consumables, which are received on the order itself).
+export const withReceipts = (o: ProcOrder, requests: PurchaseRequest[]): ProcOrder => ({ ...o, lines: o.lines.map(l => {
+  const r = l.requestId ? requests.find(x => x.id === l.requestId) : undefined;
+  return r ? { ...l, receivedQty: r.receivedQty, acceptedQty: r.acceptedQty } : l; }) });
+
 export function makeProcurement(ctx: ProcurementCtx) {
   const { store, core, options, gate, numberFor, myTemple, post, settingsOf, templeOf } = ctx;
   const { operation, event, refuse, require, guarded, can, decide, placeOf, synthetic, activeIn, readAs, moduleOf } = core;
@@ -195,7 +202,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
       });
     },
 
-    // ---- M07-01 indents: one or more lines (ingredient or sanitation consumable), each with quantity and estimated rate, charged to an approved head. ----
+    // ---- M07-01 indents: one or more lines (ingredient, sanitation consumable or other goods), each with quantity and estimated rate, charged to an approved head. ----
     async raiseIndent(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'procurement.indent.raise');
       const { temple, place } = await core.ownTemple(op, [P.raise]);
@@ -204,14 +211,26 @@ export function makeProcurement(ctx: ProcurementCtx) {
       const requiredBy = validDay(body.requiredBy) ? body.requiredBy : null;
       const budget = idOf(body.budget) ? await store.get('procBudgets', body.budget as string) : null;
       // Lines: "ingredient:<id> | consumable:<id>; quantity; estimated rate (rupees)" per line, or an array of { kind, item, quantity, rate }.
+      // GK-1, other goods: "goods:<goods kind>; quantity; estimated rate (rupees); name; unit" ({ kind: 'goods', item: <goods kind>, quantity, rate, name, unit }).
       const raw = Array.isArray(body.lines) ? body.lines as Record<string, unknown>[] : typeof body.lines === 'string' ? body.lines.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(x => {
-        const [ref, quantity, rate] = x.split(';').map(y => y.trim()); const [kind, item] = (ref ?? '').split(':'); return { kind, item, quantity, rate }; }) : [];
+        const [ref, quantity, rate, name, unit] = x.split(';').map(y => y.trim()); const [kind, item] = (ref ?? '').split(':'); return { kind, item, quantity, rate, name, unit }; }) : [];
       const lines: ProcLine[] = [];
       let invalid: string | null = !requestKey ? 'request_key_required' : !purpose ? 'purpose_required' : !requiredBy || requiredBy < today ? 'invalid_required_date'
         : !budget || budget.institution !== temple.id ? 'budget_not_found' : budget.status !== 'approved' ? 'budget_not_approved' : budget.fiscalYear !== fiscalYearOf(today) ? 'budget_not_current'
         : !raw.length ? 'lines_required' : raw.length > s.maxIndentLines ? 'too_many_lines' : null;
       for (const [i, r] of raw.entries()) {
         if (invalid) break;
+        if (r.kind === 'goods') {
+          const name = text(r.name, 2, 80), quantity = intOf(r.quantity), rate = toPaise(r.rate);
+          if (!isGoodsKind(r.item)) { invalid = 'invalid_kind'; break; }
+          if (!name) { invalid = 'goods_name_required'; break; }
+          if (!isGoodsUnit(r.unit)) { invalid = 'invalid_unit'; break; }
+          if (!quantity || rate === null || rate < 1) { invalid = 'invalid_line'; break; }
+          const itemId = goodsKey(r.item, name, r.unit);
+          if (lines.some(l => l.itemId === itemId)) { invalid = 'duplicate_line'; break; }
+          lines.push({ n: i + 1, kind: 'goods', goods: { kind: r.item }, itemId, name, unit: r.unit, quantity, rateMinor: rate, category: 'goods' });
+          continue;
+        }
         const kind = r.kind === 'ingredient' || r.kind === 'consumable' ? r.kind : null, itemId = idOf(r.item);
         const quantity = intOf(r.quantity), rate = toPaise(r.rate);
         const item = !kind || !itemId ? null : kind === 'ingredient' ? await store.get('ingredients', itemId) : await store.get('sanitationItems', itemId);
@@ -344,7 +363,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
         return { order, replayed: false };
       });
     },
-    // Approval commits the budget (hard stop) and opens an approved purchase request for each ingredient line (the existing receipt path).
+    // Approval commits the budget (hard stop) and opens an approved purchase request for each ingredient and other-goods line (the existing receipt path).
     async decideOrder(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'procurement.order.decide');
       const pre = idOf(body.order) ? await store.get('procOrders', body.order as string) : null;
@@ -378,12 +397,12 @@ export function makeProcurement(ctx: ProcurementCtx) {
           if (!await tx.update('procIndents', ind.id, { version: ind.version, status: 'approved' }, { status: 'ordered', orderId: f.id, version: ind.version + 1, history: [...ind.history, entry(op.actor.personId, at, 'ordered', { order: f.number })] })) throw new Refusal('indent_changed_meanwhile', 409);
           lines = [];
           for (const l of f.lines) {
-            if (l.kind !== 'ingredient') { lines.push(l); continue; }
+            if (l.kind === 'consumable') { lines.push(l); continue; }
             const temple = await options.registry.temple(f.institution);
             const pseq = await tx.nextNumber(f.institution, 'STORES-PR');
             const prNumber = `${temple?.registryCode ?? f.institution}/PR/${String(pseq).padStart(6, '0')}`;
             const request: PurchaseRequest = { id: randomUUID(), institution: f.institution, jurisdiction: f.jurisdiction, number: prNumber, seq: pseq, requestKey: 'po-' + f.id.slice(0, 8) + '-' + l.n,
-              fingerprint: fingerprint({ order: f.id, line: l.n }), ingredientId: l.itemId, ingredientName: l.name, unit: l.unit as PurchaseRequest['unit'], quantity: l.quantity,
+              fingerprint: fingerprint({ order: f.id, line: l.n }), ingredientId: l.itemId, ingredientName: l.name, unit: l.unit as PurchaseRequest['unit'], ...(l.goods ? { goods: l.goods } : {}), quantity: l.quantity,
               purpose: `Purchase order ${f.number} line ${l.n}`, requiredBy: ind.requiredBy, status: 'approved', requestedBy: ind.raisedBy, requestedAt: ind.raisedAt,
               decision: { outcome: 'approved', by: op.actor.personId, at, reason: 'Purchase order ' + f.number + ' approved: ' + reason!, authorityReference: dec.authorityReference },
               receivedQty: 0, acceptedQty: 0, rejectedQty: 0, receiptIds: [], version: 1, history: [entry(op.actor.personId, at, 'approved', { order: f.number, line: l.n })],
@@ -457,7 +476,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
         const lines = [] as ProcInvoice['lines'];
         for (const r of raw) {
           const line = f.lines.find(l => l.n === r.n);
-          const accepted = !line ? 0 : line.kind === 'ingredient' ? ((line.requestId ? await tx.get('purchaseRequests', line.requestId) : null)?.acceptedQty ?? 0) : line.acceptedQty;
+          const accepted = !line ? 0 : line.kind !== 'consumable' ? ((line.requestId ? await tx.get('purchaseRequests', line.requestId) : null)?.acceptedQty ?? 0) : line.acceptedQty;
           const m = matchLine(line, accepted, { quantity: r.quantity!, rateMinor: r.rateMinor!, taxMinor: r.taxMinor! }, s);
           lines.push({ n: r.n, quantity: r.quantity!, rateMinor: r.rateMinor!, taxMinor: r.taxMinor!, netMinor: r.quantity! * r.rateMinor!, expected: { maxQty: m.maxQty, rateMinor: m.rateMinor, taxMinor: m.taxMinor }, issues: m.issues });
         }
@@ -502,8 +521,9 @@ export function makeProcurement(ctx: ProcurementCtx) {
             history: [...b.history, entry(op.actor.personId, at, 'spent', { invoice: f.number, amountMinor: f.grossMinor })] })) throw new Retry();
           if (!await tx.update('procOrders', o.id, { version: o.version }, { invoicedMinor: o.invoicedMinor + f.grossMinor, version: o.version + 1 })) throw new Retry();
           if (s.postToJournal) {
-            const net = (k: 'ingredient' | 'consumable') => f.lines.filter(l => o.lines.find(x => x.n === l.n)?.kind === k).reduce((n, l) => n + l.netMinor, 0);
-            journal = await post(tx, f, 'proc-invoice|' + f.id, 'supplier_invoice', [['inventory', net('ingredient'), 0], ['consumables', net('consumable'), 0], ['gstInput', f.taxMinor, 0],
+            // Ingredients and other goods are both stock held in stores; only sanitation consumables post to their own expense account.
+            const net = (consumable: boolean) => f.lines.filter(l => (o.lines.find(x => x.n === l.n)?.kind === 'consumable') === consumable).reduce((n, l) => n + l.netMinor, 0);
+            journal = await post(tx, f, 'proc-invoice|' + f.id, 'supplier_invoice', [['inventory', net(false), 0], ['consumables', net(true), 0], ['gstInput', f.taxMinor, 0],
               ['payables', 0, f.payableMinor], ['tdsPayable', 0, f.tdsMinor]], op.actor.personId, tx.now(), { order: o.number, vendor: f.vendorName });
           }
         } else if (f.status === 'matched') {
@@ -603,10 +623,10 @@ export function makeProcurement(ctx: ProcurementCtx) {
       const op = await operation(session, 'procurement.overview.read');
       const { temple, place } = await myTemple(op);
       const institution = temple.id;
-      const [budgets, indents, quotes, orders, invoices, journal, onboarding, vendors, ingredients, items, rateContracts] = await Promise.all([store.find('procBudgets', { institution }, 500), store.find('procIndents', { institution }, 5000),
+      const [budgets, indents, quotes, orders, invoices, journal, onboarding, vendors, ingredients, items, rateContracts, storesRequests] = await Promise.all([store.find('procBudgets', { institution }, 500), store.find('procIndents', { institution }, 5000),
         store.find('procQuotes', { institution }, 10000), store.find('procOrders', { institution }, 5000), store.find('procInvoices', { institution }, 10000), store.find('procJournal', { institution }, 50000),
         store.find('procOnboarding', { institution }, 1000), store.find('tenderVendors', { institution }, 2000), store.find('ingredients', { institution }, 1000), store.find('sanitationItems', { institution }, 1000),
-        store.find('rateContracts', { institution }, 500)]);
+        store.find('rateContracts', { institution }, 500), store.find('purchaseRequests', { institution }, 5000)]);
       const awarded = can(op, P.buyer, place)
         ? (await store.find('tenders', { institution, status: 'awarded' }, 2000))
           .filter(t => t.award?.status === 'approved')
@@ -628,9 +648,9 @@ export function makeProcurement(ctx: ProcurementCtx) {
       for (const i of invoices) if (i.status === 'matched') pending(i,'invoices','Invoice · ' + i.number,i.recordedBy,i.payableMinor,P.invoiceApprove);
       for (const o of onboarding) if (o.status === 'pending') pending(o,'onboarding','Vendor onboarding · ' + o.number,o.recordedBy,0);
       return { approvals, temple, today: istDay(op.at), personId: op.actor.personId, settings: eff.settings, sources: eff.sources, policy: eff.policy, pending: procurementPending,
-        moduleState: (await moduleOf(temple.id, 'procurement')).state, budgets: desc(budgets), indents: desc(indents), quotes: desc(quotes), orders: desc(orders), invoices: desc(invoices),
+        moduleState: (await moduleOf(temple.id, 'procurement')).state, budgets: desc(budgets), indents: desc(indents), quotes: desc(quotes), orders: desc(orders).map(o => withReceipts(o, storesRequests)), invoices: desc(invoices),
         journal: journal.sort((a, b) => b.postedAt.localeCompare(a.postedAt)), journalBalanced: debit === credit, onboarding: desc(onboarding),
-        vendors: vendors.filter(v => v.status === 'verified'), ingredients: ingredients.filter(i => i.status === 'active'), consumables: items.filter(i => i.status === 'active'), rateContracts, awarded,
+        vendors: vendors.filter(v => v.status === 'verified'), ingredients: ingredients.filter(i => i.status === 'active'), consumables: items.filter(i => i.status === 'active'), goodsKinds, goodsUnits, rateContracts, awarded,
         exceptions: { invoiceExceptions: invoices.filter(i => i.status === 'exception').length, payoutFailed: invoices.filter(i => i.status === 'payout_failed').length, ordersAwaiting: orders.filter(o => o.status === 'pending').length },
         can: { budget: can(op, P.invoiceRecord, place), approve: can(op, P.approve, place, readAs(op)), raise: can(op, P.raise, place), buyer: can(op, P.buyer, place), receive: can(op, P.receive, place),
           invoice: can(op, P.invoiceRecord, place), pay: can(op, P.invoiceApprove, place, readAs(op)), release: can(op, P.release, place) } };
@@ -645,7 +665,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
       const receipts = (await Promise.all(requests.filter(Boolean).map(r => store.find('goodsReceipts', { requestId: r!.id }, 500)))).flat();
       const ids = new Set([o.id, o.indentId, ...invoices.map(i => i.id), ...requests.filter(Boolean).map(r => r!.id), ...receipts.map(r => r.id)]);
       await store.record(event(op, 'allowed', place, o.id, { number: o.number }));
-      return { temple, order: o, indent, invoices, requests: requests.filter(Boolean), receipts, journal: journal.filter(e => e.refs.order === o.number || invoices.some(i => e.refs.source === i.id)),
+      return { temple, order: withReceipts(o, requests.filter(r => !!r)), indent, invoices, requests: requests.filter(Boolean), receipts, journal: journal.filter(e => e.refs.order === o.number || invoices.some(i => e.refs.source === i.id)),
         events: await ctx.lineageEvents(temple.id, ids) };
     },
   };

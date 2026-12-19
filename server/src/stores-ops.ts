@@ -1,7 +1,7 @@
 // Procurement and stores, M07-02 (pre-GCP batch 2): quality checks, returns to the supplier, transfers between store locations, stock counts
 // with independently approved adjustments, and the kitchen's acknowledgement of each issue. Same rules as src/stores.ts: one transaction per
-// change with its evidence (allowed and refused), request keys for retries, lots fenced by version, records of one temple only, and the prasada
-// module gate. The quantity identities (src/stores.ts reconcileLot) hold after every movement:
+// change with its evidence (allowed and refused), request keys for retries, lots fenced by version, records of one temple only, and the module
+// gate of PS-6 (kitchen ingredients: prasada; other goods: prasada or procurement). The quantity identities (src/stores.ts reconcileLot) hold after every movement:
 //     accepted + count adjustments = on hand + issued + returned;   on hand = stock at the locations + in transit.
 // Roles (engineering proposal, PS-7 … PS-10; no new roles):
 //   - QC: the kitchen lead (meal.hygiene.record), never a person who received the lot; hold or fail stops issues, pass releases.
@@ -16,7 +16,7 @@ import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { Refusal, Retry, hospitalityCore, keyPattern, refPattern, text, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { HospitalityStore, HospitalityTx, StoreMovement, StoresLot } from './hospitality-store.ts';
-import { balancesOf, mainLocation } from './stores.ts';
+import { balancesOf, mainLocation, storesGate } from './stores.ts';
 import { storesPolicy } from './stores-policy.ts';
 
 const P = storesPolicy.permissions;
@@ -29,6 +29,7 @@ const locationOf = (v: unknown) => v === undefined || v === '' ? mainLocation : 
 export function makeStoresOps(store: HospitalityStore, access: FundAccess, options: HospitalityOptions) {
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, require, guarded, placeOf, synthetic, activeIn, decide, reasonFor } = core;
+  const gateFor = storesGate(activeIn);
   const numberFor = async (tx: HospitalityTx, institution: string, series: 'QC' | 'RTS' | 'TRF' | 'CNT') => {
     const temple = await options.registry.temple(institution);
     const seq = await tx.nextNumber(institution, 'STORES-' + series);
@@ -70,7 +71,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       if (receivers.has(op.actor.personId)) return refuse(op, 'inspector_not_independent', 403, place, lot.id);
       const print = fingerprint({ type: 'qc', lot: lot.id, result, note, certificateRef: certificateRef ?? null });
       return guarded(op, place, lot.id, async tx => {
-        await activeIn(tx, lot.institution, 'prasada', ['suspended']);
+        await gateFor(tx, lot.institution, !!lot.goods, ['suspended']);
         const again = await replay(tx, op, place, lot.institution, requestKey!, print);
         if (again) return again;
         const fresh = (await tx.get('storesLots', lot.id))!;
@@ -96,7 +97,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       if (invalid) return refuse(op, invalid, 400, place, lot.id, { field: invalid });
       const print = fingerprint({ type: 'return', lot: lot.id, quantity, location, reason, supplierRef: supplierRef ?? null });
       return guarded(op, place, lot.id, async tx => {
-        await activeIn(tx, lot.institution, 'prasada', ['suspended']);
+        await gateFor(tx, lot.institution, !!lot.goods, ['suspended']);
         const again = await replay(tx, op, place, lot.institution, requestKey!, print);
         if (again) return again;
         const fresh = (await tx.get('storesLots', lot.id))!;
@@ -125,7 +126,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       if (invalid) return refuse(op, invalid, 400, place, lot.id, { field: invalid });
       const print = fingerprint({ type: 'transfer', lot: lot.id, quantity, from, to });
       return guarded(op, place, lot.id, async tx => {
-        await activeIn(tx, lot.institution, 'prasada', ['suspended']);
+        await gateFor(tx, lot.institution, !!lot.goods, ['suspended']);
         const again = await replay(tx, op, place, lot.institution, requestKey!, print);
         if (again) return again;
         const fresh = (await tx.get('storesLots', lot.id))!;
@@ -148,7 +149,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       if (m.type !== 'transfer') return refuse(op, 'not_found', 404, place, m.id);
       if (m.by === op.actor.personId) return refuse(op, 'self_custody_refused', 403, place, m.id);
       return guarded(op, place, m.id, async tx => {
-        await activeIn(tx, m.institution, 'prasada', ['suspended']);
+        await gateFor(tx, m.institution, !!(await tx.get('storesLots', m.storesLotId))?.goods, ['suspended']);
         const at = tx.now().toISOString();
         if (!await tx.update('storeMovements', m.id, { status: 'in_transit' }, { status: 'received', received: { by: op.actor.personId, at } })) throw new Refusal('transfer_not_in_transit', 409);
         const lot = (await tx.get('storesLots', m.storesLotId))!;
@@ -170,7 +171,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       if (invalid) return refuse(op, invalid, 400, place, lot.id, { field: invalid });
       const print = fingerprint({ type: 'count', lot: lot.id, counted, location, reason: reason ?? null });
       return guarded(op, place, lot.id, async tx => {
-        await activeIn(tx, lot.institution, 'prasada', ['suspended']);
+        await gateFor(tx, lot.institution, !!lot.goods, ['suspended']);
         const again = await replay(tx, op, place, lot.institution, requestKey!, print);
         if (again) return again;
         const fresh = (await tx.get('storesLots', lot.id))!;
@@ -198,7 +199,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       const reason = text(body.reason, 5, 200);
       if (!outcome || !reason) return refuse(op, !outcome ? 'invalid_decision' : 'reason_required', 400, place, m.id);
       return guarded(op, place, m.id, async tx => {
-        await activeIn(tx, m.institution, 'prasada', ['suspended']);
+        await gateFor(tx, m.institution, !!(await tx.get('storesLots', m.storesLotId))?.goods, ['suspended']);
         const at = tx.now().toISOString();
         const decision = { by: op.actor.personId, at, outcome, reason, authorityReference: authority.authorityReference ?? '' };
         if (!await tx.update('storeMovements', m.id, { status: 'pending_approval' }, { status: outcome, decision }, ['pending'])) throw new Refusal('count_already_decided', 409);

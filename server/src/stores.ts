@@ -31,8 +31,18 @@ export const mainLocation = 'main';
 // GK-1: other goods (not kitchen ingredients). The kind and unit come from fixed lists; the item is free text. Lots of the same item, unit and kind
 // share one key so a second delivery of "LED bulb 9W" with the same batch code adds to the same stores lot.
 export const isGoodsKind = (v: unknown): v is GoodsKind => typeof v === 'string' && Object.hasOwn(goodsKinds, v);
-const isGoodsUnit = (v: unknown): v is GoodsUnit => typeof v === 'string' && (goodsUnits as readonly string[]).includes(v);
+export const isGoodsUnit = (v: unknown): v is GoodsUnit => typeof v === 'string' && (goodsUnits as readonly string[]).includes(v);
 export const goodsKey = (kind: GoodsKind, name: string, unit: GoodsUnit) => `goods:${kind}:${name.trim().toLowerCase().replace(/\s+/g, ' ')}|${unit}`;
+// PS-6, for every stores action (src/stores-ops.ts uses the same gate): whether other goods are open, and the gate itself.
+export const goodsOpen = async (reader: { get: HospitalityTx['get'] }, institution: string, allow: string[] = []) => {
+  for (const m of ['prasada', 'procurement'] as const) { const st = (await reader.get('modules', moduleKey(institution, m)))?.state ?? 'not_requested'; if (st === 'active' || allow.includes(st)) return true; }
+  return false;
+};
+export const storesGate = (activeIn: (tx: HospitalityTx, institution: string, module: 'prasada', allow?: ('suspended')[]) => Promise<void>) =>
+  async (tx: HospitalityTx, institution: string, goods: boolean, allow: ('suspended')[] = []) => {
+    if (!goods) return activeIn(tx, institution, 'prasada', allow);
+    if (!await goodsOpen(tx, institution, allow)) throw new Refusal('stores_module_not_active', 409, { needs: 'prasada or procurement' });
+  };
 export const balancesOf = (lot: Pick<StoresLot, 'locations' | 'onHand' | 'inTransitQty'>): Record<string, number> => lot.locations ?? { [mainLocation]: lot.onHand - (lot.inTransitQty ?? 0) };
 // Quantity reconciliation of one supplier lot across stores, the kitchen lot it fed and the batches that consumed it.
 export function reconcileLot(lot: StoresLot, kitchenLot: StockLot | null, batches: ProductionBatch[]) {
@@ -98,14 +108,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
 
   // GK-1: kitchen ingredients run under the prasada module (PS-6, unchanged). Other goods need the stores to be open: the prasada module or the
   // procurement module active (receipts also while suspended, like the kitchen path).
-  const goodsOpen = async (reader: { get: HospitalityTx['get'] }, institution: string, allow: string[] = []) => {
-    for (const m of ['prasada', 'procurement'] as const) { const st = (await reader.get('modules', moduleKey(institution, m)))?.state ?? 'not_requested'; if (st === 'active' || allow.includes(st)) return true; }
-    return false;
-  };
-  async function gateFor(tx: HospitalityTx, institution: string, goods: boolean, allow: ('suspended')[] = []) {
-    if (!goods) return activeIn(tx, institution, 'prasada', allow);
-    if (!await goodsOpen(tx, institution, allow)) throw new Refusal('stores_module_not_active', 409, { needs: 'prasada or procurement' });
-  }
+  const gateFor = storesGate(activeIn);
 
   // Everything the stores page shows for one temple (records of that temple only).
   async function templeData(institution: string) {

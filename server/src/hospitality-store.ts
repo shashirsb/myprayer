@@ -1040,8 +1040,8 @@ export type ProcBudget = {
   allottedMinor: number; committedMinor: number; spentMinor: number; status: 'pending' | 'approved' | 'rejected'; recordedBy: string; recordedAt: string; decision?: ProcDecision;
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
-// One line of an indent or order: an ingredient (kitchen stores) or a sanitation consumable (M12-02), quantity in the item's unit, rate in paise.
-export type ProcLine = { n: number; kind: 'ingredient' | 'consumable'; itemId: string; name: string; unit: string; quantity: number; rateMinor: number; category: 'goods' | 'services' | 'works'; rcItem?: string };
+// One line of an indent or order: a kitchen ingredient, a sanitation consumable (M12-02) or other goods (GK-1, with `goods`; itemId is the goods key), quantity in the item's unit, rate in paise.
+export type ProcLine = { n: number; kind: 'ingredient' | 'consumable' | 'goods'; goods?: { kind: GoodsKind }; itemId: string; name: string; unit: string; quantity: number; rateMinor: number; category: 'goods' | 'services' | 'works'; rcItem?: string };
 export type ProcIndent = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; purpose: string; requiredBy: string;
   budgetId: string; budgetHead: string; lines: ProcLine[]; estimateMinor: number; status: 'pending' | 'approved' | 'rejected' | 'ordered';

@@ -172,7 +172,7 @@ function lotDrawer(v: StoresView, r: StoresView['recon'][number], people: People
   // One primary job by role: the storekeeper sends stock to the kitchen, the kitchen lead checks quality; the rest stays one click away.
   const primary = issue || qc;
   const others = [issue ? qc : '', transfer, ret, count].filter(Boolean).join('');
-  const lead = qcBlocked ? `On quality hold: ${lot.qc!.note}. It cannot go to the kitchen until it is checked again.`
+  const lead = qcBlocked ? `On quality hold: ${lot.qc!.note}. ${lot.goods ? 'It cannot be handed out' : 'It cannot go to the kitchen'} until it is checked again.`
     : lot.onHand > 0 ? `${amount(lot.onHand, lot.unit)} in stock. ${issue ? (lot.goods ? 'Hand out what is needed.' : 'Send what the kitchen needs.') : qc ? 'Check the quality before it is used.' : ''}` : 'Nothing left in stock from this batch.';
   const handedOut = lot.goods ? v.issues.filter(i => i.storesLotId === lot.id) : [];
   const facts = `<dl data-lot-detail="${e(lot.supplierLot)}"><dt>Kind</dt><dd>${e(kindLabel(lot.goods))}</dd><dt>Accepted into stores</dt><dd>${r.accepted} ${e(lot.unit)}</dd><dt>${lot.goods ? 'Handed out' : 'Sent to the kitchen'}</dt><dd>${r.issued} ${e(lot.unit)}</dd><dt>In stock</dt><dd data-lot-on-hand="${r.onHand}">${r.onHand} ${e(lot.unit)}</dd>` +
@@ -196,24 +196,26 @@ function lineageBody(l: Lineage, link: (ref: string) => string, who: (login: str
   const a = (ref: string, attr: string) => `<a data-opens-drawer href="${e(link(ref))}" ${attr}="${e(ref)}">${e(ref)}</a>`;
   const step = (n: number, title: string, body: string) => `<section class="lineage-step"><h3>${n}. ${e(title)}</h3>${body}</section>`;
   const requests = l.requests.length ? l.requests.map(r => `<dl data-lineage-requests><dt>Request</dt><dd>${a(r.number, 'data-lineage-request')}</dd><dt>Item</dt><dd>${e(r.ingredientName)} (${e(kindLabel(r.goods))}) · approved ${r.quantity} · received ${r.receivedQty} · accepted ${r.acceptedQty} ${e(r.unit)}</dd>` +
-    `<dt>Asked by</dt><dd>${e(who(r.requestedBy))} · ${e(ist(r.requestedAt))}</dd><dt>Decision</dt><dd>${r.decision ? `<span data-lineage-decision="${e(r.number)}:${e(r.decision.outcome)}">${statusChip(r.decision.outcome)} by ${e(who(r.decision.by))} · ${e(ist(r.decision.at))} · “${e(r.decision.reason)}”${r.decision.authorityReference ? ` · authority ${e(r.decision.authorityReference)}` : ''}</span>` : 'waiting for a decision'}</dd></dl>`).join('') : '<p>This stock did not come from a kitchen request.</p>';
+    `<dt>Asked by</dt><dd>${e(who(r.requestedBy))} · ${e(ist(r.requestedAt))}</dd><dt>Decision</dt><dd>${r.decision ? `<span data-lineage-decision="${e(r.number)}:${e(r.decision.outcome)}">${statusChip(r.decision.outcome)} by ${e(who(r.decision.by))} · ${e(ist(r.decision.at))} · “${e(r.decision.reason)}”${r.decision.authorityReference ? ` · authority ${e(r.decision.authorityReference)}` : ''}</span>` : 'waiting for a decision'}</dd></dl>`).join('') : '<p>This stock did not come from a purchase request.</p>';
   const receipts = table({ caption: 'Deliveries', head: ['Delivery', 'Supplier batch', 'Received / accepted / sent back'], attrs: 'data-lineage-receipts',
     rows: l.receipts.map(g => [a(g.number, 'data-lineage-receipt'), e(g.supplierLot), `${g.receivedQty} / ${g.acceptedQty} / ${g.rejectedQty} ${e(g.unit)}`]), empty: 'None.' });
   const lots = l.storesLots.length ? l.storesLots.map(r => `<dl data-lineage-lots><dt>Supplier batch</dt><dd>${a(r.lot.supplierLot, 'data-lineage-lot')} · ${e(r.lot.supplier)} · expiry ${e(expiry(r.lot.expiresOn))}</dd>` +
-    `<dt>Stores</dt><dd>accepted ${r.accepted}${r.countAdjustment ? ` ${r.countAdjustment < 0 ? "−" : "+"} count adjustment ${Math.abs(r.countAdjustment)}` : ""} = on hand ${r.onHand} + issued ${r.issued}${r.ritualIssued ? ` + issued to rituals ${r.ritualIssued}` : ""}${r.returned ? ` + returned to supplier ${r.returned}` : ""} ${e(r.unit)}</dd><dt>Kitchen</dt><dd>received ${r.kitchenReceived} = remaining ${r.kitchenRemaining} + used by batches ${r.batchConsumption}${r.discarded ? ` + discarded ${r.discarded}` : ''}</dd>` +
+    `<dt>Stores</dt><dd>accepted ${r.accepted}${r.countAdjustment ? ` ${r.countAdjustment < 0 ? "−" : "+"} count adjustment ${Math.abs(r.countAdjustment)}` : ""} = on hand ${r.onHand} + issued ${r.issued}${r.ritualIssued ? ` + issued to rituals ${r.ritualIssued}` : ""}${r.returned ? ` + returned to supplier ${r.returned}` : ""} ${e(r.unit)}</dd>` + (r.lot.goods ? '' : `<dt>Kitchen</dt><dd>received ${r.kitchenReceived} = remaining ${r.kitchenRemaining} + used by batches ${r.batchConsumption}${r.discarded ? ` + discarded ${r.discarded}` : ''}</dd>`) +
     `<dt>Adds up?</dt><dd><span data-lineage-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span></dd></dl>`).join('') : '<p>None.</p>';
   const issues = table({ caption: 'Sent to the kitchen or handed out', head: ['Sent', 'Quantity', 'When', 'Kitchen confirmed or given to'], numeric: [1], attrs: 'data-lineage-issues',
     rows: l.issues.map(i => [a(i.number, 'data-lineage-issue'), `${i.quantity} ${e(i.unit)}`, e(ist(i.issuedAt)), kitchenStatus(i, who)]), empty: 'Nothing sent yet.' });
   const batches = table({ caption: 'Cooked batches', head: ['Batch', 'Offering', 'Used from this stock'], numeric: [2], attrs: 'data-lineage-batches',
     rows: l.batches.map(b => [a(b.batch.batchCode, 'data-lineage-batch'), `${e(b.offering)} · ${e(b.serviceDate)} · produced ${b.batch.producedQty}${b.otherLots.length ? ` · also ${e(b.otherLots.join(', '))}` : ''}`,
       `<span data-batch-consumed="${e(b.batch.batchCode)}:${b.fromTheseLots}">${b.fromTheseLots}</span>`]), empty: 'Not consumed yet.' });
-  const events = l.events ? step(6, 'Every recorded step (allowed and refused)', table({ caption: 'Evidence', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-lineage-events',
+  // GK-1: other goods never reach the kitchen, so their trace ends with the hand-out.
+  const goods = [...l.requests, ...l.storesLots.map(r => r.lot)].some(x => x.goods);
+  const events = l.events ? step(goods ? 5 : 6, 'Every recorded step (allowed and refused)', table({ caption: 'Evidence', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-lineage-events',
     rows: l.events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(who(x.actor))} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
       x.outcome === 'allowed' ? chip('allowed', 'ok') : chip('refused: ' + (x.reason ?? ''), 'danger')]), empty: '' })) : '';
-  const verdict = l.reconciled ? 'Every gram is accounted for, from the request to the cooked batches.' : 'Something does not add up. Look at step 3 for the batch that is off, and call the storekeeper.';
+  const verdict = l.reconciled ? goods ? 'Everything is accounted for, from the request to the hand-outs.' : 'Every gram is accounted for, from the request to the cooked batches.' : 'Something does not add up. Look at step 3 for the batch that is off, and call the storekeeper.';
   return `<p class="drawer-lead" data-lineage-root="${e(l.root.kind)}:${e(l.root.label)}">Where <strong>${e(l.root.label)}</strong> came from and where it went. ${okChip(l.reconciled)}</p><p data-lineage-verdict>${verdict}</p>` +
     step(1, 'Who asked and who approved', requests) + step(2, 'Deliveries', receipts) + step(3, 'In stores', lots) +
-    step(4, 'Sent to the kitchen or handed out', issues) + step(5, 'Cooked batches that used it', batches) + events;
+    step(4, goods ? 'Handed out' : 'Sent to the kitchen or handed out', issues) + (goods ? '' : step(5, 'Cooked batches that used it', batches)) + events;
 }
 
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
@@ -229,7 +231,7 @@ export async function storesTemplePage(h: HospitalityServices, session: string, 
   if (b === 'lineage' && !c) {
     const ref = query.get('ref') ?? '';
     const l = await optional(() => h.stores.lineage(session, { ref }));
-    return { main, drawer: drawer({ id: 'lineage-title', title: 'Trace ' + ref, subtitle: 'From the request to the cooked batch', close: storesUrl,
+    return { main, drawer: drawer({ id: 'lineage-title', title: 'Trace ' + ref, subtitle: 'From the request to where it was used', close: storesUrl,
       body: l ? lineageBody(l, storesLineageUrl, login => personName(people, login)) : '<p data-lineage-missing>No purchase request, receipt, issue, supplier lot or batch with this reference at this temple.</p>' }) };
   }
   return null;
@@ -242,7 +244,7 @@ function ministryCard(r: MinistryView['rows'][number], people: People) {
   const trace = `<form method="get" action="${ministryStoresUrl}/lineage" class="filters-inline"><input type="hidden" name="temple" value="${e(r.temple.id)}"><label for="mref-${e(r.temple.id)}">Trace a request, batch or delivery</label><input id="mref-${e(r.temple.id)}" name="ref" required maxlength="80" placeholder="For example SR/000001"><button type="submit" class="btn-secondary">Trace</button></form>`;
   return `<article class="ministry-card stores-temple-card" data-ministry-stores-card="${e(r.temple.id)}" data-tone="${look ? 'urgent' : 'calm'}">
     <p class="path-eyebrow">${look ? 'Needs a look' : 'All in order'}</p><h3>${e(r.temple.name)}</h3>
-    <p>${look ? e(look) + '.' : 'Every stock batch adds up and nothing is waiting.'} ${r.requests.received} delivered, ${r.issues} sent to the kitchen, ${r.reconciledLots} of ${r.lots} batches add up.</p>
+    <p>${look ? e(look) + '.' : 'Every stock batch adds up and nothing is waiting.'} ${r.requests.received} delivered, ${r.issues} sent to the kitchen or handed out, ${r.reconciledLots} of ${r.lots} batches add up.</p>
     ${eo ? personCard(eo, 'executive-officer', 'Temple contact') : roleEmptyCard('executive-officer', 'Temple contact')}${trace}</article>`;
 }
 function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
@@ -250,7 +252,7 @@ function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
   const rows = v.rows.map(r => [`<span data-ministry-stores="${e(r.temple.id)}">${e(r.temple.name)}</span>`, e(r.temple.jurisdiction), String(r.requests.pending), String(r.requests.approved + r.requests.partial),
     String(r.requests.received), String(r.requests.rejected), String(r.receipts), String(r.issues), `${r.reconciledLots}/${r.lots}`,
     `<form method="get" action="${ministryStoresUrl}/lineage" class="filters-inline"><input type="hidden" name="temple" value="${e(r.temple.id)}"><label class="sr-only" for="ref-${e(r.temple.id)}">Reference</label><input id="ref-${e(r.temple.id)}" name="ref" required maxlength="80" placeholder="Request, lot or batch"><button type="submit" class="btn-secondary">Trace</button></form>`]);
-  return drawer({ id: 'page-title', title: 'Kitchen stores in your temples', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · temples that need a look come first`, close: '/ministry',
+  return drawer({ id: 'page-title', title: 'Procurement and stores in your temples', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · temples that need a look come first`, close: '/ministry',
     body: cards + `<details class="path-more work-more" data-ministry-stores-more><summary>More details: counts for every temple</summary><div class="path-more-body"><p class="note">Counts and lot reconciliation for the temples in your scope only. Trace a request number, supplier lot or batch code to see its full lineage.</p>` + pendingNote(v.pending) +
       section('Temples', table({ caption: 'Stores by temple', head: ['Temple', 'District', 'Awaiting decision', 'Open', 'Received', 'Rejected', 'Receipts', 'Issues', 'Lots reconciled', 'Trace'],
         numeric: [2, 3, 4, 5, 6, 7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-stores-table' })) + '</div></details>' });

@@ -89,11 +89,12 @@ function budgetsDrawer(v: Board, people: People = {}) {
   return drawer({ id: 'proc-budgets-title', title: 'Budgets', subtitle: 'Money set aside for the year. No order can go over it (rule PX-2).', close: back, body: '<p class="drawer-lead">The accountant records each budget head; a different person approves it.</p>' + goesTo(v, people, 'appointed-administrator', 'Approved by') + ((record + decide) || '<p>Nothing to do for you here.</p>') });
 }
 function indentsDrawer(v: Board, people: People = {}) {
-  const items = [...v.ingredients.map(i => ['ingredient:' + i.id, i.name + ' (ingredient)']), ...v.consumables.map(i => ['consumable:' + i.id, i.name + ' (consumable)'])];
+  const items = [...v.ingredients.map(i => ['ingredient:' + i.id, i.name + ' (ingredient)']), ...v.consumables.map(i => ['consumable:' + i.id, i.name + ' (consumable)']),
+    ...Object.entries(v.goodsKinds).map(([k, label]) => ['goods:' + k, 'Other goods: ' + label])];
   const budgets = v.budgets.filter(b => b.status === 'approved');
   const raise = v.can.raise && budgets.length ? section('Ask to buy (purchase request)', form('/v1/procurement/indents', 'indent-raise', hidden('requestKey', key('ind')) + select('budget', 'Budget head', budgets.map(b => [b.id, `${b.head} · ${b.name}`])) +
-    input('purpose', 'What it is for (for example: rice for the month)', 'required minlength="5" maxlength="200"') + input('requiredBy', 'Needed by', 'required type="date"') +
-    textarea('lines', `Lines, one per line: item; quantity; estimated rate (₹). Items: ${items.map(i => i.join(' ')).join(', ') || 'none'}`, `data-rows="indent" required rows="4" data-options="${e(JSON.stringify(items))}"`), 'Send for approval')) : '';
+    input('purpose', 'What it is for (for example: rice for the month, or bulbs for the main hall)', 'required minlength="5" maxlength="200"') + input('requiredBy', 'Needed by', 'required type="date"') +
+    textarea('lines', `Lines, one per line: item; quantity; estimated rate (₹). For other goods add: ; name; unit. Items: ${items.map(i => i.join(' ')).join(', ') || 'none'}`, `data-rows="indent" required rows="4" data-options="${e(JSON.stringify(items))}" data-units="${e(JSON.stringify(v.goodsUnits))}"`), 'Send for approval')) : '';
   const pending = v.indents.filter(i => i.status === 'pending'), approved = v.indents.filter(i => i.status === 'approved');
   const decide = v.can.approve && pending.length ? section('Approve a purchase request', form('/v1/procurement/indents/decide', 'indent-decide', select('indent', 'Indent', pending.map(i => [i.id, `${i.number} · ${money(i.estimateMinor)}`])) + decision + reason, 'Record decision')) : '';
   const indentPicker = () => '<label>Approved request (indent) <select name="indent" required><option value="">Choose a request</option>' +
@@ -139,7 +140,7 @@ function orderDrawer(v: Board, o: Awaited<ReturnType<H['procurement']['order']>>
     input('line', 'Order line n', 'required inputmode="numeric"') + input('receivedQty', 'Received', 'required inputmode="numeric"') + input('acceptedQty', 'Accepted', 'required inputmode="numeric"') +
     input('supplierRef', 'Delivery challan', 'required maxlength="40"') + input('supplierLot', 'Lot', 'maxlength="40"'), 'Record receipt')) : '';
   const lines = table({ caption: 'Lines', head: ['n', 'Item', 'Qty', 'Rate', 'Received', 'Invoiced'], numeric: [0, 2, 3, 4, 5], attrs: 'data-order-lines',
-    rows: ord.lines.map(l => [String(l.n), e(l.name), String(l.quantity), money(l.rateMinor), String(l.acceptedQty), String(l.invoicedQty)]), empty: '' });
+    rows: ord.lines.map(l => [String(l.n), e(l.name), `${l.quantity} ${e(l.unit)}`, money(l.rateMinor), String(l.acceptedQty), String(l.invoicedQty)]), empty: '' });
   const trail = table({ caption: 'Lineage', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-order-events', rows: (o.events ?? []).map(x => [String(x.seq), e(x.action), e(x.outcome)]), empty: 'No events.' });
   const sourceWords: Record<string, string> = { quotes: 'prices from quotations', tender: 'prices from an awarded tender', rate_contract: 'prices from a rate contract' };
   const path = indent ? workPath(indentStops(v, indent, people), people, { kicker: `Buying for: ${indent.purpose}`, viewer: v.personId, attr: `data-indent-path="${e(indent.number)}"` }) : '';

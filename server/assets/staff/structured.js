@@ -12,7 +12,8 @@ const schemas = {
   timings: ['Darshan hours (IST)', '|', ['Session','Opening time','Closing time']],
   checks: ['Cleaning checklist', ';', ['Task','Critical','Photo required'], [1,2]],
   entries: ['Calendar entries', ';', ['Date','Tithi','Paksha','Festival'], [1,2,3]],
-  indent: ['Items to purchase', ';', ['Item','Quantity','Estimated rate (₹)']],
+  // Name and unit are asked only for other goods (bulbs, pooja items...); the wire format keeps them last: item;quantity;rate[;name;unit].
+  indent: ['Items to purchase', ';', ['Item','What exactly','Counted in','Quantity','Estimated rate (₹)'], [1,2]],
   invoice: ['Invoice items', '=@+', ['Line number','Quantity','Unit rate (₹)','Tax (₹)']],
   rates: ['Quotation', '=', ['Line number','Rate (₹)']],
   bid: ['Bid prices', '=', ['Item code','Rate (₹)']],
@@ -37,11 +38,14 @@ const choices = {
   Decision: [['verified','Verified'],['returned','Returned']],
 };
 
+const isGoods = item => String(item).startsWith('goods:');
+
 export function decodeRows(key, value) {
   const sep = schemas[key][1];
   return value.split(key in lists ? ',' : '\n').filter(s => s.trim()).map(line => {
     const parts = (key === 'invoice' ? line.split(/[=@+]/) : sep ? line.split(sep) : [line]).map(x => x.trim());
     if (key === 'checks') return [parts[0], parts.includes('critical'), parts.includes('photo')];
+    if (key === 'indent') return [parts[0], parts[3] ?? '', parts[4] ?? '', parts[1] ?? '', parts[2] ?? ''];
     if (key === 'bank' && parts.length > 6) return [...parts.slice(0,5), parts.slice(5).join(', ')];
     return parts;
   });
@@ -51,6 +55,7 @@ export function encodeRows(key, rows) {
   return rows.filter(row => row.some(Boolean)).map(row => {
     if (key === 'checks') return [row[0], row[1] && 'critical', row[2] && 'photo'].filter(Boolean).join('; ');
     if (key === 'invoice') return row[0] + '=' + row[1] + '@' + row[2] + '+' + row[3];
+    if (key === 'indent') return [row[0], row[3], row[4], ...(isGoods(row[0]) ? [row[1], row[2]] : [])].join(';');
     return row.join(schemas[key][1]);
   }).join(key in lists ? ',' : '\n');
 }
@@ -67,6 +72,7 @@ function rowEditor(source) {
   if (!label || !schemas[key] || source.disabled || source.readOnly) return;
   const [title, sep, columns, optional = []] = schemas[key];
   const items = source.dataset.options && JSON.parse(source.dataset.options);
+  const units = source.dataset.units && JSON.parse(source.dataset.units).map(u => [u, u]);
   const required = source.required;
   const fieldset = element('fieldset');
   fieldset.className = 'staff-rows';
@@ -85,9 +91,11 @@ function rowEditor(source) {
   function sync() {
     const values = [...rows.children].map(row => {
       const controls = [...row.querySelectorAll('input,select')];
+      const goods = key === 'indent' && isGoods(controls[0].value);
+      if (key === 'indent') for (const c of [controls[1], controls[2]]) { c.disabled = !goods; c.closest('label').hidden = !goods; }
       const data = controls.map(c => c.type === 'checkbox' ? c.checked : c.value.trim());
       controls.forEach((c,i) => {
-        c.required = !optional.includes(i) && (required || data.some(Boolean));
+        c.required = (goods || !optional.includes(i)) && (required || data.some(Boolean));
         const delimiters = key in lists ? ',' : sep;
         const invalid = c.type !== 'checkbox' && !(key === 'bank' && i === 5) && [...delimiters].some(d => data[i].includes(d));
         c.setCustomValidity(invalid ? 'Remove the separator character (' + delimiters + ') from this field.'
@@ -105,7 +113,7 @@ function rowEditor(source) {
     row.className = 'staff-row';
     columns.forEach((name,i) => {
       // A column named Person takes its choices from data-options too (committee members picked by name and phone).
-      const options = name === 'Item' || (name === 'Person' && items) ? items : choices[name];
+      const options = name === 'Item' || (name === 'Person' && items) ? items : name === 'Counted in' ? units : choices[name];
       const c = element(options ? 'select' : 'input');
       const value = data[i] ?? '';
       if (options) {
@@ -115,13 +123,14 @@ function rowEditor(source) {
         c.type = 'checkbox';
         c.checked = c.defaultChecked = !!value;
       } else {
+        if (name === 'What exactly') { c.minLength = 2; c.maxLength = 80; c.placeholder = 'LED bulb 9W, white'; }
         if (/date$/i.test(name)) c.type = 'date';
         if (/time/i.test(name)) c.type = 'time';
         if (/₹|quantity|weight/i.test(name)) c.inputMode = 'decimal';
         if (/^(Days|Line number|Step number)$/.test(name)) c.inputMode = 'numeric';
         c.defaultValue = c.value = value;
       }
-      const l = element('label', name + (optional.includes(i) && c.type !== 'checkbox' ? ' (optional)' : ''));
+      const l = element('label', name + (optional.includes(i) && c.type !== 'checkbox' && key !== 'indent' ? ' (optional)' : ''));
       l.append(c);
       row.append(l);
     });

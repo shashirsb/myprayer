@@ -197,7 +197,7 @@ const duties: Record<string, [string, string][]> = {
   ],
   'accommodation/housekeeping': [['room.ready.release','Check the cleaning record and inspect the room before releasing it as ready.']],
   stores: [
-    ['purchase.request.raise', 'Choose New purchase request and enter the ingredient, quantity and date needed. Another officer reviews it.'],
+    ['purchase.request.raise', 'Choose New purchase request, pick the kind of purchase, then enter the item, quantity and date needed. Another officer reviews it.'],
     ['stores.receipt.record', 'Open an approved purchase request. Match the delivery, supplier lot and accepted quantity.'],
   ],
   refunds: [
