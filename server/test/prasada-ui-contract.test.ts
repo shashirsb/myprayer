@@ -45,7 +45,7 @@ const linksOf = (html: string, names: Names) => [...new Set([...html.matchAll(/<
 export function prasadaPages(r: Awaited<ReturnType<typeof prasadaWorld>>['records'], day: (n: number) => string) {
   const p = '/temple/prasada', k = '/temple/kitchen';
   const issue = (slot: string, d: string) => p + '/issue?slot=' + slot + '&day=' + d;
-  return [p, p + '?day=' + day(1), p + '/setup', issue(r.freeSlot.id, day(0)), issue(r.paidSlot.id, day(0)), issue(r.closedSlot.id, day(0)),
+  return [p, p + '?day=' + day(1), p + '/setup', p + '/times', issue(r.freeSlot.id, day(0)), issue(r.paidSlot.id, day(0)), issue(r.closedSlot.id, day(0)),
     ...[r.notServed, r.partly, r.served, r.couponPaid, r.cancelled, r.later].map(c => p + '/coupons/' + c.id),
     k, k + '?day=' + day(1), k + '/stock', k + '/plans/new?slot=' + r.paidSlot.id + '&day=' + day(0), k + '/plans/' + r.plan.id, k + '/plans/' + r.donePlan.id + '?day=' + day(0)];
 }

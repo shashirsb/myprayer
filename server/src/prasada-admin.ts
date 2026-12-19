@@ -1,0 +1,109 @@
+// Prasada administrator pages (mockup approved 2026-12-19 21:07 IST, boards A1 to A3): Today, Items and prices, Serving times. Presentation only:
+// every form posts to the same /v1/prasada and /v1/hospitality/rates endpoints with the same fields and the same permission checks as before.
+import { drawer, escapeHtml } from './drawer.ts';
+import { rupees } from './fund-policy.ts';
+import { chip, table } from './layout.ts';
+import type { Prasada } from './prasada.ts';
+import { hospitalityRoles } from './hospitality-boards.ts';
+import type { Crew } from './hospitality-boards.ts';
+import { form, hidden, input, reason, select } from './hospitality-view.ts';
+import { dayWords, peopleCards } from './work-board.ts';
+
+const e = escapeHtml;
+type PrasadaView = Awaited<ReturnType<Prasada['overview']>>;
+// Local copy of prasadaUrl: hospitality-view imports this file, so its constants are not ready when this one loads.
+const prasadaUrl = '/temple/prasada';
+export const itemsUrl = prasadaUrl + '/setup', timesUrl = prasadaUrl + '/times';
+
+const priceOf = (v: PrasadaView, id: string) => v.prices.find(p => p.offering === id)?.rate ?? null;
+const pending = (v: PrasadaView, id: string) => v.rates.find(r => r.target === id && r.status === 'pending');
+// Where an item stands: free or priced items are on the counter; a paid item without an approved price waits for approval or for a price.
+function standing(v: PrasadaView, o: PrasadaView['offerings'][number]) {
+  if (o.status !== 'active') return { chip: chip('Stopped', 'neutral'), price: o.charge === 'free' ? 'Free' : '' , waiting: false };
+  if (o.charge === 'free') return { chip: chip('✓ On the counter', 'neutral'), price: 'Free', waiting: false };
+  const r = priceOf(v, o.id), p = pending(v, o.id);
+  if (r) return { chip: chip('✓ On the counter', 'neutral'), price: rupees(r.amountMinor), waiting: false };
+  if (p) return { chip: chip('Waiting for the approver', 'warn'), price: rupees(p.amountMinor) + ' asked', waiting: true };
+  return { chip: chip('Needs a price', 'warn'), price: 'No price yet', waiting: true };
+}
+const slotChip = (s: PrasadaView['slots'][number]) => s.status === 'open' ? chip('Open', 'ok') : chip('✓ Closed', 'neutral');
+const left = (s: PrasadaView['slots'][number]) => Math.max(0, s.capacity - s.allocated);
+// A div, not a section: the page-tabs script turns sibling sections with headings into tabs.
+const card = (title: string, body: string, attr = '') => `<div class="pa-card"${attr ? ' ' + attr : ''}><h2>${e(title)}</h2>${body}</div>`;
+const btn = (label: string, href: string, primary = false) => `<a class="button${primary ? '' : ' btn-secondary'}" href="${e(href)}">${e(label)}</a>`;
+
+// ---- Today ----
+export function todayBoard(v: PrasadaView, crew: Crew) {
+  const r = hospitalityRoles(crew.eoFinal, 'prasada');
+  const today = v.date === v.today;
+  const active = v.module.state === 'active';
+  const first: string[] = [];
+  const row = (title: string, text: string, action: string) => `<div class="pa-job"><div><b>${e(title)}</b><span>${e(text)}</span></div><div>${action}</div></div>`;
+  for (const o of v.offerings.filter(x => x.status === 'active' && x.charge === 'paid')) {
+    if (priceOf(v, o.id)) continue;
+    const p = pending(v, o.id);
+    first.push(p ? row(`${o.name} has no price yet`, `Asked ${rupees(p.amountMinor)} per ${o.unit}. The approver decides. Coupons for it wait until then.`, chip('Waiting for approval', 'warn'))
+      : row(`${o.name} has no price yet`, 'Coupons for it cannot be given until a price is approved.', v.can.proposeRate ? btn('Ask for a price', itemsUrl, true) : ''));
+  }
+  if (active && !v.slots.length && v.offerings.some(o => o.status === 'active') && (v.can.configure || v.can.stock))
+    first.push(row(`${today ? 'Today' : dayWords(v.date, v.today)} has no serving times`, 'Add when each item is given out and how many.', btn('Add serving times', timesUrl + '?day=' + v.date, true)));
+  if (active && !v.offerings.some(o => o.status === 'active') && v.can.configure) first.push(row('Nothing is set up to serve', 'Add the first item, for example Anna dana lunch.', btn('Add an item', itemsUrl, true)));
+  const doFirst = card('Do these first', first.length ? first.join('') : '<p class="pa-none">Nothing is waiting for you.</p>', 'data-pa="first"');
+
+  const slots = table({ caption: 'Today at the counter', head: ['Item', 'Time', 'Given', 'Served', 'Left', 'Status'], numeric: [2, 3, 4],
+    rows: v.slots.map(s => { const o = v.offerings.find(x => x.id === s.offeringId);
+      return [`<b>${e(s.offeringName)}</b><br><small>${o?.charge === 'free' ? 'free' : e(standing(v, o!).price)} · ${e(o?.unit ?? '')}</small>`, e(s.start + '–' + s.end), String(s.allocated), String(s.fulfilled), `<span data-remaining="${left(s)}">${left(s)}</span>`, slotChip(s)]; }),
+    attrs: 'data-today-slots', empty: 'Nothing is being served on this day yet.' });
+  const counterCard = card(today ? 'Today at the counter' : 'At the counter on ' + dayWords(v.date, v.today), slots + `<p class="pa-actions">${v.can.configure || v.can.stock ? btn('Serving times', timesUrl + '?day=' + v.date) : ''}${btn('Coupons', prasadaUrl + '/coupons?day=' + v.date)}</p>`, 'data-pa="counter"');
+
+  const items = table({ caption: 'Items and prices', head: ['Item', 'Price', 'Where it stands'], numeric: [1],
+    rows: v.offerings.map(o => { const s = standing(v, o); return [`<b>${e(o.name)}</b>`, e(s.price), s.chip]; }), attrs: 'data-today-items', empty: 'No items yet.' });
+  const itemsCard = card('Items and prices', items + `<p class="pa-actions">${btn('Items and prices', itemsUrl)}</p>`, 'data-pa="items"');
+
+  const who = card('Who does what in prasada', `<p class="pa-lead">${v.can.configure ? 'You add items and serving times and ask for prices. ' : ''}The people below do the rest.</p>` +
+    peopleCards('Kitchen', r.kitchen, crew.people, { skipYou: true }) + peopleCards('Counter', r.server, crew.people, { skipYou: true }) +
+    peopleCards('Who approves prices', r.rateApprover, crew.people, { skipYou: true }), 'data-pa="who"');
+  return `<div class="pa-page">${doFirst}<div class="pa-two">${counterCard}${itemsCard}</div>${who}</div>`;
+}
+
+// ---- Items and prices ----
+export function itemsPage(v: PrasadaView, crew: Crew, templeName: string) {
+  const r = hospitalityRoles(crew.eoFinal, 'prasada');
+  const offerings = v.offerings.filter(o => o.status === 'active');
+  const paid = offerings.filter(o => o.charge === 'paid').map(o => [o.id, o.name] as [string, string]);
+  const unpriced = paid.filter(([id]) => !priceOf(v, id));
+  const priceForm = v.can.proposeRate && paid.length ? card(unpriced.length ? `Set the price for ${unpriced.map(x => x[1]).join(', ')}` : 'Change a price',
+    form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Item', unpriced.length ? unpriced : paid) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') +
+      input('effectiveFrom', 'From (IST)', `type="date" required value="${e(v.today)}"`) + input('reason', 'Why this price', 'minlength="5" maxlength="250" required value="Price for the counter."'), 'Send price for approval') +
+    '<p class="pa-lead">A different person approves the price. Until then coupons for it cannot be given.</p>' + peopleCards('Who approves it', r.rateApprover, crew.people, { skipYou: true }), 'data-pa="price"') : '';
+  const all = table({ caption: 'All items', head: ['Item', 'Kind', 'Given as', 'Most on one coupon', 'Price', 'Where it stands', 'Next step'], numeric: [3],
+    rows: v.offerings.map(o => { const s = standing(v, o);
+      const next = o.status !== 'active' ? '' : o.charge === 'paid' && s.waiting && !pending(v, o.id) ? (v.can.proposeRate ? 'Ask for a price' : 'Waiting for a price') : (v.can.configure || v.can.stock ? `<a href="${e(timesUrl)}">Serving times</a>` : '');
+      return [`<b>${e(o.name)}</b><br><small>${e(o.code ?? '')}</small>`, o.kind === 'meal' ? 'Meal' : 'Prasada', e(o.unit), String(o.perReservationLimit), e(s.price), s.chip, next]; }), attrs: 'data-items', empty: 'No items yet.' });
+  const add = v.can.configure ? card('Add an item', form('/v1/prasada/offerings', 'offering-create', input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) +
+    input('unit', 'Given as (packet, plate, cup…)', 'required minlength="2" maxlength="20"') + select('charge', 'Do devotees pay?', [['free', 'No, free'], ['paid', 'Yes (price approved before use)']]) +
+    input('perReservationLimit', 'Most on one coupon', 'type="number" min="1" max="20" required value="2"') +
+    input('code', 'Short code: 2 to 24 letters, digits or dashes, no spaces (e.g. LADDU or ANNA-1)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"'), 'Add item'), 'data-pa="add"') : '';
+  const body = `<div class="pa-page">${priceForm}${card('All items', all)}${add}</div>`;
+  return drawer({ id: 'prasada-items-title', title: 'Items and prices', subtitle: 'Everything the counter gives out, and the one thing each needs next. ' + templeName, close: prasadaUrl, back: prasadaUrl, backLabel: 'Today', body });
+}
+
+// ---- Serving times ----
+export function timesPage(v: PrasadaView, crew: Crew, o: { slot: string; prev: string; next: string }) {
+  const offerings = v.offerings.filter(x => x.status === 'active');
+  const chosen = v.slots.find(s => s.id === o.slot);
+  const nav = `<p class="pa-actions"><span>Day</span><a class="button btn-secondary" href="${e(timesUrl + '?day=' + o.prev)}">‹ ${e(dayWords(o.prev, v.today))}</a><span class="pa-day">${e(dayWords(v.date, v.today))}</span><a class="button btn-secondary" href="${e(timesUrl + '?day=' + o.next)}">${e(dayWords(o.next, v.today))} ›</a></p>`;
+  const rows = table({ caption: 'Serving times', head: ['Item', 'Time', 'Room for', 'Given', 'Served', 'Left', 'Status', ''], numeric: [2, 3, 4, 5],
+    rows: v.slots.map(s => [`<b>${e(s.offeringName)}</b>`, e(s.start + '–' + s.end), String(s.capacity), String(s.allocated), String(s.fulfilled), String(left(s)), slotChip(s),
+      v.can.stock || v.can.configure ? `<a href="${e(timesUrl + '?day=' + v.date + '&slot=' + s.id)}#change">${s.status === 'open' ? 'Change' : 'Reopen'}</a>` : '']), attrs: 'data-times', empty: 'No serving times on this day.' });
+  const change = (v.can.stock || v.can.configure) && v.slots.length ? `<div class="pa-card pa-soft" id="change"><h2>${chosen ? `Change: ${e(chosen.offeringName)} ${e(chosen.start)}–${e(chosen.end)}` : 'Change how many can be served, or close a serving time'}</h2>` +
+    form('/v1/prasada/stock', 'slot-stock', select('slot', 'Serving time', v.slots.map(s => [s.id, `${s.offeringName} ${s.start}–${s.end} (room for ${s.capacity}, ${s.allocated} given)`]), chosen?.id) +
+      input('capacity', 'How many can be served (never below what is already given)', 'type="number" min="0"' + (chosen ? ` value="${chosen.capacity}"` : '')) +
+      select('status', 'Serving time', [['open', 'Open'], ['closed', 'Closed (no new coupons)']], chosen?.status) + reason('Why'), 'Save') + '</div>' : '';
+  const add = (v.can.configure || v.can.stock) && offerings.length ? card('Add a serving time', form('/v1/prasada/slots', 'slot-create', select('offering', 'Item', offerings.map(x => [x.id, x.name])) +
+    input('date', 'Day (IST)', `type="date" required value="${e(v.date)}"`) + input('start', 'From', 'type="time" required') + input('end', 'Until', 'type="time" required') +
+    input('capacity', 'How many can be served', 'type="number" min="1" required'), 'Add serving time'), 'data-pa="add-time"') : '';
+  const none = !offerings.length ? `<p class="pa-lead">Add an item first on <a href="${e(itemsUrl)}">Items and prices</a>.</p>` : '';
+  return drawer({ id: 'prasada-times-title', title: 'Serving times', subtitle: 'When each item is given out, and how many. A closed time gives no new coupons.', close: prasadaUrl, back: prasadaUrl, backLabel: 'Today',
+    body: `<div class="pa-page">${nav}${card(dayWords(v.date, v.today).replace(/^./, (c: string) => c.toUpperCase()), rows)}${change}${add}${none}</div>` });
+}

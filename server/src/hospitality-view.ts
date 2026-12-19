@@ -15,6 +15,7 @@ import { chip, countLinks, section, table } from './layout.ts';
 import type { Prasada, traceHospitality } from './prasada.ts';
 import { bookingSignpost, couponSignpost, hospitalityRoles, decisionsBoard, frontDeskBoard, servingBoard, waitingOnOthers } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
+import { todayBoard } from './prasada-admin.ts';
 import { moreDetails, nameOf, needHelp, peopleCards, setupSteps, workBoard, workButton } from './work-board.ts';
 import type { SetupStep, WorkItem } from './work-board.ts';
 const housekeepingUrl = '/temple/accommodation/housekeeping';
@@ -242,6 +243,13 @@ export function prasadaPage(v: PrasadaView, templeName: string, crew?: Crew) {
       rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'prasada' });
     const waiting = waitingOnOthers({ rates: v.rates, blocks: [], personId: v.personId, crew, today: v.today, module: 'prasada' });
     const board = active ? servingBoard(v, crew, { serveForm, issueUrl: (slot: string) => issueCouponUrl(slot, v.date), couponUrl }) : '';
+    // The people who set up, price or decide get the Today board (mockup A1); the serving board with its Serve box and Give links stays under More details.
+    if (v.can.configure || v.can.stock || v.can.proposeRate || v.can.decideRate) {
+      return drawer({ id: 'page-title', title: 'Today', subtitle: `Prasada and meals · ${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: '',
+        body: moduleBanner('Food and prasada service', v.module.state) + decide + todayBoard(v, crew) + waiting + moreDetails('More details: serve or give a coupon here, other dates, all coupons and prices', board + filter +
+          countLinks('Service for the selected date', [[v.slots.length, 'Service slots', 'service-slots'], [v.slots.filter(s => s.status === 'open' && s.capacity > s.allocated).length, 'Open slots with capacity', 'service-slots'], [v.coupons.length, 'Coupons', 'coupons']]) +
+          section('Service slots', slots, { id: 'service-slots' }) + section('Coupons', coupons, { id: 'coupons' }) + ratesSection(v.rates, v.can.decideRate, v.personId), v.date !== v.today ? 'open' : '') });
+    }
     return drawer({ id: 'page-title', title: 'Prasada and meals', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
       body: moduleBanner('Food and prasada service', v.module.state) + decide + board + waiting + moreDetails('More details: other dates, all serving times, coupons and prices', filter +
         countLinks('Service for the selected date', [[v.slots.length, 'Service slots', 'service-slots'], [v.slots.filter(s => s.status === 'open' && s.capacity > s.allocated).length, 'Open slots with capacity', 'service-slots'], [v.coupons.length, 'Coupons', 'coupons']]) +

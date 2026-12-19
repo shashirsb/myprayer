@@ -8,7 +8,7 @@ const sizes = [['laptop', 1280, 800], ['phone', 390, 844]].filter(s => !process.
 mkdirSync(out, { recursive: true });
 const p = '/temple/prasada', k = '/temple/kitchen';
 const screens = [
-  ['admin', '01-home', '/temple'], ['admin', '02-prasada', p], ['admin', '03-setup', p + '/setup'], ['admin', '04-tomorrow', p + '?day=' + tomorrow],
+  ['admin', '01-home', '/temple'], ['admin', '02-prasada', p], ['admin', '03-setup', p + '/setup'], ['admin', '03b-times', p + '/times'], ['admin', '04-tomorrow', p + '?day=' + tomorrow],
   ['admin', '05-kitchen', k], ['admin', '06-kitchen-stock', k + '/stock'], ['admin', '07-plan-new', k + '/plans/new?slot=' + ids.paidSlot + '&day=' + today],
   ['admin', '08-plan', k + '/plans/' + ids.plan], ['admin', '09-plan-closed', k + '/plans/' + ids.donePlan + '?day=' + today],
   ['officer', '01-home', '/temple'], ['officer', '02-prasada', p], ['officer', '03-setup', p + '/setup'],

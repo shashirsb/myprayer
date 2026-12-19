@@ -41,12 +41,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -86,10 +89,13 @@
     "/temple/kitchen",
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot free tomorrow}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -173,7 +179,21 @@
        ]
       }
      }
-    },
+    }
+   ],
+   "links": [
+    "/temple/kitchen",
+    "/temple/prasada",
+    "/temple/prasada/give",
+    "/temple/prasada/serve",
+    "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada?milestones=1"
+   ]
+  },
+  "/temple/prasada/times": {
+   "status": 200,
+   "forms": [
     {
      "action": "/v1/prasada/slots",
      "method": "post",
@@ -250,6 +270,13 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
+    "/temple/prasada/times?day={day}&slot={slot being cooked}#change",
+    "/temple/prasada/times?day={day}&slot={slot closed}#change",
+    "/temple/prasada/times?day={day}&slot={slot cooked and closed}#change",
+    "/temple/prasada/times?day={day}&slot={slot free today}#change",
+    "/temple/prasada/times?day={day}&slot={slot paid today}#change",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -310,12 +337,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -395,12 +425,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -461,12 +494,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -563,12 +599,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -665,12 +704,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -736,12 +778,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -838,12 +883,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -888,12 +936,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -969,10 +1020,13 @@
     "/temple/kitchen",
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot free tomorrow}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1003,6 +1057,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1028,6 +1083,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1142,6 +1198,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1245,6 +1302,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1322,6 +1380,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1352,6 +1411,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1361,6 +1421,7 @@
    "/temple/prasada/give",
    "/temple/prasada/serve",
    "/temple/prasada/setup",
+   "/temple/prasada/times",
    "/temple/prasada?milestones=1"
   ]
  },
@@ -1388,7 +1449,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1410,7 +1474,10 @@
     "/temple/kitchen",
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1494,7 +1561,19 @@
        ]
       }
      }
-    },
+    }
+   ],
+   "links": [
+    "/temple/kitchen",
+    "/temple/prasada",
+    "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada?milestones=1"
+   ]
+  },
+  "/temple/prasada/times": {
+   "status": 200,
+   "forms": [
     {
      "action": "/v1/prasada/slots",
      "method": "post",
@@ -1569,6 +1648,13 @@
     "/temple/kitchen",
     "/temple/prasada",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
+    "/temple/prasada/times?day={day}&slot={slot being cooked}#change",
+    "/temple/prasada/times?day={day}&slot={slot closed}#change",
+    "/temple/prasada/times?day={day}&slot={slot cooked and closed}#change",
+    "/temple/prasada/times?day={day}&slot={slot free today}#change",
+    "/temple/prasada/times?day={day}&slot={slot paid today}#change",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1595,7 +1681,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1622,7 +1711,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1649,7 +1741,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1676,7 +1771,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1703,7 +1801,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1730,7 +1831,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1757,7 +1861,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1784,7 +1891,10 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1806,7 +1916,10 @@
     "/temple/kitchen",
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1835,6 +1948,7 @@
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1858,6 +1972,7 @@
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -1914,6 +2029,7 @@
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -2015,6 +2131,7 @@
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -2051,6 +2168,7 @@
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -2079,6 +2197,7 @@
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -2087,6 +2206,7 @@
    "/temple/kitchen",
    "/temple/prasada",
    "/temple/prasada/setup",
+   "/temple/prasada/times",
    "/temple/prasada?milestones=1"
   ]
  },
@@ -2177,6 +2297,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2262,6 +2383,7 @@
    "links": [
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2274,6 +2396,9 @@
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
+  },
+  "/temple/prasada/times": {
+   "status": 404
   },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 200,
@@ -2361,6 +2486,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2451,6 +2577,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2541,6 +2668,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2631,6 +2759,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2721,6 +2850,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2811,6 +2941,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2901,6 +3032,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2991,6 +3123,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3076,6 +3209,7 @@
    "links": [
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3192,6 +3326,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3277,6 +3412,7 @@
    "links": [
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3289,6 +3425,9 @@
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
+  },
+  "/temple/prasada/times": {
+   "status": 404
   },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 200,
@@ -3376,6 +3515,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3466,6 +3606,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3556,6 +3697,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3646,6 +3788,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3736,6 +3879,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3826,6 +3970,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3916,6 +4061,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -4006,6 +4152,7 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -4091,6 +4238,7 @@
    "links": [
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -4162,12 +4310,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4207,14 +4358,30 @@
     "/temple/kitchen",
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot free tomorrow}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
   "/temple/prasada/setup": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/kitchen",
+    "/temple/prasada",
+    "/temple/prasada/give",
+    "/temple/prasada/serve",
+    "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada?milestones=1"
+   ]
+  },
+  "/temple/prasada/times": {
    "status": 200,
    "forms": [
     {
@@ -4293,6 +4460,13 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
+    "/temple/prasada/times?day={day}&slot={slot being cooked}#change",
+    "/temple/prasada/times?day={day}&slot={slot closed}#change",
+    "/temple/prasada/times?day={day}&slot={slot cooked and closed}#change",
+    "/temple/prasada/times?day={day}&slot={slot free today}#change",
+    "/temple/prasada/times?day={day}&slot={slot paid today}#change",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4353,12 +4527,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4438,12 +4615,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4504,12 +4684,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4606,12 +4789,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4708,12 +4894,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4779,12 +4968,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4881,12 +5073,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -4931,12 +5126,15 @@
     "/temple/prasada/coupons/{coupon paid}",
     "/temple/prasada/coupons/{coupon partly served}",
     "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot being cooked}&day={day}",
     "/temple/prasada/issue?slot={slot free today}&day={day}",
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -5012,10 +5210,13 @@
     "/temple/kitchen",
     "/temple/prasada",
     "/temple/prasada/coupons/{coupon tomorrow}",
+    "/temple/prasada/coupons?day={day}",
     "/temple/prasada/give",
     "/temple/prasada/issue?slot={slot free tomorrow}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
+    "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -5046,6 +5247,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -5071,6 +5273,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -5185,6 +5388,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -5288,6 +5492,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -5365,6 +5570,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -5395,6 +5601,7 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -5404,6 +5611,7 @@
    "/temple/prasada/give",
    "/temple/prasada/serve",
    "/temple/prasada/setup",
+   "/temple/prasada/times",
    "/temple/prasada?milestones=1"
   ]
  },
@@ -5485,6 +5693,9 @@
     "/temple/prasada/serve",
     "/temple/prasada?milestones=1"
    ]
+  },
+  "/temple/prasada/times": {
+   "status": 404
   },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 200,
@@ -6400,6 +6611,9 @@
     "/temple/prasada?milestones=1"
    ]
   },
+  "/temple/prasada/times": {
+   "status": 404
+  },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 200,
    "forms": [
@@ -6905,6 +7119,9 @@
   "/temple/prasada/setup": {
    "status": 404
   },
+  "/temple/prasada/times": {
+   "status": 404
+  },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 404
   },
@@ -6962,6 +7179,9 @@
   "/temple/prasada/setup": {
    "status": 404
   },
+  "/temple/prasada/times": {
+   "status": 404
+  },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 404
   },
@@ -7017,6 +7237,9 @@
    "status": 404
   },
   "/temple/prasada/setup": {
+   "status": 404
+  },
+  "/temple/prasada/times": {
    "status": 404
   },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
@@ -7124,6 +7347,9 @@
     "/temple/prasada/serve",
     "/temple/prasada?milestones=1"
    ]
+  },
+  "/temple/prasada/times": {
+   "status": 404
   },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 404

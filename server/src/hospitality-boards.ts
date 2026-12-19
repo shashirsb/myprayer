@@ -9,6 +9,7 @@ import { isModuleAdministrator, moduleAdministrators } from './module-administra
 import { dayWords, nameOf, needHelp, peopleCards, plural, signpost, workBoard, workButton } from './work-board.ts';
 import type { WorkItem } from './work-board.ts';
 import { escapeHtml } from './drawer.ts';
+import { chip, table } from './layout.ts';
 
 const e = escapeHtml;
 // The roles that act on each part of the module at a temple, from the role templates (EO-final temples prepare and decide differently).
@@ -238,10 +239,17 @@ export function kitchenBoard(v: KitchenBoardView, crew: Crew, o: { planUrl: (id:
   const closed = v.plans.filter(p => p.plan.status === 'closed').length;
   const facts = `<ul class="work-facts" data-kitchen-facts><li><b>${v.plans.length}</b> ${v.plans.length === 1 ? 'plan' : 'plans'} today</li>${closed ? `<li><b>${closed}</b> closed</li>` : ''}<li><b>${v.lots.length}</b> stock ${v.lots.length === 1 ? 'lot' : 'lots'} in the store</li></ul>`;
   const nothing = !v.plans.length && !v.slots.length;
+  // Mockup A4: the day's cooking and the store as two small tables (the plan and stock links stay in the lists below).
+  const cookingTable = table({ caption: 'Cooking today', head: ['Serving time', 'Shift', 'Plan', 'Cooked', 'Served', 'Wasted', 'On hand', 'Next'], numeric: [2, 3, 4, 5, 6], attrs: 'data-cooking-today', empty: 'Nothing to cook yet.',
+    rows: [...v.plans.map(p => { const w = planWords(p);
+      return [`<b>${e(p.plan.offeringName)}</b>`, e(p.plan.shift), String(p.plan.plannedQty), String(p.produced), String(p.served), String(p.wasted), String(p.produced - p.served - p.wasted), chip(w.label, w.tone === 'ok' ? 'neutral' : 'warn')]; }),
+      ...v.slots.filter(sl => !planned.has(sl.id)).map(sl => [`<b>${e(sl.offeringName)}</b> ${e(sl.start + '–' + sl.end)}`, '—', '—', '—', '—', '—', '—', chip('No plan yet', 'warn')])] });
+  const stockTable = v.lots.length ? table({ caption: 'Stock in the store', head: ['Ingredient', 'Lot', 'Left', 'Best before'], numeric: [2], attrs: 'data-stock-store', empty: '',
+    rows: v.lots.map(l => [`<b>${e(l.ingredientName)}</b>`, e(l.lotCode), `${l.remaining} ${e(l.unit)}`, l.expiresOn === o.noExpiry ? 'No date' : e(l.expiresOn)]) }) : '';
   return workBoard({ kicker: 'Kitchen · ' + dayWords(v.date, v.today), attr: 'data-work-board="kitchen"',
     lead: nothing ? 'Nothing to cook on this day yet.' : 'Cook what the coupons need, and record each batch you make.',
     primary: v.can.stock || v.can.configure ? workButton('Receive stock', o.stockUrl, { secondary: true }) : '',
-    top: nothing ? `<p class="work-wait"><b>While you wait</b> Serving times are set up by the person below; each one then needs a cooking plan here.</p>` : facts,
+    top: nothing ? `<p class="work-wait"><b>While you wait</b> Serving times are set up by the person below; each one then needs a cooking plan here.</p>` : facts + cookingTable + stockTable,
     groups: nothing ? [] : [
       { title: 'Cook today', hint: 'Open a plan to record each batch you cook. Close it when everything is served or recorded as wasted.', items: cook, empty: 'No cooking plan is open.', attr: 'data-kitchen-group="cook"' },
       ...(unplanned.length ? [{ title: 'Serving times without a plan', items: unplanned, attr: 'data-kitchen-group="plan"' }] : []),

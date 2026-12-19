@@ -150,6 +150,7 @@ import { bookPage, deitiesPage, deityReceiptPage, deityRoles, deityVisitUrl, des
 import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
 import { couponsPage, givePage, servePage } from './prasada-counter.ts';
+import { itemsPage, timesPage } from './prasada-admin.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { legacyStates, ticketingRefusal } from './registry.ts';
 import { hospitalityModules } from './hospitality-store.ts';
@@ -409,6 +410,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       prasada: !!hospitality && has('meal.shift.read', 'meal.fulfil', 'meal.stock.record', 'ticket.issue', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
       prasadaServe: !!hospitality && has('meal.fulfil'),
       prasadaGive: !!hospitality && has('meal.fulfil', 'ticket.issue'),
+      prasadaTimes: !!hospitality && has('slot.configure', 'meal.stock.record'),
       prasadaSetup: !!hospitality && has('slot.configure', 'meal.stock.record', 'tariff.propose', 'tariff.approve'),
       hospitalityAudit: !!hospitality && !!evidence && has('audit.read'),
       // Module 6 operations (each mirrors its service's read rule: src/housekeeping.ts, src/kitchen.ts, src/hospitality-accounts.ts).
@@ -2087,7 +2089,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Counter-only staff land on their counter screen; the Today board is for the people who set up, decide or oversee.
           if (!b && (canServe || canGive) && !caps.prasadaSetup && !active.permissions.includes('temple.operations.read') && !query.get('day')) { res.writeHead(302, { location: canServe ? '/temple/prasada/serve' : '/temple/prasada/give', 'cache-control': 'no-store' }); return res.end(); }
           if (!b) return page(main);
-          if (b === 'setup' && !c) return page(prasadaSetupDrawer(view, crew));
+          if (b === 'setup' && !c) return page(view.can.configure || view.can.stock || view.can.proposeRate ? itemsPage(view, crew, name) : prasadaSetupDrawer(view, crew));
+          if (b === 'times' && !c) {
+            if (!view.can.configure && !view.can.stock) return notFound();
+            const shift = (n: number) => new Date(Date.parse(view.date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+            return page(timesPage(view, crew, { slot: query.get('slot') ?? '', prev: shift(-1), next: shift(1) }));
+          }
           if (b === 'issue' && !c) {
             const slot = query.get('slot') ?? '';
             if (!view.slots.some(s => s.id === slot)) return notFound();

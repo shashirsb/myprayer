@@ -58,6 +58,7 @@ const tasks: Record<string, string> = {
   '/temple/hundi/valuables': 'value verify custody valuables transfer disposal',
   '/temple/accommodation/setup': 'configure rooms facilities room types rates prices',
   '/temple/prasada/setup': 'configure meals prices slots stock portions items offerings serving times',
+  '/temple/prasada/times': 'serving times slots capacity open close how many can be served',
   '/temple/prasada/serve': 'serve prasada coupon number meal plate scan hand out',
   '/temple/prasada/give': 'give issue prasada coupons sell take money meal',
   '/temple/policies': 'review policy changes refunds admission cash tills',

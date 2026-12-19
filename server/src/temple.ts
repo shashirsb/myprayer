@@ -43,7 +43,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean; fundHeads?: boolean;
   // Accommodation and food/prasada (module 6).
-  accommodation?: boolean; prasada?: boolean; prasadaServe?: boolean; prasadaGive?: boolean; prasadaSetup?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
+  accommodation?: boolean; prasada?: boolean; prasadaServe?: boolean; prasadaGive?: boolean; prasadaSetup?: boolean; prasadaTimes?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
   // Procurement and stores (module 7).
   stores?: boolean;
   // Temple asset register and maintenance (module 8).
@@ -137,6 +137,7 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.prasadaGive ? [{ label: 'Give coupons', href: '/temple/prasada/give' }] : []),
     ...(caps.prasada ? [{ label: caps.prasadaSetup ? 'Today' : 'Coupons today', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] }] : []),
     ...(caps.prasadaSetup ? [{ label: 'Items and prices', href: '/temple/prasada/setup' }] : []),
+    ...(caps.prasadaTimes ? [{ label: 'Serving times', href: '/temple/prasada/times' }] : []),
     ...(caps.kitchen ? [{ label: 'Kitchen', href: '/temple/kitchen' }] : []),
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
