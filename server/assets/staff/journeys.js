@@ -279,6 +279,7 @@ const results = {
   'module-request-eo-back': 'Sent back to the administrator with your note.',
   'counter-create': 'Counter created.',
   'counter-assign': 'Worker put on the counter. They sign in again to sell there.',
+  'counter-remove': 'Counter removed. It no longer appears in any list; past sales keep its name.',
   'counter-close': 'Counter closed. Hand the cash to the e-ticket administrator, who counts it again.',
   'handover-receive': 'Count recorded. A matching count closes the day; a difference goes to the EO.',
   'module-request-approve': 'Approved. The module is open at the temple now.',

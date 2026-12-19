@@ -929,3 +929,83 @@ body.app .ur-photo-replace>summary{cursor:pointer;font-weight:600;display:inline
 body.app .ur-photo-replace label{display:block;margin:8px 0;font-size:13px;font-weight:600}
 body.app .ur-photo-replace input[name=photoReason]{display:block;width:100%;margin-top:4px}
 body.app .ur-aside .ur-photo-row{grid-template-columns:96px minmax(0,1fr)}body.app .ur-aside .ur-photo-frame{width:96px;height:118px}
+/* CR-1 Counters page (mockup approved 2026-12-19): one table, a panel per counter, Pause and Remove refused while a sale waits. */
+body.app #main .ct-page{position:relative}
+body.app #main .ct-add{position:absolute;right:0;top:-74px}
+body.app #main .ct-lead{color:#4d4d4d;margin:0 0 14px}
+body.app #main .ct-tabs{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+body.app #main .ct-tabs a{border:1px solid var(--line-strong);border-radius:8px;padding:6px 12px;font-weight:600;color:var(--ink);text-decoration:none;background:#fff}
+body.app #main .ct-tabs a[aria-current]{background:var(--yellow-soft);border-color:var(--ink)}
+body.app #main table.ct-table td small{display:block;color:#666;font-size:13px;margin-top:2px}
+body.app #main table.ct-table td .chip+small{margin-top:4px}
+body.app #main table.ct-table tr[aria-current] td{background:var(--pick)}
+body.app #main table.ct-table td:last-child{text-align:right;white-space:nowrap}
+body.app #main .ct-nobody{color:var(--main)}
+body.app #main .ct-shade{position:fixed;inset:0;background:rgba(26,26,26,.42);z-index:60}
+body.app #main .ct-shade a{position:absolute;inset:0}
+body.app #main .ct-panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,94vw);background:#fff;z-index:61;overflow:auto;padding:20px 24px 40px;box-shadow:-12px 0 28px rgba(0,0,0,.2);border-left:1px solid var(--line-strong)}
+body.app #main .ct-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+body.app #main .ct-panel-head h2{margin:0;font-size:26px}
+body.app #main .ct-meta{color:#555;font-size:14px;margin:4px 0 8px}
+body.app #main .ct-step{border-top:1px solid var(--line);padding:14px 0 6px}
+body.app #main .ct-step h3{margin:0 0 8px;font-size:17px}
+body.app #main .ct-step form{display:grid;gap:8px;margin:6px 0}
+body.app #main .ct-step form button{justify-self:start}
+body.app #main .ct-people{list-style:none;margin:0 0 6px;padding:0}
+body.app #main .ct-people small,body.app #main .ct-tickets small{color:#666}
+body.app #main .ct-none{color:var(--main);font-weight:600}
+body.app #main .ct-note{font-size:13px;color:#555;line-height:1.45;margin:4px 0}
+body.app #main .ct-modes{border:0;padding:0;margin:0;display:grid;gap:4px}
+body.app #main .ct-radio{display:flex;gap:8px;align-items:center;font-weight:500}
+body.app #main .ct-tickets{display:grid;gap:4px;padding:0 0 0 26px}
+body.app #main .ct-tickets label{display:flex;gap:8px;align-items:center;font-weight:400}
+body.app #main .ct-modes:has(input[value=selected]:not(:checked)) .ct-tickets{opacity:.55}
+body.app #main .ct-reason input{width:100%}
+body.app #main .ct-warn{border-left:4px solid var(--main);background:#fbe9ec;border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.45;margin:6px 0 10px}
+body.app #main .ct-warn b{display:block}
+body.app #main .ct-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+body.app #main .ct-box button[disabled]{opacity:.45;cursor:not-allowed}
+body.app #main .ct-box .btn-danger{background:var(--main);border-color:var(--main);color:#fff}
+body.app #main .ct-needs{margin:6px 0;padding-left:18px;font-size:13px;color:var(--main-dark)}
+body.app #main .ct-more>summary{cursor:pointer;display:inline-block;border:1px solid var(--line-strong);border-radius:8px;padding:5px 12px;font-weight:600}
+body.app:has(#main [data-counter-panel]){overflow:hidden}
+body.app #main .ct-page :is(details.journey-help,.task-tip){display:none}
+body.app #main .ct-panel h2:not(#ct-panel-title){margin:0 0 8px;font-size:17px}
+/* CR-1 Cash handover: one card per till, the steps as a bar, only the next forms. */
+body.app #main .th-tools{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+body.app #main .th-tools .filters{margin:0}
+body.app #main .th-give{background:var(--yellow);color:var(--ink);border:1px solid #c9a200;font-weight:700;border-radius:8px;padding:8px 16px;text-decoration:none}
+body.app #main .th-summary{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+body.app #main .th-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:14px}
+body.app #main .th-card{border:1px solid var(--line-strong);border-radius:12px;padding:14px 16px;background:#fff}
+body.app #main .th-card[data-tone=danger]{border-color:var(--main);box-shadow:inset 4px 0 0 var(--main)}
+body.app #main .th-card[data-tone=warn]{box-shadow:inset 4px 0 0 var(--yellow)}
+body.app #main .th-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+body.app #main .th-card h3{margin:0;font-size:18px}
+body.app #main .th-meta{margin:2px 0 8px;font-size:13px;color:#666}
+body.app #main .th-steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0;margin:0 0 10px}
+body.app #main .th-steps li{text-align:center;font-size:12px;font-weight:600;border-radius:5px;padding:4px 2px;background:#ececec;color:#777}
+body.app #main .th-steps li[data-step=done]{background:var(--ink);color:#fff}
+body.app #main .th-steps li[data-step=now]{background:var(--yellow);color:var(--ink)}
+body.app #main .th-steps li[data-step=problem]{background:var(--main);color:#fff}
+body.app #main .th-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:0 0 8px}
+body.app #main .th-figures span{display:block;font-size:13px;color:#555}
+body.app #main .th-figures b{font-size:20px}
+body.app #main .th-figures small{font-size:12px;font-weight:500;color:#666}
+body.app #main .th-note{font-size:13px;color:#555;margin:4px 0}
+body.app #main .th-actions{display:grid;gap:8px;margin-top:8px}
+body.app #main .th-actions form{display:grid;gap:8px}
+body.app #main .th-actions form button{justify-self:start}
+body.app #main .th-more>summary{cursor:pointer;display:inline-block;border:1px solid var(--line-strong);border-radius:8px;padding:5px 12px;font-weight:600}
+body.app #main .th-issue{margin-top:18px}
+body.app #main .th-empty{color:#555}
+/* The starting-cash form sits in the page's guide card (src/eticket-pages.ts tillsGuide): on Cash handover the cards come first and the card
+   follows under its own heading, so the page reads like the mockup (button at the top, cards, then the form it jumps to). */
+body.app #main :has(> .eticket-path [data-form="till-issue"]):has(> .guide-rest .th-board){display:flex;flex-direction:column}
+body.app #main :has(> .guide-rest .th-board) > .eticket-path:has([data-form="till-issue"]){order:3}
+body.app #main :has(> .eticket-path [data-form="till-issue"]) .th-issue{display:none}
+body.app #main .guide-rest:has(.th-board){max-width:none;width:100%}
+body.app #main .th-tools form.filters{display:flex!important;flex-direction:row;flex-wrap:nowrap!important;align-items:flex-end;gap:8px;grid-template-columns:none;width:auto;max-width:none}
+body.app #main .th-tools form.filters>*{flex:0 0 auto;margin:0}
+body.app #main .th-tools .filters label{margin:0}
+body.app #main .th-issue>h2{font-size:22px;margin:0 0 8px}

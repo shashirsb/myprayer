@@ -16,6 +16,7 @@ import { makeRegistry } from './registry.ts';
 import { makeOfferings } from './offerings.ts';
 import { mongoOfferings } from './offerings-mongo.ts';
 import { makeSlots } from './slots.ts';
+import { counterInUse } from './counter-in-use.ts';
 import { mongoSlots } from './slots-mongo.ts';
 import { makeBookings } from './bookings.ts';
 import { mongoBookings } from './bookings-mongo.ts';
@@ -232,7 +233,8 @@ async function launch() {
       // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
-      bookings ? makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt }) : undefined, gateDevices,
+      bookings ? makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+        tills: hospitalityStore ? (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) : undefined }) }) : undefined, gateDevices,
       process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents, funds, hospitality);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
     // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued

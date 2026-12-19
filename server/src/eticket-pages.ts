@@ -324,7 +324,7 @@ export function assignTicketsGuide(counter: string | null, summary: string | nul
   if (!counters) return canRegister
     ? { ...base, state: 'now', title: 'Register your first counter', lead: 'A counter is the desk where a cashier sells. Create it on the Counters page, then come back here to choose what it sells.',
       action: { href: '/temple/counters', label: 'Create a counter' }, who: [{ heading: 'Who sells there', roles: ['cashier'] }] }
-    : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The E-ticket administrator registers the counters first, under Counters and printers.', who: [{ heading: 'Who registers them', roles: ['ticketing-administrator'] }] };
+    : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The E-ticket administrator registers the counters first, under E-tickets › Counters.', who: [{ heading: 'Who registers them', roles: ['ticketing-administrator'] }] };
   if (!counter) return { ...base, state: 'now', title: 'Choose a counter', lead: 'Pick the counter below to see and change which tickets it sells.' };
   return { ...base, state: 'now', title: `Choose what ${counter} sells`, lead: `Now: ${summary ?? 'all tickets'}. All tickets, selected ones, or pause sales; give a reason and save.`, forms: ['counter-offerings'], who: [{ heading: 'Who sells here', roles: ['cashier'] }] };
 }

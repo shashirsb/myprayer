@@ -154,7 +154,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     const actions = (propose && !closed ? `<a class="btn" href="${catalogueUrl}/new">Add item</a>` : '') + (extras ? `<a class="btn btn-secondary" href="${catalogueUrl}/statewide">Statewide definitions</a>` : '');
     const assignment = permissions.includes('device.manage')
       ? '<p class="note"><a href="/temple/counter/tickets">Assign tickets to a counter</a> · Choose which darshan and seva tickets appear in Sell tickets.</p>'
-      : '<p class="note">To limit a counter to specific tickets, ask the E-ticket administrator to open E-tickets → What each counter sells.</p>';
+      : '<p class="note">To limit a counter to specific tickets, ask the E-ticket administrator to open E-tickets → Counters and open that counter.</p>';
     // Mockup F02: the tickets table leads; then adding a ticket and the state list side by side; setup progress and settings links last.
     const addCard = propose && !closed && writable() && kinds.length ? `<section class="et-card" data-add-ticket><h2>Add a ticket</h2><p class="hint">It starts with no price. You ask for one next.</p>` +
       form('items', '<label>Name <input name="name" maxlength="120" required placeholder="For example Kumkumarchane"></label>' +

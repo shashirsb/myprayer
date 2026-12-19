@@ -242,9 +242,9 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
       await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
       const [issue, reason] = rows.length ? ['full', 'All slots for today are full. Ask the Executive Officer to check capacity.'] as const
-        : counter?.status === 'disabled' ? ['disabled', 'Ask the E-ticket administrator to switch this counter on in E-tickets › Counters and printers.'] as const
+        : counter?.status === 'disabled' ? ['disabled', 'Ask the E-ticket administrator to start this counter again in E-tickets › Counters.'] as const
         : missing.size ? ['tariff', [...missing.values()].join(' ')] as const
-        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? ['tickets', 'Ask the E-ticket administrator to check E-tickets › What each counter sells for this counter.'] as const
+        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? ['tickets', 'Ask the E-ticket administrator to check what this counter sells in E-tickets › Counters.'] as const
         : scheduled.length && scheduled.every(s => slotEnd(s) <= now) ? ['ended', 'Sales have ended for today. Ask the Executive Officer if another slot is needed today.'] as const
         : ['schedule', 'No day is open for today. Ask the E-ticket administrator to add today under E-tickets › Tickets and prices.'] as const;
       const activePrinters = printers.filter(p => p.status === 'active');

@@ -159,8 +159,9 @@ test('ticketing tasks follow the active role and keep sales separate from approv
   assert.match(cashier,/My cash handover/);
   assert.doesNotMatch(cashier,/What each counter sells|Reprints|Counters and workers/);
   const manager=await tasks(supervisor,'/temple/counter/tickets');
-  assert.match(manager,/What each counter sells/);
-  assert.match(manager,/>Counters and workers</);
+  // CR-1 (approved 2026-12-19): one Counters line; What each counter sells is in its counter panel (and still at its own address).
+  assert.match(manager,/href="\/temple\/counters">Counters</);
+  assert.doesNotMatch(manager,/What each counter sells|Counters and workers|Counters and printers/);
   assert.match(manager,/<span>Set up<\/span>[^]*<span>Counters<\/span>[^]*<span>Every day<\/span>/,'three labelled groups');
   assert.doesNotMatch(manager,/Sell tickets/);
   const officer=await tasks(w.officer.a,'/temple/catalogue');

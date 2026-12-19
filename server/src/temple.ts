@@ -94,9 +94,10 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.policies ? [{ label: 'Ticket rules', href: '/temple/policies' }] : []),
   ];
   const counters: NavLink[] = [
-    // Mockup F10/F11 (approved 2026-12-19): counters and workers, then the printers registered to them, as two menu lines.
-    ...(caps.devices ? [{ label: 'Counters and workers', href: '/temple/counters' }, { label: 'Counters and printers', href: '/temple/devices' }] : []),
-    ...(caps.assignTickets ? [{ label: 'What each counter sells', href: '/temple/counter/tickets' }] : []),
+    // CR-1 (mockup approved 2026-12-19): one Counters line. Its page opens each counter's worker, tickets, printer, pause and remove; printers and
+    // gate phones are tabs on it (/temple/devices), and What each counter sells stays reachable from the counter panel and its old address.
+    ...(caps.devices ? [{ label: 'Counters', href: '/temple/counters', match: ['/temple/devices', '/temple/counter/tickets'] }]
+      : caps.assignTickets ? [{ label: 'What each counter sells', href: '/temple/counter/tickets' }] : []),
     ...(caps.tills ? [{ label: 'Cash handover', href: '/temple/counter/tills' }] : []),
   ];
   // Selling pages stay listed while e-tickets are not open yet; each shows what is still needed (module milestones).

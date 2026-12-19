@@ -278,7 +278,7 @@ function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, rout
     '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Open or close e-tickets',
     '/temple/counter':context.issueTickets?'Sell tickets':'Find a sale',
     '/temple/counter/tickets':'What each counter sells','/temple/counter/tills':context.issueTickets?'My cash handover':'Cash handover',
-    '/temple/counters':'Counters and workers','/temple/devices':'Counters and printers','/temple/reprints':'Reprints',
+    '/temple/counters':'Counters','/temple/devices':'Counters and printers','/temple/reprints':'Reprints',
     '/temple/gate':'Scan tickets','/temple/gate/exceptions':'Gate exceptions',
     '/temple/refunds':'Refunds','/temple/finance':'Reconcile collections',
     '/temple/verification':'Verification queue','/temple/policies':'Ticket rules','/ministry/catalogue':'Review offerings',

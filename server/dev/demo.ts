@@ -64,6 +64,7 @@ import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks } from '../src/fund-books.ts';
 import { demoFundSeedAllowed, seedFunds, syntheticCameraVerifier } from './fund-demo.ts';
 import { memoryHospitality } from './hospitality.ts';
+import { counterInUse } from '../src/counter-in-use.ts';
 import { demoStoresSeedAllowed, seedStores } from './stores-demo.ts';
 import { demoAssetsSeedAllowed, seedAssets } from './assets-demo.ts';
 import { demoEstateSeedAllowed, seedEstate } from './estate-demo.ts';
@@ -557,7 +558,9 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const staffAt = async (institution: string) => [...accounts.values()].flatMap(a => a.assignments
     .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
     .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
-  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, clock, staffAt });
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, clock, staffAt, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+    // Late-bound: the hospitality store is built below (before any request).
+    tills: (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) }) });
   // Outbox forwarder over the local mart (same contract as ClickHouse). Not started automatically: the demo drives delivery explicitly
   // (lineage walkthrough); set MYPRAYER_DEMO_FORWARDER=on to run it on a schedule. Its status is served to loopback callers.
   const forwarderState = memoryForwarderState();

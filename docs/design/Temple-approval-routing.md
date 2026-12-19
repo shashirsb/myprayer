@@ -245,3 +245,12 @@ This applies to the registry modules, e-tickets and donations/hundi alike. The M
 - JPEG only, up to 2 MB after the page shrinks it to 720 pixels; on the local camera stack the same face model checks there is exactly one face before saving.
 - Photos are kept in `staff_photo_references` (database), used only for the face check. Only the local camera stack (`PHOTO_MODE=opencv`) offers upload; where an outside photo service keeps photos, upload is refused (`photo_upload_unavailable`) and that service's own enrolment step must be added before release.
 - The retired Photo Enrollment Operator role stays retired; messages that named it now name the Staff administrator.
+
+## CR-1 Counters: pause and remove (Shashi, 2026-12-19)
+
+Mockup approved 2026-12-19 ("go ahead", covering the backend changes): https://claude.ai/artifact/GnXqWXRhuQEgMtBTKPiJJn
+
+- One Counters page (`/temple/counters`) with a panel per counter: worker, what it sells, printer, pause or remove. Printers and gate phones stay on `/temple/devices` (tabs). `/temple/counter/tickets` keeps working.
+- Pause (`/v1/devices/status`, counter → disabled) is refused with `sale_waiting` while a sale started by someone stationed at the counter is active and unexpired.
+- Remove (`/v1/devices/counters/remove`, `device.manage`, reason 5–300): refused with `sale_waiting`, `cash_not_handed_over` (a till of the counter is still open: issued, open or closing) or `worker_on_counter` (an active assignment is stationed there). The record stays (status disabled, `removedAt/By/Reason`), so printing and selling keep refusing it; it leaves every list, cannot be re-enabled, given tickets or registered again (`counter_removed`, `device_exists`). Evidence: `ticketing.device.counter.remove`.
+- Cash handover (`/temple/counter/tills`): one card per till with its steps; same forms and rules.

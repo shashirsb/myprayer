@@ -2016,8 +2016,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const workers = active.permissions.includes('counter.manage') ? await access.counterWorkers(session).catch(() => []) : [];
           const day = hospitality && caps.tills ? await hospitality.tills.day(session, {}).catch(() => null) : null;
           const names = new Map(workers.map(w => [w.personId, w.name]));
-          return page(countersPage({ temple: name, counters: ov.counters, workers, handovers: day?.tills ?? [], canCreate: ov.canRegister,
-            canAssign: active.permissions.includes('counter.manage'), nameOf: id => names.get(id) ?? id }));
+          const gate = gateDevices ? await gateDevices.overview(session).catch(() => null) : null;
+          const staffNames = await access.counterWorkers(session).catch(() => []);
+          for (const s of staffNames) if (!names.has(s.personId)) names.set(s.personId, s.name);
+          return page(countersPage({ temple: name, overview: ov, workers, handovers: day?.tills ?? [], canCreate: ov.canRegister,
+            canAssign: active.permissions.includes('counter.manage'), nameOf: id => names.get(id) ?? id, selected: query.get('counter'), gatePhones: gate ? gate.devices.length : null }));
         }
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
@@ -3362,7 +3365,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const person = typeof body.person === 'string' ? body.person.trim() : '';
           if (path === '/v1/counters/assign') {
             const r = await access.assignCounter(session, { person, station: String(body.counter ?? '') });
-            return respond(res, 200, { ...r, drawerUrl: '/temple/counters' });
+            return respond(res, 200, { ...r, drawerUrl: body.returnTo === 'counters' ? '/temple/counters?counter=' + encodeURIComponent(String(body.counter ?? '')) : '/temple/counters' });
           }
           const counterId = 'counter-' + printKey().slice(0, 8);
           const counter = await deviceAdmin.registerCounter(session, { id: counterId, name: body.name });
@@ -3377,6 +3380,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/devices/counters':
         case '/v1/devices/printers':
         case '/v1/devices/printers/assign':
+        case '/v1/devices/counters/remove':
         case '/v1/devices/status': {
           if (!deviceAdmin) throw new AccessError(404, 'not_found');
           const body = await json(req);
@@ -3384,9 +3388,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path === '/v1/devices/counters' ? { counter: await deviceAdmin.registerCounter(session, body) }
             : path === '/v1/devices/printers' ? { printer: await deviceAdmin.registerPrinter(session, body) }
             : path === '/v1/devices/printers/assign' ? { printer: await deviceAdmin.assignPrinter(session, body) }
+            : path === '/v1/devices/counters/remove' ? { counter: await deviceAdmin.removeCounter(session, body) }
             : { device: await deviceAdmin.setStatus(session, body) };
-          return respond(res, path.endsWith('/counters') || path.endsWith('/printers') ? 201 : 200, { ...result, drawerUrl: path.endsWith('/offerings')
-            ? '/temple/counter/tickets?counter='+encodeURIComponent(String(body.counter)) : devicesUrl });
+          // CR-1: forms in the Counters page panel return to that counter's panel (or to the list once it is removed).
+          const panelOf = String(body.counter ?? body.id ?? '');
+          const back = body.returnTo === 'counters' ? (path.endsWith('/remove') ? '/temple/counters' : '/temple/counters?counter=' + encodeURIComponent(panelOf)) : null;
+          return respond(res, path.endsWith('/counters') || path.endsWith('/printers') ? 201 : 200, { ...result, drawerUrl: back ?? (path.endsWith('/offerings')
+            ? '/temple/counter/tickets?counter='+encodeURIComponent(String(body.counter)) : devicesUrl) });
         }
         case '/v1/funds/ledger/export': {
           // SH-02: fund journal export to the local accounts sandbox (pilot codes; departmental destination refused).

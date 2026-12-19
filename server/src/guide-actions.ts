@@ -430,6 +430,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Device availability': [
     { label: 'Disable if needed', kind: 'Modify', anyOf: ['device.manage'] },
     { label: 'Restore service', kind: 'Modify', anyOf: ['device.manage'] },
+    { label: 'Remove for good', kind: 'Modify', anyOf: ['device.manage'] },
   ],
   'Offering revision': [
     { label: 'Request review', kind: 'Create', anyOf: ['catalogue.offering.submit'] },

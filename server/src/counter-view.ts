@@ -72,8 +72,8 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
   const pending = board.holds.filter(h => !h.expired).length;
   const available = board.slots.some(s => s.remaining > 0);
   const launcher = quick ? `<div data-sale-board hidden data-place="${escapeHtml(templeName + ' · ' + (counterLabel(board) ?? 'Counter') + (board.cashier ? ' · ' + board.cashier : ''))}" data-printer="${!!board.printer}" data-cash="${cash === null ? 'Check till' : cash?.blocker ? 'Cash paused' : cash?.till ? 'Till open' : 'Cash available'}">` +
-    '<template data-quick-info>' + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the E-ticket administrator to open E-tickets › What each counter sells.</small>' : '') + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
-    (!board.printer ? '<p>Ask the E-ticket administrator to give this counter a working printer under E-tickets › Counters and printers before taking payment.</p>' : '') +
+    '<template data-quick-info>' + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the E-ticket administrator to open E-tickets › Counters › Open this counter › What it sells.</small>' : '') + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
+    (!board.printer ? '<p>Ask the E-ticket administrator to give this counter a working printer under E-tickets › Counters › Open this counter › Printer before taking payment.</p>' : '') +
     (contact && (!board.printer || !available) ? '<p>Contact ' + escapeHtml(contact) + '</p>' : '') +
     '</template><template data-quick-cash>' + (cash?.blocker ? cashSteps({ ...cash.blocker, counter: board.station ?? cash.blocker.counter }, contact) : cash === null ? '<p>Till status unavailable. Check Cash tills before accepting cash.</p>' : '') + '</template></div>' : '';
   const paid = board.paid?.length ? '<details data-recent-sales><summary>My paid sales today</summary>'+

@@ -634,7 +634,8 @@ export const stageNotes = {
   'Asset tag':{Issue:'Match the physical asset and register number. Check the tag is unused and verify the assigned code on the asset record.'},
   'Device availability':{
     'Disable if needed':'Match the device ID and counter. Check pending work, enter the reason and confirm that the device is unavailable.',
-    'Restore service':'Check the original fault has been resolved. Enable the correct device and verify its status and assignment before resuming service.'},
+    'Restore service':'Check the original fault has been resolved. Enable the correct device and verify its status and assignment before resuming service.',
+    'Remove for good':'Open the counter in Counters. Check that no sale waits for payment, the day\'s cash is handed over and nobody works there, then enter the reason and remove it.'},
   'Property auction':{'Award or cancel':'Review the approved bids and decision reference. Record the outcome once. Check whether the auction has an award or a cancellation before proceeding.'},
   'Lease renewal':{Review:'Compare the new dates, rent and conditions with the current lease. Check for an existing decision before recording the review.'},
   'Rent revision':{Review:'Check the current rent, proposed rent and effective date. Verify the decision on the same lease.'},

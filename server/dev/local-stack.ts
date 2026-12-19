@@ -7,6 +7,7 @@ import { routedFunds } from '../src/workflow-verification.ts';
 // printer, the demo's logins (seeded with one generated password), and the reporting walkthrough hooks (/v1/dev/mart/*).
 import { mongoFunds } from '../src/funds-mongo.ts';
 import { mongoHospitality, mongoWorkforce } from '../src/hospitality-mongo.ts';
+import { counterInUse } from '../src/counter-in-use.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 import { makeFunds } from '../src/funds.ts';
@@ -166,7 +167,9 @@ export async function startLocalStack(env: Env = process.env) {
     return holders.flatMap(a => a.assignments.filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > now))
       .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
   };
-  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt });
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+    // Late-bound: the hospitality store is built below (before any request).
+    tills: (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) }) });
 
   const sink = clickhouseSink(chUrl, chUser, chPassword, fetch, true);
   const forwarder = makeForwarder({ source: evidence, store: await mongoForwarderState(db), sink,

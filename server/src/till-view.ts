@@ -3,7 +3,7 @@ import { guide, resolution } from './workflow.ts';
 // Every rule (who, which counter, blind counts, independence, tolerance, authority) is enforced by src/counter-tills.ts; this only renders.
 import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
-import { chip, table } from './layout.ts';
+import { chip } from './layout.ts';
 import type { CounterTills } from './counter-tills.ts';
 
 type View = Awaited<ReturnType<CounterTills['day']>>;
@@ -74,15 +74,27 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
       'Check the till number, date, counter and cashier before receiving the money.',
       'Count the money yourself. The cashier’s count stays hidden during a blind handover.',
       'Enter the actual amount under Cash received (₹) and select Receive cash. Check for “received by” on the till.'], contact) : '';
-  const rows = view.tills.map(t => {
+  // CR-1 (mockup approved 2026-12-19): one card per till of the day, grouped by what needs doing first (problems, then cash waiting for you),
+  // with the till's steps as a bar and only the forms the viewer may use now. Same forms, same rules (src/counter-tills.ts).
+  const label: Record<string, string> = { issued: 'Starting cash given', float_disputed: 'Starting cash not accepted', open: 'Selling', closing: 'Closed, cash to count',
+    closed: 'Done', variance_review: 'Difference: finance to check', handover_disputed: 'Counts differ: finance to check', variance_accepted: 'Done, difference accepted', cancelled: 'Cancelled' };
+  const problem = (t: View['tills'][number]) => t.stale || ['float_disputed', 'variance_review', 'handover_disputed'].includes(t.status);
+  const rank = (t: View['tills'][number]) => problem(t) ? 0 : t.canReceive || (t.canReview && view.canDecide) ? 1 : ['issued', 'open', 'closing'].includes(t.status) ? 2 : 3;
+  const steps = (t: View['tills'][number]) => {
+    const at = t.status === 'issued' || t.status === 'float_disputed' ? 0 : t.status === 'open' ? 1 : t.status === 'closing' ? 2 : t.status === 'cancelled' ? -1 : 3;
+    const names = ['Starting cash', 'Selling', 'Closed', 'Counted'];
+    const bad = t.status === 'float_disputed' ? 0 : t.status === 'variance_review' || t.status === 'handover_disputed' ? 3 : -1;
+    return `<ol class="th-steps" aria-label="Steps">${names.map((n, i) => `<li data-step="${i === bad ? 'problem' : i < at || (i === at && at === 3) ? 'done' : i === at ? 'now' : 'todo'}">${n}</li>`).join('')}</ol>`;
+  };
+  const cards = [...view.tills].sort((a, b) => rank(a) - rank(b)).map(t => {
     const own = t.cashier.personId === view.personId;
     const actions = [
       t.status === 'closing' && !t.canReceive ? '<span class="till-handoff-note" data-awaiting-receiver>' +
         (own ? 'You cannot receive your own handover. Ask another E-ticket administrator to receive the cash.' :
           'Waiting for a E-ticket administrator other than the cashier to receive the cash.') + '</span>' : '',
       t.status === 'issued' && own ? cashierCount(t.id, 'issued') : '',
-      (t.status === 'issued' || t.status === 'float_disputed') && view.canIssue ? form('till-cancel', '/v1/ticketing/tills/cancel', hidden('till', t.id) +
-        '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason"></label>', 'Cancel float') : '',
+      (t.status === 'issued' || t.status === 'float_disputed') && view.canIssue ? '<details class="th-more"><summary>Cancel starting cash…</summary>' + form('till-cancel', '/v1/ticketing/tills/cancel', hidden('till', t.id) +
+        '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason"></label>', 'Cancel float') + '</details>' : '',
       t.status === 'open' && own ? cashierCount(t.id, 'open') : '',
       t.canReceive ? form('till-receive', '/v1/ticketing/tills/receive', hidden('till', t.id) + countField('Cash received'), 'Receive cash') : '',
       !t.canReview && (t.status === 'variance_review' || t.status === 'handover_disputed') ? '<span>Waiting for an independent finance decision.</span>' : '',
@@ -90,21 +102,26 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
         '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason for accepting"></label>', 'Accept variance') : '',
     ].join('');
     const close = t.close && 'countedMinor' in t.close ? t.close as Required<NonNullable<typeof t.close>> : null;
-    return [
-      `<span data-till="${escapeHtml(t.id)}">${escapeHtml(t.number)}</span>${t.stale ? ' ' + chip('From ' + t.businessDay, 'danger') : ''}`,
-      escapeHtml(counterName(t.counter)) + '<br><span class="muted">' + escapeHtml(cashierName(t.counter,t.cashier.personId)) + '</span>',
-      t.floatMinor === null ? '<span class="muted">count blind</span>' : money(t.floatMinor),
-      close ? `${money(close.cashCollectionsMinor)} <span class="muted">(${close.cashCollections})</span>` : t.close ? '<span class="muted">count blind</span>' : '',
-      close ? `${money(close.countedMinor)} of ${money(close.expectedMinor)}` : '',
-      close ? `<span data-variance="${close.varianceMinor}">${money(close.varianceMinor)}</span>` + (t.lateCashMinor ? '<br>' + chip('Late cash ' + money(t.lateCashMinor), 'warn') : '') : '',
-      `<span data-till-status="${t.status}">${chip(t.status.replace(/_/g, ' '), statusTone[t.status] ?? 'neutral')}</span>` +
-        (t.receipt ? `<br><span class="muted">received by ${escapeHtml(t.receipt.by)}${t.receipt.matchesCashier ? '' : ', count differs'}</span>` : '') +
-        (t.decision ? `<br><span class="muted">accepted by ${escapeHtml(t.decision.by)}: ${escapeHtml(t.decision.reason)}</span>` : ''),
-      actions,
-    ];
+    const figure = (name: string, value: string) => `<div><span>${name}</span><b>${value}</b></div>`;
+    const tone = problem(t) ? 'danger' : t.canReceive ? 'warn' : statusTone[t.status] === 'ok' && t.status !== 'open' ? 'ok' : 'neutral';
+    const status = t.canReceive ? 'Waiting for you' : label[t.status] ?? t.status.replace(/_/g, ' ');
+    return `<article class="th-card" data-till-card data-tone="${tone}"><header><h3>${escapeHtml(counterName(t.counter))} · ${escapeHtml(cashierName(t.counter, t.cashier.personId))}</h3>` +
+      `<span data-till-status="${t.status}">${chip(status, tone)}</span></header>` +
+      `<p class="th-meta"><span data-till="${escapeHtml(t.id)}">${escapeHtml(t.number)}</span>${t.stale ? ' ' + chip('From ' + t.businessDay, 'danger') : ''}</p>` + steps(t) +
+      `<div class="th-figures">${figure('Starting cash', t.floatMinor === null ? '<span class="muted">count blind</span>' : money(t.floatMinor))}` +
+      (close ? figure('Cash taken', `${money(close.cashCollectionsMinor)} <small>(${close.cashCollections})</small>`) + figure('Counted', `${money(close.countedMinor)} <small>of ${money(close.expectedMinor)}</small>`) +
+        figure('Difference', `<span data-variance="${close.varianceMinor}">${money(close.varianceMinor)}</span>` + (t.lateCashMinor ? ' ' + chip('Late cash ' + money(t.lateCashMinor), 'warn') : ''))
+        : t.close ? figure('Counted', '<span class="muted">count blind</span>') : '') + '</div>' +
+      (t.receipt ? `<p class="th-note">Received by ${escapeHtml(t.receipt.by)}${t.receipt.matchesCashier ? '' : ', count differs'}</p>` : '') +
+      (t.decision ? `<p class="th-note">Accepted by ${escapeHtml(t.decision.by)}: ${escapeHtml(t.decision.reason)}</p>` : '') +
+      (actions ? `<div class="th-actions">${actions}</div>` : '') + '</article>';
   });
-  const tills = table({ caption: 'Cash tills of ' + view.day, attrs: 'data-tills', head: ['Till', 'Counter and cashier', 'Float', 'Cash taken', 'Counted', 'Variance', 'Status', 'Action'],
-    numeric: [2, 3, 4, 5], rows, empty: 'No tills for this day.' });
+  const count = (f: (t: View['tills'][number]) => boolean) => view.tills.filter(f).length;
+  const summary = view.tills.length ? `<p class="th-summary">${chip(count(t => !!t.canReceive) + ' to count and receive', 'warn')} ${chip(count(t => t.status === 'open') + ' selling')} ` +
+    `${chip(count(t => t.status === 'closed' || t.status === 'variance_accepted') + ' done', 'ok')} ${chip(count(problem) + ' differences', count(problem) ? 'danger' : 'neutral')}</p>` : '';
+  const tills = `<section class="th-board" data-tills aria-label="${escapeHtml('Cash tills of ' + view.day)}">${summary}` +
+    (cards.length ? `<div class="th-cards">${cards.join('')}</div>` : '<p class="th-empty">No tills for this day.</p>') +
+    '<p class="th-note">Earlier days left open, and cash taken after a close, show here in red at the top until they are settled.</p></section>';
   const available = pairs?.filter(p => !view.tills.some(t => t.open && (t.counter === p.station || t.cashier.personId === p.person)));
   const selected = view.requests?.find(r => r.id === requestId);
   const matches = (p:{station:string;person:string}) => p.station === selected?.counter && p.person === selected?.person;
@@ -122,11 +139,12 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
   return panel({ id: 'page-title', title: 'Cash handover', subtitle: 'Count the cash each worker hands over at the end of their counter.', close: '/temple',
     body: (request || start) + handoverHelp + (!request && station && !(ownHandover && view.canIssue) && view.day === view.today && ownTill?.status !== 'open'
       ? cashSteps({ status: ownTill?.status ?? (view.tills.some(t => t.open && t.cashier.personId === view.personId) ? 'other_counter' : view.tills.some(t => t.open && t.counter === station) ? 'occupied' : 'missing'), counter: counterLabel ?? station, day: ownTill?.businessDay }, contact, true) : '') +
+      `<div class="th-tools"><form class="filters" method="get" action="${tillsUrl}"><label>Day <input type="date" name="day" value="${escapeHtml(view.day)}"></label><button type="submit">Show</button></form>` +
+      (view.canIssue && view.day === view.today && available?.length ? '<a class="btn th-give" href="#give-cash">+ Give starting cash</a>' : '') + '</div>' +
+      exceptions + tills + (issue ? `<section class="th-issue">${issue}</section>` : '') + '<span id="give-cash"></span>' +
       '<details><summary>How the count and handover work</summary><p class="note">A supervisor issues the float. The cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
       'At the end of the shift the cashier counts and closes; another supervisor receives the cash and counts it again. A variance over the tolerance, or a count that differs, ' +
-      'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p></details>' +
-      `<form class="filters" method="get" action="${tillsUrl}"><label>Day <input type="date" name="day" value="${escapeHtml(view.day)}"></label><button type="submit">Show</button></form>` +
-      exceptions + (view.canIssue && !waiting.length ? issue + tills : tills + issue) });
+      'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p></details>' });
 }
 
 export function cashierCount(id: string, status: 'issued' | 'open') {
