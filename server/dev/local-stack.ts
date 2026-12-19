@@ -127,7 +127,7 @@ export async function startLocalStack(env: Env = process.env) {
   const [store, oversight, credentials, evidence] = await Promise.all([mongoStore(db), mongoOversight(db), mongoCredentials(db), mongoEvidence(db)]);
   // Controlled fixture verifier, as in the in-memory demo: no face data exists in this stack.
   const providers = localPhoto(new URL(origin), '/nonexistent', async () => true);
-  const access = makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true });
+  const access = makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true, ...(env.MYPRAYER_JOIN_SEATS === '0' ? { joinSeats: false } : {}) });
   const registryStore = await mongoRegistry(db, evidence);
   // As in src/main.ts: insert-only compatibility migration and backfill; also aligns registry code counters with the seeded temples.
   await registryStore.migrate();
