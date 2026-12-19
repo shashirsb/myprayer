@@ -175,7 +175,7 @@ export function countersPage(v: Page) {
     '<button type="submit">Add the counter</button><p role="alert" data-form-error></p></form>' +
     // PR-1: the old Devices page's "Register counter" (an ID you choose) stays available here.
     '<details class="path-more"><summary>Choose the counter ID yourself</summary><form data-drawer-form data-form="counter-register" action="/v1/devices/counters" method="post">' +
-    '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required placeholder="for example counter-north"></label>' +
+    '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9\\-]{2,39}" required placeholder="for example counter-north"></label>' +
     '<label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label><button type="submit">Register counter</button><p role="alert" data-form-error></p></form></details></section>' : '';
   const workerless = !v.workers.length && v.canAssign ? '<p>No counter workers yet. Ask the EO to add a cashier on the Staff page, then put them on a counter here.</p>' : '';
   const removed = o.removedCount ? `<p class="ct-note">${o.removedCount} removed counter${o.removedCount === 1 ? ' is' : 's are'} not shown; past sales and receipts keep ${o.removedCount === 1 ? 'its' : 'their'} name.</p>` : '';

@@ -138,7 +138,7 @@ export function accommodationSetupDrawer(v: AccommodationView, crew?: Crew) {
   const paid = types.filter(t => t.charge === 'paid').map(t => [t.id, t.name] as [string, string]);
   if (crew && (v.can.configure || v.can.proposeRate)) return accommodationSetupPath(v, crew, facilities, types, paid);
   const body = !v.can.configure && !v.can.proposeRate ? '<p>Open How it works and check who can set up rooms at this temple.</p>' :
-    (v.can.configure ? section('Add a facility', form('/v1/accommodation/facilities', 'facility-create', input('code', 'Code (e.g. GH-A)', 'required maxlength="24" pattern="[A-Za-z0-9-]{2,24}"') +
+    (v.can.configure ? section('Add a facility', form('/v1/accommodation/facilities', 'facility-create', input('code', 'Code (e.g. GH-A)', 'required maxlength="24" pattern="[A-Za-z0-9\\-]{2,24}"') +
       input('name', 'Name', 'required minlength="3" maxlength="80"') + input('location', 'Location', 'required minlength="3" maxlength="120"'), 'Add facility')) +
       (facilities.length ? section('Add a room type', form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Facility', facilities) + input('code', 'Code: 2 to 24 letters, digits or dashes, no spaces (e.g. DBL-NAC)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"') +
         input('name', 'Name', 'required minlength="3" maxlength="80"') + input('units', 'Rooms of this type', 'type="number" min="1" max="500" required') + input('maxGuests', 'Guests per room', 'type="number" min="1" max="20" required') +
@@ -372,7 +372,7 @@ function accommodationSetupPath(v: AccommodationView, crew: Crew, facilities: [s
   if (v.can.configure) {
     steps.push({ title: 'Add the guest house or building', done: facilities.length > 0, summary: facilities.length ? listWords(facilities.map(f => f[1])) : 'Where guests stay, for example Yatri Nivas.',
       body: form('/v1/accommodation/facilities', 'facility-create', input('name', 'Name of the building', 'required minlength="3" maxlength="80"') + input('location', 'Where it is', 'required minlength="3" maxlength="120"') +
-        input('code', 'Short code (letters, numbers or -, e.g. YN-1)', 'required maxlength="24" pattern="[A-Za-z0-9-]{2,24}"'), 'Add building') });
+        input('code', 'Short code (letters, numbers or -, e.g. YN-1)', 'required maxlength="24" pattern="[A-Za-z0-9\\-]{2,24}"'), 'Add building') });
     steps.push({ title: 'Add the kinds of rooms', done: types.length > 0, summary: types.length ? listWords(types.map(t => `${t.name} (${t.units})`)) : 'For example Double room, Dormitory bed.',
       body: facilities.length ? form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Building', facilities) + input('name', 'Kind of room', 'required minlength="3" maxlength="80"') +
         input('units', 'How many rooms of this kind', 'type="number" min="1" max="500" required') + input('maxGuests', 'Guests per room', 'type="number" min="1" max="20" required') +

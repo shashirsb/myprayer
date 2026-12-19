@@ -117,7 +117,7 @@ function boardGuide(v: Overview, dir: Directory, now: Date) {
 function newTenderDrawer(v: Overview) {
   const s = v.settings;
   const body = !v.can.draft ? '<p>Tenders are drafted by the procurement officer.</p>' : form('/v1/tenders', 'tender-create', hidden('requestKey', key('tnd')) +
-    input('code', 'Tender code (letters, digits, dashes)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('title', 'Title', 'required minlength="5" maxlength="120"') +
+    input('code', 'Tender code (letters, digits, dashes)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') + input('title', 'Title', 'required minlength="5" maxlength="120"') +
     select('category', 'Category', categoryLabels) + textarea('scope', 'Scope of work', 'required minlength="10" maxlength="1000"') +
     textarea('items', 'Bill of quantities (one item per line: code; description; unit; quantity; estimated rate in rupees)', 'required rows="5" placeholder="B1; Brick masonry; cum; 40; 6500"') +
     input('bidDueDay', 'Bids due on', 'required type="date"') + input('bidDueTime', 'Bids due at (IST)', 'required type="time" value="15:00"') +
@@ -414,7 +414,7 @@ function ministryRulesDrawer(v: RulesView) {
   });
   return drawer({ id: 'rules-title', title: 'Tender rules TW-1 to TW-12', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministryTendersUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. Money values are in rupees. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the module stays blocked until every rule is decided.</p>' +
-      `<form class="filters filters-inline" method="get" action="${ministryTenderRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      `<form class="filters filters-inline" method="get" action="${ministryTenderRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-tender-rules', rows, empty: '' }) });
 }
 function ministryRuleDrawer(v: RulesView, ruleId: string) {

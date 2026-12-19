@@ -80,11 +80,11 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
   const create = (label: string, open: boolean, inner: string) => `<details class="device-new"${open ? ' open' : ''}><summary>+ ${label}</summary>${inner}</details>`;
   const counterTab = `<section class="section device-tab" id="counters" data-device-tab="counters">` + tabHead(`Counters (${o.counters.length})`, 'Where a cashier sells. Open a counter to see its printer, tickets and staff.', o.counters.length) +
     (o.canRegister ? create('Register a counter', !o.counters.length,
-      form('/v1/devices/counters', 'counter-register', '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>', 'Register counter')) : '') +
+      form('/v1/devices/counters', 'counter-register', '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9\\-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>', 'Register counter')) : '') +
     (counters ? `<div class="device-list">${counters}</div>` : '<p class="device-empty">No counters registered.</p>') + '</section>';
   const printerTab = `<section class="section device-tab" id="printers" data-device-tab="printers">` + tabHead(`Printers (${assigned.length + o.unassigned.length})`, 'Each counter needs an active printer before its cashier can print tickets.', assigned.length + o.unassigned.length) +
     (o.canRegister ? create('Register a printer', !assigned.length && !o.unassigned.length,
-      form('/v1/devices/printers', 'printer-register', '<label>Printer ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>' + (agents ? '<label>Adapter <select name="adapter"><option value="local-test">Local test printer (no device)</option><option value="escpos-agent">80 mm ESC/POS thermal printer via print agent</option></select></label>' +
+      form('/v1/devices/printers', 'printer-register', '<label>Printer ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9\\-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>' + (agents ? '<label>Adapter <select name="adapter"><option value="local-test">Local test printer (no device)</option><option value="escpos-agent">80 mm ESC/POS thermal printer via print agent</option></select></label>' +
         '<label>Head width (ESC/POS only) <select name="dots"><option value="576">576 dots (72 mm printable)</option><option value="512">512 dots (64 mm printable)</option></select></label>'
         : '<p>Local test printer · No physical printer needed. Open Test printer output after printing.</p>'), 'Register printer')) : '') +
     (o.unassigned.length ? `<div data-unassigned><h3>Not assigned to a counter (${o.unassigned.length})</h3><div class="device-list">${o.unassigned.map(printerItem).join('')}</div></div>` : '') +
@@ -94,7 +94,7 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
   const gateTab = !g ? '' : `<section class="section device-tab" id="gate-devices" data-device-tab="gates" data-gate-devices>` +
     tabHead(`Gate devices (${g.devices.length})`, 'Phones or tablets enrolled at a gate to scan tickets, also offline.', g.devices.length) +
     (g.canRegister ? create('Enroll a gate device', !g.devices.length,
-      `<form data-gate-code-form><label>Gate <input name="gate" pattern="[A-Za-z0-9_-]{3,64}" required></label><label>Device name <input name="name" minlength="3" maxlength="60" required></label>` +
+      `<form data-gate-code-form><label>Gate <input name="gate" pattern="[A-Za-z0-9_\\-]{3,64}" required></label><label>Device name <input name="name" minlength="3" maxlength="60" required></label>` +
       `<button type="submit">Issue one-time enrollment code</button><output data-gate-code></output><p role="alert" data-form-error></p></form>` +
       '<p>The code is shown once and expires in 10 minutes. Gate staff at that gate enter it on the device to enroll it.</p>') : '') +
     (g.devices.length ? `<div class="device-list">${g.devices.map(d => item(` data-gate-device="${escapeHtml(d.id)}" data-gate-device-status="${d.status}"`, d.status !== 'active', false,

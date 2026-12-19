@@ -129,11 +129,11 @@ export function ministryRegistryDrawer(options: {
         '<details data-add-officer><summary>Add a new person as the officer</summary>' +
         `<form data-drawer-form data-form="officer-person-add" action="/v1/staff/accounts" method="post">${hidden('temple', temple.temple.id)}` +
         '<label>Full name <input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>' +
-        '<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="officer-login-help"></label>' +
+        '<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._\\-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="officer-login-help"></label>' +
         '<p class="hint" id="officer-login-help">Lowercase letters, numbers, dot, dash or underscore. This is also their person ID.</p>' +
         '<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>' +
         '<p class="hint">At least 15 characters. Give it to the officer privately; they also pass the photo check at sign-in.</p>' +
-        '<label>Photo enrollment reference <input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
+        '<label>Photo enrollment reference <input name="enrollment" required pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
         '<p class="hint">From the photo enrollment desk, after it takes the officer\'s reference photos. The officer cannot sign in without it.</p>' +
         '<button type="submit">Add person</button><p role="alert" data-form-error></p></form></details>' +
         form('officer', hidden('temple', temple.temple.id) +
@@ -182,7 +182,7 @@ export function ministryRegistryDrawer(options: {
       '<label>Darshan hours (IST, optional; one session | opening HH:MM | closing HH:MM per line)<textarea data-rows="timings" name="timings"></textarea><small class="field-hint">For example: Morning | 06:00 | 12:00</small></label>' +
       '<label>Other names (aliases, comma-separated, optional) <input data-rows="aliases" name="aliases"></label><label>Landline (optional) <input name="landline" type="tel"></label>' +
       '<label>Existing government code (optional) <input name="governmentCode" maxlength="40"></label>' +
-      '<label>Internal temple ID (optional; defaults to the state and ITMS code) <input name="id" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]"></label>' +
+      '<label>Internal temple ID (optional; defaults to the state and ITMS code) <input name="id" maxlength="64" pattern="[a-z0-9][a-z0-9\\-]{1,62}[a-z0-9]"></label>' +
       '<label>State code <input name="state" value="KAR" readonly></label></details>' + reasonField;
     const body = form('temples', fields, 'Send for approval', 'onboard');
     const approvers = people?.['registry-approver'] ?? [];

@@ -135,9 +135,9 @@ function festivalTransport(list: Overview['festivalTransport']) {
 function newPointDrawer(v: Overview, stations: { station: string; people: string[] }[] = []) {
   const s = v.settings;
   const body = !v.can.configure ? '<p>Counters are added by the module supervisor.</p>' : form('/v1/amenities/points', 'amenity-point-create', hidden('requestKey', key('amp')) +
-    input('code', 'Short code for the counter, e.g. FW-1', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,11}" maxlength="12"') + select('kind', 'What it is', amenityKindLabels.filter(([k]) => k !== 'phone' || s.phonesAccepted)) +
+    input('code', 'Short code for the counter, e.g. FW-1', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,11}" maxlength="12"') + select('kind', 'What it is', amenityKindLabels.filter(([k]) => k !== 'phone' || s.phonesAccepted)) +
     input('name', 'Name pilgrims see, e.g. North gate footwear', 'required minlength="3" maxlength="80"') + input('location', 'Where it is', 'required minlength="3" maxlength="120"') +
-    input('station', 'Which counter desk staffs it (choose from the list)', 'required list="amenity-stations" pattern="[a-z0-9][a-z0-9-]{2,39}"' + (stations.length === 1 ? ` value="${e(stations[0].station)}"` : '')) +
+    input('station', 'Which counter desk staffs it (choose from the list)', 'required list="amenity-stations" pattern="[a-z0-9][a-z0-9\\-]{2,39}"' + (stations.length === 1 ? ` value="${e(stations[0].station)}"` : '')) +
     (stations.length ? `<datalist id="amenity-stations">${stations.map(x => `<option value="${e(x.station)}">${e(x.people.join(', '))}</option>`).join('')}</datalist>` : '') +
     input('capacity', 'How many at once (racks, people or chairs; leave empty for parking)', 'inputmode="numeric" pattern="\\d{1,5}"') +
     input('classes', `Parking only: places per vehicle, e.g. car:40, bus:6 (${s.vehicleClasses.join(', ')})`, 'maxlength="200"') +
@@ -219,7 +219,7 @@ function depositDrawer(d: View) {
     : form('/v1/amenities/deposits', 'amenity-deposit', hidden('point', p.id) + hidden('requestKey', key('adp')) +
       input('items', `How many ${p.kind === 'footwear' ? 'pairs' : 'pieces'}? (1 to ${s.maxItemsPerToken})`, 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') +
       input('description', 'What is it? Never write names or phone numbers', 'required minlength="3" maxlength="160" placeholder="' + (p.kind === 'footwear' ? 'Two pairs, brown sandals' : p.kind === 'phone' ? 'Black phone in a red cover' : 'Blue cloth bag') + '"') +
-      (p.kind === 'phone' ? input('seal', 'Seal number on the pouch', (s.phoneSealRequired ? 'required ' : '') + 'pattern="[A-Za-z0-9-]{4,24}"') : '') +
+      (p.kind === 'phone' ? input('seal', 'Seal number on the pouch', (s.phoneSealRequired ? 'required ' : '') + 'pattern="[A-Za-z0-9\\-]{4,24}"') : '') +
       (p.fees.some(f => f.unit === unit && f.amountMinor) ? payment(s.paymentModes, feeText(p, unit)) : '') +
       `<p class="consequence">Next you see a token and a ${s.checkCodeDigits}-digit check code. Write both on the pilgrim’s slip. The code is shown only once.</p>`, 'Take deposit and show the code');
   return drawer({ id: 'amenity-deposit-title', title: 'New deposit', subtitle: `${p.code} · ${fullness(p.occupancy, p.capacity).replace(/<[^>]+>/g, '')}`, close: close(p.id), body });
@@ -236,7 +236,7 @@ function returnDrawer(d: View) {
   const p = d.point as Sum;
   const can = d.mode === 'counter' && (d.custodian || !d.settings.custodyRequired);
   const body = !can ? '<p class="note" data-amenity-need-custody>Only the attendant holding custody of this counter returns items.</p>'
-    : form('/v1/amenities/deposits/return', 'amenity-return', input('token', 'Token number on the slip', 'required pattern="[A-Za-z0-9-]{3,24}" spellcheck="false" placeholder="' + e(p.code) + '-0001"') + input('checkCode', 'Check code on the slip', 'required inputmode="numeric" pattern="\\d{4,8}" autocomplete="off"') +
+    : form('/v1/amenities/deposits/return', 'amenity-return', input('token', 'Token number on the slip', 'required pattern="[A-Za-z0-9\\-]{3,24}" spellcheck="false" placeholder="' + e(p.code) + '-0001"') + input('checkCode', 'Check code on the slip', 'required inputmode="numeric" pattern="\\d{4,8}" autocomplete="off"') +
       (p.kind === 'phone' ? select('sealIntact', 'Seal on the pouch', [['yes', 'Intact'], ['no', 'Broken or tampered']]) + input('note', 'Note (required when the seal is broken)', 'maxlength="250"') : '') +
       `<p class="consequence">Hand the items back only when this says they are returned. After ${d.settings.maxCheckFailures} wrong codes the deposit locks and only the supervisor can release it.</p>`, 'Check and return items') +
       `<details class="path-more"><summary>Everything held now</summary>${depositTable(d.deposits.filter(x => x.status === 'held' || x.status === 'unclaimed'), 'data-amenity-held')}</details>`;
@@ -392,7 +392,7 @@ function servicesDrawer(v: Overview) {
   const s = v.settings;
   const desks = (v.points as Sum[]).filter(p => p.kind === 'vehicle' && p.status !== 'retired');
   const propose = v.can.configure && desks.length ? section('Propose a service', form('/v1/amenities/services', 'amenity-service-propose', hidden('requestKey', key('avc')) + select('point', 'Vehicle-service desk', desks.map(p => [p.id, `${p.code} ${p.name}`] as [string, string])) +
-    input('code', 'Service code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,15}" maxlength="16"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('description', 'Description', 'required minlength="5" maxlength="300"') +
+    input('code', 'Service code', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,15}" maxlength="16"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('description', 'Description', 'required minlength="5" maxlength="300"') +
     `<fieldset><legend>Vehicle classes</legend>${vehicleClassLabels.filter(([k]) => s.vehicleClasses.includes(k)).map(([k, l]) => `<label class="inline"><input type="checkbox" name="vehicleClasses[]" value="${e(k)}"> ${e(l)}</label>`).join(' ')}</fieldset>` +
     input('durationMinutes', 'Duration (minutes)', 'required inputmode="numeric" pattern="\\d{1,3}" value="20"') + input('dailyCapacity', `Bookings per day (up to ${s.maxServicesPerDay})`, 'required inputmode="numeric" pattern="\\d{1,4}"') +
     input('amount', `Fee in ₹ (0 or empty for free; at most ₹${s.maxFeeRupees})`, 'inputmode="decimal" pattern="\\d{1,5}(\\.\\d{1,2})?"') + input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
@@ -404,7 +404,7 @@ function servicesDrawer(v: Overview) {
   return drawer({ id: 'amenity-services-title', title: 'Vehicle services', subtitle: 'Configured locally by this temple', close: amenitiesUrl, body: table({ caption: 'Services', head: ['Service', 'Status', ''], attrs: 'data-amenity-services-list', rows, empty: 'No vehicle services.' }) + propose });
 }
 function routesDrawer(v: Overview) {
-  const draft = v.can.configure ? section('Draft a route or a revision', form('/v1/amenities/routes', 'amenity-route-draft', hidden('requestKey', key('art')) + input('code', 'Route code (an existing code is revised)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,15}" maxlength="16"') +
+  const draft = v.can.configure ? section('Draft a route or a revision', form('/v1/amenities/routes', 'amenity-route-draft', hidden('requestKey', key('art')) + input('code', 'Route code (an existing code is revised)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,15}" maxlength="16"') +
     select('kind', 'Kind', routeKindLabels) + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('from', 'From', 'required minlength="2" maxlength="80"') + input('to', 'To', 'required minlength="2" maxlength="80"') +
     textarea('waypoints', 'Waypoints, one per line', 'data-rows="waypoints" rows="3"') + input('distanceKm', 'Distance (km)', 'inputmode="decimal" pattern="\\d{1,4}(\\.\\d)?"') + checkbox('stepFree', 'Step free all the way') +
     `<fieldset><legend>Facilities on the way</legend>${facilityLabels.map(([k, l]) => `<label class="inline"><input type="checkbox" name="facilities[]" value="${e(k)}"> ${e(l)}</label>`).join(' ')}</fieldset>` +
@@ -546,7 +546,7 @@ function ministryRulesDrawer(v: RulesView, settings: AmenitySettings) {
   });
   return drawer({ id: 'rules-title', title: 'Pilgrim amenity rules AM-1 to AM-12', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministryAmenitiesUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the amenities module stays blocked until every rule is decided.</p>' +
-      `<form class="filters filters-inline" method="get" action="${ministryAmenityRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      `<form class="filters filters-inline" method="get" action="${ministryAmenityRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-amenity-rules', rows, empty: '' }) });
 }
 function ministryRuleDrawer(v: RulesView, ruleId: string, settings: AmenitySettings) {

@@ -263,7 +263,7 @@ export function hundiPage(view: HundiOverview, templeName: string, extra = '', g
 }
 export function newBoxDrawer(policy: FundPolicy) {
   return drawer({ id: 'box-new-title', title: 'Register a new box', subtitle: 'Do this once for each hundi', close: hundiUrl,
-    body: work(form('/v1/hundi/boxes', 'box-register', `<div class="work-a"><label>Box name or number <input name="code" required maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9-]{1,19}" autocomplete="off" placeholder="Letters, numbers and hyphens"></label>` +
+    body: work(form('/v1/hundi/boxes', 'box-register', `<div class="work-a"><label>Box name or number <input name="code" required maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,19}" autocomplete="off" placeholder="Letters, numbers and hyphens"></label>` +
       `<label>Where is it? <input name="location" required maxlength="120" placeholder="For example: main shrine, left side"></label></div><div class="work-b">` + select('fund', 'Money goes to', policy.funds.map(f => [f.id, f.name])) +
       `<label>Number on the seal <input name="seal" required maxlength="40" autocomplete="off" spellcheck="false"></label></div>`, 'Save the box')) });
 }

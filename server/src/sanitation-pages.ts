@@ -238,9 +238,9 @@ function newAreaDrawer(v: Overview, c: Choices, P: SanitationPeople = noPeople) 
   const codes = [...new Set(v.checklists.map(x => x.code))];
   const lead = `<p class="san-lead">A place that is cleaned on a schedule. Give it a short code and a name people know, say where it is, and pick the checklist it uses.</p>`;
   const body = !v.can.configure ? '<p>Areas are added by ' + e(holders(P, P.roles.configure).map(p => p.name).join(' or ') || roleLabel(P.roles.configure[0] ?? 'module-supervisor')) + '.</p>' : lead + (codes.length ? `<datalist id="san-checklist-codes">${codes.map(x => `<option value="${e(x)}">`).join('')}</datalist>` : '') + form('/v1/sanitation/areas', 'sanitation-area-create', hidden('requestKey', key('area')) +
-    input('code', 'Short code (letters, digits and dashes, for example PRAKARA-N)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24" placeholder="PRAKARA-N"') + input('name', 'Name people know (for example North prakara)', 'required minlength="3" maxlength="80" placeholder="North prakara"') +
+    input('code', 'Short code (letters, digits and dashes, for example PRAKARA-N)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24" placeholder="PRAKARA-N"') + input('name', 'Name people know (for example North prakara)', 'required minlength="3" maxlength="80" placeholder="North prakara"') +
     select('category', 'Category', areaCategoryLabels.filter(([k]) => s.areaCategories.includes(k))) + input('location', 'Where it is in the temple (for example Outer corridor, north side)', 'required minlength="3" maxlength="120" placeholder="Outer corridor, north side"') +
-    input('checklistCode', codes.length ? 'Checklist it uses (pick: ' + codes.join(', ') + ')' : 'Checklist code (the code of a checklist you wrote)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"' + (codes.length ? ' list="san-checklist-codes" value="' + e(codes[0]!) + '"' : '')) +
+    input('checklistCode', codes.length ? 'Checklist it uses (pick: ' + codes.join(', ') + ')' : 'Checklist code (the code of a checklist you wrote)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"' + (codes.length ? ' list="san-checklist-codes" value="' + e(codes[0]!) + '"' : '')) +
     checks('rooms', `Rooms in this block (only for ${s.roomLinkCategories.map(k => label(areaCategoryLabels, k)).join(', ') || 'no category'})`, c.rooms.map(r => [r.id, `${r.label} (${r.roomTypeName})`] as [string, string])) +
     checks('assets', 'Registered assets in this area', c.assets.map(a => [a.id, `${a.number} ${a.name}`] as [string, string])) +
     `<p class="consequence">The area uses the latest approved version of its checklist. Linked rooms are held out of use when an inspection finds a critical failure${s.holdRoomsOnCritical ? '' : ' (off under SN-10)'}; repairs to linked assets open maintenance work orders.</p>`, 'Add area');
@@ -249,7 +249,7 @@ function newAreaDrawer(v: Overview, c: Choices, P: SanitationPeople = noPeople) 
 function areaDrawer(d: AreaDetail, c: Choices, P: SanitationPeople = noPeople) {
   const a = d.area;
   const update = d.can.configure ? section('Change the area', form('/v1/sanitation/areas/update', 'sanitation-area-update', hidden('area', a.id) + hidden('version', String(a.version)) +
-    input('checklistCode', 'Checklist code', `pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24" value="${e(a.checklistCode)}"`) +
+    input('checklistCode', 'Checklist code', `pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24" value="${e(a.checklistCode)}"`) +
     checks('rooms', 'Rooms in this block', c.rooms.map(r => [r.id, `${r.label} (${r.roomTypeName})`] as [string, string]), a.roomIds) +
     checks('assets', 'Registered assets in this area', c.assets.map(x => [x.id, `${x.number} ${x.name}`] as [string, string]), a.assetIds) +
     select('status', 'Status', [['active', 'Active'], ['retired', 'Retired (no new rounds)']], a.status) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Save changes', true)) : '';
@@ -270,7 +270,7 @@ function checklistsDrawer(v: Overview, P: SanitationPeople = noPeople) {
     `<span data-checklist-status="${e(c.code)}:${c.version}:${c.status}">${checklistStatus(c.status)}</span>`, `${e(nameOf(P, c.draftedBy))}${c.decision ? '<br><small>' + e(c.decision.outcome) + ' by ' + e(nameOf(P, c.decision.by)) + '</small>' : ''}`]);
   const approvers = holders(P, P.roles.approve);
   const draft = v.can.configure ? section('Draft a checklist version', form('/v1/sanitation/checklists', 'sanitation-checklist-draft', hidden('requestKey', key('chk')) +
-    input('code', 'Short code (for example PRAKARA; the same code makes a new version)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24" placeholder="PRAKARA"') + input('title', 'Name (for example Prakara daily clean)', 'required minlength="3" maxlength="120" placeholder="Prakara daily clean"') +
+    input('code', 'Short code (for example PRAKARA; the same code makes a new version)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24" placeholder="PRAKARA"') + input('title', 'Name (for example Prakara daily clean)', 'required minlength="3" maxlength="120" placeholder="Prakara daily clean"') +
     textarea('items', `What the cleaner checks, one line per item (up to ${v.settings.maxChecklistItems}). End a line with "; photo" if it needs a photo, "; critical" if a failure is serious`, 'data-rows="checks" required rows="8"', 'Floor swept and mopped; photo\nNo standing water; critical\nWaste bins emptied') +
     input('reason', 'Why (for example First checklist for the outer corridor)', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">${v.settings.checklistApproval ? 'A different person with policy approval power approves the version before rounds use it.' : 'Under SN-2 no independent approval is required: the version is in use at once.'} Items and checksum cannot change afterwards.</p>`, 'Send for approval')) : '';
@@ -576,7 +576,7 @@ function ministryRulesDrawer(v: RulesView, settings: SanitationSettings) {
   });
   return drawer({ id: 'rules-title', title: 'Sanitation rules SN-1 to SN-12', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministrySanitationUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the sanitation module is refused until every rule has a departmental decision; versions recorded by synthetic demo accounts never count.</p>' +
-      `<form class="filters filters-inline" method="get" action="${ministrySanitationRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      `<form class="filters filters-inline" method="get" action="${ministrySanitationRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-sanitation-rules', rows, empty: '' }) });
 }
 function ministryRuleDrawer(v: RulesView, ruleId: string, settings: SanitationSettings) {

@@ -73,7 +73,7 @@ export function newFundDrawer(v: View, people: People) {
     body: work(form('/v1/funds/heads', 'fund-propose', hidden('type', 'add') +
       `<div class="work-a"><label>Fund name <input name="name" required minlength="3" maxlength="60" autocomplete="off" placeholder="For example: Vidya fund"></label><small>Shown to counter staff and on receipts. Must differ from other funds.</small>` +
       `<label>What is it for? <input name="purpose" required minlength="3" maxlength="160" placeholder="For example: Veda pathashala students"></label></div>` +
-      `<div class="work-b"><label>Income account code <input name="incomeCode" required pattern="[0-9A-Za-z-]{2,12}" maxlength="12" value="${e(v.suggestedCode)}" autocomplete="off" spellcheck="false"></label>` +
+      `<div class="work-b"><label>Income account code <input name="incomeCode" required pattern="[0-9A-Za-z\\-]{2,12}" maxlength="12" value="${e(v.suggestedCode)}" autocomplete="off" spellcheck="false"></label>` +
       `<small>We filled in the next free code. It must not match another account. Pilot code: the accounts office still has to confirm it.</small>` +
       (v.can.decide ? '' : peopleCards(people, ['executive-officer'], 'Who decides')) + `</div>`, v.can.decide ? 'Save the fund' : 'Send to EO for approval')) });
 }

@@ -242,7 +242,7 @@ export function addPersonPage(ctx: UsersContext) {
   const step = (n: number, title: string, body: string) => `<section class="ur-step"><h3><span class="ur-num">${n}</span>${title}</h3>${body}</section>`;
   const who = `<div class="ur-grid"><label>Full name<input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>` +
     `<label>Mobile number<input name="mobile" type="tel" inputmode="numeric" pattern="(\\+91)?[6-9][0-9]{9}" maxlength="13" autocomplete="off"><small>10 digits. Colleagues see it so they can call.</small></label>` +
-    `<label>Sign-in name<input name="login" required pattern="[a-z0-9][a-z0-9._-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" data-login-from-name><small>Lowercase, for example ravi.kumar.</small></label>` +
+    `<label>Sign-in name<input name="login" required pattern="[a-z0-9][a-z0-9._\\-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" data-login-from-name><small>Lowercase, for example ravi.kumar.</small></label>` +
     `<label>Temporary password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password"><small>At least 15 characters. Tell the person privately.</small></label></div>` +
     `<fieldset class="ur-kind"><legend>This person is</legend><label class="check"><input type="radio" name="kind" value="staff" checked> Temple staff</label><label class="check"><input type="radio" name="kind" value="contractor"> A contractor's worker</label></fieldset>` +
     `<details class="ur-contractor" data-contractor-fields><summary>Contractor details (only for a contractor's worker)</summary><label>Contractor firm<input name="contractor.firm" maxlength="80" autocomplete="off"></label>` +
