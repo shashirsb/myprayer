@@ -7,6 +7,7 @@
 //   M17-03  payroll receiver reconciliation: an issued payroll export is sent to the receiver (a local simulator; none in production), its
 //           acknowledgement is reconciled row by row and in total, and exceptions are resolved by a finance approver other than the sender.
 // Rules GA-1 … GA-4 (src/governance-automation-policy.ts) are proposed values; production refuses these writes until the department decides.
+import { ownCase } from './roles.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import type { EvidenceEvent } from './evidence.ts';
@@ -78,7 +79,7 @@ export function makeGovernanceAutomation(store: HospitalityStore, access: FundAc
     return s.settings as GovernanceAutomationSettings;
   }
   const placeOfT = (t: { id: string; jurisdiction: string }): Place => ({ id: t.id, jurisdiction: t.jurisdiction });
-  const readExtra = (op: Operation) => ({ ...readAs(op), caseId: op.actor.assignment?.caseId });
+  const readExtra = (op: Operation) => ({ ...readAs(op), ...ownCase(op.actor.assignment) });
   const readers = [...SP.read, 'audit.read'];
   const isReader = (op: Operation, place: Place) => readers.some(p => can(op, p, place, readExtra(op)));
   const entry = (by: string, at: string, action: string, detail?: Record<string, string | number | boolean>) => ({ at, by, action, ...(detail ? { detail } : {}) });

@@ -24,7 +24,7 @@ import { Refusal, Retry, addDays, daysBetween, hospitalityCore, keyPattern, text
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { GovCase, GovCourtOrder, GovDirection, GovRequest, HistoryEntry, HospitalityStore, HospitalityTx, Kind, Kinds, RitualNotification } from './hospitality-store.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
-import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision, ownCase, caseRefs } from './roles.ts';
 import type { Assignment } from './roles.ts';
 import { istDay } from './settlement.ts';
 
@@ -118,7 +118,7 @@ export function makeGovernanceContext(store: HospitalityStore, access: FundAcces
   const onDocket = (op: Operation, rec: { stateScope: string; jurisdiction: string; docket: string }) =>
     P.officer.some(p => !!core.decide(op, p, ministryPlace(rec), { caseId: rec.docket, ...readAs(op) }));
   // Temple-side readers (own temple): the case-bound reads use the assignment's own case reference.
-  const readExtra = (op: Operation) => ({ ...readAs(op), caseId: op.actor.assignment?.caseId });
+  const readExtra = (op: Operation) => ({ ...readAs(op), ...ownCase(op.actor.assignment) });
   const templeReader = (op: Operation, place: Place) => P.read.some(p => core.can(op, p, place, readExtra(op)));
   async function myTemple(op: Operation) {
     const a = op.actor.assignment;
@@ -259,7 +259,7 @@ export function makeGovernanceCases(ctx: GovernanceContext, hooks: { onDecided?:
     operation, event, refuse, guarded, templePlace, officersOf, officersOfTemple, systemEvent } = ctx;
   const caseFacts = (c: Pick<GovCase, 'id' | 'number' | 'kind' | 'docket'>) => ({ case: c.id, caseNumber: c.number, kind: c.kind, docket: c.docket });
   const orderFacts = (o: Pick<GovCourtOrder, 'id' | 'number' | 'court' | 'courtCaseNumber'>) => ({ courtOrder: o.id, courtOrderNumber: o.number, court: redactText(o.court), courtCaseNumber: redactText(o.courtCaseNumber) });
-  const docketOf = (op: Operation) => { const d = op.actor.assignment?.caseId; return d && docketPattern.test(d) ? d : null; };
+  const docketOf = (op: Operation) => caseRefs(op.actor.assignment).find(d => docketPattern.test(d)) ?? null;
   const today = (op: Operation) => istDay(op.at);
 
   // The origin record a case is opened from (same temple, not already linked).

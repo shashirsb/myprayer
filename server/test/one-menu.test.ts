@@ -5,7 +5,7 @@ import test from 'node:test';
 import { makeAccess, placePrimaries } from '../src/access.ts';
 import type { Account, Assignment, Providers, Session, Store } from '../src/access.ts';
 import { memoryEvidence } from '../src/evidence.ts';
-import { roleDecision } from '../src/roles.ts';
+import { roleDecision, withPlaceSeats, ownCase, caseRefs, grantedPermissions } from '../src/roles.ts';
 
 const t0 = new Date('2026-12-19T10:00:00Z');
 const day = 86_400_000;
@@ -109,4 +109,17 @@ test('test personas that stand for several people keep acting as one seat when j
   const c1 = await w.access.select(session, 'c1');
   await assert.rejects(w.access.authorize(c1, 'hundi.count.record', { institution: 'temple-a', jurisdiction: 'dist-1' }), { status: 403 });
   assert.equal((await w.access.profile(c1)).joined, false);
+});
+
+test('a case seat keeps its own case when another job is the main one (committee chair next to a ritual job)', () => {
+  const ritual = asg('rl', 'ritual-lead', 'temple-a', ['ritual.schedule.read']);
+  const chair = asg('cc', 'committee-chair', 'temple-a', ['governance.case.read'], { caseId: 'GOV-1' });
+  const joined = withPlaceSeats(ritual, [ritual, chair]);
+  const place = { institution: 'temple-a', jurisdiction: 'dist-1' };
+  assert.deepEqual(caseRefs(joined), ['GOV-1']);
+  assert.equal(roleDecision(joined, 'governance.case.read', { ...place, caseId: joined.caseId }, 'gopal', t0), null, 'the main job carries no case: a plain read stays refused');
+  assert.ok(roleDecision(joined, 'governance.case.read', { ...place, ...ownCase(joined) }, 'gopal', t0), 'read with my own case: the chair seat uses its docket');
+  assert.equal(roleDecision(joined, 'governance.case.read', { ...place, caseId: 'GOV-2' }, 'gopal', t0), null, 'another docket stays refused');
+  assert.equal(roleDecision(chair, 'governance.case.read', { ...place, ...ownCase(chair) }, 'gopal', t0) !== null, true, 'the chair alone: unchanged');
+  assert.ok(grantedPermissions(joined).includes('governance.case.read'));
 });

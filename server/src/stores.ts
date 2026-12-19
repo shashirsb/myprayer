@@ -15,7 +15,7 @@ import type { FundAccess, Operation, Place } from './fund-core.ts';
 import type { GoodsKind, GoodsReceipt, GoodsUnit, HospitalityStore, HospitalityTx, Ingredient, ProductionBatch, PurchaseRequest, StockLot, StoreIssue, StoresLot } from './hospitality-store.ts';
 import { goodsKinds, goodsUnits } from './hospitality-store.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
-import { assignmentWorkspace, grantedPermissions } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, ownCase } from './roles.ts';
 import { istDay } from './settlement.ts';
 import { storesPending, storesPolicy } from './stores-policy.ts';
 import { moduleKey } from './hospitality-store.ts';
@@ -69,7 +69,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
     const temple = institution && assignmentWorkspace(op.actor.assignment!.role) === 'temple' ? await options.registry.temple(institution) : null;
     if (!temple) return refuse(op, op.actor.assignment ? reasonFor(op, P.read) : 'assignment_required', 403);
     const place = { id: temple.id, jurisdiction: temple.jurisdiction };
-    const extra = { ...readAs(op), caseId: op.actor.assignment?.caseId };
+    const extra = { ...readAs(op), ...ownCase(op.actor.assignment) };
     if (!P.read.some(p => can(op, p, place, extra))) return refuse(op, reasonFor(op, P.read, place), 403, place, temple.id);
     return { temple, place };
   }

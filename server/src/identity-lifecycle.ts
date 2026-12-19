@@ -22,7 +22,7 @@ import type { HospitalityOptions } from './hospitality-core.ts';
 import type { AccessReview, HospitalityStore, HospitalityTx, Offboarding, Succession } from './hospitality-store.ts';
 import { identityLifecycleFamily } from './identity-lifecycle-policy.ts';
 import type { IdentityLifecycleSettings } from './identity-lifecycle-policy.ts';
-import { grantedPermissions, isAuthorityPermission } from './roles.ts';
+import { grantedPermissions, isAuthorityPermission, ownCase } from './roles.ts';
 import type { Assignment } from './roles.ts';
 import { istDay } from './settlement.ts';
 
@@ -43,7 +43,7 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, require, guarded, can, readAs, synthetic } = core;
   const production = !!options.production;
-  const readExtra = (op: Operation) => ({ ...readAs(op), caseId: op.actor.assignment?.caseId });
+  const readExtra = (op: Operation) => ({ ...readAs(op), ...ownCase(op.actor.assignment) });
   const templeOf = async (op: Operation) => {
     const id = op.actor.assignment?.institution;
     const t = id ? await options.registry.temple(id) : null;

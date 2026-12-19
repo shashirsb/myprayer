@@ -52,6 +52,8 @@ export type Resource = Scope & {
   // The module an operation belongs to (src/module-approvers.ts moduleOfAction); only module-limited assignments look at it.
   module?: string;
   amountMinor?: number;
+  // OM-1: the check reads with the actor's own case reference (caseId taken from their assignment); each joined seat then uses its own.
+  ownCase?: true;
 };
 
 const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -235,6 +237,11 @@ export const isPrivilegedPermission = (permission: string) => authorityActions.h
 // (access.activeActor). Services check it with roleDecision as before; each check is then decided by the first of those seats that may do it,
 // so one decision is always one seat's (its own station, case, work order, authority instrument and the person rules), never a mix.
 const placeSeatsOf = new WeakMap<Assignment, readonly Assignment[]>();
+// OM-1: a joined person's active job is their main one, but they hold every role of the jobs joined with it. Pages that show
+// something for a role ask this, so the same thing shows whichever of their jobs is the main one.
+export function holdsRole(active: { role: string; roles?: readonly string[] }, ...names: string[]): boolean {
+  return names.some(name => active.role === name || !!active.roles?.includes(name));
+}
 export function withPlaceSeats(primary: Assignment, seats: readonly Assignment[]): Assignment {
   if (seats.length < 2) return primary;
   const joined: Assignment = { ...primary, permissions: [...new Set(seats.flatMap(seat => grantedPermissions(seat)))] };
@@ -242,6 +249,10 @@ export function withPlaceSeats(primary: Assignment, seats: readonly Assignment[]
   return joined;
 }
 export const placeSeatsFor = (assignment: Assignment): readonly Assignment[] => placeSeatsOf.get(assignment) ?? [assignment];
+// OM-1: "read with my own case": a joined person's committee or case seat keeps its docket even when another job is the main one.
+export const ownCase = (assignment?: Assignment) => ({ caseId: assignment?.caseId, ownCase: true as const });
+// Every case reference the actor's seats carry, the main job's first.
+export const caseRefs = (assignment?: Assignment): string[] => assignment ? [...new Set(placeSeatsFor(assignment).map(seat => seat.caseId).filter((c): c is string => !!c))] : [];
 export function grantedPermissions(assignment: Assignment): string[] {
   const seats = placeSeatsOf.get(assignment);
   if (seats) return [...new Set(seats.flatMap(seat => grantedPermissions(seat)))];
@@ -262,7 +273,7 @@ export function roleDecision(assignment: Assignment, permission: string, resourc
   const seats = placeSeatsOf.get(assignment);
   if (seats) {
     for (const seat of seats) {
-      const decision = roleDecision(seat, permission, resource, personId, now);
+      const decision = roleDecision(seat, permission, resource.ownCase ? { ...resource, caseId: seat.caseId } : resource, personId, now);
       if (decision) return decision;
     }
     return null;

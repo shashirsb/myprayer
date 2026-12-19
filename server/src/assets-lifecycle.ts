@@ -27,7 +27,7 @@ import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { toPaise } from './fund-policy.ts';
 import { Refusal, Retry, addDays, daysBetween, hospitalityCore, keyPattern, refPattern, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { Asset, AssetDepreciationRun, AssetDisposal, AssetSchedule, AssetSpare, AssetSpareMove, AssetTag, AssetTransfer, AssetValuation, HospitalityStore, HospitalityTx, WorkOrder } from './hospitality-store.ts';
-import { assignmentWorkspace } from './roles.ts';
+import { assignmentWorkspace, ownCase } from './roles.ts';
 import { istDay } from './settlement.ts';
 
 const P = assetsPolicy.permissions;
@@ -124,7 +124,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
       const { temple, place } = await myTemple(op, [...P.read, APPROVE, BOOKS, HOLD]);
       // Readers of the register, and the people who decide or book lifecycle steps (finance approver, accountant, administrator).
       const readers = [...P.read, APPROVE, BOOKS, HOLD];
-      if (!readers.some(p => can(op, p, place, { ...readAs(op), caseId: op.actor.assignment?.caseId }))) return refuse(op, reasonFor(op, readers, place), 403, place, temple.id);
+      if (!readers.some(p => can(op, p, place, { ...readAs(op), ...ownCase(op.actor.assignment) }))) return refuse(op, reasonFor(op, readers, place), 403, place, temple.id);
       const today = istDay(op.at), me = op.actor.personId;
       const [assets, valuations, disposals, transfers, incoming, schedules, spares, moves, tags, runs, evidence] = await Promise.all([
         store.find('assets', { institution: temple.id }, 20000), store.find('assetValuations', { institution: temple.id }, 20000), store.find('assetDisposals', { institution: temple.id }, 5000),
@@ -607,7 +607,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
       const a = tag && tag.status === 'active' ? await store.get('assets', tag.assetId) : null;
       if (!tag || !a || tag.status !== 'active') return refuse(op, 'tag_not_found', 404, undefined, undefined, { digest: code ? 'sha-' + createHash('sha256').update(code).digest('hex').slice(0, 12) : 'invalid' });
       const place = placeOf(a);
-      if (P.read.some(p => can(op, p, place, { ...readAs(op), caseId: op.actor.assignment?.caseId }))) {
+      if (P.read.some(p => can(op, p, place, { ...readAs(op), ...ownCase(op.actor.assignment) }))) {
         await store.record(event(op, 'allowed', place, a.id, { ...facts(a), tag: tag.id, view: 'reader' }));
         return { view: 'reader' as const, asset: { id: a.id, number: a.number, name: a.name, location: a.location, status: a.status, condition: a.condition, openWorkOrderId: a.openWorkOrderId ?? null, verificationState: verificationState(a, istDay(op.at)).state }, drawer: '/temple/assets?asset=' + a.id };
       }

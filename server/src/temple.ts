@@ -12,7 +12,7 @@ import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { guideFor, identityGroup, art, hero, section, shell, stationLabel, table } from './layout.ts';
 import type { Card, NavGroup, NavLink, ShellContext } from './layout.ts';
-import { permissionConditions } from './roles.ts';
+import { permissionConditions, holdsRole } from './roles.ts';
 import type { makeAccess } from './access.ts';
 
 type Profile = Awaited<ReturnType<ReturnType<typeof makeAccess>['profile']>>;
@@ -201,7 +201,7 @@ export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housek
   'ritual-lead', 'ritual-worker', 'helpdesk-operator', 'grievance-officer', 'crowd-worker', 'volunteer', 'maintenance-supervisor', 'maintenance-worker', 'works-contractor', 'accommodation-supervisor', 'asset-custodian',
   'accountant', 'finance-approver', 'procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner', 'works-certifier', 'asset-valuer', 'access-administrator', 'grant-approver', 'photo-enrollment-operator', 'device-support', 'module-supervisor', 'vendor-roster-sponsor', 'temple-sponsor',
   'executive-officer', 'appointed-administrator', 'committee-member', 'committee-chair', 'trustee', 'auditor']);
-export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role), person: active.person, jobs: active.roles?.length });
+export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: holdsRole(active, 'ticketing-supervisor'), roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role), person: active.person, jobs: active.roles?.length });
 // Pages of a module that live outside its menu address; their guide is the module's.
 const modulePages: Record<string, string> = { 'bank-reconciliation': 'finance', 'festival-extensions': 'festivals', 'governance-automation': 'governance',
   'heritage-records': 'heritage', procurement: 'stores', 'sanitation-locations': 'sanitation', 'tender-market': 'tenders', 'identity-lifecycle': 'access' };
@@ -256,11 +256,11 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   const steps: [string, string, string][] = [];
   if (caps.staff && active.permissions.includes('photo.enroll'))
     steps.push(['/temple/staff','Record photo enrollment','Match the staff sign-in name to the reference issued after photo capture.']);
-  if (caps.verification && active.role === 'workflow-verifier')
+  if (caps.verification && holdsRole(active, 'workflow-verifier'))
     steps.push(['/temple/verification','Verify requests','Check the evidence before the Executive Officer makes a decision.']);
-  if (caps.staff && (active.role === 'temple-sponsor' || active.role === 'access-administrator' && active.permissions.includes('roster.confirm')))
+  if (caps.staff && (holdsRole(active, 'temple-sponsor') || holdsRole(active, 'access-administrator') && active.permissions.includes('roster.confirm')))
     steps.push(['/temple/staff#roster-requests','Confirm contract workers','Check the contractor\'s worker, role and location before sending the request to the Executive Officer.']);
-  if (caps.staff && active.role === 'access-administrator')
+  if (caps.staff && holdsRole(active, 'access-administrator'))
     steps.push(['/temple/staff','Manage staff access','Add the person first, then propose a role and location.']);
   if (caps.catalogue) {
     cards.push({ id: 'eticketing', href: '/temple/catalogue', title: 'E-ticketing', description: 'Darshan and seva catalogue, tariffs, slots and module setup.', art: art.eticketing, icon: 'ticketing' });
@@ -411,8 +411,8 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     }
   }
   const preferred = issue ? ['/temple/counter', '/temple/counter/tills']
-    : active.role === 'accountant' ? ['/temple/finance','/temple/refunds']
-    : active.role === 'ticketing-supervisor' || active.role === 'ticketing-administrator' ? ['/temple/counters','/temple/counter/tickets']
+    : holdsRole(active, 'accountant') ? ['/temple/finance','/temple/refunds']
+    : holdsRole(active, 'ticketing-supervisor') || holdsRole(active, 'ticketing-administrator') ? ['/temple/counters','/temple/counter/tickets']
     : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
   const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];
   const available = ordered.filter(([url]) => {
@@ -427,7 +427,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   const service = templeNav(caps).find(g => g.id !== 'overview' && [g.href, ...(g.links ?? []).map(l => l.href)]
     .some(url => url && (primary?.href === url || primary?.href.startsWith(url + '/'))));
   const guide = service ? '<button type="button" class="desk-guide" data-open-guide="'+escapeHtml(service.id)+'">How it works</button>' : '';
-  const image = issue && caps.tills ? art.counter : active.role === 'executive-officer' ? 'scene-staffing' : active.role === 'accommodation-worker' ? 'scene-accommodation' : art.templeHero;
+  const image = issue && caps.tills ? art.counter : holdsRole(active, 'executive-officer') ? 'scene-staffing' : active.role === 'accommodation-worker' ? 'scene-accommodation' : art.templeHero;
   const head = todayHead({ art: image, title: needle ? 'Search results' : undefined, person: needle ? undefined : person,
     lines: [escapeHtml(displayName), escapeHtml(title(active.role)), scope] });
   const shortcuts = links.length ? `<nav class="overview-actions" aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +

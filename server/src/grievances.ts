@@ -18,7 +18,7 @@ import type { HospitalityOptions } from './hospitality-core.ts';
 import type { GrievanceAssignee, GrievanceCase, HospitalityStore, HospitalityTx } from './hospitality-store.ts';
 import type { Workforce } from './assets.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
-import { assignmentWorkspace, grantedPermissions, roleDecision } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, roleDecision, ownCase } from './roles.ts';
 import type { Assignment } from './roles.ts';
 
 export type GrievanceOptions = HospitalityOptions & {
@@ -84,12 +84,12 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
   };
 
   const facts = (c: Pick<GrievanceCase, 'id' | 'number'>) => ({ case: c.id, caseNumber: c.number });
-  const readExtra = (op: Operation) => ({ ...readAs(op), caseId: op.actor.assignment?.caseId });
+  const readExtra = (op: Operation) => ({ ...readAs(op), ...ownCase(op.actor.assignment) });
   const canRoute = (op: Operation, place: Place) => can(op, P.route, place);
   // The current assignee, acting under the very assignment the case was assigned to and within its case binding.
   const isAssignee = (op: Operation, c: GrievanceCase) => !!c.assignee && c.assignee.personId === op.actor.personId && c.assignee.assignmentId === op.actor.assignment?.id
     && can(op, P.resolve, placeOf(c), { caseId: c.assignee.caseRef });
-  const isOfficer = (op: Operation, place: Place) => can(op, P.resolve, place, { caseId: op.actor.assignment?.caseId });
+  const isOfficer = (op: Operation, place: Place) => can(op, P.resolve, place, { ...ownCase(op.actor.assignment) });
   const isOverseer = (op: Operation, place: Place) => P.oversight.some(p => can(op, p, place, readExtra(op)));
   const isReader = (op: Operation, place: Place) => canRoute(op, place) || isOfficer(op, place) || P.detail.some(p => can(op, p, place)) || isOverseer(op, place);
   // Complaint text and contact: the help desk and the case's own officer only.

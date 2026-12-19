@@ -116,7 +116,7 @@ import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { ritualMinistryRoles, ritualPeople, ritualRoles } from './rituals-ux.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
-import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder, isMinistryRole, isPrivilegedPermission } from './roles.ts';
+import { holdsRole, assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder, isMinistryRole, isPrivilegedPermission } from './roles.ts';
 import { topics, guideExtras } from '../assets/staff/guides.js';
 
 import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
@@ -384,9 +384,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       refunds: !!refunds && has('refund.approve', 'refund.request', 'verify.refunds'), finance: !!refunds && has('finance.reconcile'),
       selling: has('ticket.issue'), assignTickets: !!deviceAdmin && !!ticketing && has('device.manage'), devices: !!deviceAdmin && has('device.register', 'device.manage'), audit: !!evidence && has('audit.read'),
       // Staff and roster page: any roster or staff-lifecycle permission (the service scopes what each one sees).
-      users: has('staff.roster.read') || (active.role === 'executive-officer' && has('staff.assignment.propose')),
+      users: has('staff.roster.read') || (holdsRole(active, 'executive-officer') && has('staff.assignment.propose')),
       staff: has('photo.enroll', 'staff.roster.read', 'roster.propose', 'roster.confirm', 'staff.session.end', 'staff.offboard') ||
-        (active.role === 'executive-officer' ? has('staff.assignment.approve') : has('staff.invite')),
+        (holdsRole(active, 'executive-officer') ? has('staff.assignment.approve') : has('staff.invite')),
       policies: !!policies && has('policy.propose', 'policy.approve', 'refund.approve', 'refund.request', 'admission.exception.approve', 'temple.operations.read', 'finance.reconcile'),
       // UPI set-up (src/upi-setup.ts): the temple's own Razorpay account; the service scopes what each one can do.
       upi: !!upiSetup && has('policy.propose', 'policy.approve', 'temple.operations.read', 'finance.reconcile'),
@@ -483,7 +483,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   function ministryMenu(active: Seat) {
     const caps = {
       approvals: !!active.soleOfficer,
-      firstHires: active.role === 'deputy-commissioner' && active.permissions.includes('staff.assignment.approve') && !!active.jurisdiction,
+      firstHires: holdsRole(active, 'deputy-commissioner') && active.permissions.includes('staff.assignment.approve') && !!active.jurisdiction,
       upiReadiness: !!upiSetup && active.permissions.some(p => p === 'oversight.state.read' || p === 'oversight.jurisdiction.read'),
       // Reports & Analytics: collection summaries of temples in scope (mirrors src/reports.ts).
       reports: !!hospitality && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read'].includes(p)),
@@ -626,7 +626,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         : { state: 'waiting', title: 'Decide gate exception for ticket ' + e.ticketNumber, detail: (e.windowState === 'too_early' ? 'Too early' : 'Too late') + ' · ' + e.reason, href: approvalLink('/temple/gate/exceptions',e.id), at: e.requestedAt, badges: ['Expires ' + e.expiresAt.slice(11, 16) + ' UTC'] }));
     }
     // MA-1: module opening and closing requests from administrators wait for the Executive Officer's approval.
-    if (hospitality && active.role === 'executive-officer' && has('registry.module.request')) {
+    if (hospitality && holdsRole(active, 'executive-officer') && has('registry.module.request')) {
       const q = await quietly(() => hospitality.moduleCatalogue.awaitingEo(active.institution));
       add('activation', (q ?? []).filter(r => r.requestedBy !== personId).slice(0, 8).map(r => ({ state: 'waiting' as const, title: `Approve: ${r.to === 'active' ? 'open' : 'close'} ${r.module}`,
         detail: r.reason, href: '/temple/modules', at: r.requestedAt, badges: ['Goes to the District Commissioner next'] })));
@@ -678,7 +678,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     if (waiting.has('activation') && !nav.some(g => g.id === 'activation')) nav.unshift({ id: 'activation', label: 'Modules', href: '/temple/modules', icon: 'modules' });
     const recent = live && await quietly(() => activity(live.personId, active.institution, caps.audit ? '/audit' : undefined));
     const threads = withReadiness(threadsFromNav(nav, recent || new Map(), waiting), ready, active.role);
-    const pinned = live?.cashier ? ['counter', 'refunds', 'funds'] : active.role === 'executive-officer' ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
+    const pinned = live?.cashier ? ['counter', 'refunds', 'funds'] : holdsRole(active, 'executive-officer') ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
     return { work: { threads: orderThreads(threads, pinned), canSeeAudit: caps.audit }, waiting, ready };
   }
   // ML-1: the sole Ministry officer's decisions in one list (src/ministry-approvals.ts). Each queue is read by its own service; a queue that
@@ -1265,7 +1265,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           });
           if (hospitality) read('/temple/counter/tills', async (add, notify) => {
             const v = await hospitality.tills.day(session, {});
-            if (active.role === 'cashier' && active.station && has('ticket.issue')) {
+            if (holdsRole(active, 'cashier') && active.station && has('ticket.issue')) {
               const check = await hospitality.tills.cashTill(active.institution, active.station, v.personId, new Date());
               const stale = v.tills.some(t => t.cashier.personId === v.personId && t.open && t.stale);
               board.setOpening(counterOpening(check, stale, active.station));
@@ -1276,7 +1276,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               if (p) notify('Review opening cash · ' + (p.name || 'Cashier') + ' · ' + r.counter.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),
                 '/temple/counter/tills?request=' + r.id + '#opening-cash');
             }
-            if (active.role === 'ticketing-supervisor' && v.canIssue && !query.has('approvals')) {
+            if (holdsRole(active, 'ticketing-supervisor') && v.canIssue && !query.has('approvals')) {
               const available = pairs?.filter(p => !v.tills.some(t => t.open && (t.counter === p.station || t.cashier.personId === p.person)));
               const disputed = v.tills.some(t => t.status === 'float_disputed');
               const issued = v.tills.some(t => t.status === 'issued');
@@ -1394,7 +1394,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }, has('staff.assignment.approve'));
           // The Executive Officer's desk leads with the "Open e-ticketing" path until the module is on (src/eticket-path.ts).
           let extra: Record<string, unknown> = {};
-          if (registry && t.templeScope && ((active.role === 'executive-officer' && has('registry.module.request')) || ((active.role === 'ticketing-supervisor' || active.role === 'ticketing-administrator') && has('tariff.propose'))) && !query.has('approvals')) {
+          if (registry && t.templeScope && ((holdsRole(active, 'executive-officer') && has('registry.module.request')) || ((holdsRole(active, 'ticketing-supervisor') || holdsRole(active, 'ticketing-administrator')) && has('tariff.propose'))) && !query.has('approvals')) {
             try {
               const { temple, changes } = await registry.temple(session, active.institution);
               if ((legacyStates[temple.ticketing.state] ?? temple.ticketing.state) !== 'active') {
@@ -1403,7 +1403,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                 const step = pathStep(ticketingStops(temple, changes, { role: active.role, eoFinal: active.eoFinal }, staff, request), people);
                 // The supervisor's own stop names the Executive Officer, who approves each price.
                 const eo = people['executive-officer']?.find(p => !p.you);
-                if (!step.person && active.role !== 'executive-officer' && eo) step.person = { name: eo.name, role: 'Executive Officer', phone: eo.phone, phoneText: phoneText(eo.phone) };
+                if (!step.person && !holdsRole(active, 'executive-officer') && eo) step.person = { name: eo.name, role: 'Executive Officer', phone: eo.phone, phoneText: phoneText(eo.phone) };
                 extra = { path: step };
               }
             } catch { /* the desk falls back to the module's setup entry */ }
@@ -1425,7 +1425,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const readiness = gated ? (await readinessFor(session, active.institution, [gated], false)).get(gated) : undefined;
         const manager = a && hospitality ? await hospitality.staffing.myReportingContact(session).catch(() => undefined) : undefined;
         const contact = manager ?? t.identity?.contact;
-        const orderContact = a === 'governance' && caps.governance && t.templeScope && active.role === 'executive-officer'
+        const orderContact = a === 'governance' && caps.governance && t.templeScope && holdsRole(active, 'executive-officer')
           ? await access.courtOrderContact(session, t.templeScope).catch(() => undefined) : undefined;
         if (readiness) readiness.contact = contact;
         // Every other module that opens through a Ministry decision: the "Open a module" path for every role at the temple (src/module-path.ts).
@@ -1439,7 +1439,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const navReach = () => new Set(templeNav(t.visible).flatMap(g => [g.href, ...(g.links ?? []).map(l => l.href)]).filter((x): x is string => !!x));
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) => {
           const help = contact ? 'Contact ' + contact + ' first. Share the task and the message you see.' :
-            (active.role === 'executive-officer'
+            (holdsRole(active, 'executive-officer')
               ? 'For service setup, check the module milestones. For staff access, ask your access administrator to verify the assignment.'
               : 'Ask your temple access administrator to confirm the supervisor for this assignment. Share the task name and temple.');
           let main = panel.page(help, orientation(current, active)), heading = panel.options.title;
@@ -1486,7 +1486,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return html(res, templeShell(active, t.visible, name, current, 'Services', '', view));
         if (!a) {
           // The E-ticket administrator's Today (mockup F01): counters, tickets on sale and who does what. Same data the e-ticket pages read.
-          if (active.role === 'ticketing-administrator' && !query.get('q') && !query.get('desk') && ticketing && slots && deviceAdmin && t.templeScope) {
+          if (holdsRole(active, 'ticketing-administrator') && !query.get('q') && !query.get('desk') && ticketing && slots && deviceAdmin && t.templeScope) {
             const [entries, ov, workers, people] = await Promise.all([ticketing.catalogue(session).catch(() => []), deviceAdmin.overview(session).catch(() => null),
               access.counterWorkers(session).catch(() => []), ticketPeople()]);
             const date = ticketing.today();
@@ -1599,7 +1599,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(templeSettingsDrawer(temple, changes, active.permissions, { people, staff, viewer: { role: active.role, eoFinal: active.eoFinal }, request, counters }));
         }
         if (a === 'counter' && b === 'work' && !c) {
-          if (active.role !== 'cashier' || !caps.counter || !active.permissions.includes('ticket.issue') || !slots || !bookings) return notFound();
+          if (!holdsRole(active, 'cashier') || !caps.counter || !active.permissions.includes('ticket.issue') || !slots || !bookings) return notFound();
           const setup = !!readiness && !readiness.open;
           const load = !setup && !!active.station;
           const [board, paid, cash, day, contacts] = await Promise.all([
@@ -1656,7 +1656,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               paid: bookings ? await bookings.recentPaid(session) : undefined };
             const cash = bookings ? await bookings.counterCash(session) : undefined;
             const sales = hospitality ? await hospitality.tills.mySales(session).catch(() => null) : null;
-            return page(counterPage(name, board, true, caps.tills, contact, cash, !!bookings && !!printing, active.role === 'cashier', sales));
+            return page(counterPage(name, board, true, caps.tills, contact, cash, !!bookings && !!printing, holdsRole(active, 'cashier'), sales));
           }
           return page(counterPanel(name,caps.assignTickets));
         }
@@ -1720,7 +1720,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const rq = await printing.reprintQueue(session);
           return page(guided(reprintsDrawer(rq), queueGuide({ id: 'reprints', kicker: 'E-ticketing · Reprints', pending: rq.pending.length, canDecide: rq.pending.some(r => !r.waitingFor && r.requestedBy !== rq.personId) || !rq.pending.length,
             what: 'reprint request', whats: 'reprint requests', decider: 'ticketing-supervisor', asker: ['cashier'], moreLabel: 'Recent decisions',
-            note: active.eoFinal ? (active.role === 'executive-officer' ? 'Reprints are the E-ticket administrator’s; only one raised by someone who also approves reprints comes to you.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
+            note: active.eoFinal ? (holdsRole(active, 'executive-officer') ? 'Reprints are the E-ticket administrator’s; only one raised by someone who also approves reprints comes to you.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
         }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();
@@ -1738,7 +1738,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(guided(exceptionsDrawer(q, q.canApprove && gateDevices ? await gateDevices.quarantineQueue(session) : null),
             queueGuide({ id: 'exceptions', kicker: 'E-ticketing · Gate exceptions', pending: pendingEx.length, canDecide: q.canApprove && pendingEx.some(x => x.requestedBy !== q.personId && !x.waitingFor) || (q.canApprove && !pendingEx.length),
               what: 'gate exception', whats: 'gate exceptions', decider: 'ticketing-supervisor', asker: ['gate-verifier'], emptyAction: q.canRequest ? { href: '/temple/gate', label: 'Back to the gate' } : undefined,
-              note: active.eoFinal ? (active.role === 'executive-officer' ? 'Gate exceptions are the E-ticket administrator’s; only one raised by someone who also approves exceptions comes to you.' : escalatedNote(pendingEx)) : undefined }), await ticketPeople()), undefined, ['/staff/gate.js']);
+              note: active.eoFinal ? (holdsRole(active, 'executive-officer') ? 'Gate exceptions are the E-ticket administrator’s; only one raised by someone who also approves exceptions comes to you.' : escalatedNote(pendingEx)) : undefined }), await ticketPeople()), undefined, ['/staff/gate.js']);
         }
         if (a === 'refunds' && !b) {
           if (!refunds || !caps.refunds) return notFound();
@@ -2245,9 +2245,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             groups.push({ id: 'catalogue-changes', label: 'Module activation', icon: 'modules', href: '/ministry/modules' });
           return await sendWork(res, session, active.id, ministryBoard(groups), query.has('approvals'));
         }
-        const help = (a === 'registry' || a === 'modules') && active.role === 'registry-operator'
+        const help = (a === 'registry' || a === 'modules') && holdsRole(active, 'registry-operator')
           ? 'A different Ministry registry approver must review your proposal. Share its reference with the approver for your jurisdiction.'
-          : (a === 'registry' || a === 'modules') && active.role === 'registry-approver'
+          : (a === 'registry' || a === 'modules') && holdsRole(active, 'registry-approver')
             ? 'If the proposal is missing, ask the Ministry registry operator for its reference and check your jurisdiction.'
             : 'No reporting contact is listed here. Ask your Ministry supervisor to check the assignment and jurisdiction for this task.';
         const tasks = templeTasks(active, nav, !!hospitality);

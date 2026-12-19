@@ -12,6 +12,10 @@ import { itmsIdentity } from './temple-profile.ts';
 //               refuse while a dependency is not active; reactivation lists the commitments that fell inside the suspension for follow-up.
 import { soleOfficerActor } from './ministry-line.ts';
 import { isModuleAdministrator, modulesOfAdministrator } from './module-administrators.ts';
+import { grantedPermissions, placeSeatsFor } from './roles.ts';
+import type { Assignment } from './access.ts';
+// OM-1: the jobs of a (possibly joined) actor that may ask to open or close a module.
+const askingSeats = (a?: Assignment) => a ? placeSeatsFor(a).filter(x => grantedPermissions(x).includes('registry.module.request')) : [];
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
@@ -212,9 +216,11 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       const others = [];
       for (const [key, m] of Object.entries(external) as [ExternalModuleKey, ExternalModule][]) others.push({ module: key, label: m.label, state: await m.state(t), next: externalTransitions[await m.state(t)] ?? [] });
       const role = op.actor.assignment?.role ?? '';
-      const asks = v.as !== 'temple' || !can(op, 'registry.module.request', own(t)) ? [] : role === 'executive-officer' ? [...hospitalityModules, ...others.map(o => o.module)] : modulesOfAdministrator(role);
+      // OM-1: a joined person asks with every job that may ask (each administrator job adds its own modules; the EO's job, any).
+      const askers = askingSeats(op.actor.assignment), eoAsks = askers.some(x => x.role === 'executive-officer');
+      const asks = v.as !== 'temple' || !can(op, 'registry.module.request', own(t)) ? [] : eoAsks ? [...hospitalityModules, ...others.map(o => o.module)] : [...new Set(askers.flatMap(x => modulesOfAdministrator(x.role)))];
       return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, ...itmsIdentity(t), jurisdiction: t.jurisdiction }, viewer: v.as, today, personId: op.actor.personId,
-        role, asks, others, eo: v.as === 'temple' && role === 'executive-officer' && can(op, 'registry.module.request', own(t)),
+        role, asks, others, eo: v.as === 'temple' && eoAsks && can(op, 'registry.module.request', own(t)),
         ticketing: { state: t.ticketing.state, kinds: t.ticketing.kinds }, modules, requests, impacts, settings: s, rules: { sources: rg.sources, productionReady: rg.productionReady, missing: rg.missing },
         can: { request: v.as === 'temple' && can(op, 'registry.module.request', own(t)), forward: v.as === 'ministry' && !!core.decide(op, 'registry.propose', ministry(t), { amountMinor: 0 }),
           acknowledge: v.as === 'ministry' && (!!core.decide(op, 'registry.propose', ministry(t), { amountMinor: 0 }) || !!core.decide(op, 'registry.approve', ministry(t), { initiatorPersonId: 'registry:none', amountMinor: 0 })) } };
@@ -228,8 +234,8 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       const module = isModule(body.module) || ext ? body.module as string : null, requestKey = keyOf(body), reason = text(body.reason, 10, 300);
       // MA-1: a module administrator asks only for its own module; the Executive Officer may ask for any (and then nobody at the temple approves
       // it again: the same-person rule passes it straight to the District Commissioner).
-      const eo = a!.role === 'executive-officer';
-      if (module && !eo && isModuleAdministrator(a!.role) && !modulesOfAdministrator(a!.role).includes(module)) return refuse(op, 'not_module_administrator', 403, own(t), t.id, { module });
+      const askers = askingSeats(a), eo = askers.some(x => x.role === 'executive-officer');
+      if (module && !eo && !askers.some(x => !isModuleAdministrator(x.role) || modulesOfAdministrator(x.role).includes(module))) return refuse(op, 'not_module_administrator', 403, own(t), t.id, { module });
       const state = module ? ext ? await ext.state(t) : await stateOf(store, t, module) : null;
       const to = body.to === 'active' || body.to === 'suspended' || body.to === 'retired' ? body.to : null;
       const allowed = module ? (ext ? externalTransitions : transitions)[state!] ?? [] : [];

@@ -17,7 +17,7 @@ import type { GovernanceSettings } from './governance-policy.ts';
 import { Refusal, addDays, daysBetween, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { GovAppointment, GovCase, GovCommittee, GovDirection, GovFinding, GovInspection, GovMeeting, GovResolution, HospitalityStore, HospitalityTx } from './hospitality-store.ts';
 import type { TempleRecord } from './registry.ts';
-import { assignmentWorkspace, grantedPermissions } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, caseRefs } from './roles.ts';
 import { istDay } from './settlement.ts';
 import { toPaise } from './fund-policy.ts';
 
@@ -797,14 +797,14 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
       await store.record({ ...event(op, 'allowed', undefined, scope.stateScope, { temples: rows.length, scopeJurisdiction: scope.jurisdiction ?? '' }), institution: scope.stateScope });
       const a = op.actor.assignment!;
       const officer = grantedPermissions(a).some(p => P.officer.includes(p));
-      return { scope, today: day, rows, officer, inspector: grantedPermissions(a).includes(P.inspect), docket: a.caseId ?? null, pending: governancePending, personId: op.actor.personId,
+      return { scope, today: day, rows, officer, inspector: grantedPermissions(a).includes(P.inspect), docket: caseRefs(a)[0] ?? null, pending: governancePending, personId: op.actor.personId,
         can: { draft: grantedPermissions(a).includes(P.draft) && !!a.caseId, inspect: grantedPermissions(a).includes(P.inspect) } };
     },
     // The officer's work on their docket within their scope.
     async caseWork(session: string) {
       const op = await operation(session, 'governance.casework.read');
       const { scope, temples } = await ministryTemples(op);
-      const a = op.actor.assignment!, me = op.actor.personId, docket = a.caseId ?? null;
+      const a = op.actor.assignment!, me = op.actor.personId, docket = caseRefs(a)[0] ?? null;
       const ids = new Set(temples.map(t => t.id));
       const mine = (c: { docket?: string }) => !!docket && c.docket === docket;
       const all = (await Promise.all(temples.map(t => store.find('govCases', { institution: t.id }, 5000)))).flat().filter(mine);
@@ -857,7 +857,7 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
       const scope = ministryScope(op);
       const t = query.temple && /^[a-z0-9-]{3,64}$/.test(query.temple) ? await ctx.templeOf(query.temple) : null;
       if (!t || !inScope(scope, t)) return refuse(op, 'permission_denied', 403);
-      const docket = op.actor.assignment?.caseId ?? 'none';
+      const docket = caseRefs(op.actor.assignment)[0] ?? 'none';
       return { docket, reviewers: await officersOf(t, docket, P.review, op.at), voters: await templeHolders(t, P.vote, op.at, docket), signers: await templeHolders(t, P.sign, op.at, docket) };
     },
 
