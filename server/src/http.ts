@@ -1417,7 +1417,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               if (step) extra = { ...extra, path: step };
             } catch { /* the desk shows the role's usual plan */ }
           }
-          return sendWork(res, session, active.id, board, query.has('approvals'), extra);
+          return await sendWork(res, session, active.id, board, query.has('approvals'), extra);
         }
         // Module readiness: until a module is open its pages show only its milestones (setup mode, ?setup=1, shows the page for setup work);
         // once open, one line at the top says so (?milestones=1 shows the full list).
@@ -2243,7 +2243,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const groups = [...nav];
           if (hospitality && active.permissions.some(p => ['registry.propose','registry.approve'].includes(p)))
             groups.push({ id: 'catalogue-changes', label: 'Module activation', icon: 'modules', href: '/ministry/modules' });
-          return sendWork(res, session, active.id, ministryBoard(groups), query.has('approvals'));
+          return await sendWork(res, session, active.id, ministryBoard(groups), query.has('approvals'));
         }
         const help = (a === 'registry' || a === 'modules') && active.role === 'registry-operator'
           ? 'A different Ministry registry approver must review your proposal. Share its reference with the approver for your jurisdiction.'

@@ -225,6 +225,9 @@ async function launch() {
     if (hospitality) templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);
     if (hospitality) tillLink.cashTill = (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at);
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
+    // A request that fails after its answer was chosen (for example a sign-out while a page is still loading) must not stop the whole site.
+    // Error class and code only: messages can carry connection or record details.
+    process.on('unhandledRejection', error => console.error('staff_unhandled_rejection', error instanceof Error ? error.name : typeof error, (error as { code?: unknown; message?: unknown })?.code ?? ''));
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,

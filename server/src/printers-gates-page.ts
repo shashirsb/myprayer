@@ -43,8 +43,10 @@ export function printersTab(v: PrinterView) {
     return `${e(pretty(c.name))}${people.length ? `<small>${e(people.join(', '))}</small>` : ''}`;
   };
   const now = (p: Printer) => p.waiting ? pill(`${p.waiting} ticket${p.waiting === 1 ? '' : 's'} waiting to print`, 'warn') : '<span class="ct-muted">—</span>';
+  const seen = new Map<string, number>(); for (const p of list) seen.set(pretty(p.name), (seen.get(pretty(p.name)) ?? 0) + 1);
+  const label = (p: Printer) => pretty(p.name) + ((seen.get(pretty(p.name)) ?? 0) > 1 ? ' (' + p.id + ')' : '');
   const rows = list.map(p => `<tr data-printer="${e(p.id)}" data-printer-status="${p.status}" data-printer-counter="${e(p.counterId ?? '')}"${v.selected === p.id ? ' aria-current="true"' : ''}>` +
-    `<td><strong>${e(pretty(p.name))}</strong><small>${e(p.id)}</small></td><td>${at(p)}</td><td>${kind(p)}</td><td>${status(p)}</td><td>${now(p)}</td>` +
+    `<td><strong>${e(label(p))}</strong><small>${e(p.id)}</small></td><td>${at(p)}</td><td>${kind(p)}</td><td>${status(p)}</td><td>${now(p)}</td>` +
     `<td><a class="btn btn-secondary" href="${printersUrl}&amp;printer=${encodeURIComponent(p.id)}" data-printer-open>Open</a></td></tr>`).join('');
   const atCounter = list.filter(p => p.counterId && counterOf.has(p.counterId)).length;
   const lead = `<p class="ct-lead">${list.length} printer${list.length === 1 ? '' : 's'} · ${atCounter} at a counter · ${list.length - atCounter} not at any counter. ` +
