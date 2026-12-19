@@ -154,14 +154,10 @@ export function mountSales(desk) {
         const d = f.dataset;
         if (!d.name.toLowerCase().includes(search.value.trim().toLowerCase())) continue;
         const card = button('', () => { selected = f; qty = 1; renderGrid(); summary(); }, selected === f);
-        card.className = 'qp-card';
-        const index = choices.filter(x => x.dataset.kind === d.kind).indexOf(f);
-        const illustration = /deepa|diya/i.test(d.name) ? 5 : /abhishek/i.test(d.name) ? 4 :
-          /archan/i.test(d.name) ? 3 : /tade/i.test(d.name) ? 2 : 2 + index % 4;
-        card.innerHTML = art(d.kind === 'darshan' ? index % 2 : illustration);
-        const bottom = make('div','','qp-row');
-        bottom.append(make('strong',money(f.querySelector('output').dataset.unitMinor)), make('small',d.noLimit === 'true' ? 'No limit' : d.remaining + ' left'));
-        card.append(make('b', d.name),make('small', d.time + (d.photo === 'true' ? ' · Photo required' : '')),bottom);
+        // Mockup F14 (approved 2026-12-19): a plain yellow tile per ticket: name, price and day, places left. No picture.
+        card.className = 'qp-card qp-tile';
+        card.append(make('b', d.name), make('small', money(f.querySelector('output').dataset.unitMinor) + ' · ' + d.time + (d.photo === 'true' ? ' · photo needed' : '')),
+          make('strong', d.noLimit === 'true' ? 'No limit' : d.remaining + ' places left'));
         grid.append(card);
       }
       if (!grid.childElementCount && choices.length) grid.append(make('p','No matches. Clear the search or choose All.'));
@@ -176,13 +172,21 @@ export function mountSales(desk) {
       const rate = Number(selected.querySelector('output').dataset.unitMinor);
       total = rate * qty;
       selection = { name: d.name, time: d.time, qty, slot: d.slot, rate };
-      const plus = button('+', () => { qty++; summary(); }), minus = button('−', () => { qty--; summary(); });
-      plus.disabled = qty >= Math.min(10,Number(d.remaining));
-      minus.disabled = qty <= 1;
-      plus.setAttribute('aria-label','Increase quantity');
-      minus.setAttribute('aria-label','Decrease quantity');
-      const count = make('div','','qp-row'), methods = make('div','','qp-row');
-      count.append(make('b','Quantity'),minus,make('strong',String(qty)),plus);
+      // How many people: a number pad (mockup F14). The same limit as before: 1 to 10, and never more than the places left.
+      const most = Math.min(10, Number(d.remaining) || 10);
+      const count = make('div','','qp-people'), methods = make('div','','qp-row');
+      const shown = make('output', String(qty), 'qp-people-count');
+      shown.setAttribute('aria-live','polite');
+      const keys = make('div','','qp-keys');
+      keys.setAttribute('role','group'); keys.setAttribute('aria-label','Number pad');
+      for (const k of ['1','2','3','4','5','6','7','8','9','C','0','⌫']) {
+        const next = k === 'C' ? 1 : k === '⌫' ? Math.max(1, Math.floor(qty / 10)) : Number((qty === 1 && !keys.dataset.typed ? '' : String(qty)) + k);
+        const key = button(k, () => { qty = Math.min(most, Math.max(1, next || 1)); summary(); });
+        if (k === 'C') key.setAttribute('aria-label','Clear'); if (k === '⌫') key.setAttribute('aria-label','Delete');
+        if (/\d/.test(k) && (next > most || next < 1)) key.disabled = true;
+        keys.append(key);
+      }
+      count.append(make('b','How many people?'), shown, keys, make('small', most < 10 ? 'Up to ' + most + ' (places left).' : 'Up to 10 people in one sale.'));
       for (const label of ['Cash','UPI','Card']) methods.append(button(label, () => {
         tender = label.toLowerCase();
         summary();
@@ -208,7 +212,7 @@ export function mountSales(desk) {
       form.querySelector('label').replaceWith(quantity);
       form.querySelector('output').remove();
       submit.disabled = blocked || printer !== 'true' || !open(selected);
-      submit.textContent = submit.disabled ? 'Refresh status' : 'Continue to payment · ' + money(total);
+      submit.textContent = submit.disabled ? 'Refresh status' : 'Take payment · ' + money(total);
       if (submit.disabled) {
         const retry = button('Refresh status',start);
         retry.className = 'qp-primary';

@@ -110,7 +110,7 @@ function build(body, drawer = false) {
   let entries = panelsFor(body, drawer);
   if (!drawer && entries.length < 2) {
     // Counters and printers (src/device-view.ts) sits one level down when a guide card leads the page (.guide-rest).
-    for (const wrapper of body.querySelectorAll(':scope > div:not(.work-guide,.policy-grid,.cards,.steps,.acc-page), :scope > .guide-rest > [data-devices]')) {
+    for (const wrapper of body.querySelectorAll(':scope > div:not(.work-guide,.policy-grid,.cards,.steps,.acc-page,.et-cols), :scope > .guide-rest > [data-devices]')) {
       entries = panelsFor(wrapper);
       if (entries.length >= 2) break;
     }

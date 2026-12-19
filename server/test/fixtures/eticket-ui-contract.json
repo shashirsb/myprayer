@@ -393,7 +393,34 @@
   },
   "/temple/catalogue": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/ticketing/items",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "name": {
+       "type": "text",
+       "required": true,
+       "maxlength": "120"
+      },
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "kind": {
+       "type": "select",
+       "choices": [
+        "darshan",
+        "seva"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/catalogue",
     "/temple/catalogue/items/{item approved}",
@@ -1536,14 +1563,12 @@
    "forms": [],
    "links": [
     "/temple/catalogue",
-    "/temple/counter",
-    "/temple/counter/tickets",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/items/{item no price}",
+    "/temple/catalogue/items/{item price asked}",
+    "/temple/catalogue/items/{item with the Ministry}",
     "/temple/counter/tills",
-    "/temple/counter?milestones=1",
-    "/temple/counters",
-    "/temple/gate/exceptions",
-    "/temple/refunds",
-    "/temple/reprints"
+    "/temple/counters"
    ]
   },
   "/temple/modules": {
@@ -1573,7 +1598,34 @@
   },
   "/temple/catalogue": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/ticketing/items",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "name": {
+       "type": "text",
+       "required": true,
+       "maxlength": "120"
+      },
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "kind": {
+       "type": "select",
+       "choices": [
+        "darshan",
+        "seva"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/catalogue",
     "/temple/catalogue/items/{item approved}",

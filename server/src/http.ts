@@ -62,6 +62,7 @@ import type { makeRefunds } from './refunds.ts';
 import { martTotals, traceReceipt } from './lineage.ts';
 import type { makeDeviceAdmin } from './device-admin.ts';
 import { countersPage } from './counters-page.ts';
+import { eticketTodayPage } from './eticket-today.ts';
 import { devicesDrawer, devicesUrl, ticketAssignments } from './device-view.ts';
 import type { makeGateDevices } from './gate-devices.ts';
 import { exceptionsDrawer, exceptionsUrl } from './exception-view.ts';
@@ -1422,6 +1423,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               if (orderContact) main += '<p class="note">Once Staff and governance is active, send court orders to the Ministry’s Department secretariat · <strong data-order-contact>' + escapeHtml(orderContact) + '</strong>.</p>';
             } else main = readinessLine(readiness, readiness.open ? home + '?milestones=1' : home) + main;
           }
+          // Every e-ticket page takes the approved mockup look (assets/staff/mytemple.css, [data-et-page]).
+          if (/^\/temple\/(catalogue|slots|counter|counters|devices|reprints|gate|refunds|policies|settings|finance)(\/|$)/.test(path)) main = '<span data-et-page hidden></span>' + main;
           return html(res, templeShell(active, t.visible, name, current, heading, main, { registryCode: t.registryCode, workScope: view.workScope, drawer: drawerPanel?.drawer(help), scripts }));
         };
         if (a==='verification' && !b && caps.verification && hospitality) {
@@ -1437,6 +1440,27 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!a && ['guides','services'].includes(query.get('desk') ?? ''))
           return html(res, templeShell(active, t.visible, name, current, 'Services', '', view));
         if (!a) {
+          // The E-ticket administrator's Today (mockup F01): counters, tickets on sale and who does what. Same data the e-ticket pages read.
+          if (active.role === 'ticketing-administrator' && !query.get('q') && !query.get('desk') && ticketing && slots && deviceAdmin && t.templeScope) {
+            const [entries, ov, workers, people] = await Promise.all([ticketing.catalogue(session).catch(() => []), deviceAdmin.overview(session).catch(() => null),
+              access.counterWorkers(session).catch(() => []), ticketPeople()]);
+            const date = ticketing.today();
+            const eligible = offerings ? new Map((await offerings.eligibility(active.institution, entries).catch(() => [])).map(x => [x.item.id, x])) : new Map();
+            const tickets = await Promise.all(entries.map(async listed => {
+              const item = (await ticketing.catalogue(session, listed.id).catch(() => []))[0] ?? listed;
+              const list = await slots.slotsFor(session, item.id).then(r => r.slots).catch(() => []);
+              const next = list.filter(sl => sl.status === 'open' && sl.date >= date).sort((x, y) => x.date.localeCompare(y.date))[0];
+              const current = item.tariffs.find(x => x.id === item.effectiveTariffId) ?? eligible.get(item.id)?.tariff ?? undefined, asked = item.tariffs.find(x => !x.approval);
+              return { id: item.id, name: item.name, price: current?.amountMinor, asked: asked?.amountMinor, nextDay: next?.date, onSale: !!next && next.date === date, review: item.review?.status ?? 'draft' };
+            }));
+            const counters = (ov?.counters ?? []).filter(c => c.status === 'active').map(c => ({ name: c.name, printers: c.printers.length,
+              workers: workers.filter(w => w.station === c.id).map(w => w.name) }));
+            const named = (role: string) => people[role]?.find(p => !p.you)?.name;
+            const me = people['ticketing-administrator']?.find(p => p.you)?.name ?? t.identity?.name;
+            const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+            const body = eticketTodayPage({ first: me?.split(' ')[0], date, tickets, counters, openToday: tickets.some(x => x.onSale), eo: named('executive-officer'), dc: named('deputy-commissioner') }, hour);
+            return html(res, templeShell(active, t.visible, name, current, 'Today', body, view));
+          }
           const search = query.get('q') ?? '';
           const today = search.trim() ? null : await templeToday(session, t);
           const ready = today?.ready ?? await readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())], false);

@@ -32,20 +32,26 @@ export function countersPage(v: { temple: string; counters: CounterRow[]; worker
   const done = v.handovers.filter(h => h.status !== 'closing' && h.close);
   const today = done.length ? '<details class="path-more"><summary>Counters closed today</summary><ul>' + done.map(h => `<li>${e(counterName(h.counter))} · ${e(v.nameOf(h.cashier.personId))} · ` +
     `${h.close?.countedMinor !== undefined ? e(money(h.close.countedMinor)) : ''} · ${e(h.status === 'closed' ? 'Count matched' : h.status === 'handover_disputed' || h.status === 'variance_review' ? 'Difference with the EO' : h.status.replace(/_/g, ' '))}</li>`).join('') + '</ul></details>' : '';
-  const cards = v.counters.length ? v.counters.map(c => {
+  // Mockup F10 (approved 2026-12-19): one table of counters (worker now, printer) with "Give a worker" or "Move worker" opening the same
+  // assign form on the row, and "Add a counter" as a card below.
+  const rows = v.counters.map(c => {
     const people = at(c.id);
-    return `<article class="ma-card" data-counter="${e(c.id)}"><h3>${e(counterName(c.name))}${c.status !== 'active' ? ' <small>(' + e(c.status) + ')</small>' : ''}</h3>` +
-      `<p>${people.length ? 'Worker: ' + people.map(p => e(p.name)).join(', ') : 'No worker yet'}</p>` +
-      (v.canAssign && v.workers.length && c.status === 'active' ? `<form data-drawer-form data-form="counter-assign" action="/v1/counters/assign" method="post"><input type="hidden" name="counter" value="${e(c.id)}">` +
-        workerSelect(v.workers) + '<button type="submit">Put on this counter</button><p role="alert" data-form-error></p></form>' : '') + '</article>';
-  }).join('') : '<p>No counters yet. Create the first one below.</p>';
-  const create = v.canCreate ? '<section class="ma-card" data-counter-create><h2>Create a counter</h2>' +
+    const printer = c.printers.length ? c.printers.map(p => e(p.id.replace(/^syn-printer-0*(\d+)$/i, 'Printer $1'))).join(', ') : 'None';
+    const assign = v.canAssign && v.workers.length && c.status === 'active' ? `<details class="et-row-form"><summary>${people.length ? 'Move worker' : 'Give a worker'}</summary>` +
+      `<form data-drawer-form data-form="counter-assign" action="/v1/counters/assign" method="post"><input type="hidden" name="counter" value="${e(c.id)}">` +
+      workerSelect(v.workers) + '<button type="submit">Put on this counter</button><p role="alert" data-form-error></p></form></details>' : '';
+    return `<tr data-counter="${e(c.id)}"><td><strong>${e(counterName(c.name))}</strong>${c.status !== 'active' ? ' <small>(' + e(c.status) + ')</small>' : ''}</td>` +
+      `<td>${people.length ? '<span class="sr-only">Worker: </span>' + people.map(p => e(p.name)).join(', ') : 'Nobody'}</td><td>${printer}</td><td>${assign}</td></tr>`;
+  }).join('');
+  const cards = v.counters.length ? `<table class="et-table" data-counters><caption class="sr-only">Counters</caption><thead><tr><th>Counter</th><th>Worker now</th><th>Printer</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<p>No counters yet. Create the first one below.</p>';
+  const create = v.canCreate ? '<section class="et-card" data-counter-create><h2>Add a counter</h2>' +
     '<form data-drawer-form data-form="counter-create" action="/v1/counters/create" method="post">' +
-    '<label>Counter name <input name="name" required minlength="3" maxlength="60" placeholder="Counter 1"></label>' +
+    '<label>Counter name <input name="name" required minlength="3" maxlength="60" placeholder="For example Counter 4"></label>' +
     (v.workers.length ? workerSelect(v.workers, 'person', false) : '') +
-    '<button type="submit">Create the counter</button><p role="alert" data-form-error></p></form></section>' : '';
+    '<button type="submit">Add the counter</button><p role="alert" data-form-error></p></form></section>' : '';
   const workerless = !v.workers.length ? '<p>No counter workers yet. Ask the EO to add a cashier on the Staff page, then put them on a counter here.</p>' : '';
-  return drawer({ id: 'page-title', title: 'Counters', subtitle: v.temple + ' · E-tickets', close: '/temple',
-    // The page guidance above (src/task-guidance.ts) already says what this page is for, so no second lead here.
-    body: handovers + `<section class="ma-cards" data-counters>${cards}</section>` + workerless + create + today });
+  return drawer({ id: 'page-title', title: 'Counters and workers', subtitle: 'Each counter has one worker at a time. Moving a worker takes effect at their next sign-in.', close: '/temple',
+    body: handovers + cards + workerless + `<div class="et-cols">${create}<section class="et-card"><h2>Printers and tickets</h2><p>Register a printer for a counter, or choose which tickets a counter sells.</p>` +
+      '<p class="et-buttons"><a class="btn btn-secondary" href="/temple/devices">Counters and printers</a> <a class="btn btn-secondary" href="/temple/counter/tickets">What each counter sells</a></p></section></div>' + today });
 }

@@ -119,7 +119,7 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
     '<label>Starting cash (₹) <input name="float" required inputmode="decimal" pattern="\\d{1,7}(\\.\\d{1,2})?"></label>', 'Issue float');
   const exceptions = view.exceptions ? `<p data-till-exceptions${view.exceptions.inReview || view.exceptions.stale || view.exceptions.lateCash || view.exceptions.unattributedCash ? '' : ' data-clear'}>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
     `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
-  return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',
+  return panel({ id: 'page-title', title: 'Cash handover', subtitle: 'Count the cash each worker hands over at the end of their counter.', close: '/temple',
     body: (request || start) + handoverHelp + (!request && station && !(ownHandover && view.canIssue) && view.day === view.today && ownTill?.status !== 'open'
       ? cashSteps({ status: ownTill?.status ?? (view.tills.some(t => t.open && t.cashier.personId === view.personId) ? 'other_counter' : view.tills.some(t => t.open && t.counter === station) ? 'occupied' : 'missing'), counter: counterLabel ?? station, day: ownTill?.businessDay }, contact, true) : '') +
       '<details><summary>How the count and handover work</summary><p class="note">A supervisor issues the float. The cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +

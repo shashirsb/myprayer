@@ -195,7 +195,7 @@ function place() {
       side.querySelector('.mobile-menu-head')?.after(fresh);
       void otherWork(fresh);
     } else if (moved) void otherWork(moved);
-    else if (ETICKET.test(location.pathname)) {
+    else if (ETICKET.test(location.pathname) || document.querySelector('#main [data-eticket-today]')) {
       // An e-ticket page with no list of its own: the panel shows the viewer's e-ticket jobs from the workload.
       const queue = el('div', '', 'work-queue');
       queue.setAttribute('role', 'region'); queue.setAttribute('aria-label', 'Your e-ticket jobs');

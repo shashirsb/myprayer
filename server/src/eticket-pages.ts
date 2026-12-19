@@ -28,6 +28,10 @@ export type Guide = {
   strip?: RegExp[];
   // What remains of the page: under a closed "More details" (default), an open one, or left in place as it was (queues, tables with forms).
   more?: 'closed' | 'open' | 'plain'; moreLabel?: string;
+  // The page's own list first and the job card under it (mockup F02: the table of tickets leads).
+  listFirst?: boolean;
+  // The job card and the page's list side by side on a wide screen (mockup F05: add a day beside the days).
+  side?: boolean;
 };
 
 // Lift matching <form …>…</form> blocks out of a body (forms do not nest). Returns the lifted forms and the rest.
@@ -54,10 +58,15 @@ export function liftSections(body: string, classes: string[]): { lifted: string[
 }
 
 const stateWord: Record<GuideState, string> = { now: 'Your turn', waiting: 'Waiting on someone else', done: 'Done', blocked: 'Not open yet' };
+// Mockup F01..F31 (approved 2026-12-19): the people who act next as one grey line ("Ramachandra Upadhyaya (EO) approves it"), with a
+// call link when the roster has a work mobile, instead of a grid of cards.
 function whoCards(w: Who, people: People) {
-  const cards = w.people?.length ? w.people.slice(0, 3).map((p, i) => personCard(p, w.roles[i] ?? w.roles[0] ?? 'staff'))
-    : w.roles.flatMap(role => { const h = people[role] ?? []; return h.length ? h.slice(0, 3).map(p => personCard(p, role)) : [roleEmptyCard(role)]; });
-  return `<div class="path-who"><b>${e(w.heading)}</b><div class="person-grid">${cards.join('')}</div></div>`;
+  const list = w.people?.length ? w.people.slice(0, 3).map((p, i) => ({ p, role: w.roles[i] ?? w.roles[0] ?? 'staff' }))
+    : w.roles.flatMap(role => (people[role] ?? []).slice(0, 3).map(p => ({ p, role })));
+  const names = list.length ? list.map(({ p, role }) => `<span class="who-person" data-person-role="${e(role)}"><strong>${e(p.name)}${p.you ? ' (you)' : ''}</strong> (${e(p.title ?? roleLabel(role))})` +
+      (p.phone ? ` · <a class="person-call" href="${e(phoneHref(p.phone))}">Call ${e(phoneText(p.phone))}</a>` : '') + '</span>').join('')
+    : w.roles.map(role => `<span class="who-person person-empty" data-person-role="${e(role)}">Nobody holds ${e(roleLabel(role))} yet</span>`).join('');
+  return `<div class="path-who"><b>${e(w.heading)}</b> ${names}</div>`;
 }
 function helpBlock(guide: Guide, people: People) {
   const roles = guide.who?.flatMap(w => w.roles) ?? [];
@@ -94,9 +103,10 @@ export function guided(panel: Panel, guide: Guide, people: People): Panel {
   const s = liftSections(b.rest, guide.sections ?? []);
   const card = guideCard(guide, people, [...s.lifted, ...f.lifted], b.lifted);
   const rest = (guide.strip ?? []).reduce((acc, re) => acc.replace(re, ''), s.rest).trim();
+  // Mockup: what stays on the page (tables, lists) is shown open; it can still be folded.
   const more = !rest ? '' : guide.more === 'plain' ? `<div class="guide-rest">${rest}</div>`
-    : `<details class="path-more guide-more"${guide.more === 'open' ? ' open' : ''}><summary>${e(guide.moreLabel ?? 'More details')}</summary><div class="path-more-body">${rest}</div></details>`;
-  return drawer({ ...o, body: card + more, actions: guide.more === 'plain' ? o.actions : undefined });
+    : `<details class="path-more guide-more"${guide.more !== 'closed' ? ' open' : ''}${guide.side ? ' data-et-side' : ''}><summary>${e(guide.moreLabel ?? 'More details')}</summary><div class="path-more-body">${rest}</div></details>`;
+  return drawer({ ...o, body: guide.listFirst ? more + card : card + more, actions: guide.more === 'plain' ? o.actions : undefined });
 }
 
 // ---- Tickets and prices (the catalogue): what the Executive Officer or the ticketing supervisor does next for each item. ----
@@ -187,7 +197,7 @@ export function catalogueGuide(states: ItemState[], v: CatalogueViewer, moduleOp
   return v.propose && moduleOpen && states.length && g.action?.href !== '/temple/catalogue/new' ? { ...g, links: [{ href: '/temple/catalogue/new', label: 'Add another darshan or seva' }] } : g;
 }
 function catalogueState(states: ItemState[], v: CatalogueViewer, moduleOpen: boolean): Guide {
-  const base = { id: 'catalogue', kicker: KICKER, more: 'open' as const, moreLabel: 'All darshan and seva items' };
+  const base = { id: 'catalogue', kicker: KICKER, more: 'plain' as const };
   if (!moduleOpen) return { ...base, state: 'blocked', title: 'E-ticketing setup is not open yet', lead: 'Items and prices can be set up once the Ministry opens setup.', action: { href: '/temple/settings', label: 'Open e-ticketing' }, who: [{ heading: 'Who asks the Ministry', roles: ['executive-officer'] }] };
   if (!states.length) return v.propose
     ? { ...base, state: 'now', title: 'Add your first darshan or seva', lead: 'Name it and choose its type. You set the price right after.', action: { href: '/temple/catalogue/new', label: 'Add a darshan or seva' }, who: [{ heading: 'Who approves the prices', roles: [approver(v)] }] }
@@ -225,9 +235,9 @@ export function newItemGuide(v: CatalogueViewer): Guide {
     forms: [/action="\/v1\/ticketing\/items"/], who: [{ heading: 'Who approves the price later', roles: [approver(v)] }], more: 'closed', moreLabel: 'More details' };
 }
 export function slotsGuide(itemName: string, count: number, canCreate: boolean, writable: boolean, v: CatalogueViewer): Guide {
-  const base = { id: 'slots', kicker: KICKER, more: 'open' as const, moreLabel: count ? `All ${count} slot${count === 1 ? '' : 's'}` : 'More details' };
+  const base = { id: 'slots', kicker: KICKER, more: 'open' as const, moreLabel: 'Days', side: true };
   if (!writable) return { ...base, state: 'blocked', title: `Slots for ${itemName} are on hold`, lead: 'Check the item’s approval and the e-ticketing status.', who: [{ heading: 'Who can help', roles: ['executive-officer'] }] };
-  if (canCreate) return { ...base, state: 'now', title: count ? `Add another day for ${itemName}` : `Add the first day for ${itemName}`, lead: 'Choose the date. The counter sells all day (24 hours) with no limit. Set times or a limit only if the day needs them.',
+  if (canCreate) return { ...base, state: 'now', title: 'Add a day', lead: count ? 'The counter sells all day (24 hours) with no limit, unless you set times or a limit.' : `No day is open for ${itemName} yet. Add the first one; the counter sells all day with no limit.`,
     forms: ['slot-create'], action: count ? counterStep(v) : undefined };
   return { ...base, state: 'waiting', title: count ? `${count} slot${count === 1 ? '' : 's'} for ${itemName}` : `No time slots for ${itemName} yet`, lead: `${roleLabel(maker(v))} opens and changes slots.`, who: [{ heading: 'Who adds them', roles: [maker(v)] }] };
 }
@@ -265,8 +275,8 @@ export function queueGuide(q: QueueGuideInput): Guide {
 
 // ---- Gate, tills, devices, counter assignments, settlement. ----
 export function gateGuide(station: string, scans: number): Guide {
-  return { id: 'gate', kicker: 'E-ticketing · Gate', state: 'now', title: `Check tickets at gate ${station}`, lead: 'Scan each visitor’s ticket. Admit only when the result says ADMIT; a refused ticket outside its slot can be sent for a supervised exception.',
-    who: [{ heading: 'Who decides exceptions', roles: ['ticketing-administrator'] }, { heading: 'Scanner or device problems', roles: ['ticketing-administrator'] }], more: 'plain', help: scans ? undefined : 'Nothing scanned yet today. If the scanner does not read, type the code under the QR.' };
+  return { id: 'gate', kicker: 'E-ticketing · Gate', state: 'now', title: `Who helps at gate ${station}`, lead: 'Admit only when the screen says Let in. A refused ticket outside its day can be sent for an exception.',
+    who: [{ heading: 'Who decides exceptions', roles: ['ticketing-administrator'] }, { heading: 'Scanner or device problems', roles: ['ticketing-administrator'] }], more: 'plain', listFirst: true, help: scans ? undefined : 'Nothing scanned yet today. If the scanner does not read, type the code under the QR.' };
 }
 export function tillsGuide(view: { canIssue: boolean; canDecide: boolean; ownStatus?: string; openCount: number; issueAvailable: boolean; waitingReceive: number; waitingReview: number }, station?: string): Guide {
   const base = { id: 'tills', kicker: 'E-ticketing · Cash tills', more: 'plain' as const };

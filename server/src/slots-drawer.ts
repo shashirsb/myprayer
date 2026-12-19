@@ -10,6 +10,8 @@ export const slotUrl = (slotId: string) => '/temple/slots/' + encodeURIComponent
 const form = (endpoint: string, name: string, fields: string, label: string) =>
   `<form data-drawer-form data-form="${name}" action="/v1/ticketing/${endpoint}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
 const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+// "2026-12-20" reads "Sun 20 Dec".
+export const dayLabel = (date: string) => new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 
 // Own temple only (the server already scoped `item` and `slots` to the caller's temple).
@@ -23,20 +25,21 @@ function salesStatus(slot: Slot, now: string, through: string) {
 
 export function slotsDrawer(item: CatalogueItem, slots: Slot[], permissions: string[], writable: boolean, now: string, through: string) {
   // Each row opens the slot in the drawer (a compact edit that keeps this table in place).
-  const rows = slots.map(s => [`<a data-opens-drawer data-slot="${escapeHtml(s.id)}" href="${escapeHtml(slotUrl(s.id))}">${escapeHtml(s.date)} · ${escapeHtml(slotTimeLabel(s))}</a>`,
-    placesLabel(s.capacity, s.capacity), String(s.held), String(s.booked ?? 0), placesLabel(Math.max(0, s.capacity - s.held - (s.booked ?? 0)), s.capacity), chip(salesStatus(s, now, through), s.status === 'open' && s.date <= through ? 'ok' : 'neutral')]);
-  const create = (permissions.includes('slot.configure') || permissions.includes('ticket.slot.configure')) && writable ? '<h3>Add a day</h3>' + form('slots', 'slot-create', hidden('item', item.id) +
+  // Mockup F05: the day in words ("Sat 20 Dec") opens it; times, limit, sold, places left and what the counter can do.
+  const rows = slots.map(s => [`<a data-opens-drawer data-slot="${escapeHtml(s.id)}" href="${escapeHtml(slotUrl(s.id))}"><strong>${escapeHtml(dayLabel(s.date))}</strong></a>`,
+    escapeHtml(slotTimeLabel(s)), placesLabel(s.capacity, s.capacity), String(s.booked ?? 0), placesLabel(Math.max(0, s.capacity - s.held - (s.booked ?? 0)), s.capacity), chip(salesStatus(s, now, through), s.status === 'open' && s.date <= through ? 'ok' : 'neutral')]);
+  const create = (permissions.includes('slot.configure') || permissions.includes('ticket.slot.configure')) && writable ? form('slots', 'slot-create', hidden('item', item.id) +
     '<label>Date <input name="date" type="date" required></label>' +
     '<details class="slot-times"><summary>Set times (optional)</summary><p class="hint">Leave both blank to sell all day (24 hours). Fill both to sell only between these times (IST).</p>' +
     '<label>Start <input name="start" type="time"></label><label>End <input name="end" type="time"></label></details>' +
     '<label>Limit (optional) <input name="capacity" inputmode="numeric" pattern="[0-9]{1,5}" placeholder="No limit"><small class="hint">Leave blank for no limit. Enter a number only if this day needs a cap.</small></label>', 'Add day') : '';
-  return drawer({ id: 'slots-title', title: 'Days: ' + item.name, subtitle: item.kind + ' · all day (24 hours) unless times are set · IST', close: '/temple', back: itemUrl(item.id), backLabel: item.name,
+  return drawer({ id: 'slots-title', title: 'Days for ' + item.name, subtitle: 'Pick a day. A day lasts 24 hours and has no limit unless you set one.', close: '/temple', back: itemUrl(item.id), backLabel: 'Tickets and prices › ' + item.name,
     body: (!writable ? '<p>Slot changes are paused. Check the offering and ticketing status.</p>' :
       !create ? '<p>Ask the person responsible for scheduling to open or change a slot for this offering.</p>' :
       !slots.length ? '<p>Choose the first date below. Each day is open all day (24 hours) with no limit, unless you set times or a limit.</p>' :
-      permissions.includes('device.manage') ? '<p>After opening a slot, <a href="/temple/counter/tickets">check counter assignments</a>.</p>' :
+      permissions.includes('device.manage') ? '<p>After adding a day, <a href="/temple/counter/tickets">check what each counter sells</a>.</p>' :
       '<p>After opening a slot, ask the E-ticket administrator to check what each counter sells.</p>') +
-      table({ caption: 'Slots', head: ['Date', 'Limit', 'Reserved', 'Booked', 'Remaining', 'Status'], rows, numeric: [1, 2, 3, 4], empty: 'No slots yet.', attrs: 'data-slots' }) + create });
+      table({ caption: 'Days', head: ['Day', 'Times', 'Limit', 'Sold', 'Left', 'Counter'], rows, numeric: [3], empty: 'No days yet.', attrs: 'data-slots' }) + (slots.length ? '<p class="et-note">Online booking for a whole day closes at midnight before it starts. Counters sell all day.</p>' : '') + create });
 }
 
 export function slotDrawer(slot: Slot, holds: Hold[], permissions: string[], writable: boolean, now: string, through: string) {

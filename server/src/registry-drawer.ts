@@ -226,6 +226,6 @@ export function templeSettingsDrawer(temple: TempleRecord, changes: RegistryChan
   const more = (itmsIdentity(temple).temple_id ? '<p>Temple ID <strong>' + escapeHtml(temple.temple_id!) + '</strong></p>' : '') + facts(temple) + setup +
     '<h3>Recent changes</h3>' + (history || '<p>No registry changes yet.</p>');
   const status = `<span class="chip chip-${state === 'active' ? 'ok' : state === 'not_requested' ? 'neutral' : 'warn'}">${escapeHtml(stateLabel[state] ?? state)}</span>`;
-  return drawer({ id: 'registry-title', title: 'Open e-tickets', subtitle: temple.name, status, close: '/temple', back: catalogueUrl, backLabel: 'Setup and catalogue',
+  return drawer({ id: 'registry-title', title: 'Open e-tickets', subtitle: temple.name, status, close: '/temple', back: catalogueUrl, backLabel: 'Tickets and prices',
     body: pathCard(stops, people, { forms, more, moreLabel: 'More details: registry record, services and recent changes' }) });
 }
