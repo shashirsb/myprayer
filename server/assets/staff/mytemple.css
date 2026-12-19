@@ -731,4 +731,16 @@ body :is(a.skip,a.skip:hover){color:#fff}
 
 /* E-tickets (approved mockup 2026-12-19): on a laptop the side menu already lists every e-ticket page, so the same list is not repeated
    above the page. The focused view (no side menu) and the phone keep it. */
-@media screen and (min-width:960px){body.app:not(:has([data-focused])) #task-menu .ticket-tasks-grouped{display:none}}
+@media screen and (min-width:960px){body.app:not(:has([data-focused])) #task-menu .ticket-tasks{display:none}}
+
+/* Gate (mockup F24): let in = black, stop = solid red, both with white words, readable from a step away. */
+body.app .gate-result[data-gate-outcome=refused]{background:var(--main);border-color:var(--main);color:#fff}
+body.app .gate-result[data-gate-outcome=refused] *{color:inherit}
+body.app .gate-result strong{font-size:32px}
+
+/* E-ticket sale (mockup F15): the payment buttons look like the work view's choice buttons; the list behind them is kept out of sight. */
+body.app form[data-form=order-create] .work-native:not(:has(.field-error)){display:none!important}
+body.app form[data-form=order-create] .work-pills{margin:0 0 12px}
+body.app form[data-form=order-create] .work-pills-row button{min-height:52px;min-width:96px;margin:0;padding:8px 18px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--ink);font-size:18px;font-weight:500;justify-content:center;cursor:pointer;width:auto}
+body.app form[data-form=order-create] .work-pills-row button[aria-pressed=true]{border-color:var(--main);background:var(--pick);box-shadow:inset 0 0 0 1px var(--main);font-weight:700}
+body.app form[data-form=order-create] .work-pills-row button:not([aria-pressed=true]):hover{background:var(--stone)}

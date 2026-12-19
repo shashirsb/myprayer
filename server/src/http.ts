@@ -1655,7 +1655,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return notFound();
           }
           const gate = await admission.gateView(session);
-          return page(guided(gateDrawer(gate.station, gate.scans, gate.institution), { ...gateGuide(gate.station.replace(/^syn-(?:gate|counter)-0*(\d+)$/i, '$1'), gate.scans.length), who: [{ heading: 'Who decides exceptions', roles: ['ticketing-supervisor'] }, { heading: 'Scanner or device problems', roles: ['ticketing-supervisor'] }] }, await ticketPeople()), undefined, ['/staff/gate.js']);
+          return page(guided(gateDrawer(gate.station, gate.scans, gate.institution), { ...gateGuide(gate.station.replace(/^syn-(?:gate|counter)-0*(\d+)$/i, '$1'), gate.scans.length), who: [{ heading: 'Who decides exceptions', roles: ['ticketing-administrator'] }, { heading: 'Scanner or device problems', roles: ['ticketing-administrator'] }] }, await ticketPeople()), undefined, ['/staff/gate.js']);
         }
         if (a === 'gate' && b === 'exceptions' && !c) {
           if (!admission || !caps.exceptions) return notFound();

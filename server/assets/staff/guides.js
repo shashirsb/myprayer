@@ -1,24 +1,24 @@
 // Illustrated counter walkthrough. Examples are fictional and contain no live records.
 export const counterGuide = [
-['ticket-6','Open the till','Supervisor + you','Get ready to take cash',[
+['ticket-6','Open the till','E-ticket administrator + you','Get ready to take cash',[
 ['Start in My work','Check your temple and counter. If either is wrong, open My assignment. If you see Sell tickets, you can go straight to the sale.'],
-['Request opening cash','Select Request opening cash and share the message with the Ticketing Supervisor. If you copy it, paste and send it yourself.'],
-['Check again','After the supervisor issues your float, select Check again. You can also open Services › Counter › Cash tills to see the status of your own till.'],
+['Request opening cash','Select Request opening cash and share the message with the E-ticket administrator. If you copy it, paste and send it yourself.'],
+['Check again','After the E-ticket administrator issues your float, select Check again. You can also open E-tickets › Cash handover to see the status of your own till.'],
 ['Count the notes and coins yourself','For example, two ₹100 notes and one ₹50 note add up to ₹250. Enter 250 in Float counted (₹) only if that is what you received.'],
-['Select Accept float once','My work shows the next step. If the count differs, review it with your supervisor. Take cash only once your till is Open.']
-],'Why is cash paused?','Example: the previous till says Closing. The cashier has entered a count, but the supervisor has not recorded the handover yet.','Hand the cash to a Ticketing Supervisor other than yourself. They open Cash tills, find the previous shift, enter Cash received (₹) and select Receive cash. They can then issue your new float. Finance checks any difference separately.','Ticketing Supervisor','Your row says Open. You can now take cash at this counter.',[
-['I cannot find my row','Check the day, your counter and My assignment. Ask the supervisor whether opening cash was issued to you at this counter.'],
-['My count does not match','Count again with the supervisor. If the float is disputed, the supervisor must cancel it and issue a new one. Never change your count just to make it match.']]],
+['Select Accept float once','My work shows the next step. If the count differs, review it with your E-ticket administrator. Take cash only once your till is Open.']
+],'Why is cash paused?','Example: the previous till says Closing. The cashier has entered a count, but the E-ticket administrator has not recorded the handover yet.','Hand the cash to an E-ticket administrator other than yourself. They open Cash handover, find the previous shift, enter Cash received (₹) and select Receive cash. They can then issue your new float. Finance checks any difference separately.','E-ticket administrator','Your row says Open. You can now take cash at this counter.',[
+['I cannot find my row','Check the day, your counter and My assignment. Ask the E-ticket administrator whether opening cash was issued to you at this counter.'],
+['My count does not match','Count again with the E-ticket administrator. If the float is disputed, the E-ticket administrator must cancel it and issue a new one. Never change your count just to make it match.']]],
 ['ticket-1','Choose tickets','You','Choose a time and quantity',[
 ['Services → Counter → Sell tickets','Choose a ticket, quantity and payment method. Select Continue to payment once. Check payment, attach a photo or verify your face if required, and choose a printer if asked. Wait for All tickets printed before selecting Next visitor.'],
-['Missing a ticket?','Ask the Ticketing Supervisor to open Services → Counter → Assign tickets. Also check today’s slot and remaining places.'],
+['Missing a ticket?','Ask the E-ticket administrator to open E-tickets → What each counter sells. Also check today’s slot and remaining places.'],
 ['Ask what the visitor wants','Confirm the darshan or seva, date, time and number of people.'],
 ['Open the sales page','Open Services → Counter → Sell tickets. Only today’s slots are shown, using Indian Standard Time (IST).'],
 ['Choose a ticket card','Read Date, Time (IST), Offering and Price back to the visitor. Check Remaining is enough for everyone.'],
 ['Choose the number of places','Use + and − to set the quantity. For example, choose 2 for two people.'],
 ['Select Continue to payment once','The system reserves your places while the visitor pays.'],
 ['Keep the sale reference','Open Sale details and copy the sale reference. Check the quantity, total and expiry time before you take money.']
-],'No suitable time?','The slot may have ended, sold out or not been published.','Check the offering and date. Offer another available time. If the expected slot is missing, ask the supervisor to check the published schedule.','Ticketing Supervisor','The sale shows the right offering, quantity and price.',[['I lost the reservation','Go to Counter. Paste the reference into Find a sale or reprint and select Find sale. Check the payment status before starting another sale.']]],
+],'No suitable time?','The slot may have ended, sold out or not been published.','Check the offering and date. Offer another available time. If the expected slot is missing, ask the E-ticket administrator to check the published schedule.','E-ticket administrator','The sale shows the right offering, quantity and price.',[['I lost the reservation','Go to Counter. Paste the reference into Find a sale or reprint and select Find sale. Check the payment status before starting another sale.']]],
 ['ticket-2','Take payment','You','Collect the correct amount',[
 ['Resume a pending sale','Payment opens automatically. To return, open Sell tickets → Pending sales and choose Resume.'],
 ['Check the booking before taking money','Check the reservation is active. If you see Payment received or a receipt, do not take payment again.'],
@@ -27,17 +27,17 @@ export const counterGuide = [
 ['For cash, check the till first','If cash is paused, do not accept money. Follow Open the till. When it is open, count the cash and confirm any change due.'],
 ['Select Continue to payment once','Wait for the result. Creating an order alone does not confirm payment. For UPI or card, check the result in mytemple.'],
 ['Check for a receipt','Only move to Print tickets when you see Payment received and the receipt for this booking.']
-],'Payment still pending?','mytemple has not confirmed the payment yet.','Keep the sale reference. Reopen the same sale with Find sale. If the visitor has paid but there is no receipt, give the supervisor the reference, time and amount. Do not collect twice.','Ticketing Supervisor','Payment received and a receipt appear for the same booking.',[['How do I use the development simulator?','For a simulated sale only, find Local payment simulator and select Simulate successful payment. This does not collect real money.'],['Cash is unavailable','Return to step 1. If the visitor chooses to pay by UPI or card instead, select that method before creating the order.']]],
+],'Payment still pending?','mytemple has not confirmed the payment yet.','Keep the sale reference. Reopen the same sale with Find sale. If the visitor has paid but there is no receipt, give the E-ticket administrator the reference, time and amount. Do not collect twice.','E-ticket administrator','Payment received and a receipt appear for the same booking.',[['How do I use the development simulator?','For a simulated sale only, find Local payment simulator and select Simulate successful payment. This does not collect real money.'],['Cash is unavailable','Return to step 1. If the visitor chooses to pay by UPI or card instead, select that method before creating the order.']]],
 ['ticketing-3','Print tickets','You','Print and hand over the tickets',[
 ['Open the paid sale','In Sell tickets, open My paid sales today and select the payment. For older sales, use Find a sale or reprint.'],
 ['Find the receipt','Check Payment received. Select View tickets if shown. Look for the printing section beside or below the receipt.'],
-['If the till is open but printing is blocked','Do not take payment again. The Ticketing Supervisor checks the counter ID and printer under Services › Devices › Register. The Ticketing Supervisor enables the devices and assigns the printer to your counter under Services › Devices. Refresh the same receipt.'],
+['If the till is open but printing is blocked','Do not take payment again. The E-ticket administrator checks the counter ID and printer under E-tickets › Counters and printers. The E-ticket administrator enables the devices and assigns the printer to your counter under E-tickets › Counters and printers. Refresh the same receipt.'],
 ['Complete any required checks','A receipt attachment and your staff photo are separate. Attach the receipt photo if asked. If your staff photo is missing, follow the enrollment instructions on the receipt and sign in again. Select Verify face to print. Preview sample ticket only shows the layout and cannot be used for entry.'],
 ['Check Number of tickets to print','For two paid places with no tickets printed yet, enter 2. If some are already printed, check how many remain.'],
 ['Check the printer','Read the printer name. If there is a Printer list, choose the printer at your counter.'],
 ['Select Print tickets once','Wait for the printer. If nothing comes out, check Print jobs before clicking again.'],
 ['Check the paper tickets','Count them, check the date and time, and make sure each square QR code is clear. Hand them to the visitor.']
-],'Nothing printed?','The job may already have been sent.','Check Print jobs, paper and power. If a ticket needs replacing, use Request reprint and give the reason. Wait for approval. A replacement invalidates the old QR code.','Ticketing Supervisor','The visitor has the correct number of readable tickets for the booked time.',[['No printer listed','Give the supervisor your counter name and ask them to check which active printer is assigned. Do not create another payment.']]],
+],'Nothing printed?','The job may already have been sent.','Check Print jobs, paper and power. If a ticket needs replacing, use Request reprint and give the reason. Wait for approval. A replacement invalidates the old QR code.','E-ticket administrator','The visitor has the correct number of readable tickets for the booked time.',[['No printer listed','Give the E-ticket administrator your counter name and ask them to check which active printer is assigned. Do not create another payment.']]],
 ['ticketing-4','Scan at entry','Gate staff','Check one ticket at a time',[
 ['Cashier: explain where to go','Tell the visitor when to arrive and to keep the printed QR code visible. Gate staff handle the next steps.'],
 ['Gate staff: open Gate scanner','Open Gate, then select Gate scanner. Check that you are assigned to this gate.'],
@@ -45,16 +45,16 @@ export const counterGuide = [
 ['Select Check ticket','Wait for the result for this ticket. A pending scan is not permission to enter.'],
 ['Read the result','Allow one person through only when admission is confirmed. For a refusal, read the reason and follow the instructions.'],
 ['Repeat for each person','Use a different valid ticket each time. Check Recent scans at this temple if you need to verify the last result.']
-],'Scan refused?','The ticket could be for a different time, already used or replaced.','Check the printed time and whether this is the latest copy. If a review is needed, follow Gate exceptions. Do not override a refusal.','Gate supervisor','Each person admitted has a confirmed scan. The cashier does not need to open the gate screen.',[['The scanner is offline','Keep scans pending. When online, select Reconnect and confirm pending scans. Admit nobody until confirmed.'],['I cannot see Gate','This is expected for a cashier without gate access. Give the visitor their ticket and let the assigned gate staff scan it.']]],
-['ticketing-6','Close the till','You + supervisor','Finish your shift',[
+],'Scan refused?','The ticket could be for a different time, already used or replaced.','Check the printed time and whether this is the latest copy. If a review is needed, follow Gate exceptions. Do not override a refusal.','E-ticket administrator','Each person admitted has a confirmed scan. The cashier does not need to open the gate screen.',[['The scanner is offline','Keep scans pending. When online, select Reconnect and confirm pending scans. Admit nobody until confirmed.'],['I cannot see Gate','This is expected for a cashier without gate access. Give the visitor their ticket and let the assigned gate staff scan it.']]],
+['ticketing-6','Close the till','You + E-ticket administrator','Finish your shift',[
 ['Finish the last sale','Check any pending payments first. Stop taking new cash before counting.'],
-['Find your open till','Select Close counter in My work. You can also open Counter › Cash tills and find your open till for today.'],
+['Find your open till','Select Close counter in My work. You can also open E-tickets › Cash handover and find your open till for today.'],
 ['Sort the notes and coins','Group each value separately. Keep the opening cash with the rest of the till money.'],
 ['Enter how many of each you have','Under Cash counted by denomination, enter 3 beside ₹100 if you have three ₹100 notes. Enter the number of notes, not 300.'],
 ['Check your counts and select Close shift','Closing means your count was submitted. You still need to hand over the money.'],
-['Give the cash to a different Ticketing Supervisor','The supervisor counts it independently, enters Cash received (₹) and selects Receive cash.'],
-['Check the handover','Refresh Cash tills. Confirm the row is no longer Closing. Report any discrepancy using the till reference.']
-],'Still says Closing?','Your count is in, but the supervisor has not yet recorded receiving the cash.','Give the supervisor the counter and shift date. Ask them to check the matching row and record receipt. Do not enter another shift count.','Ticketing Supervisor','Receipt of cash is recorded. The counter can be used for a new till even if Finance still needs to review a difference.',[['The two counts differ','Keep both actual counts. An independent Finance Approver reviews disputed amounts. Do not change a count to force a match.']]]
+['Give the cash to a different E-ticket administrator','The E-ticket administrator counts it independently, enters Cash received (₹) and selects Receive cash.'],
+['Check the handover','Refresh Cash handover. Confirm the row is no longer Closing. Report any discrepancy using the till reference.']
+],'Still says Closing?','Your count is in, but the E-ticket administrator has not yet recorded receiving the cash.','Give the E-ticket administrator the counter and shift date. Ask them to check the matching row and record receipt. Do not enter another shift count.','E-ticket administrator','Receipt of cash is recorded. The counter can be used for a new till even if Finance still needs to review a difference.',[['The two counts differ','Keep both actual counts. An independent Finance Approver reviews disputed amounts. Do not change a count to force a match.']]]
 ];
 const badge=(text,wait=false)=>'<span class="status '+(wait?'wait':'')+'">'+text+'</span>';
 export const shiftScreens=[
@@ -72,10 +72,10 @@ export const shiftScreens=[
 'Three ₹100 notes? Type 3 in the highlighted box. Leave unused values at 0.'],
 ['Counter cash tills','Cashier',
 '<div class="row"><div><b>T-014 · Counter 01</b><em>₹100 × 3　 ₹50 × 2　 ₹10 × 1</em></div><span class="key focus">Close shift</span></div><div class="row"><em>After you select Close shift</em>'+badge('Closing',true)+'</div>',
-'Closing means your count is saved. The supervisor still needs to receive the money.'],
-['Counter cash tills','Supervisor only',
+'Closing means your count is saved. The E-ticket administrator still needs to receive the money.'],
+['Counter cash tills','E-ticket administrator only',
 '<div class="row"><b>T-014 · Counter 01</b>'+badge('Closing',true)+'</div><div class="row"><div><em>Cash received (₹)</em><span class="field">410</span></div><span class="key focus">Receive cash</span></div>',
-'The supervisor enters their own independent count. Here they also counted ₹410. The cashier does not perform this step.'],
+'The E-ticket administrator enters their own independent count. Here they also counted ₹410. The cashier does not perform this step.'],
 ['Counter cash tills','Cashier',
 '<div class="row"><div><em>Till</em><b>T-014</b></div><div><em>Counter and cashier</em><b>Counter 01 · Asha</b></div><div>'+badge('✓ Closed')+'<em>received by Ravi</em></div></div>',
 'In this example the counts match and the till closes. If Finance review is needed, check for “received by” and keep the till reference.']
@@ -159,12 +159,12 @@ export const stories = {
   Workspace: [
     ['Open My assignment and select your role and location. Check the active assignment before starting work.', 'Lotus Temple · Cashier · Counter 01']],
   'Cash handover': [
-    ['Select Request opening cash. Your Ticketing Supervisor can open the request from the approval bell.', 'Counter 1 · Opening cash requested'],
-    ['The supervisor selects the counter and cashier. Check the amount and select Issue float.', 'Counter 01 · ₹250 issued'],
+    ['Select Request opening cash. Your E-ticket administrator can open the request from the approval bell.', 'Counter 1 · Opening cash requested'],
+    ['The E-ticket administrator selects the counter and cashier. Check the amount and select Issue float.', 'Counter 01 · ₹250 issued'],
     ['Count the cash yourself. Enter your count and select Accept float.', '₹250 counted · Open'],
     ['Count the money by denomination. Enter the number of notes and select Close shift.', '3 × ₹100 + 2 × ₹50 + 1 × ₹10'],
-    ['A different supervisor counts the cash independently and selects Receive cash.', '₹410 received · Closed'],
-    ['Finance checks any disputed count separately. Confirm the supervisor recorded receipt before starting a new till.', 'T-014 · Receipt recorded']],
+    ['A different E-ticket administrator counts the cash independently and selects Receive cash.', '₹410 received · Closed'],
+    ['Finance checks any disputed count separately. Confirm the E-ticket administrator recorded receipt before starting a new till.', 'T-014 · Receipt recorded']],
   Reprint: [
     ['Check the original ticket and print result. Give a reason for a replacement.', 'Ticket 12 · Paper jam'],
     ['The authorised reviewer checks the prior print and decides the request.', 'Ticket 12 · Reprint approved'],
@@ -317,10 +317,10 @@ export const stories = {
     ['Investigate missing or mismatched entries and record their resolution.', 'D-24 · Difference ₹0'],
     ['Confirm the period and review the totals before exporting.', 'December · ₹800 reconciled']],
   'Counter setup': [
-    ['Check Counters first. If the cashier’s station is missing, the Ticketing Supervisor registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
+    ['Check Counters first. If the cashier’s station is missing, the E-ticket administrator registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
     ['Device Support enters a unique printer ID and name. Choose Local test printer (no device) to simulate. Choose ESC/POS only for a connected printer with a print agent.', 'syn-printer-01 · Local test printer'],
-    ['The Ticketing Supervisor selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01'],
-    ['The Ticketing Supervisor opens Counter → Assign tickets. Choose All current and future tickets or Selected tickets only, tick each allowed ticket, enter a reason and save. Choose Pause sales to stop new sales here.', 'Counter 01 → Selected tickets only → Darshan']],
+    ['The E-ticket administrator selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01'],
+    ['The E-ticket administrator opens E-tickets → What each counter sells. Choose All current and future tickets or Selected tickets only, tick each allowed ticket, enter a reason and save. Choose Pause sales to stop new sales here.', 'Counter 01 → Selected tickets only → Darshan']],
   'UPI payment set-up': [
     ['Create the temple’s own Razorpay account, linked to the temple bank account. Enter its test key ID, key secret and a separate webhook secret.', 'rzp_test_…A1 · Proposed'],
     ['Select Test connection. A ₹1 test QR is created and closed at once; no money moves.', 'Test connection · Passed'],
@@ -344,7 +344,7 @@ export const stories = {
 
 export const examples = [
   ['My work · Counter 01', 'Request opening cash → Share or copy message', 'Check again → Count your opening cash', 'Float counted (₹) · 250', 'Accept float → Sell tickets'],
-  ['Counter → Sell tickets → Continue to payment', 'Counter → Assign tickets', 'Morning Darshan · 2 visitors', 'Counter → Available tickets', '08:00–09:00 · 8 remaining', 'Quantity · 2', 'Choose tickets → Hold H-42', 'H-42 · 2 × ₹30 = ₹60'],
+  ['Counter → Sell tickets → Continue to payment', 'E-tickets → What each counter sells', 'Morning Darshan · 2 visitors', 'Counter → Available tickets', '08:00–09:00 · 8 remaining', 'Quantity · 2', 'Choose tickets → Hold H-42', 'H-42 · 2 × ₹30 = ₹60'],
   ['Find a sale or reprint · H-42', 'H-42 · Active · Unpaid', '2 × ₹30 = ₹60', 'Payment · Cash', 'Counter 01 · Open', 'Continue to payment → Pending', 'Payment received · R-42'],
   ['H-42 · Paid', 'View tickets · R-42', 'Devices · Counter 1 → Printer P-01', 'Receipt photo · Attached', 'Number of tickets to print · 2', 'Printer · P-01', 'Print tickets → Print jobs', '2 tickets · 2 QR codes'],
   ['Entry time · 08:00–09:00', 'Gate → Gate scanner', 'Ticket 01 · Scan QR', 'Check ticket → Wait for result', 'Admission confirmed · 1 visitor', 'Ticket 02 · Scan separately'],
@@ -386,9 +386,9 @@ export const taskCards = {
     ['Ministry review if requested','ministry-hero','Ministry / Staff approvals / Waiting for you','As District Commissioner, choose the temple’s district. Check the Executive Officer’s approval and the requested role.','Select Approve or Reject. Find the outcome in Decided.','After approval, the user signs in and selects the role. For a cashier, follow Assign tickets and Open a cash till under Counter.'],
   ],
   'Ticketing activation':[
-    ['Request e-ticketing','temple-feature','Services / E-ticketing / Registry and modules / Request e-ticketing','Select the service types this temple will offer.','Enter the reason and select Request module.','Look for Module setup under the same temple.'],
-    ['Save setup','ticket-2','Services / E-ticketing / Registry and modules / Module setup','Check the service types against the request.','Complete the reason and choose Save setup.','The Submit for Ministry approval section appears.'],
-    ['Submit for approval','scene-staffing','Services / E-ticketing / Registry and modules / Submit for Ministry approval','Check the temple and saved service types.','Enter the reason and select Submit for approval once.','Look in Recent changes. The module stays inactive until Ministry approval.'],
+    ['Request e-ticketing','temple-feature','Services / E-tickets / Open or close e-tickets / Request e-ticketing','Select the service types this temple will offer.','Enter the reason and select Request module.','Look for Module setup under the same temple.'],
+    ['Save setup','ticket-2','Services / E-tickets / Open or close e-tickets / Module setup','Check the service types against the request.','Complete the reason and choose Save setup.','The Submit for Ministry approval section appears.'],
+    ['Submit for approval','scene-staffing','Services / E-tickets / Open or close e-tickets / Submit for Ministry approval','Check the temple and saved service types.','Enter the reason and select Submit for approval once.','Look in Recent changes. The module stays inactive until Ministry approval.'],
     ['Decide the request','ministry-registry','Ministry / Temples and changes / Pending changes','Open the activation proposal for the correct temple.','Review the service types and reason. Record an independent approval or rejection.','The Executive Officer checks the decision in Recent changes and verifies the module is active.'],
   ],
   'Module activation':[
@@ -398,25 +398,25 @@ export const taskCards = {
     ['Decision','ministry-governance','Ministry / Temple modules / Requests','Match the request to the temple and module.','Approve or decline with a reason.','Ask the temple to check that the module is open and its people are on the roster.'],
   ],
   'Assign tickets':[
-    ['Choose a counter','print-counter','Services / Counter / Assign tickets','Use your Ticketing Supervisor assignment.','Check the approved cashier assignment and match the counter ID. Device Support assigns the printer.','Select that counter to see its current tickets.'],
-    ['Select ticket types','ticket-2','Services / Counter / Assign tickets','Choose Selected tickets only and tick each offering to sell.','To allow everything, choose All current and future tickets. To stop new sales, choose Pause sales.','Enter a reason and select Save ticket assignments.'],
-    ['Check the sales screen','ticket-4','Services / Counter / Sell tickets','Open Sell tickets at the assigned station.','Check that the printer is assigned. Only approved tickets with a valid price, an open slot today and remaining places can be sold.','If a ticket is missing, ask the supervisor to check the assignment. Paid tickets can still be printed.'],
+    ['Choose a counter','print-counter','Services / E-tickets / What each counter sells','Use your E-ticket administrator assignment.','Check the approved cashier assignment and match the counter ID. The E-ticket administrator assigns the printer.','Select that counter to see its current tickets.'],
+    ['Select ticket types','ticket-2','Services / E-tickets / What each counter sells','Choose Selected tickets only and tick each offering to sell.','To allow everything, choose All current and future tickets. To stop new sales, choose Pause sales.','Enter a reason and select Save ticket assignments.'],
+    ['Check the sales screen','ticket-4','Services / E-tickets / Sell tickets','Open Sell tickets at the assigned station.','Check that the printer is assigned. Only approved tickets with a valid price, an open slot today and remaining places can be sold.','If a ticket is missing, ask the E-ticket administrator to check the assignment. Paid tickets can still be printed.'],
   ],
   'Open a cash till':[
-    ['Request opening cash','ticket-1','My work / Open counter','Check the counter name and ticket availability.','Select Request opening cash if you need change. The supervisor receives a notification.','When the supervisor hands you the cash, select Check again.'],
-    ['Give starting cash','ticket-1','Services / Counter / Cash tills / Give a cashier starting cash','As Ticketing Supervisor, select the approved cashier and counter. Finish any earlier cash handover first.','Count the starting money for change, called the float. For example, two ₹100 notes and one ₹50 note make ₹250.','Enter the actual amount, select Issue float and hand the money to the cashier.'],
-    ['Count and accept','ticket-3','Services / Counter / Cash tills / Accept float','As Cashier, check your name, counter and day.','Count the money yourself. Enter the actual amount in Float counted (₹).','Select Accept float. If the counts differ, ask the supervisor to cancel and reissue the float.'],
-    ['Check the till is open','ticket-4','Services / Counter / Cash tills','Find today’s till under your name.','Check that your counter says Open before taking cash.','If it says Closing, follow Close till to finish the previous handover.'],
+    ['Request opening cash','ticket-1','My work / Open counter','Check the counter name and ticket availability.','Select Request opening cash if you need change. The E-ticket administrator receives a notification.','When the E-ticket administrator hands you the cash, select Check again.'],
+    ['Give starting cash','ticket-1','Services / E-tickets / Cash handover / Give a cashier starting cash','As E-ticket administrator, select the approved cashier and counter. Finish any earlier cash handover first.','Count the starting money for change, called the float. For example, two ₹100 notes and one ₹50 note make ₹250.','Enter the actual amount, select Issue float and hand the money to the cashier.'],
+    ['Count and accept','ticket-3','Services / E-tickets / Cash handover / Accept float','As Cashier, check your name, counter and day.','Count the money yourself. Enter the actual amount in Float counted (₹).','Select Accept float. If the counts differ, ask the E-ticket administrator to cancel and reissue the float.'],
+    ['Check the till is open','ticket-4','Services / E-tickets / Cash handover','Find today’s till under your name.','Check that your counter says Open before taking cash.','If it says Closing, follow Close till to finish the previous handover.'],
   ],
   'Ticket sale':[
-    ['Choose tickets','ticket-2','Services / Counter / Sell tickets','Choose an assigned ticket with an open slot and available seats.','Enter the quantity and check the total.','Choose Cash, UPI or Card. Cash needs an open till.'],
-    ['Confirm payment','ticket-3','Services / Counter / Sell tickets / Continue to payment','Select Continue to payment once.','Complete the payment and wait for confirmation.','If payment is pending, check the existing sale before trying again.'],
-    ['Verify and print','ticket-4','Services / Counter / Sell tickets / Print tickets','Attach the visitor photo or verify your face when required.','Check the assigned printer and select Print tickets once.','Wait for All tickets printed before selecting Next visitor.'],
+    ['Choose tickets','ticket-2','Services / E-tickets / Sell tickets','Choose an assigned ticket with an open slot and available seats.','Enter the quantity and check the total.','Choose Cash, UPI or Card. Cash needs an open till.'],
+    ['Confirm payment','ticket-3','Services / E-tickets / Sell tickets / Continue to payment','Select Continue to payment once.','Complete the payment and wait for confirmation.','If payment is pending, check the existing sale before trying again.'],
+    ['Verify and print','ticket-4','Services / E-tickets / Sell tickets / Print tickets','Attach the visitor photo or verify your face when required.','Check the assigned printer and select Print tickets once.','Wait for All tickets printed before selecting Next visitor.'],
   ],
   'Close till':[
-    ['Find your open till','ticket-4','Services / Counter / Cash tills',0,2,'If the till already says Closing, skip to Receive cash.'],
-    ['Count and close shift','ticket-6','Services / Counter / Cash tills / Close shift',2,5,'Closing means your count is saved. A different person must receive the cash.'],
-    ['Receive cash','ticketing-6','Services / Counter / Cash tills / Receive cash',5,7,'Check for “received by”. Closed means the handover is complete. A disputed count or a difference above tolerance needs independent Finance review.'],
+    ['Find your open till','ticket-4','Services / E-tickets / Cash handover',0,2,'If the till already says Closing, skip to Receive cash.'],
+    ['Count and close shift','ticket-6','Services / E-tickets / Cash handover / Close shift',2,5,'Closing means your count is saved. A different person must receive the cash.'],
+    ['Receive cash','ticketing-6','Services / E-tickets / Cash handover / Receive cash',5,7,'Check for “received by”. Closed means the handover is complete. A disputed count or a difference above tolerance needs independent Finance review.'],
   ],
 };
 for (const id of ['funds','accommodation','prasada','amenities','grievances','rituals','festivals',

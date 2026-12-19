@@ -9,9 +9,9 @@ const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionD
 const changed = input => { input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); };
 
 // A short list becomes buttons. The select stays in the form (out of sight) and holds the value.
-function pills(select) {
+function pills(select, allowEmpty = false) {
   const options = [...select.options];
-  if (select.dataset.pills || select.multiple || options.length > 7 || options.length < 2 || options.some(o => !o.value)) return;
+  if (select.dataset.pills || select.multiple || options.length > 7 || options.length < 2 || (!allowEmpty && options.some(o => !o.value))) return;
   const label = select.closest('label');
   if (!label) return;
   select.dataset.pills = '1';
@@ -144,6 +144,8 @@ function enhance() {
     form.querySelectorAll('input[data-keypad]:not([data-keypad=pieces])').forEach(input => input.closest('label').after(pad(() => input, 'Number pad')));
     forms[form.dataset.form]?.(form);
   });
+  // E-ticket sale (mockup F15): how the devotee pays is one tap. "Not recorded" stays a choice, as on the list.
+  document.querySelectorAll('form[data-form="order-create"] select[name=tender]').forEach(select => pills(select, true));
 }
 
 // ---- Waiting work in the side panel ----

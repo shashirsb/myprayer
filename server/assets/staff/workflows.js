@@ -310,8 +310,8 @@ assign('Workflow verification|Users and roles|Staff access|Access review|Organis
 assign('UPI payment set-up', 'Ask the Executive Officer to check the temple’s own Razorpay test account, its keys and webhook. A different authorised person approves the set-up.');
 assign('Department rules|Temple policy', 'Ask the policy reviewer to confirm which approved version and effective date apply.');
 assign('Offering|Offering revision|Offering settings|Statewide catalogue|Ticket slot', 'Ask the Executive Officer to check the approved offering, effective tariff and available slot times for the selected day.');
-assign('Counter setup|Device availability|Printer enrolment|Reprint', 'Ask device support to check the counter and printer assignment. The Ticketing Supervisor can check a pending reprint request.');
-assign('Ticket sale|Cash handover|Assisted booking|Test payment|Receipt template|Printed slip|Release reservation', 'Ask the Ticketing Supervisor to check the counter and sale reference. Confirm the payment result before collecting again.');
+assign('Counter setup|Device availability|Printer enrolment|Reprint', 'Ask device support to check the counter and printer assignment. The E-ticket administrator can check a pending reprint request.');
+assign('Ticket sale|Cash handover|Assisted booking|Test payment|Receipt template|Printed slip|Release reservation', 'Ask the E-ticket administrator to check the counter and sale reference. Confirm the payment result before collecting again.');
 assign('Gate enrolment|Gate access|Admission exception', 'Ask the gate supervisor to check the device and the latest scan or exception decision before admitting anyone.');
 assign('Refund|Bank settlement|Hospitality accounts|Account mapping|Fund alerts|Property accounts|Budget reconciliation', 'Ask the finance team to match the original transaction and any pending adjustment. Check the latest ledger entry before repeating a posting.');
 assign('Donation|Receipt correction|Donation certificate|Endowment', 'Ask the collections team to match the original receipt and remittance status before recording another payment or correction.');
