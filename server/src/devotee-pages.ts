@@ -269,7 +269,7 @@ export function stayDeskPage(templeName: string, v: DeskBoard) {
   const arrivals = table({ caption: `Arrivals up to ${v.day}`, attrs: 'data-arrivals', head: ['Booking', 'Room', 'Dates', 'State', ''], rows: v.arrivals.map(a => [
     `<span data-arrival="${e(a.number)}">${e(a.number)}</span>`, `${e(a.roomType)}<br><span class="muted">${a.rooms} room(s), ${a.guests} guest(s)</span>`, `${e(a.checkIn)} → ${e(a.checkOut)}`,
     `<span data-arrival-state="${e(a.number)}:${e(a.state)}">${chip(a.state.replace('_', ' '), arrivalTone[a.state])}</span>${a.lateBy ? '<br><span class="muted">arriving by ' + e(a.lateBy) + '</span>' : ''}`,
-    (v.can.collect ? staffForm('deposit-collect', '/v1/accommodation/deposits/collect', key('dep') + hidden('booking', a.id) + '<label>Deposit <select name="mode"><option value="cash">Cash</option><option value="upi">UPI</option></select></label>' + input('UPI reference', 'reference', 'pattern="[A-Za-z0-9/-]{4,40}"'), 'Take deposit') : '') +
+    (v.can.collect ? staffForm('deposit-collect', '/v1/accommodation/deposits/collect', key('dep') + hidden('booking', a.id) + '<label>Deposit <select name="mode"><option value="cash">Cash</option><option value="upi">UPI</option></select></label>' + input('UPI reference', 'reference', 'pattern="[A-Za-z0-9\\/\\-]{4,40}"'), 'Take deposit') : '') +
     (a.state === 'overdue' && v.can.cancel ? staffForm('no-show', '/v1/accommodation/bookings/cancel', hidden('booking', a.id) + hidden('reason', 'Guest did not arrive (no-show)'), 'Mark no-show') : '')]),
     empty: 'No arrivals due.' });
   const deposits = table({ caption: 'Caution deposits', attrs: 'data-deposits', head: ['Booking', 'Deposit', 'Linen', 'Status', ''], numeric: [1], rows: v.deposits.map(d => [

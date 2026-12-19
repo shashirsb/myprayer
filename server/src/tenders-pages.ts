@@ -127,7 +127,7 @@ function newTenderDrawer(v: Overview) {
 }
 function newVendorDrawer(v: Overview) {
   const body = !v.can.draft ? '<p>Vendors are registered by the procurement officer.</p>' : form('/v1/tenders/vendors', 'vendor-register', hidden('requestKey', key('ven')) +
-    input('name', 'Vendor name', 'required minlength="3" maxlength="100"') + input('registrationRef', 'Registration reference', 'required pattern="[A-Za-z0-9][A-Za-z0-9/-]{3,31}" maxlength="32"') +
+    input('name', 'Vendor name', 'required minlength="3" maxlength="100"') + input('registrationRef', 'Registration reference', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\/\\-]{3,31}" maxlength="32"') +
     input('city', 'City', 'required maxlength="60"') + checkboxes('categories', 'Categories the vendor may bid for', categoryLabels) +
     `<p class="consequence">${v.settings.vendorVerification ? 'A different person with sanction power verifies the registration before the vendor can bid.' : 'TW-2: no independent verification required.'}</p>`, 'Register vendor');
   return drawer({ id: 'vendor-new-title', title: 'Register a vendor', close: tendersUrl, body });

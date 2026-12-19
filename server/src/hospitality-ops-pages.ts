@@ -45,7 +45,7 @@ function housekeepingPage(v: HousekeepingView, templeName: string, crew?: Crew) 
     rows: v.tasks.map(t => [`<a data-opens-drawer href="${e(taskUrl(t.id))}" data-task="${e(t.roomLabel)}:${t.kind}">${e(t.roomLabel)}</a>`, t.kind === 'turnover' ? 'Turnover cleaning' : t.kind === 'service' ? 'Cleaning during stay' : 'Maintenance',
       taskChip(t), e(t.assignedTo === v.personId ? 'you' : t.assignedTo ?? '—'), e(ist(t.createdAt))]), empty: 'No open tasks.' });
   const register = v.can.register && v.roomTypes.length ? section('Register a room', form('/v1/accommodation/rooms', 'room-register', select('roomType', 'Room type', v.roomTypes.map(t => [t.id, `${t.name} (${t.units} rooms)`])) +
-    input('label', 'Room number or label', 'required maxlength="16" pattern="[A-Za-z0-9 ./-]{1,16}"'), 'Register room', true)) : '';
+    input('label', 'Room number or label', 'required maxlength="16" pattern="[A-Za-z0-9 .\\/\\-]{1,16}"'), 'Register room', true)) : '';
   if (crew) {
     // The viewer's own cleaning and checking work as cards with the buttons in place; the room board, queue and register form under More details.
     const forms = {
