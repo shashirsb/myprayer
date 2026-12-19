@@ -2274,31 +2274,7 @@
        ]
       }
      }
-    }
-   ],
-   "links": [
-    "/temple/catalogue",
-    "/temple/catalogue/new",
-    "/temple/catalogue/statewide",
-    "/temple/counter",
-    "/temple/counter/tills",
-    "/temple/counters",
-    "/temple/counters?counter=syn-counter-01",
-    "/temple/counters?counter=syn-counter-02",
-    "/temple/counters?counter=syn-counter-03",
-    "/temple/counters?counter={counter north}",
-    "/temple/devices#gate-devices",
-    "/temple/devices#printers",
-    "/temple/gate/exceptions",
-    "/temple/policies",
-    "/temple/refunds",
-    "/temple/reprints",
-    "/temple/settings"
-   ]
-  },
-  "/temple/devices": {
-   "status": 200,
-   "forms": [
+    },
     {
      "action": "/v1/devices/counters",
      "method": "post",
@@ -2316,22 +2292,48 @@
        "maxlength": "60"
       }
      }
-    },
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/counters?counter=syn-counter-01",
+    "/temple/counters?counter=syn-counter-02",
+    "/temple/counters?counter=syn-counter-03",
+    "/temple/counters?counter={counter north}",
+    "/temple/counters?tab=gates",
+    "/temple/counters?tab=printers",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/devices": {
+   "status": 200,
+   "forms": [
     {
      "action": "/v1/devices/printers",
      "method": "post",
-     "fixed": {},
+     "fixed": {
+      "returnTo": "printers"
+     },
      "fields": {
-      "id": {
-       "type": "text",
-       "required": true,
-       "pattern": "[a-z0-9][a-z0-9-]{2,39}"
-      },
       "name": {
        "type": "text",
        "required": true,
        "minlength": "3",
        "maxlength": "60"
+      },
+      "id": {
+       "type": "text",
+       "required": true,
+       "pattern": "[a-z0-9][a-z0-9-]{2,39}"
       },
       "adapter": {
        "type": "select",
@@ -2348,164 +2350,6 @@
        ]
       }
      }
-    },
-    {
-     "action": "/v1/devices/printers/assign",
-     "method": "post",
-     "fixed": {
-      "printer": "syn-printer-01",
-      "version": "0"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      },
-      "counter": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "{counter north}",
-        "syn-counter-02",
-        "syn-counter-03"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/printers/assign",
-     "method": "post",
-     "fixed": {
-      "printer": "syn-printer-02",
-      "version": "0"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      },
-      "counter": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "{counter north}",
-        "syn-counter-01",
-        "syn-counter-03"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "counter",
-      "id": "syn-counter-01",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "counter",
-      "id": "syn-counter-02",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "counter",
-      "id": "syn-counter-03",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "counter",
-      "id": "{counter north}",
-      "version": "1",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "printer",
-      "id": "syn-printer-01",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "printer",
-      "id": "syn-printer-02",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
     }
    ],
    "links": [
@@ -2513,13 +2357,15 @@
     "/temple/catalogue/new",
     "/temple/catalogue/statewide",
     "/temple/counter",
-    "/temple/counter/tickets?counter=syn-counter-01",
-    "/temple/counter/tickets?counter=syn-counter-02",
-    "/temple/counter/tickets?counter=syn-counter-03",
-    "/temple/counter/tickets?counter={counter north}",
     "/temple/counter/tills",
     "/temple/counters",
+    "/temple/counters?tab=gates",
+    "/temple/counters?tab=printers",
+    "/temple/counters?tab=printers&printer=syn-printer-01",
+    "/temple/counters?tab=printers&printer=syn-printer-02",
+    "/temple/gate/exceptions",
     "/temple/policies",
+    "/temple/refunds",
     "/temple/reprints",
     "/temple/settings"
    ]
@@ -3011,27 +2857,7 @@
        "maxlength": "60"
       }
      }
-    }
-   ],
-   "links": [
-    "/temple/counter",
-    "/temple/counter/tills",
-    "/temple/counters",
-    "/temple/counters?counter=syn-counter-01",
-    "/temple/counters?counter=syn-counter-02",
-    "/temple/counters?counter=syn-counter-03",
-    "/temple/counters?counter={counter north}",
-    "/temple/devices#gate-devices",
-    "/temple/devices#printers",
-    "/temple/gate/exceptions",
-    "/temple/policies",
-    "/temple/refunds",
-    "/temple/reprints"
-   ]
-  },
-  "/temple/devices": {
-   "status": 200,
-   "forms": [
+    },
     {
      "action": "/v1/devices/counters",
      "method": "post",
@@ -3049,22 +2875,44 @@
        "maxlength": "60"
       }
      }
-    },
+    }
+   ],
+   "links": [
+    "/temple/counter",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/counters?counter=syn-counter-01",
+    "/temple/counters?counter=syn-counter-02",
+    "/temple/counters?counter=syn-counter-03",
+    "/temple/counters?counter={counter north}",
+    "/temple/counters?tab=gates",
+    "/temple/counters?tab=printers",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints"
+   ]
+  },
+  "/temple/devices": {
+   "status": 200,
+   "forms": [
     {
      "action": "/v1/devices/printers",
      "method": "post",
-     "fixed": {},
+     "fixed": {
+      "returnTo": "printers"
+     },
      "fields": {
-      "id": {
-       "type": "text",
-       "required": true,
-       "pattern": "[a-z0-9][a-z0-9-]{2,39}"
-      },
       "name": {
        "type": "text",
        "required": true,
        "minlength": "3",
        "maxlength": "60"
+      },
+      "id": {
+       "type": "text",
+       "required": true,
+       "pattern": "[a-z0-9][a-z0-9-]{2,39}"
       },
       "adapter": {
        "type": "select",
@@ -3081,175 +2929,19 @@
        ]
       }
      }
-    },
-    {
-     "action": "/v1/devices/printers/assign",
-     "method": "post",
-     "fixed": {
-      "printer": "syn-printer-01",
-      "version": "0"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      },
-      "counter": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "{counter north}",
-        "syn-counter-02",
-        "syn-counter-03"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/printers/assign",
-     "method": "post",
-     "fixed": {
-      "printer": "syn-printer-02",
-      "version": "0"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      },
-      "counter": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "{counter north}",
-        "syn-counter-01",
-        "syn-counter-03"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "counter",
-      "id": "syn-counter-01",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "counter",
-      "id": "syn-counter-02",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "counter",
-      "id": "syn-counter-03",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "counter",
-      "id": "{counter north}",
-      "version": "1",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "printer",
-      "id": "syn-printer-01",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
-    },
-    {
-     "action": "/v1/devices/status",
-     "method": "post",
-     "fixed": {
-      "kind": "printer",
-      "id": "syn-printer-02",
-      "version": "0",
-      "status": "disabled"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "300"
-      }
-     }
     }
    ],
    "links": [
     "/temple/counter",
-    "/temple/counter/tickets?counter=syn-counter-01",
-    "/temple/counter/tickets?counter=syn-counter-02",
-    "/temple/counter/tickets?counter=syn-counter-03",
-    "/temple/counter/tickets?counter={counter north}",
     "/temple/counter/tills",
     "/temple/counters",
+    "/temple/counters?tab=gates",
+    "/temple/counters?tab=printers",
+    "/temple/counters?tab=printers&printer=syn-printer-01",
+    "/temple/counters?tab=printers&printer=syn-printer-02",
+    "/temple/gate/exceptions",
     "/temple/policies",
+    "/temple/refunds",
     "/temple/reprints"
    ]
   },

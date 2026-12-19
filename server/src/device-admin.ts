@@ -42,7 +42,7 @@ class Refusal extends Error {
 }
 // Reasons safe to return as they are (none reveals another temple).
 const explicit = new Set(['device_exists', 'stale_version', 'counter_disabled', 'printer_disabled', 'no_change', 'already_assigned', 'reason_required',
-  'invalid_id', 'invalid_name', 'adapter_not_supported', 'not_found', 'invalid_status', 'sale_waiting', 'cash_not_handed_over', 'worker_on_counter', 'counter_removed']);
+  'invalid_id', 'invalid_name', 'adapter_not_supported', 'not_found', 'invalid_status', 'sale_waiting', 'cash_not_handed_over', 'worker_on_counter', 'counter_removed', 'printer_removed', 'print_jobs_waiting']);
 // What is happening at a counter now (CR-1): unpaid sales started by the people stationed there, and its cash till that is not handed over yet.
 export type CounterNow = { waiting: { count: number; totalMinor: number; since?: string }; till?: { status: string; businessDay: string; number: string } };
 export type CounterInUse = (institution: string, counterId: string, at: Date) => Promise<CounterNow>;
@@ -50,7 +50,9 @@ const removed = (c: { removedAt?: string }) => !!c.removedAt;
 export const versionOf = (d: { version?: number }) => d.version ?? 0;
 
 export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
-  options: { catalogue?: Pick<import('./ticketing.ts').TicketingStore, 'list'>; clock?: () => Date; staffAt?: (institution: string) => Promise<StaffAtStation[]>; inUse?: CounterInUse } = {}) {
+  options: { catalogue?: Pick<import('./ticketing.ts').TicketingStore, 'list'>; clock?: () => Date; staffAt?: (institution: string) => Promise<StaffAtStation[]>; inUse?: CounterInUse;
+    // PR-1: tickets waiting to print on a printer (print agent queue); Remove printer is refused while any wait.
+    printerWaiting?: (institution: string, printerId: string) => Promise<number> } = {}) {
   const clock = options.clock ?? (() => new Date());
   const operation = async (session: string, action: string): Promise<Operation> => ({ actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() });
   const event = (op: Operation, outcome: EvidenceInput['outcome'], record?: string, detail?: EvidenceInput['detail']): EvidenceInput =>
@@ -136,17 +138,21 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
       const can = (p: string) => !!assignment && perms.includes(p) && !!roleDecision(assignment, p, { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, personId, op.at);
       if (!can('device.register') && !can('device.manage')) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
       const institution = assignment!.institution;
-      const [all, printers, staff] = await Promise.all([store.listCounters(institution), store.listPrinters(institution), options.staffAt?.(institution) ?? Promise.resolve([])]);
+      const [all, allPrinters, staff] = await Promise.all([store.listCounters(institution), store.listPrinters(institution), options.staffAt?.(institution) ?? Promise.resolve([])]);
+      // PR-1: removed printers leave the lists too.
+      const printers = allPrinters.filter(p => !p.removedAt);
+      const waitingPrints = new Map(await Promise.all(printers.map(async p => [p.id, options.printerWaiting ? await options.printerWaiting(institution, p.id).catch(() => 0) : 0] as const)));
       // CR-1: removed counters leave the lists; their printers show as not assigned, ready to go to another counter.
       const counters = all.filter(c => !removed(c));
       const now = new Map(await Promise.all(counters.map(async c => [c.id, options.inUse ? await options.inUse(institution, c.id, op.at).catch(() => undefined) : undefined] as const)));
       return {
         institution, catalogue: can('device.manage') ? await catalogue(op, institution) : undefined, canRegister: can('device.register'), canManage: can('device.manage'),
-        canRemove: can('device.manage') && !!options.inUse, removedCount: all.length - counters.length,
+        canRemove: can('device.manage') && !!options.inUse, removedCount: all.length - counters.length, removedPrinters: allPrinters.length - printers.length,
+        canRemovePrinter: can('device.manage'),
         counters: counters.sort((a, b) => a.id.localeCompare(b.id)).map(c => ({ ...c, version: versionOf(c),
-          printers: printers.filter(p => p.counterId === c.id).map(p => ({ ...p, version: versionOf(p) })),
+          printers: printers.filter(p => p.counterId === c.id).map(p => ({ ...p, version: versionOf(p), waiting: waitingPrints.get(p.id) ?? 0 })),
           staff: staff.filter(s => s.station === c.id), now: now.get(c.id) })),
-        unassigned: printers.filter(p => !p.counterId || !counters.some(c => c.id === p.counterId)).map(p => ({ ...p, version: versionOf(p) })),
+        unassigned: printers.filter(p => !p.counterId || !counters.some(c => c.id === p.counterId)).map(p => ({ ...p, version: versionOf(p), waiting: waitingPrints.get(p.id) ?? 0 })),
       };
     },
     async registerCounter(session: string, body: Record<string, unknown>) {
@@ -191,6 +197,7 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
       return run(op, printerId, detail, async tx => {
         const [printer, counter] = await Promise.all([tx.printer(institution, printerId), tx.counter(institution, counterId)]);
         if (!printer || !counter) throw new Refusal('not_found', 404, { missing: !printer ? 'printer' : 'counter' });
+        if (printer.removedAt) throw new Refusal('printer_removed', 409);
         const version = expected(body, printer);
         if (printer.status !== 'active') throw new Refusal('printer_disabled', 409);
         if (counter.status !== 'active') throw new Refusal('counter_disabled', 409);
@@ -230,6 +237,29 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
         return { ...current, ...patch, version: version + 1 };
       });
     },
+    // PR-1 (Shashi 2026-12-19): removes a printer for good, with a reason. Refused while tickets wait to print on it. If it is at a counter,
+    // it is taken off that counter. The record stays (disabled + removedAt) so it cannot print, be moved or re-enabled; past tickets keep its name.
+    async removePrinter(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.device.printer.remove');
+      const institution = await place(op, 'device.manage');
+      const id = String(body.printer ?? body.id ?? '').slice(0, 40), reason = text(body.reason, 5, 300);
+      if (!idPattern.test(id)) return refuse(op, 'invalid_id', 400);
+      if (!reason) return refuse(op, 'reason_required', 400, id);
+      const waiting = options.printerWaiting ? await options.printerWaiting(institution, id) : 0;
+      return run(op, id, {}, async tx => {
+        const current = await tx.printer(institution, id);
+        if (!current) throw new Refusal('not_found', 404);
+        if (current.removedAt) throw new Refusal('printer_removed', 409);
+        if (waiting) throw new Refusal('print_jobs_waiting', 409, { waiting });
+        const version = expected(body, current);
+        const at = op.at.toISOString();
+        const patch: Partial<Printer> = { status: 'disabled', disabledReason: reason, counterId: undefined, removedAt: at, removedBy: op.actor.personId, removedReason: reason, updatedAt: at };
+        if (!await tx.updatePrinter(institution, id, version, patch)) throw new Refusal('stale_version', 409);
+        await tx.append(event(op, 'allowed', id, { reason, from: current.status, counter: current.counterId ?? 'unassigned' }));
+        const { counterId: _c, ...rest } = { ...current, ...patch };
+        return { ...rest, version: version + 1 };
+      });
+    },
     // Disables or re-enables a counter or a printer, with a reason. A disabled counter or printer cannot print; assignments are kept.
     async setStatus(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.device.status');
@@ -244,6 +274,7 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
         const current = kind === 'counter' ? await tx.counter(institution, id) : await tx.printer(institution, id);
         if (!current) throw new Refusal('not_found', 404);
         if (kind === 'counter' && removed(current as Counter)) throw new Refusal('counter_removed', 409);
+        if (kind === 'printer' && (current as Printer).removedAt) throw new Refusal('printer_removed', 409);
         const version = expected(body, current);
         if (current.status === status) throw new Refusal('no_change', 409);
         // CR-1: a counter is not paused under a cashier who is taking money for a sale.

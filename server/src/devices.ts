@@ -8,7 +8,7 @@ export type Counter = Admin & Removal & { offeringIds?: string[] | null; institu
 // counterId is absent for a printer registered but not yet assigned to a counter.
 // Adapters: 'local-test' (in-process test printer, never a device) and 'escpos-agent' (an enrolled print agent leases ESC/POS jobs and
 // writes them to an 80 mm thermal printer over RAW TCP; src/print-agent.ts). `dots`: the head width of an ESC/POS printer (512 or 576).
-export type Printer = Admin & { institution: string; id: string; counterId?: string; name: string; status: 'active' | 'disabled'; adapter: 'local-test' | 'escpos-agent'; dots?: number };
+export type Printer = Admin & Removal & { institution: string; id: string; counterId?: string; name: string; status: 'active' | 'disabled'; adapter: 'local-test' | 'escpos-agent'; dots?: number };
 export interface DeviceStore {
   counter(institution: string, id: string): Promise<Counter | null>;
   printer(institution: string, id: string): Promise<Printer | null>;

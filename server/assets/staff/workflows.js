@@ -42,7 +42,7 @@ export function registerWorkflows(path) {
   path('Device availability', 'Confirm the counter and affected printer before changing status.',
     ['Disable if needed','counter-disable printer-disable'], ['Restore service','counter-enable printer-enable'],
     // CR-1: removing needs no sale waiting, the cash handed over and nobody at the counter; it cannot be undone.
-    ['Remove for good','counter-remove']);
+    ['Remove for good','counter-remove printer-remove']);
   path('Offering revision', 'Compare the change with the published offering and affected bookings.',
     ['Request review','rereview-request'], ['Submit revision','/v1/catalogue/revisions/propose'], ['Decide','revision-decide']);
   path('Property auction', 'Confirm the property, reserve and bidding period. Check the award decision before preparing a lease.',

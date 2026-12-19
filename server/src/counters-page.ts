@@ -6,6 +6,8 @@
 // The cash handed over when a worker closes a counter is still counted on this page (data-handovers).
 import { drawer, escapeHtml as e } from './drawer.ts';
 import type { makeDeviceAdmin } from './device-admin.ts';
+import { allPrinters, gatesTab, gatesUrl, printersTab, printersUrl } from './printers-gates-page.ts';
+import type { AgentStatus } from './printers-gates-page.ts';
 
 type Overview = Awaited<ReturnType<ReturnType<typeof makeDeviceAdmin>['overview']>>;
 type Counter = Overview['counters'][number];
@@ -125,7 +127,9 @@ function panel(o: Overview, c: Counter, v: Page) {
 }
 
 type Page = { temple: string; overview: Overview; workers: CounterWorker[]; handovers: Handover[]; canCreate: boolean; canAssign: boolean;
-  nameOf: (personId: string) => string; selected?: string | null; gatePhones?: number | null };
+  nameOf: (personId: string) => string; selected?: string | null; gatePhones?: number | null;
+  // PR-1: the Printers and Gate phones tabs (src/printers-gates-page.ts).
+  tab?: 'counters' | 'printers' | 'gates'; agents?: AgentStatus | null; gates?: Parameters<typeof gatesTab>[0]['gates'] | null; printer?: string | null; phone?: string | null; addPhone?: boolean };
 
 export function countersPage(v: Page) {
   const o = v.overview;
@@ -151,21 +155,33 @@ export function countersPage(v: Page) {
   const busy = counters.filter(c => c.now?.waiting.count).length, selling = counters.filter(c => c.now?.till?.status === 'open').length;
   const lead = `<p class="ct-lead">${counters.length} counter${counters.length === 1 ? '' : 's'}${selling ? ' · ' + selling + ' selling today' : ''}${busy ? ' · ' + busy + ' with a sale waiting for payment' : ''}. ` +
     'Open a counter to change its worker, tickets or printer, or to pause or remove it.</p>';
-  const printers = counters.reduce((n, c) => n + c.printers.length, 0) + o.unassigned.length;
-  const tabs = `<nav class="ct-tabs" aria-label="Counters, printers and gate phones"><a href="${countersUrl}" aria-current="page">Counters · ${counters.length}</a>` +
-    `<a href="/temple/devices#printers">Printers · ${printers}</a>${v.gatePhones == null ? '' : `<a href="/temple/devices#gate-devices">Gate phones · ${v.gatePhones}</a>`}</nav>`;
+  const printers = allPrinters(o).length, tab = v.tab ?? 'counters';
+  const cur = (t: string) => tab === t ? ' aria-current="page"' : '';
+  const tabs = `<nav class="ct-tabs" aria-label="Counters, printers and gate phones"><a href="${countersUrl}"${cur('counters')}>Counters · ${counters.length}</a>` +
+    `<a href="${printersUrl}"${cur('printers')}>Printers · ${printers}</a>${v.gatePhones == null ? '' : `<a href="${gatesUrl}"${cur('gates')}>Gate phones · ${v.gatePhones}</a>`}</nav>`;
+  if (tab === 'printers' || (tab === 'gates' && v.gates)) {
+    const body = tab === 'printers'
+      ? (o.canRegister ? '<a class="btn btn-primary ct-add" href="#add-printer">+ Add a printer</a>' : '') + tabs + printersTab({ overview: o, agents: v.agents ?? null, nameOf: v.nameOf, selected: v.printer })
+      : tabs + gatesTab({ gates: v.gates!, selected: v.phone, adding: v.addPhone, nameOf: v.nameOf });
+    return drawer({ id: 'page-title', title: 'Counters', subtitle: tab === 'printers' ? 'Every printer: where it is, whether it is ready, and what is happening now.' : 'Phones at the gates that scan tickets, also offline.', close: '/temple',
+      body: `<div class="ct-page" data-ct-page data-ct-tab="${tab}">${body}</div>` });
+  }
   const table = counters.length ? `<table class="et-table ct-table" data-counters><caption class="sr-only">Counters</caption><thead><tr><th>Counter</th><th>Worker</th><th>Sells</th><th>Printer</th><th>Now</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>${rows}</tbody></table>`
     : '<p>No counters yet. Add the first one below.</p>';
   const create = v.canCreate ? '<section class="et-card" id="add-counter" data-counter-create><h2>Add a counter</h2>' +
     '<form data-drawer-form data-form="counter-create" action="/v1/counters/create" method="post">' +
     '<label>Counter name <input name="name" required minlength="3" maxlength="60" placeholder="For example Counter 4"></label>' +
     (v.workers.length ? workerSelect(v.workers, 'person', false, stationNames(o)) : '') +
-    '<button type="submit">Add the counter</button><p role="alert" data-form-error></p></form></section>' : '';
+    '<button type="submit">Add the counter</button><p role="alert" data-form-error></p></form>' +
+    // PR-1: the old Devices page's "Register counter" (an ID you choose) stays available here.
+    '<details class="path-more"><summary>Choose the counter ID yourself</summary><form data-drawer-form data-form="counter-register" action="/v1/devices/counters" method="post">' +
+    '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required placeholder="for example counter-north"></label>' +
+    '<label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label><button type="submit">Register counter</button><p role="alert" data-form-error></p></form></details></section>' : '';
   const workerless = !v.workers.length && v.canAssign ? '<p>No counter workers yet. Ask the EO to add a cashier on the Staff page, then put them on a counter here.</p>' : '';
   const removed = o.removedCount ? `<p class="ct-note">${o.removedCount} removed counter${o.removedCount === 1 ? ' is' : 's are'} not shown; past sales and receipts keep ${o.removedCount === 1 ? 'its' : 'their'} name.</p>` : '';
   const chosen = v.selected ? counters.find(c => c.id === v.selected) : undefined;
   const missing = v.selected && !chosen ? '<p class="ct-warn" role="note"><b>That counter is not in the list.</b>It may have been removed. Choose another counter.</p>' : '';
   const add = v.canCreate ? '<a class="btn btn-primary ct-add" href="#add-counter">+ Add a counter</a>' : '';
   return drawer({ id: 'page-title', title: 'Counters', subtitle: 'Who works at each counter, what it sells, its printer, and what is happening now.', close: '/temple',
-    body: `<div class="ct-page" data-ct-page>${add}${lead}${tabs}${missing}${handovers}${table}${removed}${workerless}${create}${today}${chosen ? panel(o, chosen, v) : ''}</div>` });
+    body: `<div class="ct-page" data-ct-page data-ct-tab="counters">${add}${lead}${tabs}${missing}${handovers}${table}${removed}${workerless}${create}${today}${chosen ? panel(o, chosen, v) : ''}</div>` });
 }

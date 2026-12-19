@@ -558,7 +558,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const staffAt = async (institution: string) => [...accounts.values()].flatMap(a => a.assignments
     .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
     .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
-  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, clock, staffAt, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, clock, staffAt, printerWaiting: async (institution: string, printer: string) => (await printAgentStore.queue(institution, printer)).filter(j => j.status === 'queued' || j.status === 'leased' || j.status === 'dispatching').length, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
     // Late-bound: the hospitality store is built below (before any request).
     tills: (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) }) });
   // Outbox forwarder over the local mart (same contract as ClickHouse). Not started automatically: the demo drives delivery explicitly

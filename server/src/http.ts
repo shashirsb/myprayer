@@ -2069,11 +2069,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const gate = gateDevices ? await gateDevices.overview(session).catch(() => null) : null;
           const staffNames = await access.counterWorkers(session).catch(() => []);
           for (const s of staffNames) if (!names.has(s.personId)) names.set(s.personId, s.name);
+          const tab = query.get('tab') === 'printers' ? 'printers' : query.get('tab') === 'gates' ? 'gates' : 'counters';
           return page(countersPage({ temple: name, overview: ov, workers, handovers: day?.tills ?? [], canCreate: ov.canRegister,
-            canAssign: active.permissions.includes('counter.manage'), nameOf: id => names.get(id) ?? id, selected: query.get('counter'), gatePhones: gate ? gate.devices.length : null }));
+            canAssign: active.permissions.includes('counter.manage'), nameOf: id => names.get(id) ?? id, selected: query.get('counter'), gatePhones: gate ? gate.devices.filter(d => d.status === 'active').length : null,
+            tab, gates: gate, printer: query.get('printer'), phone: query.get('phone'), addPhone: query.get('add') === '1',
+            agents: tab === 'printers' && printAgents ? await printAgents.status(active.institution) : null }), undefined, tab === 'counters' ? undefined : ['/staff/gate.js']);
         }
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
+          // PR-1 (Shashi 2026-12-19): the Devices page is replaced by the Printers and Gate phones tabs of Counters. ?classic=1 keeps the old
+          // list for anyone who needs it while the new tabs settle (same forms, same endpoints).
+          if (query.get('classic') !== '1') { res.writeHead(302, { location: query.get('tab') === 'gates' ? '/temple/counters?tab=gates' : '/temple/counters?tab=printers' }); return res.end(); }
           const support = await access.reviewContacts(session,active.id,[
             {roles:['ticketing-supervisor','device-support'],permissions:['device.register']},
             {roles:['ticketing-supervisor'],permissions:['device.manage']},
@@ -3401,10 +3407,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!gateDevices) throw new AccessError(404, 'not_found');
           const body = await json(req);
           if (path === '/v1/gate-devices/codes') return respond(res, 201, await gateDevices.issueCode(session, body));
-          if (path === '/v1/gate-devices/codes/cancel') return respond(res, 200, { ...await gateDevices.cancelCode(session, body), drawerUrl: devicesUrl });
+          if (path === '/v1/gate-devices/codes/cancel') return respond(res, 200, { ...await gateDevices.cancelCode(session, body), drawerUrl: body.returnTo === 'gates' ? '/temple/counters?tab=gates' : devicesUrl });
           if (path === '/v1/gate-devices/rotate') { const device = await gateDevices.rotateKey(session, body); return respond(res, 200, { device }); }
           if (path === '/v1/gate-devices/enroll') return respond(res, 201, { device: await gateDevices.enroll(session, body) });
-          if (path === '/v1/gate-devices/revoke') return respond(res, 200, { device: await gateDevices.revoke(session, body), drawerUrl: devicesUrl });
+          if (path === '/v1/gate-devices/revoke') return respond(res, 200, { device: await gateDevices.revoke(session, body), drawerUrl: body.returnTo === 'gates' ? '/temple/counters?tab=gates' : devicesUrl });
           return respond(res, 200, await gateDevices.submitBatch(session, body));
         }
         // MA-1: one step to a working counter. Outside production the counter gets the built-in test printer, so nobody sets up devices first.
@@ -3431,6 +3437,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/devices/printers':
         case '/v1/devices/printers/assign':
         case '/v1/devices/counters/remove':
+        case '/v1/devices/printers/remove':
         case '/v1/devices/status': {
           if (!deviceAdmin) throw new AccessError(404, 'not_found');
           const body = await json(req);
@@ -3438,6 +3445,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path === '/v1/devices/counters' ? { counter: await deviceAdmin.registerCounter(session, body) }
             : path === '/v1/devices/printers' ? { printer: await deviceAdmin.registerPrinter(session, body) }
             : path === '/v1/devices/printers/assign' ? { printer: await deviceAdmin.assignPrinter(session, body) }
+            : path === '/v1/devices/printers/remove' ? { printer: await deviceAdmin.removePrinter(session, body) }
             : path === '/v1/devices/counters/remove' ? { counter: await deviceAdmin.removeCounter(session, body, async () => {
               const r = await access.releaseCounter(session, { station: String(body.counter ?? body.id ?? '') });
               if (!('released' in r)) throw new AccessError(503, 'lifecycle_unavailable');
@@ -3446,7 +3454,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : { device: await deviceAdmin.setStatus(session, body) };
           // CR-1: forms in the Counters page panel return to that counter's panel (or to the list once it is removed).
           const panelOf = String(body.counter ?? body.id ?? '');
-          const back = body.returnTo === 'counters' ? (path.endsWith('/remove') ? '/temple/counters' : '/temple/counters?counter=' + encodeURIComponent(panelOf)) : null;
+          // PR-1: forms in the Printers tab return to that printer's panel (or the tab once it is removed).
+          const printerOf = String(body.printer ?? (body.kind === 'printer' ? body.id : '') ?? '');
+          const back = body.returnTo === 'counters' ? (path.endsWith('/remove') ? '/temple/counters' : '/temple/counters?counter=' + encodeURIComponent(panelOf))
+            : body.returnTo === 'printers' ? '/temple/counters?tab=printers' + (path.endsWith('/remove') || !printerOf ? '' : '&printer=' + encodeURIComponent(printerOf)) : null;
           return respond(res, path.endsWith('/counters') || path.endsWith('/printers') ? 201 : 200, { ...result, drawerUrl: back ?? (path.endsWith('/offerings')
             ? '/temple/counter/tickets?counter='+encodeURIComponent(String(body.counter)) : devicesUrl) });
         }

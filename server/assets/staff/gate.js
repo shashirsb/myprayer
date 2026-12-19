@@ -333,6 +333,11 @@ document.addEventListener('submit', async event => {
     const r = await post('/v1/gate-devices/codes', { gate: form.querySelector('[name=gate]').value, name: form.querySelector('[name=name]').value });
     out.dataset.code = r.code;
     out.textContent = `Code for ${r.name} at gate ${r.gate}: ${r.code} (expires ${new Date(r.expiresAt).toLocaleTimeString()}). It is shown only once.`;
+    // PR-1: on the Gate phones tab the code is shown large, to read out.
+    if (out.classList.contains('ct-gate-code')) {
+      const big = document.createElement('b'); big.textContent = r.code;
+      out.replaceChildren(`Type this on ${r.name} (Gate page). Works until ${new Date(r.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Shown once.`, big);
+    }
   } catch (e) { error.textContent = e.message === 'invalid_gate' ? 'Enter the gate ID, e.g. gate-demo-01.' : 'The code could not be issued.'; }
 });
 

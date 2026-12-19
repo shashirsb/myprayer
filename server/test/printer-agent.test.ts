@@ -87,7 +87,7 @@ test('print agent: enrollment by one-time code; bearer token scoped to one print
   await assert.rejects(h.printAgents.lease(w.token), { status: 401 });
   assert.deepEqual(await h.printAgents.lease(second.token), { job: null });
   // The devices page shows the agent.
-  assert.match((await h.request('/temple/devices', w.support)).text, /data-agent-status="enrolled"/);
+  assert.match((await h.request('/temple/counters?tab=printers', w.support)).text, /data-agent-status="enrolled"/);
   const events = (await h.events()).filter(e => e.action.startsWith('ticketing.print_agent'));
   assert.ok(events.some(e => e.action === 'ticketing.print_agent.enroll' && e.outcome === 'allowed'));
   assert.ok(events.some(e => e.action === 'ticketing.print_agent.enroll' && e.outcome === 'denied' && e.reason === 'invalid_code'));

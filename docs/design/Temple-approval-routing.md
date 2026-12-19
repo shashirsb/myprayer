@@ -274,3 +274,9 @@ Mockup approved 2026-12-19 ("go ahead", covering the backend changes): https://c
 ## EP-1 — Error pop-up instead of raw error text (Shashi, 2026-12-19)
 
 - When the browser itself opens an address that answers with an error (a link, a form sent without the page script, a typed address), the staff site answers with a small page: a pop-up in plain words, a "Go back" button (to the page the person came from) or "Sign in" when the sign-in ended, and the error reference in small print. Scripts (fetch) still receive the same JSON; status codes, refusals and audit are unchanged.
+
+## PR-1 — Printers and Gate phones tabs; Remove printer (Shashi, 2026-12-19; mockup https://claude.ai/artifact/B1NqgeovM5Nke4dsL38Pas approved "go ahead and implement")
+
+- The Devices page is replaced by two tabs of Counters: Printers (/temple/counters?tab=printers, ?printer=<id> opens a panel) and Gate phones (?tab=gates, &add=1 to add, &phone=<id> to open). /temple/devices redirects there; /temple/devices?classic=1 keeps the old list. Same endpoints and rules for every existing form.
+- New: POST /v1/devices/printers/remove (device.manage, reason 5–300). Refused while tickets wait to print on it (print agent queue: queued, leased or dispatching) with print_jobs_waiting, and for a removed printer (printer_removed). A printer at a counter is taken off it. The record stays (disabled + removedAt): it cannot be re-enabled, moved or registered again; tickets already printed keep its name. Evidence: ticketing.device.printer.remove.
+- Gate phones: Remove phone = the existing revoke; Cancel code = the existing code cancel; the phone changes its own key (no admin button).

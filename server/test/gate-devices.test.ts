@@ -235,7 +235,7 @@ test('revocation and scope: a revoked device, another gate or another temple can
   for (const r of ['device_gate_mismatch', 'unknown_device', 'device_revoked', 'reason_required', 'permission_denied', 'not_found', 'already_revoked']) assert.ok(reasons.includes(r), r);
   assert.ok(denied.filter(e => e.reason === 'unknown_device' && e.institution === 'syn-temple-a').every(e => !JSON.stringify(e).includes(db.id) || e.detail?.deviceId === db.id));
   // The drawer shows the device as revoked with its reason; overview is temple-scoped.
-  const page = (await w.h.request('/temple?area=device', w.supervisor)).text;
+  const page = (await w.h.request('/temple/counters?tab=gates', w.supervisor)).text;
   assert.match(page, new RegExp(`data-gate-device="${d.id}" data-gate-device-status="revoked"`));
   assert.match(page, /Tablet lost at gate 1/);
   assert.ok(!page.includes(db.id));
@@ -250,7 +250,7 @@ test('enrollment codes: outstanding codes are listed (never the code itself) and
   assert.equal(overview.codes.length, 2, 'only this temple\'s outstanding codes');
   assert.ok(!JSON.stringify(overview).includes(one.code) && !JSON.stringify(overview).includes(two.code), 'codes are never shown again');
   const ref = (name: string) => overview.codes.find((c: { name: string }) => c.name === name).ref as string;
-  assert.match((await h.request('/temple/devices', w.support.a)).text, new RegExp(`data-enrollment-code="${ref('Spare tablet')}"`));
+  assert.match((await h.request('/temple/counters?tab=gates', w.support.a)).text, new RegExp(`data-enrollment-code="${ref('Spare tablet')}"`));
 
   // Refusals: reason, role, another temple's code (answers like a missing one).
   assert.equal((await h.request('/v1/gate-devices/codes/cancel', w.support.a, { code: ref('Spare tablet') })).json().error, 'reason_required');
@@ -344,7 +344,7 @@ test('key rotation: the enrolled device proves both keys; batches it signed befo
   assert.equal(rotated.length, 2, 'the rotation and its replay');
   assert.equal(rotated[0].detail?.oldKeyVersion, 1);
   assert.ok((await w.events('ticketing.gate_device.batch')).some(e => e.outcome === 'allowed' && e.detail?.retiredKey === true && e.detail?.batchSeq === 2));
-  assert.match((await h.request('/temple/devices', w.supervisor)).text, /data-key-version="2"/);
+  assert.match((await h.request('/temple/counters?tab=gates', w.supervisor)).text, /data-key-version="2"/);
 });
 
 test('key rotation: a retired key\'s batch after the grace period is kept as quarantined evidence, never decided; revocation still stops every key', async () => {

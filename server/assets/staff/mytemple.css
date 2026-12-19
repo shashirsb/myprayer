@@ -1032,3 +1032,16 @@ body.app #main .ms-diff{font-weight:700;margin:8px 0}
 body.app #main .ms-diff[data-state=differs]{border-left:4px solid var(--main);background:#fbe9ec;border-radius:6px;padding:8px 10px}
 body.app #main .ms-diff[data-state=match]{color:var(--ink)}
 @media (max-width:900px){body.app #main .ms-close{grid-template-columns:1fr}}
+/* PR-1: Printers and Gate phones tabs (src/printers-gates-page.ts) */
+body.app #main .ct-page .ct-howto{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;counter-reset:howto}
+body.app #main .ct-page .ct-howto li{border:1px solid var(--line,#ddd);border-radius:10px;padding:12px 14px}
+body.app #main .ct-page .ct-howto b{display:block;margin-bottom:4px}body.app #main .ct-page .ct-howto span{font-size:14px;color:#555}
+body.app #main .ct-page .ct-gate-form,body.app #main .ct-page [data-printer-create] form{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+body.app #main .ct-page .ct-gate-form label,body.app #main .ct-page [data-printer-create] form label{display:flex;flex-direction:column;gap:4px;width:100%;max-width:520px}
+body.app #main .ct-page .ct-gate-form button,body.app #main .ct-page [data-printer-create] form button{align-self:flex-start}
+body.app #main .ct-page .ct-gate-code:not(:empty){display:block;border:1px solid var(--line,#ddd);border-radius:10px;padding:14px;text-align:center;font-size:14px;color:#444}
+body.app #main .ct-page .ct-gate-code b{display:block;font-size:38px;letter-spacing:.12em;color:#1a1a1a;margin-top:6px}
+body.app #main .ct-page .ct-code{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:#fff3c4;border-left:4px solid #ffcd00;border-radius:8px;padding:10px 14px;margin:0 0 14px}
+body.app #main .ct-page .ct-code b{flex-basis:100%}body.app #main .ct-page .ct-code form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+body.app #main .ct-page .ct-muted{color:#666}
+@media (max-width:760px){body.app #main .ct-page .ct-howto{grid-template-columns:1fr}}

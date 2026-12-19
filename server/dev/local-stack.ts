@@ -146,7 +146,8 @@ export async function startLocalStack(env: Env = process.env) {
   const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { devices, ...secrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
     tills: { cashTill: (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at) } });
   const testPrinter = localTestPrinter();
-  const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);
+  const printAgentStore = await mongoPrintAgents(db, evidence);
+  const printAgents = makePrintAgents(printAgentStore, devices, access);
   // Receipt images: private S3-compatible object storage (MYPRAYER_OBJECT_STORE_*; local MinIO in development). Without it, attaching a
   // receipt image is refused (image_storage_unavailable); nothing falls back to MongoDB.
   const objectConfig = s3ConfigFromEnv(env, true);
@@ -167,7 +168,7 @@ export async function startLocalStack(env: Env = process.env) {
     return holders.flatMap(a => a.assignments.filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > now))
       .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
   };
-  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt, printerWaiting: async (institution: string, printer: string) => (await printAgentStore.queue(institution, printer)).filter(j => j.status === 'queued' || j.status === 'leased' || j.status === 'dispatching').length, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
     // Late-bound: the hospitality store is built below (before any request).
     tills: (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) }) });
 

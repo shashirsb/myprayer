@@ -144,7 +144,8 @@ async function launch() {
     };
     // Versioned refund and gate-exception policies. Outside development only production-signed-off versions apply (none exist yet).
     // ESC/POS print agents only when explicitly enabled (local and pilot validation); otherwise printing is unchanged.
-    const printAgents = bookings && process.env.MYPRAYER_PRINT_AGENTS === 'enabled' ? makePrintAgents(await mongoPrintAgents(database, evidence), devices, access) : undefined;
+    const printAgentStore = bookings && process.env.MYPRAYER_PRINT_AGENTS === 'enabled' ? await mongoPrintAgents(database, evidence) : undefined;
+    const printAgents = printAgentStore ? makePrintAgents(printAgentStore, devices, access) : undefined;
     const policies = bookings ? makePolicies(await mongoPolicies(database, evidence), access, { registry: registryStore, production: mode !== 'development' }) : undefined;
     const admission = bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET!, policies }) : undefined;
     // Gate devices: enrolled gate browsers upload signed batches of offline scans, decided by the admission service.
@@ -233,7 +234,7 @@ async function launch() {
       // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
-      bookings ? makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+      bookings ? makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt, ...(printAgentStore ? { printerWaiting: async (institution: string, printer: string) => (await printAgentStore.queue(institution, printer)).filter(j => j.status === 'queued' || j.status === 'leased' || j.status === 'dispatching').length, } : {}), inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
         tills: hospitalityStore ? (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) : undefined }) }) : undefined, gateDevices,
       process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents, funds, hospitality);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
