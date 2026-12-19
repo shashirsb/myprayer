@@ -560,7 +560,8 @@ await check('price snapshot on MongoDB: an existing hold keeps its tariff after 
   const { itemA, slotA } = slotState!;
   offset += 601_000;   // let the contention holds lapse
   const before = (await s.slots.createHold('cashierA', { slot: slotA, quantity: 1, requestKey: 'snapshot-0001' })).hold;
-  const day1 = localDay(new Date(clock().getTime() + 86400_000));
+  // The slot's own date: recomputing "tomorrow" here drifts past midnight IST when the check runs late in the evening.
+  const day1 = (await db.collection('ticketing_slots').findOne({ id: slotA }))!.date as string;
   const t = await s.ticketing.propose('officerA', { item: itemA, amount: '35', effectiveOn: day1, reason: 'New rate' });
   await s.ticketing.approve('adminA', { tariff: t.id, reason: 'Synthetic decision' });
   const after = (await s.slots.createHold('cashierA', { slot: slotA, quantity: 1, requestKey: 'snapshot-0002' })).hold;
