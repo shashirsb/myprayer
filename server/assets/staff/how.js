@@ -5,7 +5,7 @@ import { handoffFor } from './workflows.js';
 import { stageNotes, stageButtons, guideExtras, taskCards, taskLabels, ticketTasks, topics, stories, counterGuide, artwork, shiftExample, examples } from './guides.js';
 
 const submenus = {
-  funds: { Donations:'Donation|Endowment', Hundi:'Hundi|Hundi register|Count discrepancy', 'Valuables register':'Valuables|Valuable transfer|Valuable disposal|Appraisal evidence', Corrections:'Receipt correction', 'Certificates (sample)':'Donation certificate' },
+  funds: { Donations:'Donation|Endowment', Hundi:'Hundi|Hundi register|Count discrepancy', 'Valuables register':'Valuables|Valuable transfer|Valuable disposal|Appraisal evidence', Corrections:'Receipt correction', 'Certificates (sample)':'Donation certificate', Funds:'Funds' },
   accommodation: { 'Front desk':'Stay|Booking cancellation|Guest identity|Room deposit|Printed slip', Housekeeping:'Housekeeping|Room maintenance', 'Setup and rates':'Room setup|Rate|Room block' },
   prasada: { 'Counter and slots':'Meal service|Coupon cancellation|Meal availability', 'Kitchen production':'Kitchen|Kitchen stock|Meal dispatch' },
   oversight: { 'Red flags':'Oversight|Oversight escalation', 'Follow-up visits':'Visit', 'Evidence exports':'Evidence export' },

@@ -41,7 +41,7 @@ export const title = (value: string) => value === 'deputy-commissioner' ? 'Distr
 export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
   exceptions: boolean; refunds: boolean; finance: boolean; selling?: boolean; assignTickets?: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean; upi?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
-  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
+  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean; fundHeads?: boolean;
   // Accommodation and food/prasada (module 6).
   accommodation?: boolean; prasada?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
   // Procurement and stores (module 7).
@@ -117,12 +117,13 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.refunds ? [{ label: 'Refunds', href: '/temple/refunds' }] : []),
     ...(caps.finance ? [{ label: 'Settlement', href: '/temple/finance' }] : []),
   ] });
-  if (caps.donations || caps.reconcile || caps.hundi || caps.valuables) nav.push({ id: 'funds', label: 'Donations and hundi', icon: 'finance', match: ['/temple/donations', '/temple/hundi'], links: [
+  if (caps.donations || caps.reconcile || caps.hundi || caps.valuables || caps.fundHeads) nav.push({ id: 'funds', label: 'Donations and hundi', icon: 'finance', match: ['/temple/donations', '/temple/hundi'], links: [
     ...(caps.donations ? [{ label: 'Donations', href: '/temple/donations', match: ['/temple/donations/new', '/temple/donations/receipts'] }] : []),
     ...(caps.reconcile ? [{ label: 'Bank deposits', href: '/temple/donations/reconcile', match: ['/temple/donations/remittances'] }] : []),
     ...(caps.corrections ? [{ label: 'Corrections', href: '/temple/donations/corrections' }] : []),
     ...(caps.certificates ? [{ label: 'Donor certificates', href: '/temple/donations/certificates' }] : []),
     ...(caps.ledger ? [{ label: 'Journal', href: '/temple/donations/ledger' }] : []),
+    ...(caps.fundHeads ? [{ label: 'Funds', href: '/temple/donations/funds' }] : []),
     ...(caps.hundi ? [{ label: 'Hundi counting', href: '/temple/hundi', match: ['/temple/hundi/boxes', '/temple/hundi/openings'] }] : []),
     ...(caps.valuables ? [{ label: 'Valuables', href: '/temple/hundi/valuables' }] : []),
   ] });

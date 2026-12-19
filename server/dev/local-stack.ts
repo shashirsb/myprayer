@@ -17,6 +17,7 @@ import { makeFundCertificates } from '../src/fund-certificates.ts';
 import { makeFundValuables } from '../src/fund-valuables.ts';
 import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from '../src/fund-books.ts';
+import { loadHeads, makeFundHeads } from '../src/fund-heads.ts';
 import { makeHundi } from '../src/hundi.ts';
 import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
 import { randomBytes } from 'node:crypto';
@@ -204,9 +205,10 @@ export async function startLocalStack(env: Env = process.env) {
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions),
     devAlertSweep: true };
   console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
+  await loadHeads(fundStore);
   setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
   // Accommodation and food/prasada over MongoDB transactions (same wiring as the demo).
   const hospitalityStore = await mongoHospitality(db, evidence);

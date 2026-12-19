@@ -7,7 +7,8 @@ import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import type { EvidenceInput } from './evidence.ts';
 import type { FundPolicy } from './fund-policy.ts';
-import { policyFor } from './fund-policy.ts';
+import { policyFor, validPolicy } from './fund-policy.ts';
+import { cachedHeads, loadHeads, withHeads } from './fund-heads-cache.ts';
 import type { FundStore, FundTx } from './funds-store.ts';
 import { tenantEvent } from './registry.ts';
 import type { TempleRecord } from './registry.ts';
@@ -99,10 +100,18 @@ export function fundCore(store: FundStore, access: FundAccess, options: FundOpti
     const granted = await require(op, permissions, place, temple.id, read ? readAs(op) : undefined);
     return { temple, place, granted };
   }
-  function policy(institution: string) {
+  // The temple's policy: its fixture or the pilot defaults, with the temple's own funds applied (TF-1, src/fund-heads.ts).
+  function basePolicy(institution: string) {
     return policyFor(institution, options.policies);
   }
+  function policy(institution: string) {
+    const p = basePolicy(institution);
+    if (!p) return null;
+    const merged = withHeads(p, cachedHeads(store, institution));
+    return merged === p || validPolicy(merged) ? merged : p;
+  }
   async function policyOrRefuse(op: Operation, place: Place) {
+    await loadHeads(store, place.id).catch(() => undefined);
     const p = policy(place.id);
     if (!p) return refuse(op, 'fund_policy_invalid', 409, place, place.id);
     return p;
@@ -124,7 +133,7 @@ export function fundCore(store: FundStore, access: FundAccess, options: FundOpti
       }
     }
   }
-  return { clock, operation, event, refuse, decide, can, require, ownTemple, readAs, policy, policyOrRefuse, activeIn, guarded, reasonFor };
+  return { clock, operation, event, refuse, decide, can, require, ownTemple, readAs, policy, basePolicy, policyOrRefuse, activeIn, guarded, reasonFor };
 }
 export type FundCore = ReturnType<typeof fundCore>;
 

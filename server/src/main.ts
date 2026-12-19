@@ -51,6 +51,7 @@ import { makeFundCertificates } from './fund-certificates.ts';
 import { makeFundValuables } from './fund-valuables.ts';
 import { makeFundAlerts } from './fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from './fund-books.ts';
+import { loadHeads, makeFundHeads } from './fund-heads.ts';
 import { makeHundi } from './hundi.ts';
 import { mongoHospitality, mongoWorkforce } from './hospitality-mongo.ts';
 import { localPayoutProvider } from './sanitation-simulators.ts';
@@ -173,10 +174,12 @@ async function launch() {
     const funds = fundStore ? { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
       corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
       certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-      alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions) } : undefined;
+      alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions) } : undefined;
     if (fundStore && funds) {
       // Records written before this release get journal entries, acknowledgement and register numbers (idempotent; safe to rerun).
       console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
+      // TF-1: every temple's own funds, so pick lists read them from the first request.
+      await loadHeads(fundStore);
       setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
     }
     // Accommodation and food/prasada (docs/modules/accommodation-prasada.md) run on pilot-default policy awaiting departmental confirmation (HX-1..HX-8).

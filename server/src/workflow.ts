@@ -54,6 +54,7 @@ const tasks: Record<string, string> = {
   '/temple/donations/corrections': 'correct void replace donation receipt',
   '/temple/donations/certificates': 'issue revoke donation certificate',
   '/temple/donations/ledger': 'donation deposit journal ledger entries',
+  '/temple/donations/funds': 'funds fund heads general annadana renovation goshala income account propose new fund stop rename',
   '/temple/hundi/valuables': 'value verify custody valuables transfer disposal',
   '/temple/accommodation/setup': 'configure rooms facilities room types rates prices',
   '/temple/prasada/setup': 'configure meals prices slots stock portions',

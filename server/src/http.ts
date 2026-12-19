@@ -80,6 +80,8 @@ import type { FundImages } from './fund-images.ts';
 import type { FundCertificates } from './fund-certificates.ts';
 import { certificateBlocker } from './fund-certificates.ts';
 import type { FundValuables } from './fund-valuables.ts';
+import type { FundHeads } from './fund-heads.ts';
+import { fundChangeDrawer, fundsListUrl, fundsPage, newFundDrawer } from './fund-heads-view.ts';
 import type { FundAlerts } from './fund-alerts.ts';
 import type { makeFundBooks } from './fund-books.ts';
 import { abilitiesFor, acknowledgementPage, adjustmentSection, alertsSection, boxEditDrawer, certificatePrintPage, certificateSection, certificatesPage, correctionsPage,
@@ -330,7 +332,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>, printAgents?: ReturnType<typeof makePrintAgents>,
   // Fund collection (docs/modules/fund-collection.md): donations, reconciliation, hundi. Off when not wired.
   funds?: { donations: ReturnType<typeof makeFunds>; hundi: ReturnType<typeof makeHundi>; corrections?: FundCorrections; images?: FundImages; certificates?: FundCertificates;
-    valuables?: FundValuables; alerts?: FundAlerts; books?: ReturnType<typeof makeFundBooks>;
+    valuables?: FundValuables; alerts?: FundAlerts; books?: ReturnType<typeof makeFundBooks>; heads?: FundHeads;
     // Local demo only: show how to start with seeded sample data, and allow tests to run the alert sweep on demand.
     demoSeedHint?: boolean; devAlertSweep?: boolean },
   // Accommodation and food/prasada (docs/modules/accommodation-prasada.md). Off when not wired.
@@ -399,6 +401,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       certificates: !!funds?.certificates && has('finance.reconcile', 'adjustment.approve'),
       ledger: !!funds?.books && has('finance.reconcile', 'adjustment.approve', 'audit.read'),
       corrections: !!funds?.corrections && has('donation.receipt.issue', 'finance.reconcile', 'adjustment.approve', 'hundi.count.record', 'temple.operations.read'),
+      // TF-1 Funds page: the Hundi administrator, the EO and the temple's finance readers (src/fund-heads.ts view).
+      fundHeads: !!funds?.heads && has('finance.reconcile', 'adjustment.approve', 'temple.operations.read'),
       // Accommodation and prasada: each flag mirrors the read rule of its service (src/accommodation.ts, src/prasada.ts).
       accommodation: !!hospitality && has('room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout', 'room.block.approve', 'room.charge.dispute', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
       prasada: !!hospitality && has('meal.shift.read', 'meal.fulfil', 'meal.stock.record', 'ticket.issue', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
@@ -1347,6 +1351,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               add(v.corrections.filter(r => r.pending && r.canDecide).length, 'Corrections for review');
               add(v.corrections.filter(r => r.pending && !r.canDecide).length, 'Corrections awaiting another approver', 'info');
             }, has('adjustment.approve'));
+            if (funds.heads) { const heads = funds.heads; read('/temple/donations/funds', async (add, notify) => {
+              const waiting = await heads.waiting(session);
+              for (const r of waiting) notify('Fund change', approvalLink('/temple/donations/funds', r.id));
+              add(waiting.length, 'Fund changes for your approval');
+            }, true); }
             if (valuables) read('/temple/hundi/valuables', async add => add((await valuables.register(session)).items.filter(i => i.verificationDue).length, 'Valuables due for verification'));
             read('/temple/hundi', async add => {
               const v = await funds.hundi.overview(session);
@@ -1766,6 +1775,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const has = (...p: string[]) => p.some(x => active.permissions.includes(x));
           const links = `<nav aria-label="Donation tools" data-fund-links>${[caps.reconcile ? '<a href="/temple/donations/reconcile">Bank deposits</a>' : '', caps.corrections ? '<a href="/temple/donations/corrections">Corrections</a>' : '',
             caps.certificates ? '<a href="/temple/donations/certificates">Donor certificates</a>' : '', t.visible.ledger ? '<a href="/temple/donations/ledger">Journal</a>' : ''].filter(Boolean).join('')}</nav>`;
+          // TF-1: the temple's own funds (src/fund-heads.ts): list, propose, change, stop; the EO approves.
+          if (b === 'funds' && funds.heads && caps.fundHeads && (!d || ['rename', 'stop', 'restart'].includes(d)) && !e) {
+            const v = await funds.heads.view(session);
+            const people = await fundPeople(session, { id: v.temple.id, stateScope: '', jurisdiction: v.temple.jurisdiction ?? '' }, !!active.eoFinal);
+            const main = fundsPage(v, name, people);
+            if (!c) return page(main);
+            if (c === 'new' && !d) return v.can.propose ? page(main, newFundDrawer(v, people)) : page(main);
+            const fund = v.funds.find(x => x.id === decodeURIComponent(c));
+            if (!fund || !d) return notFound();
+            return v.can.propose && !fund.pending ? page(main, fundChangeDrawer(v, fund, d as 'rename' | 'stop' | 'restart', people)) : page(main);
+          }
           if ((!b || b === 'new' || b === 'receipts') && caps.donations) {
             if (!b || (b === 'new' && !c)) {
               const view = await f.counterView(session, query.get('day'));
@@ -3466,6 +3486,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!funds?.books) throw new AccessError(404, 'not_found');
           const r = await funds.books.exportLedger(session, await json(req));
           return respond(res, r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/donations/ledger' });
+        }
+        case '/v1/funds/heads':
+        case '/v1/funds/heads/decide':
+        case '/v1/funds/heads/withdraw': {
+          // TF-1: temple-managed funds (src/fund-heads.ts).
+          if (!funds?.heads) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const request = path === '/v1/funds/heads' ? await funds.heads.propose(session, body) : path === '/v1/funds/heads/decide' ? await funds.heads.decide(session, body) : await funds.heads.withdraw(session, body);
+          return respond(res, path === '/v1/funds/heads' ? 201 : 200, { request, drawerUrl: fundsListUrl });
         }
         case '/v1/funds/module/propose':
         case '/v1/funds/module/decide':

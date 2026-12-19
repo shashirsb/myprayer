@@ -62,6 +62,7 @@ import { makeFundCertificates } from '../src/fund-certificates.ts';
 import { makeFundValuables } from '../src/fund-valuables.ts';
 import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks } from '../src/fund-books.ts';
+import { makeFundHeads } from '../src/fund-heads.ts';
 import { demoFundSeedAllowed, seedFunds, syntheticCameraVerifier } from './fund-demo.ts';
 import { memoryHospitality } from './hospitality.ts';
 import { counterInUse } from '../src/counter-in-use.ts';
@@ -582,7 +583,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, images: imageObjects }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, { ...fundOptions, destination: fundSandbox }),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, { ...fundOptions, destination: fundSandbox }), heads: makeFundHeads(fundStore, access, fundOptions),
     demoSeedHint: true, devAlertSweep: true };
   // Opt-in seeded demo (never in tests): temple A activated through the real two-person Ministry decision, with sample records.
   if (demoFundSeedAllowed(env)) {

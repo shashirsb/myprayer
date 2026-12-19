@@ -543,6 +543,11 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Review', kind: 'Review', anyOf: ['policy.approve'] },
     { label: 'Close finding', kind: 'Modify', anyOf: ['module.tasks.assign'] },
   ],
+  // TF-1: temple-managed funds (Hundi administrator proposes, the Executive Officer decides).
+  'Funds': [
+    { label: 'Propose', kind: 'Create', anyOf: ['finance.reconcile', 'temple.operations.read'] },
+    { label: 'EO decision', kind: 'Review', anyOf: ['temple.operations.read'] },
+  ],
   'Hundi register': [
     { label: 'Register box', kind: 'Create', anyOf: ['hundi.count.record'] },
     { label: 'Update box', kind: 'Modify', anyOf: ['hundi.count.record'] },
