@@ -61,8 +61,8 @@ export function indentStops(v: Board, i: Indent, people: People): WorkStop[] {
   const ingredientLine = order?.lines.find(l => l.requestId && l.acceptedQty < l.quantity);
   const mineReceive = !!orderApproved && !received && v.can.receive;
   stops.push({ id: 'receive', title: 'Receive the delivery', who: ['asset-custodian'], mine: mineReceive, state: st(received, !!orderApproved, mineReceive),
-    detail: 'When the supplier delivers, the storekeeper records it against the order in Kitchen stores.', status: received ? 'All received' : anyReceived ? 'Part received' : undefined,
-    form: ingredientLine ? open(storesRequestUrl(ingredientLine.requestId!), 'Record the delivery in Kitchen stores') : order ? open(board + '/orders/' + order.id, 'Open the order') : undefined });
+    detail: 'When the supplier delivers, the storekeeper records it against the order in Procurement and stores.', status: received ? 'All received' : anyReceived ? 'Part received' : undefined,
+    form: ingredientLine ? open(storesRequestUrl(ingredientLine.requestId!), 'Record the delivery in Procurement and stores') : order ? open(board + '/orders/' + order.id, 'Open the order') : undefined });
   const mineBill = !!orderApproved && anyReceived && !live.length && v.can.invoice;
   stops.push({ id: 'bill', title: 'Record the supplier bill', who: ['accountant'], mine: mineBill, state: st(live.length > 0, !!orderApproved && anyReceived, mineBill),
     detail: 'Enter the bill line by line. It is matched against the order and what was accepted; a bill that does not match cannot be approved.',

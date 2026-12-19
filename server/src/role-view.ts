@@ -35,7 +35,7 @@ const duty: Record<string, string> = {
   gate: 'Admit one person per ticket inside its booked slot, and decide exceptions.', refunds: 'Approve, reject or retry refunds, and reconcile the day.',
   funds: 'Record donations, reconcile them with deposits and witness hundi counts.', accommodation: 'Today\'s arrivals, guests in house and departures.',
   housekeeping: 'Claim a room to clean, mark it cleaned and wait for inspection.', prasada: 'Issue coupons for a service slot and serve them at the counter.',
-  kitchen: 'Plan a slot, record batches from stock lots and reconcile served and wasted.', stores: 'Raise a purchase request, receive the delivery by lot and issue it.',
+  kitchen: 'Plan a slot, record batches from stock lots and reconcile served and wasted.', stores: 'Ask to buy anything the temple needs, receive the delivery, then hand it out or send it to the kitchen.',
   assets: 'Register, verify and look after assets; report faults for repair and sign-off.', estate: 'Propose leases for approval, raise demands and record receipts.',
   grievances: 'Triage new complaints, follow up overdue cases and record the response.', rituals: 'Schedule approved sevas, assign priests and record fulfilment.',
   governance: 'Propose resolutions, vote, sign independently and answer findings before their deadlines.', staffing: 'Roster workers into shifts, record attendance and propose the budget.',

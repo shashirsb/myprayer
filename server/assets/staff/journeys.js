@@ -786,7 +786,7 @@ const states = {
   'Cash handover': { issued:[2,2], open:[3,3], closing:[4,4], closed:[5,null], variance_review:[5,5], variance_accepted:[6,null], float_disputed:[1,1], handover_disputed:[4,null] },
   Stay: { confirmed:[1,1], checked_in:[2,2], checked_out:[3,null] },
   Housekeeping: { open:[0,0], assigned:[1,1], in_progress:[2,2], cleaned:[3,3], passed:[4,null] },
-  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3], awaiting_kitchen_confirmation:[4,4], closed_successfully:[5,null], discrepancy:[4,null] },
+  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3], awaiting_kitchen_confirmation:[4,4], closed_successfully:[5,null], discrepancy:[4,null], handed_out:[5,null] },
   Payroll: { proposed:[1,1], issued:[2,2], rejected:[2,null] },
   Shift: { draft:[1,null] },
   'Government case': { draft:[1,1], routed:[2,2], reviewed:[3,null], decided:[4,null] },
@@ -939,7 +939,7 @@ export const roleDesks = {
       ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
   'kitchen-lead': { name: 'Kitchen lead', art: 'scene-kitchen', core: 2, dueFrom: ['/temple/stores'], ready: ['Prepare today’s meals', 'Check the planned meals and stock, then record what the kitchen makes.', 'Open kitchen'],
     tasks: [['/temple/kitchen','Kitchen production','Today’s meals and what was made.'],['/temple/prasada','Serving counter','Serving times and portions.'],
-      ['/temple/prasada/setup','Stock','Ingredients and stock levels.'],['/temple/stores','Kitchen stores','Ask for ingredients and confirm deliveries.'],['/temple/assets','Equipment repairs','Kitchen equipment that needs work.']] },
+      ['/temple/prasada/setup','Stock','Ingredients and stock levels.'],['/temple/stores','Procurement and stores','Ask for ingredients and confirm deliveries.'],['/temple/assets','Equipment repairs','Kitchen equipment that needs work.']] },
   'meal-worker': { name: 'Meal worker', art: 'scene-prasada', core: 2, ready: ['Serve prasada and meals', 'Check the serving time, then record each portion you hand out.', 'Open serving counter'],
     tasks: [['/temple/prasada','Serving counter','Serving times and portions.'],['/temple/kitchen','Kitchen production','What the kitchen is making today.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
   'donation-counter-worker': { name: 'Donation counter', art: 'scene-funds', ready: ['Record donations', 'Give a receipt for every donation you accept. Check the fund before you record it.', 'Record a donation'],
@@ -969,7 +969,7 @@ export const roleDesks = {
     tasks: [['/temple/accommodation','Front desk','Bookings, check-in and check-out.'],['/temple/accommodation/housekeeping','Housekeeping','Assign cleaning and release clean rooms.'],
       ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/assets','Room repairs','Repairs open at this temple.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
   'asset-custodian': { name: 'Asset custodian', art: 'scene-stores', dueFrom: ['/temple/stores'], ready: ['Look after temple property', 'Record what comes into and goes out of stores, and keep custody records up to date.', 'Open assets'],
-    tasks: [['/temple/assets','Assets and custody','Temple property and who holds it.'],['/temple/stores','Kitchen stores','Receive deliveries and send stock to the kitchen.'],['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],
+    tasks: [['/temple/assets','Assets and custody','Temple property and who holds it.'],['/temple/stores','Procurement and stores','Receive deliveries, send ingredients to the kitchen and hand out other goods.'],['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],
       ['/temple/hundi/valuables','Valuables register','Valuables found in the hundi.'],['/temple/estate','Property and leases','Leases and rent due.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
   // Wave 3: temple office.
   accountant: { name: 'Accountant', art: 'scene-funds', core: 4, ready: ['Reconcile today’s money', 'Match counter, donation and hundi cash with what reached the bank.', 'Open reconciliation'],
@@ -1018,7 +1018,7 @@ export const roleDesks = {
   trustee: { name: 'Trustee', art: 'scene-governance', ready: ['Review trust decisions', 'Read each case waiting for the trustees, then vote or sign.', 'Open governance'],
     tasks: [['/temple/governance','Governance','Cases waiting for the trustees.']] },
   auditor: { name: 'Auditor', art: 'scene-oversight', ready: ['Check the records in your scope', 'Look through the records you are auditing and record any finding.', 'Open audit trail'],
-    tasks: [['/audit','Audit trail','Records and findings in your scope.',true],['/temple/stores','Kitchen stores','Receive deliveries and send stock to the kitchen.'],['/temple/assets','Assets','Temple property and repairs.'],
+    tasks: [['/audit','Audit trail','Records and findings in your scope.',true],['/temple/stores','Procurement and stores','Receive deliveries, send ingredients to the kitchen and hand out other goods.'],['/temple/assets','Assets','Temple property and repairs.'],
       ['/temple/grievances','Devotee grievances','Complaints and how they were handled.'],['/temple/governance','Governance','Committee cases and decisions.']] },
   // Wave 5: Ministry. District and state officers are leaders over many temples; `scope` keeps a role to the
   // queues that are its own job, and `watch` marks read-only roles (they follow up, they do not act).
