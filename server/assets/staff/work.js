@@ -180,9 +180,8 @@ async function otherWork(queue) {
   // The menu below keeps its place when these rows arrive above it.
   const side = queue.closest('#sidebar'), row = side?.querySelector('.nav-list [aria-current=page]'), was = row?.getBoundingClientRect().top;
   queue.append(box);
-  // The e-ticket jobs come first in the panel (mockup): it opens at the top, not at the menu row.
-  if (tickets && side) side.scrollTop = 0;
-  else if (side && row?.getClientRects().length) side.scrollTop += row.getBoundingClientRect().top - was;
+  // Never scroll the panel to the top here: the chosen menu row stays where menu.js put it (fix b189dbf, lost once in 40d201d).
+  if (side && row?.getClientRects().length) side.scrollTop += row.getBoundingClientRect().top - was;
 }
 function place() {
   const side = document.querySelector('#sidebar'), body = document.querySelector('main#main .page-body');
@@ -201,7 +200,10 @@ function place() {
       queue.setAttribute('role', 'region'); queue.setAttribute('aria-label', 'Your e-ticket jobs');
       queue.dataset.workQueue = ''; queue.setAttribute('data-eticket-queue', '');
       queue.append(el('h2', 'Your e-ticket jobs'));
+      // Added after menu.js put the menu back, so the chosen row is held at its height while the list goes in above it.
+      const row = side.querySelector('.nav-list [aria-current=page]'), was = row?.getBoundingClientRect().top;
       side.querySelector('.mobile-menu-head')?.after(queue);
+      if (row?.getClientRects().length) side.scrollTop += row.getBoundingClientRect().top - was;
       void otherWork(queue);
     }
   } else if (moved && body) body.prepend(moved);
