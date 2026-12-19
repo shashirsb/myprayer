@@ -16,7 +16,7 @@
 }
 
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
-  outline: 2px solid #926b00;
+  outline: 2px solid #333;
   outline-offset: 3px;
 }
 
@@ -44,7 +44,7 @@ body.view-module #nav .right { margin-left: auto; }
 body.view-print #nav { height: var(--print-nav-height); }
 body.view-print #nav .right, body.view-module #nav .right { border-left: 1px solid #767676; height: 24px; }
 body.view-module #nav .right { border: 0; }
-.karnataka-mark { display: inline-block; width: 27px; height: 15px; background: linear-gradient(#ffe600 50%, #d70e20 50%); }
+.karnataka-mark { display: inline-block; width: 27px; height: 15px; background: linear-gradient(#ffe375 50%, #d70e20 50%); }
 
 .overview-hero { min-height: clamp(305px, 25vw, 395px); position: relative; display: flex; align-items: center; isolation: isolate; }
 .overview-art {
@@ -154,7 +154,7 @@ body.view-module:has(.ticketing-view) #nav .dropdown:last-child { margin-left: m
 .camera-tile .icon { width: 53%; height: auto; }
 .operator-status { font-size: clamp(17px, 1.55vw, 24px); }
 .operator-status::before { content: ""; width: .56em; aspect-ratio: 1; display: inline-block; border-radius: 50%; background: #e13030; margin-right: .4em; }
-.operator-status.verified::before { background: #357a52; }
+.operator-status.verified::before { background: #1a1a1a; }
 .operator-row p { margin: 7px 0 12px; font-size: clamp(16px, 1.4vw, 21px); color: #444; }
 .icon-button { display: inline-flex; justify-content: center; align-items: center; gap: 10px; }
 .preview-stage { display: grid; place-items: center; min-height: 200px; border-radius: 9px; padding: 13px; background: linear-gradient(135deg, #e6e6e6, #d9d9d9); }

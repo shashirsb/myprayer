@@ -265,7 +265,7 @@ export function queueGuide(q: QueueGuideInput): Guide {
 
 // ---- Gate, tills, devices, counter assignments, settlement. ----
 export function gateGuide(station: string, scans: number): Guide {
-  return { id: 'gate', kicker: 'E-ticketing · Gate', state: 'now', title: `Check tickets at gate ${station}`, lead: 'Scan each visitor’s ticket. Admit only on a green result; a refused ticket outside its slot can be sent for a supervised exception.',
+  return { id: 'gate', kicker: 'E-ticketing · Gate', state: 'now', title: `Check tickets at gate ${station}`, lead: 'Scan each visitor’s ticket. Admit only when the result says ADMIT; a refused ticket outside its slot can be sent for a supervised exception.',
     who: [{ heading: 'Who decides exceptions', roles: ['ticketing-supervisor'] }, { heading: 'Scanner or device problems', roles: ['ticketing-supervisor'] }], more: 'plain', help: scans ? undefined : 'Nothing scanned yet today. If the scanner does not read, type the code under the QR.' };
 }
 export function tillsGuide(view: { canIssue: boolean; canDecide: boolean; ownStatus?: string; openCount: number; issueAvailable: boolean; waitingReceive: number; waitingReview: number }, station?: string): Guide {

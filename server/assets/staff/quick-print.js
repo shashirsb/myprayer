@@ -3,12 +3,12 @@ import './receipt-image.js';
 import { syncCash, workLayout } from './journeys.js';
 
 function art(i){
-const [bg,ink] = [['#f7ead6','#9c5c25'],['#e2efeb','#23655e'],['#f9e5df','#ab4d38'],
-    ['#f6e4ea','#a04567'],['#eae7f6','#63548c'],['#f8eed1','#95611a']][i]
+const [bg,ink] = [['#fff3c4','#333'],['#eee','#1a1a1a'],['#fbe3e6','#a50d25'],
+    ['#fdf0f2','#c8102e'],['#f5f5f5','#555'],['#ffe27a','#4a3a00']][i]
 let tower='<path d="M-38 85H38V93H-38ZM-31 85V68H31V85M-8 85V76Q0 65 8 76V85M-25 73V83M25 73V83"/>'
 for(let n=0;n<4;n++){let w=34-n*5;tower+='<g transform="translate(0 '+(68-n*11)+')"><path d="M-'+w+' 0H'+w+'l3 -4H-'+(w+3)+'ZM-'+(w-4)+' -4V-11H'+(w-4)+'V-4"/>'+[-1,0,1].map(k=>'<path transform="translate('+k*(w-9)+' 0)" d="M-3 -4v-3q3 -6 6 0v3"/>').join('')+'</g>'}
 tower+='<path d="M-18 24Q-14 11 0 15Q14 11 18 24ZM0 15V8M-9 15V11M9 15V11"/>'
-let flame='<path fill="#ffb54b" d="M0 49C-18 41 1 27 -2 15C7 24 17 40 0 49Z"/><path d="M0 49Q-5 42 1 35L3 46"/>'
+let flame='<path fill="#ffcd00" d="M0 49C-18 41 1 27 -2 15C7 24 17 40 0 49Z"/><path d="M0 49Q-5 42 1 35L3 46"/>'
 let designs=[tower,'<g transform="translate(-41 32) scale(.65)">'+tower+'</g><g transform="translate(41 32) scale(.65)">'+tower+'</g>'+tower,
 '<path d="M-42 79H42L34 88H-34ZM-24 78Q-42 42 -4 38Q33 32 25 78ZM-13 39L-20 23L-7 29L0 13L6 29L18 21L12 40M-28 56Q0 72 27 56M-26 65Q0 80 26 65"/><circle cx="0" cy="48" r="5"/><path d="M-49 78L-68 26M-42 78L-54 23M-69 22q-9 -8 0 -14"/>',
 '<path d="M0 82Q-39 65 0 16Q39 65 0 82ZM0 82Q-42 80 -38 31Q-19 36 -15 46M0 82Q42 80 38 31Q19 36 15 46M-36 52L-59 49Q-48 90 0 82Q48 90 59 49L36 52M0 82Q-29 102 -49 88ZM0 82Q29 102 49 88Z"/>',

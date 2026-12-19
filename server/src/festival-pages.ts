@@ -46,7 +46,7 @@ export const ministryFestivalRuleUrl = (id: string, jurisdiction?: string) => mi
 const label = (pairs: [string, string][], v: string) => pairs.find(([x]) => x === v)?.[1] ?? v;
 const statusLabels: Record<string, string> = { draft: 'Draft', pending: 'Awaiting approval', approved: 'Approved', live: 'Live', closed: 'Closed', cancelled: 'Cancelled' };
 const statusChip = (s: string) => chip(statusLabels[s] ?? s, s === 'live' ? 'danger' : s === 'approved' || s === 'closed' ? 'ok' : s === 'cancelled' ? 'neutral' : 'warn');
-const levelChip = (l: string, stale = false) => stale ? chip('No recent count', 'neutral') : chip(l === 'red' ? 'Red' : l === 'amber' ? 'Amber' : 'Green', l === 'red' ? 'danger' : l === 'amber' ? 'warn' : 'ok');
+const levelChip = (l: string, stale = false) => stale ? chip('No recent count', 'neutral') : chip(l === 'red' ? 'Red' : l === 'amber' ? 'Amber' : 'Normal', l === 'red' ? 'danger' : l === 'amber' ? 'warn' : 'ok');
 const severityChip = (s: string) => chip(s, s === 'critical' ? 'danger' : s === 'high' ? 'warn' : 'neutral');
 const ruleChip = (s?: RuleSource) => !s || s.state === 'demo-default' ? chip('Demo default (not approved)', 'warn')
   : s.state === 'approved-synthetic-fixture' ? chip(`Approved synthetic fixture v${s.version} (local only)`, 'neutral') : chip(`Approved v${s.version} · ${s.orderReference ?? ''}`, 'ok');

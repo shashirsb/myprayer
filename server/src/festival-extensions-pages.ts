@@ -108,7 +108,7 @@ function forecastSection(v: Ext, p: Plan) {
   const f = v.festival, cur = p.current;
   const rows = cur ? cur.rows.map(r => {
     const acc = p.accuracy?.rows.find(a => a.day === r.day && a.zone === r.zone);
-    return [e(r.day), e(r.zone), String(r.capacity), `<span data-forecast="${e(r.day)}:${e(r.zone)}:${r.expectedPeak}:${r.basis}">${r.expectedPeak}</span>`, `${r.percent}% ${r.level === 'red' ? chip('Red', 'danger') : r.level === 'amber' ? chip('Amber', 'warn') : chip('Green', 'ok')}`,
+    return [e(r.day), e(r.zone), String(r.capacity), `<span data-forecast="${e(r.day)}:${e(r.zone)}:${r.expectedPeak}:${r.basis}">${r.expectedPeak}</span>`, `${r.percent}% ${r.level === 'red' ? chip('Red', 'danger') : r.level === 'amber' ? chip('Amber', 'warn') : chip('Normal', 'ok')}`,
       r.basis === 'history' ? `${r.samples} earlier festival(s)` : chip('No history: default share', 'neutral'), r.recommendedPerHour === null ? '—' : String(r.recommendedPerHour), String(r.recommendedMarshals),
       acc?.actual === null || !acc ? '—' : `<span data-forecast-actual="${e(r.zone)}:${acc.actual}">${acc.actual} (${acc.errorPercent! > 0 ? '+' : ''}${acc.errorPercent}%)</span>`];
   }) : [];

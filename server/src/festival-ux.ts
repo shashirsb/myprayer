@@ -59,7 +59,7 @@ export function postName(f: Festival, post: { kind: string; ref: string }) {
   if (post.kind === 'procession') return f.processions.find(p => p.id === post.ref)?.name ?? 'Procession';
   return f.shuttles.find(s => s.code === post.ref)?.name ?? post.ref;
 }
-export const levelWords = (level: string, percent?: number) => level === 'red' ? `Red: ${percent ?? ''}% full` : level === 'amber' ? `Amber: ${percent ?? ''}% full` : `Green: ${percent ?? ''}% full`;
+export const levelWords = (level: string, percent?: number) => level === 'red' ? `Red: ${percent ?? ''}% full` : level === 'amber' ? `Amber: ${percent ?? ''}% full` : `Normal: ${percent ?? ''}% full`;
 const levelChip = (level: string, text: string) => `<span class="fx-level" data-level="${e(level)}">${e(text)}</span>`;
 const postForm = (action: string, name: string, fields: string, button: string, secondary = false) =>
   `<form data-drawer-form data-stay-here data-form="${e(name)}" action="${e(action)}" method="post">${fields}<button type="submit"${secondary ? ' class="btn-secondary"' : ''}>${e(button)}</button><p role="alert" data-form-error></p></form>`;
