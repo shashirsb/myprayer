@@ -219,7 +219,7 @@ export function prasadaPage(v: PrasadaView, templeName: string, crew?: Crew) {
   const active = v.module.state === 'active';
   const price = (offering: string) => v.prices.find(p => p.offering === offering)?.rate;
   const offering = (id: string) => v.offerings.find(o => o.id === id);
-  const actions = v.can.configure || v.can.stock ? `<a class="button btn-secondary" data-opens-drawer href="${prasadaSetupUrl}">Setup and stock</a>` : '';
+  const actions = v.can.configure || v.can.stock ? `<a class="button btn-secondary" data-opens-drawer href="${prasadaSetupUrl}">Items and prices</a>` : '';
   const filter = `<form class="filters filters-inline" method="get" action="${prasadaUrl}"><label>Service date (IST) <input type="date" name="day" value="${e(v.date)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
   const slots = table({ caption: 'Service slots', head: ['Offering', 'Window', 'Price', 'Capacity', 'Issued', 'Served', 'Remaining', ''], numeric: [3, 4, 5, 6], attrs: 'data-slots',
     rows: v.slots.map(s => { const o = offering(s.offeringId); const p = o?.charge === 'paid' ? price(o.id) : null;
@@ -268,7 +268,7 @@ export function prasadaSetupDrawer(v: PrasadaView, crew?: Crew) {
       input('capacity', 'Capacity (never below issued)', 'type="number" min="0"') + select('status', 'Slot', [['open', 'Open'], ['closed', 'Closed (no new coupons)']]) + reason(), 'Record stock')) : '') +
     (v.can.proposeRate && paid.length ? section('Propose a price', form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Offering', paid) +
       input('amount', 'Price per unit (₹)', 'inputmode="decimal" required') + input('effectiveFrom', 'Effective from (IST)', 'type="date" required') + reason(), 'Propose price')) : '');
-  return drawer({ id: 'prasada-setup-title', title: 'Prasada setup and stock', subtitle: v.date, close: prasadaUrl, body: body || '<p>Open How it works and check who can set up meals at this temple.</p>' });
+  return drawer({ id: 'prasada-setup-title', title: 'Items, prices and serving times', subtitle: v.date, close: prasadaUrl, back: prasadaUrl, backLabel: 'Today', body: body || '<p>Open How it works and check who can set up meals at this temple.</p>' });
 }
 export function issueCouponDrawer(v: PrasadaView, slotId: string, modes: string[]) {
   const slot = v.slots.find(s => s.id === slotId);
@@ -404,6 +404,6 @@ function prasadaSetupPath(v: PrasadaView, crew: Crew, offerings: PrasadaView['of
   if ((v.can.stock || v.can.configure) && v.slots.length) steps.push({ title: 'Change how many can be served, or close a serving time', done: false, optional: true, summary: 'When food runs short or more is cooked.',
     body: form('/v1/prasada/stock', 'slot-stock', select('slot', 'Serving time', v.slots.map(s => [s.id, `${s.offeringName} ${s.start}–${s.end} (room for ${s.capacity}, ${s.allocated} given)`])) +
       input('capacity', 'How many can be served (never below what is already given)', 'type="number" min="0"') + select('status', 'Serving time', [['open', 'Open'], ['closed', 'Closed (no new coupons)']]) + reason('Why'), 'Save') });
-  return drawer({ id: 'prasada-setup-title', title: 'Set up prasada and meals', subtitle: 'Do these in order. Each step shows what is already there.', close: prasadaUrl,
+  return drawer({ id: 'prasada-setup-title', title: 'Items, prices and serving times', subtitle: 'Do these in order. Each step shows what is already there.', close: prasadaUrl, back: prasadaUrl, backLabel: 'Today',
     body: setupSteps(steps) + needHelp(hospitalityRoles(crew.eoFinal).rateApprover, crew.people, 'If a step refuses or a price waits too long:') });
 }

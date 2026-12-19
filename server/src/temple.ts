@@ -310,7 +310,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     steps.push(['/temple/accommodation/housekeeping', 'Open the task queue', 'Claim a room to clean, mark it cleaned, and wait for inspection.']);
   }
   if (caps.kitchen) {
-    cards.push({ id: 'kitchen', href: '/temple/kitchen', title: 'Kitchen production', description: 'Ingredient lots, production plans and batches, best-before and wastage.', icon: 'meal' });
+    cards.push({ id: 'kitchen', href: '/temple/kitchen', title: 'Kitchen', description: 'Ingredient lots, production plans and batches, best-before and wastage.', icon: 'meal' });
     steps.push(['/temple/kitchen', 'Plan production', 'Plan a slot, record batches from stock lots, and reconcile served and wasted.']);
   }
   if (caps.stores) {

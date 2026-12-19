@@ -97,16 +97,6 @@
    "status": 200,
    "forms": [
     {
-     "action": "/temple/prasada",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "day": {
-       "type": "date"
-      }
-     }
-    },
-    {
      "action": "/v1/hospitality/rates",
      "method": "post",
      "fixed": {
@@ -134,24 +124,6 @@
        "choices": [
         "{offering price asked}"
        ]
-      }
-     }
-    },
-    {
-     "action": "/v1/prasada/fulfil",
-     "method": "post",
-     "fixed": {
-      "requestKey": "srv-{key}"
-     },
-     "fields": {
-      "coupon": {
-       "type": "text",
-       "required": true,
-       "maxlength": "64"
-      },
-      "quantity": {
-       "type": "number",
-       "min": "1"
       }
      }
     },
@@ -275,16 +247,7 @@
    "links": [
     "/temple/kitchen",
     "/temple/prasada",
-    "/temple/prasada/coupons/{coupon cancelled}",
-    "/temple/prasada/coupons/{coupon from closed plan}",
-    "/temple/prasada/coupons/{coupon not served}",
-    "/temple/prasada/coupons/{coupon paid}",
-    "/temple/prasada/coupons/{coupon partly served}",
-    "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/give",
-    "/temple/prasada/issue?slot={slot being cooked}&day={day}",
-    "/temple/prasada/issue?slot={slot free today}&day={day}",
-    "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
@@ -1455,16 +1418,6 @@
    "status": 200,
    "forms": [
     {
-     "action": "/temple/prasada",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "day": {
-       "type": "date"
-      }
-     }
-    },
-    {
      "action": "/v1/hospitality/rates",
      "method": "post",
      "fixed": {
@@ -1615,12 +1568,6 @@
    "links": [
     "/temple/kitchen",
     "/temple/prasada",
-    "/temple/prasada/coupons/{coupon cancelled}",
-    "/temple/prasada/coupons/{coupon from closed plan}",
-    "/temple/prasada/coupons/{coupon not served}",
-    "/temple/prasada/coupons/{coupon paid}",
-    "/temple/prasada/coupons/{coupon partly served}",
-    "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -2321,90 +2268,9 @@
   },
   "/temple/prasada/setup": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/prasada",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "day": {
-       "type": "date"
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/rates/decide",
-     "method": "post",
-     "fixed": {
-      "rate": "{rate asked}",
-      "decision": "approve"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/rates/decide",
-     "method": "post",
-     "fixed": {
-      "rate": "{rate asked}",
-      "decision": "approve"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/rates/decide",
-     "method": "post",
-     "fixed": {
-      "rate": "{rate asked}",
-      "decision": "reject"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/rates/decide",
-     "method": "post",
-     "fixed": {
-      "rate": "{rate asked}",
-      "decision": "reject"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/prasada",
-    "/temple/prasada/coupons/{coupon cancelled}",
-    "/temple/prasada/coupons/{coupon from closed plan}",
-    "/temple/prasada/coupons/{coupon not served}",
-    "/temple/prasada/coupons/{coupon paid}",
-    "/temple/prasada/coupons/{coupon partly served}",
-    "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -3417,90 +3283,9 @@
   },
   "/temple/prasada/setup": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/prasada",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "day": {
-       "type": "date"
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/rates/decide",
-     "method": "post",
-     "fixed": {
-      "rate": "{rate asked}",
-      "decision": "approve"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/rates/decide",
-     "method": "post",
-     "fixed": {
-      "rate": "{rate asked}",
-      "decision": "approve"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/rates/decide",
-     "method": "post",
-     "fixed": {
-      "rate": "{rate asked}",
-      "decision": "reject"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/rates/decide",
-     "method": "post",
-     "fixed": {
-      "rate": "{rate asked}",
-      "decision": "reject"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/prasada",
-    "/temple/prasada/coupons/{coupon cancelled}",
-    "/temple/prasada/coupons/{coupon from closed plan}",
-    "/temple/prasada/coupons/{coupon not served}",
-    "/temple/prasada/coupons/{coupon paid}",
-    "/temple/prasada/coupons/{coupon partly served}",
-    "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
    ]
@@ -4433,34 +4218,6 @@
    "status": 200,
    "forms": [
     {
-     "action": "/temple/prasada",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "day": {
-       "type": "date"
-      }
-     }
-    },
-    {
-     "action": "/v1/prasada/fulfil",
-     "method": "post",
-     "fixed": {
-      "requestKey": "srv-{key}"
-     },
-     "fields": {
-      "coupon": {
-       "type": "text",
-       "required": true,
-       "maxlength": "64"
-      },
-      "quantity": {
-       "type": "number",
-       "min": "1"
-      }
-     }
-    },
-    {
      "action": "/v1/prasada/slots",
      "method": "post",
      "fixed": {},
@@ -4533,16 +4290,7 @@
    "links": [
     "/temple/kitchen",
     "/temple/prasada",
-    "/temple/prasada/coupons/{coupon cancelled}",
-    "/temple/prasada/coupons/{coupon from closed plan}",
-    "/temple/prasada/coupons/{coupon not served}",
-    "/temple/prasada/coupons/{coupon paid}",
-    "/temple/prasada/coupons/{coupon partly served}",
-    "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/give",
-    "/temple/prasada/issue?slot={slot being cooked}&day={day}",
-    "/temple/prasada/issue?slot={slot free today}&day={day}",
-    "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
     "/temple/prasada?milestones=1"
@@ -5729,49 +5477,11 @@
   },
   "/temple/prasada/setup": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/prasada",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "day": {
-       "type": "date"
-      }
-     }
-    },
-    {
-     "action": "/v1/prasada/fulfil",
-     "method": "post",
-     "fixed": {
-      "requestKey": "srv-{key}"
-     },
-     "fields": {
-      "coupon": {
-       "type": "text",
-       "required": true,
-       "maxlength": "64"
-      },
-      "quantity": {
-       "type": "number",
-       "min": "1"
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/kitchen",
     "/temple/prasada",
-    "/temple/prasada/coupons/{coupon cancelled}",
-    "/temple/prasada/coupons/{coupon from closed plan}",
-    "/temple/prasada/coupons/{coupon not served}",
-    "/temple/prasada/coupons/{coupon paid}",
-    "/temple/prasada/coupons/{coupon partly served}",
-    "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/give",
-    "/temple/prasada/issue?slot={slot being cooked}&day={day}",
-    "/temple/prasada/issue?slot={slot free today}&day={day}",
-    "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada?milestones=1"
    ]
@@ -6683,30 +6393,10 @@
   },
   "/temple/prasada/setup": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/prasada",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "day": {
-       "type": "date"
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/prasada",
-    "/temple/prasada/coupons/{coupon cancelled}",
-    "/temple/prasada/coupons/{coupon from closed plan}",
-    "/temple/prasada/coupons/{coupon not served}",
-    "/temple/prasada/coupons/{coupon paid}",
-    "/temple/prasada/coupons/{coupon partly served}",
-    "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/give",
-    "/temple/prasada/issue?slot={slot being cooked}&day={day}",
-    "/temple/prasada/issue?slot={slot free today}&day={day}",
-    "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -7426,18 +7116,7 @@
   },
   "/temple/prasada/setup": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/prasada",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "day": {
-       "type": "date"
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/kitchen",
     "/temple/prasada",

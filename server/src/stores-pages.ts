@@ -114,7 +114,7 @@ function newRequestDrawer(v: StoresView, people: People = {}) {
   const kitchen = kitchenOpen ? part('kitchen', v.ingredients.length
     ? select('ingredient', 'Which ingredient', v.ingredients.map(i => [i.id, `${i.name} (counted in ${i.unit})`])) +
       input('quantity', 'How much, in the unit shown above (for example 50000 g = 50 kg)', 'type="number" min="1" required')
-    : '<p data-no-ingredients>No kitchen ingredients are set up yet. The kitchen lead adds them first in Kitchen production (Ingredients and stock), for example rice in grams. Then ask for it here.</p>') : '';
+    : '<p data-no-ingredients>No kitchen ingredients are set up yet. The kitchen lead adds them first in Kitchen (Ingredients and stock), for example rice in grams. Then ask for it here.</p>') : '';
   const units: [string, string][] = v.goodsUnits.map(u => [u, u === 'piece' ? 'pieces' : u === 'box' ? 'boxes' : u === 'kg' ? 'kg' : u + 's']);
   const goods = v.goodsOpen ? part('goods', input('item', 'What is needed (for example: LED bulb 9W, white)', 'required minlength="2" maxlength="80"') +
     input('quantity', 'How many', 'type="number" min="1" required') + select('unit', 'Counted in', units, 'piece')) : '';

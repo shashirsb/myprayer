@@ -128,7 +128,7 @@ function kitchenPage(v: KitchenView, templeName: string, crew?: Crew) {
     rows: v.lots.map(l => [e(l.ingredientName), `<span data-kitchen-lot="${e(l.lotCode)}:${l.remaining}">${e(l.lotCode)}</span>`, `${l.remaining} ${e(l.unit)}`,
       l.expiresOn === storesPolicy.noExpirySentinel ? 'No expiry' : l.expiresOn < v.today ? chip(l.expiresOn + ' expired', 'danger') : e(l.expiresOn),
       e(l.supplier) + (l.source ? ` · <a href="${e(storesLineageUrl(l.lotCode))}" data-from-stores="${e(l.lotCode)}">from stores</a>` : '')]), empty: 'No stock received.' });
-  return drawer({ id: 'page-title', title: 'Kitchen production', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple/prasada', backLabel: 'Prasada and meals',
+  return drawer({ id: 'page-title', title: 'Kitchen', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple/prasada', backLabel: 'Prasada and meals',
     actions: !crew && (v.can.stock || v.can.configure) ? `<a class="button btn-secondary" data-opens-drawer href="${kitchenStockUrl}">Ingredients and stock</a>` : '',
     body: (crew ? kitchenBoard(v, crew, { planUrl: id => planUrl(id) + '?day=' + encodeURIComponent(v.date), newPlanUrl, stockUrl: kitchenStockUrl, noExpiry: storesPolicy.noExpirySentinel }) + moreDetails('More details: other dates, every plan, stock lots and how batches work', kitchenDetails()) : kitchenDetails()) });
   function kitchenDetails() { return `<p class="note">A plan sets the slot's capacity. Batches draw ingredients from the earliest-expiring lots and carry a best-before time (${hospitalityPolicy.kitchen.bestBeforeHours} h, pilot default). ` +

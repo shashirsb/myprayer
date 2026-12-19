@@ -2087,7 +2087,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Counter-only staff land on their counter screen; the Today board is for the people who set up, decide or oversee.
           if (!b && (canServe || canGive) && !caps.prasadaSetup && !active.permissions.includes('temple.operations.read') && !query.get('day')) { res.writeHead(302, { location: canServe ? '/temple/prasada/serve' : '/temple/prasada/give', 'cache-control': 'no-store' }); return res.end(); }
           if (!b) return page(main);
-          if (b === 'setup' && !c) return page(main, prasadaSetupDrawer(view, crew));
+          if (b === 'setup' && !c) return page(prasadaSetupDrawer(view, crew));
           if (b === 'issue' && !c) {
             const slot = query.get('slot') ?? '';
             if (!view.slots.some(s => s.id === slot)) return notFound();
