@@ -44,6 +44,8 @@ export function mountSales(desk) {
   workspace.dataset.quick = '';
   workspace.innerHTML = '<div class="qp-header"><div><small></small></div><span></span></div><div class="qp-body"></div>';
   const body = workspace.querySelector('.qp-body');
+  // The counter line and its status pill. On a laptop in the focused view they sit in the one thin strip (mockup 2026-12-19).
+  const header = workspace.querySelector('.qp-header');
   const busy = () => !!workspace.querySelector('[aria-busy=true]');
   let sale, tender = 'cash', total, generation = 0, autoPrint = false;
   let expiry, selection, orderRequested = false;
@@ -70,6 +72,7 @@ export function mountSales(desk) {
     remember('/temple/counter/holds/'+encodeURIComponent(id));
     orderRequested = autoPrint = false;
     desk.querySelectorAll('details[open]').forEach(el=>el.open=false);
+    tools(null);
     body.querySelector('.qp-left').inert = true;
     load(sale);
   }
@@ -92,6 +95,7 @@ export function mountSales(desk) {
     if (list) list.hidden = false;
     clearTimeout(expiry);
     desk.querySelector('.sales-tools').hidden=true;
+    if (stripTools) stripTools.hidden = true;
     if (list) list.inert=true;
     showRight(make('p', 'Checking the counter…'));
     try {
@@ -104,6 +108,7 @@ export function mountSales(desk) {
         board(doc);
         desk.dataset.counterDay=doc.querySelector('[data-counter-day]').dataset.counterDay;
         desk.querySelector('.sales-tools').replaceWith(doc.querySelector('.sales-tools'));
+        strip();
       }
     } catch {
       if (request !== generation) return;
@@ -125,22 +130,24 @@ export function mountSales(desk) {
     const launch = doc.querySelector('[data-sale-board]');
     if (!launch) throw Error();
     const { place, printer, cash } = launch.dataset;
-    workspace.querySelector('small').textContent = place + ' · ' + doc.querySelector('[data-counter-day]').dataset.counterDay + ' IST';
-    workspace.querySelector('.qp-header span').toggleAttribute('data-attention',printer !== 'true' || ['Cash paused','Check till'].includes(cash));
-    workspace.querySelector('.qp-header span').textContent = cash + ' · ' + (printer === 'true' ? 'Printer assigned' : 'Printer needed');
+    header.querySelector('small').textContent = place + ' · ' + doc.querySelector('[data-counter-day]').dataset.counterDay + ' IST';
+    header.querySelector('span').toggleAttribute('data-attention',printer !== 'true' || ['Cash paused','Check till'].includes(cash));
+    header.querySelector('span').textContent = cash + ' · ' + (printer === 'true' ? 'Printer assigned' : 'Printer needed');
     const forms = [...doc.querySelectorAll('[data-sale-fallback] form[data-form=hold-create]')];
     const open = f => Date.parse(f.dataset.saleEnd) > Date.now();
     const choices = forms.filter(open).sort((a,b) => a.dataset.kind.localeCompare(b.dataset.kind));
-    const left = make('div','','qp-left'), right = make('div','','qp-right');
+    // Three columns that fit one screen: 1 pick the ticket, 2 how many people, 3 take the money (mockup 2026-12-19).
+    const left = make('div','','qp-left'), mid = make('div','','qp-mid'), right = make('div','','qp-right');
     const tools = make('div','','qp-row'), grid = make('div','','qp-grid'), search = make('input');
     search.type = 'search';
     search.placeholder = 'Search tickets';
     search.setAttribute('aria-label', search.placeholder);
     const filters = make('div','','qp-row');
     tools.append(search, filters);
-    left.append(tools, doc.querySelector('[data-quick-info]').content.cloneNode(true), grid);
-    body.replaceChildren(left, right);
+    left.append(make('h3','1. Pick the ticket'), tools, grid, doc.querySelector('[data-quick-info]').content.cloneNode(true));
+    body.replaceChildren(left, mid, right);
     desk.querySelector('.sales-tools').hidden = false;
+    strip();
     let selected = choices.length===1 ? choices[0] : null, qty = 1, filter = 'All';
     const titles = ['All','Darshan','Seva'];
     function renderGrid() {
@@ -163,8 +170,10 @@ export function mountSales(desk) {
       if (!grid.childElementCount && choices.length) grid.append(make('p','No matches. Clear the search or choose All.'));
     }
     function summary() {
-      right.replaceChildren(make('h3','Current sale'));
+      right.replaceChildren(make('h3','3. Take the money'));
+      mid.replaceChildren(make('h3','2. How many people?'));
       if (!selected) {
+        mid.append(make('p','Choose a ticket first.'));
         right.append(make('p',choices.length ? 'Choose a ticket to see the total and payment options.' : 'No tickets available right now.'),button('Refresh tickets',start));
         return;
       }
@@ -186,12 +195,13 @@ export function mountSales(desk) {
         if (/\d/.test(k) && (next > most || next < 1)) key.disabled = true;
         keys.append(key);
       }
-      count.append(make('b','How many people?'), shown, keys, make('small', most < 10 ? 'Up to ' + most + ' (places left).' : 'Up to 10 people in one sale.'));
+      count.append(shown, keys, make('small', most < 10 ? 'Up to ' + most + ' (places left).' : 'Up to 10 people in one sale.'));
+      mid.append(count);
       for (const label of ['Cash','UPI','Card']) methods.append(button(label, () => {
         tender = label.toLowerCase();
         summary();
       }, tender === label.toLowerCase()));
-      right.append(make('strong',d.name), make('small',d.time + ' IST · ' + money(rate) + ' each'), count, make('b','Payment method'), methods);
+      right.append(make('strong',d.name), make('small',d.time + ' IST · ' + money(rate) + ' each'), make('b','Payment method'), methods);
       if (d.photo === 'true') right.append(make('p','Attach a receipt photo after payment to print.'));
       const blocked = tender === 'cash' && ['Cash paused','Check till'].includes(cash);
       if (blocked) {
@@ -236,6 +246,79 @@ export function mountSales(desk) {
     }, Math.min(...choices.map(f => Date.parse(f.dataset.saleEnd))) - Date.now() + 50);
   }
 
+  // A long notice (photo needed, printer missing) shows its first line; the full steps open under "What to do".
+  function fold(notice) {
+    const title = notice.querySelector(':scope > b, :scope > strong');
+    if (!title || notice.textContent.length < 160) return notice;
+    const box = make('details','','qp-fold');
+    const head = make('summary'); head.append(make('b', title.textContent), make('span', 'What to do'));
+    title.remove();
+    box.append(head, notice);
+    notice.dataset.folded = '';
+    return box;
+  }
+  // The thin strip (focused view): Pending sales, Paid today and Find or reprint open the same lists in a side panel.
+  const tabs = [['Pending sales','[data-pending-sales]'],['Paid today','[data-recent-sales]'],['Find or reprint','[data-find-sale]']];
+  let stripTools;
+  function tools(which) {
+    const panel = desk.querySelector('.sales-tools');
+    desk.toggleAttribute('data-tools-open', !!which);
+    if (!panel) return;
+    for (const [, sel] of tabs) { const d = panel.querySelector(sel); if (d) d.open = sel === which; }
+    stripTools?.querySelectorAll('button[data-tool]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.tool === which)));
+    if (which) panel.querySelector(which + ' > summary')?.focus();
+  }
+  function strip() {
+    const bar = desk.querySelector('[data-sale-layout]'), panel = desk.querySelector('.sales-tools');
+    if (!bar || !panel) return;
+    if (!stripTools) {
+      stripTools = make('div','','qp-strip-tools');
+      bar.querySelector('[data-toggle-sales]').before(stripTools);
+      // Only the focused view on a laptop uses the strip; the classic view and phones keep the counter line and sections as before.
+      const wide = matchMedia('(min-width:960px)');
+      const arrange = () => {
+        const strip = desk.hasAttribute('data-focused') && wide.matches;
+        if (strip) stripTools.before(header); else workspace.prepend(header);
+        stripTools.classList.toggle('qp-strip-off', !strip);
+        if (!strip) tools(null);
+        fit();
+      };
+      new MutationObserver(arrange).observe(desk, { attributes: true, attributeFilter: ['data-focused'] });
+      wide.addEventListener('change', arrange);
+      arrange();
+    }
+    if (!panel.querySelector('.qp-tools-head')) {
+      const head = make('div','','qp-tools-head');
+      const close = button('Close', () => tools(null));
+      close.dataset.toolsClose = '';
+      head.append(make('b','Your sales at this counter'), close);
+      panel.prepend(head);
+    }
+    stripTools.hidden = panel.hidden;
+    stripTools.replaceChildren(...tabs.map(([label, sel]) => {
+      const d = panel.querySelector(sel);
+      if (!d) return '';
+      const n = sel === '[data-pending-sales]' ? (d.querySelector('summary').textContent.match(/\((\d+)\)/)?.[1] ?? '0')
+        : sel === '[data-recent-sales]' ? String(d.querySelectorAll('li').length) : '';
+      const b = button(label, () => tools(desk.hasAttribute('data-tools-open') && b.getAttribute('aria-expanded') === 'true' ? null : sel));
+      b.dataset.tool = sel; b.setAttribute('aria-expanded', 'false');
+      if (n) b.append(make('span', n, 'qp-count'));
+      return b;
+    }));
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && desk.hasAttribute('data-tools-open')) tools(null); });
+  document.addEventListener('click', e => {
+    if (!desk.hasAttribute('data-tools-open') || !e.target.isConnected) return;
+    if (e.target.closest('.sales-tools, .qp-strip-tools, dialog')) return;
+    tools(null);
+  });
+  // The page fills the window below the top bar; nothing below it, so the cashier never scrolls the page.
+  const fit = () => {
+    desk.style.setProperty('--qp-top', Math.max(0, Math.round(workspace.getBoundingClientRect().top + scrollY)) + 'px');
+    desk.style.setProperty('--qp-panel-top', Math.round(document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 60) + 'px');
+  };
+  addEventListener('resize', fit);
+
   // The existing step-up handler owns the live stream and challenge. Removing the
   // camera panel cancels the stream, including a late permission response.
   function camera(verify, stage) {
@@ -266,6 +349,7 @@ export function mountSales(desk) {
     selection={name:info.saleName, time:info.saleTime, qty:Number(info.quantity),rate:Number(info.unit)};
     tender=split.querySelector('[data-order-tender]')?.dataset.orderTender || tender;
     desk.querySelector('.sales-tools').hidden=true;
+    if (stripTools) stripTools.hidden = true;
     const payment = split.querySelector('[data-form=order-create]');
     const print = split.querySelector('[data-form=ticket-print]');
     const receipt = split.querySelector('[data-receipt]');
@@ -303,7 +387,7 @@ export function mountSales(desk) {
         stage.append(make('strong','Payment received · Do not take payment again.'));
         if (job?.dataset.printJobStatus==='failed_no_paper') stage.append(make('p','Load paper, then retry printing the same tickets.'));
         if (image) stage.append(image);
-        else if (blocked) stage.append(blocked);
+        else if (blocked) stage.append(fold(blocked));
         else if (print) stage.append(print);
         else if (verify?.dataset.stepUpState === 'required' && (!job || job.dataset.printJobStatus === 'failed_no_paper')) camera(verify,stage);
         if (jobs) stage.append(jobs);
@@ -344,6 +428,9 @@ export function mountSales(desk) {
       details.href=sale;
       saleDetails.append(details);
     }
+    // The number of people is fixed once the sale is made: column 2 shows it, greyed.
+    const mid = body.querySelector('.qp-mid');
+    if (mid) { mid.replaceChildren(make('h3','2. How many people?'), make('output', String(selection.qty), 'qp-people-count')); mid.inert = true; }
     showRight(make('h3',receipt ? 'Tickets' : 'Payment'),make('strong',selection.name),
       make('small',selection.time + ' IST · ' + selection.qty + ' × ' + money(selection.rate) + ' · ' + tender.toUpperCase()),
       breakdown,stage,saleDetails);
@@ -379,7 +466,8 @@ export function mountSales(desk) {
   board(document);
   salesLayout(desk, document.querySelector('meta[name="work-scope"]')?.content, () => sessionStorage);
   desk.querySelector('[data-sale-fallback]').hidden = true;
-  if (location.hash==='#active-holds') desk.querySelector('[data-pending-sales]').open=true;
+  fit();
+  if (location.hash==='#active-holds') tools('[data-pending-sales]');
   const previous=new URL(location.href).searchParams.get('sale');
   if (previous) resume(previous);
 }
