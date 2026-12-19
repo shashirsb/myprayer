@@ -1535,16 +1535,15 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/catalogue",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
     "/temple/counter?milestones=1",
     "/temple/counters",
     "/temple/gate/exceptions",
-    "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints",
-    "/temple/reprints#approval-{reprint asked}"
+    "/temple/reprints"
    ]
   },
   "/temple/modules": {
@@ -1573,42 +1572,20 @@
    ]
   },
   "/temple/catalogue": {
-   "status": 403
-  },
-  "/temple/catalogue/new": {
-   "status": 403
-  },
-  "/temple/catalogue/statewide": {
-   "status": 403
-  },
-  "/temple/catalogue/items/{item approved}": {
-   "status": 403
-  },
-  "/temple/catalogue/items/{item no price}": {
-   "status": 403
-  },
-  "/temple/catalogue/items/{item price asked}": {
-   "status": 403
-  },
-  "/temple/catalogue/items/{item with the Ministry}": {
-   "status": 403
-  },
-  "/temple/catalogue/items/{item approved}/slots": {
-   "status": 403
-  },
-  "/temple/slots/{slot today}": {
-   "status": 403
-  },
-  "/temple/slots/{slot later}": {
-   "status": 403
-  },
-  "/temple/settings": {
-   "status": 404
-  },
-  "/temple/policies": {
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/items/{item approved}/slots",
+    "/temple/catalogue/items/{item no price}",
+    "/temple/catalogue/items/{item no price}/slots",
+    "/temple/catalogue/items/{item price asked}",
+    "/temple/catalogue/items/{item price asked}/slots",
+    "/temple/catalogue/items/{item with the Ministry}",
+    "/temple/catalogue/items/{item with the Ministry}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -1616,7 +1593,611 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/new": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/items",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "name": {
+       "type": "text",
+       "required": true,
+       "maxlength": "120"
+      },
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "kind": {
+       "type": "select",
+       "choices": [
+        "darshan",
+        "seva"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/statewide": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item approved}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/items/setting",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tariffs",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]{1,9}(\\.[0-9]{1,2})?",
+       "inputmode": "decimal"
+      },
+      "effectiveOn": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/items/{item approved}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item no price}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/catalogue/offerings/submit",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/setting",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}"
+     },
+     "fields": {
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tariffs",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]{1,9}(\\.[0-9]{1,2})?",
+       "inputmode": "decimal"
+      },
+      "effectiveOn": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item no price}",
+    "/temple/catalogue/items/{item no price}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item price asked}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/catalogue/offerings/submit",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/setting",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}"
+     },
+     "fields": {
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tariffs",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]{1,9}(\\.[0-9]{1,2})?",
+       "inputmode": "decimal"
+      },
+      "effectiveOn": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item price asked}",
+    "/temple/catalogue/items/{item price asked}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item with the Ministry}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/items/setting",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}"
+     },
+     "fields": {
+      "imageAttachmentRequired": {
+       "type": "radio",
+       "choices": [
+        "no (chosen)",
+        "yes"
+       ]
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/tariffs",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]{1,9}(\\.[0-9]{1,2})?",
+       "inputmode": "decimal"
+      },
+      "effectiveOn": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item with the Ministry}",
+    "/temple/catalogue/items/{item with the Ministry}/slots",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/catalogue/items/{item approved}/slots": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/slots",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true
+      },
+      "start": {
+       "type": "time"
+      },
+      "end": {
+       "type": "time"
+      },
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/slots/{slot today}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/slots",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true
+      },
+      "start": {
+       "type": "time"
+      },
+      "end": {
+       "type": "time"
+      },
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/slots/update",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot today}",
+      "limit": "set"
+     },
+     "fields": {
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/slots/update",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot today}",
+      "status": "closed"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/slots/{slot later}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ticketing/slots",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true
+      },
+      "start": {
+       "type": "time"
+      },
+      "end": {
+       "type": "time"
+      },
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/slots/update",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot later}",
+      "limit": "set"
+     },
+     "fields": {
+      "capacity": {
+       "type": "text",
+       "pattern": "[0-9]{1,5}",
+       "inputmode": "numeric"
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/slots/update",
+     "method": "post",
+     "fixed": {
+      "slot": "{slot later}",
+      "status": "closed"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/items/{item approved}",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings",
+    "/temple/slots/{slot later}",
+    "/temple/slots/{slot today}"
+   ]
+  },
+  "/temple/settings": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
+   ]
+  },
+  "/temple/policies": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
+    "/temple/counter",
+    "/temple/counter/tickets",
+    "/temple/counter/tills",
+    "/temple/counters",
+    "/temple/gate/exceptions",
+    "/temple/policies",
+    "/temple/refunds",
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/counters": {
@@ -1743,6 +2324,9 @@
     }
    ],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -1750,7 +2334,8 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/devices": {
@@ -1966,6 +2551,9 @@
     }
    ],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tickets?counter=syn-counter-01",
@@ -1975,13 +2563,17 @@
     "/temple/counter/tills",
     "/temple/counters",
     "/temple/policies",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/counter/tickets": {
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tickets?counter=syn-counter-01",
@@ -1994,7 +2586,8 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/counter/tills": {
@@ -2042,6 +2635,9 @@
     }
    ],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -2050,13 +2646,17 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/counter": {
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -2065,7 +2665,8 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/counter/work": {
@@ -2075,6 +2676,9 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -2083,7 +2687,8 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/counter/holds/{hold paid}": {
@@ -2106,6 +2711,9 @@
     }
    ],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -2114,7 +2722,8 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/reprints": {
@@ -2152,6 +2761,9 @@
     }
    ],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -2159,13 +2771,17 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/gate": {
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -2174,13 +2790,17 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/gate/exceptions": {
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -2189,13 +2809,17 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/refunds": {
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/catalogue",
+    "/temple/catalogue/new",
+    "/temple/catalogue/statewide",
     "/temple/counter",
     "/temple/counter/tickets",
     "/temple/counter/tills",
@@ -2203,7 +2827,8 @@
     "/temple/gate/exceptions",
     "/temple/policies",
     "/temple/refunds",
-    "/temple/reprints"
+    "/temple/reprints",
+    "/temple/settings"
    ]
   },
   "/temple/finance": {
@@ -2343,6 +2968,9 @@
    "status": 403
   },
   "navigation": [
+   "/temple/catalogue",
+   "/temple/catalogue/new",
+   "/temple/catalogue/statewide",
    "/temple/counter",
    "/temple/counter/tickets",
    "/temple/counter/tills",
@@ -2350,7 +2978,8 @@
    "/temple/gate/exceptions",
    "/temple/policies",
    "/temple/refunds",
-   "/temple/reprints"
+   "/temple/reprints",
+   "/temple/settings"
   ]
  },
  "ticketing supervisor (old role)": {

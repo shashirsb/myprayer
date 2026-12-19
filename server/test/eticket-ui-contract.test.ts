@@ -101,7 +101,7 @@ test('e-tickets: each role keeps every page, form, field, rule and link it had b
   minute();
   const moved = await h.signIn(demoSecondCounter, counter.assignment.assignmentId);
   for (const r of h.bookingStore.receiptsById.values()) if (!names.has(r.id)) names.set(r.id, '{receipt other}');
-  for (const o of h.bookingStore.ordersById?.values?.() ?? []) if (!names.has(o.id)) names.set(o.id, '{order other}');
+  for (const o of h.bookingStore.orders.values()) if (!names.has(o.id)) names.set(o.id, '{order other}');
 
   // ---- Every page, for every role. ----
   const code = w.code('a');
