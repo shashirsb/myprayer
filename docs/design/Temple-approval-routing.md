@@ -270,3 +270,7 @@ Mockup approved 2026-12-19 ("go ahead", covering the backend changes): https://c
 ## CR-1b — Remove takes the counter's workers off (Shashi, 2026-12-19)
 
 - Remove counter no longer refuses because a worker is stationed there. Once nothing else blocks it (no sale waiting for payment, the day's cash handed over), each cashier or gate worker at that counter keeps their role but is taken off the counter (their counter assignment ends, an identical one with no counter starts) and is signed out. Same permission as Remove (device.manage); evidenced per worker.
+
+## EP-1 — Error pop-up instead of raw error text (Shashi, 2026-12-19)
+
+- When the browser itself opens an address that answers with an error (a link, a form sent without the page script, a typed address), the staff site answers with a small page: a pop-up in plain words, a "Go back" button (to the page the person came from) or "Sign in" when the sign-in ended, and the error reference in small print. Scripts (fetch) still receive the same JSON; status codes, refusals and audit are unchanged.

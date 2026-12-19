@@ -182,9 +182,49 @@ function readCookie(req: IncomingMessage, name: string) {
 
 // A UPI payment claimed for this request (src/upi-collect.ts guard) is released again when the request does not succeed.
 const upiClaims = new WeakMap<ServerResponse, () => Promise<void>>();
+// EP-1 (Shashi 2026-12-19): when the browser itself opens an address that answers with an error (a link, a form sent without the page script,
+// a typed URL), it gets a small page with a pop-up in plain words and a way back, never raw {"error":...}. Scripts (fetch) still get JSON.
+const requestOf = new WeakMap<ServerResponse, IncomingMessage>();
+const errorWords: Record<string, [string, string]> = {
+  permission_denied: ['You can’t do this', 'The role you signed in with does not allow this. Sign in with the right role card, or ask your administrator.'],
+  forbidden: ['You can’t do this', 'The role you signed in with does not allow this. Sign in with the right role card, or ask your administrator.'],
+  authentication_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
+  session_expired: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
+  assignment_required: ['Choose your role first', 'Pick the role card you are working with, then try again.'],
+  assignment_changed: ['Your role changed', 'You switched role in another tab. Reload the page and try again.'],
+  not_found: ['Not found', 'This item does not exist any more, or it belongs to another temple.'],
+  access_service_unavailable: ['Something went wrong', 'The system could not finish this just now. Wait a moment and try again.'],
+};
+function browserOpened(req: IncomingMessage | undefined) {
+  if (!req) return false;
+  const mode = String(req.headers['sec-fetch-mode'] ?? ''), accept = String(req.headers.accept ?? '');
+  return mode === 'navigate' || (!mode && accept.includes('text/html') && !accept.includes('application/json'));
+}
+function errorPage(req: IncomingMessage, status: number, code: string) {
+  const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const [title, words] = errorWords[code] ?? (status >= 500 ? errorWords.access_service_unavailable : ['This could not be done', 'The system said no to this request. Go back and check the details, or ask your administrator.']);
+  let back = '/temple';
+  try { const r = new URL(String(req.headers.referer ?? '')); if (r.host === req.headers.host && !r.pathname.startsWith('/v1/')) back = r.pathname + r.search; } catch { /* no usable referer */ }
+  const signIn = status === 401 || code === 'authentication_required' || code === 'session_expired';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>' +
+    'body{margin:0;font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;background:rgba(26,26,26,.55);min-height:100vh;display:flex;align-items:center;justify-content:center;color:#1a1a1a}' +
+    '.pop{background:#fff;border-radius:16px;max-width:440px;width:calc(100% - 40px);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}' +
+    '.bar{height:8px;background:#c8102e}.in{padding:24px 26px}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 20px;color:#333}' +
+    '.row{display:flex;gap:10px;flex-wrap:wrap}a{display:inline-block;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none}' +
+    'a.main{background:#ffcd00;color:#1a1a1a}a.alt{border:1px solid #ccc;color:#1a1a1a}small{display:block;margin-top:16px;color:#777;font-size:12px}</style></head><body>' +
+    '<div class="pop" role="alertdialog" aria-labelledby="t" aria-describedby="d"><div class="bar"></div><div class="in"><h1 id="t">' + esc(title) + '</h1><p id="d">' + esc(words) + '</p>' +
+    '<div class="row"><a class="main" href="' + esc(signIn ? '/' : back) + '" autofocus>' + (signIn ? 'Sign in' : 'Go back') + '</a>' + (back !== '/temple' && !signIn ? '<a class="alt" href="/temple">Home</a>' : '') + '</div>' +
+    '<small>Reference: ' + esc(code) + ' (' + status + ')</small></div></div></body></html>';
+}
 function respond(res: ServerResponse, status: number, body: object, cookies: string[] = []) {
   const release = upiClaims.get(res);
   if (release) { upiClaims.delete(res); if (status >= 300) release().catch(() => undefined); }
+  const req = requestOf.get(res), code = (body as { error?: unknown }).error;
+  if (status >= 400 && typeof code === 'string' && req && browserOpened(req)) {
+    res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", ...(cookies.length ? { 'set-cookie': cookies } : {}) });
+    return res.end(errorPage(req, status, code));
+  }
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -909,6 +949,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     return readFile('/tmp/myprayer-lotus-username-login', 'utf8').then(value => value.trimEnd(), () => '');
   }
   const server = createServer(async (req, res) => {
+    requestOf.set(res, req);
     try {
       const path = req.url?.split('?')[0];
       const session = readCookie(req, staffCookie);
