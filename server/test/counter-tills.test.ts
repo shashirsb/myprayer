@@ -216,7 +216,7 @@ test('an overdue till is counted once and the cashier can still see upcoming tic
   assert.equal(await h.workCount(cashier.a, 'Overdue tills', '/temple'), 1);
   assert.equal(await h.workCount(cashier.a, 'Open tills', '/temple'), 0);
   assert.equal(await h.workCount(cashier.a, 'Slots with places today', '/temple'), 1);
-  assert.match((await h.request('/temple', cashier.a)).text, /Settle it with the ticketing supervisor[^<]*06:00/);
+  assert.match((await h.request('/temple', cashier.a)).text, /Settle it with the E-ticket administrator[^<]*06:00/);
   assert.match((await h.request('/temple/counter/tills', cashier.a)).text, /Settle your previous till/);
 });
 
@@ -226,7 +226,7 @@ test('the same unpaid reservation explains each cash handoff without disclosing 
   const held = await w.hold('a');
   const page = async () => (await h.request('/temple/counter/holds/' + held.id, cashier.a)).text;
   const initial = await page();
-  assert.match(initial, /data-cash-block[^]*What needs to happen[^]*Ticketing Supervisor[^]*Accept float[^]*Open Cash tills/);
+  assert.match(initial, /data-cash-block[^]*What needs to happen[^]*E-ticket administrator[^]*Accept float[^]*Open Cash tills/);
   assert.match(initial, /value="upi"[^]*value="card"/);
   const issued = await w.issue(sup.a, 'syn-counter-01', 'demo-operator', '723', 'help-cash-001');
   const till = issued.json().till.id;

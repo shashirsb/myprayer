@@ -164,6 +164,6 @@ test('ticketing tasks follow the active role and keep sales separate from approv
   assert.match(manager,/<span>Set up<\/span>[^]*<span>Counters<\/span>[^]*<span>Every day<\/span>/,'three labelled groups');
   assert.doesNotMatch(manager,/Sell tickets/);
   const officer=await tasks(w.officer.a,'/temple/catalogue');
-  assert.match(officer,/Darshan, seva and prices/);
+  assert.match(officer,/Tickets and prices/);
   assert.doesNotMatch(officer,/Sell tickets/);
 });

@@ -72,8 +72,8 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
   const pending = board.holds.filter(h => !h.expired).length;
   const available = board.slots.some(s => s.remaining > 0);
   const launcher = quick ? `<div data-sale-board hidden data-place="${escapeHtml(templeName + ' · ' + (counterLabel(board) ?? 'Counter') + (board.cashier ? ' · ' + board.cashier : ''))}" data-printer="${!!board.printer}" data-cash="${cash === null ? 'Check till' : cash?.blocker ? 'Cash paused' : cash?.till ? 'Till open' : 'Cash available'}">` +
-    '<template data-quick-info>' + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the Ticketing Supervisor to open Counter → Assign tickets.</small>' : '') + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
-    (!board.printer ? '<p>Ask the Ticketing Supervisor to assign an active printer under Devices → Counters before taking payment.</p>' : '') +
+    '<template data-quick-info>' + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the E-ticket administrator to open E-tickets › What each counter sells.</small>' : '') + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
+    (!board.printer ? '<p>Ask the E-ticket administrator to give this counter a working printer under E-tickets › Counters and printers before taking payment.</p>' : '') +
     (contact && (!board.printer || !available) ? '<p>Contact ' + escapeHtml(contact) + '</p>' : '') +
     '</template><template data-quick-cash>' + (cash?.blocker ? cashSteps({ ...cash.blocker, counter: board.station ?? cash.blocker.counter }, contact) : cash === null ? '<p>Till status unavailable. Check Cash tills before accepting cash.</p>' : '') + '</template></div>' : '';
   const paid = board.paid?.length ? '<details data-recent-sales><summary>My paid sales today</summary>'+
@@ -102,7 +102,7 @@ type CashierWork = {
   temple: string; station?: string; cashier?: string; board?: Board & {
     issue?: 'full' | 'disabled' | 'tickets' | 'tariff' | 'ended' | 'schedule'; counterDisabled?: boolean;
   };
-  day?: CashierDay | null; cash?: CashCheck | null; supervisor?: string; devices?: string; scheduler?: string; eoFinal?: boolean;
+  day?: CashierDay | null; cash?: CashCheck | null; supervisor?: string; devices?: string; scheduler?: string; schedulerIsAdmin?: boolean; eoFinal?: boolean;
   refunds: boolean; tills: boolean; closing: boolean; setup?: boolean; setupState?: string; support?: string; approver?: string; operator?: string;
 };
 export function cashierWork(w: CashierWork) {
@@ -116,7 +116,7 @@ export function cashierWork(w: CashierWork) {
   const link = (url: string, label: string) => '<a class="cw-action" href="'+escapeHtml(url)+'">'+escapeHtml(label)+' <span aria-hidden="true">→</span></a>';
   const supervisor = w.supervisor ? w.supervisor + ' · E-ticket administrator' : 'your e-ticket administrator';
   const devices = w.devices ? w.devices + ' · E-ticket administrator' : 'your e-ticket administrator';
-  const schedulerRole = w.eoFinal ? 'Ticketing Supervisor' : 'Executive Officer';
+  const schedulerRole = w.eoFinal || w.schedulerIsAdmin ? 'E-ticket administrator' : 'Executive Officer';
   const scheduler = w.scheduler ? w.scheduler + ' · ' + schedulerRole : 'your '+schedulerRole;
   const request = (person: string, task: string, label: string) =>
     '<details class="cw-help"><summary>'+escapeHtml(label)+'</summary><p>Share this with '+escapeHtml(person)+'.</p><blockquote>'+
@@ -169,7 +169,7 @@ export function cashierWork(w: CashierWork) {
       return show(place,title,(board.issue === 'tariff' && board.reason ? board.reason+' ' : '')+'Ask '+scheduler+' to check '+(board.issue === 'tariff' ? 'approval and prices.' : 'today’s schedule.'),request(scheduler,title+'. Please review ticket availability.','Request help'));
     }
     if (!board?.printer) return show(place,'Printer assignment needed','Ask '+devices+' to assign an active printer before taking payment.',request(devices,'Please check the printer assigned to my counter.','Request printer help'));
-    if (printerProblem) return show(place,printerProblem,'Ask '+(w.support ? w.support+' · Ticketing Supervisor' : 'the Ticketing Supervisor')+' to '+(board.printerState === 'unpaired' ?
+    if (printerProblem) return show(place,printerProblem,'Ask '+(w.support ? w.support+' · E-ticket administrator' : 'the E-ticket administrator')+' to '+(board.printerState === 'unpaired' ?
       'pair the printer in Devices.' : 'check the counter computer and restart the print agent.'),link(home,'Check again'));
     if (live?.status === 'issued') return show(place,'Count your opening cash','Enter the amount you received. If it differs, contact '+supervisor+'.',cashierCount(live.id,'issued'),true);
     if (!cash || (w.tills && !day)) return show(place,'Check your till','Cash status is unavailable. Check again before accepting cash.',link(home,'Check again'),true);

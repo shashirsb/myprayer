@@ -1,6 +1,8 @@
 // The work view (src/fund-ux.ts): choice buttons, number pads, live totals and the waiting work in the side panel.
 // Presentation only. Every form keeps its own fields; these controls write into them, and the server still checks everything.
 const laptop = matchMedia('(min-width:960px)');
+// Every e-ticket page: set up, counters, selling, gate, refunds and the public booking desk.
+const ETICKET = /^\/temple\/(catalogue|slots|counter|counters|devices|reprints|gate|refunds|policies|settings|finance)(\/|$)/;
 const el = (tag, text, className) => { const n = document.createElement(tag); if (text) n.textContent = text; if (className) n.className = className; return n; };
 const paise = v => /^\d{1,10}(\.\d{1,2})?$/.test(String(v).trim()) ? Math.round(Number(v) * 100) : null;
 const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
@@ -155,10 +157,17 @@ async function otherWork(queue) {
   if (!data || !queue.isConnected || queue.querySelector('[data-elsewhere]')) return;
   // The list page behind an open record: its own waiting work is already shown.
   const here = location.pathname.replace(/\/(receipts|openings|boxes|remittances|new)(\/.*)?$/, '').replace(/(\/valuables)\/.*$/, '$1');
-  const rows = (data.items ?? data.rows ?? []).filter(r => r.count > 0 && r.priority !== 'info' && /^\/(temple\/(donations|hundi)|ministry\/(funds|modules\/finance))/.test(r.href) && here !== r.href.split('?')[0]);
+  // E-ticket pages (mockup F01..F31, 2026-12-19) list every e-ticket job, this page's too, as the panel holds nothing else.
+  const tickets = queue.hasAttribute('data-eticket-queue');
+  const module = tickets ? ETICKET : /^\/(temple\/(donations|hundi)|ministry\/(funds|modules\/finance))/;
+  const rows = [...(tickets ? (data.approvals ?? []).map(a => ({ ...a, count: a.count ?? 1 })) : []), ...(data.items ?? data.rows ?? [])].filter(r => r.count > 0 && r.priority !== 'info' && module.test(r.href) && (tickets || here !== r.href.split('?')[0]));
+  if (tickets) {
+    const title = queue.querySelector('h2');
+    if (title) title.textContent = rows.length ? (rows.length === 1 ? '1 thing needs you' : rows.length + ' things need you') : 'Nothing is waiting for you';
+  }
   if (!rows.length) return;
   const box = el('div'); box.dataset.elsewhere = '';
-  box.append(el('h2', 'On other pages'));
+  if (!tickets) box.append(el('h2', 'On other pages'));
   const list = el('ul');
   for (const r of rows.slice(0, 3)) {
     const a = el('a'); a.href = r.href;
@@ -169,7 +178,9 @@ async function otherWork(queue) {
   // The menu below keeps its place when these rows arrive above it.
   const side = queue.closest('#sidebar'), row = side?.querySelector('.nav-list [aria-current=page]'), was = row?.getBoundingClientRect().top;
   queue.append(box);
-  if (side && row?.getClientRects().length) side.scrollTop += row.getBoundingClientRect().top - was;
+  // The e-ticket jobs come first in the panel (mockup): it opens at the top, not at the menu row.
+  if (tickets && side) side.scrollTop = 0;
+  else if (side && row?.getClientRects().length) side.scrollTop += row.getBoundingClientRect().top - was;
 }
 function place() {
   const side = document.querySelector('#sidebar'), body = document.querySelector('main#main .page-body');
@@ -182,6 +193,15 @@ function place() {
       side.querySelector('.mobile-menu-head')?.after(fresh);
       void otherWork(fresh);
     } else if (moved) void otherWork(moved);
+    else if (ETICKET.test(location.pathname)) {
+      // An e-ticket page with no list of its own: the panel shows the viewer's e-ticket jobs from the workload.
+      const queue = el('div', '', 'work-queue');
+      queue.setAttribute('role', 'region'); queue.setAttribute('aria-label', 'Your e-ticket jobs');
+      queue.dataset.workQueue = ''; queue.setAttribute('data-eticket-queue', '');
+      queue.append(el('h2', 'Your e-ticket jobs'));
+      side.querySelector('.mobile-menu-head')?.after(queue);
+      void otherWork(queue);
+    }
   } else if (moved && body) body.prepend(moved);
   current();
 }

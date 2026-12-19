@@ -710,10 +710,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function ticketingPeople(session: string, temple: { id: string; stateScope: string; jurisdiction: string }): Promise<People> {
     const [ministry, local] = await Promise.all([
       access.roleHolders(session, temple.stateScope, ['registry-operator', 'registry-approver', 'catalogue-reviewer', 'deputy-commissioner'], temple.jurisdiction).catch(() => ({})),
-      access.roleHolders(session, temple.id, ['executive-officer', 'ticketing-supervisor', 'access-administrator', 'cashier', 'gate-verifier', 'workflow-verifier',
+      access.roleHolders(session, temple.id, ['executive-officer', 'ticketing-administrator', 'ticketing-supervisor', 'access-administrator', 'cashier', 'gate-verifier', 'workflow-verifier',
         'finance-approver', 'accountant', 'appointed-administrator']).catch(() => ({})),
     ]);
-    return { ...ministry, ...local };
+    // The E-ticket administrator replaced the ticketing supervisor (MA-1): a temple that still has only the old seat shows that person for it.
+    const people: People = { ...ministry, ...local };
+    if (!people['ticketing-administrator']?.length && people['ticketing-supervisor']?.length) people['ticketing-administrator'] = people['ticketing-supervisor'];
+    return people;
   }
   // The people on a module's "Open a module" path (src/module-path.ts): the Ministry registry operators and approvers for the temple's district
   // and the temple's own holders of the roles its milestones name. Read-only, like ticketingPeople.
@@ -1242,7 +1245,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const mine = v.tills.filter(t => !t.stale && t.cashier.personId === v.personId && t.counter === active.station);
             add(mine.filter(t => t.status === 'open').length, 'Count your cash and submit the closing amount', 'closing', 'Close my till');
             add(mine.filter(t => t.status === 'closing').length, 'Your count is submitted. Ask the supervisor to receive the cash', 'closing', 'Check handover');
-            add(mine.filter(t => t.status === 'float_disputed').length, 'Starting cash did not match. Contact the ticketing supervisor', 'urgent', 'Check till');
+            add(mine.filter(t => t.status === 'float_disputed').length, 'Starting cash did not match. Contact the E-ticket administrator', 'urgent', 'Check till');
             if (v.canDecide) for (const t of v.tills) if (t.canReview)
               notify('Till difference · ' + t.number, approvalLink('/temple/counter/tills',t.id));
             if (v.canDecide && v.exceptions) add(v.tills.filter(t=>t.canReview).length, 'Till differences awaiting review', 'due', 'Review tills');
@@ -1386,6 +1389,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const ticketPeople = async (): Promise<People> => t.templeScope ? ticketingPeople(session, t.templeScope).catch(() => ({})) : {};
         // Active counters, for the setup guides of a viewer who manages devices (with none, they register one first). Unknown on a failed read.
         const counterCount = async () => deviceAdmin && active.permissions.includes('device.manage') ? (await deviceAdmin.counts(active.institution).catch(() => null))?.counters : undefined;
+        // Every page in the viewer's menu, so a link to a page they cannot open (a dead end) is left out or pointed at this page.
+        const navReach = () => new Set(templeNav(t.visible).flatMap(g => [g.href, ...(g.links ?? []).map(l => l.href)]).filter((x): x is string => !!x));
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) => {
           const help = contact ? 'Contact ' + contact + ' first. Share the task and the message you see.' :
             (active.role === 'executive-officer'
@@ -1394,7 +1399,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           let main = panel.page(help, orientation(current, active)), heading = panel.options.title;
           if (readiness) {
             // The hundi counter cannot open the donations page, so the hundi pages lead to their own.
-            const home = path.startsWith('/temple/hundi') ? '/temple/hundi' : moduleHome[readiness.module] ?? path;
+            // A viewer whose menu lacks the module's first page (the gate keeper, for e-tickets) sees the milestones on this page instead.
+            const first = path.startsWith('/temple/hundi') ? '/temple/hundi' : moduleHome[readiness.module] ?? path;
+            // E-tickets only for now; Donations keeps its recorded links (its role contract) until Shashi approves the same fix there.
+            const home = readiness.module !== 'ticketing' || first === path || navReach().has(first) ? first : path;
             // Choosing which tickets each counter sells is setup work done before switch-on (the setup guides link straight to it), so that page
             // is never replaced by the milestone list.
             const setupPage = path === '/temple/counter/tickets';
@@ -1531,19 +1539,22 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             load ? bookings.counterCash(session) : undefined,
             load && hospitality && caps.tills ? quietly(() => hospitality.tills.day(session, {})) : undefined,
             access.reviewContacts(session,active.id,[
-              {roles:['ticketing-supervisor'], permissions:['staff.session.end']},
-              {roles:['ticketing-supervisor'], permissions:['device.manage']},
-              {roles:[active.eoFinal ? 'ticketing-supervisor' : 'executive-officer'],
+              // The E-ticket administrator first (MA-1); the older seats only where a temple still has them.
+              {roles:['ticketing-administrator','ticketing-supervisor'], permissions:['staff.session.end']},
+              {roles:['ticketing-administrator','ticketing-supervisor'], permissions:['device.manage']},
+              {roles:['ticketing-administrator', active.eoFinal ? 'ticketing-supervisor' : 'executive-officer'],
                 permissions:[active.eoFinal ? 'ticket.slot.configure' : 'slot.configure']},
-              {roles:['ticketing-supervisor','device-support'], permissions:['device.register']},
+              {roles:['ticketing-administrator','ticketing-supervisor','device-support'], permissions:['device.register']},
               ...(setup ? [{roles:['registry-approver'],permissions:['registry.approve']},
                 {roles:['registry-operator'],permissions:['registry.propose']}] : []),
             ],t.templeScope),
           ]);
           const person = (i: number) => {
-            const c = contacts[i][0].contacts.find(p => !p.you);
+            const c = contacts[i].flatMap(g => g.contacts).find(p => !p.you);
             return c?.name || c?.login;
           };
+          // Who adds days: the E-ticket administrator where the temple has one, else the older role.
+          const schedulerIsAdmin = contacts[2][0].contacts.some(p => !p.you);
           const agents = board?.agentIds.length && printAgents ? await quietly(() => printAgents.status(active.institution)) : null;
           const paired = agents?.filter(a => board?.agentIds.includes(a.printerId));
           const printerState = !board?.agentIds.length ? undefined : !paired ? 'unknown' as const :
@@ -1552,7 +1563,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if ((await access.profile(session)).active?.id !== active.id) throw new AccessError(409,'assignment_changed');
           const main = cashierWork({ setupState:readiness?.state, support:person(3), approver:setup ? person(4) : undefined, operator:setup ? person(5) : undefined, temple:name, station:active.station, cashier:t.identity?.name,
             board:board && {...board,printerState,paid,needsPrintEnrollment:t.identity?.needsPrintEnrollment}, cash, day, setup, closing:query.get('close') === '1',
-            supervisor:person(0), devices:person(1), scheduler:person(2), eoFinal:active.eoFinal, refunds:!!t.visible.refunds, tills:!!caps.tills });
+            supervisor:person(0), devices:person(1), scheduler:person(2), schedulerIsAdmin, eoFinal:active.eoFinal, refunds:!!t.visible.refunds, tills:!!caps.tills });
           return html(res, templeShell(active,t.visible,name,current,'My work',main,{
             registryCode:t.registryCode, workScope:view.workScope, mainClass:'cashier-home',
           }));
@@ -1635,7 +1646,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const rq = await printing.reprintQueue(session);
           return page(guided(reprintsDrawer(rq), queueGuide({ id: 'reprints', kicker: 'E-ticketing · Reprints', pending: rq.pending.length, canDecide: rq.pending.some(r => !r.waitingFor && r.requestedBy !== rq.personId) || !rq.pending.length,
             what: 'reprint request', whats: 'reprint requests', decider: 'ticketing-supervisor', asker: ['cashier'], moreLabel: 'Recent decisions',
-            note: active.eoFinal ? (active.role === 'executive-officer' ? 'Reprints are the ticketing supervisor’s; only one raised by someone who also approves reprints comes to you.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
+            note: active.eoFinal ? (active.role === 'executive-officer' ? 'Reprints are the E-ticket administrator’s; only one raised by someone who also approves reprints comes to you.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
         }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();
@@ -1653,7 +1664,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(guided(exceptionsDrawer(q, q.canApprove && gateDevices ? await gateDevices.quarantineQueue(session) : null),
             queueGuide({ id: 'exceptions', kicker: 'E-ticketing · Gate exceptions', pending: pendingEx.length, canDecide: q.canApprove && pendingEx.some(x => x.requestedBy !== q.personId && !x.waitingFor) || (q.canApprove && !pendingEx.length),
               what: 'gate exception', whats: 'gate exceptions', decider: 'ticketing-supervisor', asker: ['gate-verifier'], emptyAction: q.canRequest ? { href: '/temple/gate', label: 'Back to the gate' } : undefined,
-              note: active.eoFinal ? (active.role === 'executive-officer' ? 'Gate exceptions are the ticketing supervisor’s; only one raised by someone who also approves exceptions comes to you.' : escalatedNote(pendingEx)) : undefined }), await ticketPeople()), undefined, ['/staff/gate.js']);
+              note: active.eoFinal ? (active.role === 'executive-officer' ? 'Gate exceptions are the E-ticket administrator’s; only one raised by someone who also approves exceptions comes to you.' : escalatedNote(pendingEx)) : undefined }), await ticketPeople()), undefined, ['/staff/gate.js']);
         }
         if (a === 'refunds' && !b) {
           if (!refunds || !caps.refunds) return notFound();
@@ -1885,7 +1896,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const scope = t.templeScope;
             const people = { ...await access.roleHolders(session, active.institution, ['executive-officer', ...Object.keys(moduleAdministrators)]).catch(() => ({})),
               ...(scope?.stateScope ? await access.roleHolders(session, scope.stateScope, ['deputy-commissioner'], scope.jurisdiction).catch(() => ({})) : {}) };
-            return page((await templeModulesPage(hospitality.moduleCatalogue, hospitality.templeIdentity, session, people)).main);
+            return page((await templeModulesPage(hospitality.moduleCatalogue, hospitality.templeIdentity, session, people, navReach())).main);
           }
           const extraPeople = a === 'ritual-operations' ? ritualPeople(await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({}))) : undefined;
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, extraPeople,

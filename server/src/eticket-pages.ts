@@ -112,7 +112,7 @@ export const itemState = (item: CatalogueEntry, today: string, eligibility?: Eli
   awaitingSwitchOn: !!eligibility && !eligibility.eligible && eligibility.reasons.length === 1 && eligibility.reasons[0] === 'module_not_active' });
 const itemUrl = (id: string) => '/temple/catalogue/items/' + encodeURIComponent(id);
 const KICKER = 'E-ticketing · Tickets and prices';
-const maker = (v: CatalogueViewer) => v.eoFinal ? 'ticketing-supervisor' : 'executive-officer';
+const maker = (v: CatalogueViewer) => v.eoFinal ? 'ticketing-administrator' : 'executive-officer';
 const approver = (v: CatalogueViewer) => v.eoFinal ? 'executive-officer' : 'appointed-administrator';
 // The counter step after slots: with no counter registered yet the supervisor registers one first (/temple/devices), otherwise they choose
 // what each counter sells.
@@ -236,7 +236,7 @@ export function slotsGuide(itemName: string, count: number, canCreate: boolean, 
 export function reviewGuide(itemName: string, templeName: string, submitted: boolean, decidedLabel: string): Guide {
   const base = { id: 'review', kicker: 'E-ticketing · Ministry review', moreLabel: 'More details: temple, service type, receipt photo and history' };
   if (submitted) return { ...base, state: 'now', eyebrow: 'Your decision', title: `Approve ${itemName} for ${templeName}`, lead: 'Check the item and its history. Approving lets the temple sell it at its own approved price.',
-    who: [{ heading: 'Sent by', roles: ['executive-officer'] }, { heading: 'Who sets it up at the temple', roles: ['ticketing-supervisor'] }], forms: ['approve'], back: ['reject'] };
+    who: [{ heading: 'Sent by', roles: ['executive-officer'] }, { heading: 'Who sets it up at the temple', roles: ['ticketing-administrator'] }], forms: ['approve'], back: ['reject'] };
   return { ...base, state: 'done', title: `${itemName} · ${decidedLabel}`, lead: 'Nothing to decide here. The temple sees the decision on the item’s page.', who: [{ heading: 'Temple contact', roles: ['executive-officer'] }] };
 }
 export function reviewQueueGuide(queue: { id: string; name: string; temple: string }[]): Guide {
@@ -266,24 +266,24 @@ export function queueGuide(q: QueueGuideInput): Guide {
 // ---- Gate, tills, devices, counter assignments, settlement. ----
 export function gateGuide(station: string, scans: number): Guide {
   return { id: 'gate', kicker: 'E-ticketing · Gate', state: 'now', title: `Check tickets at gate ${station}`, lead: 'Scan each visitor’s ticket. Admit only when the result says ADMIT; a refused ticket outside its slot can be sent for a supervised exception.',
-    who: [{ heading: 'Who decides exceptions', roles: ['ticketing-supervisor'] }, { heading: 'Scanner or device problems', roles: ['ticketing-supervisor'] }], more: 'plain', help: scans ? undefined : 'Nothing scanned yet today. If the scanner does not read, type the code under the QR.' };
+    who: [{ heading: 'Who decides exceptions', roles: ['ticketing-administrator'] }, { heading: 'Scanner or device problems', roles: ['ticketing-administrator'] }], more: 'plain', help: scans ? undefined : 'Nothing scanned yet today. If the scanner does not read, type the code under the QR.' };
 }
 export function tillsGuide(view: { canIssue: boolean; canDecide: boolean; ownStatus?: string; openCount: number; issueAvailable: boolean; waitingReceive: number; waitingReview: number }, station?: string): Guide {
   const base = { id: 'tills', kicker: 'E-ticketing · Cash tills', more: 'plain' as const };
   if (station) {
     const status = view.ownStatus;
-    if (status === 'open') return { ...base, state: 'done', title: 'Your cash till is open', lead: 'You can take cash at this counter. Close the shift from the till row below when you finish.', action: { href: '/temple/counter', label: 'Sell tickets' }, who: [{ heading: 'Who settles your shift', roles: ['ticketing-supervisor'] }] };
-    if (status === 'issued') return { ...base, state: 'now', title: 'Count your opening cash', lead: 'Count the money you were given, enter the amount in the till row below and accept it. The till opens when the amounts match.', who: [{ heading: 'Who gave it', roles: ['ticketing-supervisor'] }] };
-    if (status === 'closing') return { ...base, state: 'waiting', title: 'Cash handover in progress', lead: 'Your count is recorded. A supervisor receives and counts the cash. No cash sales until a new till is open.', who: [{ heading: 'Who receives it', roles: ['ticketing-supervisor'] }] };
-    if (status === 'float_disputed') return { ...base, state: 'waiting', title: 'Your count did not match', lead: 'The supervisor cancels the float and gives it again. Count once more when it arrives.', who: [{ heading: 'Who re-issues it', roles: ['ticketing-supervisor'] }] };
-    return { ...base, state: 'waiting', title: 'Ask for your opening cash', lead: 'A ticketing supervisor gives you the starting cash for this counter. Copy the request below and call them.', who: [{ heading: 'Who gives it', roles: ['ticketing-supervisor'] }] };
+    if (status === 'open') return { ...base, state: 'done', title: 'Your cash till is open', lead: 'You can take cash at this counter. Close the shift from the till row below when you finish.', action: { href: '/temple/counter', label: 'Sell tickets' }, who: [{ heading: 'Who settles your shift', roles: ['ticketing-administrator'] }] };
+    if (status === 'issued') return { ...base, state: 'now', title: 'Count your opening cash', lead: 'Count the money you were given, enter the amount in the till row below and accept it. The till opens when the amounts match.', who: [{ heading: 'Who gave it', roles: ['ticketing-administrator'] }] };
+    if (status === 'closing') return { ...base, state: 'waiting', title: 'Cash handover in progress', lead: 'Your count is recorded. The E-ticket administrator receives and counts the cash. No cash sales until a new till is open.', who: [{ heading: 'Who receives it', roles: ['ticketing-administrator'] }] };
+    if (status === 'float_disputed') return { ...base, state: 'waiting', title: 'Your count did not match', lead: 'The E-ticket administrator cancels the float and gives it again. Count once more when it arrives.', who: [{ heading: 'Who re-issues it', roles: ['ticketing-administrator'] }] };
+    return { ...base, state: 'waiting', title: 'Ask for your opening cash', lead: 'The E-ticket administrator gives you the starting cash for this counter. Copy the request below and call them.', who: [{ heading: 'Who gives it', roles: ['ticketing-administrator'] }] };
   }
-  if (view.canDecide && view.waitingReview) return { ...base, state: 'now', eyebrow: 'Your decision', title: view.waitingReview === 1 ? 'Decide one till difference' : `Decide ${view.waitingReview} till differences`, lead: 'A count differed from the expected amount. Check the row below, then accept the variance with a reason or leave it for review.', who: [{ heading: 'Who handled the cash', roles: ['ticketing-supervisor'] }] };
+  if (view.canDecide && view.waitingReview) return { ...base, state: 'now', eyebrow: 'Your decision', title: view.waitingReview === 1 ? 'Decide one till difference' : `Decide ${view.waitingReview} till differences`, lead: 'A count differed from the expected amount. Check the row below, then accept the variance with a reason or leave it for review.', who: [{ heading: 'Who handled the cash', roles: ['ticketing-administrator'] }] };
   if (view.canIssue && view.waitingReceive) return { ...base, state: 'now', title: view.waitingReceive === 1 ? 'Receive a cashier’s cash' : `Receive cash from ${view.waitingReceive} cashiers`, lead: 'Count the money yourself, enter the amount in the till row and select Receive cash. The cashier’s count stays hidden.', who: [{ heading: 'If the counts differ', roles: ['finance-approver'] }] };
   if (view.canIssue && view.issueAvailable) return { ...base, state: 'now', title: 'Give a cashier starting cash', lead: 'Choose the counter and cashier, count the change you hand over and issue it. The cashier accepts it before selling.', forms: ['till-issue'], who: [{ heading: 'Who counts it next', roles: ['cashier'] }],
     strip: [/<h3>Give a cashier starting cash<\/h3><p>[^<]*<\/p>/] };
   if (view.canIssue) return { ...base, state: 'done', title: view.openCount ? `${view.openCount} till${view.openCount === 1 ? '' : 's'} open` : 'No cashier to give cash to yet', lead: view.openCount ? 'Every assigned cashier has a till. Receive the cash when a shift closes.' : 'A cashier needs a counter assignment first.', who: view.openCount ? [] : [{ heading: 'Who assigns cashiers', roles: ['access-administrator'] }] };
-  return { ...base, state: 'done', title: 'Cash tills of the day', lead: 'Floats, counts and variances for each counter.', who: [{ heading: 'Who runs the tills', roles: ['ticketing-supervisor'] }] };
+  return { ...base, state: 'done', title: 'Cash tills of the day', lead: 'Floats, counts and variances for each counter.', who: [{ heading: 'Who runs the tills', roles: ['ticketing-administrator'] }] };
 }
 // registrars: the people who hold device.register now, each with the role that gives it (a grant issued before the roles were simplified
 // may still carry it on device support, and a ticketing supervisor's older grant may lack it). role: the viewer's active role.
@@ -297,30 +297,30 @@ export function devicesGuide(o: { counters: number; activePrinters: number; unas
     const who: Who[] = others.length ? [{ heading: 'Who can register them now', roles: others.map(p => p.role), people: others }] : [];
     // A supervisor whose grant predates device registration moving to their role: say so, and who can reissue it.
     if (o.role === 'ticketing-supervisor') return { ...base, state: 'blocked', title: 'Your grant cannot register counters yet',
-      lead: 'Registering counters and printers is part of the ticketing supervisor role now, but your assignment was issued before that change. Ask the access administrator to reissue it' + (others.length ? ', or ask the person below to register the counter.' : '.'),
+      lead: 'Registering counters and printers is part of the E-ticket administrator role now, but your assignment was issued before that change. Ask the access administrator to reissue it' + (others.length ? ', or ask the person below to register the counter.' : '.'),
       who: [...who, { heading: 'Who reissues your assignment', roles: ['access-administrator'] }] };
-    return { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers counters and printers.', who: who.length ? who : [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
+    return { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The E-ticket administrator registers counters and printers.', who: who.length ? who : [{ heading: 'Who registers them', roles: ['ticketing-administrator'] }] };
   }
   if (!o.activePrinters && !o.unassignedActive) return o.canRegister ? { ...base, state: 'now', title: 'Register a printer', lead: 'Cashiers cannot print tickets until a printer is registered and assigned to their counter.', forms: ['printer-register'], who: [{ heading: 'Who prints there', roles: ['cashier'] }] }
-    : { ...base, state: 'waiting', title: 'No printer registered yet', lead: 'The ticketing supervisor registers the printer and assigns it to a counter.', who: [{ heading: 'Who registers it', roles: ['ticketing-supervisor'] }] };
+    : { ...base, state: 'waiting', title: 'No printer registered yet', lead: 'The E-ticket administrator registers the printer and assigns it to a counter.', who: [{ heading: 'Who registers it', roles: ['ticketing-administrator'] }] };
   // The assign form stays beside its printer in the Printers tab (several printers can wait at once); waiting printers are shown open there.
   if (o.unassignedActive) return o.canManage ? { ...base, state: 'now', title: o.unassignedActive === 1 ? 'Assign the printer to a counter' : `Assign ${o.unassignedActive} printers to counters`, lead: 'In the Printers tab below, open the printer, choose the counter and give a reason. Cashiers there can print right after.', action: { href: '#printers', label: 'Open the Printers tab' }, who: [{ heading: 'Who prints there', roles: ['cashier'] }] }
-    : { ...base, state: 'waiting', title: 'A printer waits to be assigned', lead: 'The ticketing supervisor assigns printers to counters.', who: [{ heading: 'Who assigns it', roles: ['ticketing-supervisor'] }] };
-  if (o.countersWithoutPrinter.length) return { ...base, state: o.canRegister ? 'now' : 'waiting', title: `${o.countersWithoutPrinter.join(', ')} ${o.countersWithoutPrinter.length === 1 ? 'has' : 'have'} no printer`, lead: 'Register another printer or move one, so that counter can print tickets.', forms: o.canRegister ? ['printer-register'] : [], who: [{ heading: o.canRegister ? 'Who prints there' : 'Who registers it', roles: [o.canRegister ? 'cashier' : 'ticketing-supervisor'] }] };
-  return { ...base, state: 'done', title: 'Counters and printers are ready', lead: `${o.counters} counter${o.counters === 1 ? '' : 's'}, each with an active printer.`, action: o.canManage ? { href: '/temple/counter/tickets', label: 'Choose what each counter sells' } : undefined, who: [{ heading: 'Device problems', roles: ['ticketing-supervisor'] }] };
+    : { ...base, state: 'waiting', title: 'A printer waits to be assigned', lead: 'The E-ticket administrator assigns printers to counters.', who: [{ heading: 'Who assigns it', roles: ['ticketing-administrator'] }] };
+  if (o.countersWithoutPrinter.length) return { ...base, state: o.canRegister ? 'now' : 'waiting', title: `${o.countersWithoutPrinter.join(', ')} ${o.countersWithoutPrinter.length === 1 ? 'has' : 'have'} no printer`, lead: 'Register another printer or move one, so that counter can print tickets.', forms: o.canRegister ? ['printer-register'] : [], who: [{ heading: o.canRegister ? 'Who prints there' : 'Who registers it', roles: [o.canRegister ? 'cashier' : 'ticketing-administrator'] }] };
+  return { ...base, state: 'done', title: 'Counters and printers are ready', lead: `${o.counters} counter${o.counters === 1 ? '' : 's'}, each with an active printer.`, action: o.canManage ? { href: '/temple/counter/tickets', label: 'Choose what each counter sells' } : undefined, who: [{ heading: 'Device problems', roles: ['ticketing-administrator'] }] };
 }
 export function assignTicketsGuide(counter: string | null, summary: string | null, counters: number, canRegister = false): Guide {
   const base = { id: 'assign-tickets', kicker: 'E-ticketing · Counters', more: 'plain' as const };
   if (!counters) return canRegister
     ? { ...base, state: 'now', title: 'Register your first counter', lead: 'A counter is the desk where a cashier sells. Create it on the Counters page, then come back here to choose what it sells.',
       action: { href: '/temple/counters', label: 'Create a counter' }, who: [{ heading: 'Who sells there', roles: ['cashier'] }] }
-    : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers the counters first, under Counters and printers.', who: [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
+    : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The E-ticket administrator registers the counters first, under Counters and printers.', who: [{ heading: 'Who registers them', roles: ['ticketing-administrator'] }] };
   if (!counter) return { ...base, state: 'now', title: 'Choose a counter', lead: 'Pick the counter below to see and change which tickets it sells.' };
   return { ...base, state: 'now', title: `Choose what ${counter} sells`, lead: `Now: ${summary ?? 'all tickets'}. All tickets, selected ones, or pause sales; give a reason and save.`, forms: ['counter-offerings'], who: [{ heading: 'Who sells here', roles: ['cashier'] }] };
 }
 export function settlementGuide(balanced: boolean, day: string, openRefunds: number, unresolved: number): Guide {
   const base = { id: 'settlement', kicker: 'E-ticketing · Settlement', more: 'plain' as const };
-  if (!balanced) return { ...base, state: 'now', title: `The statement for ${day} does not balance`, lead: 'Ledger collections or refunds differ from the payments captured. Check the figures and exceptions below before closing the day.', who: [{ heading: 'Who can explain a difference', roles: ['ticketing-supervisor'] }, { heading: 'Who decides refunds', roles: ['finance-approver'] }] };
+  if (!balanced) return { ...base, state: 'now', title: `The statement for ${day} does not balance`, lead: 'Ledger collections or refunds differ from the payments captured. Check the figures and exceptions below before closing the day.', who: [{ heading: 'Who can explain a difference', roles: ['ticketing-administrator'] }, { heading: 'Who decides refunds', roles: ['finance-approver'] }] };
   if (unresolved || openRefunds) return { ...base, state: 'waiting', title: `${day} balances; ${unresolved ? unresolved + ' payment' + (unresolved === 1 ? '' : 's') + ' without a booking' : openRefunds + ' refund' + (openRefunds === 1 ? '' : 's') + ' open'}`, lead: 'The totals match. The exceptions below still need a refund decision.', who: [{ heading: 'Who decides refunds', roles: ['finance-approver'] }] };
   return { ...base, state: 'done', title: `${day} balances`, lead: 'Collections match captured payments and refunds match payouts.' };
 }

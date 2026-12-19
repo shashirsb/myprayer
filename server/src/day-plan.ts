@@ -95,7 +95,7 @@ export function dayChecks(nav: NavGroup[], blocked: Set<string>, role: string) {
       }
       if (role === 'print-operator' && key === 'counter') {
         start = 'Check the print queue and confirm which tickets need printing.';
-        end = 'Review failed or pending prints with the ticketing supervisor.';
+        end = 'Review failed or pending prints with the E-ticket administrator.';
       }
       let owner = role;
       let href = link.href;
@@ -111,7 +111,7 @@ export function dayChecks(nav: NavGroup[], blocked: Set<string>, role: string) {
           owner = 'module-supervisor';
         }
         if (key === 'eticketing') {
-          start = 'Check today’s darshan and seva slots and prices. Ask the Ticketing Supervisor to confirm opening cash for each cash counter.';
+          start = 'Check today’s darshan and seva slots and prices. Ask the E-ticket administrator to confirm opening cash for each cash counter.';
           owner = 'ticketing-supervisor';
           href = links.find(l => l.href === '/temple/slots')?.href ?? href;
         }
@@ -134,7 +134,7 @@ export function counterOpening(check: CashCheck, stale: boolean, station: string
   const supervisor = 'ticketing-supervisor';
   const cash = (role: string, title: string, detail: string) =>
     ({ role, title, detail, href: '/temple/counter/tills' });
-  if (stale) return cash(supervisor, 'Settle your earlier till', 'Settle it with the ticketing supervisor before starting a new cash shift.');
+  if (stale) return cash(supervisor, 'Settle your earlier till', 'Settle it with the E-ticket administrator before starting a new cash shift.');
   const status = check.blocker?.status;
   if (check.till) return cash('cashier', 'Your till is open', 'You can take cash for available tickets. Check the printer before your first sale.');
   if (!check.required) return {role:'cashier',title:'Check today’s ticket availability',detail:'This counter allows cash without an open till. Check the printer before selling.',href:'/temple/counter'};
@@ -144,6 +144,6 @@ export function counterOpening(check: CashCheck, stale: boolean, station: string
   if (status === 'occupied') return cash(supervisor,'This counter already has a till','Ask the supervisor to confirm your counter before taking cash.');
   if (status === 'other_counter') return cash(supervisor,'Your till is at another counter','Check your assignment with the supervisor before starting here.');
   if (status !== 'missing') return cash(supervisor,'Check the unresolved till','Ask the supervisor to review its status before taking cash.');
-  return cash(supervisor,'Opening cash needed', 'Ask ' + (contact || 'the Ticketing Supervisor') + ' to issue opening cash for ' +
+  return cash(supervisor,'Opening cash needed', 'Ask ' + (contact || 'the E-ticket administrator') + ' to issue opening cash for ' +
     station.replace(/^syn-counter-0*/, 'Counter ') + '. Count the money and accept the amount in Cash tills. UPI or card sales can continue when slots are available.');
 }

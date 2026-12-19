@@ -274,7 +274,7 @@ const initials = (text: string) => text.split(/[\s·-]+/).filter(w => /^[A-Za-z]
 function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, route:ReturnType<typeof workspaceRoute>, dedicatedSale:boolean) {
   const path=current.split('?')[0];
   const labels:Record<string,string>={
-    '/temple/catalogue':'Darshan, seva and prices', '/temple/catalogue/new':'Add a darshan or seva',
+    '/temple/catalogue':'Tickets and prices', '/temple/catalogue/new':'Add a darshan or seva',
     '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Open or close e-tickets',
     '/temple/counter':context.issueTickets?'Sell tickets':'Find a sale',
     '/temple/counter/tickets':'What each counter sells','/temple/counter/tills':context.issueTickets?'My cash handover':'Cash handover',

@@ -437,12 +437,12 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
           result.push({ id: slot.id, free, label: slot.date + ' · ' + slotTimeLabel(slot) + (isWholeDay(slot) ? '' : ' IST') + ' · ' + item.name + ' · ' + free + (waitlist ? ' available online' : ' available') });
         }
       }
-      if (!result.length) return unavailable('No upcoming visits are open. Ask the ticketing supervisor to check the service and open a future slot. For a visit already in progress, check the counter.', 'counter');
+      if (!result.length) return unavailable('No upcoming visits are open. Ask the temple’s E-ticket administrator to open a future day. For a visit already in progress, check the counter.', 'counter');
       const slots = result.filter(slot => waitlist ? slot.free < s.settings.maxPerBooking : slot.free > 0);
       if (!slots.length) {
         if (waitlist) return unavailable('Places are available for all upcoming visits.', 'tickets');
         if (s.settings.waitlistEnabled) return unavailable('All upcoming visits are full. You can add the visitor to the waitlist.', 'waitlist');
-        return unavailable('All upcoming visits are full. Ask the ticketing supervisor about another slot.');
+        return unavailable('All upcoming visits are full. Ask the temple’s E-ticket administrator about another day.');
       }
       return { slots: slots.sort((a,b) => a.label.localeCompare(b.label)), message: '', next: undefined };
     },

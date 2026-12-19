@@ -728,3 +728,7 @@ body.app .today .work-head select{flex:0 1 auto;min-width:0}
 :root{accent-color:var(--main)}
 :is(.app,.signin) ::selection{background:var(--yellow);color:var(--ink)}
 body :is(a.skip,a.skip:hover){color:#fff}
+
+/* E-tickets (approved mockup 2026-12-19): on a laptop the side menu already lists every e-ticket page, so the same list is not repeated
+   above the page. The focused view (no side menu) and the phone keep it. */
+@media screen and (min-width:960px){body.app:not(:has([data-focused])) #task-menu .ticket-tasks-grouped{display:none}}

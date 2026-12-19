@@ -35,7 +35,7 @@ export function slotsDrawer(item: CatalogueItem, slots: Slot[], permissions: str
       !create ? '<p>Ask the person responsible for scheduling to open or change a slot for this offering.</p>' :
       !slots.length ? '<p>Choose the first date below. Each day is open all day (24 hours) with no limit, unless you set times or a limit.</p>' :
       permissions.includes('device.manage') ? '<p>After opening a slot, <a href="/temple/counter/tickets">check counter assignments</a>.</p>' :
-      '<p>After opening a slot, ask the Ticketing Supervisor to check counter assignments.</p>') +
+      '<p>After opening a slot, ask the E-ticket administrator to check what each counter sells.</p>') +
       table({ caption: 'Slots', head: ['Date', 'Limit', 'Reserved', 'Booked', 'Remaining', 'Status'], rows, numeric: [1, 2, 3, 4], empty: 'No slots yet.', attrs: 'data-slots' }) + create });
 }
 

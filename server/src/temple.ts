@@ -1,3 +1,4 @@
+import { administratorLabel } from './module-administrators.ts';
 import type { HomeAction } from './home-action.ts';
 import { threadModule, todayFirst, todayHead, todayWork } from './role-view.ts';
 import type { SetupStep, TodayWork } from './role-view.ts';
@@ -33,7 +34,8 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
   if (name === 'mytemple-logo') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), type: 'image/png' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
-export const title = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
+// A module administrator is named as the module calls it ("E-ticket administrator", not "Ticketing administrator").
+export const title = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : administratorLabel(value) ?? value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
 export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
@@ -85,14 +87,15 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   // One E-ticketing menu (Shashi 2026-12-18: "counter is twice in the menu ... combine both"): setup, counters and daily work in one group,
   // under three small headings. A cashier without setup pages keeps the same group with only their own pages.
   const setup: NavLink[] = [
-    ...(caps.catalogue ? [{ label: 'Darshan, seva and prices', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] }] : []),
+    ...(caps.catalogue ? [{ label: 'Tickets and prices', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] }] : []),
     ...(caps.addItem ? [{ label: 'Add a darshan or seva', href: '/temple/catalogue/new' }] : []),
     ...(caps.statewide ? [{ label: 'Statewide offerings', href: '/temple/catalogue/statewide' }] : []),
     ...(caps.registry ? [{ label: 'Open or close e-tickets', href: '/temple/settings' }] : []),
     ...(caps.policies ? [{ label: 'Ticket rules', href: '/temple/policies' }] : []),
   ];
   const counters: NavLink[] = [
-    ...(caps.devices ? [{ label: 'Counters and workers', href: '/temple/counters', match: ['/temple/counters', '/temple/devices'] }] : []),
+    // Mockup F10/F11 (approved 2026-12-19): counters and workers, then the printers registered to them, as two menu lines.
+    ...(caps.devices ? [{ label: 'Counters and workers', href: '/temple/counters' }, { label: 'Counters and printers', href: '/temple/devices' }] : []),
     ...(caps.assignTickets ? [{ label: 'What each counter sells', href: '/temple/counter/tickets' }] : []),
     ...(caps.tills ? [{ label: 'Cash handover', href: '/temple/counter/tills' }] : []),
   ];
@@ -103,7 +106,7 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   ];
   const sections = ([['Set up', setup], ['Counters', counters], ['Every day', daily]] as const).filter(([, l]) => l.length);
   const ticketLinks = sections.flatMap(([title, l]) => l.map((link, i) => i === 0 && sections.length > 1 ? { ...link, section: title } : link));
-  if (ticketLinks.length) nav.push({ id: caps.catalogue ? 'eticketing' : 'counter', label: caps.catalogue ? 'E-ticketing' : 'Counter', icon: caps.catalogue ? 'ticketing' : 'counter',
+  if (ticketLinks.length) nav.push({ id: caps.catalogue ? 'eticketing' : 'counter', label: caps.catalogue ? 'E-tickets' : 'Counter', icon: caps.catalogue ? 'ticketing' : 'counter',
     match: ['/temple/catalogue', '/temple/slots', '/temple/settings', '/temple/counter', '/temple/counters', '/temple/devices', '/temple/reprints', '/temple/policies'], links: ticketLinks });
   if (caps.gate || caps.exceptions) nav.push({ id: 'gate', label: 'Gate', icon: 'gate', links: [
     ...(caps.gate ? [{ label: 'Gate scanner', href: '/temple/gate', match: ['/temple/gate?'] }] : []),

@@ -46,6 +46,6 @@ export function countersPage(v: { temple: string; counters: CounterRow[]; worker
     '<button type="submit">Create the counter</button><p role="alert" data-form-error></p></form></section>' : '';
   const workerless = !v.workers.length ? '<p>No counter workers yet. Ask the EO to add a cashier on the Staff page, then put them on a counter here.</p>' : '';
   return drawer({ id: 'page-title', title: 'Counters', subtitle: v.temple + ' · E-tickets', close: '/temple',
-    body: '<p class="lead">Create a counter and put a worker on it. When the worker closes the counter, count the cash they hand you here.</p>' +
-      handovers + `<section class="ma-cards" data-counters>${cards}</section>` + workerless + create + today });
+    // The page guidance above (src/task-guidance.ts) already says what this page is for, so no second lead here.
+    body: handovers + `<section class="ma-cards" data-counters>${cards}</section>` + workerless + create + today });
 }

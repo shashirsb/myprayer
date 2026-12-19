@@ -24,18 +24,18 @@ export function cashSteps(block: Blocker, contact?: string, atTill = false) {
   const steps: string[] = [];
   if (status === 'closing') {
     reason = 'The till for ' + counter + ' from ' + day + ' is waiting for handover.';
-    steps.push('Hand the cash to a Ticketing Supervisor other than yourself. They count it and select Receive cash.',
+    steps.push('Hand the cash to an E-ticket administrator other than yourself. They count it and select Receive cash.',
       'The counter is free after receipt. An independent Finance Approver reviews any disputed count or variance above tolerance separately.');
   } else if (status === 'float_disputed') {
     reason = 'Your opening count did not match the amount issued.';
-    steps.push('Recount with the Ticketing Supervisor. They must cancel the disputed float before issuing another.');
+    steps.push('Recount with the E-ticket administrator. They must cancel the disputed float before issuing another.');
   } else if (status === 'issued') {
     reason = 'Your opening cash is waiting for your count at ' + counter + '.';
   } else if (status === 'occupied' || status === 'other_counter') {
     reason = status === 'occupied' ? 'This counter already has a till assigned to another cashier.' : 'Your till is assigned to another counter.';
-    steps.push('Check your counter under My assignment. Ask the Ticketing Supervisor to resolve the existing till before switching counters.');
+    steps.push('Check your counter under My assignment. Ask the E-ticket administrator to resolve the existing till before switching counters.');
   }
-  if (status !== 'issued') steps.push('Ask the Ticketing Supervisor to issue opening cash to you at ' + counter + '.');
+  if (status !== 'issued') steps.push('Ask the E-ticket administrator to issue opening cash to you at ' + counter + '.');
   steps.push('In Cash tills, count what you received, enter the amount and select Accept float.',
     'Once the till says Open, return to the sale. Check that the reservation is active and unpaid before taking cash.');
   return resolution(reason, steps, contact, atTill ? undefined : [tillsUrl, 'Open Cash tills']);
@@ -50,24 +50,24 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
     ? '<section class="desk-request"><h3>Opening cash needed</h3><p>Opening cash is the change you start with. It is also called a float.</p>' +
       (view.requests?.length ? '<p>Opening cash requested. Refresh when your supervisor gives you the cash.</p>' :
         '<a href="/temple/counter/work">Open counter and request cash</a>')+
-      '<details><summary>Contact your supervisor directly</summary><ol><li>Share the request below with your ticketing supervisor.</li><li>When the cash arrives, refresh this page and count the money yourself.</li><li>Enter your count and select Accept float. Wait for Open before collecting cash.</li></ol>' +
+      '<details><summary>Contact your E-ticket administrator directly</summary><ol><li>Share the request below with your E-ticket administrator.</li><li>When the cash arrives, refresh this page and count the money yourself.</li><li>Enter your count and select Accept float. Wait for Open before collecting cash.</li></ol>' +
       '<blockquote>Please issue my opening cash for ' + escapeHtml(counterLabel ?? station) + ' at ' + escapeHtml(templeName) +
       ' today. Open Services → Counter → Cash tills and choose Give a cashier starting cash.</blockquote>' +
       '<button type="button" data-copy-request>Copy request</button> <span role="status">Copying this message does not send it.</span></details></section>' : '';
   const start = !station || view.day !== view.today ? '' :
-    ownTill?.stale && ownTill.status === 'open' ? guide('Settle your previous till', 'This till is from ' + ownTill.businessDay + '. Ask the ticketing supervisor to settle it and issue today’s opening cash.') :
+    ownTill?.stale && ownTill.status === 'open' ? guide('Settle your previous till', 'This till is from ' + ownTill.businessDay + '. Ask the E-ticket administrator to settle it and issue today’s opening cash.') :
     ownTill?.status === 'open' ? guide('Your cash till is open', 'You can record cash payments at this counter.', [], 0, ['/temple/counter', 'Back to sales']) :
     ownTill?.status === 'issued' ? guide('Count your opening cash', 'Enter what you counted below and select Accept float. The till opens when the amounts match.') :
     ownTill?.status === 'closing' ? guide('Cash sales paused', 'Your shift count is submitted. Do not collect cash until the handover is complete and your new till is open.') :
     guide(ownTill ? 'Check the till status' : 'Opening cash needed', (contact ? 'Contact ' + contact + ' first. ' : '') +
-      (ownTill ? 'Ask the ticketing supervisor to review the till below.' : 'Ask the ticketing supervisor to issue your opening cash for ' + station + '.'));
+      (ownTill ? 'Ask the E-ticket administrator to review the till below.' : 'Ask the E-ticket administrator to issue your opening cash for ' + station + '.'));
   // A person can switch assignments, but only a different person can receive cash.
   const waiting = view.tills.filter(t => t.status === 'closing');
   const ownHandover = waiting.find(t => t.cashier.personId === view.personId);
   const handoverHelp = ownHandover && view.canIssue ? resolution(
     'Till ' + ownHandover.number + ' at ' + ownHandover.counter + ' is still closing.',
     ['You recorded the cashier count for this till. Switching roles on the same account cannot unlock Receive cash.',
-      'Hand the cash to a different Ticketing Supervisor. They must sign in with their own account and open Counter → Cash tills.',
+      'Hand the cash to a different E-ticket administrator. They must sign in with their own account and open Counter → Cash tills.',
       'Ask them to find this till dated ' + ownHandover.businessDay + ', count the cash independently, enter Cash received (₹) and select Receive cash.',
       'Select Show to refresh. Once receipt is recorded, this counter can get a new float. Finance reviews any discrepancy separately.'], contact)
     : waiting.some(t => t.canReceive) ? resolution('Cash handover pending', [
@@ -78,8 +78,8 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
     const own = t.cashier.personId === view.personId;
     const actions = [
       t.status === 'closing' && !t.canReceive ? '<span class="till-handoff-note" data-awaiting-receiver>' +
-        (own ? 'You cannot receive your own handover. Ask another Ticketing Supervisor to receive the cash.' :
-          'Waiting for a Ticketing Supervisor other than the cashier to receive the cash.') + '</span>' : '',
+        (own ? 'You cannot receive your own handover. Ask another E-ticket administrator to receive the cash.' :
+          'Waiting for a E-ticket administrator other than the cashier to receive the cash.') + '</span>' : '',
       t.status === 'issued' && own ? cashierCount(t.id, 'issued') : '',
       (t.status === 'issued' || t.status === 'float_disputed') && view.canIssue ? form('till-cancel', '/v1/ticketing/tills/cancel', hidden('till', t.id) +
         '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason"></label>', 'Cancel float') : '',

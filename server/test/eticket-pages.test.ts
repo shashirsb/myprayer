@@ -113,7 +113,7 @@ test('the assign-tickets page with no counter: the registrar registers one, anyo
   assert.deepEqual(own.action, { href: '/temple/counters', label: 'Create a counter' });
   const other = assignTicketsGuide(null, null, 0, false);
   assert.equal(other.state, 'waiting');
-  assert.equal(other.who?.[0].roles[0], 'ticketing-supervisor');
+  assert.equal(other.who?.[0].roles[0], 'ticketing-administrator');
   assert.equal(assignTicketsGuide(null, null, 2, true).title, 'Choose a counter');
 });
 
