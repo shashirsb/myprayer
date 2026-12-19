@@ -48,6 +48,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -94,6 +95,7 @@
     "/temple/prasada/issue?slot={slot free tomorrow}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -187,6 +189,8 @@
     "/temple/prasada/give",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup?item={offering paid prasada}#price",
+    "/temple/prasada/setup?item={offering price asked}#price",
     "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
@@ -344,6 +348,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -432,6 +437,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -501,6 +507,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -606,6 +613,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -711,6 +719,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -785,6 +794,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -890,6 +900,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -943,6 +954,7 @@
     "/temple/prasada/issue?slot={slot paid today}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1025,6 +1037,7 @@
     "/temple/prasada/issue?slot={slot free tomorrow}&day={day}",
     "/temple/prasada/serve",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1052,6 +1065,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -1193,6 +1207,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -1297,6 +1312,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -1375,6 +1391,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -1406,6 +1423,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -1451,6 +1469,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1476,6 +1495,7 @@
     "/temple/prasada/coupons/{coupon tomorrow}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1567,6 +1587,8 @@
     "/temple/kitchen",
     "/temple/prasada",
     "/temple/prasada/setup",
+    "/temple/prasada/setup?item={offering paid prasada}#price",
+    "/temple/prasada/setup?item={offering price asked}#price",
     "/temple/prasada/times",
     "/temple/prasada?milestones=1"
    ]
@@ -1683,6 +1705,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1713,6 +1736,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1743,6 +1767,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1773,6 +1798,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1803,6 +1829,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1833,6 +1860,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1863,6 +1891,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1893,6 +1922,7 @@
     "/temple/prasada/coupons/{coupon served}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1918,6 +1948,7 @@
     "/temple/prasada/coupons/{coupon tomorrow}",
     "/temple/prasada/coupons?day={day}",
     "/temple/prasada/setup",
+    "/temple/prasada/setup#new-item",
     "/temple/prasada/times",
     "/temple/prasada/times?day={day}",
     "/temple/prasada?milestones=1"
@@ -1945,6 +1976,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
@@ -2026,6 +2058,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
@@ -2128,6 +2161,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
@@ -2165,6 +2199,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
@@ -2194,6 +2229,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/setup",
@@ -5242,6 +5278,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -5383,6 +5420,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -5487,6 +5525,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -5565,6 +5604,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -5596,6 +5636,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/kitchen/stock",
     "/temple/prasada",
     "/temple/prasada/give",
@@ -6430,6 +6471,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/prasada",
     "/temple/prasada/give",
     "/temple/prasada/serve",
@@ -6477,6 +6519,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/prasada",
     "/temple/prasada/give",
     "/temple/prasada/serve",
@@ -6502,6 +6545,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/prasada",
     "/temple/prasada/give",
     "/temple/prasada/serve",
@@ -6527,6 +6571,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/prasada",
     "/temple/prasada/give",
     "/temple/prasada/serve",
@@ -6552,6 +6597,7 @@
     "/temple/kitchen/plans/{plan being cooked}",
     "/temple/kitchen/plans/{plan being cooked}?day={day}",
     "/temple/kitchen/plans/{plan closed}",
+    "/temple/kitchen/plans/{plan closed}?day={day}",
     "/temple/prasada",
     "/temple/prasada/give",
     "/temple/prasada/serve",

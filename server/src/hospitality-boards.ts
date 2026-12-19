@@ -21,7 +21,7 @@ export function hospitalityRoles(eoFinal = false, module?: 'accommodation' | 'pr
   return {
     desk: w('room.booking.write'), supervisor: w('room.ready.release'), housekeeper: w('room.task.complete'), setup: own(w('slot.configure')),
     rateMaker: w(eoFinal ? 'hospitality.rate.propose' : 'tariff.propose'), rateApprover: w('tariff.approve'), blockApprover: w('room.block.approve'),
-    kitchen: w('meal.stock.record'), server: w('meal.fulfil'),
+    kitchen: w('meal.stock.record'), server: w('meal.fulfil'), issuer: w('ticket.issue'),
   };
 }
 export const hospitalityRoleList = (eoFinal = false) => [...new Set(Object.values(hospitalityRoles(eoFinal)).flat())];
@@ -242,10 +242,12 @@ export function kitchenBoard(v: KitchenBoardView, crew: Crew, o: { planUrl: (id:
   // Mockup A4: the day's cooking and the store as two small tables (the plan and stock links stay in the lists below).
   const cookingTable = table({ caption: 'Cooking today', head: ['Serving time', 'Shift', 'Plan', 'Cooked', 'Served', 'Wasted', 'On hand', 'Next'], numeric: [2, 3, 4, 5, 6], attrs: 'data-cooking-today', empty: 'Nothing to cook yet.',
     rows: [...v.plans.map(p => { const w = planWords(p);
-      return [`<b>${e(p.plan.offeringName)}</b>`, e(p.plan.shift), String(p.plan.plannedQty), String(p.produced), String(p.served), String(p.wasted), String(p.produced - p.served - p.wasted), chip(w.label, w.tone === 'ok' ? 'neutral' : 'warn')]; }),
-      ...v.slots.filter(sl => !planned.has(sl.id)).map(sl => [`<b>${e(sl.offeringName)}</b> ${e(sl.start + '–' + sl.end)}`, '—', '—', '—', '—', '—', '—', chip('No plan yet', 'warn')])] });
+      return [`<b>${e(p.plan.offeringName)}</b>`, e(p.plan.shift), String(p.plan.plannedQty), String(p.produced), String(p.served), String(p.wasted), String(p.produced - p.served - p.wasted),
+        chip(w.label, w.tone === 'ok' ? 'neutral' : 'warn') + ` <a href="${e(o.planUrl(p.plan.id))}">${e(w.next || 'Open')}</a>`]; }),
+      ...v.slots.filter(sl => !planned.has(sl.id)).map(sl => [`<b>${e(sl.offeringName)}</b> ${e(sl.start + '–' + sl.end)}`, '—', '—', '—', '—', '—', '—',
+        chip('No plan yet', 'warn') + (v.can.plan ? ` <a href="${e(o.newPlanUrl(sl.id, sl.date))}">Plan cooking</a>` : '')])] });
   const stockTable = v.lots.length ? table({ caption: 'Stock in the store', head: ['Ingredient', 'Lot', 'Left', 'Best before'], numeric: [2], attrs: 'data-stock-store', empty: '',
-    rows: v.lots.map(l => [`<b>${e(l.ingredientName)}</b>`, e(l.lotCode), `${l.remaining} ${e(l.unit)}`, l.expiresOn === o.noExpiry ? 'No date' : e(l.expiresOn)]) }) : '';
+    rows: v.lots.map(l => [`<b>${e(l.ingredientName)}</b>`, e(l.lotCode), `${l.remaining} ${e(l.unit)}`, l.expiresOn === o.noExpiry ? 'No date' : e(l.expiresOn)]) }) + (v.can.stock || v.can.configure ? `<p><a class="button btn-secondary" href="${e(o.stockUrl)}">Receive stock</a></p>` : '') : '';
   return workBoard({ kicker: 'Kitchen · ' + dayWords(v.date, v.today), attr: 'data-work-board="kitchen"',
     lead: nothing ? 'Nothing to cook on this day yet.' : 'Cook what the coupons need, and record each batch you make.',
     primary: v.can.stock || v.can.configure ? workButton('Receive stock', o.stockUrl, { secondary: true }) : '',

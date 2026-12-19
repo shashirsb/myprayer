@@ -291,16 +291,16 @@ export function issueCouponDrawer(v: PrasadaView, slotId: string, modes: string[
 type CouponView = Awaited<ReturnType<Prasada['coupon']>>;
 export function couponDrawer(v: CouponView, extra = '', crew?: Crew) {
   const c = v.coupon, remaining = c.quantity - c.fulfilledQuantity;
-  const actions = (v.can.fulfil ? form('/v1/prasada/fulfil', 'coupon-fulfil', hidden('coupon', c.id) + hidden('requestKey', key('srv')) + input('quantity', crew ? `Portions to serve now (${remaining} left)` : `Quantity to serve (remaining ${remaining})`, `type="number" min="1" max="${remaining}" value="${remaining}" required`), 'Serve') : '') +
-    (v.can.cancel ? `<details class="coupon-other"><summary>Other actions: cancel this coupon</summary>` + form('/v1/prasada/coupons/cancel', 'coupon-cancel', hidden('coupon', c.id) + `<p class="consequence">Releases the ${remaining} unserved ${e(c.unit)}(s)${c.payment ? '; before the window ends their price becomes refundable' : ''}.</p>` + reason(), 'Cancel coupon', true) + '</details>' : '');
+  const serveBox = (v.can.fulfil ? form('/v1/prasada/fulfil', 'coupon-fulfil', hidden('coupon', c.id) + hidden('requestKey', key('srv')) + input('quantity', crew ? `Portions to serve now (${remaining} left)` : `Quantity to serve (remaining ${remaining})`, `type="number" min="1" max="${remaining}" value="${remaining}" required`), 'Serve') : '');
+  const cancelBox = (v.can.cancel ? `<details class="coupon-other"><summary>Other actions: cancel this coupon</summary>` + form('/v1/prasada/coupons/cancel', 'coupon-cancel', hidden('coupon', c.id) + `<p class="consequence">Releases the ${remaining} unserved ${e(c.unit)}(s)${c.payment ? '; before the window ends their price becomes refundable' : ''}.</p>` + reason(), 'Cancel coupon', true) + '</details>' : '');
   return drawer({ id: 'coupon-title', title: crew ? `Coupon for ${c.offeringName}` : 'Coupon', subtitle: crew ? `Coupon number ${c.number}` : c.number, close: prasadaUrl,
-    body: (crew ? couponSignpost(c) : '') + `<dl data-coupon-number="${e(c.number)}" data-coupon-status="${e(c.status)}" data-served="${c.fulfilledQuantity}"><dt>Status</dt><dd>${couponState(c)}</dd><dt>Offering</dt><dd>${e(c.offeringName)} (${e(c.kind)})</dd>` +
+    body: (crew ? couponSignpost(c) + (serveBox ? `<div class="coupon-serve-first">${serveBox}</div>` : '') : '') + `<dl data-coupon-number="${e(c.number)}" data-coupon-status="${e(c.status)}" data-served="${c.fulfilledQuantity}"><dt>Status</dt><dd>${couponState(c)}</dd><dt>Offering</dt><dd>${e(c.offeringName)} (${e(c.kind)})</dd>` +
       `<dt>Service</dt><dd>${e(c.date)} · ${e(c.window)}</dd><dt>Quantity</dt><dd>${c.quantity} ${e(c.unit)}(s) · served ${c.fulfilledQuantity}</dd>` +
       `<dt>Amount</dt><dd>${money(c.amountMinor)}${paymentText(c.payment)}</dd>` +
       `<dt>Issued</dt><dd>${e(ist(c.issuedAt))} by ${e(crew ? nameOf(crew.people, c.issuedBy) : c.issuedBy)}${c.counter ? ' at ' + e(c.counter) : ''}</dd>` +
       (c.cancelled ? `<dt>Cancelled</dt><dd data-refund-due="${c.cancelled.refundDueMinor}">${e(ist(c.cancelled.at))} · ${e(c.cancelled.reason)} · released ${c.cancelled.releasedQuantity} · refund due ${rupees(c.cancelled.refundDueMinor)}</dd>` : '') +
       `</dl>${c.fulfilments.length ? `<h3>Served</h3><ul data-fulfilments>${c.fulfilments.map(f => `<li>${e(ist(f.at))} · ${f.quantity} · ${e(crew ? nameOf(crew.people, f.by) : f.by)}${f.counter ? ' at ' + e(f.counter) : ''}${f.batches?.length ? ' · batch ' + e(f.batches.map(x => x.batchCode).join(', ')) : ''}</li>`).join('')}</ul>` : ''}` +
-      (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + actions + extra + `${historyBlock(c.history, crew)}` });
+      (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + (crew ? '' : serveBox) + cancelBox + (crew && extra ? `<details class="coupon-other"><summary>Other actions: the printed slip</summary>${extra}</details>` : extra) + `${historyBlock(c.history, crew)}` });
 }
 
 // ---------------- Ministry and audit ----------------
@@ -337,7 +337,13 @@ export function ministryHospitalityPage(v: MinistryView) {
   });
   const board = workBoard({ kicker: 'Rooms and prasada at your temples', attr: 'data-work-board="oversight"',
     lead: waiting ? 'A change is waiting for a decision.' : 'Totals for each temple. Guest names and phone numbers stay at the temple.',
-    groups: [{ title: 'Temples', items: cards, empty: 'No temples in your area have rooms or prasada yet.' }] });
+    top: v.rows.length ? table({ caption: 'Temples you look after', head: ['Temple', 'Prasada', 'Coupons today', 'Served', 'Collected', 'Rooms', 'Asks'], numeric: [2, 3, 4], attrs: 'data-oversight-table', empty: '',
+      rows: v.rows.map(r => { const ch = (['accommodation', 'prasada'] as const).filter(m => r.pending[m]);
+        return [`<b data-oversight-card="${e(r.temple.id)}">${e(r.temple.name)}</b><br><small>${e(r.temple.registryCode)}</small>`, chip(stateWords(r.modules.prasada.state), 'neutral'),
+          `${r.prasada.allocatedToday} of ${r.prasada.capacityToday}`, String(r.prasada.fulfilledToday), rupees(r.prasada.collectedMinor), chip(stateWords(r.modules.accommodation.state), 'neutral'),
+          ch.length ? chip(ch.map(m => `Asks to ${stateWords(r.pending[m]!.to)} ${m === 'accommodation' ? 'rooms' : 'prasada'}`).join(', '), 'warn') + (v.canDecide ? ` <a href="#temples-in-scope" data-section-link="temples-in-scope">Decide</a>` : '') : r.accommodation.refundDueMinor ? chip(rupees(r.accommodation.refundDueMinor) + ' to refund', 'warn') : '—']; }) }) : '<p>No temples in your area have rooms or prasada yet.</p>',
+    groups: [] });
+  void cards;
   const details = section('Temples in scope', table({ caption: 'Accommodation and prasada by temple', head: ['Temple', 'Accommodation', 'Occupied tonight', 'Bookings', 'Collected', 'Refunds due', 'Prasada', 'Today issued / capacity', 'Collected'],
         rows, numeric: [4, 5, 8], empty: 'No temples in scope.', attrs: 'data-hospitality-oversight' }), { id: 'temples-in-scope' }) +
       section('Rules pending departmental confirmation', `<ul data-hospitality-pending>${v.pending.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`);

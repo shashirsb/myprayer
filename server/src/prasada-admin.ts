@@ -58,32 +58,37 @@ export function todayBoard(v: PrasadaView, crew: Crew) {
 
   const items = table({ caption: 'Items and prices', head: ['Item', 'Price', 'Where it stands'], numeric: [1],
     rows: v.offerings.map(o => { const s = standing(v, o); return [`<b>${e(o.name)}</b>`, e(s.price), s.chip]; }), attrs: 'data-today-items', empty: 'No items yet.' });
-  const itemsCard = card('Items and prices', items + `<p class="pa-actions">${btn('Items and prices', itemsUrl)}</p>`, 'data-pa="items"');
+  const itemsCard = card('Items and prices', items + `<p class="pa-actions">${btn('Items and prices', itemsUrl)}${v.can.configure ? btn('Add an item', itemsUrl + '#new-item', true) : ''}</p>`, 'data-pa="items"');
 
   const who = card('Who does what in prasada', `<p class="pa-lead">${v.can.configure ? 'You add items and serving times and ask for prices. ' : ''}The people below do the rest.</p>` +
-    peopleCards('Kitchen', r.kitchen, crew.people, { skipYou: true }) + peopleCards('Counter', r.server, crew.people, { skipYou: true }) +
+    peopleCards('Kitchen', r.kitchen, crew.people, { skipYou: true }) + peopleCards('Counter', r.server, crew.people, { skipYou: true }) + peopleCards('Cashier (paid coupons)', r.issuer.filter(x => !r.server.includes(x)), crew.people, { skipYou: true }) +
     peopleCards('Who approves prices', r.rateApprover, crew.people, { skipYou: true }), 'data-pa="who"');
-  return `<div class="pa-page">${doFirst}<div class="pa-two">${counterCard}${itemsCard}</div>${who}</div>`;
+  const live = v.coupons.filter(c => c.status !== 'cancelled' && c.status !== 'expired');
+  const tile = (label: string, value: string) => `<div class="pa-tile"><small>${e(label)}</small><b>${e(value)}</b></div>`;
+  const tiles = `<div class="pa-tiles" data-pa="tiles">${tile('Coupons given', String(live.length))}${tile('Served', String(v.slots.reduce((a, x) => a + x.fulfilled, 0)))}${tile('Collected', rupees(live.reduce((a, c) => a + c.amountMinor, 0)))}</div>`;
+  return `<div class="pa-page">${doFirst}<div class="pa-card" data-pa="numbers"><h2>${today ? 'Prasada and meals today' : 'Prasada and meals on ' + e(dayWords(v.date, v.today))}</h2>${tiles}</div><div class="pa-two">${counterCard}${itemsCard}</div>${who}</div>`;
 }
 
 // ---- Items and prices ----
-export function itemsPage(v: PrasadaView, crew: Crew, templeName: string) {
+export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen = '') {
   const r = hospitalityRoles(crew.eoFinal, 'prasada');
   const offerings = v.offerings.filter(o => o.status === 'active');
   const paid = offerings.filter(o => o.charge === 'paid').map(o => [o.id, o.name] as [string, string]);
   const unpriced = paid.filter(([id]) => !priceOf(v, id));
-  const priceForm = v.can.proposeRate && paid.length ? card(unpriced.length ? `Set the price for ${unpriced.map(x => x[1]).join(', ')}` : 'Change a price',
-    form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Item', unpriced.length ? unpriced : paid) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') +
+  const priceForm = v.can.proposeRate && paid.length ? card(chosen && paid.some(x => x[0] === chosen) ? `Price for ${paid.find(x => x[0] === chosen)![1]}` : unpriced.length ? `Set the price for ${unpriced.map(x => x[1]).join(', ')}` : 'Change a price',
+    form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Item', chosen && paid.some(x => x[0] === chosen) ? paid : unpriced.length ? unpriced : paid, chosen || undefined) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') +
       input('effectiveFrom', 'From (IST)', `type="date" required value="${e(v.today)}"`) + input('reason', 'Why this price', 'minlength="5" maxlength="250" required value="Price for the counter."'), 'Send price for approval') +
-    '<p class="pa-lead">A different person approves the price. Until then coupons for it cannot be given.</p>' + peopleCards('Who approves it', r.rateApprover, crew.people, { skipYou: true }), 'data-pa="price"') : '';
+    '<p class="pa-lead">A different person approves the price. Until then coupons for it cannot be given.</p>' + peopleCards('Who approves it', r.rateApprover, crew.people, { skipYou: true }), 'data-pa="price" id="price"') : '';
   const all = table({ caption: 'All items', head: ['Item', 'Kind', 'Given as', 'Most on one coupon', 'Price', 'Where it stands', 'Next step'], numeric: [3],
     rows: v.offerings.map(o => { const s = standing(v, o);
-      const next = o.status !== 'active' ? '' : o.charge === 'paid' && s.waiting && !pending(v, o.id) ? (v.can.proposeRate ? 'Ask for a price' : 'Waiting for a price') : (v.can.configure || v.can.stock ? `<a href="${e(timesUrl)}">Serving times</a>` : '');
+      const times = v.can.configure || v.can.stock ? `<a href="${e(timesUrl)}">Serving times</a>` : '';
+      const next = o.status !== 'active' ? '' : o.charge === 'paid' && s.waiting && !pending(v, o.id) ? (v.can.proposeRate ? `<a href="${e(itemsUrl + '?item=' + o.id + '#price')}">Ask for a price</a>` : 'Waiting for a price')
+        : o.charge === 'paid' && v.can.proposeRate ? `<a href="${e(itemsUrl + '?item=' + o.id + '#price')}">Change price</a>${times ? ' · ' + times : ''}` : times;
       return [`<b>${e(o.name)}</b><br><small>${e(o.code ?? '')}</small>`, o.kind === 'meal' ? 'Meal' : 'Prasada', e(o.unit), String(o.perReservationLimit), e(s.price), s.chip, next]; }), attrs: 'data-items', empty: 'No items yet.' });
   const add = v.can.configure ? card('Add an item', form('/v1/prasada/offerings', 'offering-create', input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) +
     input('unit', 'Given as (packet, plate, cup…)', 'required minlength="2" maxlength="20"') + select('charge', 'Do devotees pay?', [['free', 'No, free'], ['paid', 'Yes (price approved before use)']]) +
     input('perReservationLimit', 'Most on one coupon', 'type="number" min="1" max="20" required value="2"') +
-    input('code', 'Short code: 2 to 24 letters, digits or dashes, no spaces (e.g. LADDU or ANNA-1)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"'), 'Add item'), 'data-pa="add"') : '';
+    input('code', 'Short code: 2 to 24 letters, digits or dashes, no spaces (e.g. LADDU or ANNA-1)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"'), 'Add item'), 'data-pa="add" id="new-item"') : '';
   const body = `<div class="pa-page">${priceForm}${card('All items', all)}${add}</div>`;
   return drawer({ id: 'prasada-items-title', title: 'Items and prices', subtitle: 'Everything the counter gives out, and the one thing each needs next. ' + templeName, close: prasadaUrl, back: prasadaUrl, backLabel: 'Today', body });
 }
