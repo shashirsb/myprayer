@@ -263,7 +263,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // assignment; its "seats" are every open assignment at the same place (institution, workspace, district), primary first. Each action is
   // still done as exactly one seat: the first that may do it. Person checks (never your own request, same-person rule, witness) are unchanged.
   // `want` picks the seat for a read or action that checks the assignment itself; without it (or with no seat matching) the primary is used.
-  async function context(raw: string, want?: (seat: Assignment) => boolean) {
+  async function context(raw: string, ...want: ((seat: Assignment) => boolean)[]) {
     gate();
     const now = clock();
     const session = raw && await store.session(keyOf(raw), now);
@@ -287,7 +287,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const primary = assignments.find(item => item.id === session.assignmentId);
     // A development tester holds every demo seat to try one role at a time, so it keeps acting as the one it picked.
     const seats = account.developmentTester || options.joinSeats === false ? (primary ? [primary] : []) : placeSeats(assignments, primary);
-    const assignment = (want && seats.find(want)) || primary;
+    // Several pickers: the first that some seat matches wins (e.g. a temple staff seat before a vendor sponsor seat).
+    let assignment = primary;
+    for (const pick of want) { const found = seats.find(pick); if (found) { assignment = found; break; } }
     return { session, account, assignments, assignment, primary, seats };
   }
   async function start(firstFactor: () => Promise<PrimaryProof>) {
@@ -396,7 +398,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   type Proposal = { ministryReview?: boolean; key: string; subjectAccountId: string; role: string; permissions: string[]; validUntil: Date; station?: string; renews?: string; workReference?: string; contract?: { rosterRef: string; duties: string[]; endsOn: Date } };
   async function propose(raw:string, input:Proposal, creation?:{target:Account; save:()=>Promise<void>}) {
       const ops = rosterOps();
-      const { account, session, assignment, assignments } = await context(raw, holding('staff.invite', 'roster.propose'));
+      const { account, session, assignment, assignments } = await context(raw, holding('staff.invite'), holding('roster.propose'));
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'roster_proposed', status, reason, account.personId, assignment ? snapshot(assignment) : {});
       if (!assignment) return refuse(403, 'assignment_required');
       if (input.ministryReview && !assignment.jurisdiction) return refuse(400,'district_required');
@@ -655,7 +657,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       { institution: seat.institution, jurisdiction: seat.jurisdiction, ...(seat.station ? { station: seat.station } : {}) }, account.personId, now));
     const eoApproves = seats.some(seat => eoSeatOf(seat) && grantedPermissions(seat).includes('staff.assignment.approve'));
     const caps = {
-      read: can('staff.roster.read'), propose: can('staff.invite') || can('roster.propose'), vendor: can('roster.propose'), confirm: can('roster.confirm'),
+      // A vendor sponsor's view only when that is all the person can propose with (a temple seat that invites staff wins, as in propose()).
+      read: can('staff.roster.read'), propose: can('staff.invite') || can('roster.propose'), vendor: can('roster.propose') && !can('staff.invite'), confirm: can('roster.confirm'),
       approve: eoApproves, endSessions: can('staff.session.end'),
       // UR-2: the temple's EO may also take roles away (removals take effect at once, as for the access administrator).
       offboard: can('staff.offboard') || eoApproves,

@@ -364,3 +364,18 @@ test('a scholarship verifier assignment is scoped to the maker and never adds op
   verifier.revoked=true;
   assert.equal((await w.access.activeActor(session)).scholarshipVerifier,undefined);
 });
+
+test('OM-1: a staff administrator who also sponsors a vendor roster manages staff as temple staff, not as the vendor', async () => {
+  const c = cast();
+  const lakshmi = person('lakshmi', asg('sa@a', 'staff-administrator', 'temple-a', ['staff.roster.read', 'staff.invite', 'staff.account.create', 'staff.assignment.propose', 'staff.offboard', 'roster.confirm']),
+    asg('vr@a', 'vendor-roster-sponsor', 'temple-a', ['roster.propose'], { contract: vendorContract() }));
+  lakshmi.assignments.reverse();   // the vendor seat comes first in the account, as on the laptop
+  const w = world([lakshmi, c.approver, c.worker]);
+  const session = await w.signIn('lakshmi', 'vr@a');
+  const view = await w.access.rosterView(session);
+  assert.equal(view.caps.propose, true);
+  assert.equal(view.caps.vendor, false, 'the edit form is shown (Shashi 2026-12-19: Lakshmi could not edit Users & Roles)');
+  const r = await w.access.roster.propose(session, proposal({ contract: undefined, station: undefined }));
+  assert.ok(r.requestId);
+  assert.equal(w.requests.get(r.requestId)!.contract, undefined, 'proposed as temple staff, not on the vendor contract');
+});
