@@ -1,7 +1,7 @@
 /* Printable tickets: one ticket per page. The DUPLICATE watermark is an SVG layer behind the content, so it prints without background graphics. */
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 16px; background: #eceae4; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; padding: 16px; background: #eaeaea; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .toolbar { max-width: 92mm; margin: 0 auto 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .toolbar p { margin: 0; font-size: 13px; }
 .toolbar button { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 4px; cursor: pointer; }

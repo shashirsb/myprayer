@@ -75,7 +75,7 @@ export function ministryCatalogueDrawer(options: {
     if (!publisher) return null;
     return drawer({ id: 'catalogue-title', title: 'Publish a statewide definition', subtitle: scopeLabel, close, back: ministryCatalogueUrl, backLabel: 'Catalogue',
       body: '<p class="note">A definition is common metadata. Each temple adopts it as its own offering and sets its own prices and schedules.</p>' +
-        catalogueForm('definitions', '<label>Code (permanent; capitals, digits, hyphens) <input name="code" maxlength="40" pattern="[A-Z0-9][A-Z0-9-]{1,38}[A-Z0-9]" required></label>' +
+        catalogueForm('definitions', '<label>Code (permanent; capitals, digits, hyphens) <input name="code" maxlength="40" pattern="[A-Z0-9][A-Z0-9\\-]{1,38}[A-Z0-9]" required></label>' +
           '<label>Name <input name="name" maxlength="120" required></label><label>Service type <select name="kind"><option value="darshan">Darshan</option><option value="seva">Seva</option></select></label>' + reasonField,
         'Publish definition', 'publish') });
   }

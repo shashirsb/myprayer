@@ -45,7 +45,7 @@ test('goods: bulbs are requested, approved, received without a batch number and 
   assert.equal((await handout(lotId, { quantity: 100 })).json().error, 'insufficient_stores_stock');
   // The kitchen cannot "confirm" a hand-out.
   const ack = await w.h.request('/v1/stores/issues/acknowledge', w.kitchen, { issue: out.issue.id, receivedQty: 10 });
-  assert.equal(ack.status, 409, ack.text); assert.equal(ack.json().error, 'not_a_kitchen_issue');
+  assert.equal(ack.status, 409, ack.text); assert.equal(ack.json().error, 'handout_not_confirmed');
   const v = await w.ok(w.h.request('/v1/stores', keeper), 200);
   const recon = v.recon.find((x: { lot: { id: string } }) => x.lot.id === lotId);
   assert.equal(recon.ok, true, JSON.stringify(recon.checks));
@@ -62,6 +62,13 @@ test('goods: bulbs are requested, approved, received without a batch number and 
   assert.match(page.text, /data-handed-to=/);
   const lotPage = await w.h.request('/temple/stores/lots/' + lotId, keeper);
   assert.match(lotPage.text, /data-form="goods-handout"/); assert.doesNotMatch(lotPage.text, /Issue to kitchen/);
+  // No kitchen words on the trace or the stock of bulbs (Shashi 2026-12-19: "it is electric LED bulb procurement, how can it say kitchen").
+  const tracePage = await w.h.request('/temple/stores/lineage?ref=' + encodeURIComponent(out.issue.number), keeper);
+  const visible = (html: string) => html.replace(/<[^>]+>/g, ' ');
+  const traceBody = visible(tracePage.text.slice(tracePage.text.indexOf('data-lineage-root')));
+  assert.doesNotMatch(traceBody, /[Kk]itchen|[Cc]ooked|Every gram/); assert.match(traceBody, /Handed out/);
+  const lotBody = visible(lotPage.text.slice(lotPage.text.indexOf('lot-title')));
+  assert.doesNotMatch(lotBody, /[Kk]itchen|Quality check/);
   const reqPage = await w.h.request('/temple/stores/requests/' + r.id, keeper);
   assert.match(reqPage.text, /Hand it out/); assert.doesNotMatch(reqPage.text, /Kitchen confirms/);
 });

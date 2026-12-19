@@ -12,8 +12,11 @@ import type { WorkStop } from './work-path.ts';
 const e = escapeHtml;
 type Board = Awaited<ReturnType<HospitalityServices['procurement']['overview']>>;
 type Indent = Board['indents'][number];
-export const procurementRoles = ['kitchen-lead', 'executive-officer', 'appointed-administrator', 'procurement-officer', 'asset-custodian', 'accountant', 'finance-approver'];
+export const procurementRoles = ['kitchen-lead', 'procurement-administrator', 'executive-officer', 'appointed-administrator', 'procurement-officer', 'asset-custodian', 'accountant', 'finance-approver'];
 const board = '/temple/procurement';
+// Whoever may raise a request; the role shown beside the person who raised this one.
+const raisers = ['kitchen-lead', 'procurement-administrator', 'executive-officer'];
+const askerRole = (people: People, login: string) => raisers.find(role => people[role]?.some(p => p.login === login)) ?? 'executive-officer';
 const money = (minor?: number | null) => minor === null || minor === undefined ? '—' : rupees(minor);
 const open = (href: string, label: string, attr = '') => `<a class="button path-action" ${href.startsWith(board + '/orders/') || href.startsWith('/temple/stores/') || href.startsWith(board + '/') ? 'data-opens-drawer ' : ''}href="${e(href)}" ${attr}>${e(label)} →</a>`;
 
@@ -40,7 +43,7 @@ export function indentStops(v: Board, i: Indent, people: People): WorkStop[] {
   const exception = invoices.some(x => x.status === 'exception');
   const st = (done: boolean, ready: boolean, mine: boolean): WorkStop['state'] => done ? 'done' : !ready ? 'later' : mine ? 'now' : 'waiting';
   const stops: WorkStop[] = [
-    { id: 'ask', title: 'Ask to buy', state: 'done', who: ['kitchen-lead', 'executive-officer'], mine: false, holder: asker ? { ...asker, role: 'kitchen-lead' } : undefined, detail: '',
+    { id: 'ask', title: 'Ask to buy', state: 'done', who: raisers, mine: false, holder: asker ? { ...asker, role: askerRole(people, i.raisedBy) } : undefined, detail: '',
       status: `${asker?.name ?? i.raisedBy} asked on ${day(i.raisedAt)} · estimate ${money(i.estimateMinor)}` },
   ];
   const mineApprove = i.status === 'pending' && v.can.approve && i.raisedBy !== me;
@@ -58,11 +61,11 @@ export function indentStops(v: Board, i: Indent, people: People): WorkStop[] {
   stops.push({ id: 'order', title: 'Approve the order', who: ['appointed-administrator'], mine: !!mineOrder, state: st(!!orderApproved, order?.status === 'pending', !!mineOrder),
     detail: order ? `${order.vendorName}, ${money(order.grossMinor)} including tax. A different person from the one who prepared it approves.` : 'Approve the priced order once it is prepared.',
     status: orderApproved ? 'Approved' : order?.status === 'rejected' ? 'Sent back' : undefined, form: open(board + '/indents', 'Open requests and quotes', 'data-step="order-decide"') });
-  const ingredientLine = order?.lines.find(l => l.requestId && l.acceptedQty < l.quantity);
+  const storesLine = order?.lines.find(l => l.requestId && l.acceptedQty < l.quantity);
   const mineReceive = !!orderApproved && !received && v.can.receive;
   stops.push({ id: 'receive', title: 'Receive the delivery', who: ['asset-custodian'], mine: mineReceive, state: st(received, !!orderApproved, mineReceive),
-    detail: 'When the supplier delivers, the storekeeper records it against the order in Kitchen stores.', status: received ? 'All received' : anyReceived ? 'Part received' : undefined,
-    form: ingredientLine ? open(storesRequestUrl(ingredientLine.requestId!), 'Record the delivery in Kitchen stores') : order ? open(board + '/orders/' + order.id, 'Open the order') : undefined });
+    detail: 'When the supplier delivers, the storekeeper records it against the order in Procurement and stores.', status: received ? 'All received' : anyReceived ? 'Part received' : undefined,
+    form: storesLine ? open(storesRequestUrl(storesLine.requestId!), 'Record the delivery in Procurement and stores') : order ? open(board + '/orders/' + order.id, 'Open the order') : undefined });
   const mineBill = !!orderApproved && anyReceived && !live.length && v.can.invoice;
   stops.push({ id: 'bill', title: 'Record the supplier bill', who: ['accountant'], mine: mineBill, state: st(live.length > 0, !!orderApproved && anyReceived, mineBill),
     detail: 'Enter the bill line by line. It is matched against the order and what was accepted; a bill that does not match cannot be approved.',
@@ -92,7 +95,7 @@ export function procurementWork(v: Board, people: People) {
     if (!now) continue;
     const titles: Record<string, string> = { approve: 'Needs your decision', quotes: 'Get quotations', order: 'Needs your decision', receive: 'Delivery to receive', bill: 'Supplier bill to record', finance: 'Needs your decision', pay: 'Payment to release' };
     cards.push(workCard({ eyebrow: titles[now.id] ?? 'Your turn', title: `${now.title}: ${i.purpose}`, detail: `${i.number} · ${now.status ?? now.detail}`,
-      from: from(i.raisedBy, 'kitchen-lead', 'Asked by'), action: now.form, attr: `data-work="${e(now.id)}:${e(i.number)}"` }));
+      from: from(i.raisedBy, askerRole(people, i.raisedBy), 'Asked by'), action: now.form, attr: `data-work="${e(now.id)}:${e(i.number)}"` }));
   }
   for (const x of v.invoices) if (x.status === 'exception' && v.can.invoice)
     cards.push(workCard({ eyebrow: 'Bill does not match', tone: 'urgent', title: `${x.vendorName} bill ${x.vendorInvoiceRef} for order ${x.orderNumber}`, detail: x.exceptions.join(', '),

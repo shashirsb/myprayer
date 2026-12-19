@@ -5,7 +5,7 @@ import { handoffFor } from './workflows.js';
 import { stageNotes, stageButtons, guideExtras, taskCards, taskLabels, ticketTasks, topics, stories, counterGuide, artwork, shiftExample, examples } from './guides.js';
 
 const submenus = {
-  funds: { Donations:'Donation|Endowment', Hundi:'Hundi|Hundi register|Count discrepancy', 'Valuables register':'Valuables|Valuable transfer|Valuable disposal|Appraisal evidence', Corrections:'Receipt correction', 'Certificates (sample)':'Donation certificate' },
+  funds: { Donations:'Donation|Endowment', Hundi:'Hundi|Hundi register|Count discrepancy', 'Valuables register':'Valuables|Valuable transfer|Valuable disposal|Appraisal evidence', Corrections:'Receipt correction', 'Certificates (sample)':'Donation certificate', Funds:'Funds' },
   accommodation: { 'Front desk':'Stay|Booking cancellation|Guest identity|Room deposit|Printed slip', Housekeeping:'Housekeeping|Room maintenance', 'Setup and rates':'Room setup|Rate|Room block' },
   prasada: { 'Counter and slots':'Meal service|Coupon cancellation|Meal availability', 'Kitchen production':'Kitchen|Kitchen stock|Meal dispatch' },
   oversight: { 'Red flags':'Oversight|Oversight escalation', 'Follow-up visits':'Visit', 'Evidence exports':'Evidence export' },
@@ -120,7 +120,7 @@ function courtOrderSteps(links, contact) {
   ].map(step=>({...step,who,faq:[]}));
 }
 function offeringSteps(links) {
-  const temple = ['E-ticketing','Setup and catalogue'];
+  const temple = ['E-tickets','Tickets and prices'];
   const rows = [
     ['Create item','Executive Officer',['Add item'],'The item appears as a draft.','Open the item and propose its price.'],
     ['Propose tariff','Executive Officer',['Select item','Propose New Tariff'],'The amount appears under Pending Proposal.','Give the item name to the approver shown under Next step.'],
@@ -130,25 +130,27 @@ function offeringSteps(links) {
     ['Check slots','Executive Officer',['Select item','Slots and capacity'],'Check the date, open status and places remaining. The counter shows only today’s available slots.','If the item is not listed, check Ministry approval, the active tariff and module status.']
   ];
   return rows.map(([title,actor,path,done,fix],i)=>{
-    const trail=i===4 ? path : i===0 ? ['E-ticketing',...path] : [...temple,...path];
-    const link=links.find(l=>i===4 ? l.href==='/ministry/catalogue' : l.label===(i===0?'Add item':'Setup and catalogue'));
+    const trail=i===4 ? path : i===0 ? ['E-tickets',...path] : [...temple,...path];
+    const link=links.find(l=>i===4 ? l.href==='/ministry/catalogue' : l.label===(i===0?'Add a darshan or seva':'Tickets and prices'));
     const [action,sample]=stories.Offering[i];
     return {title,actor,trail,link,heading:title,art:['ticket-1','ticket-2','ticket-3','ticket-4','ministry-registry','ticket-6'][i],
       items:[['Choose the assignment',actor+' · '+(i===4?'Select the correct jurisdiction.':'Check the temple in the header.')],[title,action],['What happens next',fix]],
       samples:[actor,sample,rows[i+1]?.[1] || 'Counter · Check availability'],done,fix,faq:[],
       problem:'Price approved but still a draft?',why:'The temple approves the price. The Ministry approves the local offering separately. Statewide definitions skip the local submission and decision.',
-      who:rows[i+1]?.[1] || 'Ticketing Supervisor'};
+      who:rows[i+1]?.[1] || 'E-ticket administrator'};
   });
 }
 export function walkthrough(id, name, links, contact) {
   if (taskCards[name]) return taskCards[name].map(([title,art,path,first,second,done],i)=>{
     const trail=path.split(' / ');
-    const target=trail[1]==='E-ticketing' || ['Cash tills','Assign tickets'].includes(trail[2]) ? trail[2] : trail[1];
-    const link=links.find(l=>(l.label===target || target==='Counter' && l.href==='/temple/counter') && l.href.startsWith(trail[0]==='Ministry'?'/ministry/':'/temple/'));
+    const target=['E-ticketing','E-tickets'].includes(trail[1]) || ['Cash tills','Assign tickets'].includes(trail[2]) ? trail[2] : trail[1];
+    // E-ticket pages are found by address too, so a renamed menu line still links (Cash tills is now Cash handover).
+    const page={'Cash handover':'/temple/counter/tills','What each counter sells':'/temple/counter/tickets','Sell tickets':'/temple/counter'}[target];
+    const link=links.find(l=>(l.label===target || target==='Counter' && l.href==='/temple/counter' || page && l.href===page) && l.href.startsWith(trail[0]==='Ministry'?'/ministry/':'/temple/'));
     if (name==='Staff access') {
       const [problem,why,fix]=[
         ['Already registered?', 'An account can hold more than one role.', 'Check People added or Staff before creating another account.'],
-        ['Counter missing?', 'Cashiers can only use active counters at this temple.', 'Ask the Ticketing Supervisor to register or enable the counter.'],
+        ['Counter missing?', 'Cashiers can only use active counters at this temple.', 'Ask the E-ticket administrator to register or enable the counter.'],
         ['No Confirm button?', 'The person requesting access cannot confirm their own request.', 'Check the status. If it is already awaiting the Executive Officer, no further confirmation is needed.'],
         ['Which approval is final?', 'Every assignment needs an independent Executive Officer.', 'If district review is required, wait for the District Commissioner before asking the person to sign in.'],
         ['Request missing?', 'Only requests sent by the Executive Officer appear in the selected district.', 'Check My assignment and the temple district. Check Decided for completed requests.'],
@@ -168,7 +170,7 @@ export function walkthrough(id, name, links, contact) {
     return {title,heading:title,art,trail,link,items,done,actor:'Step '+(i+1),direct:true,
       samples:items.map(()=>''),screenStart:shift?first:undefined,
       problem:help?.[5] || 'Cannot continue?',why:help?.[6] || (name==='Assign tickets'?
-        'Only a Ticketing Supervisor can change which offerings the counter sells.':'Activation needs a request and a separate Ministry decision.'),
+        'Only an E-ticket administrator can change which offerings the counter sells.':'Activation needs a request and a separate Ministry decision.'),
       fix:help?.[7] || (name==='Assign tickets'?stories['Counter setup'][3][0]:workflowIndex.get(name).hint),
       faq:help?.[10] || []};
   });
@@ -406,6 +408,7 @@ function liveSummary(panel,record,dialog) {
     if(ack) panel.append(node('p',ack.textContent));
     if(record.status==='closed_successfully') panel.append(node('p','Received in full. No further action is needed for this issue.'));
     if(record.status==='discrepancy') panel.append(node('p','Review the shortage with Stores. Keep the original acknowledgement.'));
+    if(record.status==='handed_out') { const to=record.el.querySelector('[data-handed-to]'); panel.append(node('p',(to?.textContent ? 'Handed out '+to.textContent+'. ' : '')+'No further action is needed.')); }
   }
   if(record.history.length) {
     const log=node('details');

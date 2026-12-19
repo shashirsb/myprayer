@@ -123,7 +123,7 @@ async function signIn(page, assignment, username = login) {
   if (assignment === 'temple-executive' || assignment === 'ministry-district') {
     await page.click('.assignment-trigger');
     await page.waitForSelector('#assignment-card:popover-open [data-assignment-list] button', {visible:true});
-    await page.click('#assignment-card [aria-label="Close assignment"]');
+    await page.click('#assignment-card [aria-label="Close"]');
     await page.click('[data-task-menu]');
     await page.waitForSelector('.task-destinations img', {visible:true});
     await page.evaluate(() => Promise.all([...document.images].map(image => { image.loading = 'eager'; return image.decode(); })));
@@ -348,6 +348,8 @@ await check('registry: operator onboards and proposes activation on the registry
     const own = await textOf(officer);
     assert.ok(own.includes('kabbalamma-demo') && !own.includes('sample-b-demo'));
     assert.equal((await officer.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' })).status(), 403);
+    // The refusal page sends a person back to their own work; probe the API from a page that stays put.
+    await officer.goto(base + '/temple', { waitUntil: 'load' });
     const api = await officer.evaluate(async () => (await fetch('/v1/registry/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ temple: 'kabbalamma-demo', state: 'retired', reason: 'Probe' }) })).status);
     assert.equal(api, 403);
@@ -413,7 +415,12 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     await officer.waitForSelector(dialog + ' form[data-form="adopt"]');
     const adoptForms = await officer.$$(dialog + ' section.definition');
     let adopted = false;
-    for (const section of adoptForms) if ((await section.evaluate(el => el.textContent)).includes('Browser darshan ' + stamp)) { await (await section.$('button[type=submit]')).click(); adopted = true; break; }
+    for (const section of adoptForms) if ((await section.evaluate(el => el.textContent)).includes('Browser darshan ' + stamp)) {
+      // Several definitions show as section tabs; open this one's tab first.
+      const id = await section.evaluate(el => el.id);
+      if (id) await clickControl(officer, `${dialog} section.definition#${id} button[type=submit]`); else await (await section.$('button[type=submit]')).click();
+      adopted = true; break;
+    }
     assert.ok(adopted, 'definition offered for adoption');
     await officer.waitForFunction(s => document.querySelector(s + ' [data-review-status="not_required"]'), {}, dialog);
     assert.ok(await officer.$(dialog + ' [data-reason="no_effective_tariff"]'));
@@ -487,7 +494,7 @@ await check('slots: the EO adds an IST slot on the slots page and edits it in th
     const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
     assert.match(officer.url(), /\/temple\/catalogue$/, 'legacy catalogue URL redirected');
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))?.querySelector('a')?.getAttribute('href'));
     assert.ok(itemHref, 'an approved, priced offering from the catalogue walkthrough');
     await officer.goto(base + itemHref, { waitUntil: 'load' });
     await go(officer, main + ' a[href$="/slots"]');
@@ -498,8 +505,10 @@ await check('slots: the EO adds an IST slot on the slots page and edits it in th
     await officer.$eval(main + ' form[data-form="slot-create"] [name=end]', input => { input.value = '07:00'; });
     await typeControl(officer, main + ' form[data-form="slot-create"] [name=capacity]', '2');
     await clickControl(officer, main + ' form[data-form="slot-create"] button[type=submit]');
-    await officer.waitForFunction((s, d) => [...document.querySelectorAll(s + ' a[data-slot]')].some(a => a.textContent.includes(d + ' · 06:00–07:00')), {}, main, date);
-    const slotHref = await officer.$$eval(main + ' a[data-slot]', (links, d) => links.find(a => a.textContent.includes(d + ' · 06:00–07:00')).getAttribute('href'), date);
+    // The slots table names the day ("Mon 21 Dec") in the link and shows the times in the same row.
+    const dayLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z')).replace(',', '');
+    await officer.waitForFunction((s, d) => [...document.querySelectorAll(s + ' a[data-slot]')].some(a => a.textContent.includes(d) && (a.closest('tr') ?? a).textContent.includes('06:00–07:00')), {}, main, dayLabel);
+    const slotHref = await officer.$$eval(main + ' a[data-slot]', (links, d) => links.find(a => a.textContent.includes(d) && (a.closest('tr') ?? a).textContent.includes('06:00–07:00')).getAttribute('href'), dayLabel);
     const slotId = slotHref.split('/').pop();
     // The slot opens in the drawer over the slots table; Escape returns to the same table with focus on the row link.
     await clickControl(officer, `${main} a[href="${slotHref}"]`); await officer.waitForSelector('dialog[open] [data-capacity]');
@@ -561,7 +570,7 @@ await check('booking: the counter opens a payment order in the drawer; a failed 
     await patient(officer, 'temple-executive');
     const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))?.querySelector('a')?.getAttribute('href'));
     const itemId = itemHref.split('/').pop();
     await officer.goto(base + '/temple?area=tariff&view=slots&item=' + itemId, { waitUntil: 'load' });
     const slotHref = await officer.$eval(main + ' a[data-slot]', a => a.getAttribute('href'));
@@ -635,7 +644,7 @@ await check('printing: face check at the counter, a printer jam before paper rec
     await patient(officer, 'temple-executive');
     const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))?.querySelector('a')?.getAttribute('href'));
     const item = itemHref.split('/').pop();
     const slot = (await post(officer, '/v1/ticketing/slots', { item, date: ist(2), start: '10:00', end: '11:00', capacity: '12' })).body.slot.id;
 
@@ -789,7 +798,7 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
     const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))?.querySelector('a')?.getAttribute('href'));
     const window = soonSlot(150_000, 60);   // today, opening in about 2–3 minutes, for an hour
     const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '10' })).body.slot.id;
     await officerCtx.close();
@@ -893,7 +902,7 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))?.querySelector('a')?.getAttribute('href'));
     const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: ist(4), start: '09:00', end: '10:00', capacity: '12' })).body.slot.id;
     await officerCtx.close();
     const paidHold = async (quantity, key) => {
@@ -1041,8 +1050,8 @@ await check('admission window: a ticket is refused before its booked slot, admit
     await patient(counter, 'counter');
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
-      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))
+      ?? rows.find(r => r.textContent.includes('On sale')))?.querySelector('a')?.getAttribute('href'));
     assert.ok(itemHref, 'a publicly listed offering exists');
     const window = soonSlot(120_000, 2);   // a 2-minute slot opening in about 2–3 minutes
     const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
@@ -1126,8 +1135,8 @@ await check('gate devices: device support issues a one-time code; the gate enrol
     await patient(counter, 'counter');
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
-      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))
+      ?? rows.find(r => r.textContent.includes('On sale')))?.querySelector('a')?.getAttribute('href'));
     const window = soonSlot(120_000, 30);
     const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-gd-hold-01' })).body.hold;
@@ -1146,7 +1155,7 @@ await check('gate devices: device support issues a one-time code; the gate enrol
     const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
     // 1. Device support issues a one-time code in the counters and printers drawer.
     await patient(support, 'device-support');
-    await support.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await support.goto(base + '/temple/devices?classic=1', { waitUntil: 'load' });
     await support.waitForSelector(dialog + ' [data-gate-devices] form[data-gate-code-form]');
     await typeControl(support, dialog + ' form[data-gate-code-form] [name=gate]', 'gate-demo-01');
     await typeControl(support, dialog + ' form[data-gate-code-form] [name=name]', 'East gate tablet');
@@ -1184,11 +1193,14 @@ await check('gate devices: device support issues a one-time code; the gate enrol
     await shot(gate, 'gd3-signed-batch-confirmed', 'Gate devices step 3: two offline scans confirmed as signed batch 1 from the enrolled device; decided by the server inside the booked slot');
     // 4. The supervisor revokes the device in the drawer, with a reason.
     await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
-    await supervisor.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await supervisor.goto(base + '/temple/devices?classic=1', { waitUntil: 'load' });
     const revokeForm = `${dialog} [data-gate-device="${deviceId}"] form[data-form="gate-device-revoke"]`;
     await supervisor.waitForSelector(revokeForm);
     await typeControl(supervisor, revokeForm + ' [name=reason]', 'Tablet reported lost');
-    await clickControl(supervisor, revokeForm + ' button[type=submit]');
+    await Promise.all([supervisor.waitForNavigation({ waitUntil: 'load' }), clickControl(supervisor, revokeForm + ' button[type=submit]')]);
+    // The revoke returns to the Gate phones tab of Counters (PR-1); the kept device list shows the same record.
+    assert.match(supervisor.url(), /\/temple\/(counters|devices)/);
+    await supervisor.goto(base + '/temple/devices?classic=1', { waitUntil: 'load' });
     await supervisor.waitForSelector(`${dialog} [data-gate-device="${deviceId}"][data-gate-device-status="revoked"]`);
     await supervisor.$eval(`${dialog} [data-gate-device="${deviceId}"]`, el => el.scrollIntoView({ block: 'center' }));
     await shot(supervisor, 'gd4-revoked', 'Gate devices step 4: the ticketing supervisor revokes the gate tablet with a reason');
@@ -1237,8 +1249,8 @@ await check('gate exceptions: a too-early ticket is requested at the gate and ap
     await patient(counter, 'counter');
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
-      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))
+      ?? rows.find(r => r.textContent.includes('On sale')))?.querySelector('a')?.getAttribute('href'));
     const window = soonSlot(150_000, 30);
     const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-gx-hold-01' })).body.hold;
@@ -1352,13 +1364,18 @@ await check('devices: support registers a counter and printer; the supervisor as
     await wait(700);
     const err = await page.$eval(`${formSel} [data-form-error]`, e => e.textContent).catch(() => '');
     assert.equal(err, '', 'form error: ' + err);
+    // A saved change returns to the Counters page (PR-1); come back to the kept device list for the next step.
+    if (new URL(page.url()).pathname !== '/temple/devices') await page.goto(base + '/temple/devices?classic=1', { waitUntil: 'load' });
   };
   const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
   if (!process.env.ONLY) await wait(61000);   // a fresh sign-in window: earlier checks use the same demo login (5 sign-ins per minute)
   try {
     // 1. Device support registers a counter and a test printer in the drawer.
     await patient(support, 'device-support');
+    // PR-1: the device list moved to the Printers and Gate phones tabs of Counters; ?classic=1 keeps the same list with the same forms and endpoints.
     await support.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    assert.equal(new URL(support.url()).pathname + new URL(support.url()).search, '/temple/counters?tab=printers', 'Devices opens the Printers tab of Counters');
+    await support.goto(base + '/temple/devices?classic=1', { waitUntil: 'load' });
     await support.waitForSelector(dialog + ' [data-devices][data-can-register="true"]');
     await submit(support, dialog + ' form[data-form="counter-register"]', { id: 'counter-demo-04', name: 'Counter 4 (east gate)' });
     await support.waitForSelector(dialog + ' [data-counter="counter-demo-04"]');
@@ -1370,9 +1387,11 @@ await check('devices: support registers a counter and printer; the supervisor as
     // A cashier has no device area.
     await patient(counter, 'counter');
     assert.equal((await counter.goto(base + '/temple?area=device', { waitUntil: 'load' })).status(), 404);
+    // The refusal page sends a person back to their own work; later API calls run from a page that stays put.
+    await counter.goto(base + '/temple', { waitUntil: 'load' });
     // 2. The ticketing supervisor assigns the new printer to Counter 1 and disables Counter 1's original printer.
     await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
-    await supervisor.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await supervisor.goto(base + '/temple/devices?classic=1', { waitUntil: 'load' });
     await supervisor.waitForSelector(dialog + ' [data-devices][data-can-manage="true"]');
     await submit(supervisor, `${dialog} [data-printer="printer-demo-09"] form[data-form="printer-assign"]`, { counter: 'counter-demo-01', reason: 'Spare printer for counter 1' });
     await supervisor.waitForSelector(`${dialog} [data-printer="printer-demo-09"][data-printer-counter="counter-demo-01"]`);   // printers are listed in their own tab
@@ -1384,8 +1403,8 @@ await check('devices: support registers a counter and printer; the supervisor as
     // 3. The cashier prints on the spare printer; the disabled printer is refused.
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
-      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('On sale'))
+      ?? rows.find(r => r.textContent.includes('On sale')))?.querySelector('a')?.getAttribute('href'));
     assert.ok(itemHref, 'a publicly listed offering exists (created by the catalogue checks)');
     const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: ist(5), start: '11:00', end: '12:00', capacity: '10' })).body.slot.id;
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 2, requestKey: 'browser-device-hold-01' })).body.hold;

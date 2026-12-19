@@ -284,8 +284,10 @@ function openWorkspace(profile, choose = false) {
   const select = document.querySelector('#assignment-form select');
   select.replaceChildren();
   const roleName = role => role.replace(/[._-]/g, ' ').replace(/^./, c => c.toUpperCase());
+  // OM-1: someone whose jobs are joined chooses only between places (or counters), never between jobs at one place.
+  const choices = profile.joined && profile.places?.length ? profile.assignments.filter(a => profile.places.some(p => p.id === a.id)) : profile.assignments;
   for (const workspace of ['temple', 'ministry']) {
-    const items = profile.assignments.filter(item => item.workspace === workspace);
+    const items = choices.filter(item => item.workspace === workspace);
     if (!items.length) continue;
     const group = document.createElement('optgroup');
     group.label = workspace === 'temple' ? 'Temple workspace' : 'Ministry oversight';

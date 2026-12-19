@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { handoverExcluded, isApprovalModule } from './module-approvers.ts';
-import { assignmentWorkspace, isRetiredRole, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, isRetiredRole, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision, withPlaceSeats } from './roles.ts';
 import { redactText } from './evidence.ts';
 import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
 import type { EvidenceLog } from './evidence.ts';
@@ -120,6 +120,8 @@ export interface Store {
   recruitsAt?(institution: string): Promise<Account[]>;
   // Records the photo service's enrollment reference once (only while the account has none). False when already set or unknown.
   setEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
+  // Replaces a staff photo reference (PH-1: a Staff administrator replaces a wrong or old photo, with a reason). False when the account is unknown.
+  replaceEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
   // First hires (rule SA-1) awaiting a district decision, across that district's temples.
   firstHires?(jurisdiction: string): Promise<RosterRequest[]>;
   audit(event: Audit): Promise<void>;
@@ -141,7 +143,38 @@ const contractEligible = (item: Assignment, now: Date) => !item.contract || (ite
 const openAssignments = (account: Account, now: Date) => account.assignments.filter(
   item => !item.revoked && item.validFrom <= now && (!item.validUntil || item.validUntil > now) && contractEligible(item, now) && grantedPermissions(item).length > 0,
 );
-// Only server-resolved, open seats for this person. Never combine permissions for authorization.
+// OM-1: the seats at the primary's place (same institution, workspace and district), primary first. A person never switches between them.
+// Counters stay apart: someone given two counters (or gates) works at one at a time, so a seat at another station joins only when the
+// person has no more than one station there.
+const samePlace = (a: Assignment, b: Assignment) => a.institution === b.institution && assignmentWorkspace(a.role) === assignmentWorkspace(b.role) && a.jurisdiction === b.jurisdiction;
+export function placeSeats(assignments: Assignment[], primary: Assignment | undefined): Assignment[] {
+  if (!primary) return [];
+  const here = assignments.filter(a => a.id !== primary.id && samePlace(a, primary));
+  const stations = new Set([primary, ...here].map(a => a.station).filter(Boolean));
+  return [primary, ...here.filter(a => stations.size <= 1 || !a.station || a.station === primary.station)];
+}
+// OM-1: the seat a session starts on at a place: the Executive Officer seat, else a counter or station seat (the top bar names it), else
+// the appointed administrator, else the first. Only the label and the menu's home depend on it; every action still finds its own seat.
+export function primarySeat(seats: Assignment[]): Assignment | undefined {
+  return seats.find(a => a.role === 'executive-officer' && !a.delegation) ?? seats.find(a => a.station) ??
+    seats.find(a => a.role === 'appointed-administrator') ?? seats[0];
+}
+// OM-1: the choices at sign-in: one per place, or one per station where the person has several counters or gates at a place.
+export function placePrimaries(assignments: Assignment[]): Assignment[] {
+  const out: Assignment[] = [];
+  for (const a of assignments) {
+    if (out.some(o => samePlace(o, a))) continue;
+    const here = assignments.filter(x => samePlace(x, a));
+    const stations = [...new Set(here.map(x => x.station).filter(Boolean))] as string[];
+    if (stations.length <= 1) out.push(primarySeat(here)!);
+    else for (const station of stations) out.push(primarySeat(here.filter(x => x.station === station))!);
+  }
+  return out;
+}
+// OM-1: a seat picker for context(): the first seat holding any of these permissions.
+const holding = (...permissions: string[]) => (seat: Assignment) => permissions.some(p => grantedPermissions(seat).includes(p));
+const eoSeatOf = (seat: Assignment) => seat.role === 'executive-officer' && !seat.delegation;
+// Only server-resolved, open seats for this person. Never combine permissions for one decision: each action runs as one seat.
 function verifierSeat(seats: Assignment[], maker: Assignment, permission:string, person:string, now:Date) {
   if (maker.contract) return;
   return seats.find(x => !x.contract && !x.delegation && x.institution === maker.institution &&
@@ -156,7 +189,20 @@ const snapshot = (a: Assignment): Partial<Audit> => ({
   validFrom: a.validFrom.toISOString(), validUntil: a.validUntil?.toISOString(), grantedPermissions: grantedPermissions(a),
 });
 
+// Staff photos uploaded in Users & Roles (PH-1, Shashi 2026-12-19): the temple keeps the reference photo used only for the cashier face check.
+// Absent where the photo service keeps its own photos (uploads are then refused and the outside photo desk's reference is recorded instead).
+export type StaffPhotoMeta = { accountId: string; by: string; at: Date; reason?: string };
+export type StaffPhotos = {
+  save(id: string, jpeg: Buffer, meta: StaffPhotoMeta): Promise<void>;
+  // One clear face, or why not. Absent => no face check before saving (the face check at printing still applies).
+  check?(jpeg: Buffer): Promise<'ok' | 'no_face' | 'many_faces' | 'unreadable'>;
+  about?(accountIds: string[]): Promise<Map<string, { at: Date; by: string }>>;
+};
 export type AccessOptions = {
+  staffPhotos?: StaffPhotos;
+  // OM-1 (default on): a person's open seats at one place are joined (one menu, no switching; each action still runs as one seat). Off only for
+  // test fixtures whose single account stands for several people (dev/demo.ts personas).
+  joinSeats?: boolean;
   // Release activation control: outside development the full sign-in flow is inert until the owner approves cutover.
   fullAuth?: boolean;
   // Development-only shared test login (no OTP, no camera). Never honoured outside development.
@@ -213,7 +259,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     await record({ attemptId, event, outcome: 'denied', reason, actor, ...extra });
     throw new AccessError(status, reason);
   }
-  async function context(raw: string) {
+  // One menu for all jobs (OM-1, Shashi 2026-12-19): a person no longer switches between their jobs. The session keeps one primary
+  // assignment; its "seats" are every open assignment at the same place (institution, workspace, district), primary first. Each action is
+  // still done as exactly one seat: the first that may do it. Person checks (never your own request, same-person rule, witness) are unchanged.
+  // `want` picks the seat for a read or action that checks the assignment itself; without it (or with no seat matching) the primary is used.
+  async function context(raw: string, ...want: ((seat: Assignment) => boolean)[]) {
     gate();
     const now = clock();
     const session = raw && await store.session(keyOf(raw), now);
@@ -234,8 +284,13 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     if ((account.enrollment ?? '') !== session.enrollment) return deny(session.attemptId, 'access', 401, 'photo_enrollment_changed', account.personId);
     if ((session.epoch ?? 0) < (account.sessionEpoch ?? 0)) return deny(session.attemptId, 'access', 401, 'session_ended', account.personId);
     const assignments = openAssignments(account, now);
-    const assignment = assignments.find(item => item.id === session.assignmentId);
-    return { session, account, assignments, assignment };
+    const primary = assignments.find(item => item.id === session.assignmentId);
+    // A development tester holds every demo seat to try one role at a time, so it keeps acting as the one it picked.
+    const seats = account.developmentTester || options.joinSeats === false ? (primary ? [primary] : []) : placeSeats(assignments, primary);
+    // Several pickers: the first that some seat matches wins (e.g. a temple staff seat before a vendor sponsor seat).
+    let assignment = primary;
+    for (const pick of want) { const found = seats.find(pick); if (found) { assignment = found; break; } }
+    return { session, account, assignments, assignment, primary, seats };
   }
   async function start(firstFactor: () => Promise<PrimaryProof>) {
       gate();
@@ -265,8 +320,13 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return { attempt: raw, captureUrl: photo.captureUrl };
   }
   async function authorize(raw: string, permission: string, resource: Resource) {
-    const { account, session, assignment } = await context(raw);
-    const decision = assignment && roleDecision(assignment, permission, resource, account.personId, clock());
+    const { account, session, primary, seats } = await context(raw);
+    const now = clock();
+    let assignment = primary, decision: ReturnType<typeof roleDecision> = null;
+    for (const seat of seats) {
+      decision = roleDecision(seat, permission, resource, account.personId, now);
+      if (decision) { assignment = seat; break; }
+    }
     if (!assignment || !decision) {
       const held = account.assignments.find(a => a.id === session.assignmentId);
       if (!assignment && held) {
@@ -338,7 +398,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   type Proposal = { ministryReview?: boolean; key: string; subjectAccountId: string; role: string; permissions: string[]; validUntil: Date; station?: string; renews?: string; workReference?: string; contract?: { rosterRef: string; duties: string[]; endsOn: Date } };
   async function propose(raw:string, input:Proposal, creation?:{target:Account; save:()=>Promise<void>}) {
       const ops = rosterOps();
-      const { account, session, assignment, assignments } = await context(raw);
+      const { account, session, assignment, assignments } = await context(raw, holding('staff.invite'), holding('roster.propose'));
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'roster_proposed', status, reason, account.personId, assignment ? snapshot(assignment) : {});
       if (!assignment) return refuse(403, 'assignment_required');
       if (input.ministryReview && !assignment.jurisdiction) return refuse(400,'district_required');
@@ -506,7 +566,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // A vendor sponsor withdraws a worker on its own contract (roster change). Temple administrators use revokeAssignment.
     async withdraw(raw: string, targetAccountId: string, assignmentId: string) {
-      const { account, session, assignment } = await context(raw);
+      const { account, session, assignment } = await context(raw, seat => !!seat.contract && holding('roster.propose')(seat));
       const target = await store.account(targetAccountId);
       const held = target?.assignments.find(a => a.id === assignmentId && a.contract);
       if (!assignment?.contract || !grantedPermissions(assignment).includes('roster.propose') || !target || !held || held.contract!.vendor !== assignment.contract.vendor || held.institution !== assignment.institution) {
@@ -525,7 +585,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   //   roster.propose (vendor side)  only workers on the sponsor's own contract and the requests it proposed
   // Contract roster references and duties are shown to roster readers and the owning vendor only. The read is evidenced.
   async function tillCashiers(raw: string) {
-    const { account, assignment } = await context(raw);
+    const { account, assignment } = await context(raw, holding('staff.session.end'));
     const now = clock();
     if (!assignment || !store.staffAt || !roleDecision(assignment, 'staff.session.end',
       { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, now)) return null;
@@ -544,7 +604,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // The people room work can be sent to: the housekeeping crew (room.task.complete), and for repairs also the temple's maintenance staff.
   // Readable by the housekeeping supervisor and by the front desk, which sends cleaners and repairs from the booking page.
   async function housekeepingWorkers(raw: string, institution: string, o: { repair?: boolean } = {}) {
-    const { account, assignment } = await context(raw);
+    const { account, assignment } = await context(raw, holding('room.task.assign', 'room.checkin'));
     const now = clock();
     const resource = assignment ? { institution, jurisdiction: assignment.jurisdiction, station: assignment.station } : null;
     if (!assignment || assignment.institution !== institution || !store.staffAt || !resource ||
@@ -560,7 +620,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   }
 
   async function usersAndRoles(raw: string) {
-    const { account, assignment, session } = await context(raw);
+    const { account, assignment, session } = await context(raw, seat => eoSeatOf(seat) ? holding('staff.assignment.propose')(seat) : holding('staff.roster.read')(seat));
     const now = clock();
     if (!assignment || assignmentWorkspace(assignment.role) !== 'temple' ||
         !roleDecision(assignment, assignment.role === 'executive-officer' && !assignment.eoFinal ? 'staff.assignment.propose' : 'staff.roster.read',
@@ -572,6 +632,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // People added here who hold no role yet (waiting for their first approval) are listed too, with no roles.
     const accounts = await store.staffAt(institution);
     const fresh = store.recruitsAt ? (await store.recruitsAt(institution)).filter(a => !accounts.some(b => b.id === a.id)) : [];
+    const photoAbout: Map<string, { at: Date; by: string }> = options.staffPhotos?.about
+      ? await options.staffPhotos.about([...accounts, ...fresh].map(a => a.id)).catch(() => new Map()) : new Map();
+    const photoOf = (id: string): { photoAt?: Date; photoBy?: string } => { const p = photoAbout.get(id); return p ? { photoAt: p.at, photoBy: p.by } : {}; };
     return [...accounts, ...fresh].flatMap(a => {
       const roles = a.assignments.filter(x => x.institution === institution).map(x => ({
         assignmentId: x.id, role: x.role, station: x.station, start: x.validFrom, end: x.validUntil, permissions: grantedPermissions(x),
@@ -581,22 +644,24 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }));
       return roles.length || fresh.includes(a) ? [{ accountId: a.id, person: a.personId, name: a.displayName || a.personId, login: a.staffLogin,
         self: a.id === account.id, enabled: a.enabled, roles, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), ...(a.contractor ? { contractor: a.contractor.firm } : {}),
-        ...(a.addedAt ? { addedAt: a.addedAt } : {}) }] : [];
+        ...(a.addedAt ? { addedAt: a.addedAt } : {}), ...(a.enrollment ? { photo: true as boolean } : {}), ...photoOf(a.id) }] : [];
     }).sort((a,b) => a.name.localeCompare(b.name));
   }
 
   async function rosterView(raw: string) {
-    const { account, session, assignment } = await context(raw);
+    const { account, session, assignment, seats } = await context(raw, holding('staff.roster.read', 'staff.invite', 'roster.propose', 'roster.confirm', 'staff.assignment.approve', 'staff.session.end', 'staff.offboard'));
     if (!assignment) return deny(session.attemptId, 'roster_read', 403, 'assignment_required', account.personId);
     const now = clock();
-    const own = grantedPermissions(assignment);
-    const place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(assignment.station ? { station: assignment.station } : {}) };
-    const can = (permission: string) => own.includes(permission) && !!roleDecision(assignment, permission, place, account.personId, now);
+    // OM-1: what any of the person's seats here may do (each action is still authorized as its own seat).
+    const can = (permission: string) => seats.some(seat => grantedPermissions(seat).includes(permission) && !!roleDecision(seat, permission,
+      { institution: seat.institution, jurisdiction: seat.jurisdiction, ...(seat.station ? { station: seat.station } : {}) }, account.personId, now));
+    const eoApproves = seats.some(seat => eoSeatOf(seat) && grantedPermissions(seat).includes('staff.assignment.approve'));
     const caps = {
-      read: can('staff.roster.read'), propose: can('staff.invite') || can('roster.propose'), vendor: can('roster.propose'), confirm: can('roster.confirm'),
-      approve: assignment.role==='executive-officer' && !assignment.delegation && own.includes('staff.assignment.approve'), endSessions: can('staff.session.end'),
+      // A vendor sponsor's view only when that is all the person can propose with (a temple seat that invites staff wins, as in propose()).
+      read: can('staff.roster.read'), propose: can('staff.invite') || can('roster.propose'), vendor: can('roster.propose') && !can('staff.invite'), confirm: can('roster.confirm'),
+      approve: eoApproves, endSessions: can('staff.session.end'),
       // UR-2: the temple's EO may also take roles away (removals take effect at once, as for the access administrator).
-      offboard: can('staff.offboard') || (assignment.role==='executive-officer' && !assignment.delegation && own.includes('staff.assignment.approve')),
+      offboard: can('staff.offboard') || eoApproves,
     };
     if (!Object.values(caps).some(Boolean)) {
       return deny(session.attemptId, 'roster_read', 403, 'permission_denied', account.personId, { requestedInstitution: assignment.institution, ...snapshot(assignment) });
@@ -622,11 +687,13 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
       roles: a.assignments.filter(x => x.institution === assignment.institution && !x.revoked && (!x.validUntil || x.validUntil > now)).map(x => x.role) }))
       .sort((a, b) => a.name.localeCompare(b.name)) : [];
-    const canAdd = !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
+    const canAdd = can('staff.account.create') && !!store.createAccount;
+    // The delegable powers are the EO seat's (delegate() acts as that seat).
+    const own = grantedPermissions(seats.find(seat => eoSeatOf(seat)) ?? assignment);
     await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_read', outcome: 'allowed', ...snapshot(assignment), requestedInstitution: assignment.institution });
-    return { institution: assignment.institution, caps: { ...caps, add: canAdd }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
+    return { institution: assignment.institution, caps: { ...caps, add: canAdd, photos: canAdd && !!options.staffPhotos && !!store.replaceEnrollment }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
       // Module approvers (src/module-approvers.ts): the EO's decision powers this EO may hand over (current, delegable instruments).
-      handover: assignment.role === 'executive-officer' && !assignment.delegation ? own.filter(p => isAuthorityPermission(p) && !handoverExcluded.has(p) &&
+      handover: assignment.role === 'executive-officer' && !assignment.delegation ? own.filter((p: string) => isAuthorityPermission(p) && !handoverExcluded.has(p) &&
         !!assignment.authority?.some(g => g.permission === p && g.delegable === true && g.validFrom <= now && g.validUntil > now)) : [],
       self: { ...(assignment.eoFinal ? {eoFinal:true} : {}), ...(assignment.singleLine ? {singleLine:true} : {}), accountId: account.id, person: account.personId, assignmentId: assignment.id, delegated: !!assignment.delegation, validUntil: assignment.validUntil } };
   }
@@ -636,7 +703,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // credential; when it fails the account is disabled again so no half-made person can sign in.
   async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string; mobile?: string },
       setPassword: (accountId: string, login: string) => Promise<boolean>, initial?:Omit<Proposal,'subjectAccountId'>) {
-    const { account, session, assignment } = await context(raw);
+    const { account, session, assignment } = await context(raw, holding('staff.account.create', 'registry.propose'));
     const refuse = (status: number, reason: string, field?: string) => deny(session.attemptId, 'staff_account_added', status, reason, account.personId,
       assignment ? snapshot(assignment) : {}).catch(error => { if (field) Object.assign(error, { field }); throw error; });
     if (!assignment) return refuse(403, 'assignment_required');
@@ -682,7 +749,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // Photo enrollment reference for a person added at this temple: the opaque reference the photo enrollment desk issues after it
   // captures the reference photos (MyPrayer never holds the photos). Set once; a wrong reference needs the access administrator offline.
   async function recordEnrollment(raw: string, accountId: string, enrollment: string) {
-    const { account, session, assignment } = await context(raw);
+    const { account, session, assignment } = await context(raw, holding('staff.account.create', 'photo.enroll'));
     const refuse = (status: number, reason: string) => deny(session.attemptId, 'photo_enrollment_recorded', status, reason, account.personId, assignment ? snapshot(assignment) : {});
     if (!assignment) return refuse(403, 'assignment_required');
     const now = clock(), place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction };
@@ -696,9 +763,38 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return { accountId: target.id, enrolled: true };
   }
 
+  // PH-1 (Shashi 2026-12-19): the Staff administrator (anyone with staff.account.create, the EO included) uploads a person's photo, or
+  // replaces it with a reason. The photo is kept by the temple and used only for the cashier face check; replacing it ends the old one
+  // at once (sessions bound to the old photo must sign in again). Never your own photo.
+  async function uploadStaffPhoto(raw: string, accountId: string, jpeg: Buffer, reasonText = '') {
+    const { account, session, assignment } = await context(raw, holding('staff.account.create', 'photo.enroll'));
+    const refuse = (status: number, reason: string) => deny(session.attemptId, 'photo_enrollment_uploaded', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+    if (!assignment) return refuse(403, 'assignment_required');
+    const now = clock(), place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction };
+    if (!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !roleDecision(assignment, 'photo.enroll', place, account.personId, now)) return refuse(403, 'permission_denied');
+    const photos = options.staffPhotos;
+    if (!photos || !store.setEnrollment || !store.replaceEnrollment) return refuse(503, 'photo_upload_unavailable');
+    if (jpeg.length < 2048 || jpeg.length > 2 * 1024 * 1024 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg[2] !== 0xff) return refuse(400, 'invalid_photo');
+    const target = await store.account(accountId);
+    if (!target || target.homeInstitution !== assignment.institution) return refuse(403, 'invalid_subject');
+    if (target.id === account.id) return refuse(403, 'own_photo');
+    const reason = redactText(reasonText.trim().replace(/\s+/g, ' '));
+    const replacing = !!target.enrollment;
+    if (replacing && (reason.length < 3 || reason.length > 250)) return refuse(400, 'reason_required');
+    const face = photos.check ? await photos.check(jpeg).catch(() => 'unreadable' as const) : 'ok';
+    if (face !== 'ok') return refuse(400, 'photo_' + face);
+    const enrollment = 'up-' + randomBytes(16).toString('hex');
+    await photos.save(enrollment, jpeg, { accountId: target.id, by: account.personId, at: now, ...(replacing ? { reason } : {}) });
+    const saved = replacing ? await store.replaceEnrollment(target.id, enrollment) : await store.setEnrollment(target.id, enrollment);
+    if (!saved) return refuse(409, 'photo_changed_meanwhile');
+    await record({ attemptId: session.attemptId, actor: account.personId, event: replacing ? 'photo_enrollment_replaced' : 'photo_enrollment_uploaded', outcome: 'allowed',
+      subject: target.personId, ...(replacing ? { reason } : {}), ...snapshot(assignment) });
+    return { accountId: target.id, enrolled: true, replaced: replacing };
+  }
+
   // Rule SA-1 queue for a district Deputy Commissioner: first hires at temples in the active assignment's district.
   async function firstHireView(raw: string) {
-    const { account, session, assignment } = await context(raw);
+    const { account, session, assignment } = await context(raw, seat => seat.role === 'deputy-commissioner' && !seat.delegation);
     const now = clock();
     if (!assignment?.jurisdiction || assignment.role !== 'deputy-commissioner' || assignment.delegation || !grantedPermissions(assignment).includes('staff.assignment.approve') ||
         !assignment.authority?.some(g => g.permission === 'staff.assignment.approve' && g.jurisdictions?.includes(assignment.jurisdiction!) && g.validFrom <= now && g.validUntil > now))
@@ -776,12 +872,38 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: session.attemptId, actor: actor.actor, event: 'counter_assigned', outcome: 'allowed', subject: target.personId, ...snapshot(moved), reason: 'from:' + (held.station ?? 'none') });
       return { assignmentId: moved.id, unchanged: false as const };
     },
+    // CR-1b (Shashi 2026-12-19): removing a counter takes its workers off it. Each cashier or gate worker stationed there keeps their role
+    // (an identical assignment with no counter starts, the counter one ends) and is signed out so the change takes effect at once.
+    // Only as part of Remove counter (same permission, device.manage), after it refused while a sale waits or the day's cash is not handed over.
+    async releaseCounter(raw: string, request: { station: string }) {
+      const { account, session, assignment } = await context(raw);
+      const refuse = (status: number, reason: string) => deny(session.attemptId, 'counter_assigned', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment) return refuse(403, 'assignment_required');
+      const station = typeof request.station === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(request.station) ? request.station : '';
+      if (!station) return refuse(400, 'invalid_station');
+      const actor = await authorize(raw, 'device.manage', { institution: assignment.institution, jurisdiction: assignment.jurisdiction });
+      if (!store.staffAt || !store.addAssignment || !store.revokeAssignment || !store.endSessions) return refuse(503, 'lifecycle_unavailable');
+      const now = clock();
+      const released: string[] = [];
+      for (const target of await store.staffAt(assignment.institution)) {
+        for (const held of openAssignments(target, now).filter(x => !x.delegation && x.institution === assignment.institution && x.station === station && (x.role === 'cashier' || x.role === 'gate-verifier'))) {
+          const { id: _id, validFrom: _f, revoked: _r, expiryRecorded: _e, station: _s, ...rest } = held;
+          const moved: Assignment = { ...rest, id: 'counter:' + newId(), validFrom: now };
+          if (!await store.addAssignment(target.id, moved)) return refuse(503, 'lifecycle_unavailable');
+          if (!await store.revokeAssignment(target.id, held.id)) return refuse(503, 'lifecycle_unavailable');
+          if (target.id !== account.id) await store.endSessions(target.id);
+          await record({ attemptId: session.attemptId, actor: actor.actor, event: 'counter_assigned', outcome: 'allowed', subject: target.personId, ...snapshot(moved), reason: 'released:' + station });
+          released.push(target.personId);
+        }
+      }
+      return { released };
+    },
     // Acting/delegated assignment: a strict subset of the delegator's own granted permissions, same scope, explicit end date, no re-delegation.
     // Decision powers also need a delegable authority instrument; the independent-approval rule still applies to the delegate.
     // `modules` (module approvers, src/module-approvers.ts): the EO hands one module's decisions to an administrator; the acting assignment
     // decides only operations of those modules, and the EO keeps deciding them too.
     async delegate(raw: string, request: { toAccountId: string; permissions: string[]; validUntil: Date; instrument: string; modules?: string[] }) {
-      const { account, session, assignment } = await context(raw);
+      const { account, session, assignment } = await context(raw, seat => !seat.delegation && seat.authority?.some(g => g.delegable === true) === true);
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'delegation', status, reason, account.personId, assignment ? snapshot(assignment) : {});
       if (!assignment) return refuse(403, 'assignment_required');
       if (assignment.delegation) return refuse(403, 'redelegation_not_allowed');
@@ -844,19 +966,21 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Ends a (non-acting) assignment before its date: offboarding, transfer, contract or roster end. Needs staff.offboard at that institution.
     async revokeAssignment(raw: string, targetAccountId: string, assignmentId: string, reason: typeof endReasons[number]) {
-      const { account, session, assignment: active } = await context(raw);
+      const { account, session, assignment: active, primary } = await context(raw, seat => eoSeatOf(seat) && holding('staff.assignment.approve')(seat));
       if (!endReasons.includes(reason)) throw new AccessError(400, 'invalid_reason');
       const target = await store.account(targetAccountId);
       const held = target?.assignments.find(a => a.id === assignmentId && !a.delegation);
       // UR-1: you may take a role off yourself, but not the one you are signed in with (ask the EO or another administrator for that).
       const own = target?.id === account.id;
-      if (!target || !held || (own && held.id === active?.id)) return deny(session.attemptId, 'assignment_revoked', 403, own && held ? 'own_active_role' : 'assignment_not_found', account.personId);
+      if (!target || !held || (own && (held.id === active?.id || held.id === primary?.id))) return deny(session.attemptId, 'assignment_revoked', 403, own && held ? 'own_active_role' : 'assignment_not_found', account.personId);
       const decided = await authorize(raw, 'staff.offboard', { institution: held.institution, jurisdiction: held.jurisdiction }).catch(async error => {
         // UR-2: the temple's EO (not acting for someone) may remove roles too.
         if (active?.role === 'executive-officer' && !active.delegation && active.institution === held.institution && grantedPermissions(active).includes('staff.assignment.approve')) return { actor: account.personId, assignment: active };
         throw error;
       });
       if (decided.actor === target.personId && held.role === 'executive-officer') return deny(session.attemptId, 'assignment_revoked', 403, 'invalid_subject', account.personId);
+      // OM-1: nor the role that gives you the power to remove (you would lock yourself out mid-way).
+      if (own && held.id === decided.assignment.id) return deny(session.attemptId, 'assignment_revoked', 403, 'own_active_role', account.personId);
       if (!store.revokeAssignment || !store.endSessions) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
       // Removing one of your own other roles keeps you signed in; everyone else is signed out so the change takes effect at once.
       if (!await store.revokeAssignment(target.id, held.id) || (!own && !await store.endSessions(target.id))) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
@@ -895,8 +1019,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (account.homeInstitution && !openAssignments(account,clock()).length) return deny(id,'dev_shortcut',403,'no_active_assignment',account.personId);
       const session = token();
       await record({ attemptId: id, actor: account.personId, event: 'dev_shortcut', outcome: 'allowed', reason: 'development_only_no_otp_no_camera', method: 'username-password' });
-      await store.newSession({ key: keyOf(session), attemptId: id, accountId: account.id, enrollment: account.enrollment ?? '', expiresAt: after(clock(), sessionSeconds), epoch: account.sessionEpoch ?? 0, devShortcut: true });
-      return { session, needsAssignment: true };
+      // OM-1: a person at one place starts working at once, as at the full sign-in; testers and demo personas still pick a seat.
+      const places = account.developmentTester || options.joinSeats === false ? [] : placePrimaries(openAssignments(account, clock()));
+      const assignmentId = places.length === 1 ? places[0].id : undefined;
+      await store.newSession({ key: keyOf(session), attemptId: id, accountId: account.id, ...(assignmentId ? { assignmentId } : {}), enrollment: account.enrollment ?? '', expiresAt: after(clock(), sessionSeconds), epoch: account.sessionEpoch ?? 0, devShortcut: true });
+      return { session, needsAssignment: !assignmentId };
     },
     // Shared capability for other modules (e.g. counter printing): require a fresh face/liveness verification bound to this session.
     async stepUpStart(raw: string, purpose: string) {
@@ -949,7 +1076,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Counter printing: the verification must be for this station, on this session, by the worker holding the counter assignment.
     async requirePrintVerification(raw: string, station: string, maxAgeSeconds = 120) {
-      const { assignment, account, session } = await context(raw);
+      const { assignment, account, session } = await context(raw, seat => seat.station === station);
       if (!assignment?.station || assignment.station !== station) return deny(session.attemptId, 'step_up', 403, 'station_mismatch', account.personId);
       return this.requireFreshVerification(raw, 'print:' + station, maxAgeSeconds);
     },
@@ -970,7 +1097,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: attempt.id, actor: account.personId, event: 'photo', outcome: 'allowed' });
       const assignments = openAssignments(account, clock());
       if (!assignments.length) return deny(attempt.id, 'access', 403, 'no_active_assignment', account.personId);
-      const assignmentId = !account.developmentTester && assignments.length === 1 ? assignments[0].id : undefined;
+      // OM-1: one place (however many jobs there) needs no choice; the session starts on that place's primary seat. A person working at two
+      // places (a temple and the Ministry) picks the place. Development testers keep the picker (they hold every seat of the demo).
+      const places = options.joinSeats === false ? assignments : placePrimaries(assignments);
+      const assignmentId = !account.developmentTester && places.length === 1 ? places[0].id : undefined;
       const session = token();
       await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'allowed', ...(assignmentId ? snapshot(assignments.find(a => a.id === assignmentId)!) : {}) });
       try {
@@ -1132,7 +1262,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // The governance page supplies the temple from its authenticated overview.
     // Expose a service contact only to its EO and only when a single person qualifies.
     async courtOrderContact(raw: string, temple: {id:string; stateScope:string; jurisdiction:string}) {
-      const {assignment} = await context(raw);
+      const {assignment} = await context(raw, eoSeatOf);
       if (!store.staffAt || assignment?.role !== 'executive-officer' || assignment.institution !== temple.id) return;
       const now = clock();
       const eligible = (await store.staffAt(temple.stateScope)).filter(person => person.enabled &&
@@ -1143,21 +1273,30 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Internal menu projection only. Never serialize other assignments' grants into a profile.
     async taskSeats(raw: string) {
-      const { assignment, assignments } = await context(raw);
+      const { account, assignment, assignments } = await context(raw);
       if (!assignment) throw new AccessError(409, 'assignment_changed');
       const workspace = assignmentWorkspace(assignment.role);
-      return assignments.filter(a => a.institution === assignment.institution &&
+      // OM-1: the other seats at this place are already joined into the workspace, so search offers no "switch to" tasks for them.
+      return assignments.filter(a => account.developmentTester || options.joinSeats === false || a.id === assignment.id).filter(a => a.institution === assignment.institution &&
         assignmentWorkspace(a.role) === workspace && a.jurisdiction === assignment.jurisdiction)
         .map(a => ({ id: a.id, role: a.role, institution: a.institution, jurisdiction: a.jurisdiction,
           station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId, workspace,
           ...(a.eoFinal ? {eoFinal:true} : {}), ...(isSoleOfficer(a) ? { soleOfficer: true } : {}), contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
     },
     async profile(raw: string) {
-      const { account, assignment, assignments } = await context(raw);
+      const { account, assignment, assignments, seats } = await context(raw);
       const summary = ({ id, role, institution, jurisdiction, station, shift, caseId, workOrderId }: Assignment) => ({
         id, role, workspace: assignmentWorkspace(role), institution, jurisdiction, station, shift, caseId, workOrderId,
       });
-      return { active: assignment ? { ...summary(assignment), ...(assignment.eoFinal ? {eoFinal:true} : {}), ...(isSoleOfficer(assignment) ? { soleOfficer: true } : {}), permissions: grantedPermissions(assignment) } : null, assignments: assignments.map(summary),
+      // OM-1: the workspace shows what all the person's seats at this place allow, joined (menu, pages, search). This is a view only: every
+      // action is still authorized as the one seat that may do it (authorize above). `roles` lists the seats' roles, primary first.
+      const station = assignment?.station ?? seats.find(x => x.station)?.station;
+      return { active: assignment ? { ...summary(assignment), ...(station ? { station } : {}), ...(seats.some(x => x.eoFinal) ? {eoFinal:true} : {}), ...(isSoleOfficer(assignment) ? { soleOfficer: true } : {}),
+        permissions: [...new Set(seats.flatMap(x => grantedPermissions(x)))], ...({ roles: [...new Set(seats.map(x => x.role))], person: account.displayName } as { roles?: string[]; person?: string }) } : null, assignments: assignments.map(summary),
+        // One row per place for the place picker (only a person working at two places sees it).
+        places: placePrimaries(account.developmentTester || options.joinSeats === false ? [] : assignments).map(summary),
+        // false: this account acts as one seat at a time (development testers, demo personas) and still switches seats.
+        joined: !account.developmentTester && options.joinSeats !== false, seatIds: seats.map(x => x.id),
         // The signed-in person's name for the assignment switcher in the top bar (their own name only).
         ...(account.displayName ? { name: account.displayName } : {}) };
     },
@@ -1180,16 +1319,19 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return (await store.staffAt(institution)).filter(a=>!a.developmentTester);
     },
     async activeActor(raw: string) {
-      const { account, assignment, assignments } = await context(raw);
+      const { account, assignment, assignments, seats } = await context(raw);
       const verifier = assignment && !account.developmentTester && verifierSeat(assignments,assignment,'module.tasks.assign',account.personId,clock());
       // Supervisor decisions this person also holds: their own requests escalate to the EO (src/escalation.ts).
-      const own = account.developmentTester ? [] : selfApprovals(assignments, assignment, clock());
-      return { personId: account.personId, assignment, ...(verifier ? {scholarshipVerifier: verifier.id} : {}), ...(own.length ? { selfApprovals: own } : {}), synthetic: !!(account.synthetic || account.developmentTester) };
+      // OM-1: a request is raised from the person's working seat, so the rule looks past an EO seat to the person's other seat there.
+      const own = account.developmentTester ? [] : selfApprovals(assignments, seats.find(seat => !eoSeatOf(seat)) ?? assignment, clock());
+      // OM-1: the services check the person's working seat with roleDecision; it carries the other seats here, so a check passes as the
+      // first seat that may do it (src/roles.ts withPlaceSeats). Development testers keep their one picked seat.
+      return { personId: account.personId, assignment: assignment && withPlaceSeats(assignment, seats), ...(verifier ? {scholarshipVerifier: verifier.id} : {}), ...(own.length ? { selfApprovals: own } : {}), synthetic: !!(account.synthetic || account.developmentTester) };
     },
     ...lifecycle,
     sweepExpired,
     roster,
-    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles, addStaffMember, recordEnrollment, firstHireView,
+    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles, addStaffMember, recordEnrollment, uploadStaffPhoto, firstHireView,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),

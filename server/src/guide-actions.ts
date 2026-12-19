@@ -430,6 +430,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Device availability': [
     { label: 'Disable if needed', kind: 'Modify', anyOf: ['device.manage'] },
     { label: 'Restore service', kind: 'Modify', anyOf: ['device.manage'] },
+    { label: 'Remove for good', kind: 'Modify', anyOf: ['device.manage'] },
   ],
   'Offering revision': [
     { label: 'Request review', kind: 'Create', anyOf: ['catalogue.offering.submit'] },
@@ -541,6 +542,11 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Submit', kind: 'Modify', anyOf: ['module.tasks.assign'] },
     { label: 'Review', kind: 'Review', anyOf: ['policy.approve'] },
     { label: 'Close finding', kind: 'Modify', anyOf: ['module.tasks.assign'] },
+  ],
+  // TF-1: temple-managed funds (Hundi administrator proposes, the Executive Officer decides).
+  'Funds': [
+    { label: 'Propose', kind: 'Create', anyOf: ['finance.reconcile', 'temple.operations.read'] },
+    { label: 'EO decision', kind: 'Review', anyOf: ['temple.operations.read'] },
   ],
   'Hundi register': [
     { label: 'Register box', kind: 'Create', anyOf: ['hundi.count.record'] },

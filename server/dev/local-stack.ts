@@ -7,6 +7,7 @@ import { routedFunds } from '../src/workflow-verification.ts';
 // printer, the demo's logins (seeded with one generated password), and the reporting walkthrough hooks (/v1/dev/mart/*).
 import { mongoFunds } from '../src/funds-mongo.ts';
 import { mongoHospitality, mongoWorkforce } from '../src/hospitality-mongo.ts';
+import { counterInUse } from '../src/counter-in-use.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 import { makeFunds } from '../src/funds.ts';
@@ -16,6 +17,7 @@ import { makeFundCertificates } from '../src/fund-certificates.ts';
 import { makeFundValuables } from '../src/fund-valuables.ts';
 import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from '../src/fund-books.ts';
+import { loadHeads, makeFundHeads } from '../src/fund-heads.ts';
 import { makeHundi } from '../src/hundi.ts';
 import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
 import { randomBytes } from 'node:crypto';
@@ -126,7 +128,7 @@ export async function startLocalStack(env: Env = process.env) {
   const [store, oversight, credentials, evidence] = await Promise.all([mongoStore(db), mongoOversight(db), mongoCredentials(db), mongoEvidence(db)]);
   // Controlled fixture verifier, as in the in-memory demo: no face data exists in this stack.
   const providers = localPhoto(new URL(origin), '/nonexistent', async () => true);
-  const access = makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true });
+  const access = makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true, ...(env.MYPRAYER_JOIN_SEATS === '0' ? { joinSeats: false } : {}) });
   const registryStore = await mongoRegistry(db, evidence);
   // As in src/main.ts: insert-only compatibility migration and backfill; also aligns registry code counters with the seeded temples.
   await registryStore.migrate();
@@ -145,7 +147,8 @@ export async function startLocalStack(env: Env = process.env) {
   const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { devices, ...secrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
     tills: { cashTill: (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at) } });
   const testPrinter = localTestPrinter();
-  const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);
+  const printAgentStore = await mongoPrintAgents(db, evidence);
+  const printAgents = makePrintAgents(printAgentStore, devices, access);
   // Receipt images: private S3-compatible object storage (MYPRAYER_OBJECT_STORE_*; local MinIO in development). Without it, attaching a
   // receipt image is refused (image_storage_unavailable); nothing falls back to MongoDB.
   const objectConfig = s3ConfigFromEnv(env, true);
@@ -166,7 +169,9 @@ export async function startLocalStack(env: Env = process.env) {
     return holders.flatMap(a => a.assignments.filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > now))
       .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
   };
-  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt });
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt, printerWaiting: async (institution: string, printer: string) => (await printAgentStore.queue(institution, printer)).filter(j => j.status === 'queued' || j.status === 'leased' || j.status === 'dispatching').length, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+    // Late-bound: the hospitality store is built below (before any request).
+    tills: (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) }) });
 
   const sink = clickhouseSink(chUrl, chUser, chPassword, fetch, true);
   const forwarder = makeForwarder({ source: evidence, store: await mongoForwarderState(db), sink,
@@ -200,9 +205,10 @@ export async function startLocalStack(env: Env = process.env) {
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions),
     devAlertSweep: true };
   console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
+  await loadHeads(fundStore);
   setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
   // Accommodation and food/prasada over MongoDB transactions (same wiring as the demo).
   const hospitalityStore = await mongoHospitality(db, evidence);

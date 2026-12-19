@@ -49,7 +49,7 @@ function renderQueue(box) {
   box.querySelector('[data-gate-queue]').replaceChildren(...queue.map(s => {
     const li = document.createElement('li');
     li.dataset.pendingScan = s.scanId;
-    li.textContent = `#${s.seq} · scanned ${new Date(s.scannedAt).toLocaleTimeString()} · PENDING VERIFICATION · do not admit`;
+    li.textContent = `#${s.seq} · scanned ${new Date(s.scannedAt).toLocaleTimeString()} · Wait · do not let in yet`;
     return li;
   }));
 }
@@ -169,15 +169,15 @@ document.addEventListener('submit', async event => {
     scan.seq = nextSeq();
     store.set('queue', [...store.get('queue', []), scan]);
     renderQueue(box);
-    show(box, 'pending', 'PENDING VERIFICATION · do not admit yet', 'Offline: this scan is recorded and will be checked with the server when the connection returns.');
+    show(box, 'pending', 'Wait · do not let in yet', 'Offline: this scan is recorded and will be checked with the server when the connection returns.');
     input.focus();
     return;
   }
   try {
     const r = await post('/v1/admission/scan', { qr, scanId: scan.scanId, deviceId: deviceId() });
-    if (r.outcome === 'admitted') show(box, 'admitted', 'ADMIT 1', describe(r));
+    if (r.outcome === 'admitted') show(box, 'admitted', 'Let in', describe(r));
     else {
-      show(box, 'refused', 'DO NOT ADMIT', (messages[r.reason] ?? r.reason) + (r.firstAdmission ? ` First admitted ${new Date(r.firstAdmission.at).toLocaleString()} at ${r.firstAdmission.gate}.` : '') + (describe(r) ? ' · ' + describe(r) : ''));
+      show(box, 'refused', 'Stop', (messages[r.reason] ?? r.reason) + (r.firstAdmission ? ` First admitted ${new Date(r.firstAdmission.at).toLocaleString()} at ${r.firstAdmission.gate}.` : '') + (describe(r) ? ' · ' + describe(r) : ''));
       // Only a ticket refused for its booked slot can go to a supervised exception; every other refusal stands.
       if (r.reason === 'too_early' || r.reason === 'too_late') offerException(box, qr);
     }
@@ -186,7 +186,7 @@ document.addEventListener('submit', async event => {
     scan.seq = nextSeq();
     store.set('queue', [...store.get('queue', []), scan]);
     renderQueue(box);
-    show(box, 'pending', 'PENDING VERIFICATION · do not admit yet', 'No answer from the server. The scan is kept and will be confirmed on reconnect.');
+    show(box, 'pending', 'Wait · do not let in yet', 'No answer from the server. The scan is kept and will be confirmed on reconnect.');
   }
   input.focus();
 });
@@ -289,7 +289,7 @@ document.addEventListener('click', async event => {
     list.replaceChildren(...results.map(r => {
       const li = document.createElement('li');
       li.dataset.replayOutcome = r.outcome;
-      li.textContent = `#${r.seq ?? '?'} · ${r.outcome === 'admitted' ? 'CONFIRMED · ADMIT 1' : 'DO NOT ADMIT · ' + (messages[r.reason] ?? r.reason)}${describe(r) ? ' · ' + describe(r) : ''}${r.flags?.length ? ' · flags: ' + r.flags.join(', ') : ''}`;
+      li.textContent = `#${r.seq ?? '?'} · ${r.outcome === 'admitted' ? 'Confirmed · Let in' : 'Stop · ' + (messages[r.reason] ?? r.reason)}${describe(r) ? ' · ' + describe(r) : ''}${r.flags?.length ? ' · flags: ' + r.flags.join(', ') : ''}`;
       return li;
     }));
     show(box, results.every(r => r.outcome === 'admitted') ? 'admitted' : 'refused', `Confirmed ${results.length} pending scan${results.length === 1 ? '' : 's'}${answer.replayed ? ' (already confirmed earlier)' : ''}`,
@@ -333,6 +333,11 @@ document.addEventListener('submit', async event => {
     const r = await post('/v1/gate-devices/codes', { gate: form.querySelector('[name=gate]').value, name: form.querySelector('[name=name]').value });
     out.dataset.code = r.code;
     out.textContent = `Code for ${r.name} at gate ${r.gate}: ${r.code} (expires ${new Date(r.expiresAt).toLocaleTimeString()}). It is shown only once.`;
+    // PR-1: on the Gate phones tab the code is shown large, to read out.
+    if (out.classList.contains('ct-gate-code')) {
+      const big = document.createElement('b'); big.textContent = r.code;
+      out.replaceChildren(`Type this on ${r.name} (Gate page). Works until ${new Date(r.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Shown once.`, big);
+    }
   } catch (e) { error.textContent = e.message === 'invalid_gate' ? 'Enter the gate ID, e.g. gate-demo-01.' : 'The code could not be issued.'; }
 });
 

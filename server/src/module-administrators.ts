@@ -19,7 +19,9 @@ export const MODULE_REQUEST = 'registry.module.request';
 
 export const moduleAdministrators: Readonly<Record<string, ModuleAdministrator>> = Object.freeze({
   'ticketing-administrator': { module: 'ticketing', label: 'E-ticket administrator', from: ['ticketing-supervisor', 'device-support'],
-    add: ['slot.configure', 'ticket.slot.configure', 'catalogue.offering.submit', 'counter.manage'] },
+    // tariff.read and tariff.propose: the administrator sets up tickets, asks for prices and adds days (Shashi 2026-12-19, decision card in
+    // "Redesign E-tickets"); the price itself is still approved by someone else (tariff.approve, never the requester).
+    add: ['slot.configure', 'ticket.slot.configure', 'catalogue.offering.submit', 'counter.manage', 'tariff.read', 'tariff.propose'] },
   'hundi-administrator': { module: 'funds', label: 'Hundi administrator', from: ['finance-approver'], add: ['finance.reconcile', 'asset.read', 'asset.custody.record'] },
   'accommodation-administrator': { module: 'accommodation', label: 'Accommodation administrator', from: ['accommodation-supervisor', 'module-supervisor'],
     add: ['room.booking.write', 'room.checkin', 'room.checkout', 'room.task.read'] },

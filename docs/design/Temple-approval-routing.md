@@ -236,3 +236,74 @@ This applies to the registry modules, e-tickets and donations/hundi alike. The M
 - **UR-2 EO edits.** The temple Executive Officer can add people, add roles and remove roles directly. Because the EO is the final approver, an EO's change is granted at once (recorded with reason `eo_direct`). The EO's own EO role stays with the Ministry.
 - **UR-3 Removals are immediate.** Removing a role or a person needs no approval; it ends the assignment and signs the person out (reason `role_change` / `offboarding`). History is kept.
 - **UR-4 One page.** Users & Roles (/temple/users) is the single place to find, add, change and remove people; Add a person creates the account and sends the first roles in one step. Staff & Budgets (/temple/staffing) shows the contract-labour budget first, then tabs for contract workers, temple staff, pay and attendance, and history. Daily rates are entered as rows.
+
+## PH-1 Staff photo upload (Shashi, 2026-12-19, decision card "Add photo upload")
+
+- The cashier face check before printing needs a reference photo. Until now the app only recorded a reference number from an outside photo desk, once.
+- Now the Staff administrator (anyone with `staff.account.create`, the EO included) uploads a person's photo on Add a person or on the person's page in Users & Roles. Never their own photo.
+- Replacing a photo needs a reason (3 to 250 characters). The old photo stops working at once (sessions tied to it must sign in again); both photos stay stored, and the change is audited (`photo_enrollment_uploaded`, `photo_enrollment_replaced`).
+- JPEG only, up to 2 MB after the page shrinks it to 720 pixels; on the local camera stack the same face model checks there is exactly one face before saving.
+- Photos are kept in `staff_photo_references` (database), used only for the face check. Only the local camera stack (`PHOTO_MODE=opencv`) offers upload; where an outside photo service keeps photos, upload is refused (`photo_upload_unavailable`) and that service's own enrolment step must be added before release.
+- The retired Photo Enrollment Operator role stays retired; messages that named it now name the Staff administrator.
+
+## CR-1 Counters: pause and remove (Shashi, 2026-12-19)
+
+Mockup approved 2026-12-19 ("go ahead", covering the backend changes): https://claude.ai/artifact/GnXqWXRhuQEgMtBTKPiJJn
+
+- One Counters page (`/temple/counters`) with a panel per counter: worker, what it sells, printer, pause or remove. Printers and gate phones stay on `/temple/devices` (tabs). `/temple/counter/tickets` keeps working.
+- Pause (`/v1/devices/status`, counter → disabled) is refused with `sale_waiting` while a sale started by someone stationed at the counter is active and unexpired.
+- Remove (`/v1/devices/counters/remove`, `device.manage`, reason 5–300): refused with `sale_waiting`, `cash_not_handed_over` (a till of the counter is still open: issued, open or closing) or `worker_on_counter` (an active assignment is stationed there). The record stays (status disabled, `removedAt/By/Reason`), so printing and selling keep refusing it; it leaves every list, cannot be re-enabled, given tickets or registered again (`counter_removed`, `device_exists`). Evidence: `ticketing.device.counter.remove`.
+- Cash handover (`/temple/counter/tills`): one card per till with its steps; same forms and rules.
+
+## CR-2 — Cashier's own sales and drawer amount (Shashi, 2026-12-19)
+
+- The cashier sees their own sales at their own counter since they opened their till (or, with no till, since their last close): per ticket (sales, people, amount), refunds, by payment (cash, UPI, card) and the total.
+- The cash that should be in the drawer is shown to the cashier before counting: starting cash + cash sales − cash refunds, the same ledger entries the close uses (Shashi chose "Show amounts and drawer total").
+- The receiving administrator still counts blind; variance rules, tolerance and finance approval are unchanged.
+- Shown on the sell screen ("My sales" button) and beside the close count (/temple/counter/work?close=1), with a live "You counted ₹X / it should be ₹Y" line. Read-only; audit event `ticketing.sales.summary`.
+
+## CR-3 — Cash taken before the till opened (Shashi, 2026-12-19, "Include it, on its own line")
+
+- Cash a cashier takes at their counter without a till (before their till is opened) goes into the same drawer. My sales shows it on its own line ("Cash taken before the till opened"), and "Should be in the drawer" includes it.
+- The till close expects it too: expected = starting cash + cash taken into the till − cash refunds + cash taken without a till at this counter since the cashier's last close. The close records it (cashBeforeTillMinor, cashBeforeTill) and the Cash handover card shows it. The close moves "last close" forward, so it is never counted twice.
+
+## CR-1b — Remove takes the counter's workers off (Shashi, 2026-12-19)
+
+- Remove counter no longer refuses because a worker is stationed there. Once nothing else blocks it (no sale waiting for payment, the day's cash handed over), each cashier or gate worker at that counter keeps their role but is taken off the counter (their counter assignment ends, an identical one with no counter starts) and is signed out. Same permission as Remove (device.manage); evidenced per worker.
+
+## EP-1 — Error pop-up instead of raw error text (Shashi, 2026-12-19)
+
+- When the browser itself opens an address that answers with an error (a link, a form sent without the page script, a typed address), the staff site answers with a small page: a pop-up in plain words, a "Go back" button (to the page the person came from) or "Sign in" when the sign-in ended, and the error reference in small print. Scripts (fetch) still receive the same JSON; status codes, refusals and audit are unchanged.
+
+## PR-1 — Printers and Gate phones tabs; Remove printer (Shashi, 2026-12-19; mockup https://claude.ai/artifact/B1NqgeovM5Nke4dsL38Pas approved "go ahead and implement")
+
+- The Devices page is replaced by two tabs of Counters: Printers (/temple/counters?tab=printers, ?printer=<id> opens a panel) and Gate phones (?tab=gates, &add=1 to add, &phone=<id> to open). /temple/devices redirects there; /temple/devices?classic=1 keeps the old list. Same endpoints and rules for every existing form.
+- New: POST /v1/devices/printers/remove (device.manage, reason 5–300). Refused while tickets wait to print on it (print agent queue: queued, leased or dispatching) with print_jobs_waiting, and for a removed printer (printer_removed). A printer at a counter is taken off it. The record stays (disabled + removedAt): it cannot be re-enabled, moved or registered again; tickets already printed keep its name. Evidence: ticketing.device.printer.remove.
+- Gate phones: Remove phone = the existing revoke; Cancel code = the existing code cancel; the phone changes its own key (no admin button).
+
+## OM-1 · One menu for all jobs, no role switching (Shashi, 2026-12-19)
+
+- A person no longer switches between their jobs. All their open assignments at one place (same temple or Ministry office, same district) are
+  joined: sign-in starts work at once, and the menu, search and pages show what all those jobs allow.
+- Authorization (Shashi's decision card, 2026-12-19: "any job may act"): each action is still decided as exactly one assignment, the first of
+  the person's joined assignments that may do it (`access.authorize`, and `roleDecision` on the working seat from `access.activeActor`, which
+  carries the others). Station, case, work-order and authority-instrument bindings stay per assignment. The audit for `authorize` names the
+  assignment that acted.
+- Unchanged person checks: nobody decides their own request (initiator), the same-person rule escalates to the EO, a hundi witness is never the
+  counter, refunds keep two levels.
+- Kept apart: two counters or gates (the person picks one at sign-in) and two places (a temple and the Ministry: a place picker in the jobs card).
+- Off for development testers and the demo's persona fixtures (`joinSeats: false`, `MYPRAYER_JOIN_SEATS=1` turns it on in the demo).
+
+## ED-1 · Only the EO approves reprints, gate exceptions and room blocks (Shashi, 2026-12-19)
+
+Shashi, 2026-12-19 19:30 IST: "only EO can do this work". At an EO-final temple, `ticket.reprint.approve`, `admission.exception.approve`
+and `room.block.approve` are the Executive Officer's alone, for every request, escalated or not. This replaces the 2026-12-14 rule
+(RS-7..RS-9) under which the supervisor or module administrator on the spot decided them and the EO decided only same-person escalations.
+
+- `src/roles.ts` template: at an EO-final temple no role but the EO holds the three decisions (the ticketing and accommodation
+  supervisors and administrators lose them, so they see no approve buttons, no Reprints page and no Gate exceptions page).
+- `src/escalation.ts` `escalationRefusal`: the EO decides ordinary requests too; anyone else at an EO-final temple is refused
+  (`escalated_to_eo`). `selfApprovals` finds nothing below the EO, so no new request carries an escalation stamp; older stamped records still go to the EO.
+- Unchanged: the requester never decides their own request; the EO still needs a current authority instrument for each decision.
+  A temple that is not EO-final keeps its supervisor deciding.
+

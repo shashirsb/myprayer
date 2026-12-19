@@ -1,15 +1,17 @@
 // The work view (src/fund-ux.ts): choice buttons, number pads, live totals and the waiting work in the side panel.
 // Presentation only. Every form keeps its own fields; these controls write into them, and the server still checks everything.
 const laptop = matchMedia('(min-width:960px)');
+// Every e-ticket page: set up, counters, selling, gate, refunds and the public booking desk.
+const ETICKET = /^\/temple\/(catalogue|slots|counter|counters|devices|reprints|gate|refunds|policies|settings|finance)(\/|$)/;
 const el = (tag, text, className) => { const n = document.createElement(tag); if (text) n.textContent = text; if (className) n.className = className; return n; };
 const paise = v => /^\d{1,10}(\.\d{1,2})?$/.test(String(v).trim()) ? Math.round(Number(v) * 100) : null;
 const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const changed = input => { input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); };
 
 // A short list becomes buttons. The select stays in the form (out of sight) and holds the value.
-function pills(select) {
+function pills(select, allowEmpty = false) {
   const options = [...select.options];
-  if (select.dataset.pills || select.multiple || options.length > 7 || options.length < 2 || options.some(o => !o.value)) return;
+  if (select.dataset.pills || select.multiple || options.length > 7 || options.length < 2 || (!allowEmpty && options.some(o => !o.value))) return;
   const label = select.closest('label');
   if (!label) return;
   select.dataset.pills = '1';
@@ -142,6 +144,8 @@ function enhance() {
     form.querySelectorAll('input[data-keypad]:not([data-keypad=pieces])').forEach(input => input.closest('label').after(pad(() => input, 'Number pad')));
     forms[form.dataset.form]?.(form);
   });
+  // E-ticket sale (mockup F15): how the devotee pays is one tap. "Not recorded" stays a choice, as on the list.
+  document.querySelectorAll('form[data-form="order-create"] select[name=tender]').forEach(select => pills(select, true));
 }
 
 // ---- Waiting work in the side panel ----
@@ -155,10 +159,17 @@ async function otherWork(queue) {
   if (!data || !queue.isConnected || queue.querySelector('[data-elsewhere]')) return;
   // The list page behind an open record: its own waiting work is already shown.
   const here = location.pathname.replace(/\/(receipts|openings|boxes|remittances|new)(\/.*)?$/, '').replace(/(\/valuables)\/.*$/, '$1');
-  const rows = (data.items ?? data.rows ?? []).filter(r => r.count > 0 && r.priority !== 'info' && /^\/(temple\/(donations|hundi)|ministry\/(funds|modules\/finance))/.test(r.href) && here !== r.href.split('?')[0]);
+  // E-ticket pages (mockup F01..F31, 2026-12-19) list every e-ticket job, this page's too, as the panel holds nothing else.
+  const tickets = queue.hasAttribute('data-eticket-queue');
+  const module = tickets ? ETICKET : /^\/(temple\/(donations|hundi)|ministry\/(funds|modules\/finance))/;
+  const rows = [...(tickets ? (data.approvals ?? []).map(a => ({ ...a, count: a.count ?? 1 })) : []), ...(data.items ?? data.rows ?? [])].filter(r => r.count > 0 && r.priority !== 'info' && module.test(r.href) && (tickets || here !== r.href.split('?')[0]));
+  if (tickets) {
+    const title = queue.querySelector('h2');
+    if (title) title.textContent = rows.length ? (rows.length === 1 ? '1 thing needs you' : rows.length + ' things need you') : 'Nothing is waiting for you';
+  }
   if (!rows.length) return;
   const box = el('div'); box.dataset.elsewhere = '';
-  box.append(el('h2', 'On other pages'));
+  if (!tickets) box.append(el('h2', 'On other pages'));
   const list = el('ul');
   for (const r of rows.slice(0, 3)) {
     const a = el('a'); a.href = r.href;
@@ -169,6 +180,7 @@ async function otherWork(queue) {
   // The menu below keeps its place when these rows arrive above it.
   const side = queue.closest('#sidebar'), row = side?.querySelector('.nav-list [aria-current=page]'), was = row?.getBoundingClientRect().top;
   queue.append(box);
+  // Never scroll the panel to the top here: the chosen menu row stays where menu.js put it (fix b189dbf, lost once in 40d201d).
   if (side && row?.getClientRects().length) side.scrollTop += row.getBoundingClientRect().top - was;
 }
 function place() {
@@ -182,6 +194,18 @@ function place() {
       side.querySelector('.mobile-menu-head')?.after(fresh);
       void otherWork(fresh);
     } else if (moved) void otherWork(moved);
+    else if (ETICKET.test(location.pathname) || document.querySelector('#main [data-eticket-today]')) {
+      // An e-ticket page with no list of its own: the panel shows the viewer's e-ticket jobs from the workload.
+      const queue = el('div', '', 'work-queue');
+      queue.setAttribute('role', 'region'); queue.setAttribute('aria-label', 'Your e-ticket jobs');
+      queue.dataset.workQueue = ''; queue.setAttribute('data-eticket-queue', '');
+      queue.append(el('h2', 'Your e-ticket jobs'));
+      // Added after menu.js put the menu back, so the chosen row is held at its height while the list goes in above it.
+      const row = side.querySelector('.nav-list [aria-current=page]'), was = row?.getBoundingClientRect().top;
+      side.querySelector('.mobile-menu-head')?.after(queue);
+      if (row?.getClientRects().length) side.scrollTop += row.getBoundingClientRect().top - was;
+      void otherWork(queue);
+    }
   } else if (moved && body) body.prepend(moved);
   current();
 }

@@ -72,21 +72,20 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
     `<p>${escapeHtml(receipt.slot.date)} · ${escapeHtml(slotTimeLabel(receipt.slot))}${isWholeDay(receipt.slot) ? '' : ' IST'}</p>` +
     `<p>1 person · ${money(receipt.unitAmountMinor)}</p><small>No admission code issued</small></div></details>` : '';
   const enroll = configured && printing.stepUp.enrollmentRequired && (remaining>0 || printing.reprints.some(r=>r.status==='approved' && !r.dispatched) || printing.jobs.some(j=>j.status==='failed_no_paper')) ?
-    '<section class="approval-next" data-print-blocked="enrollment"><b>Photo enrollment needed before printing</b>' +
+    // PH-1 (2026-12-19): the photo is added by the Staff administrator in Users & Roles; the retired photo enrolment operator is not named.
+    '<section class="approval-next" data-print-blocked="enrollment"><b>Your photo is needed before printing</b>' +
     '<p>Payment is recorded. Do not collect it again. A cashier photo is required for the identity check, even with a test printer.</p>' +
-    (simulated && printing.stepUp.localCashier ?
-      '<p>For this local test account, run <code>zsh ~/Documents/ChatGPT/myprayer/vajra-ux/server/dev/enroll-nanjungudu.command</code> in Terminal on the test Mac. Choose your own photo.</p>' :
-      '<p>Ask the Photo Enrollment Operator to register your staff photo.</p>') +
+    '<p>Ask the Staff administrator to add your photo in Users &amp; Roles.</p>' +
     '<p>Sign in again as Cashier. Reopen this receipt, select Verify face to print and follow the camera instructions. Then select Print tickets once.</p></section>' : '';
   const role = (name:string,i:number) => '<strong>'+name+'</strong>'+(contacts[i] ? ' <small>'+escapeHtml(contacts[i])+'</small>' : '');
   const help = !remaining || !printing.can.print || printing.printers.length || !station ? '' :
     '<div class="approval-next"><b>Payment received. Keep this receipt and do not charge again.</b>' +
     '<p>An open till lets you take cash. Printing also needs a registered counter and an active printer.</p>' +
-    (!printing.counter || printing.counter.status==='active' ? '<p>'+role('Ticketing Supervisor',0)+' · Services › Devices › Register. Check counter <b>'+escapeHtml(station)+'</b> and its printer. Register only missing devices.</p>' : '') +
-    '<p>'+role('Ticketing Supervisor',1)+' · Services › Devices. Check that the counter and printer are enabled and select Assign printer if needed.</p>' +
+    (!printing.counter || printing.counter.status==='active' ? '<p>'+role('E-ticket administrator',0)+' · E-tickets › Counters › Printers tab › Register. Check counter <b>'+escapeHtml(station)+'</b> and its printer. Register only missing devices.</p>' : '') +
+    '<p>'+role('E-ticket administrator',1)+' · E-tickets › Counters › Open this counter. Check that the counter is not paused and its printer is ready; choose Change printer (Assign printer) if needed.</p>' +
     '<p>Cashier · Refresh this receipt, complete any required checks and select Print tickets once.</p></div>';
   const place = !printing.counter ? '<p data-print-blocked="counter">'+(station ? 'Counter '+escapeHtml(station)+' is missing from the temple device register.' : 'No counter on this assignment. Check My assignment or ask the access administrator to assign a station.')+'</p>'
-    : printing.counter.status !== 'active' ? `<p data-print-blocked="counter-disabled">${escapeHtml(printing.counter.name)} is disabled. Printing is not possible until a ticketing supervisor re-enables it.</p>`
+    : printing.counter.status !== 'active' ? `<p data-print-blocked="counter-disabled">${escapeHtml(printing.counter.name)} is disabled. Printing is not possible until the E-ticket administrator switches it on again.</p>`
     : !printing.printers.length ? `<p data-print-blocked="printer">No active printer is assigned to ${escapeHtml(printing.counter.name)}.</p>`
     : `<p data-counter="${escapeHtml(printing.counter.id)}">Counter: <strong>${escapeHtml(printing.counter.name)}</strong></p>`;
   const purpose = printing.counter ? 'print:' + printing.counter.id : '';

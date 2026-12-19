@@ -87,7 +87,7 @@ function feedsSection(v: Ext) {
   const rows = v.feeds.map(d => [e(d.code), e(d.zone), `<span data-feed="${e(d.code)}:${d.status}:${d.stale ? 'stale' : 'fresh'}">${state(d.status)} ${d.stale ? chip('Stale', 'warn') : chip('Reporting', 'ok')}</span>`,
     `<span data-feed-occupancy="${e(d.code)}:${d.occupancy}">${d.occupancy}</span>`, `${d.entries} in · ${d.exits} out · ${d.readings} readings`, `<span data-feed-gaps="${e(d.code)}:${d.gaps}">${d.gaps}</span>`, d.lastReadingAt ? e(ist(d.lastReadingAt)) : '—',
     d.status === 'active' && v.can.control ? form('/v1/festival/feeds/revoke', 'festival-feed-revoke', hidden('feed', d.id) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Revoke', true) : '']);
-  const register = v.can.control && (f.status === 'approved' || f.status === 'live') ? `<form data-feed-register action="/v1/festival/feeds" method="post">${hidden('festival', f.id)}${input('code', 'Feed code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"')}${
+  const register = v.can.control && (f.status === 'approved' || f.status === 'live') ? `<form data-feed-register action="/v1/festival/feeds" method="post">${hidden('festival', f.id)}${input('code', 'Feed code', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"')}${
     select('zone', 'Zone', f.zones.map(z => [z.code, `${z.code} · ${z.name}`]))}<button type="submit" class="btn-secondary">Register gate counter feed</button><p role="alert" data-form-error></p><output data-feed-key hidden></output></form>
     <p class="consequence">The device key is shown once here and stored only as a hash. Devices post readings to /v1/festival/feed/readings with it (development: dev/festival-feed-sim.ts).</p>` : '';
   return section('Attendance feeds', table({ caption: 'Gate counter feeds', head: ['Feed', 'Zone', 'State', 'Occupancy', 'Totals', 'Gaps', 'Last reading', ''], attrs: 'data-feeds', rows, empty: 'No feeds registered.' }) + register);
@@ -108,7 +108,7 @@ function forecastSection(v: Ext, p: Plan) {
   const f = v.festival, cur = p.current;
   const rows = cur ? cur.rows.map(r => {
     const acc = p.accuracy?.rows.find(a => a.day === r.day && a.zone === r.zone);
-    return [e(r.day), e(r.zone), String(r.capacity), `<span data-forecast="${e(r.day)}:${e(r.zone)}:${r.expectedPeak}:${r.basis}">${r.expectedPeak}</span>`, `${r.percent}% ${r.level === 'red' ? chip('Red', 'danger') : r.level === 'amber' ? chip('Amber', 'warn') : chip('Green', 'ok')}`,
+    return [e(r.day), e(r.zone), String(r.capacity), `<span data-forecast="${e(r.day)}:${e(r.zone)}:${r.expectedPeak}:${r.basis}">${r.expectedPeak}</span>`, `${r.percent}% ${r.level === 'red' ? chip('Red', 'danger') : r.level === 'amber' ? chip('Amber', 'warn') : chip('Normal', 'ok')}`,
       r.basis === 'history' ? `${r.samples} earlier festival(s)` : chip('No history: default share', 'neutral'), r.recommendedPerHour === null ? '—' : String(r.recommendedPerHour), String(r.recommendedMarshals),
       acc?.actual === null || !acc ? '—' : `<span data-forecast-actual="${e(r.zone)}:${acc.actual}">${acc.actual} (${acc.errorPercent! > 0 ? '+' : ''}${acc.errorPercent}%)</span>`];
   }) : [];

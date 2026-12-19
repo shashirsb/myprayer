@@ -10,6 +10,7 @@
 //   M10-04  assisted access-code recovery at the help desk: the code goes again by SMS to the number on the case, never to the staff screen.
 // Rules GR-9 … GR-18 (src/grievance-rules.ts) are PROPOSED values read per temple from the Ministry rule path; none is departmental policy.
 // Evidence carries identifiers, counts and flags only: never complaint text, names, phone numbers, addresses, file content or codes.
+import { ownCase } from './roles.ts';
 import { forLine } from './approval-line.ts';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
@@ -790,7 +791,7 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
   // Support facts of one case (attachments, appeals, feedback) for its readers; attachments listed only to those who may open them.
   async function forCase(session: string, id: string) {
     const op = await operation(session, 'grievance.support.case.read');
-    const c = await loadCase(op, id, (x, place) => isRoute(op, place) || isAssignee(op, x) || isOverseer(op, place) || can(op, P.resolve, place, { caseId: op.actor.assignment?.caseId }), [P.route, P.resolve, ...P.oversight]);
+    const c = await loadCase(op, id, (x, place) => isRoute(op, place) || isAssignee(op, x) || isOverseer(op, place) || can(op, P.resolve, place, { ...ownCase(op.actor.assignment) }), [P.route, P.resolve, ...P.oversight]);
     const list = await store.find('supportRecords', { institution: c.institution, caseId: c.id }, 500);
     const opens = isRoute(op, placeOf(c)) || isAssignee(op, c);
     return { case: { id: c.id, number: c.number, status: c.status, appeals: c.appeals ?? 0, reopenedAt: c.reopenedAt ?? null, excludedOfficers: c.excludedOfficers ?? [] },

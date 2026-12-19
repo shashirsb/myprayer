@@ -159,23 +159,23 @@ test('print workflow on the local test adapter follows administration: new print
 test('drawer: device support and the supervisor see the counters drawer; a cashier does not', async () => {
   // The ticketing supervisor registers devices too (the retired device support role, roles-simplify RS-1).
   const { w, h, support, supervisor } = await world();
-  const page = (await h.request('/temple?area=device', supervisor.a)).text;
+  const page = (await h.request('/temple/devices?classic=1', supervisor.a)).text;
   assert.match(page, /data-devices data-can-register="true" data-can-manage="true"/);
   assert.match(page, /data-counter="syn-counter-01" data-counter-status="active"/);
   assert.match(page, /data-form="printer-assign"/);
   assert.match(page, /data-no-printer/, 'counter 3 has no printer');
-  assert.match(page, /data-print-setup.*Printing is blocked.*Registers devices · Ticketing Supervisor.*Assigns printers · Ticketing Supervisor/);
-  const reg = (await h.request('/temple?area=device', support.a)).text;
+  assert.match(page, /data-print-setup.*Printing is blocked.*Registers devices · E-ticket administrator.*Assigns printers · E-ticket administrator/);
+  const reg = (await h.request('/temple/devices?classic=1', support.a)).text;
   assert.match(reg, /data-can-register="true" data-can-manage="false"/);
   assert.match(reg, /data-form="counter-register"/);
   assert.doesNotMatch(reg, /data-form="printer-assign"/);
-  assert.equal((await h.request('/temple?area=device', w.cashier.a)).status, 404);
+  assert.equal((await h.request('/temple/devices?classic=1', w.cashier.a)).status, 404);
   assert.equal((await h.request('/v1/devices', w.cashier.a)).status, 403);
 });
 
 test('devices page: Counters and Printers tabs, a Register disclosure in each, one collapsed row per device', async () => {
   const { h, supervisor } = await world();
-  const page = (await h.request('/temple/devices', supervisor.a)).text;
+  const page = (await h.request('/temple/devices?classic=1', supervisor.a)).text;  // PR-1: the old list stays behind ?classic=1
   assert.match(page, /<section class="section device-tab" id="counters"[^>]*><div class="section-head"><h2>Counters \(3\)<\/h2>/);
   assert.match(page, /<section class="section device-tab" id="printers"[^>]*><div class="section-head"><h2>Printers \(\d+\)<\/h2>/);
   assert.match(page, /<details class="device-new"[^>]*><summary>\+ Register a counter<\/summary><form data-drawer-form data-form="counter-register"/);

@@ -24,7 +24,7 @@ import { ObjectStoreError } from './object-store.ts';
 import type { ObjectStore } from './object-store.ts';
 import { processReceiptImage } from './receipt-image-process.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
-import { assignmentWorkspace, grantedPermissions, needsWorkOrder, roleDecision } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, needsWorkOrder, roleDecision, ownCase } from './roles.ts';
 import type { Assignment } from './roles.ts';
 import { istDay } from './settlement.ts';
 
@@ -94,7 +94,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
     const seq = await tx.nextNumber(institution, 'ASSETS-' + series);
     return { seq, number: `${temple?.registryCode ?? institution}/${series}/${String(seq).padStart(6, '0')}` };
   };
-  const readExtra = (op: Operation) => ({ ...readAs(op), caseId: op.actor.assignment?.caseId });
+  const readExtra = (op: Operation) => ({ ...readAs(op), ...ownCase(op.actor.assignment) });
   const isReader = (op: Operation, place: Place) => P.read.some(p => can(op, p, place, readExtra(op)));
   // The current assignee of an order, acting under the very assignment the order was assigned to and within its work binding.
   const isAssignee = (op: Operation, w: WorkOrder, permissions: string[] = P.assigned) => !!w.assignee && w.assignee.personId === op.actor.personId

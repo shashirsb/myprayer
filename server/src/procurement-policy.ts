@@ -57,7 +57,7 @@ const int = (label: string, min: number, max: number): Spec => ({ label, type: '
 const bool = (label: string): Spec => ({ label, type: 'bool' });
 export const procurementRules: ProcurementRule[] = [
   { id: 'PX-1', title: 'Multi-line indents and budget heads',
-    rule: 'A kitchen lead or executive officer raises an indent of one or more lines (an ingredient for the kitchen or a sanitation consumable), each with a quantity and an estimated rate, charged to an approved budget head of the financial year. A different person with purchase approval power and a current authority instrument covering the estimate approves or rejects it with a reason. With the hard stop on, an order that would take a head past its allotment is refused.',
+    rule: 'A kitchen lead or executive officer raises an indent of one or more lines (an ingredient for the kitchen, a sanitation consumable or other goods such as bulbs, pooja items and stationery), each with a quantity and an estimated rate, charged to an approved budget head of the financial year. A different person with purchase approval power and a current authority instrument covering the estimate approves or rejects it with a reason. With the hard stop on, an order that would take a head past its allotment is refused.',
     rationale: 'Every purchase must be needed, estimated, approved by an independent authority and funded by an approved budget.', approver: finance,
     parameters: { maxIndentLines: int('Most lines in one indent', 1, 100), budgetHardStop: bool('Refuse orders beyond the budget allotment') } },
   { id: 'PX-2', title: 'Budget allotment',
@@ -70,7 +70,7 @@ export const procurementRules: ProcurementRule[] = [
     parameters: { minQuotes: int('Minimum quotations', 1, 10), singleQuoteBelowMinor: int('A single quotation is enough below (rupees)', 0, 10_00_000), quoteCeilingMinor: int('Tender or rate contract needed above (rupees)', 0, 1_00_00_000),
       lowestUnlessJustified: bool('Lowest quotation unless justified') } },
   { id: 'PX-4', title: 'Purchase orders',
-    rule: 'The procurement officer prepares a priced purchase order from the selected quotation, tender award or rate contract. A different person with purchase approval power and an authority instrument covering the order value (with tax) approves it, never the preparer or the indent raiser. Approval commits the budget and opens each ingredient line for goods receipt in stores.',
+    rule: 'The procurement officer prepares a priced purchase order from the selected quotation, tender award or rate contract. A different person with purchase approval power and an authority instrument covering the order value (with tax) approves it, never the preparer or the indent raiser. Approval commits the budget and opens each ingredient and other-goods line for goods receipt in stores.',
     rationale: 'A priced, independently approved order is the basis of receipt, invoice matching and payment.', approver: finance,
     parameters: { poApproverNotPreparer: bool('Approver is not the preparer or raiser') } },
   { id: 'PX-5', title: 'Supplier invoice and three-way match',

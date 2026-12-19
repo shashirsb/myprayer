@@ -28,7 +28,7 @@ import { ObjectStoreError } from './object-store.ts';
 import type { ObjectStore } from './object-store.ts';
 import { processReceiptImage } from './receipt-image-process.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
-import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision, ownCase } from './roles.ts';
 import type { Assignment } from './roles.ts';
 import type { RitualDelivery } from './rituals.ts';
 import { seriesDays } from './rituals.ts';
@@ -122,7 +122,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
     const seq = await tx.nextNumber(institution, 'SANITATION-' + series);
     return { seq, number: `${temple?.registryCode ?? institution}/${series}/${String(seq).padStart(6, '0')}` };
   };
-  const readExtra = (op: Operation) => ({ ...readAs(op), caseId: op.actor.assignment?.caseId });
+  const readExtra = (op: Operation) => ({ ...readAs(op), ...ownCase(op.actor.assignment) });
   const fullReader = (op: Operation, place: Place) => P.read.some(p => can(op, p, place, readExtra(op)));
   const assignedReader = (op: Operation, place: Place) => P.assigned.some(p => can(op, p, place));
   const inspector = (op: Operation, place: Place) => P.inspect.some(p => can(op, p, place));

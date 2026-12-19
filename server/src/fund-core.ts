@@ -7,7 +7,8 @@ import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import type { EvidenceInput } from './evidence.ts';
 import type { FundPolicy } from './fund-policy.ts';
-import { policyFor } from './fund-policy.ts';
+import { policyFor, validPolicy } from './fund-policy.ts';
+import { cachedHeads, loadHeads, withHeads } from './fund-heads-cache.ts';
 import type { FundStore, FundTx } from './funds-store.ts';
 import { tenantEvent } from './registry.ts';
 import type { TempleRecord } from './registry.ts';
@@ -30,7 +31,7 @@ export class FundRefusal extends Error {
 }
 export class Retry extends Error {}
 // Reasons returned as-is on 403 (none reveals another temple's data); other 403s are reported as permission_denied.
-const explicit = new Set(['not_module_administrator', 'crew_not_engaged', 'not_round_assignee', 'inspector_not_independent', 'reinspector_not_independent', 'not_action_owner', 'round_not_assigned', 'self_witness_refused', 'self_review_refused', 'witness_not_eligible', 'witness_already_signed', 'fresh_verification_required', 'stale_verification',
+const explicit = new Set(['not_module_administrator', 'crew_not_engaged', 'not_round_assignee', 'inspector_not_independent', 'reinspector_not_independent', 'qc_by_receiver_refused', 'not_action_owner', 'round_not_assigned', 'self_witness_refused', 'self_review_refused', 'witness_not_eligible', 'witness_already_signed', 'fresh_verification_required', 'stale_verification',
   'donor_purpose_required', 'counter_assignment_required', 'self_custody_refused', 'not_current_custodian', 'self_transfer_refused', 'not_transfer_recipient',
   'self_valuation_refused', 'self_verification_refused', 'verifier_not_independent', 'self_assignment_refused',
   // Lease activation (module 9): the approver's authority instrument does not cover this rent.
@@ -99,10 +100,18 @@ export function fundCore(store: FundStore, access: FundAccess, options: FundOpti
     const granted = await require(op, permissions, place, temple.id, read ? readAs(op) : undefined);
     return { temple, place, granted };
   }
-  function policy(institution: string) {
+  // The temple's policy: its fixture or the pilot defaults, with the temple's own funds applied (TF-1, src/fund-heads.ts).
+  function basePolicy(institution: string) {
     return policyFor(institution, options.policies);
   }
+  function policy(institution: string) {
+    const p = basePolicy(institution);
+    if (!p) return null;
+    const merged = withHeads(p, cachedHeads(store, institution));
+    return merged === p || validPolicy(merged) ? merged : p;
+  }
   async function policyOrRefuse(op: Operation, place: Place) {
+    await loadHeads(store, place.id).catch(() => undefined);
     const p = policy(place.id);
     if (!p) return refuse(op, 'fund_policy_invalid', 409, place, place.id);
     return p;
@@ -124,7 +133,7 @@ export function fundCore(store: FundStore, access: FundAccess, options: FundOpti
       }
     }
   }
-  return { clock, operation, event, refuse, decide, can, require, ownTemple, readAs, policy, policyOrRefuse, activeIn, guarded, reasonFor };
+  return { clock, operation, event, refuse, decide, can, require, ownTemple, readAs, policy, basePolicy, policyOrRefuse, activeIn, guarded, reasonFor };
 }
 export type FundCore = ReturnType<typeof fundCore>;
 

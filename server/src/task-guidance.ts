@@ -1,3 +1,4 @@
+import { holdsRole } from './roles.ts';
 // Orientation for the selected module. Never infer approval, ownership or completion from the URL.
 const topics: Record<string, string> = {
   'assistive-helpers': 'Compare suggestions with the original records. Check duplicates before accepting or overriding a suggestion.',
@@ -112,7 +113,7 @@ export function orientation(path: string, active: { role: string; permissions: s
   }
   if (area === 'temple') {
     const can = (p:string) => active.permissions.includes(p);
-    if (active.role === 'ticketing-supervisor' && key === 'counter' && !can('ticket.issue'))
+    if (holdsRole(active, 'ticketing-supervisor') && key === 'counter' && !can('ticket.issue'))
       return 'Ask the cashier for the full sale reference. Check the payment before requesting a refund or reprint.';
     if (key === 'catalogue') {
       if (can('tariff.approve') && !can('catalogue.offering.submit')) return 'Review prices proposed by another person. The Executive Officer submits approved offerings for Ministry review.';
@@ -132,7 +133,7 @@ export function orientation(path: string, active: { role: string; permissions: s
     const advice = duties[key]?.find(([permission]) => active.permissions.includes(permission));
     if (advice) return advice[1];
   }
-  if (key === 'accommodation/housekeeping' && active.role === 'housekeeper') return 'Find your room task. Report cleaning complete when the room is ready for inspection.';
+  if (key === 'accommodation/housekeeping' && holdsRole(active, 'housekeeper')) return 'Find your room task. Report cleaning complete when the room is ready for inspection.';
   if (area === 'temple' && key === 'grievances' && active.permissions.includes('support.request.resolve')) return 'Open an assigned complaint. Read its history before responding or recording a resolution.';
   const topic = [key, parts.slice(0, 2).join('/'), area === 'audit' ? area : parts[0]].find(k => Object.hasOwn(topics, k));
   return topic ? topics[topic] : '';
@@ -196,7 +197,7 @@ const duties: Record<string, [string, string][]> = {
   ],
   'accommodation/housekeeping': [['room.ready.release','Check the cleaning record and inspect the room before releasing it as ready.']],
   stores: [
-    ['purchase.request.raise', 'Choose New purchase request and enter the ingredient, quantity and date needed. Another officer reviews it.'],
+    ['purchase.request.raise', 'Choose New purchase request, pick the kind of purchase, then enter the item, quantity and date needed. Another officer reviews it.'],
     ['stores.receipt.record', 'Open an approved purchase request. Match the delivery, supplier lot and accepted quantity.'],
   ],
   refunds: [

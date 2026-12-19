@@ -606,11 +606,11 @@ function assignmentPicker(card) {
     list.replaceChildren();
     search.hidden = true;
     search.value = '';
-    status.textContent = 'Loading assignments…';
+    status.textContent = 'Loading your jobs…';
     try {
       const res = await fetch('/v1/session',{headers,cache:'no-store',signal:request.signal});
       if (!res.ok) throw new Error();
-      const {active,assignments,name} = await res.json();
+      const {active,assignments,places,joined,seatIds,name} = await res.json();
       if (request.signal.aborted) return;
       // The person's own name and initials head the switcher.
       if (name) {
@@ -619,38 +619,48 @@ function assignmentPicker(card) {
         if (who) who.textContent = name;
         if (initials) initials.textContent = name.split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,1).concat(name.split(/\s+/).filter(Boolean).slice(1).slice(-1).map(w=>w[0])).join('').toUpperCase();
       }
-      const others = assignments.filter(a=>a.id!==active.id);
-      if (!others.length) {
-        status.textContent = 'This is your only job.';
-        return;
-      }
-      const buttons = others.map(seat=>{
+      // OM-1 (Shashi 2026-12-19): no switching between jobs. The jobs at this place are listed plainly; everything they allow is already in
+      // the menu. Only a person who works at two places (a temple and the Ministry) gets a button to move to the other place.
+      const here = a => (seatIds||[active.id]).includes(a.id);
+      const counter = station => station?.replace(/^syn-/,'').replace(/^counter-0*(\d+)$/i,'Counter $1').replace(/^gate-0*(\d+)$/i,'Gate $1');
+      const jobs = joined ? assignments.filter(here) : assignments.filter(a=>a.id===active.id);
+      const rows = jobs.map(seat=>{
+        const row = element('div','','job-row');
+        const detail = [counter(seat.station),seat.shift,seat.caseId && 'Case '+seat.caseId,seat.workOrderId && 'Work order '+seat.workOrderId].filter(Boolean).join(' · ');
+        row.append(element('b',seat.label || label(seat.role)));
+        if (detail) row.append(element('small',detail));
+        return row;
+      });
+      // A test persona that acts as one seat at a time (joined: false) can still move to each of its other seats.
+      const placesElsewhere = joined ? (places||[]).filter(p=>!here(p)) : assignments.filter(a=>a.id!==active.id);
+      const moves = placesElsewhere.map(seat=>{
         const button = element('button','','assignment-option');
         button.type = 'button';
-        const title = element('b',seat.label || label(seat.role));
-        const place = seat.displayName || seat.institution;
-        const detail = [seat.workspace === 'ministry' ? 'Ministry' : 'Temple',place,seat.jurisdiction,
-          seat.station?.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),seat.shift,seat.caseId,seat.workOrderId].filter(Boolean).join(' · ');
         const text = element('span');
-        text.append(title,element('small',detail));
-        const radio = element('span','','job-radio');
-        radio.setAttribute('aria-hidden','true');
-        button.append(radio,text,element('em','Switch'));
+        const where = seat.workspace === 'ministry' ? 'Ministry office' : (assignments.find(a=>a.id===seat.id)?.displayName || seat.institution);
+        text.append(element('b',joined ? where : (seat.label || label(seat.role))),
+          element('small',joined ? [seat.workspace === 'ministry' ? [seat.institution,seat.jurisdiction].filter(Boolean).join(' · ') : 'Temple',counter(seat.station)].filter(Boolean).join(' · ')
+            : [where,seat.jurisdiction,counter(seat.station),seat.shift,seat.caseId,seat.workOrderId].filter(Boolean).join(' · ')));
+        button.append(text,element('em',joined ? 'Go there' : 'Switch'));
         button.onclick = () => switchTo(active,seat);
         return button;
       });
-      list.append(...buttons);
-      search.hidden = buttons.length < 6;
+      list.append(...rows);
+      if (moves.length) {
+        const heading = element('p',joined ? 'Your other place'+(moves.length>1?'s':'') : 'Switch to','job-heading');
+        list.append(heading,...moves);
+      }
+      status.textContent = jobs.length > 1 ? '' : 'This is your only job here.';
+      search.hidden = rows.length < 8;
       search.oninput = () => {
         const query = search.value.trim().toLowerCase();
         let count = 0;
-        for (const button of buttons) {
-          button.hidden = !button.textContent.toLowerCase().includes(query);
-          if (!button.hidden) count++;
+        for (const row of rows) {
+          row.hidden = !row.textContent.toLowerCase().includes(query);
+          if (!row.hidden) count++;
         }
-        status.textContent = count ? 'Switch to' : 'No matching jobs.';
+        status.textContent = count ? '' : 'No matching jobs.';
       };
-      search.oninput();
     } catch {
       if (!request.signal.aborted) refresh('Assignments could not be loaded. Check your session.');
     }

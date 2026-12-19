@@ -296,10 +296,10 @@ async function exportsRoute(h: H, session: string, main: Panel, c: string | unde
   const districtField = districts.length ? select('jurisdiction', 'District', [
     ...(districts.length > 1 ? [['','Choose a district'] as [string,string]] : []),
     ...districts.map((d): [string,string] => [d,d]),
-  ]) : input('jurisdiction', 'District (required for state-level officers)', 'pattern="[a-z0-9-]{3,64}"');
+  ]) : input('jurisdiction', 'District (required for state-level officers)', 'pattern="[a-z0-9\\-]{3,64}"');
   const templeField = view ? '<label>Temple (optional)<select name="filters.temple"><option value="">All temples in this district</option>' +
     view.byTemple.map(t => `<option data-district="${e(t.jurisdiction)}" value="${e(t.id)}">${e(t.name)} · ${e(templeIdentifier(t))}</option>`).join('') +
-    '</select></label>' : input('filters.temple', 'Temple reference (optional)', 'pattern="[a-z0-9-]{3,64}"');
+    '</select></label>' : input('filters.temple', 'Temple reference (optional)', 'pattern="[a-z0-9\\-]{3,64}"');
   if (c === 'new') return { main, drawer: drawer({ id: 'drawer-title', title: 'Request an evidence export', subtitle: 'Needs approval by a different officer', close: ministryExportsUrl, body:
     screenLead('Ask for a file of oversight records for one district. A different officer approves it first; then only you can download it, for a limited time.') +
     whoGrid('Goes to one of', peopleCards(exportApproverRoles(), people)) +
@@ -355,7 +355,7 @@ function rulesDrawer(v: RulesView) {
   });
   return drawer({ id: 'rules-title', title: 'Oversight rules OV-1 to OV-10', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministryOversightUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of government oversight stays blocked until every rule is decided.</p>' +
-      `<form class="filters filters-inline" method="get" action="${ministryOversightRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      `<form class="filters filters-inline" method="get" action="${ministryOversightRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-oversight-rules', rows, empty: '' }) });
 }
 function ruleDrawer(v: RulesView, ruleId: string) {

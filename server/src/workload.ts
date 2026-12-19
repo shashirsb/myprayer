@@ -34,6 +34,8 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
   for (const group of nav) {
     if (group.href) destinations.set(group.href, group.label);
     for (const link of group.links ?? []) destinations.set(link.href, group.id === 'modules' ? link.label : group.label);
+    // Prasada's first menu line is now the person's counter screen, but the work count still reads the module's Today page.
+    if (group.id === 'prasada') for (const m of group.match ?? []) if (!destinations.has(m)) destinations.set(m, group.label);
   }
   let opening: Opening | undefined;
   const jobs: (() => Promise<void>)[] = [];

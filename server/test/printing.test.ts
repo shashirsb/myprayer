@@ -96,7 +96,7 @@ test('counter and printer: wrong temple, a station that is not a counter, a coun
   const blocked = await w.h.request('/temple/counter/holds/'+holdId,w.counter99);
   assert.match(blocked.text,/Counter syn-counter-99 is missing/);
   assert.match(blocked.text,/do not charge again/);
-  assert.match(blocked.text,/Ticketing Supervisor.*Services › Devices › Register.*Ticketing Supervisor.*Assign printer/);
+  assert.match(blocked.text,/E-ticket administrator.*E-tickets › Counters › Printers tab › Register.*E-ticket administrator.*Assign printer/);
   assert.doesNotMatch(blocked.text,/data-form="ticket-print"/);
   // The cashier of counter 02 prints on counter 02's own printer.
   await w.h.stepUp(w.counter2, 'print:syn-counter-02');
@@ -332,11 +332,11 @@ test('a cashier without an enrollment gets a safe local preview and the enrollme
   };
   const blocked=printingSection(receipt,state,'example');
   assert.match(blocked,/data-print-blocked="enrollment"/);
-  assert.match(blocked,/enroll-nanjungudu.command/);
+  assert.match(blocked,/Staff administrator to add your photo in Users &amp; Roles/);
   assert.match(blocked,/SAMPLE · NOT VALID FOR ENTRY/);
   assert.doesNotMatch(blocked,/data-step-up-start|data-form="ticket-print"|data-qr-content/);
   const real=printingSection(receipt,{...state,testPrinter:false},'example');
-  assert.doesNotMatch(real,/data-sample-ticket|enroll-nanjungudu.command/);
+  assert.doesNotMatch(real,/data-sample-ticket|enroll-nanjungudu.command|Photo Enrollment Operator/);
   const waiting=printingSection(receipt,{...state,stepUp:{fresh:false}},'example');
   assert.match(waiting,/data-step-up-start/);
   assert.doesNotMatch(waiting,/data-form="ticket-print"/);

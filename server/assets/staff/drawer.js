@@ -620,6 +620,8 @@ function validationText(field) {
   if (field.validity.patternMismatch && field.name === 'amount' && field.closest('.money-field')) {
     return 'Enter up to 9 digits and 2 decimal places, for example 500.00.';
   }
+  // A field that says its own rule (title) shows that rule, not the browser's "Please match the requested format".
+  if (field.validity.patternMismatch && field.title) return field.title;
   return field.validationMessage;
 }
 document.addEventListener('invalid', event => {
@@ -992,6 +994,15 @@ if (initial) {
   render();
 }
 
+// Purchases of any kind of goods (GK-1): these refusals mean something else in other modules, so the purchase forms say them in their own words.
+const purchaseErrors = {
+  invalid_kind: 'Choose the kind of purchase from the list.',
+  item_required: 'Name what is needed, in 2 to 80 characters (for example LED bulb 9W).',
+  goods_name_required: 'Say exactly what to buy on each "Other goods" row, in 2 to 80 characters (for example LED bulb 9W).',
+  invalid_unit: 'Choose how it is counted (piece, box, litre...).',
+  invalid_line: 'Enter a whole number for the quantity and a rate above zero on each row.',
+  duplicate_line: 'The same item is on two rows. Put the whole quantity on one row.',
+};
 const formErrors = {
   governance_module_not_active: 'The Governance module must be active for this temple. Check its status in the Ministry module catalogue.',
   period_already_exported: 'This period overlaps an existing payroll proposal or export. Review the payroll register before choosing another period.',
@@ -1590,7 +1601,10 @@ const formErrors = {
   quantities_do_not_add_up: 'Received must equal accepted plus rejected.',
   rejection_reason_required: 'Give a reason for the rejected quantity.',
   supplier_reference_required: 'Enter the supplier invoice or delivery challan reference.',
-  invalid_supplier_lot: 'Enter the supplier lot code (letters, digits, / . _ -).',
+  invalid_supplier_lot: 'The batch number on the box needs 2 to 32 letters, digits or / . _ - (no spaces). A single character such as 2 is too short.',
+  qc_by_receiver_refused: 'You received this delivery, so a different person must check its quality.',
+  handout_not_confirmed: 'This was handed out, not sent to the kitchen, so there is nothing for the kitchen to confirm.',
+  handed_to_required: 'Say who received it, or where it went.',
   lot_already_expired: 'That expiry date has already passed.',
   lot_supplier_mismatch: 'This supplier lot was received earlier from a different supplier. Check the lot code.',
   lot_expiry_mismatch: 'This supplier lot was received earlier with a different expiry. Check the lot code and expiry.',
@@ -1627,7 +1641,7 @@ const formErrors = {
   invalid_room_labels: 'Room numbers: letters, digits and dashes, comma separated, one per room at most.',
   units_below_reserved: 'Some nights already have more rooms booked or blocked than that.',
   code_taken: 'That code is already used at this temple.',
-  invalid_code: 'Enter a code of 2 to 24 letters, digits or dashes.',
+  invalid_code: 'The short code can only have letters, digits and dashes (2 to 24, no spaces). For example LADDU or ANNA-1.',
   invalid_name: 'Enter a name (at least 3 characters).',
   invalid_units: 'Enter a whole number of rooms.',
   invalid_max_guests: 'Enter the number of guests per room (1 to 20).',
@@ -1877,6 +1891,10 @@ const formErrors = {
   device_exists: 'That ID is already registered at this temple.',
   stale_version: 'Someone changed this device since you opened it. It has been refreshed; check it and try again.',
   counter_disabled: 'That counter is disabled. Re-enable it first.',
+  sale_waiting: 'Not now: a sale at this counter is waiting for payment. Ask the worker to finish or cancel it (Sell tickets › Pending sales), then try again.',
+  cash_not_handed_over: 'Not now: the day’s cash at this counter is not handed over yet. Finish it in Cash handover first.',
+  worker_on_counter: 'Someone still works at this counter. Put them on another counter first.',
+  counter_removed: 'That counter was removed. Add a new counter instead.',
   printer_disabled: 'That printer is disabled. Re-enable it first.',
   already_assigned: 'The printer is already assigned to that counter.',
   no_change: 'It is already in that state.',
@@ -1999,9 +2017,11 @@ document.addEventListener('submit', async event => {
         return;
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
-      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? recovery(response.status, result.error);
+      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : (['request-create', 'indent-raise'].includes(form.dataset.form) && purchaseErrors[result.error]) || (formErrors[result.error] ?? recovery(response.status, result.error));
       // Field-level: when the server names the field, mark it and say it beside the field as well.
-      const field = typeof result.field === 'string' ? form.querySelector(`[name="${CSS.escape(result.field)}"]`) : null;
+      // Some services name the refusal instead of the field (field: 'invalid_code'): the field is then the name after "invalid_".
+      const named = name => form.querySelector(`[name="${CSS.escape(name)}"]`);
+      const field = typeof result.field === 'string' ? named(result.field) ?? (result.field.startsWith('invalid_') ? named(result.field.slice(8)) : null) : null;
       revealFormError(error, field, response.status, result.error);
       return;
     }
@@ -2399,6 +2419,33 @@ function syncCountTotals() {
     update();
   });
 }
+// CR-2: closing a counter, the count by note is compared with what should be in the drawer as the cashier types (data-count-against).
+function syncCountAgainst() {
+  document.querySelectorAll('[data-count-against]').forEach(box => {
+    if (box.dataset.countAgainstReady) return;
+    box.dataset.countAgainstReady = '1';
+    const expected = Number(box.dataset.countAgainst), out = box.querySelector('[data-count-result]'), form = box.querySelector('form');
+    if (!out || !form) return;
+    const fmt = paise => '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    const update = () => {
+      let paise = 0, counted = false;
+      form.querySelectorAll('input[name^="denominations."]').forEach(input => {
+        const n = Number(input.value), note = Number(input.name.split('.')[1]);
+        if (Number.isInteger(n) && n > 0) { paise += n * note * 100; counted = true; }
+      });
+      const known = box.dataset.countAgainst !== '' && Number.isFinite(expected);
+      const diff = paise - expected;
+      out.dataset.state = !counted ? 'empty' : !known ? 'counted' : diff === 0 ? 'match' : 'differs';
+      out.textContent = !counted ? '' : 'You counted ' + fmt(paise) + '.' + (!known ? '' : diff === 0 ? ' ✓ Matches what should be in the drawer.'
+        : ' It should be ' + fmt(expected) + ': ' + fmt(Math.abs(diff)) + (diff < 0 ? ' short.' : ' over.') + ' Check the drawer and Paid today before you send.');
+    };
+    form.addEventListener('input', update);
+    update();
+  });
+}
+document.addEventListener('myp:main-updated', syncCountAgainst);
+window.addEventListener('pageshow', syncCountAgainst);
+syncCountAgainst();
 document.addEventListener('myp:record-open', syncCountTotals);
 document.addEventListener('myp:main-updated', syncCountTotals);
 window.addEventListener('pageshow', syncCountTotals);

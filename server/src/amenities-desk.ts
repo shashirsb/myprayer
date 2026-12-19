@@ -110,7 +110,7 @@ function counterCard(p: Point, me: string, people: People) {
 export function counterHome(v: AmenityView, people: People, more: string) {
   const mine = v.points.filter(p => p.status !== 'retired');
   const lead = mine.length === 1 ? 'Your counter today' : `Your ${mine.length} counters today`;
-  return `<section class="counter-home" data-counter-home="${mine.length}"><p class="amen-kicker">Pilgrim amenities</p><p class="amen-lead">${e(lead)}. Start with the green button on each counter.</p>` +
+  return `<section class="counter-home" data-counter-home="${mine.length}"><p class="amen-kicker">Pilgrim amenities</p><p class="amen-lead">${e(lead)}. Start with the first button on each counter.</p>` +
     `<div class="amen-cards">${mine.map(p => counterCard(p, v.personId, people)).join('')}</div>` + whoToCall(people) +
     needHelp(people, 'if a pilgrim disputes a token or check code, the count does not match at handover, or a counter will not open.') +
     `<details class="path-more"><summary>More details: every counter, rules and records</summary><div class="path-more-body">${more}</div></details></section>`;

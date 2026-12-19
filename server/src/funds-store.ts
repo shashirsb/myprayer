@@ -219,11 +219,25 @@ export type JournalEntry = {
 export type FundLedgerExport = { id: string; institution: string; key: string; entryIds: string[]; totalMinor: number; destination: string; policyVersion: string;
   status: 'sending' | 'sent' | 'failed' | 'rejected'; destinationRef?: string; error?: string; by: string; at: string; synthetic?: boolean };
 
+// Temple-managed funds (TF-1, Shashi 2026-12-19): the temple's own funds and changes to the starter funds, and the requests that make them.
+export type FundHead = {
+  id: string; institution: string; jurisdiction?: string; fundId: string; name: string; purpose: string; incomeCode: string; kind: 'general' | 'designated';
+  state: 'active' | 'stopped'; origin: 'starter' | 'temple'; version: number; createdBy: string; createdAt: string;
+  history: { at: string; by: string; what: string; request: string }[]; synthetic?: boolean;
+};
+export type FundHeadRequestType = 'add' | 'rename' | 'stop' | 'restart';
+export type FundHeadRequest = {
+  id: string; institution: string; jurisdiction?: string; type: FundHeadRequestType; fundId: string; fundName: string; name?: string; purpose?: string; incomeCode?: string; reason?: string;
+  status: 'pending' | 'approved' | 'returned' | 'withdrawn'; pending?: true; requestedBy: string; requestedRole: string; requestedAt: string;
+  decidedBy?: string; decidedAt?: string; decisionNote?: string; eoOwn?: true; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: FundModule; changes: FundModuleChange; donations: DonationReceipt; donors: DonorDetail; remittances: Remittance;
   boxes: HundiBox; openings: HundiOpening; valuables: Valuable;
   corrections: Correction; certificates: TaxCertificate; alerts: FundAlert; journal: JournalEntry; imageObjects: FundImageObject; ledgerExports: FundLedgerExport;
   heritageIssues: HeritageIssue; heritageInspections: HeritageInspection; heritageDiscrepancies: HeritageDiscrepancy; heritageCoverages: HeritageCoverage; heritageIncidents: HeritageIncident;
+  fundHeads: FundHead; fundHeadRequests: FundHeadRequest;
 };
 export type Kind = keyof Kinds;
 // Natural key of each kind (the `id` field, except module settings, keyed by temple).
@@ -231,6 +245,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   modules: 'templeId', changes: 'id', donations: 'id', donors: 'id', remittances: 'id', boxes: 'id', openings: 'id', valuables: 'id',
   corrections: 'id', certificates: 'id', alerts: 'id', journal: 'id', imageObjects: 'key', ledgerExports: 'id',
   heritageIssues: 'id', heritageInspections: 'id', heritageDiscrepancies: 'id', heritageCoverages: 'id', heritageIncidents: 'id',
+  fundHeads: 'id', fundHeadRequests: 'id',
 };
 // Unique field sets. A set applies only to records that have every field (partial index semantics).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -258,6 +273,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   heritageDiscrepancies: [['id'], ['institution', 'number'], ['institution', 'sourceKey']],
   heritageCoverages: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['renewalOf']],
   heritageIncidents: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['valuableId', 'open']],
+  // TF-1: one fund per id and income account per temple; one pending request per fund.
+  fundHeads: [['id'], ['institution', 'incomeCode']],
+  fundHeadRequests: [['id'], ['institution', 'fundId', 'pending']],
 };
 // Conditions: field equals value; an array means "one of"; null means "absent".
 export type Expect = Record<string, unknown>;

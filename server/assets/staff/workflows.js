@@ -40,7 +40,9 @@ export function registerWorkflows(path) {
   path('Gate enrolment', 'Check the gate and device identity. Cancelling a code and revoking an enrolled device have different effects.',
     ['Unused code','gate-code-cancel'], ['Enrolled device','gate-device-revoke']);
   path('Device availability', 'Confirm the counter and affected printer before changing status.',
-    ['Disable if needed','counter-disable printer-disable'], ['Restore service','counter-enable printer-enable']);
+    ['Disable if needed','counter-disable printer-disable'], ['Restore service','counter-enable printer-enable'],
+    // CR-1: removing needs no sale waiting, the cash handed over and nobody at the counter; it cannot be undone.
+    ['Remove for good','counter-remove printer-remove']);
   path('Offering revision', 'Compare the change with the published offering and affected bookings.',
     ['Request review','rereview-request'], ['Submit revision','/v1/catalogue/revisions/propose'], ['Decide','revision-decide']);
   path('Property auction', 'Confirm the property, reserve and bidding period. Check the award decision before preparing a lease.',
@@ -85,6 +87,8 @@ export function registerWorkflows(path) {
     ['Start or cancel','festival-procession-start festival-procession-cancel'], ['Complete','festival-procession-complete']);
   path('Festival review', 'Compare the plan with what happened. Attach findings and track each follow-up to completion.',
     ['Draft','festival-review-save'], ['Submit','festival-review-submit'], ['Review','festival-review-decide'], ['Close finding','festival-finding-done']);
+  path('Funds', 'Funds: the Hundi administrator proposes a new fund, a new name, stopping a fund or using it again. The Executive Officer approves or sends it back. Stopped funds keep their records and income account.',
+    ['Propose','fund-propose fund-rename fund-stop fund-restart fund-withdraw'], ['EO decision','fund-approve fund-send-back']);
   path('Hundi register', 'Confirm the box code, seal and location before changing the register.',
     ['Register box','box-register'], ['Update box','box-update']);
   path('Count discrepancy', 'Compare the original count, witness record and reason before accepting a variance or requesting a recount.',
@@ -310,11 +314,11 @@ assign('Workflow verification|Users and roles|Staff access|Access review|Organis
 assign('UPI payment set-up', 'Ask the Executive Officer to check the temple’s own Razorpay test account, its keys and webhook. A different authorised person approves the set-up.');
 assign('Department rules|Temple policy', 'Ask the policy reviewer to confirm which approved version and effective date apply.');
 assign('Offering|Offering revision|Offering settings|Statewide catalogue|Ticket slot', 'Ask the Executive Officer to check the approved offering, effective tariff and available slot times for the selected day.');
-assign('Counter setup|Device availability|Printer enrolment|Reprint', 'Ask device support to check the counter and printer assignment. The Ticketing Supervisor can check a pending reprint request.');
-assign('Ticket sale|Cash handover|Assisted booking|Test payment|Receipt template|Printed slip|Release reservation', 'Ask the Ticketing Supervisor to check the counter and sale reference. Confirm the payment result before collecting again.');
+assign('Counter setup|Device availability|Printer enrolment|Reprint', 'Ask device support to check the counter and printer assignment. The E-ticket administrator can check a pending reprint request.');
+assign('Ticket sale|Cash handover|Assisted booking|Test payment|Receipt template|Printed slip|Release reservation', 'Ask the E-ticket administrator to check the counter and sale reference. Confirm the payment result before collecting again.');
 assign('Gate enrolment|Gate access|Admission exception', 'Ask the gate supervisor to check the device and the latest scan or exception decision before admitting anyone.');
 assign('Refund|Bank settlement|Hospitality accounts|Account mapping|Fund alerts|Property accounts|Budget reconciliation', 'Ask the finance team to match the original transaction and any pending adjustment. Check the latest ledger entry before repeating a posting.');
-assign('Donation|Receipt correction|Donation certificate|Endowment', 'Ask the collections team to match the original receipt and remittance status before recording another payment or correction.');
+assign('Donation|Receipt correction|Donation certificate|Endowment|Funds', 'Ask the collections team to match the original receipt and remittance status before recording another payment or correction.');
 assign('Hundi|Hundi register|Count discrepancy|Valuables|Valuable transfer|Valuable disposal', 'Ask the custodian to check the latest handover, count and witness records. Resolve differences before transferring custody.');
 assign('Room setup|Rate|Stay|Housekeeping|Room maintenance|Room block|Guest identity|Room deposit|Booking cancellation', 'Ask the accommodation desk to check the booking dates and room status. For a room awaiting release, housekeeping and inspection must finish first.');
 assign('Meal service|Kitchen|Kitchen stock|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');

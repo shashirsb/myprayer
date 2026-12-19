@@ -103,6 +103,7 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
     orderForHold: holdId => orders.findOne({ holdId }, hidden),
     recentPaid: (institution,counter,createdBy,since) => orders.find({institution,counter,createdBy,status:'paid',
       channel:{$exists:false},createdAt:{$gte:since}},hidden).sort({createdAt:-1}).limit(25).toArray(),
+    quantities: async orderIds => Object.fromEntries((await bookings.find({ orderId: { $in: orderIds.slice(0, 5000) } }, { projection: { _id: 0, orderId: 1, quantity: 1 } }).toArray()).map(b => [b.orderId, b.quantity])),
     ordersForSlot: slotId => orders.find({ slotId }, hidden).limit(5000).toArray(),
     booking: id => bookings.findOne({ id }, hidden),
     receipt: id => receipts.findOne({ id }, hidden),

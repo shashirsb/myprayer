@@ -11,6 +11,7 @@ import { credentialService, hashStaffPassword } from '../src/credentials.ts';
 import type { CredentialStore } from '../src/credentials.ts';
 import { accessServer } from '../src/http.ts';
 import { memoryEvidence, memoryMart } from '../src/evidence.ts';
+import { memoryStaffPhotos } from '../src/staff-photos.ts';
 import { localPhoto } from '../src/local-photo.ts';
 import { oversightFilter } from '../src/oversight.ts';
 import type { OversightStore, TempleSummary } from '../src/oversight.ts';
@@ -61,8 +62,10 @@ import { makeFundCertificates } from '../src/fund-certificates.ts';
 import { makeFundValuables } from '../src/fund-valuables.ts';
 import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks } from '../src/fund-books.ts';
+import { makeFundHeads } from '../src/fund-heads.ts';
 import { demoFundSeedAllowed, seedFunds, syntheticCameraVerifier } from './fund-demo.ts';
 import { memoryHospitality } from './hospitality.ts';
+import { counterInUse } from '../src/counter-in-use.ts';
 import { demoStoresSeedAllowed, seedStores } from './stores-demo.ts';
 import { demoAssetsSeedAllowed, seedAssets } from './assets-demo.ts';
 import { demoEstateSeedAllowed, seedEstate } from './estate-demo.ts';
@@ -419,6 +422,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       return true;
     },
     async setEnrollment(accountId, enrollment) { const a = accounts.get(accountId); if (!a || a.enrollment) return false; a.enrollment = enrollment; return true; },
+    async replaceEnrollment(accountId, enrollment) { const a = accounts.get(accountId); if (!a) return false; a.enrollment = enrollment; return true; },
     async recruitsAt(institution) { return [...accounts.values()].filter(a => a.homeInstitution === institution).slice(0, 200); },
     async firstHires(jurisdiction) { return [...rosterRequests.values()].filter(r => r.ministryReview && r.eoApprovedBy && r.jurisdiction === jurisdiction).map(r => structuredClone(r)); },
     account: async id => accounts.get(id) ?? null,
@@ -474,10 +478,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   };
   // Controlled fixture: accepts a well-formed pair of camera JPEGs. It exists only in this launcher. Opt-in alternative for browser checks of
   // the verified and denied paths with a synthetic camera: MYPRAYER_DEMO_CAMERA=synthetic-content judges the frames' content (dev/fund-demo.ts).
-  const providers = localPhoto(new URL(origin), '/nonexistent', env.MYPRAYER_DEMO_CAMERA === 'synthetic-content' ? syntheticCameraVerifier : async () => true);
+  // Staff photos uploaded in Users & Roles (PH-1) stay in memory here; the demo camera accepts them like any other reference.
+  const staffPhotos = memoryStaffPhotos();
+  const providers = localPhoto(new URL(origin), '/nonexistent', env.MYPRAYER_DEMO_CAMERA === 'synthetic-content' ? syntheticCameraVerifier : async () => true, { photos: staffPhotos });
   const evidence = memoryEvidence(); const mart = memoryMart();
   const access = makeAccess(store, providers, true, clock, evidence, {
-    fullAuth: true, devShortcut: true, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
+    // OM-1: the demo's personas stand for several people each (one seat per counter, case or role), so by default each acts as the one seat
+    // it signs in with. MYPRAYER_JOIN_SEATS=1 joins them like real staff (the laptop stack, dev/local-stack.ts, always does).
+    joinSeats: env.MYPRAYER_JOIN_SEATS === '1',
+    fullAuth: true, devShortcut: true, staffPhotos, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
   });
   const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()), accounts);
   const registry = makeRegistry(registryStore, access, clock);
@@ -553,7 +562,9 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const staffAt = async (institution: string) => [...accounts.values()].flatMap(a => a.assignments
     .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
     .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
-  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, clock, staffAt });
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, clock, staffAt, printerWaiting: async (institution: string, printer: string) => (await printAgentStore.queue(institution, printer)).filter(j => j.status === 'queued' || j.status === 'leased' || j.status === 'dispatching').length, inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+    // Late-bound: the hospitality store is built below (before any request).
+    tills: (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) }) });
   // Outbox forwarder over the local mart (same contract as ClickHouse). Not started automatically: the demo drives delivery explicitly
   // (lineage walkthrough); set MYPRAYER_DEMO_FORWARDER=on to run it on a schedule. Its status is served to loopback callers.
   const forwarderState = memoryForwarderState();
@@ -572,7 +583,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, images: imageObjects }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, { ...fundOptions, destination: fundSandbox }),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, { ...fundOptions, destination: fundSandbox }), heads: makeFundHeads(fundStore, access, fundOptions),
     demoSeedHint: true, devAlertSweep: true };
   // Opt-in seeded demo (never in tests): temple A activated through the real two-person Ministry decision, with sample records.
   if (demoFundSeedAllowed(env)) {

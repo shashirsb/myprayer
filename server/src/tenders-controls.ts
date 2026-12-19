@@ -11,6 +11,7 @@
 //   retender        a cancelled tender is re-issued as a new draft (new code) linked both ways
 //   warranty        defects reported by the engineer during the defect liability period, rectified by the contractor's staff, verified by a
 //                   works certifier (not the reporter); the final bill and the closure are refused while any defect is open (src/works.ts)
+import { caseRefs } from './roles.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import type { Operation } from './fund-core.ts';
@@ -301,7 +302,7 @@ export function makeTenderControls(tctx: TenderCtx, pctx: ProcurementCtx) {
       const { temple, place, mode } = await tctx.myTemple(op);
       if (!t || t.institution !== temple.id) return refuse(op, 'not_found', 404, place);
       const staff = mode === 'contractor' ? contractorOf(op) : null;
-      if (mode !== 'temple' && !(mode === 'case' && op.actor.assignment?.caseId === t.code) && !(staff && staff.workRef === t.code)) return refuse(op, 'permission_denied', 403, place, t.id);
+      if (mode !== 'temple' && !(mode === 'case' && caseRefs(op.actor.assignment).includes(t.code)) && !(staff && staff.workRef === t.code)) return refuse(op, 'permission_denied', 403, place, t.id);
       const [clar, challenges, securities, defects, bids] = await Promise.all([store.find('tenderClarifications', { tenderId: t.id }, 500), store.find('tenderChallenges', { tenderId: t.id }, 100),
         store.find('tenderSecurities', { tenderId: t.id }, 500), t.contractId ? store.find('worksDefects', { contractId: t.contractId }, 500) : [], store.find('tenderBids', { tenderId: t.id }, 500)]);
       await store.record(event(op, 'allowed', place, t.id, { ...facts(t), mode }));

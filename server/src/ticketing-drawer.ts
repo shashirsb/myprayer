@@ -101,7 +101,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
   if (view === 'new' && propose && writable() && kinds.length) {
     const body = form('items', '<label>Item name <input name="name" maxlength="120" required></label>' +
       `<label>Service type <select name="kind">${kinds.map(kind => `<option value="${kind}">${kindLabel(kind)}</option>`).join('')}</select></label>` + imageQuestion(), 'Create item');
-    return drawer({ id: 'ticketing-title', title: 'New darshan or seva item', subtitle: institution, body, close, back: catalogueUrl, backLabel: 'Setup and catalogue' });
+    return drawer({ id: 'ticketing-title', title: 'New darshan or seva item', subtitle: institution, body, close, back: catalogueUrl, backLabel: 'Tickets and prices' });
   }
   if (view === 'statewide' && extras) {
     const adopted = new Set(entries.map(e => e.definitionId).filter(Boolean));
@@ -110,7 +110,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
         ? catalogueForm('offerings/adopt', `<input type="hidden" name="definition" value="${escapeHtml(d.id)}">` + imageQuestion(), 'Adopt for this temple', 'adopt') : '';
       return `<section class="definition"><h3>${escapeHtml(d.name)}</h3><p><code>${escapeHtml(d.code)}</code> · ${escapeHtml(kindLabel(d.kind))} · v${d.version}${adopted.has(d.id) ? ' · adopted' : ''}</p>${adopt}</section>`;
     }).join('');
-    return drawer({ id: 'ticketing-title', title: 'Statewide darshan and seva definitions', subtitle: institution, close, back: catalogueUrl, backLabel: 'Setup and catalogue',
+    return drawer({ id: 'ticketing-title', title: 'Statewide darshan and seva definitions', subtitle: institution, close, back: catalogueUrl, backLabel: 'Tickets and prices',
       body: '<p class="note">Adopting creates this temple\'s own offering. Its prices are set and approved by this temple.</p>' + (rows || '<p>No statewide definitions are published for this state.</p>') });
   }
   if (view !== 'catalogue') return null;
@@ -119,15 +119,22 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     // The tariff in effect today: from the item's tariffs when loaded, else from the eligibility rule (which resolves it for listing).
     const inEffect = (item: CatalogueEntry) => item.tariffs.find(x => x.id === item.effectiveTariffId) ?? extras?.eligibility.get(item.id)?.tariff ?? null;
     const amountOf = (item: CatalogueEntry) => { const t = inEffect(item); return t ? amount(t.amountMinor) : '—'; };
+    // Mockup F02 (approved 2026-12-19): one row per ticket, where it stands in plain words and the one next step, with its days.
     const rows = entries.map(item => {
       const review = reviewOf(item).status;
-      return [`<a href="${escapeHtml(itemUrl(item.id))}">${escapeHtml(item.name)}</a>`, escapeHtml(kindLabel(item.kind)), amountOf(item),
-        chip(reviewLabel[review] ?? review, review === 'approved' || review === 'not_required' ? 'ok' : review === 'rejected' ? 'danger' : review === 'submitted' ? 'warn' : 'neutral'),
-        extras ? (listed(item.id) ? chip('Publicly listed', 'ok') : chip('Not listed')) : '—',
-        (extras && writable(item.kind) && item.source !== 'statewide' && review !== 'approved' ?
-          link(itemUrl(item.id),review === 'submitted' ? 'Ministry review pending' : review === 'rejected' ? 'Check rejection' :
-            inEffect(item) ? 'Submit for Ministry review · Executive Officer' : 'Check price and submission') + ' ' : '') +
-        `<a href="${escapeHtml(itemUrl(item.id) + '/slots')}">Slots</a>`];
+      const pending = item.tariffs.find(x => !x.approval);
+      const stands = extras && listed(item.id) ? chip('On sale', 'warn')
+        : review === 'submitted' ? chip('With the Ministry', 'neutral')
+        : review === 'rejected' ? chip('Sent back by the Ministry', 'danger')
+        : pending ? chip('Price waiting for approval', 'neutral')
+        : !inEffect(item) ? chip('No price yet', 'danger')
+        : chip(reviewLabel[review] ?? review, review === 'approved' || review === 'not_required' ? 'ok' : 'neutral');
+      const next = extras && writable(item.kind) && item.source !== 'statewide' && review !== 'approved'
+        ? link(itemUrl(item.id), review === 'submitted' ? 'Ministry review pending' : review === 'rejected' ? 'Check why it was sent back'
+          : pending ? 'See the price asked' : inEffect(item) ? 'Send to the Ministry' : 'Ask for a price') + ' · ' : '';
+      return [`<a href="${escapeHtml(itemUrl(item.id))}"><strong>${escapeHtml(item.name)}</strong></a>`, escapeHtml(kindLabel(item.kind)),
+        pending && !inEffect(item) ? `${amount(pending.amountMinor)} asked` : amountOf(item), stands,
+        next + `<a href="${escapeHtml(itemUrl(item.id) + '/slots')}">${review === 'approved' || review === 'not_required' || listed(item.id) ? 'Add days' : 'Days'}</a>`];
     });
     // Show measured progress. Slot availability is only loaded on each offering's own page.
     const state = settings?.state ?? (registryOn ? 'none' : 'active');
@@ -147,11 +154,18 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     const actions = (propose && !closed ? `<a class="btn" href="${catalogueUrl}/new">Add item</a>` : '') + (extras ? `<a class="btn btn-secondary" href="${catalogueUrl}/statewide">Statewide definitions</a>` : '');
     const assignment = permissions.includes('device.manage')
       ? '<p class="note"><a href="/temple/counter/tickets">Assign tickets to a counter</a> · Choose which darshan and seva tickets appear in Sell tickets.</p>'
-      : '<p class="note">To limit a counter to specific tickets, ask the Ticketing Supervisor to open Counter → Assign tickets.</p>';
-    const body = notice + progress + assignment + `<h2 id="items">Darshan and seva items</h2>` +
-      table({ caption: 'Darshan and seva items', head: ['Name', 'Type', 'Tariff in effect', 'Offering review', 'Public listing', ''], rows, numeric: [2], empty: 'No darshan or seva items yet.', attrs: 'data-catalogue-items' }) +
+      : '<p class="note">To limit a counter to specific tickets, ask the E-ticket administrator to open E-tickets → Counters and open that counter.</p>';
+    // Mockup F02: the tickets table leads; then adding a ticket and the state list side by side; setup progress and settings links last.
+    const addCard = propose && !closed && writable() && kinds.length ? `<section class="et-card" data-add-ticket><h2>Add a ticket</h2><p class="hint">It starts with no price. You ask for one next.</p>` +
+      form('items', '<label>Name <input name="name" maxlength="120" required placeholder="For example Kumkumarchane"></label>' +
+        `<label>Kind <select name="kind">${kinds.map(kind => `<option value="${kind}">${kindLabel(kind)}</option>`).join('')}</select></label>` + imageQuestion(), 'Add the ticket') + '</section>' : '';
+    const stateCard = extras ? `<section class="et-card"><h2>Offerings from the state list</h2><p>The Ministry publishes standard darshan and seva. Adopting one copies its name and rules; you still ask for your price.</p><p><a class="btn btn-secondary" href="${catalogueUrl}/statewide">See the state list</a></p></section>` : '';
+    const body = notice + `<h2 id="items" class="sr-only">Tickets</h2>` +
+      table({ caption: 'Tickets', head: ['Ticket', 'Kind', 'Price', 'Where it stands', 'Next step'], rows, numeric: [2], empty: 'No darshan or seva yet.', attrs: 'data-catalogue-items' }) +
+      (addCard || stateCard ? `<div class="et-cols">${addCard}${stateCard}</div>` : '') + assignment + progress +
       `<nav class="catalogue-links" aria-label="Catalogue settings">${settingsLink}<p>${link('/temple/access/tariff', 'Assigned permissions')}</p></nav>`;
-    return drawer({ id: 'ticketing-title', title: 'Darshan and seva catalogue', subtitle: institution, body, close, actions });
+    // The add and state-list buttons now sit in the cards below the table (mockup F02); `actions` stays for the closed-module case only.
+    return drawer({ id: 'ticketing-title', title: 'Tickets and prices', subtitle: 'Every darshan and seva the temple sells, with the one thing it needs next.', body, close, actions: addCard || !actions ? undefined : actions });
   }
 
   const item = entries[0];
@@ -253,5 +267,5 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
       `<div class="rate-review"${last?.anchor ?? ''}><div class="rate-stack">${last?.summary ?? ''}` +
       `<div class="rate-followup">${activeRate}${proposal}<p>${link(itemUrl(item.id) + '/slots', 'Slots and capacity')}</p></div></div>` +
       `<div class="rate-stack">${last?.decisionCard ?? ''}<div class="rate-policies">${settingSection}${offering}</div></div></div></div>`,
-    close, back: catalogueUrl, backLabel: 'Setup and catalogue' });
+    close, back: catalogueUrl, backLabel: 'Tickets and prices' });
 }

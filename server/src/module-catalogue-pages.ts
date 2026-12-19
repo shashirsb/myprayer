@@ -61,7 +61,8 @@ const moduleHome: Record<string, string> = { ticketing: '/temple/catalogue', fun
   goshala: '/temple/institutions', scholarships: '/temple/institutions', affiliates: '/temple/institutions' };
 type Holder = { name: string; you?: boolean };
 // `people`: holders of the administrator roles, 'executive-officer' and 'deputy-commissioner' (the District Commissioner), to name who acts next.
-export function templeModulesBody(v: Catalogue, people: Record<string, Holder[]> = {}) {
+// `reach`: the pages in the viewer's menu. "Open it" shows only when the viewer can open the module's first page (no dead links).
+export function templeModulesBody(v: Catalogue, people: Record<string, Holder[]> = {}, reach?: Set<string>) {
   const rows = [...v.others.map(o => ({ module: o.module, label: o.label, does: o.module === 'ticketing' ? 'Darshan and seva tickets at the counter and gate.' : 'Donation receipts, hundi counting and bank deposits.', state: o.state, next: o.next })),
     ...v.modules.map(m => ({ module: m.module, label: m.label, does: m.does, state: m.state, next: m.next }))];
   const labelOf = (module: string) => rows.find(r => r.module === module)?.label ?? module;
@@ -100,7 +101,7 @@ export function templeModulesBody(v: Catalogue, people: Record<string, Holder[]>
       textarea('reason', v.eo ? 'Why (goes straight to the District Commissioner)' : isOpen ? 'Why it should close (goes to the EO)' : 'Why (goes to the EO)', 'rows="2" required minlength="10" maxlength="300"', isOpen ? '' : `We are ready to start using ${m.label}.`), isOpen ? 'Ask to close' : 'Ask to open', true) + '</details>' : '';
     const withdraw = r && r.requestedBy === v.personId ? form('/v1/modules/requests/withdraw', 'module-request-withdraw', hidden('request', r.id), 'Withdraw the request', true) : '';
     const approve = r?.status === 'awaiting_eo' && v.eo ? `<a href="#ma-eo-${e(m.module)}">Approve or send back</a>` : '';
-    const go = isOpen && moduleHome[m.module] ? `<a href="${e(moduleHome[m.module])}">Open it</a>` : '';
+    const go = isOpen && moduleHome[m.module] && (!reach || reach.has(moduleHome[m.module])) ? `<a href="${e(moduleHome[m.module])}">Open it</a>` : '';
     const users = admin && !holders.length && !isOpen && !r && v.eo ? `<a href="/temple/users">Users &amp; Roles</a>` : '';
     return { r, html: `<tr data-ma-module="${e(m.module)}:${e(m.state)}"${r?.status === 'awaiting_eo' && v.eo ? ' class="ma-row-now"' : ''}><td><strong>${e(m.label)}</strong><br><small>${e(m.does)}</small></td><td>${status}</td><td>${who}</td><td><small>${e(next)}</small></td><td class="ma-actions">${approve}${go}${ask}${withdraw}${users}</td></tr>` };
   });
@@ -129,11 +130,11 @@ function identityBody(v: Versions, back: string) {
   return section('Public identity', current + draft + table({ caption: 'Versions', attrs: 'data-identity-versions', head: ['Version', 'Status', 'Name', 'Note', ''], rows, empty: 'No versions.' })) + `<p><a href="${e(back)}">Back</a></p>`;
 }
 
-export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, people: Record<string, Holder[]> = {}): Promise<{ main: Panel }> {
+export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, people: Record<string, Holder[]> = {}, reach?: Set<string>): Promise<{ main: Panel }> {
   const v = await cat.catalogue(session);
   const i = await id.versions(session).catch(() => null);
   const more = `<details class="path-more" data-module-tables><summary>More details: dependencies, setup, rules and every request as a table</summary><div class="path-more-body">${catalogueBody(v)}</div></details>`;
-  return { main: drawer({ id: 'page-title', title: 'Modules', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: templeModulesBody(v, people) + more + (i ? identityBody(i, templeModulesUrl) : '') }) };
+  return { main: drawer({ id: 'page-title', title: 'Modules', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: templeModulesBody(v, people, reach) + more + (i ? identityBody(i, templeModulesUrl) : '') }) };
 }
 // `ticketing`: temples that asked to open e-ticketing (the registry path, src/registry.ts), listed with the other requests so the Ministry
 // operator finds them where the desk sends them. Each row links to the temple's registry page, where the forward form is.

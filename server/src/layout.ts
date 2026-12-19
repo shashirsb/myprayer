@@ -122,12 +122,14 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
 }
 
 type AssignmentDetails = { station?: string; shift?: string; jurisdiction?: string; caseId?: string; workOrderId?: string };
-export type ShellContext = { supervisor?: boolean; roleDesk?: boolean; assignment?: AssignmentDetails; issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
+export type ShellContext = { supervisor?: boolean; roleDesk?: boolean; assignment?: AssignmentDetails; issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string;
+  // OM-1: the signed-in person and how many jobs they hold at this place (the top pill names the person, not one job, when there are several).
+  person?: string; jobs?: number };
 export function identityGroup(workspace: 'temple' | 'ministry', staff = false): NavGroup {
   return { id: 'identity', label: 'Identity & Access', icon: 'identity', links: [
     { label: 'Your access', href: '/' + workspace + '/access' },
     ...(staff ? [{ label: 'Staff and roster', href: '/' + workspace + '/staff' }] : []),
-    { label: 'My assignment', href: '/staff/sign-in?manage' },
+    { label: 'My jobs', href: '/staff/sign-in?manage' },
     { label: 'Sign out', href: '/staff/sign-in?signout' },
   ] };
 }
@@ -249,20 +251,25 @@ function assignmentMenu(context: ShellContext) {
   // A generated counter id has no readable form here: the switcher script (workload.js) puts the counter's own name in its place.
   const rawStation = !!station && stationLabel(station) === station.replace(/^syn-/, '');
   const detail = [where, shift && 'Shift ' + shift, caseId && 'Case ' + caseId, workOrderId && 'Work order ' + workOrderId].filter(Boolean).join(' · ');
+  // OM-1 (Shashi 2026-12-19): no switching between jobs. With several jobs here the pill names the person and counts the jobs; the card lists
+  // them plainly (workload.js fills it from /v1/session). One job keeps its role name.
+  const many = (context.jobs ?? 1) > 1;
+  const who = many ? context.person || 'Your ' + context.jobs + ' jobs' : roleName;
+  const pillWhere = many ? [where, context.jobs + ' jobs'].filter(Boolean).join(' · ') : where;
   const orgIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg>';
-  return `<div class="job-pill"><button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="${escapeHtml('Working as ' + roleName + (where ? ', ' + where : '') + '. Change assignment')}">` +
-`<span class="job-avatar" aria-hidden="true">${escapeHtml(initials(roleName))}</span><span class="job-text"><strong>${escapeHtml(roleName)}</strong>${where ? `<small${rawStation ? ` data-station-id="${escapeHtml(station!)}"` : ''}>${escapeHtml(where)}</small>` : ''}</span>` +
+  return `<div class="job-pill"><button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="${escapeHtml((many ? who + ', ' + context.jobs + ' jobs' : 'Working as ' + roleName) + (where ? ', ' + where : '') + '. Show your jobs')}">` +
+`<span class="job-avatar" aria-hidden="true">${escapeHtml(initials(who))}</span><span class="job-text"><strong>${escapeHtml(who)}</strong>${pillWhere ? `<small${rawStation ? ` data-station-id="${escapeHtml(station!)}"` : ''}>${escapeHtml(pillWhere)}</small>` : ''}</span>` +
 `<svg aria-hidden="true" class="job-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>` +
 `<button type="button" class="org-chart-trigger" data-org-chart-open aria-haspopup="dialog">${orgIcon}<span>Org chart</span></button></div>
-<section id="assignment-card" popover aria-label="Current assignment">
+<section id="assignment-card" popover aria-label="Your jobs">
 <img src="/staff/art/${scene}" loading="lazy" alt="">
-<button type="button" popovertarget="assignment-card" popovertargetaction="hide" aria-label="Close assignment">×</button>
-<div class="job-who"><span class="job-avatar" aria-hidden="true" data-person-initials>${escapeHtml(initials(roleName))}</span><span><strong data-person-name>${escapeHtml(roleName)}</strong><small>${escapeHtml(context.place)}</small></span></div>
-<p class="job-heading">Your jobs</p>
-<div class="job-current" aria-current="true"><span class="job-radio" aria-hidden="true"></span><span><strong>${escapeHtml(roleName)}</strong><small>${escapeHtml(detail)}</small></span><em>Now</em></div>
+<button type="button" popovertarget="assignment-card" popovertargetaction="hide" aria-label="Close">×</button>
+<div class="job-who"><span class="job-avatar" aria-hidden="true" data-person-initials>${escapeHtml(initials(who))}</span><span><strong data-person-name>${escapeHtml(who)}</strong><small>${escapeHtml(context.place)}</small></span></div>
+<p class="job-heading">Your jobs${many ? ' (' + context.jobs + ')' : ''}</p>
+${many ? '<p class="job-note">Everything these jobs allow is already in your menu. There is nothing to switch.</p>' : `<div class="job-current"><span><strong>${escapeHtml(roleName)}</strong><small>${escapeHtml(detail)}</small></span></div>`}
 <dl hidden>${fields}</dl>
-<div class="assignment-options"><p role="status">Loading assignments…</p>
-<input type="search" aria-label="Filter assignments" placeholder="Find a role or location" hidden>
+<div class="assignment-options"><p role="status">${many ? 'Loading your jobs…' : ''}</p>
+<input type="search" aria-label="Find a job" placeholder="Find a job" hidden>
 <div data-assignment-list></div></div>
 <div class="job-foot"><button type="button" data-org-chart-open>Where do I fit? Org chart</button></div></section>
 <dialog id="org-chart" class="org-chart" aria-label="Org chart"></dialog>`;
@@ -274,11 +281,11 @@ const initials = (text: string) => text.split(/[\s·-]+/).filter(w => /^[A-Za-z]
 function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, route:ReturnType<typeof workspaceRoute>, dedicatedSale:boolean) {
   const path=current.split('?')[0];
   const labels:Record<string,string>={
-    '/temple/catalogue':'Darshan, seva and prices', '/temple/catalogue/new':'Add a darshan or seva',
+    '/temple/catalogue':'Tickets and prices', '/temple/catalogue/new':'Add a darshan or seva',
     '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Open or close e-tickets',
     '/temple/counter':context.issueTickets?'Sell tickets':'Find a sale',
     '/temple/counter/tickets':'What each counter sells','/temple/counter/tills':context.issueTickets?'My cash handover':'Cash handover',
-    '/temple/counters':'Counters and workers','/temple/devices':'Counters and printers','/temple/reprints':'Reprints',
+    '/temple/counters':'Counters','/temple/devices':'Counters and printers','/temple/reprints':'Reprints',
     '/temple/gate':'Scan tickets','/temple/gate/exceptions':'Gate exceptions',
     '/temple/refunds':'Refunds','/temple/finance':'Reconcile collections',
     '/temple/verification':'Verification queue','/temple/policies':'Ticket rules','/ministry/catalogue':'Review offerings',

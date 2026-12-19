@@ -158,7 +158,7 @@ export function queuePage(templeName: string, v: QueueBoard) {
   const issue = '<h3>Issue a token</h3>' + staffForm('token-issue', '/v1/queue/tokens/issue', key('tok') + area +
     '<label>Lane <select name="lane"><option value="general">General</option><option value="assisted">Assisted</option></select></label>' +
     `<fieldset><legend>Assistance (assisted lane)</legend>${assistanceLabels.filter(([k]) => v.assistedNeeds.includes(k)).map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Issue token');
-  const call = '<h3>Call the next token</h3>' + staffForm('token-call', '/v1/queue/tokens/call', area + input('Desk', 'desk', 'required pattern="[A-Za-z0-9 -]{1,20}" value="Desk 1"'), 'Call next');
+  const call = '<h3>Call the next token</h3>' + staffForm('token-call', '/v1/queue/tokens/call', area + input('Desk', 'desk', 'required pattern="[A-Za-z0-9 \\-]{1,20}" value="Desk 1"'), 'Call next');
   return panel({ id: 'page-title', title: v.area === 'tickets' ? 'Ticket counter queue' : 'Amenity desks queue', subtitle: templeName, close: '/temple/devotee',
     body: ruleNote(v.sources, ['DS-5', 'DS-12']) + `<p>${v.priority ? 'Assisted-lane tokens are called first.' : 'Tokens are called in issue order.'} <a href="/temple/devotee/queue?area=${other}">Switch to ${other}</a></p>` + list + call + issue });
 }
@@ -220,7 +220,7 @@ export function donationPrintPage(templeName: string, v: DonationPrintView) {
   const rows = v.prints.map(p => [String(p.copy), `<span data-print-status="${p.copy}:${e(p.status)}">${chip(p.status.replace(/_/g, ' '), p.status === 'printed' ? 'ok' : p.status === 'uncertain' ? 'warn' : 'neutral')}</span>`,
     e(p.printerId), String(p.attempts.length), e(p.layoutVersion ?? 'built-in'), `<code>${e((p.sha256 ?? '').slice(0, 16))}</code>`, e(p.reason ?? '')]);
   const list = table({ caption: 'Prints', attrs: 'data-donation-prints', head: ['Copy', 'Status', 'Printer', 'Attempts', 'Layout', 'Bytes hash', 'Reason'], rows, empty: 'Not printed yet.' });
-  const form = r.status === 'issued' ? staffForm('donation-print', '/v1/donations/print', key('dpr') + hidden('receipt', r.id) + input('Printer', 'printer', 'required pattern="[A-Za-z0-9_-]{1,64}"') +
+  const form = r.status === 'issued' ? staffForm('donation-print', '/v1/donations/print', key('dpr') + hidden('receipt', r.id) + input('Printer', 'printer', 'required pattern="[A-Za-z0-9_\\-]{1,64}"') +
     (v.next.copy > 1 ? reasonField('Why a duplicate') : ''), v.next.copy > 1 ? 'Print duplicate' : 'Print receipt') : '<p>This receipt is voided and is not printed.</p>';
   return panel({ id: 'page-title', title: 'Print donation receipt ' + r.number, subtitle: templeName, close: '/temple/donations',
     body: `<p>${e(r.fund)} · ${money(r.amountMinor)} · ${e(r.donor)}</p>` + list + `<figure data-preview="donation" data-bytes="${v.next.bytes}"><figcaption>Copy ${v.next.copy} as the 80 mm printer would print it (no QR: a donation receipt admits nobody)</figcaption>${v.next.svg}</figure>` + form });
@@ -269,7 +269,7 @@ export function stayDeskPage(templeName: string, v: DeskBoard) {
   const arrivals = table({ caption: `Arrivals up to ${v.day}`, attrs: 'data-arrivals', head: ['Booking', 'Room', 'Dates', 'State', ''], rows: v.arrivals.map(a => [
     `<span data-arrival="${e(a.number)}">${e(a.number)}</span>`, `${e(a.roomType)}<br><span class="muted">${a.rooms} room(s), ${a.guests} guest(s)</span>`, `${e(a.checkIn)} → ${e(a.checkOut)}`,
     `<span data-arrival-state="${e(a.number)}:${e(a.state)}">${chip(a.state.replace('_', ' '), arrivalTone[a.state])}</span>${a.lateBy ? '<br><span class="muted">arriving by ' + e(a.lateBy) + '</span>' : ''}`,
-    (v.can.collect ? staffForm('deposit-collect', '/v1/accommodation/deposits/collect', key('dep') + hidden('booking', a.id) + '<label>Deposit <select name="mode"><option value="cash">Cash</option><option value="upi">UPI</option></select></label>' + input('UPI reference', 'reference', 'pattern="[A-Za-z0-9/-]{4,40}"'), 'Take deposit') : '') +
+    (v.can.collect ? staffForm('deposit-collect', '/v1/accommodation/deposits/collect', key('dep') + hidden('booking', a.id) + '<label>Deposit <select name="mode"><option value="cash">Cash</option><option value="upi">UPI</option></select></label>' + input('UPI reference', 'reference', 'pattern="[A-Za-z0-9\\/\\-]{4,40}"'), 'Take deposit') : '') +
     (a.state === 'overdue' && v.can.cancel ? staffForm('no-show', '/v1/accommodation/bookings/cancel', hidden('booking', a.id) + hidden('reason', 'Guest did not arrive (no-show)'), 'Mark no-show') : '')]),
     empty: 'No arrivals due.' });
   const deposits = table({ caption: 'Caution deposits', attrs: 'data-deposits', head: ['Booking', 'Deposit', 'Linen', 'Status', ''], numeric: [1], rows: v.deposits.map(d => [

@@ -20,7 +20,7 @@ const icons = {
   book: 'M4 4h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4zM20 4h-6M20 4v13h-6',
   org: 'M9 2h6v5H9zM2 17h6v5H2zM16 17h6v5h-6zM12 7v5M5 17v-3h14v3',
 };
-const tones = ['#1f5c4a', '#8a4a0f', '#3d4f9a', '#7a2e5c', '#2f6f7a', '#5c5a1f'];
+const tones = ['#1a1a1a', '#a50d25', '#555', '#7a1020', '#333', '#6b6b6b'];
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);

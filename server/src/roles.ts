@@ -52,6 +52,8 @@ export type Resource = Scope & {
   // The module an operation belongs to (src/module-approvers.ts moduleOfAction); only module-limited assignments look at it.
   module?: string;
   amountMinor?: number;
+  // OM-1: the check reads with the actor's own case reference (caseId taken from their assignment); each joined seat then uses its own.
+  ownCase?: true;
 };
 
 const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -185,7 +187,8 @@ const templeDecisions = new Set([
   'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve',
   'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'staff.assignment.approve',
 ]);
-// Decided by the supervisor; the EO decides them only when escalated (same list as supervisorDecisions in src/escalation.ts).
+// At an EO-final temple the EO decides these for every request (ED-1, Shashi 2026-12-19; was: supervisor, EO only when escalated).
+// Elsewhere the supervisor decides them. Same list as supervisorDecisions in src/escalation.ts.
 const escalatedDecisions = ['ticket.reprint.approve', 'admission.exception.approve', 'room.block.approve'];
 const preparation: Record<string,string[]> = {
   'ticketing-supervisor': ['tariff.read','tariff.propose','ticket.slot.configure'],
@@ -224,14 +227,37 @@ function template(role: string, eoFinal = false, singleLine = false): readonly s
     if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','staff.invite','staff.account.create','oversight.flag.respond',
       'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions, ...escalatedDecisions];
     // A set: an administrator (MA-1) can hold a preparation permission in its own template too; a duplicate makes a grant proposal fail.
-    return [...new Set([...roles[role].filter(p => !templeDecisions.has(p)), ...(preparation[role] ?? [])])];
+    // ED-1 (Shashi 2026-12-19 "only EO can do this work"): ticket reprints, gate exceptions and room blocks are the EO's alone, whoever asks.
+    return [...new Set([...roles[role].filter(p => !templeDecisions.has(p) && !escalatedDecisions.includes(p)), ...(preparation[role] ?? [])])];
   }
   return Object.hasOwn(roles, role) ? roles[role] : [];
 }
 
 // Powers a vendor-side proposer may never request for a worker: decisions, staff administration and roster powers.
 export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('verify.') || permission.startsWith('staff.') || permission.startsWith('roster.');
+// OM-1 (one menu for all jobs, Shashi 2026-12-19): a person's working assignment can carry the other open seats they hold at the same place
+// (access.activeActor). Services check it with roleDecision as before; each check is then decided by the first of those seats that may do it,
+// so one decision is always one seat's (its own station, case, work order, authority instrument and the person rules), never a mix.
+const placeSeatsOf = new WeakMap<Assignment, readonly Assignment[]>();
+// OM-1: a joined person's active job is their main one, but they hold every role of the jobs joined with it. Pages that show
+// something for a role ask this, so the same thing shows whichever of their jobs is the main one.
+export function holdsRole(active: { role: string; roles?: readonly string[] }, ...names: string[]): boolean {
+  return names.some(name => active.role === name || !!active.roles?.includes(name));
+}
+export function withPlaceSeats(primary: Assignment, seats: readonly Assignment[]): Assignment {
+  if (seats.length < 2) return primary;
+  const joined: Assignment = { ...primary, permissions: [...new Set(seats.flatMap(seat => grantedPermissions(seat)))] };
+  placeSeatsOf.set(joined, seats);
+  return joined;
+}
+export const placeSeatsFor = (assignment: Assignment): readonly Assignment[] => placeSeatsOf.get(assignment) ?? [assignment];
+// OM-1: "read with my own case": a joined person's committee or case seat keeps its docket even when another job is the main one.
+export const ownCase = (assignment?: Assignment) => ({ caseId: assignment?.caseId, ownCase: true as const });
+// Every case reference the actor's seats carry, the main job's first.
+export const caseRefs = (assignment?: Assignment): string[] => assignment ? [...new Set(placeSeatsFor(assignment).map(seat => seat.caseId).filter((c): c is string => !!c))] : [];
 export function grantedPermissions(assignment: Assignment): string[] {
+  const seats = placeSeatsOf.get(assignment);
+  if (seats) return [...new Set(seats.flatMap(seat => grantedPermissions(seat)))];
   // ML-1: the sole officer's seat is the Ministry; it holds the whole Ministry template whatever his stored grant lists.
   if (isSoleOfficer(assignment)) return [...template(assignment.role)];
   return template(assignment.role,assignment.eoFinal,assignment.singleLine).filter(permission => assignment.permissions.includes(permission));
@@ -246,6 +272,14 @@ const districtCover = (grant: Authority, resource: Resource) => grant.permission
 
 export type Decision = { authorityReference?: string; remote?: boolean; district?: boolean };
 export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date): Decision | null {
+  const seats = placeSeatsOf.get(assignment);
+  if (seats) {
+    for (const seat of seats) {
+      const decision = roleDecision(seat, permission, resource.ownCase ? { ...resource, caseId: seat.caseId } : resource, personId, now);
+      if (decision) return decision;
+    }
+    return null;
+  }
   const sole = isSoleOfficer(assignment);
   if (!grantedPermissions(assignment).includes(permission)) return null;
   // A module approver's acting assignment decides only for its modules; an operation that names no module is outside it.

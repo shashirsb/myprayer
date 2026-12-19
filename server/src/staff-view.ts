@@ -52,7 +52,7 @@ const ministryCheckFor = (people: People) => {
 function addForm() {
   return `<form data-drawer-form data-form="staff-add" action="/v1/staff/accounts" method="post">` +
     `<label>Full name <input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>` +
-    `<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="staff-login-help"></label>` +
+    `<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._\\-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="staff-login-help"></label>` +
     `<p class="hint" id="staff-login-help">Lowercase letters, numbers, dot, dash or underscore, for example <code>ravi.kumar</code>.</p>` +
     `<label>Work mobile (optional) <input name="mobile" type="tel" inputmode="numeric" pattern="(\\+91)?[6-9][0-9]{9}" maxlength="13" autocomplete="off" aria-describedby="staff-mobile-help"></label>` +
     `<p class="hint" id="staff-mobile-help">10 digits, for example 9876543210. Colleagues see it so they can call about this person's work.</p>` +
@@ -63,7 +63,7 @@ function addForm() {
     contractorDuties.map(d => `<label class="check"><input type="checkbox" name="contractor.duties[]" value="${escapeHtml(d)}"> ${escapeHtml(d)}</label>`).join('') + `</fieldset>` +
     `<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" aria-describedby="staff-password-help"></label>` +
     `<p class="hint" id="staff-password-help">Use at least 15 characters. Share the password privately.</p>` +
-    `<label>Photo enrollment reference (optional) <input name="enrollment" pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="staff-enrollment-help"></label>` +
+    `<label>Photo enrollment reference (optional) <input name="enrollment" pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="staff-enrollment-help"></label>` +
     `<p class="hint" id="staff-enrollment-help">Required for photo sign-in. You can record it later in People added.</p>` +
     `<p class="consequence">Sign-in requires an approved role.</p>` +
     `<button type="submit">Create account</button><p role="alert" data-form-error></p></form>`;
@@ -75,14 +75,14 @@ export function enrollmentPage(temple: string) {
   return panel({id:'page-title',title:'Record staff photo enrollment',subtitle:temple,close:'/temple',
     body:'<form id="added-people" data-drawer-form data-form="staff-enrollment" data-specific-hint action="/v1/staff/enrollment" method="post">' +
       '<label>Staff sign-in name<input name="account" required autocomplete="off" spellcheck="false" maxlength="60"></label>' +
-      '<label>Photo enrollment reference<input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
+      '<label>Photo enrollment reference<input name="enrollment" required pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
       '<p class="consequence">Only use a reference issued after photo capture. You cannot replace it here.</p>' +
       '<button type="submit">Record enrollment</button><p role="alert" data-form-error></p></form>'});
 }
 
 function recruitsTable(view: View) {
   const enrol = (r: Recruit) => `<form class="inline-form" data-drawer-form data-form="staff-enrollment" action="/v1/staff/enrollment" method="post">${hidden('account', r.accountId)}` +
-    `<label>Photo enrollment reference for ${escapeHtml(r.name)} <input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>` +
+    `<label>Photo enrollment reference for ${escapeHtml(r.name)} <input name="enrollment" required pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>` +
     `<button type="submit">Record enrollment</button><p role="alert" data-form-error></p></form>`;
   return table({ caption: 'People added at this temple', attrs: 'data-recruits', head: ['Name', 'Sign-in name', 'Type', 'Photo enrollment', 'Roles now', 'Next step'],
     rows: (view.recruits ?? []).map(r => [escapeHtml(r.name), `<code>${escapeHtml(r.person)}</code>`,
@@ -107,7 +107,7 @@ function proposeForm(view: View,counters:Counters, people: People = {}) {
     `<datalist id="staff-accounts">${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</datalist>` +
     `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${roleTemplate(r,view.self.eoFinal).some(needsStation) ? ' data-needs-station' : ''}${r === 'cashier' ? ' selected' : ''}${[...roleTemplate(r,view.self.eoFinal)].some(isPrivilegedPermission) ? ' data-privileged' : ''}${needsWorkOrder(r) ? ' data-needs-ref="work"' : [...roleTemplate(r,view.self.eoFinal)].some(needsCase) ? ' data-needs-ref="case"' : ''}>${r === 'workflow-verifier' ? roleName(r) : escapeHtml(roleLabel(r))}</option>`).join('')}</select></label>` +
     (counterRoles.includes('workflow-verifier') ? '<p class="note" data-role-note="workflow-verifier" hidden>Choose the workflows this person can check and leave the station blank. Repeat for each verifier. If the maker of a request also holds this duty, their own requests skip verification and go straight to an independent approver.</p>' : '') +
-    (!counters.length && counterRoles.includes('cashier') ? '<p class="note" data-role-note="cashier" hidden>No counter is registered at this temple yet. A cashier works at a registered counter: ask the ticketing supervisor to register one under Counters and printers (/temple/devices), then choose it here.</p>' : '') +
+    (!counters.length && counterRoles.includes('cashier') ? '<p class="note" data-role-note="cashier" hidden>No counter is registered at this temple yet. A cashier works at a registered counter: ask the E-ticket administrator to add one under E-tickets › Counters (/temple/counters), then choose it here.</p>' : '') +
     (counters.length ? `<label data-cashier-counter>Counter <select name="station" required><option value="">Choose a counter</option>${counters.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name===c.id ? c.id : c.name+" · "+c.id)}</option>`).join('')}</select></label>` : '') +
     `<label data-station>Counter or gate (station) <input name="station" maxlength="120" placeholder="counter-demo-02" autocomplete="off" spellcheck="false"></label>` +
     `<div data-work-ref hidden><label>Work or case reference <input name="workReference" maxlength="40" disabled autocomplete="off" spellcheck="false"></label>` +
@@ -266,5 +266,5 @@ export function staffPage(templeName: string, institution: string, view: View | 
 // Cashiers and other counter roles need a registered counter; say so before the form, not after submit.
 function needsCounterNote(view: View, counters: Counters) {
   if (view.caps.vendor || counters.length) return '';
-  return '<p class="note ap-counter-note" data-no-counters>No counter is registered at this temple yet, so a cashier cannot be given a role. Ask the ticketing supervisor to register the counter first; every other role works now.</p>';
+  return '<p class="note ap-counter-note" data-no-counters>No counter is registered at this temple yet, so a cashier cannot be given a role. Ask the E-ticket administrator to register the counter first; every other role works now.</p>';
 }

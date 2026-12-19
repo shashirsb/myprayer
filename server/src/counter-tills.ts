@@ -31,7 +31,14 @@ export type CashCheck = { required: boolean; till: string | null; blocker?: {
 export type TillOptions = HospitalityOptions & {
   policies?: { resolve(institution: string, kind: 'counter_till', at: Date): Promise<{ parameters: PolicyParams['counter_till']; applied: AppliedPolicy } | null> };
   ledger?: (institution: string, fromDay: string, toDay: string) => Promise<LedgerEntry[]>;
+  quantities?: (orderIds: string[]) => Promise<Record<string, number>>;
 };
+// CR-2 (Shashi 2026-12-19): the cashier's own sales at their counter since they opened (their open till) or since their last close (no till),
+// by ticket and by how the devotee paid, and the cash that should be in the drawer: the same ledger entries the close uses.
+export type MySales = { counter: string; since: string | null; mode: 'till' | 'counter'; pending: boolean;
+  tickets: { name: string; sales: number; people: number | null; amountMinor: number }[];
+  refunds: { count: number; amountMinor: number }; tenders: { tender: 'cash' | 'upi' | 'card' | 'other'; sales: number; amountMinor: number }[];
+  totalMinor: number; sales: number; people: number | null; drawer: { floatMinor: number; cashMinor: number; beforeTillMinor: number; beforeTillSales: number; cashRefundsMinor: number; expectedMinor: number }; tillOpenedAt: string | null };
 const SUP = 'staff.session.end', CASH = 'ticket.issue', FIN = 'adjustment.approve', RECON = 'finance.reconcile';
 const stationPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/;
 const personPattern = /^[A-Za-z0-9][A-Za-z0-9_.@:-]{1,127}$/;
@@ -91,6 +98,17 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
     return { collectionsMinor: sum(collections), collections: collections.length, refundsMinor: sum(refunds) };
   }
   const independentOfCashier = (op: Operation, t: CounterTill) => op.actor.personId !== t.cashier.personId;
+  // CR-3 (Shashi 2026-12-19): cash the cashier took at this counter without a till (before their till was opened) since their last close goes
+  // into the same drawer, so the till close expects it too. The close moves "last close" forward, so it is never counted twice.
+  async function cashWithoutTill(institution: string, counter: string, personId: string, toDay: string, exceptTill?: string) {
+    const mine = (await store.find('counterTills', { institution, counter } as never, 500)).filter(t => t.cashier.personId === personId && t.close && t.id !== exceptTill);
+    const since = mine.map(t => t.close!.at).sort().at(-1) ?? '';
+    const fromDay = since ? since.slice(0, 10) : toDay;
+    const entries = options.ledger ? (await options.ledger(institution, fromDay < toDay ? fromDay : toDay, toDay))
+      .filter(e => e.counter === counter && e.cashier === personId && e.tender === 'cash' && !e.till && e.at > since) : [];
+    const sum = (kind: string) => entries.filter(e => e.kind === kind).reduce((n, e) => n + e.amountMinor, 0);
+    return { since, minor: sum('collection') - sum('refund'), collections: entries.filter(e => e.kind === 'collection').length };
+  }
 
   return {
     // What a cash booking needs (pre-GCP batch 3): whether the applicable counter_till version requires an open till, and the cashier's open
@@ -216,16 +234,18 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
       await policyFor(op, place);
       if (t0.status !== 'open') return refuse(op, 'till_not_open', 409, place, t0.id, { status: t0.status });
       const cash = await cashOf(t0, istDay(op.at));
+      const before = await cashWithoutTill(t0.institution, t0.counter, t0.cashier.personId, istDay(op.at), t0.id);
       return guarded(op, place, t0.id, async tx => {
         const t = (await tx.get('counterTills', t0.id))!;
         if (t.status !== 'open') throw new Refusal('till_not_open', 409, { status: t.status });
         const at = tx.now().toISOString();
-        const expectedMinor = t.floatMinor + cash.collectionsMinor - cash.refundsMinor, varianceMinor = count.minor - expectedMinor;
+        const expectedMinor = t.floatMinor + cash.collectionsMinor - cash.refundsMinor + before.minor, varianceMinor = count.minor - expectedMinor;
         const close = { at, countedMinor: count.minor, ...(count.denominations ? { denominations: count.denominations } : {}), cashCollectionsMinor: cash.collectionsMinor - cash.refundsMinor,
-          cashCollections: cash.collections, expectedMinor, varianceMinor, withinTolerance: Math.abs(varianceMinor) <= t.policy.varianceToleranceMinor };
+          cashCollections: cash.collections, ...(before.minor || before.collections ? { cashBeforeTillMinor: before.minor, cashBeforeTill: before.collections } : {}),
+          expectedMinor, varianceMinor, withinTolerance: Math.abs(varianceMinor) <= t.policy.varianceToleranceMinor };
         const saved = await save(tx, t, ['open'], { status: 'closing', close }, 'shift closed', op.actor.personId, at, { countedMinor: count.minor, expectedMinor, varianceMinor });
         await tx.append(event(op, 'allowed', place, t.id, { till: t.number, counter: t.counter, floatMinor: t.floatMinor, cashCollectionsMinor: close.cashCollectionsMinor,
-          cashCollections: cash.collections, countedMinor: count.minor, expectedMinor, varianceMinor, withinTolerance: close.withinTolerance }));
+          cashCollections: cash.collections, cashBeforeTillMinor: before.minor, countedMinor: count.minor, expectedMinor, varianceMinor, withinTolerance: close.withinTolerance }));
         return { till: saved };
       });
     },
@@ -267,6 +287,52 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
         await tx.append(event(op, 'allowed', place, till.id, { till: till.number, counter, countedMinor: count.minor, expectedMinor: cashMinor, varianceMinor, cashCollections: collections }));
         return { till };
       });
+    },
+
+    // CR-2: read-only. The cashier's own figures only (ticket.issue at their own counter). Shown to the cashier before they count (Shashi chose
+    // this 2026-12-19: the receiver still counts blind). The window matches what the close will use: the open till, or since the last close.
+    async mySales(session: string): Promise<MySales> {
+      const op = await core.operation(session, 'ticketing.sales.summary');
+      const a = op.actor.assignment, counter = a?.station;
+      const temple = a ? await options.registry.temple(a.institution) : null;
+      if (!a || !temple || !counter) return refuse(op, 'counter_assignment_required', 403);
+      const place = { id: temple.id, jurisdiction: temple.jurisdiction };
+      if (!can(op, CASH, place, { station: counter })) return refuse(op, reasonFor(op, [CASH], place), 403, place, temple.id);
+      const me = op.actor.personId, today = istDay(op.at);
+      const mine = (await store.find('counterTills', { institution: temple.id, counter } as never, 500)).filter(t => t.cashier.personId === me);
+      const till = mine.find(t => t.open && t.status === 'open');
+      const pending = mine.some(t => t.status === 'closing');
+      const last = mine.filter(t => t.close).map(t => t.close!.at).sort().at(-1);
+      // CR-3: from the last close, so cash taken before the till opened (same drawer) is in the figures too.
+      const since = last ?? null;
+      const fromDay = last ? last.slice(0, 10) : till && till.businessDay < today ? till.businessDay : today;
+      const entries = options.ledger ? (await options.ledger(temple.id, fromDay < today ? fromDay : today, today))
+        .filter(e => e.counter === counter && e.cashier === me && (!since || e.at > since)) : [];
+      const sales = entries.filter(e => e.kind === 'collection'), refunds = entries.filter(e => e.kind === 'refund');
+      const qty = options.quantities && sales.length ? await options.quantities(sales.map(e => e.orderId)).catch(() => null) : null;
+      const byName = new Map<string, { name: string; sales: number; people: number | null; amountMinor: number }>();
+      for (const e of sales) {
+        const row = byName.get(e.service) ?? { name: e.service || 'Ticket', sales: 0, people: qty ? 0 : null, amountMinor: 0 };
+        row.sales++; row.amountMinor += e.amountMinor;
+        if (row.people !== null) row.people += qty?.[e.orderId] ?? 0;
+        byName.set(e.service, row);
+      }
+      const tenders = (['cash', 'upi', 'card', 'other'] as const).map(tender => {
+        const of = sales.filter(e => (e.tender ?? 'other') === tender);
+        return { tender, sales: of.length, amountMinor: of.reduce((n, e) => n + e.amountMinor, 0) };
+      }).filter(t => t.sales || t.tender !== 'other');
+      // The drawer: what the close will expect. With a till, its float plus the cash taken into it; without one, cash taken without a till.
+      const inDrawer = (e: LedgerEntry) => e.tender === 'cash' && (till ? e.till === till.id : !e.till);
+      const beforeTill = (e: LedgerEntry) => !!till && e.tender === 'cash' && !e.till;
+      const cashMinor = sales.filter(inDrawer).reduce((n, e) => n + e.amountMinor, 0), cashRefundsMinor = [...refunds.filter(inDrawer), ...refunds.filter(beforeTill)].reduce((n, e) => n + e.amountMinor, 0);
+      const beforeTillMinor = sales.filter(beforeTill).reduce((n, e) => n + e.amountMinor, 0), beforeTillSales = sales.filter(beforeTill).length;
+      const floatMinor = till?.floatMinor ?? 0;
+      const totalMinor = sales.reduce((n, e) => n + e.amountMinor, 0) - refunds.reduce((n, e) => n + e.amountMinor, 0);
+      await store.record(event(op, 'allowed', place, temple.id, { counter, sales: sales.length, mode: till ? 'till' : 'counter' }));
+      const tickets = [...byName.values()].sort((x, y) => y.amountMinor - x.amountMinor);
+      return { counter, since, mode: till ? 'till' : 'counter', pending, tickets, refunds: { count: refunds.length, amountMinor: refunds.reduce((n, e) => n + e.amountMinor, 0) },
+        tenders, totalMinor, sales: sales.length, people: qty ? tickets.reduce((n, t) => n + (t.people ?? 0), 0) : null,
+        drawer: { floatMinor, cashMinor, beforeTillMinor, beforeTillSales, cashRefundsMinor, expectedMinor: floatMinor + cashMinor + beforeTillMinor - cashRefundsMinor }, tillOpenedAt: till ? (till.openedAt ?? till.issuedAt) : null };
     },
 
     // ---- A supervisor other than the cashier receives the cash and counts it (blind). ----
@@ -339,7 +405,11 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
         const canReview = (t.status === 'variance_review' || t.status === 'handover_disputed') &&
           t.receipt?.by !== op.actor.personId && t.cashier.personId !== op.actor.personId &&
           !!core.decide(op, FIN, place, { initiatorPersonId:t.cashier.personId, amountMinor:difference });
-        return { ...rest, canReview, floatMinor: hideFloat ? null : t.floatMinor, close: close && !hideClose ? close : close ? { at: close.at } : undefined, lateCashMinor,
+        // CR-1: cash taken so far on an open till, for the Cash handover card. Not shown where counts are blind (the receiver must not know
+        // the expected amount before counting) and only to those who see every till.
+        const now = full && t.status === 'open' && !t.policy.blindCount ? await cashOf(t, today) : null;
+        const soFar = now ? { cashMinor: t.floatMinor + now.collectionsMinor - now.refundsMinor, sales: now.collections } : undefined;
+        return { ...rest, canReview, floatMinor: hideFloat ? null : t.floatMinor, close: close && !hideClose ? close : close ? { at: close.at } : undefined, lateCashMinor, ...(soFar ? { soFar } : {}),
           stale: t.businessDay < day, canReceive: full && can(op, SUP, place) && t.status === 'closing' && t.cashier.personId !== op.actor.personId };
       }));
       const unattributedCash = full ? ledger.filter(e => e.kind === 'collection' && e.tender === 'cash' && !e.till).map(e => ({ orderId: e.orderId, amountMinor: e.amountMinor, counter: e.counter, cashier: e.cashier })) : [];

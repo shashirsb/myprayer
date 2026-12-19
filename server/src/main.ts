@@ -1,4 +1,5 @@
 import { localPhoto } from './local-photo.ts';
+import { localFaceCheck, mongoStaffPhotos } from './staff-photos.ts';
 import { MongoClient } from 'mongodb';
 import { credentialService, mongoCredentials } from './credentials.ts';
 import { makeAccess } from './access.ts';
@@ -15,6 +16,7 @@ import { makeRegistry } from './registry.ts';
 import { makeOfferings } from './offerings.ts';
 import { mongoOfferings } from './offerings-mongo.ts';
 import { makeSlots } from './slots.ts';
+import { counterInUse } from './counter-in-use.ts';
 import { mongoSlots } from './slots-mongo.ts';
 import { makeBookings } from './bookings.ts';
 import { mongoBookings } from './bookings-mongo.ts';
@@ -49,6 +51,7 @@ import { makeFundCertificates } from './fund-certificates.ts';
 import { makeFundValuables } from './fund-valuables.ts';
 import { makeFundAlerts } from './fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from './fund-books.ts';
+import { loadHeads, makeFundHeads } from './fund-heads.ts';
 import { makeHundi } from './hundi.ts';
 import { mongoHospitality, mongoWorkforce } from './hospitality-mongo.ts';
 import { localPayoutProvider } from './sanitation-simulators.ts';
@@ -71,7 +74,9 @@ async function launch() {
   if (refusals.length) { console.error('staff_access_refused: ' + refusals.join('; ')); throw new Error('refused'); }
   const local = process.env.PHOTO_MODE === 'opencv';
   const origin = httpsOrigin(required('PORTAL_ORIGIN'));
-  const providers = local ? localPhoto(origin, required('PHOTO_REFERENCE_DIR')) : httpsProviders(
+  // Staff photos uploaded in Users & Roles (PH-1) are read through this holder once the database is open. Local camera stack only.
+  const uploaded: { photos?: import('./local-photo.ts').UploadedPhotos } = {};
+  const providers = local ? localPhoto(origin, required('PHOTO_REFERENCE_DIR'), undefined, uploaded) : httpsProviders(
     undefined,
     { url: httpsOrigin(required('PHOTO_PROVIDER_ORIGIN')), token: required('PHOTO_PROVIDER_TOKEN') },
     httpsOrigin(required('PHOTO_CAPTURE_ORIGIN')),
@@ -90,7 +95,10 @@ async function launch() {
     // Optional policy value: seconds of inactivity before a session ends. Unset means no idle limit (the blueprint gives none).
     const idle = process.env.MYPRAYER_IDLE_SECONDS ? Number(process.env.MYPRAYER_IDLE_SECONDS) : undefined;
     if (idle !== undefined && (!Number.isInteger(idle) || idle < 30 || idle > 86400)) throw new Error('Invalid idle timeout');
+    const staffPhotos = local ? await mongoStaffPhotos(database, localFaceCheck()) : undefined;
+    uploaded.photos = staffPhotos;
     const access = makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
+      ...(staffPhotos ? { staffPhotos } : {}),
       fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', ...(idle ? { idleSeconds: idle } : {}),
     });
     const registryStore = await mongoRegistry(database, evidence);
@@ -137,7 +145,8 @@ async function launch() {
     };
     // Versioned refund and gate-exception policies. Outside development only production-signed-off versions apply (none exist yet).
     // ESC/POS print agents only when explicitly enabled (local and pilot validation); otherwise printing is unchanged.
-    const printAgents = bookings && process.env.MYPRAYER_PRINT_AGENTS === 'enabled' ? makePrintAgents(await mongoPrintAgents(database, evidence), devices, access) : undefined;
+    const printAgentStore = bookings && process.env.MYPRAYER_PRINT_AGENTS === 'enabled' ? await mongoPrintAgents(database, evidence) : undefined;
+    const printAgents = printAgentStore ? makePrintAgents(printAgentStore, devices, access) : undefined;
     const policies = bookings ? makePolicies(await mongoPolicies(database, evidence), access, { registry: registryStore, production: mode !== 'development' }) : undefined;
     const admission = bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET!, policies }) : undefined;
     // Gate devices: enrolled gate browsers upload signed batches of offline scans, decided by the admission service.
@@ -165,10 +174,12 @@ async function launch() {
     const funds = fundStore ? { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
       corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
       certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-      alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions) } : undefined;
+      alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions) } : undefined;
     if (fundStore && funds) {
       // Records written before this release get journal entries, acknowledgement and register numbers (idempotent; safe to rerun).
       console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
+      // TF-1: every temple's own funds, so pick lists read them from the first request.
+      await loadHeads(fundStore);
       setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
     }
     // Accommodation and food/prasada (docs/modules/accommodation-prasada.md) run on pilot-default policy awaiting departmental confirmation (HX-1..HX-8).
@@ -217,6 +228,9 @@ async function launch() {
     if (hospitality) templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);
     if (hospitality) tillLink.cashTill = (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at);
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
+    // A request that fails after its answer was chosen (for example a sign-out while a page is still loading) must not stop the whole site.
+    // Error class and code only: messages can carry connection or record details.
+    process.on('unhandledRejection', error => console.error('staff_unhandled_rejection', error instanceof Error ? error.name : typeof error, (error as { code?: unknown; message?: unknown })?.code ?? ''));
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
@@ -226,7 +240,8 @@ async function launch() {
       // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
-      bookings ? makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt }) : undefined, gateDevices,
+      bookings ? makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt, ...(printAgentStore ? { printerWaiting: async (institution: string, printer: string) => (await printAgentStore.queue(institution, printer)).filter(j => j.status === 'queued' || j.status === 'leased' || j.status === 'dispatching').length, } : {}), inUse: counterInUse({ holds: i => slotStore.holds(i), staffAt,
+        tills: hospitalityStore ? (institution, counter) => hospitalityStore.find('counterTills', { institution, counter, open: true }) : undefined }) }) : undefined, gateDevices,
       process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents, funds, hospitality);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
     // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued

@@ -45,7 +45,7 @@ function housekeepingPage(v: HousekeepingView, templeName: string, crew?: Crew) 
     rows: v.tasks.map(t => [`<a data-opens-drawer href="${e(taskUrl(t.id))}" data-task="${e(t.roomLabel)}:${t.kind}">${e(t.roomLabel)}</a>`, t.kind === 'turnover' ? 'Turnover cleaning' : t.kind === 'service' ? 'Cleaning during stay' : 'Maintenance',
       taskChip(t), e(t.assignedTo === v.personId ? 'you' : t.assignedTo ?? '—'), e(ist(t.createdAt))]), empty: 'No open tasks.' });
   const register = v.can.register && v.roomTypes.length ? section('Register a room', form('/v1/accommodation/rooms', 'room-register', select('roomType', 'Room type', v.roomTypes.map(t => [t.id, `${t.name} (${t.units} rooms)`])) +
-    input('label', 'Room number or label', 'required maxlength="16" pattern="[A-Za-z0-9 ./-]{1,16}"'), 'Register room', true)) : '';
+    input('label', 'Room number or label', 'required maxlength="16" pattern="[A-Za-z0-9 .\\/\\-]{1,16}"'), 'Register room', true)) : '';
   if (crew) {
     // The viewer's own cleaning and checking work as cards with the buttons in place; the room board, queue and register form under More details.
     const forms = {
@@ -128,7 +128,7 @@ function kitchenPage(v: KitchenView, templeName: string, crew?: Crew) {
     rows: v.lots.map(l => [e(l.ingredientName), `<span data-kitchen-lot="${e(l.lotCode)}:${l.remaining}">${e(l.lotCode)}</span>`, `${l.remaining} ${e(l.unit)}`,
       l.expiresOn === storesPolicy.noExpirySentinel ? 'No expiry' : l.expiresOn < v.today ? chip(l.expiresOn + ' expired', 'danger') : e(l.expiresOn),
       e(l.supplier) + (l.source ? ` · <a href="${e(storesLineageUrl(l.lotCode))}" data-from-stores="${e(l.lotCode)}">from stores</a>` : '')]), empty: 'No stock received.' });
-  return drawer({ id: 'page-title', title: 'Kitchen production', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple/prasada', backLabel: 'Prasada and meals',
+  return drawer({ id: 'page-title', title: 'Kitchen', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple/prasada', backLabel: 'Prasada and meals',
     actions: !crew && (v.can.stock || v.can.configure) ? `<a class="button btn-secondary" data-opens-drawer href="${kitchenStockUrl}">Ingredients and stock</a>` : '',
     body: (crew ? kitchenBoard(v, crew, { planUrl: id => planUrl(id) + '?day=' + encodeURIComponent(v.date), newPlanUrl, stockUrl: kitchenStockUrl, noExpiry: storesPolicy.noExpirySentinel }) + moreDetails('More details: other dates, every plan, stock lots and how batches work', kitchenDetails()) : kitchenDetails()) });
   function kitchenDetails() { return `<p class="note">A plan sets the slot's capacity. Batches draw ingredients from the earliest-expiring lots and carry a best-before time (${hospitalityPolicy.kitchen.bestBeforeHours} h, pilot default). ` +
@@ -137,7 +137,7 @@ function kitchenPage(v: KitchenView, templeName: string, crew?: Crew) {
 }
 function kitchenStockDrawer(v: KitchenView) {
   const ingredients = v.ingredients.map(i => [i.id, `${i.name} (${i.unit})`] as [string, string]);
-  const body = (v.can.stock || v.can.configure ? section('Add an ingredient', form('/v1/kitchen/ingredients', 'ingredient-create', input('code', 'Code (e.g. RICE)', 'required maxlength="24"') +
+  const body = (v.can.stock || v.can.configure ? section('Add an ingredient', form('/v1/kitchen/ingredients', 'ingredient-create', input('code', 'Code: 2 to 24 letters, digits or dashes, no spaces (e.g. RICE)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"') +
       input('name', 'Name', 'required minlength="2" maxlength="80"') + select('unit', 'Unit', [['g', 'grams'], ['ml', 'millilitres'], ['piece', 'pieces']]), 'Add ingredient', true)) : '') +
     (v.can.stock && ingredients.length ? section('Receive a stock lot', form('/v1/kitchen/lots', 'lot-receive', select('ingredient', 'Ingredient', ingredients) + input('lotCode', 'Lot or invoice code', 'required maxlength="40"') +
       input('supplier', 'Supplier', 'required minlength="2" maxlength="80"') + input('quantity', 'Quantity received', 'type="number" min="1" required') + input('expiresOn', 'Use by (IST)', 'type="date" required'), 'Receive lot')) : '') +
@@ -340,7 +340,7 @@ function rulesPage(v: RulesView) {
   return drawer({ id: 'page-title', title: 'Pilot rules HX-1 to HX-8', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: '/ministry', back: '/ministry/hospitality', backLabel: 'Accommodation and prasada',
     body: `<p class="note">Each rule is an engineering default until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department's decision with its order reference, date and issuing authority. This system never decides on the department's behalf.</p>` +
       `<p class="note">Production activation of accommodation or prasada for a temple is refused until every rule has an approved version for its district; live guest ID capture needs an approved HX-3.</p>` +
-      `<form class="filters filters-inline" method="get" action="${pilotRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      `<form class="filters filters-inline" method="get" action="${pilotRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       section('Rules', table({ caption: 'Pilot rules', head: ['Rule', 'Engineering default', 'Status', 'Open version'], rows, empty: '', attrs: 'data-pilot-rules' })) });
 }
 function ruleDrawer(v: RulesView, ruleId: string) {

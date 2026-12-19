@@ -109,7 +109,7 @@ export function bookPage(v: Overview, people: People, chosen: { deity?: string |
     card('The visit', choose('deity', 'Deity', options, chosen.deity ?? undefined) +
       `<div class="acc-two">${field('from', 'From (goes out)', `type="date" required min="${v.today}" value="${from}"`)}${field('to', 'To (comes back)', `type="date" required min="${v.today}" value="${from}"`, 'Both days count.')}</div>` +
       '<p class="acc-note" data-dhb-check role="status"></p>') +
-    card('The devotee', `<div class="acc-two">${field('name', 'Devotee name', 'required minlength="2" maxlength="80"')}${field('phone', 'Mobile number', 'required inputmode="tel" pattern="(\\+91|0)?[6-9][0-9 -]{9,12}" maxlength="16"', '10 digits')}</div>` +
+    card('The devotee', `<div class="acc-two">${field('name', 'Devotee name', 'required minlength="2" maxlength="80"')}${field('phone', 'Mobile number', 'required inputmode="tel" pattern="(\\+91|0)?[6-9][0-9 \\-]{9,12}" maxlength="16"', '10 digits')}</div>` +
       area('address', 'House address', 'required minlength="8" maxlength="300"') + field('occasion', 'Occasion (optional)', 'maxlength="80" placeholder="Griha pravesha, wedding, naming ceremony…"') +
       (priests.length ? choose('priest', 'Priest who goes with the deity (optional)', [['', 'Not decided yet'], ...priests], undefined, '') : '')) +
     `</div><div class="acc-col">` +

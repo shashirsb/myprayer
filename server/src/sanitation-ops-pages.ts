@@ -46,7 +46,7 @@ function contractsDrawer(v: Contracts, P: SanitationPeople = noPeople) {
         input('amountMinor', `Invoice amount in paise (${c.unbilled} verified round(s) = ${c.unbilledMinor})`, 'required inputmode="numeric" pattern="[0-9]{1,9}"') +
         `<p class="consequence">Recorded only if the amount equals the rate times the verified rounds (tolerance ${v.settings.invoiceToleranceMinor} paise) and the rounds closed within ${v.settings.invoiceWindowDays} days.</p>`, 'Record invoice', true) : ''].join('')]);
   const draft = v.can.draft ? section('Draft an engagement', form('/v1/sanitation/contracts', 'sanitation-contract-draft', hidden('requestKey', key('ctr')) +
-    input('code', 'Engagement code (the crew assignments carry this as their work order)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('vendorName', 'Contractor name', 'required minlength="3" maxlength="80"') +
+    input('code', 'Engagement code (the crew assignments carry this as their work order)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') + input('vendorName', 'Contractor name', 'required minlength="3" maxlength="80"') +
     input('vendorRef', 'Contractor reference (matches the crew roster)', 'required maxlength="40"') +
     `<fieldset><legend>Areas covered</legend>${v.areas.map(a => `<label class="inline"><input type="checkbox" name="areas[]" value="${e(a.id)}"> ${e(a.code)} ${e(a.name)}</label>`).join(' ')}</fieldset>` +
     input('ratePerRoundMinor', `Rate per verified round, paise (up to ${v.settings.maxRatePerRoundMinor})`, 'required inputmode="numeric" pattern="[0-9]{3,9}"') +
@@ -94,7 +94,7 @@ function stockDrawer(v: Stock, P: SanitationPeople = noPeople) {
     input('quantity', 'Quantity', 'required inputmode="numeric" pattern="[0-9]{1,6}"'), 'Issue')) : '';
   const adjust = v.can.receive && v.items.length ? section('Correct a count', form('/v1/sanitation/stock/adjust', 'sanitation-stock-adjust', hidden('requestKey', key('adj')) +
     select('item', 'Item', v.items.map(i => [i.id, `${i.code} ${i.name}`] as [string, string])) + input('delta', `Change (negative to reduce, up to ${v.settings.maxAdjustmentQuantity})`, 'required inputmode="numeric" pattern="-?[0-9]{1,6}"') + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Record correction', true)) : '';
-  const create = v.can.create ? section('New item', form('/v1/sanitation/stock/items', 'sanitation-stock-item', hidden('requestKey', key('itm')) + input('code', 'Item code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') +
+  const create = v.can.create ? section('New item', form('/v1/sanitation/stock/items', 'sanitation-stock-item', hidden('requestKey', key('itm')) + input('code', 'Item code', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') +
     select('unit', 'Unit', v.units.map(u => [u, u] as [string, string])) + input('lowStockAt', 'Low-stock level', 'required inputmode="numeric" pattern="[0-9]{1,6}"'), 'Create item', true)) : '';
   const keeper = v.can.receive || v.can.issue ? '' : peopleCards(holders(P, P.roles.stock), 'Who keeps the supplies', 'Asset custodian');
   return drawer({ id: 'sanitation-stock-title', title: 'Cleaning supplies', subtitle: `${v.temple.name} · what is in the store and what each round used`, close: sanitationBase,
@@ -129,7 +129,7 @@ function sensorsDrawer(v: Sensors, P: SanitationPeople = noPeople) {
   const rows = v.sensors.map(s => [`<a data-opens-drawer href="${e(sensorUrl(s.id))}" data-sensor="${e(s.code)}">${e(s.code)}</a><br><small>${e(s.name)}</small>`, `${e(s.areaCode)} · ${e(s.kind)}`,
     `${s.op === 'gt' ? '>' : '<'} ${s.threshold} ${e(s.unit)}<br><small>${e(s.severity)} · ${e(s.action)}</small>`, s.lastValue === undefined ? '—' : `${s.lastValue} ${e(s.unit)}<br><small>#${s.lastSeq} · streak ${s.streak}</small>`,
     statusChip(s.status) + (s.openRound ? `<br><small data-sensor-round="${e(s.code)}:${e(s.openRound.status)}">${e(s.openRound.number)}</small>` : '')]);
-  const register = v.can.configure ? section('Register a synthetic sensor', form('/v1/sanitation/sensors', 'sanitation-sensor-register', hidden('requestKey', key('sen')) + input('code', 'Sensor code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') +
+  const register = v.can.configure ? section('Register a synthetic sensor', form('/v1/sanitation/sensors', 'sanitation-sensor-register', hidden('requestKey', key('sen')) + input('code', 'Sensor code', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') +
     input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', v.kinds.map(([k, l]) => [k, l] as [string, string])) + select('area', 'Area', v.areas.map(a => [a.id, `${a.code} ${a.name}`] as [string, string])) +
     select('op', 'Breach when the reading is', [['gt', 'above the threshold'], ['lt', 'below the threshold']]) + input('threshold', 'Threshold', 'required inputmode="decimal"') + select('severity', 'Severity', severityLabels) +
     select('action', 'On a breach', breachActionLabels.filter(([k]) => v.settings.breachActions.includes(k))) +

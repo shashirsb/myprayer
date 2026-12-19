@@ -15,6 +15,7 @@ import { chip, countLinks, section, table } from './layout.ts';
 import type { Prasada, traceHospitality } from './prasada.ts';
 import { bookingSignpost, couponSignpost, hospitalityRoles, decisionsBoard, frontDeskBoard, servingBoard, waitingOnOthers } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
+import { todayBoard } from './prasada-admin.ts';
 import { moreDetails, nameOf, needHelp, peopleCards, setupSteps, workBoard, workButton } from './work-board.ts';
 import type { SetupStep, WorkItem } from './work-board.ts';
 const housekeepingUrl = '/temple/accommodation/housekeeping';
@@ -137,9 +138,9 @@ export function accommodationSetupDrawer(v: AccommodationView, crew?: Crew) {
   const paid = types.filter(t => t.charge === 'paid').map(t => [t.id, t.name] as [string, string]);
   if (crew && (v.can.configure || v.can.proposeRate)) return accommodationSetupPath(v, crew, facilities, types, paid);
   const body = !v.can.configure && !v.can.proposeRate ? '<p>Open How it works and check who can set up rooms at this temple.</p>' :
-    (v.can.configure ? section('Add a facility', form('/v1/accommodation/facilities', 'facility-create', input('code', 'Code (e.g. GH-A)', 'required maxlength="24" pattern="[A-Za-z0-9-]{2,24}"') +
+    (v.can.configure ? section('Add a facility', form('/v1/accommodation/facilities', 'facility-create', input('code', 'Code (e.g. GH-A)', 'required maxlength="24" pattern="[A-Za-z0-9\\-]{2,24}"') +
       input('name', 'Name', 'required minlength="3" maxlength="80"') + input('location', 'Location', 'required minlength="3" maxlength="120"'), 'Add facility')) +
-      (facilities.length ? section('Add a room type', form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Facility', facilities) + input('code', 'Code (e.g. DBL-NAC)', 'required maxlength="24"') +
+      (facilities.length ? section('Add a room type', form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Facility', facilities) + input('code', 'Code: 2 to 24 letters, digits or dashes, no spaces (e.g. DBL-NAC)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"') +
         input('name', 'Name', 'required minlength="3" maxlength="80"') + input('units', 'Rooms of this type', 'type="number" min="1" max="500" required') + input('maxGuests', 'Guests per room', 'type="number" min="1" max="20" required') +
         select('charge', 'Charge', [['paid', 'Paid (needs an approved rate)'], ['free', 'Free']]), 'Add room type')) : '') +
       (types.length ? section('Change rooms or capacity', form('/v1/accommodation/room-types/update', 'roomtype-update', select('roomType', 'Room type', types.map(t => [t.id, `${t.name} (${t.units} rooms, ${t.maxGuests} guests)`])) +
@@ -219,7 +220,7 @@ export function prasadaPage(v: PrasadaView, templeName: string, crew?: Crew) {
   const active = v.module.state === 'active';
   const price = (offering: string) => v.prices.find(p => p.offering === offering)?.rate;
   const offering = (id: string) => v.offerings.find(o => o.id === id);
-  const actions = v.can.configure || v.can.stock ? `<a class="button btn-secondary" data-opens-drawer href="${prasadaSetupUrl}">Setup and stock</a>` : '';
+  const actions = v.can.configure || v.can.stock ? `<a class="button btn-secondary" data-opens-drawer href="${prasadaSetupUrl}">Items and prices</a>` : '';
   const filter = `<form class="filters filters-inline" method="get" action="${prasadaUrl}"><label>Service date (IST) <input type="date" name="day" value="${e(v.date)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
   const slots = table({ caption: 'Service slots', head: ['Offering', 'Window', 'Price', 'Capacity', 'Issued', 'Served', 'Remaining', ''], numeric: [3, 4, 5, 6], attrs: 'data-slots',
     rows: v.slots.map(s => { const o = offering(s.offeringId); const p = o?.charge === 'paid' ? price(o.id) : null;
@@ -242,6 +243,13 @@ export function prasadaPage(v: PrasadaView, templeName: string, crew?: Crew) {
       rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'prasada' });
     const waiting = waitingOnOthers({ rates: v.rates, blocks: [], personId: v.personId, crew, today: v.today, module: 'prasada' });
     const board = active ? servingBoard(v, crew, { serveForm, issueUrl: (slot: string) => issueCouponUrl(slot, v.date), couponUrl }) : '';
+    // The people who set up, price or decide get the Today board (mockup A1); the serving board with its Serve box and Give links stays under More details.
+    if (v.can.configure || v.can.stock || v.can.proposeRate || v.can.decideRate) {
+      return drawer({ id: 'page-title', title: 'Today', subtitle: `Prasada and meals · ${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: '',
+        body: moduleBanner('Food and prasada service', v.module.state) + decide + todayBoard(v, crew) + waiting + moreDetails('More details: serve or give a coupon here, other dates, all coupons and prices', board + filter +
+          countLinks('Service for the selected date', [[v.slots.length, 'Service slots', 'service-slots'], [v.slots.filter(s => s.status === 'open' && s.capacity > s.allocated).length, 'Open slots with capacity', 'service-slots'], [v.coupons.length, 'Coupons', 'coupons']]) +
+          section('Service slots', slots, { id: 'service-slots' }) + section('Coupons', coupons, { id: 'coupons' }) + ratesSection(v.rates, v.can.decideRate, v.personId), v.date !== v.today ? 'open' : '') });
+    }
     return drawer({ id: 'page-title', title: 'Prasada and meals', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
       body: moduleBanner('Food and prasada service', v.module.state) + decide + board + waiting + moreDetails('More details: other dates, all serving times, coupons and prices', filter +
         countLinks('Service for the selected date', [[v.slots.length, 'Service slots', 'service-slots'], [v.slots.filter(s => s.status === 'open' && s.capacity > s.allocated).length, 'Open slots with capacity', 'service-slots'], [v.coupons.length, 'Coupons', 'coupons']]) +
@@ -258,7 +266,7 @@ export function prasadaSetupDrawer(v: PrasadaView, crew?: Crew) {
   const offerings = v.offerings.filter(o => o.status === 'active');
   const paid = offerings.filter(o => o.charge === 'paid').map(o => [o.id, o.name] as [string, string]);
   if (crew && (v.can.configure || v.can.stock || v.can.proposeRate)) return prasadaSetupPath(v, crew, offerings, paid);
-  const body = (v.can.configure ? section('Add an offering', form('/v1/prasada/offerings', 'offering-create', input('code', 'Code (e.g. LADDU)', 'required maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') +
+  const body = (v.can.configure ? section('Add an offering', form('/v1/prasada/offerings', 'offering-create', input('code', 'Code: 2 to 24 letters, digits or dashes, no spaces (e.g. LADDU)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"') + input('name', 'Name', 'required minlength="3" maxlength="80"') +
       select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) + input('unit', 'Unit (packet, plate…)', 'required minlength="2" maxlength="20"') +
       select('charge', 'Charge', [['free', 'Free'], ['paid', 'Paid (needs an approved price)']]) + input('perReservationLimit', 'Most per coupon', 'type="number" min="1" max="20" required'), 'Add offering')) : '') +
     ((v.can.configure || v.can.stock) && offerings.length ? section('Add a service slot', form('/v1/prasada/slots', 'slot-create', select('offering', 'Offering', offerings.map(o => [o.id, o.name])) +
@@ -268,7 +276,7 @@ export function prasadaSetupDrawer(v: PrasadaView, crew?: Crew) {
       input('capacity', 'Capacity (never below issued)', 'type="number" min="0"') + select('status', 'Slot', [['open', 'Open'], ['closed', 'Closed (no new coupons)']]) + reason(), 'Record stock')) : '') +
     (v.can.proposeRate && paid.length ? section('Propose a price', form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Offering', paid) +
       input('amount', 'Price per unit (₹)', 'inputmode="decimal" required') + input('effectiveFrom', 'Effective from (IST)', 'type="date" required') + reason(), 'Propose price')) : '');
-  return drawer({ id: 'prasada-setup-title', title: 'Prasada setup and stock', subtitle: v.date, close: prasadaUrl, body: body || '<p>Open How it works and check who can set up meals at this temple.</p>' });
+  return drawer({ id: 'prasada-setup-title', title: 'Items, prices and serving times', subtitle: v.date, close: prasadaUrl, back: prasadaUrl, backLabel: 'Today', body: body || '<p>Open How it works and check who can set up meals at this temple.</p>' });
 }
 export function issueCouponDrawer(v: PrasadaView, slotId: string, modes: string[]) {
   const slot = v.slots.find(s => s.id === slotId);
@@ -283,16 +291,16 @@ export function issueCouponDrawer(v: PrasadaView, slotId: string, modes: string[
 type CouponView = Awaited<ReturnType<Prasada['coupon']>>;
 export function couponDrawer(v: CouponView, extra = '', crew?: Crew) {
   const c = v.coupon, remaining = c.quantity - c.fulfilledQuantity;
-  const actions = (v.can.fulfil ? form('/v1/prasada/fulfil', 'coupon-fulfil', hidden('coupon', c.id) + hidden('requestKey', key('srv')) + input('quantity', crew ? `Portions to serve now (${remaining} left)` : `Quantity to serve (remaining ${remaining})`, `type="number" min="1" max="${remaining}" value="${remaining}" required`), 'Serve') : '') +
-    (v.can.cancel ? form('/v1/prasada/coupons/cancel', 'coupon-cancel', hidden('coupon', c.id) + `<p class="consequence">Releases the ${remaining} unserved ${e(c.unit)}(s)${c.payment ? '; before the window ends their price becomes refundable' : ''}.</p>` + reason(), 'Cancel coupon', true) : '');
+  const serveBox = (v.can.fulfil ? form('/v1/prasada/fulfil', 'coupon-fulfil', hidden('coupon', c.id) + hidden('requestKey', key('srv')) + input('quantity', crew ? `Portions to serve now (${remaining} left)` : `Quantity to serve (remaining ${remaining})`, `type="number" min="1" max="${remaining}" value="${remaining}" required`), 'Serve') : '');
+  const cancelBox = (v.can.cancel ? `<details class="coupon-other"><summary>Other actions: cancel this coupon</summary>` + form('/v1/prasada/coupons/cancel', 'coupon-cancel', hidden('coupon', c.id) + `<p class="consequence">Releases the ${remaining} unserved ${e(c.unit)}(s)${c.payment ? '; before the window ends their price becomes refundable' : ''}.</p>` + reason(), 'Cancel coupon', true) + '</details>' : '');
   return drawer({ id: 'coupon-title', title: crew ? `Coupon for ${c.offeringName}` : 'Coupon', subtitle: crew ? `Coupon number ${c.number}` : c.number, close: prasadaUrl,
-    body: (crew ? couponSignpost(c) : '') + `<dl data-coupon-number="${e(c.number)}" data-coupon-status="${e(c.status)}" data-served="${c.fulfilledQuantity}"><dt>Status</dt><dd>${couponState(c)}</dd><dt>Offering</dt><dd>${e(c.offeringName)} (${e(c.kind)})</dd>` +
+    body: (crew ? couponSignpost(c) + (serveBox ? `<div class="coupon-serve-first">${serveBox}</div>` : '') : '') + `<dl data-coupon-number="${e(c.number)}" data-coupon-status="${e(c.status)}" data-served="${c.fulfilledQuantity}"><dt>Status</dt><dd>${couponState(c)}</dd><dt>Offering</dt><dd>${e(c.offeringName)} (${e(c.kind)})</dd>` +
       `<dt>Service</dt><dd>${e(c.date)} · ${e(c.window)}</dd><dt>Quantity</dt><dd>${c.quantity} ${e(c.unit)}(s) · served ${c.fulfilledQuantity}</dd>` +
       `<dt>Amount</dt><dd>${money(c.amountMinor)}${paymentText(c.payment)}</dd>` +
       `<dt>Issued</dt><dd>${e(ist(c.issuedAt))} by ${e(crew ? nameOf(crew.people, c.issuedBy) : c.issuedBy)}${c.counter ? ' at ' + e(c.counter) : ''}</dd>` +
       (c.cancelled ? `<dt>Cancelled</dt><dd data-refund-due="${c.cancelled.refundDueMinor}">${e(ist(c.cancelled.at))} · ${e(c.cancelled.reason)} · released ${c.cancelled.releasedQuantity} · refund due ${rupees(c.cancelled.refundDueMinor)}</dd>` : '') +
       `</dl>${c.fulfilments.length ? `<h3>Served</h3><ul data-fulfilments>${c.fulfilments.map(f => `<li>${e(ist(f.at))} · ${f.quantity} · ${e(crew ? nameOf(crew.people, f.by) : f.by)}${f.counter ? ' at ' + e(f.counter) : ''}${f.batches?.length ? ' · batch ' + e(f.batches.map(x => x.batchCode).join(', ')) : ''}</li>`).join('')}</ul>` : ''}` +
-      (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + actions + extra + `${historyBlock(c.history, crew)}` });
+      (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + (crew ? '' : serveBox) + cancelBox + (crew && extra ? `<details class="coupon-other"><summary>Other actions: the printed slip</summary>${extra}</details>` : extra) + `${historyBlock(c.history, crew)}` });
 }
 
 // ---------------- Ministry and audit ----------------
@@ -329,7 +337,13 @@ export function ministryHospitalityPage(v: MinistryView) {
   });
   const board = workBoard({ kicker: 'Rooms and prasada at your temples', attr: 'data-work-board="oversight"',
     lead: waiting ? 'A change is waiting for a decision.' : 'Totals for each temple. Guest names and phone numbers stay at the temple.',
-    groups: [{ title: 'Temples', items: cards, empty: 'No temples in your area have rooms or prasada yet.' }] });
+    top: v.rows.length ? table({ caption: 'Temples you look after', head: ['Temple', 'Prasada', 'Coupons today', 'Served', 'Collected', 'Rooms', 'Asks'], numeric: [2, 3, 4], attrs: 'data-oversight-table', empty: '',
+      rows: v.rows.map(r => { const ch = (['accommodation', 'prasada'] as const).filter(m => r.pending[m]);
+        return [`<b data-oversight-card="${e(r.temple.id)}">${e(r.temple.name)}</b><br><small>${e(r.temple.registryCode)}</small>`, chip(stateWords(r.modules.prasada.state), 'neutral'),
+          `${r.prasada.allocatedToday} of ${r.prasada.capacityToday}`, String(r.prasada.fulfilledToday), rupees(r.prasada.collectedMinor), chip(stateWords(r.modules.accommodation.state), 'neutral'),
+          ch.length ? chip(ch.map(m => `Asks to ${stateWords(r.pending[m]!.to)} ${m === 'accommodation' ? 'rooms' : 'prasada'}`).join(', '), 'warn') + (v.canDecide ? ` <a href="#temples-in-scope" data-section-link="temples-in-scope">Decide</a>` : '') : r.accommodation.refundDueMinor ? chip(rupees(r.accommodation.refundDueMinor) + ' to refund', 'warn') : '—']; }) }) : '<p>No temples in your area have rooms or prasada yet.</p>',
+    groups: [] });
+  void cards;
   const details = section('Temples in scope', table({ caption: 'Accommodation and prasada by temple', head: ['Temple', 'Accommodation', 'Occupied tonight', 'Bookings', 'Collected', 'Refunds due', 'Prasada', 'Today issued / capacity', 'Collected'],
         rows, numeric: [4, 5, 8], empty: 'No temples in scope.', attrs: 'data-hospitality-oversight' }), { id: 'temples-in-scope' }) +
       section('Rules pending departmental confirmation', `<ul data-hospitality-pending>${v.pending.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`);
@@ -358,11 +372,11 @@ function accommodationSetupPath(v: AccommodationView, crew: Crew, facilities: [s
   if (v.can.configure) {
     steps.push({ title: 'Add the guest house or building', done: facilities.length > 0, summary: facilities.length ? listWords(facilities.map(f => f[1])) : 'Where guests stay, for example Yatri Nivas.',
       body: form('/v1/accommodation/facilities', 'facility-create', input('name', 'Name of the building', 'required minlength="3" maxlength="80"') + input('location', 'Where it is', 'required minlength="3" maxlength="120"') +
-        input('code', 'Short code (letters, numbers or -, e.g. YN-1)', 'required maxlength="24" pattern="[A-Za-z0-9-]{2,24}"'), 'Add building') });
+        input('code', 'Short code (letters, numbers or -, e.g. YN-1)', 'required maxlength="24" pattern="[A-Za-z0-9\\-]{2,24}"'), 'Add building') });
     steps.push({ title: 'Add the kinds of rooms', done: types.length > 0, summary: types.length ? listWords(types.map(t => `${t.name} (${t.units})`)) : 'For example Double room, Dormitory bed.',
       body: facilities.length ? form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Building', facilities) + input('name', 'Kind of room', 'required minlength="3" maxlength="80"') +
         input('units', 'How many rooms of this kind', 'type="number" min="1" max="500" required') + input('maxGuests', 'Guests per room', 'type="number" min="1" max="20" required') +
-        select('charge', 'Do guests pay?', [['paid', 'Yes, a nightly price (approved before use)'], ['free', 'No, free']]) + input('code', 'Short code (e.g. DBL)', 'required maxlength="24"'), 'Add kind of room') : '<p>Add the building first.</p>' });
+        select('charge', 'Do guests pay?', [['paid', 'Yes, a nightly price (approved before use)'], ['free', 'No, free']]) + input('code', 'Short code: 2 to 24 letters, digits or dashes, no spaces (e.g. DBL)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"'), 'Add kind of room') : '<p>Add the building first.</p>' });
     steps.push({ title: 'Number each room', done: false, optional: true,
       summary: 'Room numbers (101, D1…) are added on the Housekeeping page, so cleaning can be tracked room by room.',
       body: `<p>Open Housekeeping, then More details, then “Register a room”.</p>${workButton('Open Housekeeping', '/temple/accommodation/housekeeping', { secondary: true, drawer: false })}` });
@@ -391,7 +405,7 @@ function prasadaSetupPath(v: PrasadaView, crew: Crew, offerings: PrasadaView['of
   if (v.can.configure) steps.push({ title: 'Add what is served', done: offerings.length > 0, summary: offerings.length ? listWords(offerings.map(o => o.name)) : 'For example Anna dana meal, Laddu.',
     body: form('/v1/prasada/offerings', 'offering-create', input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) +
       input('unit', 'Given as (packet, plate…)', 'required minlength="2" maxlength="20"') + select('charge', 'Do devotees pay?', [['free', 'No, free'], ['paid', 'Yes (price approved before use)']]) +
-      input('perReservationLimit', 'Most on one coupon', 'type="number" min="1" max="20" required value="2"') + input('code', 'Short code (e.g. LADDU)', 'required maxlength="24"'), 'Add') });
+      input('perReservationLimit', 'Most on one coupon', 'type="number" min="1" max="20" required value="2"') + input('code', 'Short code: 2 to 24 letters, digits or dashes, no spaces (e.g. LADDU or ANNA-1)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"'), 'Add') });
   if (v.can.proposeRate && paid.length) steps.push({ title: 'Set the prices', done: unpriced.length === 0,
     summary: unpriced.length ? `${unpriced.length} still without an approved price: ${listWords(unpriced.map(([id, n]) => n + (pending(id) ? ' (waiting for approval)' : '')))}` : 'Every paid item has an approved price.',
     body: form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Item', unpriced.length ? unpriced : paid) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') +
@@ -404,6 +418,6 @@ function prasadaSetupPath(v: PrasadaView, crew: Crew, offerings: PrasadaView['of
   if ((v.can.stock || v.can.configure) && v.slots.length) steps.push({ title: 'Change how many can be served, or close a serving time', done: false, optional: true, summary: 'When food runs short or more is cooked.',
     body: form('/v1/prasada/stock', 'slot-stock', select('slot', 'Serving time', v.slots.map(s => [s.id, `${s.offeringName} ${s.start}–${s.end} (room for ${s.capacity}, ${s.allocated} given)`])) +
       input('capacity', 'How many can be served (never below what is already given)', 'type="number" min="0"') + select('status', 'Serving time', [['open', 'Open'], ['closed', 'Closed (no new coupons)']]) + reason('Why'), 'Save') });
-  return drawer({ id: 'prasada-setup-title', title: 'Set up prasada and meals', subtitle: 'Do these in order. Each step shows what is already there.', close: prasadaUrl,
+  return drawer({ id: 'prasada-setup-title', title: 'Items, prices and serving times', subtitle: 'Do these in order. Each step shows what is already there.', close: prasadaUrl, back: prasadaUrl, backLabel: 'Today',
     body: setupSteps(steps) + needHelp(hospitalityRoles(crew.eoFinal).rateApprover, crew.people, 'If a step refuses or a price waits too long:') });
 }

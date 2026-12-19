@@ -5,18 +5,23 @@ import type { People } from './eticket-path.ts';
 import type { RateRevision, RoomBlock, RoomBooking, HousekeepingTask, Room, Coupon } from './hospitality-store.ts';
 import { rupees } from './fund-policy.ts';
 import { templeRolesWith } from './module-milestones.ts';
+import { isModuleAdministrator, moduleAdministrators } from './module-administrators.ts';
 import { dayWords, nameOf, needHelp, peopleCards, plural, signpost, workBoard, workButton } from './work-board.ts';
 import type { WorkItem } from './work-board.ts';
 import { escapeHtml } from './drawer.ts';
+import { chip, table } from './layout.ts';
 
 const e = escapeHtml;
 // The roles that act on each part of the module at a temple, from the role templates (EO-final temples prepare and decide differently).
-export function hospitalityRoles(eoFinal = false) {
+// 'module' keeps the other modules' administrators out of the setup list: the E-ticket and Rituals administrators also hold slot.configure,
+// but they set up their own slots, not the rooms or the serving times (PR-9).
+export function hospitalityRoles(eoFinal = false, module?: 'accommodation' | 'prasada') {
   const w = (p: string) => templeRolesWith(p, eoFinal);
+  const own = (roles: string[]) => module ? roles.filter(r => !isModuleAdministrator(r) || moduleAdministrators[r].module === module) : roles;
   return {
-    desk: w('room.booking.write'), supervisor: w('room.ready.release'), housekeeper: w('room.task.complete'), setup: w('slot.configure'),
+    desk: w('room.booking.write'), supervisor: w('room.ready.release'), housekeeper: w('room.task.complete'), setup: own(w('slot.configure')),
     rateMaker: w(eoFinal ? 'hospitality.rate.propose' : 'tariff.propose'), rateApprover: w('tariff.approve'), blockApprover: w('room.block.approve'),
-    kitchen: w('meal.stock.record'), server: w('meal.fulfil'),
+    kitchen: w('meal.stock.record'), server: w('meal.fulfil'), issuer: w('ticket.issue'),
   };
 }
 export const hospitalityRoleList = (eoFinal = false) => [...new Set(Object.values(hospitalityRoles(eoFinal)).flat())];
@@ -33,7 +38,7 @@ type DeskView = {
   can: { configure: boolean; book: boolean; checkIn: boolean; checkOut: boolean; proposeRate: boolean; decideRate: boolean; approveBlock: boolean; guestDetails: boolean };
 };
 export function frontDeskBoard(v: DeskView, crew: Crew, urls: { booking: (id: string) => string; newBooking: string; lookup: string; housekeeping: string; setup: string }) {
-  const r = hospitalityRoles(crew.eoFinal);
+  const r = hospitalityRoles(crew.eoFinal, 'accommodation');
   const tonight = v.grid.map(g => { const n = g.nights.find(x => x.date === v.today) ?? g.nights[0]; return { name: g.roomType.name, units: g.roomType.units, free: n?.available ?? 0, notReady: n?.notReady ?? 0, blocked: n?.blocked ?? 0 }; });
   const unpriced = (name: string) => { const t = v.roomTypes.find(x => x.name === name); return !!t && t.charge === 'paid' && !!v.currentRates && !v.currentRates.some(r => r.roomType === t.id && r.rate); };
   const roomsLine = tonight.length ? `<ul class="work-facts" data-rooms-tonight>${tonight.map(t => unpriced(t.name) ? `<li><b>${e(t.name)}</b> not bookable yet: its price is waiting for approval</li>` : `<li><b>${e(t.name)}</b> ${t.free} of ${t.units} free tonight` +
@@ -177,7 +182,7 @@ type PrasadaView = { date: string; today: string; personId: string; module: { st
   offerings: { id: string; name: string; charge: string; unit: string }[]; coupons: Coupon[]; prices: { offering: string; rate: { amountMinor: number } | null }[];
   can: { configure: boolean; issue: boolean; fulfil: boolean; stock: boolean; proposeRate: boolean; decideRate: boolean } };
 export function servingBoard(v: PrasadaView, crew: Crew, o: { serveForm: string; issueUrl: (slot: string) => string; couponUrl: (id: string) => string }) {
-  const r = hospitalityRoles(crew.eoFinal);
+  const r = hospitalityRoles(crew.eoFinal, 'prasada');
   const off = (id: string) => v.offerings.find(x => x.id === id);
   const price = (id: string) => v.prices.find(p => p.offering === id)?.rate?.amountMinor;
   const items: WorkItem[] = v.slots.map(s => {
@@ -220,7 +225,7 @@ export const planWords = (p: KitchenPlan) => {
   return { label: 'Ready to close', tone: 'warn' as const, next: 'Close for the day' };
 };
 export function kitchenBoard(v: KitchenBoardView, crew: Crew, o: { planUrl: (id: string) => string; newPlanUrl: (slot: string, day: string) => string; stockUrl: string; noExpiry: string }) {
-  const r = hospitalityRoles(crew.eoFinal);
+  const r = hospitalityRoles(crew.eoFinal, 'prasada');
   const planned = new Set(v.plans.map(p => p.plan.slotId));
   const cook: WorkItem[] = v.plans.filter(p => p.plan.status !== 'closed').map(p => {
     const w = planWords(p);
@@ -234,10 +239,19 @@ export function kitchenBoard(v: KitchenBoardView, crew: Crew, o: { planUrl: (id:
   const closed = v.plans.filter(p => p.plan.status === 'closed').length;
   const facts = `<ul class="work-facts" data-kitchen-facts><li><b>${v.plans.length}</b> ${v.plans.length === 1 ? 'plan' : 'plans'} today</li>${closed ? `<li><b>${closed}</b> closed</li>` : ''}<li><b>${v.lots.length}</b> stock ${v.lots.length === 1 ? 'lot' : 'lots'} in the store</li></ul>`;
   const nothing = !v.plans.length && !v.slots.length;
+  // Mockup A4: the day's cooking and the store as two small tables (the plan and stock links stay in the lists below).
+  const cookingTable = table({ caption: 'Cooking today', head: ['Serving time', 'Shift', 'Plan', 'Cooked', 'Served', 'Wasted', 'On hand', 'Next'], numeric: [2, 3, 4, 5, 6], attrs: 'data-cooking-today', empty: 'Nothing to cook yet.',
+    rows: [...v.plans.map(p => { const w = planWords(p);
+      return [`<b>${e(p.plan.offeringName)}</b>`, e(p.plan.shift), String(p.plan.plannedQty), String(p.produced), String(p.served), String(p.wasted), String(p.produced - p.served - p.wasted),
+        chip(w.label, w.tone === 'ok' ? 'neutral' : 'warn') + ` <a href="${e(o.planUrl(p.plan.id))}">${e(w.next || 'Open')}</a>`]; }),
+      ...v.slots.filter(sl => !planned.has(sl.id)).map(sl => [`<b>${e(sl.offeringName)}</b> ${e(sl.start + '–' + sl.end)}`, '—', '—', '—', '—', '—', '—',
+        chip('No plan yet', 'warn') + (v.can.plan ? ` <a href="${e(o.newPlanUrl(sl.id, sl.date))}">Plan cooking</a>` : '')])] });
+  const stockTable = v.lots.length ? table({ caption: 'Stock in the store', head: ['Ingredient', 'Lot', 'Left', 'Best before'], numeric: [2], attrs: 'data-stock-store', empty: '',
+    rows: v.lots.map(l => [`<b>${e(l.ingredientName)}</b>`, e(l.lotCode), `${l.remaining} ${e(l.unit)}`, l.expiresOn === o.noExpiry ? 'No date' : e(l.expiresOn)]) }) + (v.can.stock || v.can.configure ? `<p><a class="button btn-secondary" href="${e(o.stockUrl)}">Receive stock</a></p>` : '') : '';
   return workBoard({ kicker: 'Kitchen · ' + dayWords(v.date, v.today), attr: 'data-work-board="kitchen"',
     lead: nothing ? 'Nothing to cook on this day yet.' : 'Cook what the coupons need, and record each batch you make.',
     primary: v.can.stock || v.can.configure ? workButton('Receive stock', o.stockUrl, { secondary: true }) : '',
-    top: nothing ? `<p class="work-wait"><b>While you wait</b> Serving times are set up by the person below; each one then needs a cooking plan here.</p>` : facts,
+    top: nothing ? `<p class="work-wait"><b>While you wait</b> Serving times are set up by the person below; each one then needs a cooking plan here.</p>` : facts + cookingTable + stockTable,
     groups: nothing ? [] : [
       { title: 'Cook today', hint: 'Open a plan to record each batch you cook. Close it when everything is served or recorded as wasted.', items: cook, empty: 'No cooking plan is open.', attr: 'data-kitchen-group="cook"' },
       ...(unplanned.length ? [{ title: 'Serving times without a plan', items: unplanned, attr: 'data-kitchen-group="plan"' }] : []),

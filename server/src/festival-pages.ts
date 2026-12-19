@@ -46,7 +46,7 @@ export const ministryFestivalRuleUrl = (id: string, jurisdiction?: string) => mi
 const label = (pairs: [string, string][], v: string) => pairs.find(([x]) => x === v)?.[1] ?? v;
 const statusLabels: Record<string, string> = { draft: 'Draft', pending: 'Awaiting approval', approved: 'Approved', live: 'Live', closed: 'Closed', cancelled: 'Cancelled' };
 const statusChip = (s: string) => chip(statusLabels[s] ?? s, s === 'live' ? 'danger' : s === 'approved' || s === 'closed' ? 'ok' : s === 'cancelled' ? 'neutral' : 'warn');
-const levelChip = (l: string, stale = false) => stale ? chip('No recent count', 'neutral') : chip(l === 'red' ? 'Red' : l === 'amber' ? 'Amber' : 'Green', l === 'red' ? 'danger' : l === 'amber' ? 'warn' : 'ok');
+const levelChip = (l: string, stale = false) => stale ? chip('No recent count', 'neutral') : chip(l === 'red' ? 'Red' : l === 'amber' ? 'Amber' : 'Normal', l === 'red' ? 'danger' : l === 'amber' ? 'warn' : 'ok');
 const severityChip = (s: string) => chip(s, s === 'critical' ? 'danger' : s === 'high' ? 'warn' : 'neutral');
 const ruleChip = (s?: RuleSource) => !s || s.state === 'demo-default' ? chip('Demo default (not approved)', 'warn')
   : s.state === 'approved-synthetic-fixture' ? chip(`Approved synthetic fixture v${s.version} (local only)`, 'neutral') : chip(`Approved v${s.version} · ${s.orderReference ?? ''}`, 'ok');
@@ -83,7 +83,7 @@ function boardPage(v: Overview, templeName: string) {
 function newFestivalDrawer(v: Overview, entries: { source: string; ref: string; day: string; label: string }[]) {
   const s = v.settings;
   const body = !v.can.configure ? '<p>Festival plans are drafted by the executive officer.</p>' : form('/v1/festival/plans', 'festival-create', hidden('requestKey', key('fes')) +
-    input('code', 'Festival code (letters, digits, dashes)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="100"') +
+    input('code', 'Festival code (letters, digits, dashes)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="100"') +
     input('startDay', 'First day', 'required type="date"') + input('endDay', `Last day (up to ${s.maxFestivalDays} days)`, 'required type="date"') +
     (entries.length ? hidden('utsavaSource', '') + hidden('utsavaEntry', '') +
       '<label>Approved calendar entry (optional)<select data-calendar-entry><option value="">No calendar link</option>' +
@@ -195,7 +195,7 @@ type Sec = { id: string; title: string; fields: (d: Detail, c: Choices, dir: Dir
 const lineHint = 'one per line';
 const planSections: Sec[] = [
   { id: 'zones', title: 'Zones', head: ['Code', 'Zone', 'Kind', 'Capacity', 'Sanitation area'], rows: f => f.zones.map(z => ({ key: z.code, cells: [e(z.code), e(z.name), e(label(zoneKindLabels, z.kind)), String(z.capacity), e(z.areaCode ?? '—')] })),
-    fields: (_d, c) => input('code', 'Zone code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', zoneKindLabels) +
+    fields: (_d, c) => input('code', 'Zone code', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', zoneKindLabels) +
       input('capacity', 'Capacity (people at once)', 'required inputmode="numeric" pattern="\\d{2,6}"') + `<label>Linked sanitation area <select name="areaCode"><option value="">None</option>${c.areas.map(a => `<option value="${e(a.code)}">${e(a.code)} ${e(a.name)}</option>`).join('')}</select></label>` + checkbox('accessible', 'Accessible zone') },
   { id: 'processions', title: 'Processions', head: ['Day', 'Procession', 'Time', 'Marshal'], rows: f => f.processions.map(p => ({ key: p.id, cells: [e(p.day), e(p.name), `${e(p.start)}–${e(p.end)}`, p.marshal ? 'Assigned' : '—'] })),
     fields: (d, c, dir) => select('day', 'Day', dayOptions(d.festival)) + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('start', 'Start (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') + input('end', 'End (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') +
@@ -207,13 +207,13 @@ const planSections: Sec[] = [
   { id: 'meals', title: 'Meal capacity', head: ['Day', 'Offering', 'Planned'], rows: f => f.meals.map(m => ({ key: m.offeringId + '|' + m.day, cells: [e(m.day), e(m.offeringName), String(m.planned)] })),
     fields: (d, c) => select('day', 'Day', dayOptions(d.festival)) + select('offering', 'Offering (Food and prasada)', c.offerings.map(o => [o.id, o.name] as [string, string])) + input('planned', 'Planned meals', 'required inputmode="numeric" pattern="\\d{1,7}"') },
   { id: 'counters', title: 'Temporary counters', head: ['Code', 'Counter', 'Hours'], rows: f => f.counters.map(c => ({ key: c.code, cells: [e(c.code), `${e(c.name)} (${e(label(counterKindLabels, c.kind))})`, `${e(c.from)}–${e(c.to)}`] })),
-    fields: d => input('code', 'Counter code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', counterKindLabels.filter(([k]) => d.settings.counterKinds.includes(k))) +
+    fields: d => input('code', 'Counter code', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', counterKindLabels.filter(([k]) => d.settings.counterKinds.includes(k))) +
       input('location', 'Location', 'required minlength="3" maxlength="120"') + input('from', 'Opens (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') + input('to', 'Closes (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') + input('station', 'Station (Ticketing and counters, optional)', 'maxlength="40"') },
   { id: 'shuttles', title: 'Shuttles', head: ['Code', 'Shuttle', 'Departures'], rows: f => f.shuttles.map(s => ({ key: s.code, cells: [e(s.code), `${e(s.name)}${s.accessible ? ' (accessible)' : ''}`, e(s.departures.join(', '))] })),
-    fields: () => input('code', 'Shuttle code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + textarea('stops', `Stops in order, ${lineHint}`, 'data-rows="stops" required rows="3"') +
+    fields: () => input('code', 'Shuttle code', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + textarea('stops', `Stops in order, ${lineHint}`, 'data-rows="stops" required rows="3"') +
       textarea('departures', `Departure times each day (HH:MM), ${lineHint}`, 'data-rows="departures" required rows="3"') + input('capacity', 'Seats per departure', 'required inputmode="numeric" pattern="\\d{1,3}"') + checkbox('accessible', 'Accessible vehicle (ramp or lift)') },
   { id: 'routes', title: 'Accessible routes', head: ['Code', 'Route', 'Step free', 'Assistance point'], rows: f => f.routes.map(r => ({ key: r.code, cells: [e(r.code), `${e(r.name)}: ${e(r.from)} → ${e(r.to)}`, r.stepFree ? 'Yes' : 'No', e(r.assistancePoint)] })),
-    fields: () => input('code', 'Route code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('from', 'From', 'required minlength="2" maxlength="80"') + input('to', 'To', 'required minlength="2" maxlength="80"') +
+    fields: () => input('code', 'Route code', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('from', 'From', 'required minlength="2" maxlength="80"') + input('to', 'To', 'required minlength="2" maxlength="80"') +
       input('assistancePoint', 'Assistance point', 'required minlength="3" maxlength="100"') + input('wheelchairs', 'Wheelchairs available', 'inputmode="numeric" pattern="\\d{1,3}" value="0"') + checkbox('stepFree', 'Step free all the way') },
   { id: 'contacts', title: 'Control-room contacts', head: ['Desk', 'Name', 'Phone', 'Hours'], rows: f => f.contacts.map(c => ({ key: c.desk.toLowerCase() + '|' + c.name.toLowerCase(), cells: [e(c.desk), e(c.name), e(c.phone), e(c.hours)] })),
     fields: () => input('desk', 'Desk', 'required minlength="3" maxlength="60"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('phone', 'Phone (10 digits)', 'required pattern="[6-9]\\d{9}" inputmode="numeric"') + input('hours', 'Hours', 'required minlength="3" maxlength="60"') }];
@@ -277,7 +277,7 @@ function incidentsDrawer(d: Detail, incidentId: string | null, dir: Directory = 
 function noticesDrawer(d: Detail) {
   const f = d.festival, s = d.settings;
   const draft = (d.can.configure || d.can.control) && (f.status === 'approved' || f.status === 'live' || f.status === 'closed') ? section('Draft a notice or a revision', form('/v1/festival/notices', 'festival-notice-draft', hidden('festival', f.id) + hidden('requestKey', key('ntc')) +
-    input('topic', 'Topic code (an existing topic is revised)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') +
+    input('topic', 'Topic code (an existing topic is revised)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"') +
     languageLabels.filter(([l]) => s.noticeLanguages.includes(l)).map(([l, n]) => input('title_' + l, `${n} title`, 'required minlength="3" maxlength="120"') + textarea('body_' + l, `${n} text`, 'required minlength="10" maxlength="800" rows="3"')).join('') +
     input('reason', 'Reason for a revision (optional)', 'maxlength="250"') + '<p class="consequence">A different person publishes it. A published revision supersedes the earlier notice and staff on shift are told.</p>', 'Save draft')) : '';
   const rows = d.notices.map(n => [`${e(n.topic)} r${n.revision}<br><small>${e(n.number)}</small>`, Object.entries(n.texts).map(([l, t]) => `<strong>${e(l)}</strong> ${e(t.title)}`).join('<br>'),
@@ -434,7 +434,7 @@ function ministryRulesDrawer(v: RulesView, settings: FestivalSettings) {
   });
   return drawer({ id: 'rules-title', title: 'Festival rules FE-1 to FE-13', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministryFestivalsUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the festival module stays blocked until every rule is decided.</p>' +
-      `<form class="filters filters-inline" method="get" action="${ministryFestivalRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      `<form class="filters filters-inline" method="get" action="${ministryFestivalRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-festival-rules', rows, empty: '' }) });
 }
 function ministryRuleDrawer(v: RulesView, ruleId: string, settings: FestivalSettings) {

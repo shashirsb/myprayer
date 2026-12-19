@@ -142,6 +142,22 @@ project-end cutover removes them.
   (`MYPRAYER_DEMO_CAMERA=synthetic-content`): lit frames are verified and dark frames are denied. Real-camera and real face-match
   verification is not part of local validation.
 
+## Temple-managed funds (TF-1, owner decision 2026-12-19)
+
+The four funds (General, Annadana, Jeernoddhara, Goshala) were a fixed starter list in `server/src/fund-policy.ts`. Each temple now keeps
+its own list on **Donations and hundi → Funds** (`/temple/donations/funds`, `server/src/fund-heads.ts`, `fund-heads-view.ts`):
+
+- The Hundi administrator proposes a new fund (name, what it is for, income account code; the next free code is suggested), a new name,
+  stopping a fund, or using a stopped fund again. The Executive Officer approves or sends it back with a reason (approval bell and My work).
+  What the EO asks for himself is his own decision at once (same-person rule). The requester may withdraw while it waits.
+- Names are unique (case-insensitive); an income code may not match a ledger account, another fund (stopped ones included) or a code
+  waiting for approval. The General fund can never be stopped; a fund cannot be stopped while an active box still points to it.
+- Only funds in use are offered (boxes, donations, corrections, online giving, endowments). Stopped funds keep their income account in the
+  ledger map, so old receipts, counts, corrections and journal entries stay sound; every record keeps the fund it was made with.
+- The applied policy version gains a `.tfN` suffix with every approved change, so receipts record which fund list applied.
+- Stored in `fund_heads` and `fund_head_requests`; evidence actions `funds.heads.propose|decide|withdraw`.
+- Fund names and codes remain pilot values pending FC-1 and FX-1; the page says so.
+
 ## Pending external decisions (FX-1 … FX-3)
 
 FX-1 chart-of-accounts codes and posting rules and the feed to departmental accounts; FX-2 alert thresholds, recipients and delivery

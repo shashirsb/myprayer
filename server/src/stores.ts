@@ -15,7 +15,7 @@ import type { FundAccess, Operation, Place } from './fund-core.ts';
 import type { GoodsKind, GoodsReceipt, GoodsUnit, HospitalityStore, HospitalityTx, Ingredient, ProductionBatch, PurchaseRequest, StockLot, StoreIssue, StoresLot } from './hospitality-store.ts';
 import { goodsKinds, goodsUnits } from './hospitality-store.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
-import { assignmentWorkspace, grantedPermissions } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, ownCase } from './roles.ts';
 import { istDay } from './settlement.ts';
 import { storesPending, storesPolicy } from './stores-policy.ts';
 import { moduleKey } from './hospitality-store.ts';
@@ -31,8 +31,18 @@ export const mainLocation = 'main';
 // GK-1: other goods (not kitchen ingredients). The kind and unit come from fixed lists; the item is free text. Lots of the same item, unit and kind
 // share one key so a second delivery of "LED bulb 9W" with the same batch code adds to the same stores lot.
 export const isGoodsKind = (v: unknown): v is GoodsKind => typeof v === 'string' && Object.hasOwn(goodsKinds, v);
-const isGoodsUnit = (v: unknown): v is GoodsUnit => typeof v === 'string' && (goodsUnits as readonly string[]).includes(v);
+export const isGoodsUnit = (v: unknown): v is GoodsUnit => typeof v === 'string' && (goodsUnits as readonly string[]).includes(v);
 export const goodsKey = (kind: GoodsKind, name: string, unit: GoodsUnit) => `goods:${kind}:${name.trim().toLowerCase().replace(/\s+/g, ' ')}|${unit}`;
+// PS-6, for every stores action (src/stores-ops.ts uses the same gate): whether other goods are open, and the gate itself.
+export const goodsOpen = async (reader: { get: HospitalityTx['get'] }, institution: string, allow: string[] = []) => {
+  for (const m of ['prasada', 'procurement'] as const) { const st = (await reader.get('modules', moduleKey(institution, m)))?.state ?? 'not_requested'; if (st === 'active' || allow.includes(st)) return true; }
+  return false;
+};
+export const storesGate = (activeIn: (tx: HospitalityTx, institution: string, module: 'prasada', allow?: ('suspended')[]) => Promise<void>) =>
+  async (tx: HospitalityTx, institution: string, goods: boolean, allow: ('suspended')[] = []) => {
+    if (!goods) return activeIn(tx, institution, 'prasada', allow);
+    if (!await goodsOpen(tx, institution, allow)) throw new Refusal('stores_module_not_active', 409, { needs: 'prasada or procurement' });
+  };
 export const balancesOf = (lot: Pick<StoresLot, 'locations' | 'onHand' | 'inTransitQty'>): Record<string, number> => lot.locations ?? { [mainLocation]: lot.onHand - (lot.inTransitQty ?? 0) };
 // Quantity reconciliation of one supplier lot across stores, the kitchen lot it fed and the batches that consumed it.
 export function reconcileLot(lot: StoresLot, kitchenLot: StockLot | null, batches: ProductionBatch[]) {
@@ -69,7 +79,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
     const temple = institution && assignmentWorkspace(op.actor.assignment!.role) === 'temple' ? await options.registry.temple(institution) : null;
     if (!temple) return refuse(op, op.actor.assignment ? reasonFor(op, P.read) : 'assignment_required', 403);
     const place = { id: temple.id, jurisdiction: temple.jurisdiction };
-    const extra = { ...readAs(op), caseId: op.actor.assignment?.caseId };
+    const extra = { ...readAs(op), ...ownCase(op.actor.assignment) };
     if (!P.read.some(p => can(op, p, place, extra))) return refuse(op, reasonFor(op, P.read, place), 403, place, temple.id);
     return { temple, place };
   }
@@ -98,14 +108,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
 
   // GK-1: kitchen ingredients run under the prasada module (PS-6, unchanged). Other goods need the stores to be open: the prasada module or the
   // procurement module active (receipts also while suspended, like the kitchen path).
-  const goodsOpen = async (reader: { get: HospitalityTx['get'] }, institution: string, allow: string[] = []) => {
-    for (const m of ['prasada', 'procurement'] as const) { const st = (await reader.get('modules', moduleKey(institution, m)))?.state ?? 'not_requested'; if (st === 'active' || allow.includes(st)) return true; }
-    return false;
-  };
-  async function gateFor(tx: HospitalityTx, institution: string, goods: boolean, allow: ('suspended')[] = []) {
-    if (!goods) return activeIn(tx, institution, 'prasada', allow);
-    if (!await goodsOpen(tx, institution, allow)) throw new Refusal('stores_module_not_active', 409, { needs: 'prasada or procurement' });
-  }
+  const gateFor = storesGate(activeIn);
 
   // Everything the stores page shows for one temple (records of that temple only).
   async function templeData(institution: string) {
@@ -314,7 +317,9 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
       const supplier = text(body.supplier, 2, 80);
       const supplierRef = typeof body.supplierRef === 'string' && refPattern.test(body.supplierRef.trim()) ? body.supplierRef.trim() : null;
       // GK-1: other goods often carry no batch number; when left empty the bill or challan number stands in for it.
-      const lotRaw = typeof body.supplierLot === 'string' ? body.supplierLot.trim() : '';
+      // Other goods: spaces and other characters in a typed batch become '-' (a box label like "LOT 2 10" is not refused).
+      const lotTyped = typeof body.supplierLot === 'string' ? body.supplierLot.trim() : '';
+      const lotRaw = request.goods && lotTyped ? lotTyped.replace(/[^A-Za-z0-9/._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 32) : lotTyped;
       const supplierLot = lotPattern.test(lotRaw) ? lotRaw : request.goods && !lotRaw && supplierRef && lotPattern.test(supplierRef.replace(/[^A-Za-z0-9/._-]/g, '-').slice(0, 32))
         ? supplierRef.replace(/[^A-Za-z0-9/._-]/g, '-').slice(0, 32) : null;
       const received = qty(body.receivedQty, 1), accepted = qty(body.acceptedQty ?? 0, 0), rejected = qty(body.rejectedQty ?? 0, 0);

@@ -1,3 +1,4 @@
+import { administratorLabel } from './module-administrators.ts';
 import type { HomeAction } from './home-action.ts';
 import { threadModule, todayFirst, todayHead, todayWork } from './role-view.ts';
 import type { SetupStep, TodayWork } from './role-view.ts';
@@ -11,7 +12,7 @@ import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { guideFor, identityGroup, art, hero, section, shell, stationLabel, table } from './layout.ts';
 import type { Card, NavGroup, NavLink, ShellContext } from './layout.ts';
-import { permissionConditions } from './roles.ts';
+import { permissionConditions, holdsRole } from './roles.ts';
 import type { makeAccess } from './access.ts';
 
 type Profile = Awaited<ReturnType<ReturnType<typeof makeAccess>['profile']>>;
@@ -33,15 +34,16 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
   if (name === 'mytemple-logo') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), type: 'image/png' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
-export const title = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
+// A module administrator is named as the module calls it ("E-ticket administrator", not "Ticketing administrator").
+export const title = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : administratorLabel(value) ?? value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
 export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
   exceptions: boolean; refunds: boolean; finance: boolean; selling?: boolean; assignTickets?: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean; upi?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
-  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
+  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean; fundHeads?: boolean;
   // Accommodation and food/prasada (module 6).
-  accommodation?: boolean; prasada?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
+  accommodation?: boolean; prasada?: boolean; prasadaServe?: boolean; prasadaGive?: boolean; prasadaSetup?: boolean; prasadaTimes?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
   // Procurement and stores (module 7).
   stores?: boolean;
   // Temple asset register and maintenance (module 8).
@@ -85,15 +87,17 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   // One E-ticketing menu (Shashi 2026-12-18: "counter is twice in the menu ... combine both"): setup, counters and daily work in one group,
   // under three small headings. A cashier without setup pages keeps the same group with only their own pages.
   const setup: NavLink[] = [
-    ...(caps.catalogue ? [{ label: 'Darshan, seva and prices', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] }] : []),
+    ...(caps.catalogue ? [{ label: 'Tickets and prices', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] }] : []),
     ...(caps.addItem ? [{ label: 'Add a darshan or seva', href: '/temple/catalogue/new' }] : []),
     ...(caps.statewide ? [{ label: 'Statewide offerings', href: '/temple/catalogue/statewide' }] : []),
     ...(caps.registry ? [{ label: 'Open or close e-tickets', href: '/temple/settings' }] : []),
     ...(caps.policies ? [{ label: 'Ticket rules', href: '/temple/policies' }] : []),
   ];
   const counters: NavLink[] = [
-    ...(caps.devices ? [{ label: 'Counters and workers', href: '/temple/counters', match: ['/temple/counters', '/temple/devices'] }] : []),
-    ...(caps.assignTickets ? [{ label: 'What each counter sells', href: '/temple/counter/tickets' }] : []),
+    // CR-1 (mockup approved 2026-12-19): one Counters line. Its page opens each counter's worker, tickets, printer, pause and remove; printers and
+    // gate phones are tabs on it (/temple/devices), and What each counter sells stays reachable from the counter panel and its old address.
+    ...(caps.devices ? [{ label: 'Counters', href: '/temple/counters', match: ['/temple/devices', '/temple/counter/tickets'] }]
+      : caps.assignTickets ? [{ label: 'What each counter sells', href: '/temple/counter/tickets' }] : []),
     ...(caps.tills ? [{ label: 'Cash handover', href: '/temple/counter/tills' }] : []),
   ];
   // Selling pages stay listed while e-tickets are not open yet; each shows what is still needed (module milestones).
@@ -103,7 +107,7 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   ];
   const sections = ([['Set up', setup], ['Counters', counters], ['Every day', daily]] as const).filter(([, l]) => l.length);
   const ticketLinks = sections.flatMap(([title, l]) => l.map((link, i) => i === 0 && sections.length > 1 ? { ...link, section: title } : link));
-  if (ticketLinks.length) nav.push({ id: caps.catalogue ? 'eticketing' : 'counter', label: caps.catalogue ? 'E-ticketing' : 'Counter', icon: caps.catalogue ? 'ticketing' : 'counter',
+  if (ticketLinks.length) nav.push({ id: caps.catalogue ? 'eticketing' : 'counter', label: caps.catalogue ? 'E-tickets' : 'Counter', icon: caps.catalogue ? 'ticketing' : 'counter',
     match: ['/temple/catalogue', '/temple/slots', '/temple/settings', '/temple/counter', '/temple/counters', '/temple/devices', '/temple/reprints', '/temple/policies'], links: ticketLinks });
   if (caps.gate || caps.exceptions) nav.push({ id: 'gate', label: 'Gate', icon: 'gate', links: [
     ...(caps.gate ? [{ label: 'Gate scanner', href: '/temple/gate', match: ['/temple/gate?'] }] : []),
@@ -113,12 +117,13 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.refunds ? [{ label: 'Refunds', href: '/temple/refunds' }] : []),
     ...(caps.finance ? [{ label: 'Settlement', href: '/temple/finance' }] : []),
   ] });
-  if (caps.donations || caps.reconcile || caps.hundi || caps.valuables) nav.push({ id: 'funds', label: 'Donations and hundi', icon: 'finance', match: ['/temple/donations', '/temple/hundi'], links: [
+  if (caps.donations || caps.reconcile || caps.hundi || caps.valuables || caps.fundHeads) nav.push({ id: 'funds', label: 'Donations and hundi', icon: 'finance', match: ['/temple/donations', '/temple/hundi'], links: [
     ...(caps.donations ? [{ label: 'Donations', href: '/temple/donations', match: ['/temple/donations/new', '/temple/donations/receipts'] }] : []),
     ...(caps.reconcile ? [{ label: 'Bank deposits', href: '/temple/donations/reconcile', match: ['/temple/donations/remittances'] }] : []),
     ...(caps.corrections ? [{ label: 'Corrections', href: '/temple/donations/corrections' }] : []),
     ...(caps.certificates ? [{ label: 'Donor certificates', href: '/temple/donations/certificates' }] : []),
     ...(caps.ledger ? [{ label: 'Journal', href: '/temple/donations/ledger' }] : []),
+    ...(caps.fundHeads ? [{ label: 'Funds', href: '/temple/donations/funds' }] : []),
     ...(caps.hundi ? [{ label: 'Hundi counting', href: '/temple/hundi', match: ['/temple/hundi/boxes', '/temple/hundi/openings'] }] : []),
     ...(caps.valuables ? [{ label: 'Valuables', href: '/temple/hundi/valuables' }] : []),
   ] });
@@ -128,9 +133,12 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.housekeeping ? [{ label: 'Housekeeping', href: '/temple/accommodation/housekeeping' }] : []),
   ] });
   if (caps.prasada || caps.kitchen) nav.push({ id: 'prasada', label: 'Prasada and meals', icon: 'meal', match: ['/temple/prasada', '/temple/kitchen'], links: [
-    ...(caps.prasada ? [{ label: 'Counter and slots', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] },
-      { label: 'Setup and stock', href: '/temple/prasada/setup' }] : []),
-    ...(caps.kitchen ? [{ label: 'Kitchen production', href: '/temple/kitchen' }] : []),
+    ...(caps.prasadaServe ? [{ label: 'Serve prasada', href: '/temple/prasada/serve' }] : []),
+    ...(caps.prasadaGive ? [{ label: 'Give coupons', href: '/temple/prasada/give' }] : []),
+    ...(caps.prasada ? [{ label: caps.prasadaSetup ? 'Today' : 'Coupons today', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] }] : []),
+    ...(caps.prasadaSetup ? [{ label: 'Items and prices', href: '/temple/prasada/setup' }] : []),
+    ...(caps.prasadaTimes ? [{ label: 'Serving times', href: '/temple/prasada/times' }] : []),
+    ...(caps.kitchen ? [{ label: 'Kitchen', href: '/temple/kitchen' }] : []),
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
@@ -197,7 +205,7 @@ export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housek
   'ritual-lead', 'ritual-worker', 'helpdesk-operator', 'grievance-officer', 'crowd-worker', 'volunteer', 'maintenance-supervisor', 'maintenance-worker', 'works-contractor', 'accommodation-supervisor', 'asset-custodian',
   'accountant', 'finance-approver', 'procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner', 'works-certifier', 'asset-valuer', 'access-administrator', 'grant-approver', 'photo-enrollment-operator', 'device-support', 'module-supervisor', 'vendor-roster-sponsor', 'temple-sponsor',
   'executive-officer', 'appointed-administrator', 'committee-member', 'committee-chair', 'trustee', 'auditor']);
-export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
+export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role), person: active.person, jobs: active.roles?.length });
 // Pages of a module that live outside its menu address; their guide is the module's.
 const modulePages: Record<string, string> = { 'bank-reconciliation': 'finance', 'festival-extensions': 'festivals', 'governance-automation': 'governance',
   'heritage-records': 'heritage', procurement: 'stores', 'sanitation-locations': 'sanitation', 'tender-market': 'tenders', 'identity-lifecycle': 'access' };
@@ -252,11 +260,11 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   const steps: [string, string, string][] = [];
   if (caps.staff && active.permissions.includes('photo.enroll'))
     steps.push(['/temple/staff','Record photo enrollment','Match the staff sign-in name to the reference issued after photo capture.']);
-  if (caps.verification && active.role === 'workflow-verifier')
+  if (caps.verification && holdsRole(active, 'workflow-verifier'))
     steps.push(['/temple/verification','Verify requests','Check the evidence before the Executive Officer makes a decision.']);
-  if (caps.staff && (active.role === 'temple-sponsor' || active.role === 'access-administrator' && active.permissions.includes('roster.confirm')))
+  if (caps.staff && (holdsRole(active, 'temple-sponsor') || holdsRole(active, 'access-administrator') && active.permissions.includes('roster.confirm')))
     steps.push(['/temple/staff#roster-requests','Confirm contract workers','Check the contractor\'s worker, role and location before sending the request to the Executive Officer.']);
-  if (caps.staff && active.role === 'access-administrator')
+  if (caps.staff && holdsRole(active, 'access-administrator'))
     steps.push(['/temple/staff','Manage staff access','Add the person first, then propose a role and location.']);
   if (caps.catalogue) {
     cards.push({ id: 'eticketing', href: '/temple/catalogue', title: 'E-ticketing', description: 'Darshan and seva catalogue, tariffs, slots and module setup.', art: art.eticketing, icon: 'ticketing' });
@@ -303,12 +311,12 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     steps.push(['/temple/accommodation/housekeeping', 'Open the task queue', 'Claim a room to clean, mark it cleaned, and wait for inspection.']);
   }
   if (caps.kitchen) {
-    cards.push({ id: 'kitchen', href: '/temple/kitchen', title: 'Kitchen production', description: 'Ingredient lots, production plans and batches, best-before and wastage.', icon: 'meal' });
+    cards.push({ id: 'kitchen', href: '/temple/kitchen', title: 'Kitchen', description: 'Ingredient lots, production plans and batches, best-before and wastage.', icon: 'meal' });
     steps.push(['/temple/kitchen', 'Plan production', 'Plan a slot, record batches from stock lots, and reconcile served and wasted.']);
   }
   if (caps.stores) {
-    cards.push({ id: 'stores', href: '/temple/stores', title: 'Procurement and stores', description: 'Purchase requests, approvals, goods receipts by supplier lot and issues to the kitchen.', icon: 'meal' });
-    steps.push(['/temple/stores', 'Request and receive', 'Raise a purchase request, receive the delivery by supplier lot, and issue it to the kitchen.']);
+    cards.push({ id: 'stores', href: '/temple/stores', title: 'Procurement and stores', description: 'Purchase requests for anything the temple needs, approvals, deliveries, issues to the kitchen and hand-outs of other goods.', icon: 'meal' });
+    steps.push(['/temple/stores', 'Request and receive', 'Raise a purchase request, receive the delivery, then send ingredients to the kitchen or hand out other goods.']);
   }
   if (caps.assets) {
     cards.push({ id: 'assets', href: '/temple/assets', title: 'Assets and maintenance', description: 'Fixed asset register, custody, independent verification, faults, work orders and sign-off.', icon: 'devices' });

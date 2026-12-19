@@ -38,7 +38,7 @@ export function devoteeRulesDrawer(v: RulesView): Panel {
   });
   return drawer({ id: 'page-title', title: 'Devotee services rules DS-1 to DS-12', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: '/ministry',
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the devotee services stays blocked until every rule is decided.</p>' +
-      `<form class="filters filters-inline" method="get" action="${ministryDevoteeRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      `<form class="filters filters-inline" method="get" action="${ministryDevoteeRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-devotee-rules', rows, empty: '' }) });
 }
 
