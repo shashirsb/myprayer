@@ -340,7 +340,7 @@ function rulesPage(v: RulesView) {
   return drawer({ id: 'page-title', title: 'Pilot rules HX-1 to HX-8', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: '/ministry', back: '/ministry/hospitality', backLabel: 'Accommodation and prasada',
     body: `<p class="note">Each rule is an engineering default until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department's decision with its order reference, date and issuing authority. This system never decides on the department's behalf.</p>` +
       `<p class="note">Production activation of accommodation or prasada for a temple is refused until every rule has an approved version for its district; live guest ID capture needs an approved HX-3.</p>` +
-      `<form class="filters filters-inline" method="get" action="${pilotRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      `<form class="filters filters-inline" method="get" action="${pilotRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       section('Rules', table({ caption: 'Pilot rules', head: ['Rule', 'Engineering default', 'Status', 'Open version'], rows, empty: '', attrs: 'data-pilot-rules' })) });
 }
 function ruleDrawer(v: RulesView, ruleId: string) {

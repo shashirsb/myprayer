@@ -56,7 +56,7 @@ export function printersTab(v: PrinterView) {
   const add = o.canRegister ? '<section class="et-card" id="add-printer" data-printer-create><h2>Add a printer</h2>' +
     form('printer-register', '/v1/devices/printers', hidden('returnTo', 'printers') +
       '<label>Name <input type="text" name="name" minlength="3" maxlength="60" required placeholder="For example Counter 4 printer"></label>' +
-      '<label>Printer ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required placeholder="for example counter-4-printer"><small>Small letters, numbers and dashes. It never changes.</small></label>' +
+      '<label>Printer ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9\\-]{2,39}" required placeholder="for example counter-4-printer"><small>Small letters, numbers and dashes. It never changes.</small></label>' +
       (v.agents ? '<label>Kind <select name="adapter"><option value="local-test">Test printer (no device)</option><option value="escpos-agent">80 mm receipt printer (paired through the print agent)</option></select></label>' +
         '<label>Paper width (receipt printer only) <select name="dots"><option value="576">576 dots (72 mm printable)</option><option value="512">512 dots (64 mm printable)</option></select></label>'
         : '<p class="ct-note">Test printer: no device needed. Open Test printer output after printing.</p>'), 'Add the printer') + '</section>' : '';
@@ -127,7 +127,7 @@ function addPanel(g: GateOverview) {
   const gates = [...new Set([...g.devices.map(d => d.gate), ...g.codes.map(c => c.gate)])].sort();
   return shade(gatesUrl) + `<aside class="ct-panel" role="dialog" aria-labelledby="ct-panel-title" data-gate-add-panel><header class="ct-panel-head"><div><h2 id="ct-panel-title">Add a gate phone</h2>` +
     `<p class="ct-sub">You get a one-time code to type on the phone.</p></div><a class="btn btn-secondary" href="${gatesUrl}" data-ct-close>Close ✕</a></header>` +
-    `<form data-gate-code-form class="ct-gate-form"><label>Gate <input name="gate" list="ct-gates" pattern="[A-Za-z0-9_-]{3,64}" required placeholder="for example main-gate"${gates[0] ? ` value="${e(gates[0])}"` : ''}><small>Pick a gate or type a new one (letters, numbers and dashes).</small></label>` +
+    `<form data-gate-code-form class="ct-gate-form"><label>Gate <input name="gate" list="ct-gates" pattern="[A-Za-z0-9_\\-]{3,64}" required placeholder="for example main-gate"${gates[0] ? ` value="${e(gates[0])}"` : ''}><small>Pick a gate or type a new one (letters, numbers and dashes).</small></label>` +
     `<datalist id="ct-gates">${gates.map(x => `<option value="${e(x)}">${e(pretty(x))}</option>`).join('')}</datalist>` +
     '<label>Phone name <input name="name" minlength="3" maxlength="60" required placeholder="for example Main gate phone 2"></label>' +
     '<button type="submit">Get the code</button><output class="ct-gate-code" data-gate-code></output><p role="alert" data-form-error></p></form>' +

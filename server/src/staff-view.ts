@@ -52,7 +52,7 @@ const ministryCheckFor = (people: People) => {
 function addForm() {
   return `<form data-drawer-form data-form="staff-add" action="/v1/staff/accounts" method="post">` +
     `<label>Full name <input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>` +
-    `<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="staff-login-help"></label>` +
+    `<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._\\-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="staff-login-help"></label>` +
     `<p class="hint" id="staff-login-help">Lowercase letters, numbers, dot, dash or underscore, for example <code>ravi.kumar</code>.</p>` +
     `<label>Work mobile (optional) <input name="mobile" type="tel" inputmode="numeric" pattern="(\\+91)?[6-9][0-9]{9}" maxlength="13" autocomplete="off" aria-describedby="staff-mobile-help"></label>` +
     `<p class="hint" id="staff-mobile-help">10 digits, for example 9876543210. Colleagues see it so they can call about this person's work.</p>` +
@@ -63,7 +63,7 @@ function addForm() {
     contractorDuties.map(d => `<label class="check"><input type="checkbox" name="contractor.duties[]" value="${escapeHtml(d)}"> ${escapeHtml(d)}</label>`).join('') + `</fieldset>` +
     `<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" aria-describedby="staff-password-help"></label>` +
     `<p class="hint" id="staff-password-help">Use at least 15 characters. Share the password privately.</p>` +
-    `<label>Photo enrollment reference (optional) <input name="enrollment" pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="staff-enrollment-help"></label>` +
+    `<label>Photo enrollment reference (optional) <input name="enrollment" pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="staff-enrollment-help"></label>` +
     `<p class="hint" id="staff-enrollment-help">Required for photo sign-in. You can record it later in People added.</p>` +
     `<p class="consequence">Sign-in requires an approved role.</p>` +
     `<button type="submit">Create account</button><p role="alert" data-form-error></p></form>`;
@@ -75,14 +75,14 @@ export function enrollmentPage(temple: string) {
   return panel({id:'page-title',title:'Record staff photo enrollment',subtitle:temple,close:'/temple',
     body:'<form id="added-people" data-drawer-form data-form="staff-enrollment" data-specific-hint action="/v1/staff/enrollment" method="post">' +
       '<label>Staff sign-in name<input name="account" required autocomplete="off" spellcheck="false" maxlength="60"></label>' +
-      '<label>Photo enrollment reference<input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
+      '<label>Photo enrollment reference<input name="enrollment" required pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
       '<p class="consequence">Only use a reference issued after photo capture. You cannot replace it here.</p>' +
       '<button type="submit">Record enrollment</button><p role="alert" data-form-error></p></form>'});
 }
 
 function recruitsTable(view: View) {
   const enrol = (r: Recruit) => `<form class="inline-form" data-drawer-form data-form="staff-enrollment" action="/v1/staff/enrollment" method="post">${hidden('account', r.accountId)}` +
-    `<label>Photo enrollment reference for ${escapeHtml(r.name)} <input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>` +
+    `<label>Photo enrollment reference for ${escapeHtml(r.name)} <input name="enrollment" required pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>` +
     `<button type="submit">Record enrollment</button><p role="alert" data-form-error></p></form>`;
   return table({ caption: 'People added at this temple', attrs: 'data-recruits', head: ['Name', 'Sign-in name', 'Type', 'Photo enrollment', 'Roles now', 'Next step'],
     rows: (view.recruits ?? []).map(r => [escapeHtml(r.name), `<code>${escapeHtml(r.person)}</code>`,

@@ -2039,7 +2039,7 @@
       "code": {
        "type": "text",
        "required": true,
-       "pattern": "[A-Za-z0-9][A-Za-z0-9-]{1,19}",
+       "pattern": "[A-Za-z0-9][A-Za-z0-9\\-]{1,19}",
        "maxlength": "20"
       },
       "location": {

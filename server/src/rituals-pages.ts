@@ -439,7 +439,7 @@ function paramFields(ruleId: string, current: Record<string, unknown>) {
 }
 // Rules apply to one district: a statewide reader picks it here instead of meeting a refusal.
 function districtPicker(districts: string[], current = '') {
-  const form = `<form class="filters filters-inline" method="get" action="${ministryRulesUrl}"><label>District <input name="jurisdiction" value="${e(current)}" pattern="[a-z0-9-]{3,64}" required></label><button type="submit" class="btn-secondary">Show</button></form>`;
+  const form = `<form class="filters filters-inline" method="get" action="${ministryRulesUrl}"><label>District <input name="jurisdiction" value="${e(current)}" pattern="[a-z0-9\\-]{3,64}" required></label><button type="submit" class="btn-secondary">Show</button></form>`;
   return districts.length > 1 || (!current && districts.length) ? `<nav class="ministry-directory" aria-label="Districts">${districts.map(d => `<a data-opens-drawer href="${e(ministryRulesUrl + '?jurisdiction=' + encodeURIComponent(d))}"${d === current ? ' aria-current="page"' : ''}>${e(d)}</a>`).join('')}</nav>` : current ? '' : form;
 }
 function ministryRulesDrawer(v: RulesView, settings: RitualSettings, districts: string[] = []) {

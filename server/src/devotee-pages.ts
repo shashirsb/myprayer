@@ -158,7 +158,7 @@ export function queuePage(templeName: string, v: QueueBoard) {
   const issue = '<h3>Issue a token</h3>' + staffForm('token-issue', '/v1/queue/tokens/issue', key('tok') + area +
     '<label>Lane <select name="lane"><option value="general">General</option><option value="assisted">Assisted</option></select></label>' +
     `<fieldset><legend>Assistance (assisted lane)</legend>${assistanceLabels.filter(([k]) => v.assistedNeeds.includes(k)).map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Issue token');
-  const call = '<h3>Call the next token</h3>' + staffForm('token-call', '/v1/queue/tokens/call', area + input('Desk', 'desk', 'required pattern="[A-Za-z0-9 -]{1,20}" value="Desk 1"'), 'Call next');
+  const call = '<h3>Call the next token</h3>' + staffForm('token-call', '/v1/queue/tokens/call', area + input('Desk', 'desk', 'required pattern="[A-Za-z0-9 \\-]{1,20}" value="Desk 1"'), 'Call next');
   return panel({ id: 'page-title', title: v.area === 'tickets' ? 'Ticket counter queue' : 'Amenity desks queue', subtitle: templeName, close: '/temple/devotee',
     body: ruleNote(v.sources, ['DS-5', 'DS-12']) + `<p>${v.priority ? 'Assisted-lane tokens are called first.' : 'Tokens are called in issue order.'} <a href="/temple/devotee/queue?area=${other}">Switch to ${other}</a></p>` + list + call + issue });
 }
@@ -220,7 +220,7 @@ export function donationPrintPage(templeName: string, v: DonationPrintView) {
   const rows = v.prints.map(p => [String(p.copy), `<span data-print-status="${p.copy}:${e(p.status)}">${chip(p.status.replace(/_/g, ' '), p.status === 'printed' ? 'ok' : p.status === 'uncertain' ? 'warn' : 'neutral')}</span>`,
     e(p.printerId), String(p.attempts.length), e(p.layoutVersion ?? 'built-in'), `<code>${e((p.sha256 ?? '').slice(0, 16))}</code>`, e(p.reason ?? '')]);
   const list = table({ caption: 'Prints', attrs: 'data-donation-prints', head: ['Copy', 'Status', 'Printer', 'Attempts', 'Layout', 'Bytes hash', 'Reason'], rows, empty: 'Not printed yet.' });
-  const form = r.status === 'issued' ? staffForm('donation-print', '/v1/donations/print', key('dpr') + hidden('receipt', r.id) + input('Printer', 'printer', 'required pattern="[A-Za-z0-9_-]{1,64}"') +
+  const form = r.status === 'issued' ? staffForm('donation-print', '/v1/donations/print', key('dpr') + hidden('receipt', r.id) + input('Printer', 'printer', 'required pattern="[A-Za-z0-9_\\-]{1,64}"') +
     (v.next.copy > 1 ? reasonField('Why a duplicate') : ''), v.next.copy > 1 ? 'Print duplicate' : 'Print receipt') : '<p>This receipt is voided and is not printed.</p>';
   return panel({ id: 'page-title', title: 'Print donation receipt ' + r.number, subtitle: templeName, close: '/temple/donations',
     body: `<p>${e(r.fund)} · ${money(r.amountMinor)} · ${e(r.donor)}</p>` + list + `<figure data-preview="donation" data-bytes="${v.next.bytes}"><figcaption>Copy ${v.next.copy} as the 80 mm printer would print it (no QR: a donation receipt admits nobody)</figcaption>${v.next.svg}</figure>` + form });

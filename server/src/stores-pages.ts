@@ -161,7 +161,7 @@ function lotDrawer(v: StoresView, r: StoresView['recon'][number], people: People
     input('quantity', `Quantity (${lot.unit})`, 'type="number" min="1" required') + input('reason', 'Reason', 'required minlength="5" maxlength="200"') +
     input('supplierRef', 'Supplier reference (optional)', 'maxlength="64" spellcheck="false"'), 'Record return')) : '';
   const transfer = v.can.issue && lot.onHand > 0 && lot.qc?.status !== 'failed' ? section('Transfer to another store location', form('/v1/stores/transfers', 'transfer-dispatch', hidden('storesLot', lot.id) + hidden('requestKey', key('trf')) +
-    select('from', 'From', places.map(p => [p, `${p} (${balances[p]} ${lot.unit})`])) + input('to', 'To (location code)', 'required pattern="[a-z0-9][a-z0-9-]{1,23}" maxlength="24"') +
+    select('from', 'From', places.map(p => [p, `${p} (${balances[p]} ${lot.unit})`])) + input('to', 'To (location code)', 'required pattern="[a-z0-9][a-z0-9\\-]{1,23}" maxlength="24"') +
     input('quantity', `Quantity (${lot.unit})`, 'type="number" min="1" required') + '<p class="consequence">A different storekeeper receives it at the destination.</p>', 'Dispatch')) : '';
   const count = v.can.receive ? section('Stock count', form('/v1/stores/counts', 'count-record', hidden('storesLot', lot.id) + hidden('requestKey', key('cnt')) + where +
     input('counted', `Counted (${lot.unit})`, 'type="number" min="0" required') + input('reason', 'Reason for any difference', 'maxlength="200"') +

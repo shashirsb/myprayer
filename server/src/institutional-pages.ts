@@ -127,7 +127,7 @@ function mantapaPage(v: MV, name: string, people: People = {}) {
 }
 function newHallDrawer(v: MV, people: People = {}) {
   return sideDrawer('new-hall-title', 'Add a hall', 'Its name, size and price per booking', instUrl('mantapa'), !v.can.propose ? turnBlock({ mine: false, title: 'The supervisor adds halls', detail: 'You can approve a hall once it is added.', roles: ['module-supervisor'] }, people)
-    : form('/v1/institutional/halls', 'hall-propose', hidden('requestKey', key('hall')) + input('code', 'Hall code', 'required maxlength="16" pattern="[A-Za-z0-9-]{2,16}"') + input('name', 'Name', 'required minlength="3" maxlength="80"')
+    : form('/v1/institutional/halls', 'hall-propose', hidden('requestKey', key('hall')) + input('code', 'Hall code', 'required maxlength="16" pattern="[A-Za-z0-9\\-]{2,16}"') + input('name', 'Name', 'required minlength="3" maxlength="80"')
       + input('capacity', 'How many people it seats', 'required inputmode="numeric" pattern="\\d{2,5}" placeholder="for example 300"') + input('tariff', 'Price per booking in rupees', 'required inputmode="decimal" pattern="\\d{1,9}(\\.\\d{1,2})?" placeholder="for example 15000"'), 'Send for approval')
     + nextHint('the Executive Officer or the temple administrator approves the hall and its price. Bookings open after that.', approvers, people));
 }
@@ -599,7 +599,7 @@ function rulesDrawer(v: RulesView) {
   });
   return drawer({ id: 'rules-title', title: 'Institutional rules IN-1 to IN-14', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministryInstitutionsUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision. This system never decides for the department.</p>'
-      + `<form class="filters filters-inline" method="get" action="${ministryInstitutionRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show district</button></form>`
+      + `<form class="filters filters-inline" method="get" action="${ministryInstitutionRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show district</button></form>`
       + table({ caption: 'Rules', head: ['Rule', 'Proposed value', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-institutional-rules', rows, empty: '' }) });
 }
 function ruleDrawer(v: RulesView, ruleId: string) {
