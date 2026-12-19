@@ -18,7 +18,7 @@ const has = (tag: string, name: string) => new RegExp(`\\s${name}(?=[\\s=>/])`).
 const limits = ['pattern', 'minlength', 'maxlength', 'min', 'max', 'inputmode', 'accept'];
 const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 function plain(value: string, names: Names) {
-  return value.replace(uuid, id => names.get(id) ?? '{id}').replace(/\b(prs|srv|exp|slp)-[\w-]{8,}(?![\w-])/g, '$1-{key}').replace(/\b\d{4}-\d{2}-\d{2}\b/g, '{day}').replaceAll('&amp;', '&');
+  return value.replace(uuid, id => names.get(id) ?? '{id}').replace(/\b(prs|srv|exp|slp|slip)-[\w-]{8,}(?![\w-])/g, '$1-{key}').replace(/\b\d{4}-\d{2}-\d{2}\b/g, '{day}').replaceAll('&amp;', '&');
 }
 const ours = /prasada|kitchen|hospitality\/rates|hospitality\/module|hospitality\/slips/;
 function formsOf(html: string, names: Names) {

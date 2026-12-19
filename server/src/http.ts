@@ -149,6 +149,7 @@ import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage } from './accommo
 import { bookPage, deitiesPage, deityReceiptPage, deityRoles, deityVisitUrl, deskPage, visitPage } from './deity-visits-pages.ts';
 import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
+import { couponsPage, givePage, servePage } from './prasada-counter.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { legacyStates, ticketingRefusal } from './registry.ts';
 import { hospitalityModules } from './hospitality-store.ts';
@@ -406,6 +407,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Accommodation and prasada: each flag mirrors the read rule of its service (src/accommodation.ts, src/prasada.ts).
       accommodation: !!hospitality && has('room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout', 'room.block.approve', 'room.charge.dispute', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
       prasada: !!hospitality && has('meal.shift.read', 'meal.fulfil', 'meal.stock.record', 'ticket.issue', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
+      prasadaServe: !!hospitality && has('meal.fulfil'),
+      prasadaGive: !!hospitality && has('meal.fulfil', 'ticket.issue'),
+      prasadaSetup: !!hospitality && has('slot.configure', 'meal.stock.record', 'tariff.propose', 'tariff.approve'),
       hospitalityAudit: !!hospitality && !!evidence && has('audit.read'),
       // Module 6 operations (each mirrors its service's read rule: src/housekeeping.ts, src/kitchen.ts, src/hospitality-accounts.ts).
       housekeeping: !!hospitality && has(...hospitalityPolicy.permissions.housekeeping.read, 'room.task.complete'),
@@ -1012,7 +1016,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -2066,6 +2070,22 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const pr = hospitality.prasada;
           const [view, crew] = await Promise.all([pr.overview(session, query.get('day')), hospitalityCrew(session, active)]);
           const main = prasadaPage(view, name, crew);
+          // Counter screens (mockup approved 2026-12-19): Serve, Give coupons and the Coupons list.
+          const canServe = active.permissions.includes('meal.fulfil'), canGive = active.permissions.some(p => p === 'meal.fulfil' || p === 'ticket.issue');
+          const pcScripts = ['/staff/prasada-counter.js'];
+          if (b === 'serve' && !c) {
+            if (!canServe) return notFound();
+            const number = (query.get('coupon') ?? '').trim();
+            let found = null; if (number) { try { found = await pr.coupon(session, number); } catch { found = null; } }
+            return page(servePage(view, name, { number, found, canGive, done: query.get('done') ?? '' }), undefined, pcScripts);
+          }
+          if (b === 'give' && !c) {
+            if (!canGive) return notFound();
+            return page(givePage(view, name, { done: query.get('done') ?? '', slot: query.get('slot') ?? '', qty: Number(query.get('qty') ?? 1) || 1, modes: [...hospitalityPolicy.prasada.paymentModes, ...(hospitality.online ? ['online'] : [])], canServe }), undefined, pcScripts);
+          }
+          if (b === 'coupons' && !c) return page(couponsPage(view, name, { canServe, canGive }), undefined, pcScripts);
+          // Counter-only staff land on their counter screen; the Today board is for the people who set up, decide or oversee.
+          if (!b && (canServe || canGive) && !caps.prasadaSetup && !active.permissions.includes('temple.operations.read') && !query.get('day')) { res.writeHead(302, { location: canServe ? '/temple/prasada/serve' : '/temple/prasada/give', 'cache-control': 'no-store' }); return res.end(); }
           if (!b) return page(main);
           if (b === 'setup' && !c) return page(main, prasadaSetupDrawer(view, crew));
           if (b === 'issue' && !c) {
@@ -3560,10 +3580,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             case '/v1/prasada/stock': { const slot = await pr.recordStock(session, body); return respond(res, 200, { slot, drawerUrl: prasadaUrl + '/setup?day=' + slot.date }); }
             case '/v1/prasada/coupons': {
               const result = await pr.issue(session, body);
-              return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: couponUrl(result.coupon.id) });
+              return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: body.returnTo === 'give' ? '/temple/prasada/give?done=' + encodeURIComponent(result.coupon.number) : couponUrl(result.coupon.id) });
             }
-            case '/v1/prasada/fulfil': { const result = await pr.fulfil(session, body); return respond(res, 200, { ...result, drawerUrl: couponUrl(result.coupon.id) }); }
-            case '/v1/prasada/coupons/cancel': { const result = await pr.cancel(session, body); return respond(res, 200, { ...result, drawerUrl: couponUrl(result.coupon.id) }); }
+            case '/v1/prasada/fulfil': { const result = await pr.fulfil(session, body); return respond(res, 200, { ...result, drawerUrl: body.returnTo === 'serve' ? '/temple/prasada/serve?done=' + encodeURIComponent(result.coupon.number) : couponUrl(result.coupon.id) }); }
+            case '/v1/prasada/coupons/cancel': { const result = await pr.cancel(session, body); return respond(res, 200, { ...result, drawerUrl: body.returnTo === 'serve' ? '/temple/prasada/serve?done=' + encodeURIComponent(result.coupon.number) : couponUrl(result.coupon.id) }); }
           }
           // Check-in, check-out and cancellation of a booking.
           const result = path === '/v1/accommodation/bookings/check-in' ? await acc.checkIn(session, body) : path === '/v1/accommodation/bookings/check-out' ? await acc.checkOut(session, body) : await acc.cancel(session, body);

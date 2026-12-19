@@ -5,16 +5,20 @@ import type { People } from './eticket-path.ts';
 import type { RateRevision, RoomBlock, RoomBooking, HousekeepingTask, Room, Coupon } from './hospitality-store.ts';
 import { rupees } from './fund-policy.ts';
 import { templeRolesWith } from './module-milestones.ts';
+import { isModuleAdministrator, moduleAdministrators } from './module-administrators.ts';
 import { dayWords, nameOf, needHelp, peopleCards, plural, signpost, workBoard, workButton } from './work-board.ts';
 import type { WorkItem } from './work-board.ts';
 import { escapeHtml } from './drawer.ts';
 
 const e = escapeHtml;
 // The roles that act on each part of the module at a temple, from the role templates (EO-final temples prepare and decide differently).
-export function hospitalityRoles(eoFinal = false) {
+// 'module' keeps the other modules' administrators out of the setup list: the E-ticket and Rituals administrators also hold slot.configure,
+// but they set up their own slots, not the rooms or the serving times (PR-9).
+export function hospitalityRoles(eoFinal = false, module?: 'accommodation' | 'prasada') {
   const w = (p: string) => templeRolesWith(p, eoFinal);
+  const own = (roles: string[]) => module ? roles.filter(r => !isModuleAdministrator(r) || moduleAdministrators[r].module === module) : roles;
   return {
-    desk: w('room.booking.write'), supervisor: w('room.ready.release'), housekeeper: w('room.task.complete'), setup: w('slot.configure'),
+    desk: w('room.booking.write'), supervisor: w('room.ready.release'), housekeeper: w('room.task.complete'), setup: own(w('slot.configure')),
     rateMaker: w(eoFinal ? 'hospitality.rate.propose' : 'tariff.propose'), rateApprover: w('tariff.approve'), blockApprover: w('room.block.approve'),
     kitchen: w('meal.stock.record'), server: w('meal.fulfil'),
   };
@@ -33,7 +37,7 @@ type DeskView = {
   can: { configure: boolean; book: boolean; checkIn: boolean; checkOut: boolean; proposeRate: boolean; decideRate: boolean; approveBlock: boolean; guestDetails: boolean };
 };
 export function frontDeskBoard(v: DeskView, crew: Crew, urls: { booking: (id: string) => string; newBooking: string; lookup: string; housekeeping: string; setup: string }) {
-  const r = hospitalityRoles(crew.eoFinal);
+  const r = hospitalityRoles(crew.eoFinal, 'accommodation');
   const tonight = v.grid.map(g => { const n = g.nights.find(x => x.date === v.today) ?? g.nights[0]; return { name: g.roomType.name, units: g.roomType.units, free: n?.available ?? 0, notReady: n?.notReady ?? 0, blocked: n?.blocked ?? 0 }; });
   const unpriced = (name: string) => { const t = v.roomTypes.find(x => x.name === name); return !!t && t.charge === 'paid' && !!v.currentRates && !v.currentRates.some(r => r.roomType === t.id && r.rate); };
   const roomsLine = tonight.length ? `<ul class="work-facts" data-rooms-tonight>${tonight.map(t => unpriced(t.name) ? `<li><b>${e(t.name)}</b> not bookable yet: its price is waiting for approval</li>` : `<li><b>${e(t.name)}</b> ${t.free} of ${t.units} free tonight` +
@@ -177,7 +181,7 @@ type PrasadaView = { date: string; today: string; personId: string; module: { st
   offerings: { id: string; name: string; charge: string; unit: string }[]; coupons: Coupon[]; prices: { offering: string; rate: { amountMinor: number } | null }[];
   can: { configure: boolean; issue: boolean; fulfil: boolean; stock: boolean; proposeRate: boolean; decideRate: boolean } };
 export function servingBoard(v: PrasadaView, crew: Crew, o: { serveForm: string; issueUrl: (slot: string) => string; couponUrl: (id: string) => string }) {
-  const r = hospitalityRoles(crew.eoFinal);
+  const r = hospitalityRoles(crew.eoFinal, 'prasada');
   const off = (id: string) => v.offerings.find(x => x.id === id);
   const price = (id: string) => v.prices.find(p => p.offering === id)?.rate?.amountMinor;
   const items: WorkItem[] = v.slots.map(s => {
@@ -220,7 +224,7 @@ export const planWords = (p: KitchenPlan) => {
   return { label: 'Ready to close', tone: 'warn' as const, next: 'Close for the day' };
 };
 export function kitchenBoard(v: KitchenBoardView, crew: Crew, o: { planUrl: (id: string) => string; newPlanUrl: (slot: string, day: string) => string; stockUrl: string; noExpiry: string }) {
-  const r = hospitalityRoles(crew.eoFinal);
+  const r = hospitalityRoles(crew.eoFinal, 'prasada');
   const planned = new Set(v.plans.map(p => p.plan.slotId));
   const cook: WorkItem[] = v.plans.filter(p => p.plan.status !== 'closed').map(p => {
     const w = planWords(p);

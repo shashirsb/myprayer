@@ -66,9 +66,11 @@ test('coupons: free and paid states, approved prices, payment rules, quantity li
   // Roles: front desk and housekeeper cannot issue.
   assert.equal((await w.issue(k.freeSlot.id, 1, {}, w.desk.a)).status, 403);
   assert.equal((await w.issue(k.freeSlot.id, 1, {}, w.housekeeper)).status, 403);
-  // The counter page lists today's slots and coupons.
-  const page = await w.h.request('/temple/prasada', w.server.a);
-  assert.ok(page.text.includes(free.coupon.number) && page.text.includes('data-remaining="0"'));
+  // The meal worker's home for the module is the counter screen (the Today board is for setup, decisions and oversight); the Coupons screen lists today's coupons.
+  const page = await w.h.request('/temple/prasada/coupons', w.server.a);
+  assert.ok(page.text.includes(free.coupon.number));
+  // The officer's Today board still lists the slots with what is left.
+  assert.ok((await w.h.request('/temple/prasada', w.officer.a)).text.includes('data-remaining="0"'));
 });
 
 test('concurrency: coupons racing for the last places never exceed the slot capacity', async () => {

@@ -43,7 +43,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean; fundHeads?: boolean;
   // Accommodation and food/prasada (module 6).
-  accommodation?: boolean; prasada?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
+  accommodation?: boolean; prasada?: boolean; prasadaServe?: boolean; prasadaGive?: boolean; prasadaSetup?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
   // Procurement and stores (module 7).
   stores?: boolean;
   // Temple asset register and maintenance (module 8).
@@ -133,9 +133,11 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.housekeeping ? [{ label: 'Housekeeping', href: '/temple/accommodation/housekeeping' }] : []),
   ] });
   if (caps.prasada || caps.kitchen) nav.push({ id: 'prasada', label: 'Prasada and meals', icon: 'meal', match: ['/temple/prasada', '/temple/kitchen'], links: [
-    ...(caps.prasada ? [{ label: 'Counter and slots', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] },
-      { label: 'Setup and stock', href: '/temple/prasada/setup' }] : []),
-    ...(caps.kitchen ? [{ label: 'Kitchen production', href: '/temple/kitchen' }] : []),
+    ...(caps.prasadaServe ? [{ label: 'Serve prasada', href: '/temple/prasada/serve' }] : []),
+    ...(caps.prasadaGive ? [{ label: 'Give coupons', href: '/temple/prasada/give' }] : []),
+    ...(caps.prasada ? [{ label: caps.prasadaSetup ? 'Today' : 'Coupons today', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] }] : []),
+    ...(caps.prasadaSetup ? [{ label: 'Items and prices', href: '/temple/prasada/setup' }] : []),
+    ...(caps.kitchen ? [{ label: 'Kitchen', href: '/temple/kitchen' }] : []),
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
