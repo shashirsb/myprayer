@@ -16,7 +16,7 @@ const screens = [
   ['server', '01-home', '/temple'], ['server', '02-prasada', p], ['server', '03-issue', p + '/issue?slot=' + ids.freeSlot + '&day=' + today],
   ['server', '04-coupon', p + '/coupons/' + ids.notServed], ['server', '05-coupon-partly', p + '/coupons/' + ids.partly], ['server', '06-coupon-served', p + '/coupons/' + ids.served],
   ['server', '07-coupon-cancelled', p + '/coupons/' + ids.cancelled], ['server', '08-setup', p + '/setup'], ['server', '09-kitchen', k],
-  ['cashier', '01-home', '/temple'], ['cashier', '02-prasada', p], ['cashier', '03-issue-paid', p + '/issue?slot=' + ids.paidSlot + '&day=' + today], ['cashier', '04-coupon-paid', p + '/coupons/' + ids.paid],
+  ['cashier', '01-home', '/temple'], ['cashier', '02-prasada', p], ['cashier', '03-issue-paid', p + '/issue?slot=' + ids.paidSlot + '&day=' + today], ['cashier', '04-coupon-paid', p + '/coupons/' + ids.couponPaid],
   ['kitchen', '01-kitchen', k], ['kitchen', '02-plan', k + '/plans/' + ids.plan],
   ['approver', '01-ministry', '/ministry/hospitality'], ['operator', '01-ministry', '/ministry/hospitality'],
 ].filter(([who, name]) => only.test(who + '-' + name));

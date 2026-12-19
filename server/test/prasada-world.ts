@@ -70,6 +70,7 @@ export async function prasadaWorld() {
     admin, officer: w.officer.a, finalOfficer, rateApprover: w.rateApprover.a, kitchen: w.kitchen, server: w.server.a, cashier: w.cashier, accountant,
     auditor: w.auditor, gate: w.gate, otherServer: w.server.b, operator: w.operator, approver: w.approver, ministryFinance: w.ministryFinance,
   };
-  const records = { notServed, partly, served, paid, cancelled, later, plan, donePlan, cookSlot, tomorrow, closedSlot, asked, noPrice, ...k };
+  // `k` holds the offerings (free, paid) and slots; the coupons keep their own names so one never hides the other.
+  const records = { ...k, notServed, partly, served, couponPaid: paid, cancelled, later, plan, donePlan, cookSlot, tomorrow, closedSlot, asked, noPrice };
   return { w, h, names, sessions, records, code: w.code('a'), today: w.today, day: w.day };
 }

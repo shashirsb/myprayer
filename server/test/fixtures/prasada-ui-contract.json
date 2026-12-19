@@ -514,7 +514,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon not served}",
-      "requestKey": "slip-FRZiugW7-5CU__8h"
+      "requestKey": "slip-Ag-evLSol0WdAoc1"
      },
      "fields": {
       "counter": {
@@ -614,7 +614,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon partly served}",
-      "requestKey": "slip-Wp7o7pbVZ3diiqKm"
+      "requestKey": "slip-YoQ_OkmPWlLPAb1T"
      },
      "fields": {
       "counter": {
@@ -714,7 +714,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon served}",
-      "requestKey": "slip-dH7OHUIcC8HrHHlK"
+      "requestKey": "slip-sXBRyTbZUdm321WB"
      },
      "fields": {
       "counter": {
@@ -764,8 +764,105 @@
     "/temple/prasada?milestones=1"
    ]
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
-   "status": 403
+  "/temple/prasada/coupons/{coupon paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/prasada",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/slips/print",
+     "method": "post",
+     "fixed": {
+      "kind": "coupon",
+      "target": "{coupon paid}",
+      "requestKey": "slip-hYD1owz6foD8h297"
+     },
+     "fields": {
+      "counter": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      },
+      "printer": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/cancel",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/fulfil",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}",
+      "requestKey": "srv-{key}"
+     },
+     "fields": {
+      "quantity": {
+       "type": "number",
+       "required": true,
+       "min": "1",
+       "max": "2"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/fulfil",
+     "method": "post",
+     "fixed": {
+      "requestKey": "srv-{key}"
+     },
+     "fields": {
+      "coupon": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      },
+      "quantity": {
+       "type": "number",
+       "min": "1"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/kitchen",
+    "/temple/prasada",
+    "/temple/prasada/coupons/{coupon cancelled}",
+    "/temple/prasada/coupons/{coupon from closed plan}",
+    "/temple/prasada/coupons/{coupon not served}",
+    "/temple/prasada/coupons/{coupon paid}",
+    "/temple/prasada/coupons/{coupon partly served}",
+    "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/issue?slot={slot being cooked}&day={day}",
+    "/temple/prasada/issue?slot={slot free today}&day={day}",
+    "/temple/prasada/issue?slot={slot paid today}&day={day}",
+    "/temple/prasada/setup",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
    "status": 200,
@@ -834,7 +931,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon tomorrow}",
-      "requestKey": "slip-IyYWrI-rtisBbcnP"
+      "requestKey": "slip-tPxMAh_nMP_DngTO"
      },
      "fields": {
       "counter": {
@@ -1652,8 +1749,32 @@
     "/temple/prasada?milestones=1"
    ]
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
-   "status": 403
+  "/temple/prasada/coupons/{coupon paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/prasada",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/kitchen",
+    "/temple/prasada",
+    "/temple/prasada/coupons/{coupon cancelled}",
+    "/temple/prasada/coupons/{coupon from closed plan}",
+    "/temple/prasada/coupons/{coupon not served}",
+    "/temple/prasada/coupons/{coupon paid}",
+    "/temple/prasada/coupons/{coupon partly served}",
+    "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/setup",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
    "status": 200,
@@ -2790,8 +2911,95 @@
     "/temple/prasada?milestones=1"
    ]
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
-   "status": 403
+  "/temple/prasada/coupons/{coupon paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/prasada",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/rates/decide",
+     "method": "post",
+     "fixed": {
+      "rate": "{rate asked}",
+      "decision": "approve"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/rates/decide",
+     "method": "post",
+     "fixed": {
+      "rate": "{rate asked}",
+      "decision": "approve"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/rates/decide",
+     "method": "post",
+     "fixed": {
+      "rate": "{rate asked}",
+      "decision": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/rates/decide",
+     "method": "post",
+     "fixed": {
+      "rate": "{rate asked}",
+      "decision": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/prasada",
+    "/temple/prasada/coupons/{coupon cancelled}",
+    "/temple/prasada/coupons/{coupon from closed plan}",
+    "/temple/prasada/coupons/{coupon not served}",
+    "/temple/prasada/coupons/{coupon paid}",
+    "/temple/prasada/coupons/{coupon partly served}",
+    "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/setup",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
    "status": 200,
@@ -3799,8 +4007,95 @@
     "/temple/prasada?milestones=1"
    ]
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
-   "status": 403
+  "/temple/prasada/coupons/{coupon paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/prasada",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/rates/decide",
+     "method": "post",
+     "fixed": {
+      "rate": "{rate asked}",
+      "decision": "approve"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/rates/decide",
+     "method": "post",
+     "fixed": {
+      "rate": "{rate asked}",
+      "decision": "approve"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/rates/decide",
+     "method": "post",
+     "fixed": {
+      "rate": "{rate asked}",
+      "decision": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/rates/decide",
+     "method": "post",
+     "fixed": {
+      "rate": "{rate asked}",
+      "decision": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/prasada",
+    "/temple/prasada/coupons/{coupon cancelled}",
+    "/temple/prasada/coupons/{coupon from closed plan}",
+    "/temple/prasada/coupons/{coupon not served}",
+    "/temple/prasada/coupons/{coupon paid}",
+    "/temple/prasada/coupons/{coupon partly served}",
+    "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/setup",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
    "status": 200,
@@ -4439,7 +4734,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon not served}",
-      "requestKey": "slip-9MaUBbM_AnC-VZn3"
+      "requestKey": "slip-Y0FD_OxcbGcrHehg"
      },
      "fields": {
       "counter": {
@@ -4539,7 +4834,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon partly served}",
-      "requestKey": "slip-I5ToTMl2aQFkgkwj"
+      "requestKey": "slip-XZOUCTI1ftzad7f1"
      },
      "fields": {
       "counter": {
@@ -4639,7 +4934,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon served}",
-      "requestKey": "slip-VSwI_WmIVIAIhUj-"
+      "requestKey": "slip-HL0akRFxgncN0hm3"
      },
      "fields": {
       "counter": {
@@ -4689,8 +4984,105 @@
     "/temple/prasada?milestones=1"
    ]
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
-   "status": 403
+  "/temple/prasada/coupons/{coupon paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/prasada",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/slips/print",
+     "method": "post",
+     "fixed": {
+      "kind": "coupon",
+      "target": "{coupon paid}",
+      "requestKey": "slip-72nZd2nEoBu3ttgM"
+     },
+     "fields": {
+      "counter": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      },
+      "printer": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/cancel",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/fulfil",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}",
+      "requestKey": "srv-{key}"
+     },
+     "fields": {
+      "quantity": {
+       "type": "number",
+       "required": true,
+       "min": "1",
+       "max": "2"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/fulfil",
+     "method": "post",
+     "fixed": {
+      "requestKey": "srv-{key}"
+     },
+     "fields": {
+      "coupon": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      },
+      "quantity": {
+       "type": "number",
+       "min": "1"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/kitchen",
+    "/temple/prasada",
+    "/temple/prasada/coupons/{coupon cancelled}",
+    "/temple/prasada/coupons/{coupon from closed plan}",
+    "/temple/prasada/coupons/{coupon not served}",
+    "/temple/prasada/coupons/{coupon paid}",
+    "/temple/prasada/coupons/{coupon partly served}",
+    "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/issue?slot={slot being cooked}&day={day}",
+    "/temple/prasada/issue?slot={slot free today}&day={day}",
+    "/temple/prasada/issue?slot={slot paid today}&day={day}",
+    "/temple/prasada/setup",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
    "status": 200,
@@ -4759,7 +5151,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon tomorrow}",
-      "requestKey": "slip-b3zGZhKS5LY8DEPF"
+      "requestKey": "slip-t3HoknhxYjpFXDiY"
      },
      "fields": {
       "counter": {
@@ -5559,7 +5951,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon not served}",
-      "requestKey": "slip-PLYUcsKsiRJApXCY"
+      "requestKey": "slip-d7rJPWdulxQWPz3j"
      },
      "fields": {
       "counter": {
@@ -5659,7 +6051,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon partly served}",
-      "requestKey": "slip-CNPZs4UpN6sq7Y5w"
+      "requestKey": "slip-rG53nmFgsuTIieq9"
      },
      "fields": {
       "counter": {
@@ -5759,7 +6151,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon served}",
-      "requestKey": "slip-yw48bXqqfZNu1t4G"
+      "requestKey": "slip-y-_8XKyfXHbkfWUy"
      },
      "fields": {
       "counter": {
@@ -5809,8 +6201,105 @@
     "/temple/prasada?milestones=1"
    ]
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
-   "status": 403
+  "/temple/prasada/coupons/{coupon paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/prasada",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/slips/print",
+     "method": "post",
+     "fixed": {
+      "kind": "coupon",
+      "target": "{coupon paid}",
+      "requestKey": "slip-C-lfo1UAGAD_iG4w"
+     },
+     "fields": {
+      "counter": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      },
+      "printer": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/cancel",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/fulfil",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}",
+      "requestKey": "srv-{key}"
+     },
+     "fields": {
+      "quantity": {
+       "type": "number",
+       "required": true,
+       "min": "1",
+       "max": "2"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/fulfil",
+     "method": "post",
+     "fixed": {
+      "requestKey": "srv-{key}"
+     },
+     "fields": {
+      "coupon": {
+       "type": "text",
+       "required": true,
+       "maxlength": "64"
+      },
+      "quantity": {
+       "type": "number",
+       "min": "1"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/kitchen",
+    "/temple/prasada",
+    "/temple/prasada/coupons/{coupon cancelled}",
+    "/temple/prasada/coupons/{coupon from closed plan}",
+    "/temple/prasada/coupons/{coupon not served}",
+    "/temple/prasada/coupons/{coupon paid}",
+    "/temple/prasada/coupons/{coupon partly served}",
+    "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/issue?slot={slot being cooked}&day={day}",
+    "/temple/prasada/issue?slot={slot free today}&day={day}",
+    "/temple/prasada/issue?slot={slot paid today}&day={day}",
+    "/temple/prasada/setup",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
    "status": 200,
@@ -5879,7 +6368,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon tomorrow}",
-      "requestKey": "slip-CynaIL-TzvKLy87Z"
+      "requestKey": "slip-YkjayRQC8YnzwuRI"
      },
      "fields": {
       "counter": {
@@ -6339,7 +6828,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon not served}",
-      "requestKey": "slip-M_LKHiSejPljDkDd"
+      "requestKey": "slip-KLwgfWuBuoR1f3XO"
      },
      "fields": {
       "printer": {
@@ -6401,7 +6890,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon partly served}",
-      "requestKey": "slip-JV8Jbn-VSCSyVYQk"
+      "requestKey": "slip-Wxq0OxiQ0BmjFs4Q"
      },
      "fields": {
       "printer": {
@@ -6463,7 +6952,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon served}",
-      "requestKey": "slip-hL_bYVXAcpLbknmB"
+      "requestKey": "slip-HjiO3YvtSR0SnMht"
      },
      "fields": {
       "printer": {
@@ -6491,8 +6980,67 @@
     "/temple/prasada?milestones=1"
    ]
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
-   "status": 403
+  "/temple/prasada/coupons/{coupon paid}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/temple/prasada",
+     "method": "get",
+     "fixed": {},
+     "fields": {
+      "day": {
+       "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/hospitality/slips/print",
+     "method": "post",
+     "fixed": {
+      "kind": "coupon",
+      "target": "{coupon paid}",
+      "requestKey": "slip-W0DtYr6u25X9UQD8"
+     },
+     "fields": {
+      "printer": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "syn-printer-01"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/cancel",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/prasada",
+    "/temple/prasada/coupons/{coupon cancelled}",
+    "/temple/prasada/coupons/{coupon from closed plan}",
+    "/temple/prasada/coupons/{coupon not served}",
+    "/temple/prasada/coupons/{coupon paid}",
+    "/temple/prasada/coupons/{coupon partly served}",
+    "/temple/prasada/coupons/{coupon served}",
+    "/temple/prasada/issue?slot={slot being cooked}&day={day}",
+    "/temple/prasada/issue?slot={slot free today}&day={day}",
+    "/temple/prasada/issue?slot={slot paid today}&day={day}",
+    "/temple/prasada/setup",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
    "status": 200,
@@ -6542,7 +7090,7 @@
      "fixed": {
       "kind": "coupon",
       "target": "{coupon tomorrow}",
-      "requestKey": "slip-L_E27kn51lS2GxDd"
+      "requestKey": "slip-WQQsgaNBlcKJorLr"
      },
      "fields": {
       "printer": {
@@ -6630,7 +7178,7 @@
   "/temple/prasada/coupons/{coupon served}": {
    "status": 404
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
+  "/temple/prasada/coupons/{coupon paid}": {
    "status": 404
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
@@ -6687,7 +7235,7 @@
   "/temple/prasada/coupons/{coupon served}": {
    "status": 404
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
+  "/temple/prasada/coupons/{coupon paid}": {
    "status": 404
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
@@ -6744,7 +7292,7 @@
   "/temple/prasada/coupons/{coupon served}": {
    "status": 404
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
+  "/temple/prasada/coupons/{coupon paid}": {
    "status": 404
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
@@ -6855,7 +7403,7 @@
   "/temple/prasada/coupons/{coupon served}": {
    "status": 403
   },
-  "/temple/prasada/coupons/{offering paid prasada}": {
+  "/temple/prasada/coupons/{coupon paid}": {
    "status": 403
   },
   "/temple/prasada/coupons/{coupon cancelled}": {
