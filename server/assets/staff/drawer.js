@@ -1592,7 +1592,7 @@ const formErrors = {
   quantities_do_not_add_up: 'Received must equal accepted plus rejected.',
   rejection_reason_required: 'Give a reason for the rejected quantity.',
   supplier_reference_required: 'Enter the supplier invoice or delivery challan reference.',
-  invalid_supplier_lot: 'Enter the supplier lot code (letters, digits, / . _ -).',
+  invalid_supplier_lot: 'The batch number on the box needs 2 to 32 letters, digits or / . _ - (no spaces). A single character such as 2 is too short.',
   lot_already_expired: 'That expiry date has already passed.',
   lot_supplier_mismatch: 'This supplier lot was received earlier from a different supplier. Check the lot code.',
   lot_expiry_mismatch: 'This supplier lot was received earlier with a different expiry. Check the lot code and expiry.',

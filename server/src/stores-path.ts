@@ -39,8 +39,8 @@ export function receiveForm(v: StoresView, r: PurchaseRequest) {
     '<fieldset class="form-group"><legend>Who delivered</legend>' +
     input('supplier', 'Supplier name (for example: Mysuru Rice Traders)', 'required minlength="2" maxlength="80"') +
     input('supplierRef', 'Bill or delivery challan number', 'required maxlength="64" spellcheck="false"') +
-    (r.goods ? input('supplierLot', 'Batch number on the box (optional: the bill number is used when empty)', 'maxlength="32" spellcheck="false"')
-      : input('supplierLot', 'Batch number printed on the sack or box', 'required maxlength="32" spellcheck="false"')) + '</fieldset>' +
+    (r.goods ? input('supplierLot', 'Batch number on the box: 2 to 32 letters, digits or / . _ - (optional: the bill number is used when empty)', 'maxlength="32" spellcheck="false" pattern="[A-Za-z0-9][A-Za-z0-9/._\\-]{1,31}" title="2 to 32 letters, digits or / . _ - with no spaces." autocomplete="off" autocapitalize="characters"')
+      : input('supplierLot', 'Batch number printed on the sack or box: 2 to 32 letters, digits or / . _ -', 'required maxlength="32" spellcheck="false" pattern="[A-Za-z0-9][A-Za-z0-9/._\\-]{1,31}" title="2 to 32 letters, digits or / . _ - with no spaces." autocomplete="off" autocapitalize="characters"')) + '</fieldset>' +
     `<fieldset class="form-group" data-receipt-sum><legend>How much (in ${e(r.unit)}; ${e(amount(remaining, r.unit))} still to come)</legend>` +
     input('receivedQty', `Received (${r.unit}, at most ${remaining} more of ${r.quantity} approved)`, `type="number" min="1" max="${remaining}" value="${remaining}" required`) +
     input('acceptedQty', `Accepted (${r.unit}): good to use`, `type="number" min="0" value="${remaining}" required`) +
