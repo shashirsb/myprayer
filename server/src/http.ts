@@ -215,7 +215,7 @@ function errorPage(req: IncomingMessage, status: number, code: string) {
     '.pop{background:#fff;border-radius:16px;max-width:440px;width:calc(100% - 40px);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}' +
     '.bar{height:8px;background:#c8102e}.in{padding:24px 26px}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 20px;color:#333}' +
     '.row{display:flex;gap:10px;flex-wrap:wrap}a{display:inline-block;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none}' +
-    'a.main{background:#ffcd00;color:#1a1a1a}a.alt{border:1px solid #ccc;color:#1a1a1a}small{display:block;margin-top:16px;color:#777;font-size:12px}</style></head><body>' +
+    'a.main{background:#ffcd00;color:#1a1a1a}a.alt{border:1px solid #ccc;color:#1a1a1a}small{display:block;margin-top:16px;color:#555;font-size:12px}</style></head><body>' +
     '<div class="pop" role="alertdialog" aria-labelledby="t" aria-describedby="d"><div class="bar"></div><div class="in"><h1 id="t">' + esc(title) + '</h1><p id="d">' + esc(words) + '</p>' +
     '<div class="row"><a class="main" href="' + esc(signIn ? '/staff/sign-in' : back) + '" autofocus>' + (signIn ? 'Sign in' : 'Go back') + '</a>' + (back !== '/temple' && !signIn ? '<a class="alt" href="/temple">Home</a>' : '') + '</div>' +
     '<small>Reference: ' + esc(code) + ' (' + status + ')</small></div></div></body></html>';
