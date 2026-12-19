@@ -357,7 +357,10 @@ test('a scholarship verifier assignment is scoped to the maker and never adds op
   const w=world([c.admin,c.worker]);
   const session=await w.signIn('admin','aa@a');
   assert.equal((await w.access.activeActor(session)).scholarshipVerifier,'module');
-  await assert.rejects(w.access.authorize(session,'module.tasks.assign',{institution:'temple-a'}),{status:403});
+  // OM-1 (Shashi 2026-12-19): the person's other seat at the same temple may act, and the action is recorded as that seat; the verifier
+  // marker itself grants nothing.
+  assert.equal((await w.access.authorize(session,'module.tasks.assign',{institution:'temple-a'})).assignment.id,'module');
+  await assert.rejects(w.access.authorize(session,'module.tasks.assign',{institution:'temple-b'}),{status:403});
   verifier.revoked=true;
   assert.equal((await w.access.activeActor(session)).scholarshipVerifier,undefined);
 });

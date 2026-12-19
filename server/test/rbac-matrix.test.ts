@@ -605,13 +605,12 @@ test('HTTP accounts: every ordinary synthetic account (role and requester person
     assert.equal((await http.post('/v1/dev/sign-in', { login: persona.login, password: 'wrong-password-value' })).status, 401, persona.login);
     assert.equal((await http.post('/v1/dev/sign-in', { login: persona.login.toUpperCase() + '-x', password: 'synthetic-http-test-password' })).status, 401);
     const signed = await http.post('/v1/dev/sign-in', { login: persona.login, password: 'synthetic-http-test-password' });
-    assert.equal(signed.status, 200, persona.login); assert.deepEqual(await signed.json(), { needsAssignment: true });
+    // OM-1 (Shashi 2026-12-19): one place, so no job picker: the session starts on the account's own (only) assignment. The pre-selection
+    // refusals are covered where a person has two places (test/one-menu.test.ts).
+    assert.equal(signed.status, 200, persona.login); assert.deepEqual(await signed.json(), { needsAssignment: false });
     let cookie = http.cookieOf(signed); assert.ok(cookie);
-    // No role chosen yet: only the selector's own data is available, and it lists exactly this account's assignment.
-    const bare = await (await http.get('/v1/session', cookie)).json() as { active: unknown; assignments: { id: string; role: string }[] };
-    assert.equal(bare.active, null); assert.deepEqual(bare.assignments.map(x => x.id), [a.id]); assert.equal(bare.assignments[0].role, role);
-    for (const path of ['/temple', '/ministry', '/audit', '/v1/audit/events', '/v1/audit/pack']) assert.equal((await http.get(path, cookie)).status, 403, persona.login + ' ' + path + ' before selection');
-    assert.equal((await http.post('/v1/access/check', { permission: template[0], institution: a.institution }, cookie)).status, 403);
+    const bare = await (await http.get('/v1/session', cookie)).json() as { active: { id: string }; assignments: { id: string; role: string }[] };
+    assert.equal(bare.active.id, a.id); assert.deepEqual(bare.assignments.map(x => x.id), [a.id]); assert.equal(bare.assignments[0].role, role);
     // Another identity's assignment cannot be taken, and an unknown one cannot either.
     for (const id of [...foreign, 'no-such-assignment']) if (id !== a.id) assert.equal((await http.post('/v1/assignment', { assignment: id }, cookie)).status, 403, persona.login + ' must not select ' + id);
     // --- the intended assignment ---

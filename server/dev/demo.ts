@@ -482,6 +482,9 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const providers = localPhoto(new URL(origin), '/nonexistent', env.MYPRAYER_DEMO_CAMERA === 'synthetic-content' ? syntheticCameraVerifier : async () => true, { photos: staffPhotos });
   const evidence = memoryEvidence(); const mart = memoryMart();
   const access = makeAccess(store, providers, true, clock, evidence, {
+    // OM-1: the demo's personas stand for several people each (one seat per counter, case or role), so by default each acts as the one seat
+    // it signs in with. MYPRAYER_JOIN_SEATS=1 joins them like real staff (the laptop stack, dev/local-stack.ts, always does).
+    joinSeats: env.MYPRAYER_JOIN_SEATS === '1',
     fullAuth: true, devShortcut: true, staffPhotos, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
   });
   const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()), accounts);

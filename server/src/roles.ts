@@ -231,7 +231,20 @@ function template(role: string, eoFinal = false, singleLine = false): readonly s
 
 // Powers a vendor-side proposer may never request for a worker: decisions, staff administration and roster powers.
 export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('verify.') || permission.startsWith('staff.') || permission.startsWith('roster.');
+// OM-1 (one menu for all jobs, Shashi 2026-12-19): a person's working assignment can carry the other open seats they hold at the same place
+// (access.activeActor). Services check it with roleDecision as before; each check is then decided by the first of those seats that may do it,
+// so one decision is always one seat's (its own station, case, work order, authority instrument and the person rules), never a mix.
+const placeSeatsOf = new WeakMap<Assignment, readonly Assignment[]>();
+export function withPlaceSeats(primary: Assignment, seats: readonly Assignment[]): Assignment {
+  if (seats.length < 2) return primary;
+  const joined: Assignment = { ...primary, permissions: [...new Set(seats.flatMap(seat => grantedPermissions(seat)))] };
+  placeSeatsOf.set(joined, seats);
+  return joined;
+}
+export const placeSeatsFor = (assignment: Assignment): readonly Assignment[] => placeSeatsOf.get(assignment) ?? [assignment];
 export function grantedPermissions(assignment: Assignment): string[] {
+  const seats = placeSeatsOf.get(assignment);
+  if (seats) return [...new Set(seats.flatMap(seat => grantedPermissions(seat)))];
   // ML-1: the sole officer's seat is the Ministry; it holds the whole Ministry template whatever his stored grant lists.
   if (isSoleOfficer(assignment)) return [...template(assignment.role)];
   return template(assignment.role,assignment.eoFinal,assignment.singleLine).filter(permission => assignment.permissions.includes(permission));
@@ -246,6 +259,14 @@ const districtCover = (grant: Authority, resource: Resource) => grant.permission
 
 export type Decision = { authorityReference?: string; remote?: boolean; district?: boolean };
 export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date): Decision | null {
+  const seats = placeSeatsOf.get(assignment);
+  if (seats) {
+    for (const seat of seats) {
+      const decision = roleDecision(seat, permission, resource, personId, now);
+      if (decision) return decision;
+    }
+    return null;
+  }
   const sole = isSoleOfficer(assignment);
   if (!grantedPermissions(assignment).includes(permission)) return null;
   // A module approver's acting assignment decides only for its modules; an operation that names no module is outside it.

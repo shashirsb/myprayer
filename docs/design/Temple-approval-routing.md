@@ -280,3 +280,16 @@ Mockup approved 2026-12-19 ("go ahead", covering the backend changes): https://c
 - The Devices page is replaced by two tabs of Counters: Printers (/temple/counters?tab=printers, ?printer=<id> opens a panel) and Gate phones (?tab=gates, &add=1 to add, &phone=<id> to open). /temple/devices redirects there; /temple/devices?classic=1 keeps the old list. Same endpoints and rules for every existing form.
 - New: POST /v1/devices/printers/remove (device.manage, reason 5–300). Refused while tickets wait to print on it (print agent queue: queued, leased or dispatching) with print_jobs_waiting, and for a removed printer (printer_removed). A printer at a counter is taken off it. The record stays (disabled + removedAt): it cannot be re-enabled, moved or registered again; tickets already printed keep its name. Evidence: ticketing.device.printer.remove.
 - Gate phones: Remove phone = the existing revoke; Cancel code = the existing code cancel; the phone changes its own key (no admin button).
+
+## OM-1 · One menu for all jobs, no role switching (Shashi, 2026-12-19)
+
+- A person no longer switches between their jobs. All their open assignments at one place (same temple or Ministry office, same district) are
+  joined: sign-in starts work at once, and the menu, search and pages show what all those jobs allow.
+- Authorization (Shashi's decision card, 2026-12-19: "any job may act"): each action is still decided as exactly one assignment, the first of
+  the person's joined assignments that may do it (`access.authorize`, and `roleDecision` on the working seat from `access.activeActor`, which
+  carries the others). Station, case, work-order and authority-instrument bindings stay per assignment. The audit for `authorize` names the
+  assignment that acted.
+- Unchanged person checks: nobody decides their own request (initiator), the same-person rule escalates to the EO, a hundi witness is never the
+  counter, refunds keep two levels.
+- Kept apart: two counters or gates (the person picks one at sign-in) and two places (a temple and the Ministry: a place picker in the jobs card).
+- Off for development testers and the demo's persona fixtures (`joinSeats: false`, `MYPRAYER_JOIN_SEATS=1` turns it on in the demo).

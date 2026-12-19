@@ -27,7 +27,7 @@ export async function ministryImage(id: string) {
   return Buffer.from(await readFile(new URL('../assets/ministry/' + file + '.jpg.b64', import.meta.url), 'utf8'), 'base64');
 }
 
-export type MinistryAssignment = { station?: string; shift?: string; caseId?: string; workOrderId?: string; role: string; institution: string; jurisdiction?: string; permissions: string[] };
+export type MinistryAssignment = { roles?: string[]; person?: string; station?: string; shift?: string; caseId?: string; workOrderId?: string; role: string; institution: string; jurisdiction?: string; permissions: string[] };
 const roleTitle = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
@@ -88,7 +88,7 @@ export function ministryNav(a: MinistryAssignment, caps: { approvals?: boolean; 
   });
 }
 export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; workScope?: string; } = {}) {
-  return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', roleDesk: true, assignment: { jurisdiction: scopeOf(a), station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId }, place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeOf(a) },
+  return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', roleDesk: true, assignment: { jurisdiction: scopeOf(a), station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId }, place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeOf(a), person: a.person, jobs: a.roles?.length },
     nav, current, main, ...options });
 }
 

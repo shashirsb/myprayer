@@ -1046,3 +1046,8 @@ body.app #main .ct-page .ct-code b{flex-basis:100%}body.app #main .ct-page .ct-c
 body.app #main .ct-page .ct-muted{color:#666}
 @media (max-width:760px){body.app #main .ct-page .ct-howto{grid-template-columns:1fr}}
 body.app #main .ct-page .ct-panel [data-form="printer-assign"] button,body.app #main .ct-page .ct-panel [data-form="printer-disable"] button,body.app #main .ct-page .ct-panel [data-form="printer-enable"] button{background:#1a1a1a;border-color:#1a1a1a;color:#fff}
+/* OM-1 (Shashi 2026-12-19): the jobs card lists jobs plainly; nothing to switch. */
+body.app #assignment-card .job-note{margin:0 20px 8px;font-size:14px;line-height:1.45;color:var(--ink,#1a1a1a)}
+body.app #assignment-card .job-row:not([hidden]){display:grid;gap:2px;padding:8px 10px;border-top:1px solid var(--line,#e5e5e5);font-size:14px}
+body.app #assignment-card .job-row:first-child{border-top:0}
+body.app #assignment-card .job-row small{font-size:12px;color:#555}

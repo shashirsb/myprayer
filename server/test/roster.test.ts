@@ -87,7 +87,7 @@ test('individual synthetic personas stay inside their own role and tenant', asyn
   for (const persona of roster.personas) {
     const session = await h.signIn(persona.account.id);
     const [assignment] = persona.account.assignments;
-    await assert.rejects(h.access.authorize(session, assignment.permissions[0], resourceFor(assignment)), { status: 403 });   // not selected yet
+    assert.equal((await h.access.profile(session)).active?.id, assignment.id);   // OM-1: one place, so the session starts on it
     const selected = await h.access.select(session, assignment.id);
     for (const permission of assignment.permissions) {
       if (isAuthorityPermission(permission)) {
