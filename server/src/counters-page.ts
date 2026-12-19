@@ -75,7 +75,7 @@ function panel(o: Overview, c: Counter, v: Page) {
   const who = `<section class="ct-step" data-ct-step="worker"><h3>1. Who works here</h3>` +
     (people.length ? `<ul class="ct-people">${people.map(p => `<li><b>${e(p.name)}</b> <small>${e(p.role)}</small></li>`).join('')}</ul>` : '<p class="ct-none">Nobody works here yet.</p>') +
     (v.canAssign && v.workers.length && c.status === 'active' ? form('counter-assign', '/v1/counters/assign', hidden('counter', c.id) + back + workerSelect(v.workers, 'person', true, stationNames(o)), people.length ? 'Put on this counter' : 'Give this worker') : '') +
-    '<p class="ct-note">Moving a worker takes effect at their next sign-in. To free this counter, put its worker on another counter.</p></section>';
+    '<p class="ct-note">Moving a worker takes effect at their next sign-in. Removing the counter (step 4) also takes its workers off it.</p></section>';
   // 2. What it sells (same rules as What each counter sells: a reason, and the counter's version)
   const selected = c.offeringIds;
   const mode = selected == null ? 'all' : selected.length ? 'selected' : 'paused';
