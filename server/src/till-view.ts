@@ -132,7 +132,7 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
   const selected = view.requests?.find(r => r.id === requestId);
   const matches = (p:{station:string;person:string}) => p.station === selected?.counter && p.person === selected?.person;
   const issue = !view.canIssue ? '' : view.day !== view.today ? '<a href="/temple/counter/tills">Go to today to give a cashier starting cash</a>'
-    : !available?.length ? '<p>' + (pairs?.length ? 'All assigned cashiers or counters have an open till. Check the tills below before starting another shift.'
+    : !available?.length ? '<p>' + (pairs?.length ? 'All assigned cashiers or counters have an open till. Check the till cards above before starting another shift.'
       : 'No cashier and counter available. Ask the temple administrator to check the cashier’s active counter assignment, then refresh this page.') + '</p>'
     : requestId && !available.some(matches) ? '<p id="opening-cash">This request is no longer available. <a href="/temple/counter/tills">Check current tills</a></p>'
     : '<h3 id="opening-cash">Give a cashier starting cash</h3><p>Count the money you give the cashier for change. This is the opening float. The cashier must count and accept it before taking cash.</p>' + form('till-issue', '/v1/ticketing/tills/issue', hidden('requestKey', 'till-' + randomBytes(12).toString('base64url')) +
