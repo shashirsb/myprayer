@@ -14,7 +14,9 @@ async function world(options: { startAt?: number } = {}) {
   await h.enable('syn-temple-a', 'active', ['darshan', 'seva']);
   await h.enable('syn-temple-b', 'configuring', ['darshan', 'seva']);
   await h.enable('syn-temple-b', 'active', ['darshan', 'seva']);
-  const day = (offset: number) => localDay(new Date(h.clock().getTime() + offset * 86400_000));
+  // Days count from when the world was made, so a test that advances the clock near midnight IST keeps the same dates.
+  const startedAt = h.clock().getTime();
+  const day = (offset: number) => localDay(new Date(startedAt + offset * 86400_000));
   const officer = { a: await h.signIn(demoLogin, 'executive-officer@temple-a'), b: await h.signIn(demoLogin, 'executive-officer@temple-b') };
   const admin = { a: await h.signIn(demoApprover, 'appointed-administrator@temple-a'), b: await h.signIn(demoApprover, 'appointed-administrator@temple-b') };
   const cashier = { a: await h.signIn(demoLogin, 'cashier@temple-a'), b: await h.signIn(demoLogin, 'cashier@temple-b') };
