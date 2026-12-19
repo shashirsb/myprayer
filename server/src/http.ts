@@ -2893,9 +2893,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (record?.name) names.set(a.institution, record.name);
         }
         // MA-1 (Shashi 2026-12-18): an old supervisor-type seat is not offered when the same person holds its administrator role at the same
-        // temple (the old seat still works until it is ended; the one in use stays listed). Every seat carries its plain role name.
+        // temple (the old seat still works until it is ended; the one in use, and under OM-1 every joined seat, stays listed so the jobs card matches its count). Every seat carries its plain role name.
         const holds = new Set(profile.assignments.map(a => a.institution + '|' + a.role));
-        const shown = profile.assignments.filter(a => a.id === profile.active?.id || !(replacedByAdministrator[a.role] && holds.has(a.institution + '|' + replacedByAdministrator[a.role])));
+        const shown = profile.assignments.filter(a => a.id === profile.active?.id || profile.seatIds.includes(a.id) || !(replacedByAdministrator[a.role] && holds.has(a.institution + '|' + replacedByAdministrator[a.role])));
         // The active counter's own name for the top bar, where its id is a generated one ("counter-5182ec0e").
         const counterName = profile.active?.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
         const stationName = counterName ? stationLabel(counterName) : null;
