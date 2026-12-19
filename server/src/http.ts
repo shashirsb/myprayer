@@ -186,7 +186,9 @@ const upiClaims = new WeakMap<ServerResponse, () => Promise<void>>();
 // a typed URL), it gets a small page with a pop-up in plain words and a way back, never raw {"error":...}. Scripts (fetch) still get JSON.
 const requestOf = new WeakMap<ServerResponse, IncomingMessage>();
 const errorWords: Record<string, [string, string]> = {
-  permission_denied: ['You can’t do this', 'The role you signed in with does not allow this. Sign in with the right role card, or ask your administrator.'],
+  permission_denied: ['You can’t do this', 'The role you signed in with does not allow this, or you are not on a counter any more. Sign in with the right role card, or ask your administrator.'],
+  counter_assignment_required: ['You have no counter yet', 'You are not on a counter right now. Ask your e-ticket administrator to put you on one, then sign in again.'],
+  staff_session_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
   forbidden: ['You can’t do this', 'The role you signed in with does not allow this. Sign in with the right role card, or ask your administrator.'],
   authentication_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
   session_expired: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
@@ -204,8 +206,10 @@ function errorPage(req: IncomingMessage, status: number, code: string) {
   const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   const [title, words] = errorWords[code] ?? (status >= 500 ? errorWords.access_service_unavailable : ['This could not be done', 'The system said no to this request. Go back and check the details, or ask your administrator.']);
   let back = '/temple';
-  try { const r = new URL(String(req.headers.referer ?? '')); if (r.host === req.headers.host && !r.pathname.startsWith('/v1/')) back = r.pathname + r.search; } catch { /* no usable referer */ }
-  const signIn = status === 401 || code === 'authentication_required' || code === 'session_expired';
+  // Same site only: compare host names (a proxy in front may pass the host without its port).
+  try { const r = new URL(String(req.headers.referer ?? '')); const host = String(req.headers.host ?? '').replace(/:\d+$/, '');
+    if (r.hostname === host && !r.pathname.startsWith('/v1/')) back = r.pathname + r.search; } catch { /* no usable referer */ }
+  const signIn = status === 401 || code === 'authentication_required' || code === 'session_expired' || code === 'staff_session_required';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>' +
     'body{margin:0;font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;background:rgba(26,26,26,.55);min-height:100vh;display:flex;align-items:center;justify-content:center;color:#1a1a1a}' +
     '.pop{background:#fff;border-radius:16px;max-width:440px;width:calc(100% - 40px);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}' +
@@ -213,7 +217,7 @@ function errorPage(req: IncomingMessage, status: number, code: string) {
     '.row{display:flex;gap:10px;flex-wrap:wrap}a{display:inline-block;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none}' +
     'a.main{background:#ffcd00;color:#1a1a1a}a.alt{border:1px solid #ccc;color:#1a1a1a}small{display:block;margin-top:16px;color:#777;font-size:12px}</style></head><body>' +
     '<div class="pop" role="alertdialog" aria-labelledby="t" aria-describedby="d"><div class="bar"></div><div class="in"><h1 id="t">' + esc(title) + '</h1><p id="d">' + esc(words) + '</p>' +
-    '<div class="row"><a class="main" href="' + esc(signIn ? '/' : back) + '" autofocus>' + (signIn ? 'Sign in' : 'Go back') + '</a>' + (back !== '/temple' && !signIn ? '<a class="alt" href="/temple">Home</a>' : '') + '</div>' +
+    '<div class="row"><a class="main" href="' + esc(signIn ? '/staff/sign-in' : back) + '" autofocus>' + (signIn ? 'Sign in' : 'Go back') + '</a>' + (back !== '/temple' && !signIn ? '<a class="alt" href="/temple">Home</a>' : '') + '</div>' +
     '<small>Reference: ' + esc(code) + ' (' + status + ')</small></div></div></body></html>';
 }
 function respond(res: ServerResponse, status: number, body: object, cookies: string[] = []) {
