@@ -65,8 +65,27 @@ async function submit(page, form, values = {}) {
       }
       continue;
     }
+    if (k === 'lines' && form === 'indent-raise') {
+      // One row per line: item; quantity; rate, and for other goods also name; unit. Name and unit show only once other goods are chosen.
+      for (const [n, line] of v.split('\n').entries()) {
+        const [item, quantity, rate, name, unit] = line.split(';').map(x => x.trim());
+        if (n) await page.click(`${sel} .staff-rows > button`);
+        const row = (await page.$$(`${sel} .staff-row`))[n];
+        await (await row.$('select')).select(item);
+        const fields = [];
+        for (const el of await row.$$('input,select')) if (await el.evaluate(x => !x.disabled && !x.closest('[hidden]'))) fields.push(el);
+        assert.equal(fields.length, name ? 5 : 3);
+        const cells = name ? [item, name, unit, quantity, rate] : [item, quantity, rate];
+        for (const [i, field] of fields.entries()) {
+          if (i === 0) continue;
+          if (await field.evaluate(el => el.tagName === 'SELECT')) await field.select(cells[i]); else await field.type(cells[i]);
+        }
+      }
+      if (v.includes('goods:')) await shot(page, 'g02-ask-to-buy-mixed', false);
+      continue;
+    }
     if (k === 'lines') {
-      const cells = v.split(form === 'indent-raise' ? ';' : /[=@+]/).map(x => x.trim());
+      const cells = v.split(/[=@+]/).map(x => x.trim());
       const fields = await page.$$(`${sel} .staff-row :is(input,select)`);
       assert.equal(fields.length, cells.length);
       for (const [i,field] of fields.entries()) {
@@ -75,7 +94,7 @@ async function submit(page, form, values = {}) {
       }
       continue;
     }
-    const f = `${sel} [name="${k}"]`;
+    const f = `${sel} [name="${k}"]:enabled`; // a form may hold one field per kind of goods; only the chosen kind's is enabled
     const [tag, type] = await page.$eval(f, el => [el.tagName, el.type]);
     if (tag === 'SELECT') await page.select(f, String(v));
     else if (type === 'date' || type === 'time') await page.$eval(f, (el, x) => { el.value = x; }, String(v));
@@ -171,6 +190,55 @@ try {
     await open(accountant, '/temple/procurement');
     assert.ok(await has(accountant, '[data-invoice$=":paid"]'));
     await shot(accountant, 'p06-paid-and-journal');
+  });
+
+  // GK-1 (Shashi 2026-12-19): procurement is for every kind of goods, not only the kitchen.
+  const words = (page, sel) => page.$eval(sel, el => el.innerText);
+  await check('any goods, quick request: an LED request has no kitchen words for the storekeeper', async () => {
+    const eo = await as('demo', 'executive-officer@temple-a');
+    await open(eo, '/temple/stores/requests/new');
+    await eo.waitForSelector('[data-kind-switch]', { visible: true });
+    await shot(eo, 'g01-new-request', false);
+    assert.equal(await submit(eo, 'request-create', { kind: 'electrical', item: 'LED tube 20W', quantity: '12', purpose: 'Corridor lights' }), '');
+    const r = (await getJson(eo, '/v1/stores')).body.requests.find(x => x.ingredientName === 'LED tube 20W');
+    assert.ok(r);
+    await ok(api(approver, '/v1/stores/requests/decide', { request: r.id, decision: 'approve', reason: 'Needed for the corridor' }));
+    await open(keeper, '/temple/stores/requests/' + r.id);
+    assert.doesNotMatch(await words(keeper, '[data-request-path]'), /kitchen/i);
+    await shot(keeper, 'g03-receive-tubes', false);
+  });
+
+  await check('any goods, priced order: rice and LED bulbs on one order, then the bulbs are handed out', async () => {
+    await open(kitchen, '/temple/procurement/indents');
+    assert.equal(await submit(kitchen, 'indent-raise', { purpose: 'Rice and hall lights', requiredBy: ist(10), lines: `ingredient:${rice.id}; 1000; 0.50\ngoods:electrical; 40; 90; LED bulb 9W; piece` }), '');
+    const ind = (await getJson(accountant, '/v1/procurement')).body.indents.find(i => i.purpose === 'Rice and hall lights');
+    assert.deepEqual(ind.lines.map(l => [l.kind, l.name, l.unit, l.quantity]), [['ingredient', 'Synthetic rice', 'g', 1000], ['goods', 'LED bulb 9W', 'piece', 40]]);
+    await ok(api(approver, '/v1/procurement/indents/decide', { indent: ind.id, decision: 'approve', reason: 'Within the budget' }));
+    const q = (await ok(api(buyer, '/v1/procurement/quotes', { requestKey: 'gk-ui-qot-0001', indent: ind.id, vendor: vendor.id, quoteRef: 'Q-GK-1', validUntil: ist(20), rates: { 1: '0.50', 2: '90' } }))).quote;
+    const po = (await ok(api(buyer, '/v1/procurement/orders', { requestKey: 'gk-ui-ord-0001', indent: ind.id, quote: q.id }))).order;
+    const lines = (await ok(api(approver, '/v1/procurement/orders/decide', { order: po.id, decision: 'approve', reason: 'Within the budget' }))).order.lines;
+    const receive = (n, qty, lot) => ok(api(keeper, '/v1/stores/receipts', { request: lines[n].requestId, requestKey: 'gk-ui-grn-000' + n, supplier: 'Synthetic Supplies 1', supplierRef: 'DC-GK-' + n, supplierLot: lot, receivedQty: qty, acceptedQty: qty, rejectedQty: 0 }));
+    await receive(0, 1000, 'RL-GK');
+    const lot = (await receive(1, 40, '')).receipt.storesLotId;
+    // The order knows the delivery came, so the accountant is asked for the bill.
+    await open(accountant, '/temple/procurement');
+    assert.ok(await has(accountant, `[data-work="bill:${ind.number}"]`));
+    await open(accountant, '/temple/procurement/orders/' + po.id);
+    await shot(accountant, 'g04-order-received', false);
+    await open(keeper, '/temple/stores/lots/' + lot);
+    assert.equal(await submit(keeper, 'goods-handout', { quantity: '40', handedTo: 'Electrician Ravi, main hall' }), '');
+    const iss = (await getJson(keeper, '/v1/stores')).body.issues.find(i => i.storesLotId === lot);
+    await open(keeper, '/temple/stores/lineage?ref=' + encodeURIComponent(iss.number));
+    await keeper.waitForSelector('[data-lineage-root]');
+    const trace = await keeper.$eval('[data-lineage-root]', el => el.parentElement.innerText);
+    assert.match(trace, /Electrician Ravi/);
+    assert.doesNotMatch(trace, /kitchen|cooked|every gram/i);
+    await shot(keeper, 'g05-trace-bulbs', false);
+    await keeper.setViewport({ width: 390, height: 844 });
+    await open(keeper, '/temple/stores');
+    assert.equal(await keeper.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    await shot(keeper, 'g06-stores-phone', false);
+    await keeper.setViewport({ width: 1440, height: 900 });
   });
 
   await check('order lineage: the drawer shows the audit trail with allowed and refused events', async () => {

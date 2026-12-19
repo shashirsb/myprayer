@@ -116,20 +116,20 @@ function newRequestDrawer(v: StoresView, people: People = {}) {
     const on = kind === 'kitchen' ? chosen === 'kitchen' : chosen !== 'kitchen';
     return `<fieldset class="form-group" data-kind-only="${kind}"${on ? '' : ' hidden disabled'}>${inner}</fieldset>`;
   };
-  const kitchen = kitchenOpen ? part('kitchen', v.ingredients.length
+  const kitchen = kitchenOpen ? part('kitchen', (v.ingredients.length
     ? select('ingredient', 'Which ingredient', v.ingredients.map(i => [i.id, `${i.name} (counted in ${i.unit})`])) +
       input('quantity', 'How much, in the unit shown above (for example 50000 g = 50 kg)', 'type="number" min="1" required')
-    : '<p data-no-ingredients>No kitchen ingredients are set up yet. The kitchen lead adds them first in Kitchen (Ingredients and stock), for example rice in grams. Then ask for it here.</p>') : '';
+    : '<p data-no-ingredients>No kitchen ingredients are set up yet. The kitchen lead adds them first in Kitchen (Ingredients and stock), for example rice in grams. Then ask for it here.</p>') + '<p class="consequence">Goes to the kitchen when it arrives.</p>') : '';
   const units: [string, string][] = v.goodsUnits.map(u => [u, u === 'piece' ? 'pieces' : u === 'box' ? 'boxes' : u === 'kg' ? 'kg' : u + 's']);
   const goods = v.goodsOpen ? part('goods', input('item', 'What is needed (for example: LED bulb 9W, white)', 'required minlength="2" maxlength="80"') +
-    input('quantity', 'How many', 'type="number" min="1" required') + select('unit', 'Counted in', units, 'piece')) : '';
+    input('quantity', 'How many', 'type="number" min="1" required') + select('unit', 'Counted in', units, 'piece') + '<p class="consequence">Kept in stores when it arrives, then handed out to a person or place.</p>') : '';
   const body = '<p class="drawer-lead">Say what is needed, how much and by when. A different person approves it, then the storekeeper records the delivery.</p>' + goesTo +
     form('/v1/stores/requests', 'request-create', hidden('requestKey', key('pr')) +
       `<label>What kind of purchase is this? <select name="kind" required data-kind-switch>${kinds.map(([k, l]) => `<option value="${e(k)}"${k === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>` +
       kitchen + goods +
       input('purpose', 'What it is for (for example: replace fused bulbs in the main hall)', 'required minlength="5" maxlength="200"') +
       input('requiredBy', 'Needed by', `type="date" min="${e(v.today)}" value="${e(soon)}" required`) +
-      '<p class="consequence">Kitchen ingredients go to the kitchen when they arrive. Other goods are kept in stores and handed out to a person or place.</p>', 'Send for approval');
+      '', 'Send for approval');
   return drawer({ id: 'request-new-title', title: 'New purchase request', subtitle: 'One item per request', close: storesUrl, body });
 }
 function requestDrawer(v: StoresView, r: PurchaseRequest, people: People = {}) {
