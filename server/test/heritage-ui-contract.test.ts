@@ -78,13 +78,14 @@ test('heritage: each role keeps every page, form, field, rule and link it had be
     const own: Record<string, unknown> = seen[role] = {}, all = union[role] = { forms: [], links: [] } as { forms: string[]; links: string[] };
     const forms = new Set<string>(), links = new Set<string>();
     let nav: string[] | undefined;
+    // Links count wherever they stand on the page (the page body or a drawer beside it), except the navigation itself.
     for (const url of pages) {
       const r = await h.request(url, session);
       const key = plain(url, names);
       if (r.status !== 200) { own[key] = { status: r.status }; continue; }
       const body = /<main\b[\s\S]*<\/main>/.exec(r.text)?.[0] ?? r.text;
       nav ??= linksOf(r.text.replace(body, ''), names);
-      const f = formsOf(r.text, names), l = linksOf(body, names);
+      const f = formsOf(r.text, names), l = linksOf(r.text, names).filter(x => !nav!.includes(x));
       own[key] = { status: 200, forms: f, links: l };
       for (const x of f) forms.add(JSON.stringify(x));
       for (const x of l) links.add(x);

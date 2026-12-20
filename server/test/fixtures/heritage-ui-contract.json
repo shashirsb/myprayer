@@ -4,7 +4,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -12,7 +11,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -158,7 +156,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -272,7 +269,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -339,7 +335,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -388,7 +383,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -457,7 +451,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -560,8 +553,9 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -670,7 +664,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -780,7 +773,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -857,7 +849,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -946,7 +937,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1056,7 +1046,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1166,7 +1155,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1276,7 +1264,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1386,7 +1373,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1496,7 +1482,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1606,7 +1591,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1716,7 +1700,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1826,7 +1809,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1903,7 +1885,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -1980,7 +1961,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2057,7 +2037,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2106,7 +2085,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2155,7 +2133,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2204,7 +2181,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2253,7 +2229,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2302,7 +2277,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2351,7 +2325,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2400,7 +2373,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2449,7 +2421,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2498,7 +2469,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2547,7 +2517,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2596,7 +2565,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2645,7 +2613,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2694,7 +2661,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2743,7 +2709,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2792,7 +2757,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2841,7 +2805,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2890,7 +2853,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -2955,7 +2917,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3049,7 +3010,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3144,7 +3104,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3239,7 +3198,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3332,7 +3290,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -3340,7 +3297,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3387,7 +3343,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3579,7 +3534,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3626,7 +3580,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3673,7 +3626,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3720,7 +3672,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -3744,8 +3695,9 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -3791,7 +3743,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3838,7 +3789,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3885,7 +3835,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -3956,7 +3905,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4003,7 +3951,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4050,7 +3997,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4097,7 +4043,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4144,7 +4089,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4191,7 +4135,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4238,7 +4181,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4285,7 +4227,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4332,7 +4273,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4379,7 +4319,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4426,7 +4365,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4473,7 +4411,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4520,7 +4457,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4606,7 +4542,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4669,7 +4604,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4716,7 +4650,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4763,7 +4696,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4810,7 +4742,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4857,7 +4788,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4904,7 +4834,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4951,7 +4880,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -4998,7 +4926,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5045,7 +4972,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5116,7 +5042,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5163,7 +5088,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5234,7 +5158,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5281,7 +5204,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5328,7 +5250,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5399,7 +5320,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5485,7 +5405,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5571,7 +5490,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5657,7 +5575,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5743,7 +5660,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5834,7 +5750,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -5842,7 +5757,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5889,7 +5803,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -5985,7 +5898,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6032,7 +5944,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6079,7 +5990,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6126,7 +6036,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -6150,8 +6059,9 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -6241,7 +6151,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6288,7 +6197,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6335,7 +6243,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6426,7 +6333,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6517,7 +6423,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6608,7 +6513,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6655,7 +6559,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6702,7 +6605,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6749,7 +6651,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6840,7 +6741,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -6931,7 +6831,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7022,7 +6921,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7069,7 +6967,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7116,7 +7013,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7163,7 +7059,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7210,7 +7105,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7273,7 +7167,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7336,7 +7229,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7383,7 +7275,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7430,7 +7321,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7477,7 +7367,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7524,7 +7413,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7571,7 +7459,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7618,7 +7505,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7665,7 +7551,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7712,7 +7597,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7759,7 +7643,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7806,7 +7689,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7853,7 +7735,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7900,7 +7781,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7947,7 +7827,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -7994,7 +7873,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8041,7 +7919,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8088,7 +7965,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8135,7 +8011,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8182,7 +8057,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8273,7 +8147,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -8281,7 +8154,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8328,7 +8200,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8456,7 +8327,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8503,7 +8373,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8550,7 +8419,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8597,7 +8465,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -8621,8 +8488,9 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -8668,7 +8536,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8715,7 +8582,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8762,7 +8628,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8809,7 +8674,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8856,7 +8720,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8903,7 +8766,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8950,7 +8812,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -8997,7 +8858,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9044,7 +8904,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9091,7 +8950,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9138,7 +8996,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9185,7 +9042,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9232,7 +9088,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9279,7 +9134,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9326,7 +9180,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9373,7 +9226,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9459,7 +9311,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9522,7 +9373,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9569,7 +9419,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9616,7 +9465,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9663,7 +9511,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9710,7 +9557,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9757,7 +9603,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9804,7 +9649,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9851,7 +9695,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9898,7 +9741,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -9969,7 +9811,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10016,7 +9857,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10063,7 +9903,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10110,7 +9949,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10157,7 +9995,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10204,7 +10041,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10251,7 +10087,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10298,7 +10133,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10345,7 +10179,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10392,7 +10225,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10483,7 +10315,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -10491,7 +10322,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10538,7 +10368,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10634,7 +10463,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10681,7 +10509,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10728,7 +10555,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10775,7 +10601,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -10799,8 +10624,9 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -10846,7 +10672,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10893,7 +10718,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10940,7 +10764,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -10987,7 +10810,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11034,7 +10856,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11081,7 +10902,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11128,7 +10948,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11175,7 +10994,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11222,7 +11040,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11269,7 +11086,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11316,7 +11132,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11363,7 +11178,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11410,7 +11224,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11457,7 +11270,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11504,7 +11316,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11551,7 +11362,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11614,7 +11424,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11677,7 +11486,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11724,7 +11532,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11771,7 +11578,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11818,7 +11624,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11865,7 +11670,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11912,7 +11716,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -11959,7 +11762,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12006,7 +11808,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12053,7 +11854,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12124,7 +11924,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12171,7 +11970,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12218,7 +12016,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12265,7 +12062,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12312,7 +12108,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12359,7 +12154,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12406,7 +12200,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12453,7 +12246,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12500,7 +12292,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12547,7 +12338,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12638,7 +12428,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -12646,7 +12435,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12792,7 +12580,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12874,7 +12661,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12941,7 +12727,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -12990,7 +12775,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13059,7 +12843,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -13123,8 +12906,9 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -13212,7 +12996,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13301,7 +13084,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13357,7 +13139,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13446,7 +13227,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13535,7 +13315,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13624,7 +13403,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13713,7 +13491,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13802,7 +13579,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13891,7 +13667,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -13980,7 +13755,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14069,7 +13843,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14158,7 +13931,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14214,7 +13986,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14270,7 +14041,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14326,7 +14096,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14375,7 +14144,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14424,7 +14192,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14473,7 +14240,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14522,7 +14288,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14571,7 +14336,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14620,7 +14384,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14669,7 +14432,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14718,7 +14480,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14767,7 +14528,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14816,7 +14576,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14865,7 +14624,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14914,7 +14672,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -14963,7 +14720,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15012,7 +14768,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15061,7 +14816,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15110,7 +14864,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15159,7 +14912,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15224,7 +14976,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15318,7 +15069,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15413,7 +15163,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15508,7 +15257,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15601,7 +15349,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15609,7 +15356,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15755,7 +15501,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15877,7 +15622,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15944,7 +15688,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -15993,7 +15736,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16062,7 +15804,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -16144,8 +15885,9 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -16233,7 +15975,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16322,7 +16063,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16378,7 +16118,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16467,7 +16206,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16556,7 +16294,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16645,7 +16382,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16734,7 +16470,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16823,7 +16558,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -16912,7 +16646,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17001,7 +16734,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17090,7 +16822,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17179,7 +16910,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17235,7 +16965,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17291,7 +17020,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17347,7 +17075,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17396,7 +17123,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17445,7 +17171,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17520,7 +17245,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17569,7 +17293,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17618,7 +17341,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17697,7 +17419,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17746,7 +17467,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17795,7 +17515,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17844,7 +17563,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17893,7 +17611,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17942,7 +17659,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -17991,7 +17707,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18064,7 +17779,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18113,7 +17827,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18162,7 +17875,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18211,7 +17923,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18260,7 +17971,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18325,7 +18035,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18419,7 +18128,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18514,7 +18222,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18609,7 +18316,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18702,7 +18408,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -18710,7 +18415,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18758,7 +18462,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18806,7 +18509,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18872,7 +18574,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18920,7 +18621,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -18968,7 +18668,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -19053,8 +18752,9 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -19162,7 +18862,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -19271,7 +18970,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -19347,7 +19045,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -19435,7 +19132,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -19544,7 +19240,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -19653,7 +19348,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -19762,7 +19456,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -19871,7 +19564,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -19980,7 +19672,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20089,7 +19780,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20198,7 +19888,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20307,7 +19996,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20383,7 +20071,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20459,7 +20146,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20535,7 +20221,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20583,7 +20268,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20631,7 +20315,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20679,7 +20362,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20727,7 +20409,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20775,7 +20456,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20823,7 +20503,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20871,7 +20550,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20919,7 +20597,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -20967,7 +20644,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21015,7 +20691,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21063,7 +20738,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21111,7 +20785,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21159,7 +20832,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21207,7 +20879,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21255,7 +20926,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21303,7 +20973,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21351,7 +21020,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21399,7 +21067,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21447,7 +21114,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21495,7 +21161,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21543,7 +21208,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21635,7 +21299,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -21643,7 +21306,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21690,7 +21352,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21802,7 +21463,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21849,7 +21509,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21896,7 +21555,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -21943,7 +21601,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -21967,8 +21624,9 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
     "/temple/heritage/coverages/{cover proposed}",
@@ -22014,7 +21672,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22061,7 +21718,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22108,7 +21764,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22179,7 +21834,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22226,7 +21880,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22273,7 +21926,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22320,7 +21972,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22367,7 +22018,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22414,7 +22064,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22461,7 +22110,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22508,7 +22156,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22555,7 +22202,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22602,7 +22248,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22649,7 +22294,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22696,7 +22340,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22743,7 +22386,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22790,7 +22432,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22837,7 +22478,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22884,7 +22524,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22931,7 +22570,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -22978,7 +22616,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23025,7 +22662,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23072,7 +22708,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23119,7 +22754,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23166,7 +22800,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23213,7 +22846,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23260,7 +22892,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23307,7 +22938,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23378,7 +23008,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23425,7 +23054,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23472,7 +23100,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23543,7 +23170,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23629,7 +23255,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23715,7 +23340,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23801,7 +23425,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23887,7 +23510,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -23978,7 +23600,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -23986,7 +23607,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24034,7 +23654,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24131,7 +23750,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24179,7 +23797,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24282,7 +23899,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24330,7 +23946,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records/items/{item awaiting custody}",
     "/temple/heritage-records/items/{item damaged}",
     "/temple/heritage-records/items/{item issue authorised}",
@@ -24354,8 +23969,9 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
+    "/temple/heritage-records/evidence/{deed}/file",
+    "/temple/heritage-records/evidence/{photo}/file",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
     "/temple/heritage/coverages/{cover bound}",
@@ -24402,7 +24018,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24450,7 +24065,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24498,7 +24112,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24546,7 +24159,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24594,7 +24206,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24642,7 +24253,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24690,7 +24300,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24738,7 +24347,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24786,7 +24394,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24834,7 +24441,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24882,7 +24488,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24930,7 +24535,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -24978,7 +24582,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25026,7 +24629,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25074,7 +24676,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25122,7 +24723,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25186,7 +24786,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25250,7 +24849,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25298,7 +24896,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25346,7 +24943,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25394,7 +24990,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25442,7 +25037,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25490,7 +25084,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25538,7 +25131,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25586,7 +25178,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25634,7 +25225,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25682,7 +25272,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25730,7 +25319,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25778,7 +25366,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25855,7 +25442,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25912,7 +25498,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -25960,7 +25545,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -26008,7 +25592,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -26056,7 +25639,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -26104,7 +25686,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -26170,7 +25751,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/coverages/new",
     "/temple/heritage/coverages/{cover approved}",
@@ -26262,7 +25842,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -26270,7 +25849,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26288,7 +25866,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26355,7 +25932,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26373,7 +25949,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26391,7 +25966,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26452,7 +26026,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26516,7 +26089,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26568,7 +26140,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26620,7 +26191,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26670,7 +26240,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26680,6 +26249,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item overdue}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26688,7 +26258,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26698,6 +26267,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue requested}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26706,7 +26276,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26716,6 +26285,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue authorised}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26733,7 +26303,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26743,6 +26312,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue handed over}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26765,7 +26335,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26775,6 +26344,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26783,7 +26353,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26793,6 +26362,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue handed back}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26801,7 +26371,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26811,6 +26380,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue returned}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26819,7 +26389,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26829,6 +26398,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue refused}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26837,7 +26407,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/issues/{issue authorised}",
     "/temple/heritage/issues/{issue cancelled}",
     "/temple/heritage/issues/{issue handed back}",
@@ -26847,6 +26416,7 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue cancelled}",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26935,7 +26505,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -26943,7 +26512,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26952,7 +26520,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26961,7 +26528,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26970,7 +26536,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -26979,7 +26544,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
    ]
@@ -27322,7 +26886,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -27330,7 +26893,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/inspections/new",
     "/temple/heritage/new",
@@ -27439,7 +27001,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/inspections/new",
     "/temple/heritage/new",
@@ -27451,7 +27012,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/inspections/new",
     "/temple/heritage/new",
@@ -27481,7 +27041,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/inspections/new",
     "/temple/heritage/new",
@@ -27493,7 +27052,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/inspections/new",
     "/temple/heritage/new",
@@ -27525,7 +27083,6 @@
     }
    ],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -27688,7 +27245,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -27696,7 +27252,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
@@ -27706,7 +27261,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
@@ -27716,7 +27270,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
@@ -27726,7 +27279,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
@@ -27736,7 +27288,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage-records",
     "/temple/heritage/notifications",
     "/temple/heritage?milestones=1"
@@ -27746,7 +27297,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -28064,15 +27614,12 @@
   "/ministry": {
    "status": 200,
    "forms": [],
-   "links": [
-    "/ministry/heritage"
-   ]
+   "links": []
   },
   "/ministry/heritage": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules?jurisdiction=syn-dist-1",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/{temple a}"
@@ -28082,7 +27629,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules?jurisdiction=syn-dist-1",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/{temple a}"
@@ -28092,7 +27638,19 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
+    "/ministry/heritage/rules/JH-10?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-4?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-5?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-6?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-7?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-8?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-9?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules?jurisdiction=syn-dist-1",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/{temple a}"
@@ -28102,7 +27660,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules?jurisdiction=syn-dist-1",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/{temple a}"
@@ -28272,15 +27829,12 @@
   "/ministry": {
    "status": 200,
    "forms": [],
-   "links": [
-    "/ministry/heritage"
-   ]
+   "links": []
   },
   "/ministry/heritage": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules?jurisdiction=syn-dist-2",
     "/ministry/heritage/temples/syn-temple-c"
    ]
@@ -28292,7 +27846,19 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
+    "/ministry/heritage/rules/JH-10?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-4?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-5?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-6?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-7?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-8?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-9?jurisdiction=syn-dist-2",
     "/ministry/heritage/rules?jurisdiction=syn-dist-2",
     "/ministry/heritage/temples/syn-temple-c"
    ]
@@ -28301,7 +27867,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules?jurisdiction=syn-dist-2",
     "/ministry/heritage/temples/syn-temple-c"
    ]
@@ -28470,15 +28035,12 @@
   "/ministry": {
    "status": 200,
    "forms": [],
-   "links": [
-    "/ministry/heritage"
-   ]
+   "links": []
   },
   "/ministry/heritage": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/syn-temple-c",
@@ -28489,7 +28051,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/syn-temple-c",
@@ -28500,8 +28061,20 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules",
+    "/ministry/heritage/rules/JH-10?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-4?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-5?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-6?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-7?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-8?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-9?jurisdiction=syn-dist-1",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/syn-temple-c",
     "/ministry/heritage/temples/{temple a}"
@@ -28511,8 +28084,8 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules",
+    "/ministry/heritage/rules?jurisdiction=syn-dist-1",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/syn-temple-c",
     "/ministry/heritage/temples/{temple a}"
@@ -29030,15 +28603,12 @@
   "/ministry": {
    "status": 200,
    "forms": [],
-   "links": [
-    "/ministry/heritage"
-   ]
+   "links": []
   },
   "/ministry/heritage": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/syn-temple-c",
@@ -29049,7 +28619,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/syn-temple-c",
@@ -29060,8 +28629,20 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules",
+    "/ministry/heritage/rules/JH-10?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-4?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-5?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-6?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-7?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-8?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-9?jurisdiction=syn-dist-1",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/syn-temple-c",
     "/ministry/heritage/temples/{temple a}"
@@ -29071,8 +28652,8 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/heritage",
     "/ministry/heritage/rules",
+    "/ministry/heritage/rules?jurisdiction=syn-dist-1",
     "/ministry/heritage/temples/syn-temple-b",
     "/ministry/heritage/temples/syn-temple-c",
     "/ministry/heritage/temples/{temple a}"

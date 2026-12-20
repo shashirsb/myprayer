@@ -43,8 +43,9 @@
    "{\"action\":\"/v1/hundi/valuables/custody\",\"method\":\"post\",\"fixed\":{\"valuable\":\"{item awaiting custody}\"},\"fields\":{\"registerRef\":{\"type\":\"text\",\"required\":true,\"maxlength\":\"64\"},\"location\":{\"type\":\"text\",\"maxlength\":\"120\"}}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -124,8 +125,9 @@
    "{\"action\":\"/v1/heritage/revaluation/decide\",\"method\":\"post\",\"fixed\":{\"valuable\":\"{item revaluation waiting}\"},\"fields\":{\"reason\":{\"type\":\"text\",\"required\":true,\"minlength\":\"5\",\"maxlength\":\"300\"},\"decision\":{\"type\":\"select\",\"required\":true,\"choices\":[\"approve\",\"reject\"]}}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -197,8 +199,9 @@
    "{\"action\":\"/v1/heritage/notifications/read\",\"method\":\"post\",\"fixed\":{\"notification\":\"{id}\"},\"fields\":{}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -265,8 +268,9 @@
    "{\"action\":\"/v1/heritage/notifications/read\",\"method\":\"post\",\"fixed\":{\"notification\":\"{id}\"},\"fields\":{}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -332,8 +336,9 @@
    "{\"action\":\"/v1/heritage/notifications/read\",\"method\":\"post\",\"fixed\":{\"notification\":\"{id}\"},\"fields\":{}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -419,8 +424,9 @@
    "{\"action\":\"/v1/heritage/notifications/read\",\"method\":\"post\",\"fixed\":{\"notification\":\"{id}\"},\"fields\":{}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -512,8 +518,9 @@
    "{\"action\":\"/v1/hundi/valuables/custody\",\"method\":\"post\",\"fixed\":{\"valuable\":\"{item awaiting custody}\"},\"fields\":{\"registerRef\":{\"type\":\"text\",\"required\":true,\"maxlength\":\"64\"},\"location\":{\"type\":\"text\",\"maxlength\":\"120\"}}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -606,8 +613,9 @@
    "{\"action\":\"/v1/heritage/valuation\",\"method\":\"post\",\"fixed\":{\"valuable\":\"{item repaired}\"},\"fields\":{\"value\":{\"type\":\"text\",\"required\":true,\"pattern\":\"\\\\d{1,10}(\\\\.\\\\d{1,2})?\",\"inputmode\":\"decimal\"},\"basis\":{\"type\":\"text\",\"required\":true,\"minlength\":\"5\",\"maxlength\":\"200\"}}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -682,8 +690,9 @@
    "{\"action\":\"/v1/heritage/revaluation/decide\",\"method\":\"post\",\"fixed\":{\"valuable\":\"{item revaluation waiting}\"},\"fields\":{\"reason\":{\"type\":\"text\",\"required\":true,\"minlength\":\"5\",\"maxlength\":\"300\"},\"decision\":{\"type\":\"select\",\"required\":true,\"choices\":[\"approve\",\"reject\"]}}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -752,8 +761,9 @@
    "{\"action\":\"/v1/heritage/notifications/read\",\"method\":\"post\",\"fixed\":{\"notification\":\"{id}\"},\"fields\":{}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
+   "/temple/heritage-records/evidence/{deed}/file",
+   "/temple/heritage-records/evidence/{photo}/file",
    "/temple/heritage-records/items/{item awaiting custody}",
    "/temple/heritage-records/items/{item damaged}",
    "/temple/heritage-records/items/{item issue authorised}",
@@ -824,7 +834,6 @@
    "{\"action\":\"/v1/heritage/notifications/read\",\"method\":\"post\",\"fixed\":{\"notification\":\"{id}\"},\"fields\":{}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage/issues/{issue authorised}",
    "/temple/heritage/issues/{issue cancelled}",
    "/temple/heritage/issues/{issue handed back}",
@@ -834,6 +843,15 @@
    "/temple/heritage/issues/{issue requested}",
    "/temple/heritage/issues/{issue returned}",
    "/temple/heritage/issues/{issue with the priest}",
+   "/temple/heritage/items/{item issue authorised}",
+   "/temple/heritage/items/{item issue cancelled}",
+   "/temple/heritage/items/{item issue handed back}",
+   "/temple/heritage/items/{item issue handed over}",
+   "/temple/heritage/items/{item issue refused}",
+   "/temple/heritage/items/{item issue requested}",
+   "/temple/heritage/items/{item issue returned}",
+   "/temple/heritage/items/{item issue with the priest}",
+   "/temple/heritage/items/{item overdue}",
    "/temple/heritage/notifications",
    "/temple/heritage?milestones=1"
   ]
@@ -841,7 +859,6 @@
  "second priest": {
   "forms": [],
   "links": [
-   "/temple/heritage",
    "/temple/heritage/notifications",
    "/temple/heritage?milestones=1"
   ]
@@ -857,7 +874,6 @@
    "{\"action\":\"/v1/heritage/intake\",\"method\":\"post\",\"fixed\":{\"requestKey\":\"jhi-{key}\",\"evidenceFiles\":\"\"},\"fields\":{\"reference\":{\"type\":\"text\",\"required\":true,\"minlength\":\"3\",\"maxlength\":\"64\"},\"description\":{\"type\":\"text\",\"required\":true,\"minlength\":\"5\",\"maxlength\":\"200\"},\"quantity\":{\"type\":\"text\",\"pattern\":\"\\\\d{1,3}\",\"inputmode\":\"numeric\"},\"weight\":{\"type\":\"text\",\"required\":true,\"pattern\":\"\\\\d{1,6}(\\\\.\\\\d{1,3})?\",\"inputmode\":\"decimal\"},\"purity\":{\"type\":\"text\",\"maxlength\":\"40\"},\"deity\":{\"type\":\"text\",\"maxlength\":\"80\"},\"evidenceRef\":{\"type\":\"text\",\"maxlength\":\"64\"},\"assetNumber\":{\"type\":\"text\",\"maxlength\":\"64\"},\"source\":{\"type\":\"select\",\"required\":true,\"choices\":[\"gift\",\"inventory\",\"transfer-in\"]},\"kind\":{\"type\":\"select\",\"required\":true,\"choices\":[\"deity-ornament\",\"ritual-vessel\",\"crown-kavacha\",\"coin\",\"artefact\",\"textile\",\"other\"]},\"material\":{\"type\":\"select\",\"required\":true,\"choices\":[\"gold\",\"silver\",\"gold-gem\",\"silver-gem\",\"bronze\",\"copper\",\"gem\",\"textile\",\"other\"]},\"condition\":{\"type\":\"select\",\"required\":true,\"choices\":[\"good\",\"fair\",\"worn\",\"damaged\"]}}}"
   ],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
    "/temple/heritage/inspections/new",
    "/temple/heritage/new",
@@ -868,7 +884,6 @@
  "other temple executive officer": {
   "forms": [],
   "links": [
-   "/temple/heritage",
    "/temple/heritage-records",
    "/temple/heritage/notifications",
    "/temple/heritage?milestones=1"
@@ -877,7 +892,19 @@
  "Ministry district reviewer": {
   "forms": [],
   "links": [
-   "/ministry/heritage",
+   "/ministry/heritage/rules/JH-10?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-4?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-5?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-6?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-7?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-8?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-9?jurisdiction=syn-dist-1",
    "/ministry/heritage/rules?jurisdiction=syn-dist-1",
    "/ministry/heritage/temples/syn-temple-b",
    "/ministry/heritage/temples/{temple a}"
@@ -886,7 +913,19 @@
  "Ministry other district reviewer": {
   "forms": [],
   "links": [
-   "/ministry/heritage",
+   "/ministry/heritage/rules/JH-10?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-4?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-5?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-6?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-7?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-8?jurisdiction=syn-dist-2",
+   "/ministry/heritage/rules/JH-9?jurisdiction=syn-dist-2",
    "/ministry/heritage/rules?jurisdiction=syn-dist-2",
    "/ministry/heritage/temples/syn-temple-c"
   ]
@@ -894,8 +933,21 @@
  "Ministry state reader": {
   "forms": [],
   "links": [
-   "/ministry/heritage",
    "/ministry/heritage/rules",
+   "/ministry/heritage/rules/JH-10?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-4?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-5?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-6?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-7?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-8?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-9?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules?jurisdiction=syn-dist-1",
    "/ministry/heritage/temples/syn-temple-b",
    "/ministry/heritage/temples/syn-temple-c",
    "/ministry/heritage/temples/{temple a}"
@@ -912,8 +964,21 @@
  "Ministry rule decider": {
   "forms": [],
   "links": [
-   "/ministry/heritage",
    "/ministry/heritage/rules",
+   "/ministry/heritage/rules/JH-10?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-4?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-5?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-6?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-7?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-8?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules/JH-9?jurisdiction=syn-dist-1",
+   "/ministry/heritage/rules?jurisdiction=syn-dist-1",
    "/ministry/heritage/temples/syn-temple-b",
    "/ministry/heritage/temples/syn-temple-c",
    "/ministry/heritage/temples/{temple a}"
