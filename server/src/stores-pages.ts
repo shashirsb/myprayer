@@ -18,6 +18,7 @@ import { personCard, roleEmptyCard } from './eticket-path.ts';
 import type { People } from './eticket-path.ts';
 import { acknowledgeForm, movingNow, requestPath, yourWork } from './stores-path.ts';
 import { amount, day, personName } from './work-path.ts';
+import { districtName } from './district-name.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -257,10 +258,10 @@ function ministryCard(r: MinistryView['rows'][number], people: People) {
 }
 function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
   const cards = v.rows.length ? `<div class="work-cards ministry-stores-cards" data-ministry-stores-cards>${v.rows.map(r => ministryCard(r, people[r.temple.id] ?? {})).join('')}</div>` : '<p class="work-empty">No temples in your scope.</p>';
-  const rows = v.rows.map(r => [`<span data-ministry-stores="${e(r.temple.id)}">${e(r.temple.name)}</span>`, e(r.temple.jurisdiction), String(r.requests.pending), String(r.requests.approved + r.requests.partial),
+  const rows = v.rows.map(r => [`<span data-ministry-stores="${e(r.temple.id)}">${e(r.temple.name)}</span>`, e(districtName(r.temple.jurisdiction)), String(r.requests.pending), String(r.requests.approved + r.requests.partial),
     String(r.requests.received), String(r.requests.rejected), String(r.receipts), String(r.issues), `${r.reconciledLots}/${r.lots}`,
     `<form method="get" action="${ministryStoresUrl}/lineage" class="filters-inline"><input type="hidden" name="temple" value="${e(r.temple.id)}"><label class="sr-only" for="ref-${e(r.temple.id)}">Reference</label><input id="ref-${e(r.temple.id)}" name="ref" required maxlength="80" placeholder="Request, lot or batch"><button type="submit" class="btn-secondary">Trace</button></form>`]);
-  return drawer({ id: 'page-title', title: 'Procurement and stores in your temples', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · temples that need a look come first`, close: '/ministry',
+  return drawer({ id: 'page-title', title: 'Procurement and stores in your temples', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + districtName(v.scope.jurisdiction) : ''} · temples that need a look come first`, close: '/ministry',
     body: cards + `<details class="path-more work-more" data-ministry-stores-more><summary>More details: counts for every temple</summary><div class="path-more-body"><p class="note">Counts and lot reconciliation for the temples in your scope only. Trace a request number, supplier lot or batch code to see its full lineage.</p>` + pendingNote(v.pending) +
       section('Temples', table({ caption: 'Stores by temple', head: ['Temple', 'District', 'Awaiting decision', 'Open', 'Received', 'Rejected', 'Receipts', 'Issues', 'Lots reconciled', 'Trace'],
         numeric: [2, 3, 4, 5, 6, 7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-stores-table' })) + '</div></details>' });

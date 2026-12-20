@@ -13,6 +13,7 @@ import { caseHolders, caseNo, cardList, rolesWith, currentStop, directory, nameO
 import type { Directory, SetupInput } from './governance-path.ts';
 import type { People } from './eticket-path.ts';
 import { caseKindLabels, courtKindLabels, findingCategoryLabels, outcomeLabels, resolutionKindLabels, severityLabels, workerCategoryLabels } from './governance-policy.ts';
+import { districtName } from './district-name.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -599,7 +600,7 @@ export async function governanceMinistryPage(h: HospitalityServices, session: st
   const all = await g.ministryView(session);
   const v = onlyTemple ? { ...all, rows: all.rows.filter(r=>r.temple.id===onlyTemple) } : all;
   if (onlyTemple && !v.rows.length) return null;
-  const rows = v.rows.map(r => [link(`${ministryGovernanceUrl}/temples/${r.temple.id}`, r.temple.name, `data-ministry-governance="${e(r.temple.id)}"`), e(r.temple.jurisdiction), r.module === 'active' ? chip('Active', 'ok') : chip(r.module.replace('_', ' '), 'neutral'),
+  const rows = v.rows.map(r => [link(`${ministryGovernanceUrl}/temples/${r.temple.id}`, r.temple.name, `data-ministry-governance="${e(r.temple.id)}"`), e(districtName(r.temple.jurisdiction)), r.module === 'active' ? chip('Active', 'ok') : chip(r.module.replace('_', ' '), 'neutral'),
     r.module !== 'active' ? 'Inactive' : r.inspections.due ? 'Due' : 'Up to date',
     `${r.cases.open} open · ${r.cases.overdueReview + r.cases.overdueDecision} overdue`, `${r.orders.inForce} in force · ${r.orders.stayed} stayed`, `${r.directions.open} open · ${r.directions.overdue} overdue`, `${r.findings.open} open · ${r.findings.overdue} overdue`,
     r.body.committee ? e(r.body.committee.number) + (r.body.committee.ending ? ' ' + chip('term ending', 'warn') : '') : r.body.appointment ? e(r.body.appointment.number) : r.body.administratorRequired ? chip('Administrator required', 'danger') : '—']);

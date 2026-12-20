@@ -166,6 +166,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AccessError, attemptSeconds, sessionSeconds } from './access.ts';
 import type { makeAccess } from './access.ts';
+import { districtName } from './district-name.ts';
 
 const attemptCookie = '__Host-myp_attempt';
 const staffCookie = '__Host-myp_session';
@@ -768,7 +769,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     if (oversight && caps.districts) {
       const temples = await quietly(() => oversight.list(active)) ?? [];
       waiting.set('districts', temples.filter(t => t.exceptions > 0 || t.inspection === 'Due').slice(0, 10).map(t => ({ state: 'waiting' as const, title: t.name,
-        href: '/ministry/districts/' + encodeURIComponent(t.id), detail: [t.exceptions ? `${t.exceptions} open exception${t.exceptions === 1 ? '' : 's'}` : '', t.inspection === 'Due' ? 'Inspection due' : ''].filter(Boolean).join(' · ') + ' · ' + t.jurisdiction,
+        href: '/ministry/districts/' + encodeURIComponent(t.id), detail: [t.exceptions ? `${t.exceptions} open exception${t.exceptions === 1 ? '' : 's'}` : '', t.inspection === 'Due' ? 'Inspection due' : ''].filter(Boolean).join(' · ') + ' · ' + districtName(t.jurisdiction),
       })));
     }
     return waiting;

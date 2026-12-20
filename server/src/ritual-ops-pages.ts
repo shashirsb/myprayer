@@ -13,6 +13,7 @@ import type { RitualPeople } from './rituals-ux.ts';
 let names: RitualPeople = noPeople;
 const who = (id: string) => e(nameOf(names, id));
 import { blackoutCategoryLabels, cancelCategoryLabels } from './rituals-policy.ts';
+import { districtName } from './district-name.ts';
 
 const e = escapeHtml;
 export const ritualOpsUrl = '/temple/ritual-operations';
@@ -128,7 +129,7 @@ export async function ritualOpsPage(svc: RitualOps, session: string, [b, c]: (st
   return null;
 }
 export function ministryRitualOpsPanel(v: Awaited<ReturnType<RitualOps['ministry']>>): Panel {
-  return drawer({ id: 'page-title', title: 'Rituals promised and performed', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
+  return drawer({ id: 'page-title', title: 'Rituals promised and performed', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + districtName(v.scope.jurisdiction) : ''} · ${v.today} (IST)`, close: '/ministry',
     body: '<p class="note">Counts per temple for the last 30 days (read only). Priests, donors and notes are never shown.</p>' +
       table({ caption: 'Temples', head: ['Temple', 'Promised', 'Performed', 'Cancelled', 'Overdue', 'Missed', 'Endowment days', 'Endowment days missed', 'Unlinked endowments', 'Rules'], numeric: [1, 2, 3, 4, 5, 6, 7, 8], attrs: 'data-ministry-ritual-ops',
         rows: v.rows.map(r => [`<span data-ministry-temple="${e(r.temple.id)}:${r.totals.promised}:${r.totals.fulfilled}:${r.totals.missed}">${e(r.temple.name)}</span>`, String(r.totals.promised), String(r.totals.fulfilled), String(r.totals.cancelled), String(r.totals.overdue),
