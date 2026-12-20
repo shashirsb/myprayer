@@ -51,7 +51,7 @@ const modeLabel = (m: string) => estatePolicy.receiptModes.find(([x]) => x === m
 const leaseChip = (s: Lease['status']) => s === 'active' ? chip('Active', 'ok') : s === 'proposed' ? chip('Proposed, awaiting approval', 'warn') : chip('Rejected', 'neutral');
 const demandChip = (d: Pick<RentDemand, 'status'> & { overdue?: boolean; daysPastDue?: number }) => (d.status === 'paid' ? chip('Paid', 'ok') : d.status === 'part_paid' ? chip('Part paid', 'warn') : chip('Open', 'neutral'))
   + (d.overdue ? ' ' + chip(`Overdue ${d.daysPastDue} day${d.daysPastDue === 1 ? '' : 's'}`, 'danger') : '');
-const pendingNote = (pending: { id: string; rule: string }[]) => `<details class="note" data-estate-pending><summary>Pilot rules (${pending.map(p => p.id).join(', ')}): not yet confirmed by the department</summary><ul>${
+const pendingNote = (pending: { id: string; rule: string }[]) => `<details class="note" data-estate-pending><summary>${pending.length} pilot rule${pending.length === 1 ? '' : 's'} not yet confirmed by the department</summary><ul>${
   pending.map(p => `<li><strong>${e(p.id)}</strong> ${e(p.rule)}</li>`).join('')}</ul></details>`;
 function trail(events: Events, people: People = {}) {
   if (!events) return '';
