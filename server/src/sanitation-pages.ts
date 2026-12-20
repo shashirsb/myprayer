@@ -1,20 +1,19 @@
 import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
-// Module 12 screens. Temple: the sanitation board (rounds in a window, overdue rounds and inspections, open corrective actions, areas,
-// checklists and the SN rules in effect) with right drawers for a new area, an area (links to rooms and assets, schedule rounds), checklist
-// versions (draft, independent approval), scheduling, a round (assign, cancel, record item by item with photos, independent inspection that
-// opens corrective actions, reinspection, reopening), a corrective action (complete with photos, reassign, its maintenance work order), the
-// notification inbox and the temple report. Ministry: read-only oversight per temple in scope, module enablement (two Ministry people) and
-// the SN-1 … SN-12 rules (propose, review, record the department's decision). The services authorize every read and action; these pages
-// only decide what to show.
+// Module 12 screens, every one a full page of white cards (the E-tickets, Donations, Assets and Amenities look): Today (src/sanitation-board.ts) with
+// its decisions, jobs and who-does-what, Rounds, Fixes, Areas, an area, checklists and one checklist version (draft, independent approval),
+// scheduling, a round (assign, cancel, record item by item with photos, independent inspection that opens corrective actions, reinspection,
+// reopening), a corrective action (complete with photos, reassign, its maintenance work order), the messages and the temple report. Ministry:
+// read-only oversight per temple in scope, module enablement (two Ministry people) and the SN-1 … SN-12 rules (propose, review, record the
+// department's decision). The services authorize every read and action; these pages only decide what to show.
 import { AccessError } from './access.ts';
 import { workOrderUrl } from './assets-pages.ts';
-import { drawer, escapeHtml } from './drawer.ts';
-import type { Panel } from './drawer.ts';
+import { drawer as basicDrawer, escapeHtml } from './drawer.ts';
+import type { Panel, PanelOptions } from './drawer.ts';
 import { addDays } from './hospitality-core.ts';
 import type { ChecklistItem, SanitationRound } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
-import { chip, section, table, scheduleNav } from './layout.ts';
+import { chip, table } from './layout.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 import type { Sanitation } from './sanitation.ts';
@@ -27,8 +26,14 @@ import type { SanitationSettings } from './sanitation-policy.ts';
 import { clockText, dayText, helpLine, holders, istClock, moreDetails, nameOf, noPeople, peopleCards, personOf, roundWords, setupPath, turnCard } from './sanitation-guide.ts';
 import type { SanitationPeople, SetupStop } from './sanitation-guide.ts';
 import { roleLabel } from './module-milestones.ts';
+import { actionChip, actionRows, actionUrl, areaUrl, areasUrl, areasPage, btn, card, checklistUrl, checklistsUrl, dark, decisionsPage, decisionsUrl, eoWords, fixesPage, fixesUrl, job, plural, roundChip, roundRows,
+  roundUrl, roundsPage, roundsUrl, severityChip, todayPage, whoApproves, workPage, wrap } from './sanitation-board.ts';
+import type { ContractsView, Overdue } from './sanitation-board.ts';
 
 const e = escapeHtml;
+// Every page of this module is a full page of white cards: a titled block is a card, never a tab or a drawer.
+const section = (title: string, body: string, _options?: { id?: string }) => card(title, body);
+const drawer = (o: PanelOptions) => basicDrawer({ ...o, body: wrap('page', /class="pa-card/.test(o.body) ? o.body : card('', o.body)) });
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
 const scripts = ['/staff/receipt-image.js'];
 type Overview = Awaited<ReturnType<Sanitation['overview']>>;
@@ -46,13 +51,10 @@ type Events = NonNullable<RoundDetail['events']>;
 type Evidence = RoundDetail['evidence'];
 
 export const sanitationUrl = '/temple/sanitation';
-export const newAreaUrl = sanitationUrl + '/areas/new';
-export const areaUrl = (id: string) => sanitationUrl + '/areas/' + encodeURIComponent(id);
-export const checklistsUrl = sanitationUrl + '/checklists';
-export const checklistUrl = (id: string) => checklistsUrl + '/' + encodeURIComponent(id);
+export const newAreaUrl = areasUrl + '/new';
+export { areaUrl, checklistUrl, checklistsUrl };
 export const scheduleUrl = (area?: string) => sanitationUrl + '/schedule' + (area ? '?area=' + encodeURIComponent(area) : '');
-export const roundUrl = (id: string) => sanitationUrl + '/rounds/' + encodeURIComponent(id);
-export const actionUrl = (id: string) => sanitationUrl + '/actions/' + encodeURIComponent(id);
+export { actionUrl, roundUrl };
 export const sanitationInboxUrl = sanitationUrl + '/notifications';
 export const sanitationReportUrl = sanitationUrl + '/report';
 export const sanitationEvidenceUrl = (id: string) => sanitationUrl + '/evidence/' + encodeURIComponent(id);
@@ -66,20 +68,6 @@ const assignable = (c: Choices, P: SanitationPeople = noPeople) => [...c.cleaner
   ...c.crew.map(x => [x.personId + '|' + x.assignmentId, `${nameOf(P, x.personId)} (contract crew of ${x.vendor})`] as [string, string])];
 const label = (pairs: [string, string][], v: string) => pairs.find(([x]) => x === v)?.[1] ?? v;
 const istTime = (iso: string) => new Date(Date.parse(iso) + 19_800_000).toISOString().slice(11, 16);
-const statusLabels: Record<string, string> = { scheduled: 'Scheduled', submitted: 'Awaiting inspection', action_required: 'Corrective action', reinspection_due: 'Awaiting reinspection',
-  closed: 'Closed', reopened: 'Reopened: inspection due', cancelled: 'Cancelled' };
-type Overdue = { kind: string } | null | false | undefined;
-function roundChip(r: { status: string; overdue?: Overdue; submission?: { late: boolean } }) {
-  if (r.overdue) return chip(r.overdue.kind === 'completion' ? 'Overdue: not cleaned' : r.overdue.kind === 'inspection' ? 'Overdue: not inspected' : 'Overdue: not reinspected', 'danger');
-  const tone = r.status === 'closed' ? 'ok' : r.status === 'cancelled' ? 'neutral' : r.status === 'action_required' || r.status === 'reopened' ? 'danger' : 'warn';
-  return chip(statusLabels[r.status] ?? r.status, tone) + (r.submission?.late ? ' ' + chip('Recorded late', 'warn') : '');
-}
-const severityChip = (s: string) => chip(s, s === 'critical' ? 'danger' : s === 'major' ? 'warn' : 'neutral');
-function actionChip(a: { status: string; overdue?: boolean; escalation?: { level: number } }) {
-  if (a.status === 'verified') return chip('Verified', 'ok');
-  if (a.status === 'done') return chip('Done: awaiting reinspection', 'warn');
-  return a.overdue ? chip(`Overdue${a.escalation?.level ? ' · escalated L' + a.escalation.level : ''}`, 'danger') : chip('Open', 'warn');
-}
 const ruleChip = (s?: RuleSource) => !s || s.state === 'demo-default' ? chip('Demo default (not approved)', 'warn')
   : s.state === 'approved-synthetic-fixture' ? chip(`Approved synthetic fixture v${s.version} (local only)`, 'neutral') : chip(`Approved v${s.version} · ${s.orderReference ?? ''}`, 'ok');
 function rulesNote(rules: Record<string, RuleSource>, productionReady: boolean) {
@@ -118,15 +106,6 @@ const photos = (list: Evidence, caption: string, attr: string) => list.length
 const evidenceUpload = (q: Record<string, string>) => '/v1/sanitation/evidence?' + new URLSearchParams(q).toString();
 
 type ShownRound = SanitationRound & { overdue: Overdue };
-// Plain day and clock words ("today 6:00 am, finish by 7:00 am"); the round number and checklist version stay on the round's own screen.
-const roundRows = (list: ShownRound[], showCleaner = true, P: SanitationPeople = noPeople, today = '') => list.map(r => [`<span title="${e(r.day + ' ' + r.start)}">${e(today ? dayText(r.day, today) : r.day)} ${e(clockText(r.start))}</span><br><small>finish by ${e(istClock(r.dueAt))}</small>`,
-  `<a data-opens-drawer href="${e(roundUrl(r.id))}" data-round="${e(r.number)}" title="${e(r.number + ' · ' + r.checklistCode + ' v' + r.checklistVersion)}">${e(r.areaName)}</a>`,
-  ...(showCleaner ? [r.assignee ? `<span data-round-cleaner="${e(r.number)}:${e(r.assignee.personId)}">${e(nameOf(P, r.assignee.personId))}</span>` : '<span class="muted">Not assigned</span>'] : []),
-  `<span data-round-status="${e(r.number)}:${r.status}${r.overdue ? ':overdue-' + r.overdue.kind : ''}">${roundChip(r)}</span>${r.escalation?.level ? ' <small data-round-escalation="' + e(r.number) + ':' + r.escalation.level + '">escalated L' + r.escalation.level + '</small>' : ''}`]);
-type ShownAction = Overview['actions'][number];
-const actionRows = (list: ShownAction[], P: SanitationPeople = noPeople) => list.map(a => [`<a data-opens-drawer href="${e(actionUrl(a.id))}" data-action="${e(a.number)}" title="${e(a.number + ' · ' + a.roundNumber)}">Fix at ${e(a.areaCode)}</a>`,
-  `${severityChip(a.severity)} ${e(a.itemText)}${a.kind === 'repair' ? `<br><small>Repair through a work order</small>` : ''}`, e(nameOf(P, a.owner.personId)), e(new Date(a.dueAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) + ', ' + istClock(a.dueAt)),
-  `<span data-action-status="${e(a.number)}:${a.status}${a.overdue ? ':overdue' : ''}">${actionChip(a)}</span>`]);
 
 // The role paragraph, from what this person may actually do here (at an EO-decides temple the module supervisor drafts and the EO approves).
 function roleLine(v: Overview) {
@@ -141,7 +120,7 @@ function setupStops(v: Overview, P: SanitationPeople): SetupStop[] | null {
   if (v.mode !== 'temple' || (approved && areas && v.rounds.length)) return null;
   const pending = v.checklists.find(c => c.status === 'pending');
   const writers = holders(P, P.roles.configure), approvers = holders(P, P.roles.approve, [pending?.draftedBy]), schedulers = holders(P, P.roles.schedule);
-  const button = (href: string, text: string, attr: string) => `<a class="button path-action" data-opens-drawer href="${e(href)}" ${attr}>${e(text)} →</a>`;
+  const button = (href: string, text: string, attr: string) => `<a class="button path-action" href="${e(href)}" ${attr}>${e(text)} →</a>`;
   return [
     { n: 1, title: 'Write the first cleaning checklist', whoRole: P.roles.configure[0] ?? 'module-supervisor', who: writers, mine: v.can.configure,
       state: anyChecklist ? 'done' : 'now', status: anyChecklist ? 'Written by ' + nameOf(P, v.checklists[v.checklists.length - 1]!.draftedBy) : undefined,
@@ -162,75 +141,32 @@ function setupStops(v: Overview, P: SanitationPeople): SetupStop[] | null {
       act: v.can.schedule && approved && areas ? button(scheduleUrl(), 'Schedule rounds', 'data-setup-schedule') : undefined },
   ];
 }
-// What needs doing today, in words, above the full lists (Phase 1).
-function todayCard(v: Overview, P: SanitationPeople) {
-  const live = v.rounds.filter(r => r.status !== 'closed' && r.status !== 'cancelled');
-  const row = (href: string, title: string, line: string, words: string, tone: string, action: string, attr: string) =>
-    `<li class="san-card" data-tone="${tone}" ${attr}><div><strong>${e(title)}</strong><small>${e(line)}</small><span class="san-words" data-tone="${tone}">${e(words)}</span></div>` +
-    `<a class="button${tone === 'quiet' ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}">${e(action)}</a></li>`;
-  const when = (r: typeof live[number]) => `${dayText(r.day, v.today)} ${clockText(r.start)}, finish by ${istClock(r.dueAt)}`;
-  if (v.mode !== 'temple') {
-    const fixes = v.actions.filter(a => a.status === 'open' && a.owner.personId === v.personId);
-    const mine = live.filter(r => r.assignee?.personId === v.personId).sort((a, b) => a.day.localeCompare(b.day) || a.start.localeCompare(b.start));
-    const items = [...fixes.map(a => row(actionUrl(a.id), 'Fix: ' + a.itemText, `${a.areaCode} · by ${dayText(new Date(Date.parse(a.dueAt) + 19_800_000).toISOString().slice(0, 10), v.today)} ${istClock(a.dueAt)}`, a.overdue ? 'Running late' : 'Fix needed', a.overdue ? 'late' : 'now', 'Open the fix', `data-san-fix="${e(a.number)}"`)),
-      ...mine.map(r => row(roundUrl(r.id), r.areaName, when(r), roundWords(r), r.overdue ? 'late' : r.status === 'scheduled' ? 'now' : 'quiet', r.status === 'scheduled' ? 'Open this round' : 'See the round', `data-san-mine="${e(r.number)}"`))];
-    return turnCard({ eyebrow: 'Your work', title: items.length ? 'Your rounds and fixes' : 'Nothing given to you right now', attr: 'cleaner',
-      lead: items.length ? 'Open a round when it starts, tick each item and send it for inspection. A fix comes first.' : 'When your supervisor gives you a round, it appears here and on your desk.',
-      act: items.length ? `<ul class="san-cards">${items.join('')}</ul>` : undefined,
-      who: peopleCards(holders(P, P.roles.inspect), 'Your supervisor'), help: helpLine(holders(P, P.roles.inspect), 'if a round looks wrong or you cannot finish it in time.') });
-  }
-  const toInspect = v.can.inspect ? live.filter(r => r.status === 'submitted' || r.status === 'reopened' || r.status === 'reinspection_due') : [];
-  const late = live.filter(r => r.overdue);
-  const fixes = v.actions.filter(a => a.status === 'open');
-  const today = live.filter(r => r.day === v.today && r.status === 'scheduled' && !r.overdue);
-  const items = [
-    ...toInspect.map(r => row(roundUrl(r.id), (r.status === 'reinspection_due' ? 'Recheck ' : 'Inspect ') + r.areaName, `Cleaned by ${nameOf(P, r.submission?.by ?? r.assignee?.personId)} · ${when(r)}`, roundWords(r), r.overdue ? 'late' : 'now', r.status === 'reinspection_due' ? 'Recheck now' : 'Inspect now', `data-san-inspect="${e(r.number)}"`)),
-    ...late.filter(r => !toInspect.includes(r)).map(r => row(roundUrl(r.id), r.areaName, `${r.assignee ? nameOf(P, r.assignee.personId) : 'Nobody assigned'} · ${when(r)}`, roundWords(r), 'late', 'Open', `data-san-late="${e(r.number)}"`)),
-    ...fixes.slice(0, 5).map(a => row(actionUrl(a.id), 'Fix: ' + a.itemText, `${nameOf(P, a.owner.personId)} · ${a.areaCode} · by ${istClock(a.dueAt)}`, a.overdue ? 'Fix running late' : 'Waiting for the fix', a.overdue ? 'late' : 'quiet', 'Open', `data-san-open-fix="${e(a.number)}"`)),
-  ];
-  const counts = [[toInspect.length, 'to inspect'], [late.length, 'running late'], [fixes.length, 'waiting for a fix'], [today.length, 'still to be cleaned today']] as const;
-  const line = counts.filter(([n]) => n).map(([n, t]) => `<b>${n}</b> ${t}`).join(' · ') || 'Nothing waiting right now.';
-  return turnCard({ eyebrow: 'Today', title: toInspect.length ? 'Rounds waiting for your inspection' : late.length ? 'Some rounds are running late' : fixes.length ? 'Fixes are being done' : 'All on time',
-    lead: line, attr: 'supervisor', act: items.length ? `<ul class="san-cards">${items.join('')}</ul>` : undefined });
-}
-function templePage(v: Overview, templeName: string, P: SanitationPeople = noPeople) {
+// A picture-and-words link to another page of the module (the "More" card at the foot of Today).
+const pick = (title: string, text: string, href: string, attr: string) => `<a class="pa-tile am-pick" href="${e(href)}" ${attr}><b>${e(title)}</b><span>${e(text)}</span></a>`;
+function templePage(v: Overview, c: ContractsView | null, templeName: string, P: SanitationPeople = noPeople) {
   const full = v.mode === 'temple';
-  const prev = addDays(v.from, -v.days), next = addDays(v.from, v.days);
-  const nav = scheduleNav(sanitationUrl, 'sanitation', v.from, v.to, prev, next);
-  const inWindow = v.rounds.filter(r => r.day >= v.from);
-  const attention = v.rounds.filter(r => r.overdue || (r.day < v.from && r.status !== 'closed' && r.status !== 'cancelled'));
-  const rounds = table({ caption: `Rounds ${v.from} to ${v.to}`, head: ['When', 'Area', ...(full ? ['Cleaner'] : []), 'Status'], attrs: 'data-sanitation-rounds',
-    rows: roundRows(inWindow, full, P, v.today), empty: full ? 'No rounds in these days.' : 'No rounds assigned to you in these days.' });
-  const overdue = attention.length ? section('Needs attention: overdue or still open from earlier days', table({ caption: 'Rounds needing attention', head: ['When', 'Area', ...(full ? ['Cleaner'] : []), 'Status'],
-    attrs: 'data-sanitation-attention', rows: roundRows(attention, full, P, v.today), empty: '' })) : '';
-  const actions = section(full ? 'Fixes not yet rechecked' : 'Your fixes', table({ caption: 'Corrective actions', head: ['Fix', 'Item', 'Who fixes it', 'Due', 'Status'], attrs: 'data-sanitation-actions',
-    rows: actionRows(v.actions, P), empty: 'No open fixes.' }));
-  const areas = full ? section('Areas', table({ caption: 'Cleaning areas', head: ['Code', 'Area', 'Category', 'Checklist', 'Links', 'Status'], attrs: 'data-sanitation-areas',
-    rows: v.areas.map(a => [e(a.code), `<a data-opens-drawer href="${e(areaUrl(a.id))}" data-area="${e(a.code)}">${e(a.name)}</a><br><small>${e(a.location)}</small>`, e(label(areaCategoryLabels, a.category)),
-      v.approvedChecklists.some(c => c.code === a.checklistCode) ? `${e(a.checklistCode)} v${v.approvedChecklists.find(c => c.code === a.checklistCode)!.version}` : `${e(a.checklistCode)} ${chip('No approved version', 'warn')}`,
-      `${a.roomIds.length} room(s) · ${a.assetIds.length} asset(s)`, a.status === 'active' ? chip('Active', 'ok') : chip('Retired', 'neutral')]), empty: 'No areas registered yet.' })) : '';
-  // One primary button for the role and the day; every other screen stays one tap away under "More".
   const stops = setupStops(v, P);
-  const pendingChecklists = v.checklists.filter(c => c.status === 'pending').length;
-  const links: [boolean, string, string, string, boolean?][] = [
-    [v.can.schedule, scheduleUrl(), 'data-schedule-rounds', 'Schedule rounds'], [v.can.configure, newAreaUrl, 'data-new-area', 'Add an area'],
-    [full || v.can.approve, checklistsUrl, 'data-sanitation-checklists', 'Checklists' + (pendingChecklists ? ` (${pendingChecklists} awaiting approval)` : '')],
-    [full, sanitationReportUrl, 'data-sanitation-report', 'Report'], [full, '/temple/sanitation-locations', 'data-sanitation-locations', 'Places that keep failing', true],
-    [v.ops.contracts, contractsUrl, 'data-sanitation-contracts', 'Cleaning contractors and payments'], [v.ops.stock, stockUrl, 'data-sanitation-stock', 'Cleaning supplies'],
-    [v.ops.sensors, sensorsUrl, 'data-sanitation-sensors', 'Sensors'], [true, sanitationInboxUrl, 'data-sanitation-inbox', 'Notifications']];
-  const shown = links.filter(([ok]) => ok);
-  const primaryIndex = stops ? -1 : shown.findIndex(([, , attr]) => attr === (v.can.schedule ? 'data-schedule-rounds' : v.can.approve && pendingChecklists ? 'data-sanitation-checklists' : ''));
-  const link = ([, href, attr, text, page]: typeof shown[number], primary: boolean) => `<a class="button${primary ? '' : ' btn-secondary'}"${page ? '' : ' data-opens-drawer'} href="${e(href)}" ${attr}>${e(text)}</a>`;
-  const buttons = (primaryIndex >= 0 ? link(shown[primaryIndex]!, true) + ' ' : '') +
-    `<details class="san-more-actions"><summary>More</summary><div>${shown.filter((_, i) => i !== primaryIndex).map(x => link(x, false)).join(' ')}</div></details>`;
+  const pendingChecklists = v.checklists.filter(x => x.status === 'pending').length;
   const module = v.moduleState === 'active' ? '' : `<p class="note" data-sanitation-module="${e(v.moduleState)}">Cleanliness and sanitation is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: nothing new can be scheduled until the Ministry activates it.</p>`;
-  const lead = full ? 'Plan the cleaning rounds, check the work, and follow up anything that failed.' : 'The rounds and fixes given to you. Tick each item, add a photo where asked, and send it for inspection.';
-  return drawer({ id: 'page-title', title: 'Cleanliness and sanitation', subtitle: `${templeName} · today ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: `<p class="san-lead">${e(lead)}</p>` + module + (stops ? setupPath(stops) : todayCard(v, P)) +
-      moreDetails(`<p class="note">${e(roleLine(v))}</p>` + rulesNote(v.sources, v.productionReady), 'How this works and the rules in effect') +
-      // While nothing is scheduled yet the empty lists only add noise; they stay one click away.
-      (stops && !v.rounds.length && !v.actions.length ? moreDetails(overdue + nav + section('Rounds', rounds, { id: 'rounds' }) + actions + areas, 'Rounds, fixes and areas (empty until the first round)')
-        : overdue + nav + section('Rounds', rounds, { id: 'rounds' }) + actions + areas) });
+  // Every other page of the module is one tap away: the same pages as the menu, with a line each.
+  const picks = [
+    [full, pick('Rounds', 'Every round, by day, with its status', roundsUrl, 'data-sanitation-rounds-link')],
+    [true, pick('Fixes', full ? 'What failed inspection and who fixes it' : 'The fixes given to you', fixesUrl, 'data-sanitation-fixes-link')],
+    [full, pick('Areas', 'Places that are cleaned on a schedule', areasUrl, 'data-sanitation-areas-link')],
+    [full || v.can.approve, pick('Checklists' + (pendingChecklists ? ` (${pendingChecklists} awaiting approval)` : ''), 'What cleaners tick in each area', checklistsUrl, 'data-sanitation-checklists')],
+    [v.can.schedule, pick('Schedule rounds', 'Pick the place, the days and the cleaner', scheduleUrl(), 'data-schedule-rounds')],
+    [v.can.report, pick('Report', 'How clean the temple is, by area', sanitationReportUrl, 'data-sanitation-report')],
+    [full, pick('Places that keep failing', 'The same item failing again and again', '/temple/sanitation-locations', 'data-sanitation-locations')],
+    [v.ops.contracts, pick('Cleaning contractors and payments', 'Engagements, bills and payments', contractsUrl, 'data-sanitation-contracts')],
+    [v.ops.stock, pick('Cleaning supplies', 'What is in the store and what each round used', stockUrl, 'data-sanitation-stock')],
+    [v.ops.sensors, pick('Sensors', 'Devices that open a round on their own', sensorsUrl, 'data-sanitation-sensors')],
+    [true, pick('Messages', 'New rounds, inspections due, fixes and late work', sanitationInboxUrl, 'data-sanitation-inbox')],
+  ].filter(([ok]) => ok).map(([, html]) => html as string).join('');
+  const more = card('Everything else in cleaning', `<div class="pa-tiles">${picks}</div>`, 'data-pa="more"');
+  const how = card('How this works and the rules in effect', `<p class="pa-lead">${e(roleLine(v))}</p>` + rulesNote(v.sources, v.productionReady), 'data-pa="rules"');
+  const body = full ? todayPage(v, c, P, stops ? setupPath(stops) : '') : workPage(v, P);
+  return basicDrawer({ id: 'page-title', title: full ? 'Cleanliness and sanitation' : 'My cleaning work', subtitle: `${templeName} · today ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
+    body: module + body.replace(/<\/div>$/, more + how + '</div>') });
 }
 
 function newAreaDrawer(v: Overview, c: Choices, P: SanitationPeople = noPeople) {
@@ -244,7 +180,7 @@ function newAreaDrawer(v: Overview, c: Choices, P: SanitationPeople = noPeople) 
     checks('rooms', `Rooms in this block (only for ${s.roomLinkCategories.map(k => label(areaCategoryLabels, k)).join(', ') || 'no category'})`, c.rooms.map(r => [r.id, `${r.label} (${r.roomTypeName})`] as [string, string])) +
     checks('assets', 'Registered assets in this area', c.assets.map(a => [a.id, `${a.number} ${a.name}`] as [string, string])) +
     `<p class="consequence">The area uses the latest approved version of its checklist. Linked rooms are held out of use when an inspection finds a critical failure${s.holdRoomsOnCritical ? '' : ' (off under SN-10)'}; repairs to linked assets open maintenance work orders.</p>`, 'Add area');
-  return drawer({ id: 'sanitation-area-new-title', title: 'Add a cleaning area', subtitle: 'Each area has its own short code', close: sanitationUrl, body });
+  return drawer({ id: 'sanitation-area-new-title', title: 'Add a cleaning area', subtitle: 'Each area has its own short code', close: sanitationUrl, back: areasUrl, backLabel: 'Areas', body });
 }
 function areaDrawer(d: AreaDetail, c: Choices, P: SanitationPeople = noPeople) {
   const a = d.area;
@@ -257,8 +193,8 @@ function areaDrawer(d: AreaDetail, c: Choices, P: SanitationPeople = noPeople) {
     rows: d.rooms.map(r => [e(r.label), e(r.status), r.hold ? `<span data-room-hold="${e(r.label)}:${e(r.hold.roundNumber)}">${chip('Held: ' + r.hold.roundNumber, 'danger')}</span>` : '—']), empty: '' }) : '';
   const assets = d.assets.length ? table({ caption: 'Linked assets', head: ['Asset', 'Status', 'Open work order'], attrs: 'data-area-assets',
     rows: d.assets.map(x => [`${e(x.number)} ${e(x.name)}`, e(x.status), x.openWorkOrderId ? `<a href="${e(workOrderUrl(x.openWorkOrderId))}">open</a>` : '—']), empty: '' }) : '';
-  return drawer({ id: 'sanitation-area-title', title: a.name, subtitle: `${a.code} · ${label(areaCategoryLabels, a.category)} · ${a.location}`, close: sanitationUrl,
-    actions: d.can.schedule ? `<a class="button" data-opens-drawer href="${e(scheduleUrl(a.id))}" data-schedule-area="${e(a.code)}">Schedule rounds</a>` : '',
+  return drawer({ id: 'sanitation-area-title', title: a.name, subtitle: `${a.code} · ${label(areaCategoryLabels, a.category)} · ${a.location}`, close: sanitationUrl, back: areasUrl, backLabel: 'Areas',
+    actions: d.can.schedule ? `<a class="button" href="${e(scheduleUrl(a.id))}" data-schedule-area="${e(a.code)}">Schedule rounds</a>` : '',
     body: `<dl data-area-detail="${e(a.code)}:${a.status}:${a.roomIds.length}:${a.assetIds.length}"><dt>Checklist</dt><dd>${e(a.checklistCode)} · ${d.checklists.find(x => x.status === 'approved') ? 'v' + d.checklists.find(x => x.status === 'approved')!.version + ' approved' : 'no approved version'}</dd>` +
       `<dt>Added by</dt><dd>${e(nameOf(P, a.createdBy))} · ${e(ist(a.createdAt))} · rules ${e(a.policy.source)}</dd></dl>` + rooms + assets +
       section('Recent rounds', table({ caption: 'Rounds of this area', head: ['When (IST)', 'Area', 'Cleaner', 'Status'], attrs: 'data-area-rounds', rows: roundRows(d.rounds as ShownRound[], true, P), empty: 'No rounds yet.' })) +
@@ -266,7 +202,7 @@ function areaDrawer(d: AreaDetail, c: Choices, P: SanitationPeople = noPeople) {
 }
 const checklistStatus = (s: string) => s === 'approved' ? chip('Approved: in use', 'ok') : s === 'pending' ? chip('Awaiting approval', 'warn') : s === 'rejected' ? chip('Rejected', 'danger') : chip('Superseded', 'neutral');
 function checklistsDrawer(v: Overview, P: SanitationPeople = noPeople) {
-  const rows = v.checklists.map(c => [`<a data-opens-drawer href="${e(checklistUrl(c.id))}" data-checklist="${e(c.code)}:${c.version}">${e(c.code)} v${c.version}</a>`, e(c.title), String(c.items.length),
+  const rows = v.checklists.map(c => [`<a href="${e(checklistUrl(c.id))}" data-checklist="${e(c.code)}:${c.version}">${e(c.code)} v${c.version}</a>`, e(c.title), String(c.items.length),
     `<span data-checklist-status="${e(c.code)}:${c.version}:${c.status}">${checklistStatus(c.status)}</span>`, `${e(nameOf(P, c.draftedBy))}${c.decision ? '<br><small>' + e(c.decision.outcome) + ' by ' + e(nameOf(P, c.decision.by)) + '</small>' : ''}`]);
   const approvers = holders(P, P.roles.approve);
   const draft = v.can.configure ? section('Draft a checklist version', form('/v1/sanitation/checklists', 'sanitation-checklist-draft', hidden('requestKey', key('chk')) +
@@ -274,7 +210,7 @@ function checklistsDrawer(v: Overview, P: SanitationPeople = noPeople) {
     textarea('items', `What the cleaner checks, one line per item (up to ${v.settings.maxChecklistItems}). End a line with "; photo" if it needs a photo, "; critical" if a failure is serious`, 'data-rows="checks" required rows="8"', 'Floor swept and mopped; photo\nNo standing water; critical\nWaste bins emptied') +
     input('reason', 'Why (for example First checklist for the outer corridor)', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">${v.settings.checklistApproval ? 'A different person with policy approval power approves the version before rounds use it.' : 'Under SN-2 no independent approval is required: the version is in use at once.'} Items and checksum cannot change afterwards.</p>`, 'Send for approval')) : '';
-  return drawer({ id: 'sanitation-checklists-title', title: 'Checklists', subtitle: 'What cleaners check in each area', close: sanitationUrl,
+  return drawer({ id: 'sanitation-checklists-title', title: 'Checklists', subtitle: 'What cleaners check in each area', close: sanitationUrl, back: sanitationUrl, backLabel: 'Today',
     body: `<p class="san-lead">A checklist is the list a cleaner ticks in an area. ${v.settings.checklistApproval ? 'Someone who did not write it approves it before rounds use it.' : ''}</p>` +
       (v.settings.checklistApproval ? peopleCards(approvers, 'Who approves checklists', approvers.length ? undefined : P.roles.approve[0]) : '') + draft +
       moreDetails(`<p>Checklist approval rule · ${ruleChip(v.sources['SN-2'])}</p>`, 'Rule in effect') + table({ caption: 'Checklist versions', head: ['Version', 'Title', 'Items', 'Status', 'Drafted / decided'], attrs: 'data-checklist-list', rows, empty: 'No checklist yet.' }) });
@@ -293,12 +229,12 @@ function checklistDrawer(d: ChecklistDetail, P: SanitationPeople = noPeople) {
     : d.can.decideHeld && c.draftedBy === d.personId ? turnCard({ eyebrow: 'Waiting on', tone: 'waiting', title: 'Someone else approves this checklist', attr: 'checklist-self',
       lead: '<span data-checklist-self>You drafted this version; a different approver decides.</span>', who: peopleCards(approvers, 'Who approves it next', 'Executive Officer'),
       wait: 'Add your cleaning areas. You can schedule rounds once the checklist is approved.' }) : '';
-  return drawer({ id: 'sanitation-checklist-title', title: c.title, subtitle: `Checklist ${c.code}, version ${c.version} · ${checklistStatusText(c.status)}`, close: checklistsUrl,
+  return drawer({ id: 'sanitation-checklist-title', title: c.title, subtitle: `Checklist ${c.code}, version ${c.version} · ${checklistStatusText(c.status)}`, close: checklistsUrl, back: checklistsUrl, backLabel: 'Checklists',
     body: decide + `<dl data-checklist-detail="${e(c.code)}:${c.version}:${c.status}"><dt>Status</dt><dd>${checklistStatus(c.status)}</dd><dt>Written by</dt><dd>${e(nameOf(P, c.draftedBy))} (${e(roleLabel(c.draftedRole))}) · ${e(ist(c.draftedAt))} · ${e(c.reason)}</dd>` +
       (c.decision ? `<dt>Decision</dt><dd>${e(c.decision.outcome)} · ${e(nameOf(P, c.decision.by))} (${e(roleLabel(c.decision.role))}) · ${e(ist(c.decision.at))} · ${e(c.decision.note)}${c.decision.authorityReference ? ' · instrument ' + e(c.decision.authorityReference) : ''}</dd>` : '') +
       `</dl>` +
       section('Items', items) +
-      section('Versions', table({ caption: 'All versions', head: ['Version', 'Status'], rows: d.versions.map(x => [`<a data-opens-drawer href="${e(checklistUrl(x.id))}">v${x.version}</a>`, checklistStatus(x.status)]), empty: '' })) + moreDetails(`<p>Checksum (SHA-256) <code>${e(c.checksum)}</code></p>` + trail(d.events)) });
+      section('Versions', table({ caption: 'All versions', head: ['Version', 'Status'], rows: d.versions.map(x => [`<a href="${e(checklistUrl(x.id))}">v${x.version}</a>`, checklistStatus(x.status)]), empty: '' })) + moreDetails(`<p>Checksum (SHA-256) <code>${e(c.checksum)}</code></p>` + trail(d.events)) });
 }
 const checklistStatusText = (s: string) => s === 'pending' ? 'waiting for approval' : s === 'approved' ? 'approved' : s === 'superseded' ? 'replaced by a newer version' : s === 'rejected' ? 'sent back' : s;
 function scheduleDrawer(v: Overview, c: Choices, areaId: string | null, P: SanitationPeople = noPeople) {
@@ -317,7 +253,7 @@ function scheduleDrawer(v: Overview, c: Choices, areaId: string | null, P: Sanit
       optionalSelect('assignee', 'Cleaner', assignable(c, P), '', 'Assign later') +
       `<p class="consequence">Each round freezes the area's approved checklist version. At most ${s.maxRoundsPerSeries} rounds within ${s.horizonDays} days; one live round per area and start time. The cleaner is notified.</p>`, 'Schedule');
   const lead = v.can.schedule && areas.length ? '<p class="san-lead">Pick the place, the days and the start times, and who cleans it. The cleaner sees each round on their phone and gets a message.</p>' : '';
-  return drawer({ id: 'sanitation-schedule-title', title: 'Schedule cleaning rounds', subtitle: 'Times are India time (IST)', close: sanitationUrl, body: lead + body });
+  return drawer({ id: 'sanitation-schedule-title', title: 'Schedule cleaning rounds', subtitle: 'Times are India time (IST)', close: sanitationUrl, back: sanitationUrl, backLabel: 'Today', body: lead + body });
 }
 
 function roundDrawer(d: RoundDetail, c: Choices, stock: RoundStock | null = null, P: SanitationPeople = noPeople) {
@@ -396,7 +332,7 @@ function roundDrawer(d: RoundDetail, c: Choices, stock: RoundStock | null = null
   const facts = `<dl class="san-facts"><dt>Where</dt><dd>${e(r.areaName)}${d.area?.location ? ' · ' + e(d.area.location) : ''}</dd><dt>When</dt><dd>${e(dayText(r.day, istDayOf(new Date().toISOString())))} ${e(clockText(r.start))}, ${e(finish.toLowerCase())}</dd>` +
     `<dt>Cleaner</dt><dd>${r.assignee ? e(nameOf(P, r.assignee.personId)) : 'Not given to anyone yet'}</dd><dt>Status</dt><dd>${e(roundWords(r))}</dd></dl>`;
   const record = `<dl data-round-detail="${e(r.number)}:${r.status}:${e(r.assignee?.personId ?? 'none')}${r.overdue ? ':overdue-' + r.overdue.kind : ''}"><dt>Status</dt><dd>${roundChip(r)}${r.escalation?.level ? ' · escalated level ' + r.escalation.level + ' (' + e(r.escalation.kind) + ')' : ''}</dd>` +
-      `<dt>Area</dt><dd>${d.view === 'reader' && d.area ? `<a data-opens-drawer href="${e(areaUrl(d.area.id))}">${e(r.areaCode)}</a>` : e(r.areaCode)} · ${e(label(areaCategoryLabels, r.category))}${d.area ? ' · ' + e(d.area.location) : ''}</dd>` +
+      `<dt>Area</dt><dd>${d.view === 'reader' && d.area ? `<a href="${e(areaUrl(d.area.id))}">${e(r.areaCode)}</a>` : e(r.areaCode)} · ${e(label(areaCategoryLabels, r.category))}${d.area ? ' · ' + e(d.area.location) : ''}</dd>` +
       `<dt>Cleaner</dt><dd>${r.assignee ? `${e(nameOf(P, r.assignee.personId))} (${e(r.assignee.personId)}, ${e(roleLabel(r.assignee.role))}) · given by ${e(nameOf(P, r.assignee.assignedBy))}` : 'Not assigned'}</dd>` +
       (sub ? `<dt>Recorded</dt><dd data-round-submission="${e(sub.by)}:${sub.late ? 'late' : 'on-time'}">${e(nameOf(P, sub.by))} · ${e(ist(sub.at))}${sub.late ? ' · ' + chip('late', 'warn') : ''}${sub.note ? ' · ' + e(sub.note) : ''}</dd>` : '') +
       (r.hold ? `<dt>Rooms held</dt><dd data-round-hold="${r.hold.roomIds.length}">${r.hold.roomIds.length} room(s) out of use since ${e(ist(r.hold.since))}</dd>` : '') +
@@ -406,7 +342,7 @@ function roundDrawer(d: RoundDetail, c: Choices, stock: RoundStock | null = null
       `<dt>Round</dt><dd>${e(r.number)}</dd><dt>Checklist</dt><dd>${e(r.checklistCode)} v${r.checklistVersion} · checksum ${e(r.checksum.slice(0, 12))}…</dd><dt>Scheduled</dt><dd>${e(nameOf(P, r.createdBy))} · ${e(ist(r.createdAt))}${r.seriesNumber ? ' · series ' + e(r.seriesNumber) : ''} · rules ${e(r.policy.source)}</dd></dl>` +
       (r.engagement ? `<p class="note" data-round-engagement="${e(r.engagement.number)}">Contractor crew round under ${e(r.engagement.number)} (${e(r.engagement.vendorName)}), rate ${e(String(r.engagement.rateMinor / 100))} per verified round${r.invoiceNumber ? ' · invoiced on ' + e(r.invoiceNumber) : ''}.</p>` : '') +
       (r.trigger ? `<p class="note" data-round-trigger="${e(r.trigger.sensorCode)}">Opened by sensor ${e(r.trigger.sensorCode)}: reading ${e(String(r.trigger.value))}. A person closes this round by independent inspection.</p>` : '');
-  return drawer({ id: 'sanitation-round-title', title: r.areaName, subtitle: `${dayText(r.day, istDayOf(new Date().toISOString()))} ${clockText(r.start)} · ${roundWords(r)}`, close: sanitationUrl,
+  return drawer({ id: 'sanitation-round-title', title: r.areaName, subtitle: `${dayText(r.day, istDayOf(new Date().toISOString()))} ${clockText(r.start)} · ${roundWords(r)}`, close: sanitationUrl, back: d.view === 'reader' ? roundsUrl : sanitationUrl, backLabel: d.view === 'reader' ? 'Rounds' : 'My cleaning work',
     body: turn + facts + itemsTable + actions + (stock ? roundStockSection(stock) : '') + inspections + reopen + assign + cancel +
       (linked.length ? section('Photos', photos(linked, 'Evidence photo for ' + r.number, 'data-round-photos')) : '') +
       moreDetails(record + trail(d.events) + `<h3>History</h3>${historyList(r.history)}`) });
@@ -438,12 +374,12 @@ function actionDrawer(d: ActionDetail, c: Choices, P: SanitationPeople = noPeopl
     : turnCard({ eyebrow: 'Done', tone: 'done', title: 'Fixed and rechecked', attr: 'verified', lead: e(a.verified ? `Rechecked by ${nameOf(P, a.verified.by)} at ${istClock(a.verified.at)}.` : '') });
   const record = `<dl data-action-detail="${e(a.number)}:${a.status}:${e(a.owner.personId)}${a.overdue ? ':overdue' : ''}"><dt>Status</dt><dd>${actionChip(a)}</dd><dt>Item</dt><dd>${e(a.itemRef)}. ${e(a.itemText)} ${severityChip(a.severity)}</dd>` +
       `<dt>Finding</dt><dd>${e(a.description)}</dd><dt>Owner</dt><dd>${e(nameOf(P, a.owner.personId))} (${e(a.owner.personId)}, ${e(roleLabel(a.owner.role))}) · given by ${e(nameOf(P, a.owner.assignedBy))}</dd><dt>Due</dt><dd>${e(ist(a.dueAt))}</dd>` +
-      `<dt>Round</dt><dd>${d.view === 'reader' ? `<a data-opens-drawer href="${e(roundUrl(a.roundId))}">${e(a.roundNumber)}</a>` : e(a.roundNumber)}</dd><dt>Fix number</dt><dd>${e(a.number)}</dd>` +
+      `<dt>Round</dt><dd>${d.view === 'reader' ? `<a href="${e(roundUrl(a.roundId))}">${e(a.roundNumber)}</a>` : e(a.roundNumber)}</dd><dt>Fix number</dt><dd>${e(a.number)}</dd>` +
       (a.kind === 'repair' ? `<dt>Maintenance</dt><dd data-action-work-order="${e(a.workOrderNumber ?? '')}:${e(d.workOrder?.status ?? 'none')}">${e(a.assetNumber ?? '')} · work order ${d.view === 'reader' && a.workOrderId ? `<a href="${e(workOrderUrl(a.workOrderId))}">${e(a.workOrderNumber ?? '')}</a>` : e(a.workOrderNumber ?? '')} · ${e(d.workOrder?.status ?? '')}</dd>` : '') +
       (a.completion ? `<dt>Done</dt><dd>${e(nameOf(P, a.completion.by))} · ${e(ist(a.completion.at))} · ${e(a.completion.note)}</dd>` : '') +
       (a.reworks.length ? `<dt>Sent back</dt><dd data-action-reworks="${a.reworks.length}">${a.reworks.map(x => `${e(nameOf(P, x.rejectedBy))} · ${e(ist(x.rejectedAt))} · ${e(x.note)}`).join('<br>')}</dd>` : '') +
       (a.verified ? `<dt>Verified</dt><dd>${e(nameOf(P, a.verified.by))} · ${e(ist(a.verified.at))}</dd>` : '') + '</dl>';
-  return drawer({ id: 'sanitation-action-title', title: 'Fix: ' + a.itemText, subtitle: `${a.areaCode} · ${a.status === 'open' ? 'due ' + istClock(a.dueAt) : a.status === 'done' ? 'waiting for a recheck' : 'rechecked'}`, close: sanitationUrl,
+  return drawer({ id: 'sanitation-action-title', title: 'Fix: ' + a.itemText, subtitle: `${a.areaCode} · ${a.status === 'open' ? 'due ' + istClock(a.dueAt) : a.status === 'done' ? 'waiting for a recheck' : 'rechecked'}`, close: sanitationUrl, back: d.view === 'reader' ? fixesUrl : sanitationUrl, backLabel: d.view === 'reader' ? 'Fixes' : 'My cleaning work',
     body: turn + reassign + (linked.length ? section('Photos', photos(linked, 'Corrective photo for ' + a.number, 'data-action-photos')) : '') +
       moreDetails(record + trail(d.events) + `<h3>History</h3>${historyList(a.history)}`) });
 }
@@ -453,7 +389,7 @@ function inboxDrawer(n: Inbox, P: SanitationPeople = noPeople) {
   const log = n.log ? section('Delivery log (this temple)', table({ caption: 'Notifications sent', head: ['Kind', 'Recipient', 'Channel', 'Status', 'Attempts', 'Record'], attrs: 'data-sanitation-notification-log', numeric: [4],
     rows: n.log.map(x => [e(label(notifyEventLabels, x.kind)), e(nameOf(P, x.recipient)), e(label(channelLabels, x.channel)), `<span data-delivery="${e(x.kind)}:${e(x.recipient)}:${e(x.channel)}:${e(x.status)}">${e(x.status)}</span>${x.permanentFailure ? ' ' + chip('permanent failure', 'danger') : ''}${x.receipt ? ` <span data-receipt="${e(x.kind)}:${e(x.recipient)}:${e(x.receipt.status)}">${chip('receipt: ' + x.receipt.status, x.receipt.status === 'delivered' ? 'ok' : 'danger')}</span>` : ''}${x.providerRef && x.channel === 'sms' ? ' <small>' + e(x.providerRef) + '</small>' : ''}${x.lastError ? ' <small>' + e(x.lastError) + '</small>' : ''}`, String(x.attempts), e(x.subjectNumber ?? '')]),
     empty: 'Nothing sent yet.' })) : '';
-  return drawer({ id: 'sanitation-inbox-title', title: 'Messages about cleaning', subtitle: 'New rounds, inspections due, fixes and late work', close: sanitationUrl,
+  return drawer({ id: 'sanitation-inbox-title', title: 'Messages about cleaning', subtitle: 'New rounds, inspections due, fixes and late work', close: sanitationUrl, back: sanitationUrl, backLabel: 'Today',
     body: table({ caption: 'Your messages', head: ['Message', 'When', ''], attrs: 'data-sanitation-inbox-list', rows, empty: 'No messages.' }) + (log ? moreDetails(log, 'Which messages were sent, and whether they arrived') : '') });
 }
 function summaryLine(s: Report['summary'], attr: string) {
@@ -464,7 +400,7 @@ function summaryLine(s: Report['summary'], attr: string) {
 function reportDrawer(r: Report, P: SanitationPeople = noPeople) {
   void P;
   const rows = r.byArea.map(x => [`${e(x.area.code)} ${e(x.area.name)}`, String(x.rounds), String(x.submitted), String(x.late), String(x.missed), String(x.inspected), String(x.firstTimePass), String(x.failedItems), String(x.actions), String(x.actionsOverdue), String(x.closed)]);
-  return drawer({ id: 'sanitation-report-title', title: 'How clean is the temple?', subtitle: `${r.from} to ${r.to}`, close: sanitationUrl,
+  return drawer({ id: 'sanitation-report-title', title: 'How clean is the temple?', subtitle: `${r.from} to ${r.to}`, close: sanitationUrl, back: sanitationUrl, backLabel: 'Today',
     body: `<p class="san-lead">Each place, how many rounds were done on time, and what keeps failing. Change the dates to look at another week.</p><form class="filters filters-inline" method="get" action="${sanitationReportUrl}" data-drawer-filter><label>From <input type="date" name="from" value="${e(r.from)}"></label><label>To <input type="date" name="to" value="${e(r.to)}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       summaryLine(r.summary, 'data-sanitation-summary') +
       table({ caption: 'By area', head: ['Area', 'Rounds', 'Recorded', 'Late', 'Missed', 'Inspected', 'First-time pass', 'Failed items', 'Actions', 'Overdue actions', 'Closed'], numeric: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], attrs: 'data-sanitation-report-areas', rows, empty: 'No areas.' }) +
@@ -474,39 +410,47 @@ function reportDrawer(r: Report, P: SanitationPeople = noPeople) {
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
+// A short list page of the module: its own heading and a way back to Today.
+const listPanel = (id: string, title: string, subtitle: string, body: string) => basicDrawer({ id: 'page-title', title, subtitle, close: sanitationUrl, back: sanitationUrl, backLabel: 'Today', body });
 export async function sanitationTemplePage(sanitation: Sanitation, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), ops?: Pick<HospitalityServices, 'sanitationContracts' | 'sanitationStock' | 'sanitationSensors' | 'sanitation'>, P: SanitationPeople = noPeople): Promise<Routed> {
-  // Accounts, finance and stores staff reach only the operations screens; they may not read the board itself.
+  // Accounts, finance and stores staff reach only the operations screens (each one a full page); they may not read the board itself.
   if (ops && isOpsPath(b)) {
-    const board = await sanitation.overview(session, { from: query.get('from') ?? undefined }).then(v => templePage(v, name, P), error => {
-      if (error instanceof AccessError && error.status === 403) return drawer({ id: 'page-title', title: 'Cleanliness and sanitation', subtitle: name, close: '/temple', body: '<p class="note">Operations screens open from the buttons below.</p>' });
-      throw error;
-    });
     const panel = await sanitationOpsDrawer(ops, session, [b, c], P);
-    return panel ? { main: board, drawer: panel } : null;
+    return panel ? { main: panel } : null;
   }
-  const v = await sanitation.overview(session, { from: query.get('from') ?? undefined }).catch(error => {
+  const readOverview = () => sanitation.overview(session, { from: query.get('from') ?? undefined });
+  const contractsOf = () => ops ? ops.sanitationContracts.overview(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; }) : Promise.resolve(null);
+  // The decisions page also opens for the people who hold only an approval or a payment (no board).
+  if (b === 'decisions' && !c) {
+    const [v, cv] = await Promise.all([readOverview().catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; }), contractsOf()]);
+    return v || cv ? { main: listPanel('sanitation-decisions-title', 'Decisions', `${name} · what waits for you`, decisionsPage(v, cv, P)) } : null;
+  }
+  const v = await readOverview().catch(error => {
     if (error instanceof AccessError && error.status === 403 && error.message === 'crew_not_engaged') return null;
     throw error;
   });
-  if (!v) return { main: drawer({ id: 'page-title', title: 'Cleanliness and sanitation', subtitle: name, close: '/temple',
+  if (!v) return { main: drawer({ id: 'page-title', title: 'Cleanliness and sanitation', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview',
     body: '<p>This assignment has no active sanitation contract. Choose an assignment with an active cleaning contract to view rounds.</p><p><a href="/staff/sign-in?manage">My assignment</a> · <a href="/temple">Temple workspace</a></p>' }) };
-  const main = templePage(v, name, P);
-  if (!b) return { main };
   const choices = () => sanitation.choices(session);
-  if (b === 'areas' && c === 'new') return { main, drawer: newAreaDrawer(v, await choices(), P) };
-  if (b === 'areas' && c) { const d = await optional(() => sanitation.area(session, c)); return d ? { main, drawer: areaDrawer(d, await choices(), P) } : null; }
-  if (b === 'checklists' && !c) return { main, drawer: checklistsDrawer(v, P) };
-  if (b === 'checklists' && c) { const d = await optional(() => sanitation.checklist(session, c)); return d ? { main, drawer: checklistDrawer(d, P) } : null; }
-  if (b === 'schedule' && !c) return { main, drawer: scheduleDrawer(v, await choices(), query.get('area'), P) };
-  if (b === 'rounds' && c) { const d = await optional(() => sanitation.round(session, c)); const stock = d && ops ? await optional(() => ops.sanitationStock.roundStock(session, c)).catch(() => null) : null; return d ? { main, drawer: roundDrawer(d, await choices(), stock, P), scripts } : null; }
-  if (b === 'actions' && c) { const d = await optional(() => sanitation.action(session, c)); return d ? { main, drawer: actionDrawer(d, await choices(), P), scripts } : null; }
-  if (b === 'notifications' && !c) return { main, drawer: inboxDrawer(await sanitation.notifications(session), P) };
-  if (b === 'report' && !c) return v.mode === 'temple' ? { main, drawer: reportDrawer(await sanitation.report(session, { from: query.get('from'), to: query.get('to') }), P) } : null;
+  if (!b) return { main: templePage(v, v.ops.contracts ? await contractsOf() : null, name, P) };
+  const full = v.mode === 'temple';
+  if (b === 'areas' && !c) return full ? { main: listPanel('sanitation-areas-title', 'Areas', `${name} · places that are cleaned on a schedule`, areasPage(v, x => label(areaCategoryLabels, x))) } : null;
+  if (b === 'areas' && c === 'new') return { main: newAreaDrawer(v, await choices(), P) };
+  if (b === 'areas' && c) { const d = await optional(() => sanitation.area(session, c)); return d ? { main: areaDrawer(d, await choices(), P) } : null; }
+  if (b === 'rounds' && !c) return { main: listPanel('sanitation-rounds-title', full ? 'Rounds' : 'My rounds', `${name} · ${v.from} to ${v.to} (IST)`, roundsPage(v, P)) };
+  if (b === 'actions' && !c) return { main: listPanel('sanitation-fixes-title', full ? 'Fixes' : 'My fixes', `${name} · what failed inspection`, fixesPage(v, P)) };
+  if (b === 'checklists' && !c) return { main: checklistsDrawer(v, P) };
+  if (b === 'checklists' && c) { const d = await optional(() => sanitation.checklist(session, c)); return d ? { main: checklistDrawer(d, P) } : null; }
+  if (b === 'schedule' && !c) return { main: scheduleDrawer(v, await choices(), query.get('area'), P) };
+  if (b === 'rounds' && c) { const d = await optional(() => sanitation.round(session, c)); const stock = d && ops ? await optional(() => ops.sanitationStock.roundStock(session, c)).catch(() => null) : null; return d ? { main: roundDrawer(d, await choices(), stock, P), scripts } : null; }
+  if (b === 'actions' && c) { const d = await optional(() => sanitation.action(session, c)); return d ? { main: actionDrawer(d, await choices(), P), scripts } : null; }
+  if (b === 'notifications' && !c) return { main: inboxDrawer(await sanitation.notifications(session), P) };
+  if (b === 'report' && !c) return full ? { main: reportDrawer(await sanitation.report(session, { from: query.get('from'), to: query.get('to') }), P) } : null;
   return null;
 }
 
 function ministryPage(v: MinistryView) {
-  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministrySanitationTempleUrl(x.temple.id))}" data-ministry-sanitation="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
+  const rows = v.rows.map(x => [`<a href="${e(ministrySanitationTempleUrl(x.temple.id))}" data-ministry-sanitation="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
     `<span data-ministry-sanitation-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
     String(x.rounds), `${x.submitted} (${x.submittedLate} late)`, `<span data-ministry-sanitation-missed="${e(x.temple.id)}:${x.missed}">${x.missed ? chip(String(x.missed), 'danger') : '0'}</span>`,
     `${x.firstTimePass} of ${x.inspected}`, String(x.failedCritical), `<span data-ministry-sanitation-actions="${e(x.temple.id)}:${x.actionsOpen}:${x.actionsOverdue}">${x.actionsOpen}${x.actionsOverdue ? ' · ' + chip(x.actionsOverdue + ' overdue', 'danger') : ''}</span>`, String(x.roomsOnHold)]);
@@ -526,11 +470,14 @@ function ministryPage(v: MinistryView) {
   const top = toDecide.length ? turnCard({ eyebrow: 'Your turn', title: toDecide.length === 1 ? `Approve cleaning for ${toDecide[0].temple.name}` : `Approve cleaning for ${toDecide.length} temples`, attr: 'ministry-decide',
       lead: `${toDecide.map(x => e(x.temple.name)).join(', ')} asked to change the cleaning module (${toDecide.map(x => e(x.pendingChange!.from) + ' to ' + e(x.pendingChange!.to)).join(', ')}). Write a short reason and approve in the list below.`,
       act: '<a class="button" href="#san-modules">Go to the approval</a>' })
-    : `<ul class="san-cards" data-ministry-sanitation-cards="${worry.length}">${(worry.length ? worry : v.rows).slice(0, 6).map(x => `<li class="san-card" data-tone="${x.missed || x.actionsOverdue || x.failedCritical ? 'late' : 'ok'}"><a data-opens-drawer href="${e(ministrySanitationTempleUrl(x.temple.id))}"><b>${e(x.temple.name)}</b>` +
-      `<span class="san-words">${x.module !== 'active' ? 'Cleaning module not open' : x.missed || x.actionsOverdue || x.failedCritical ? [x.missed ? x.missed + ' missed round(s)' : '', x.actionsOverdue ? x.actionsOverdue + ' late fix(es)' : '', x.failedCritical ? x.failedCritical + ' serious failure(s)' : ''].filter(Boolean).join(' · ') : `${x.submitted} of ${x.rounds} rounds done, nothing late`}</span></a></li>`).join('')}</ul>`;
+    : card(worry.length ? 'Temples that need a look' : 'Temples', `<div data-ministry-sanitation-cards="${worry.length}">${(worry.length ? worry : v.rows).slice(0, 6).map(x => {
+      const late = x.missed || x.actionsOverdue || x.failedCritical;
+      const words = x.module !== 'active' ? 'Cleaning module not open' : late ? [x.missed ? x.missed + ' missed round(s)' : '', x.actionsOverdue ? x.actionsOverdue + ' late fix(es)' : '', x.failedCritical ? x.failedCritical + ' serious failure(s)' : ''].filter(Boolean).join(' · ') : `${x.submitted} of ${x.rounds} rounds done, nothing late`;
+      return job(x.temple.name, words, btn('Open', ministrySanitationTempleUrl(x.temple.id), false), late ? 'data-urgent' : '');
+    }).join('') || '<p class="pa-none">No temples in your scope.</p>'}</div>`);
   const modulesSection = modules.replace('<section class="section"', '<section class="section" id="san-modules"');
   return drawer({ id: 'page-title', title: 'Temple cleanliness and sanitation', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministrySanitationRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-sanitation-rules>Cleaning rules</a>`,
+    actions: `<a class="button btn-secondary" href="${ministrySanitationRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-sanitation-rules>Cleaning rules</a>`,
     body: top +
       (toDecide.length ? modulesSection : '') +
       moreDetails(`<p class="note">Read only. Rounds, inspections, corrective actions and escalations for the temples in your scope (${w} days back and ahead). Cleaner and owner identities, photos and free-text findings stay with each temple; nothing can be scheduled or changed from here.</p>` +
@@ -552,7 +499,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
     rows: t.overdueRounds.map(r => [`<span data-ministry-overdue-round="${e(r.number)}:${e(r.overdue)}">${e(r.number)}</span>`, e(r.areaCode), `${e(r.day)} ${e(r.start)}`, e(r.overdue), r.escalation ? 'L' + r.escalation : '—', r.cleaner ? e(r.cleaner) : '<span class="muted">withheld</span>']), empty: 'None.' });
   const actions = table({ caption: 'Corrective actions not verified', head: ['Action', 'Area', 'Severity', 'Kind', 'Due', 'Status', 'Owner'], attrs: 'data-ministry-sanitation-open-actions',
     rows: t.openActions.map(a => [e(a.number), e(a.areaCode), severityChip(a.severity), e(a.kind) + (a.workOrderNumber ? ' · ' + e(a.workOrderNumber) : ''), e(ist(a.dueAt)), `<span data-ministry-action="${e(a.number)}:${a.status}${a.overdue ? ':overdue' : ''}">${actionChip({ ...a, escalation: { level: a.escalation } })}</span>`, a.owner ? e(a.owner) : '<span class="muted">withheld</span>']), empty: 'None.' });
-  return drawer({ id: 'ministry-sanitation-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministrySanitationUrl,
+  return drawer({ id: 'ministry-sanitation-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministrySanitationUrl, back: ministrySanitationUrl, backLabel: 'All temples',
     body: summaryLine(t.summary as Report['summary'], 'data-ministry-sanitation-summary') + operations(t.operations) + section('Areas', areas) + section('Overdue rounds', overdue) + section('Corrective actions', actions) });
 }
 type ParamSpec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };
@@ -570,11 +517,11 @@ function ministryRulesDrawer(v: RulesView, settings: SanitationSettings) {
   const rows = v.rules.map(r => {
     const def = sanitationRules.find(x => x.id === r.id)!;
     const proposed = Object.keys(def.parameters).map(k => `${k}: ${JSON.stringify((settings as unknown as Record<string, unknown>)[k])}`).join('; ');
-    return [`<a data-opens-drawer href="${e(ministrySanitationRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
+    return [`<a href="${e(ministrySanitationRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
   });
-  return drawer({ id: 'rules-title', title: 'Sanitation rules SN-1 to SN-12', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministrySanitationUrl,
+  return drawer({ id: 'rules-title', title: 'Sanitation rules SN-1 to SN-12', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministrySanitationUrl, back: ministrySanitationUrl, backLabel: 'Cleaning by temple',
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the sanitation module is refused until every rule has a departmental decision; versions recorded by synthetic demo accounts never count.</p>' +
       `<form class="filters filters-inline" method="get" action="${ministrySanitationRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-sanitation-rules', rows, empty: '' }) });
@@ -598,14 +545,14 @@ function ministryRuleDrawer(v: RulesView, ruleId: string, settings: SanitationSe
   const versions = table({ caption: 'Versions', head: ['Version', 'Status', 'Parameters', 'Proposed', 'Review', 'Decision'], attrs: 'data-rule-versions',
     rows: r.versions.map(x => [String(x.version), `<span data-rule-version="${x.version}:${e(x.status)}${x.synthetic ? ':synthetic' : ''}">${e(x.status)}${x.synthetic ? ' (synthetic)' : ''}</span>`, `<small>${e(JSON.stringify(x.parameters))}</small>`, `${e(x.proposedBy)} · ${e(ist(x.proposedAt))}`,
       x.review ? `${e(x.review.by)}: ${e(x.review.recommendation)}` : '—', x.decision ? `${e(x.decision.outcome)} · ${e(x.decision.orderReference)} (${e(x.decision.orderDate)}) · ${e(x.decision.authority)} · recorded by ${e(x.decision.by)}` : '—']), empty: 'No versions yet.' });
-  return drawer({ id: 'rule-title', title: `${ruleId} ${def.title}`, subtitle: r.approved ? `Approved version ${r.approved.version}${r.approved.synthetic ? ' (synthetic fixture, local only)' : ''}` : 'Pending departmental decision', close: ministrySanitationRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction),
+  return drawer({ id: 'rule-title', title: `${ruleId} ${def.title}`, subtitle: r.approved ? `Approved version ${r.approved.version}${r.approved.synthetic ? ' (synthetic fixture, local only)' : ''}` : 'Pending departmental decision', close: ministrySanitationRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction), back: ministrySanitationRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction), backLabel: 'Cleaning rules',
     body: `<p><strong>Proposed rule:</strong> ${e(def.rule)}</p><p><strong>Rationale:</strong> ${e(def.rationale)}</p><p><strong>Required approver:</strong> ${e(def.approver)}</p>` + versions + propose + review + decide });
 }
 export async function sanitationMinistryPage(h: { sanitation: Sanitation; rules: PilotRules }, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
   // Registry operators and approvers without oversight permission reach the rules only.
   const v = await h.sanitation.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
   const main = v ? ministryPage(v) : drawer({ id: 'page-title', title: 'Temple cleanliness and sanitation', subtitle: 'Sanitation rules', close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministrySanitationRulesUrl}" data-ministry-sanitation-rules>Cleaning rules</a>`,
+    actions: `<a class="button btn-secondary" href="${ministrySanitationRulesUrl}" data-ministry-sanitation-rules>Cleaning rules</a>`,
     body: '<p class="note">Your assignment does not include oversight of temple sanitation; you can work on the sanitation rules.</p>' });
   if (!v && b === 'temples') return null;
   if (!b) return { main };

@@ -456,6 +456,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Cleanliness and sanitation (mirrors src/sanitation.ts overview: readers, assigned cleaners and action owners, checklist approvers).
       sanitation: !!hospitality && has(...sanitationPolicy.permissions.read, ...sanitationPolicy.permissions.assigned, sanitationPolicy.permissions.approveChecklist, sanitationPolicy.permissions.invoiceRecord,
         sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
+      // Its pages by job: the whole board, the cleaner's own work, scheduling and setup, decisions, contractors and payments, supplies.
+      sanitationBoard: !!hospitality && has(...sanitationPolicy.permissions.read),
+      sanitationSchedule: !!hospitality && has(sanitationPolicy.permissions.schedule),
+      sanitationSetup: !!hospitality && has(sanitationPolicy.permissions.configure),
+      sanitationDecisions: !!hospitality && has(sanitationPolicy.permissions.approveChecklist, sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.invoiceRecord),
+      sanitationContracts: !!hospitality && has(...sanitationPolicy.permissions.read, sanitationPolicy.permissions.invoiceRecord, sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease),
+      sanitationStock: !!hospitality && has(...sanitationPolicy.permissions.read, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
       // Festival control (mirrors src/festival.ts overview: readers, marshals and volunteers).
       festivals: !!hospitality && has(...festivalPolicy.permissions.read, festivalPolicy.permissions.staff, festivalPolicy.permissions.report),
       // Government oversight (mirrors src/oversight-views.ts board: executive officers and temple operations readers).
