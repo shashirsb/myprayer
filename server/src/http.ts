@@ -458,6 +458,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
       // Its pages by job: the whole board, the cleaner's own work, scheduling and setup, decisions, contractors and payments, supplies.
       sanitationBoard: !!hospitality && has(...sanitationPolicy.permissions.read),
+      sanitationReport: !!hospitality && has(...sanitationPolicy.permissions.read.filter(x => x !== 'audit.read')),
       sanitationSchedule: !!hospitality && has(sanitationPolicy.permissions.schedule),
       sanitationSetup: !!hospitality && has(sanitationPolicy.permissions.configure),
       sanitationDecisions: !!hospitality && has(sanitationPolicy.permissions.approveChecklist, sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.invoiceRecord),

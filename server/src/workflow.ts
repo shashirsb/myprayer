@@ -74,6 +74,7 @@ const tasks: Record<string, string> = {
   '/temple/sanitation/contracts': 'cleaning contractors crews engagements invoices payouts',
   '/temple/sanitation/stock': 'cleaning supplies consumables stock phenyl',
   '/temple/sanitation/report': 'cleaning report',
+  '/temple/sanitation/notifications': 'cleaning messages sms notifications',
   '/temple/estate': 'rent lease property land',
   '/temple/estate/properties': 'property properties land shop building register add propose auction encroachment deed',
   '/temple/estate/leases': 'lease leases tenant renew close approve revise rent agreement',
