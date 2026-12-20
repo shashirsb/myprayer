@@ -1296,6 +1296,41 @@ main:has([data-am-page]) [data-pa=values] .pa-job .chip{white-space:normal}
 [data-am-page^="amenities"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
 [data-am-page^="amenities"] .pa-job[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
 [data-am-page^="amenities"] details.note{margin:8px 0}
+
+/* Tenders, contracts and works (module 16): the same cards as E-tickets and Pilgrim amenities. Colours: black, white, red, yellow and their shades only. */
+[data-am-page^="tenders"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+[data-am-page^="tenders"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
+[data-am-page^="tenders"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+[data-am-page^="tenders"] .pa-card form label.inline{display:flex;gap:8px;align-items:center;font-weight:400}
+[data-am-page^="tenders"] .pa-card form fieldset{border:1px solid #e3e3e3;border-radius:10px;padding:10px 12px}
+[data-am-page^="tenders"] .pa-card form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;font-weight:400}
+[data-am-page^="tenders"] .pa-card table td form{margin:6px 0 0}
+[data-am-page^="tenders"] .pa-actions .button{margin:0}
+[data-am-page^="tenders"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+[data-am-page^="tenders"] .pa-job[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
+[data-am-page^="tenders"] details.note{margin:8px 0}
+[data-am-page^="tenders"] .pa-card table{width:100%;border-collapse:collapse}
+[data-am-page^="tenders"] .pa-card .path-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+[data-am-page^="tenders"] .pa-card .path-links>span{width:100%;color:#555;font-size:14px}
+[data-am-page^="tenders"] .pa-card .timeline{display:flex;gap:6px 14px;flex-wrap:wrap;list-style:none;padding:0;margin:10px 0}
+[data-am-page^="tenders"] .pa-card .tender-signpost .path-who{margin-top:10px}
+main:has([data-am-page^="tenders"]) .eticket-path{margin:0 0 16px}
+main:has([data-am-page^="tenders"]) .eticket-path.works-card .works-rows{list-style:none;padding:0;margin:12px 0}
+[data-am-page^="tenders"] .pa-job{box-sizing:border-box;max-width:100%}
+@media (max-width:520px){[data-am-page^="tenders"] .pa-job{flex-wrap:wrap}[data-am-page^="tenders"] .pa-job .am-two-btn{justify-content:flex-start}}
+/* Jewellery & Heritage (module 15): the same cards as E-tickets and Amenities. Colours: black, white, red, yellow and their shades only. */
+[data-am-page^="heritage"] .pa-two .am-people{grid-template-columns:minmax(0,1fr)}
+[data-am-page^="heritage"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
+[data-am-page^="heritage"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+[data-am-page^="heritage"] .pa-card form label.inline{display:flex;gap:8px;align-items:center;font-weight:400}
+[data-am-page^="heritage"] .pa-card form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;font-weight:400}
+[data-am-page^="heritage"] .pa-actions .button{margin:0}
+[data-am-page^="heritage"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+[data-am-page^="heritage"] .pa-job[data-urgent],[data-am-page^="heritage"] tr[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
+[data-am-page^="heritage"] .pa-inline{padding:0 0 10px}
+[data-am-page^="heritage"] details.note{margin:8px 0}
+@media (max-width:640px){[data-am-page^="heritage"] .pa-card table{display:block;overflow-x:auto;max-width:100%}}
+
 /* Pilgrim sanitation (module 14): the same cards as E-tickets and Assets. Colours: black, white, red, yellow and their shades only. */
 [data-am-page^="sanitation"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
 [data-am-page^="sanitation"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
