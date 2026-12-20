@@ -1466,3 +1466,6 @@ body.signin .signin-tag{align-self:auto;margin:0}
   body.signin .signin-tag{order:1}
   body.signin .signin-word{order:2;flex-basis:100%;font-size:22px}
 }
+/* Tagline 50% bigger (Shashi, 2026-12-20). */
+body.signin .signin-tag{font-size:clamp(16.5px,1.125vw,21px)}
+@media (max-width:959px){body.signin .signin-tag{font-size:18px}}
