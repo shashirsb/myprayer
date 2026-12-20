@@ -20,12 +20,13 @@ import type { Rituals } from './rituals.ts';
 import type { RitualConfig } from './rituals-calendar.ts';
 import { blackoutCategoryLabels, cancelCategoryLabels, channelLabels, notifyEventLabels, qualificationLabels, repeatLabels, ritualRules, sourceKindLabels, tithiNames, weekdayLabels } from './rituals-policy.ts';
 import type { RitualSettings, RuleSource } from './rituals-policy.ts';
-import { calendarUrl, pageBody, todayBoard } from './rituals-board.ts';
+import { calendarUrl, pageBody, stripDrawerLinks, todayBoard } from './rituals-board.ts';
 import { dayLabel, longDay, helpBox, moreDetails, nameOf, nextLine, noPeople, roleCard, todayCard, toolsGrid } from './rituals-ux.ts';
 import type { RitualPeople } from './rituals-ux.ts';
 
 const e = escapeHtml;
-type Routed = { main: Panel; drawer?: Panel } | null;
+// panel: the same content as a drawer, for the Ministry's temple-administration console (src/http.ts), which shows it beside other temple modules.
+type Routed = { main: Panel; drawer?: Panel; panel?: Panel } | null;
 type Overview = Awaited<ReturnType<Rituals['overview']>>;
 type OccurrenceDetail = Awaited<ReturnType<Rituals['occurrence']>>;
 type SeriesDetail = Awaited<ReturnType<Rituals['series']>>;
@@ -120,8 +121,8 @@ function calendarPage(v: Overview, templeName: string, people: RitualPeople = no
       '<p>The ritual lead schedules approved sevas and assigns qualified priests. Priests cannot have overlapping rituals at any temple. Blackout dates are excluded. The assigned priest records completion. The ritual lead can reschedule or cancel. Cancellation closes matching booking slots and opens refunds for review. Every action and refusal is recorded.</p></details>'
     : '<p class="note">You see the rituals assigned to you. Record each one as performed after it starts.</p>';
   return drawer({ id: 'page-title', title: 'Calendar', subtitle: `${templeName} · today ${longDay(v.today)}`, close: ritualsUrl, back: ritualsUrl, backLabel: 'Ritual calendar today', actions,
-    body: module + nav + overdue + section('Calendar', calendar) + festivals + section('Blackout days', blackouts) + sevas +
-      moreDetails('More details: rules in effect and how it works', how + rulesNote(v.rules, v.productionReady)) });
+    body: stripDrawerLinks(module + nav + overdue + section('Calendar', calendar) + festivals + section('Blackout days', blackouts) + sevas +
+      moreDetails('More details: rules in effect and how it works', how + rulesNote(v.rules, v.productionReady))) });
 }
 function newRitualDrawer(v: Overview, q: URLSearchParams) {
   const s = v.settings;
@@ -392,13 +393,21 @@ async function ministryPage(v: MinistryView, x: MinistryExtras = {}) {
   const sentence = !v.rows.length ? 'No temples in your scope have the ritual calendar.' : attention.length
     ? `${attention.length} of ${v.rows.length} temple${v.rows.length > 1 ? 's' : ''} need${attention.length > 1 ? '' : 's'} a look. Call the temple's Executive Officer; nothing can be changed from here.`
     : `All ${v.rows.length} temple${v.rows.length > 1 ? 's are' : ' is'} on track: every ritual ended so far is recorded and every coming one has a priest.`;
-  const card = `<div class="eticket-path ritual-today" data-ritual-today="ministry"><header class="path-top"><div><span class="path-kicker">Temple ritual calendars</span><p class="path-lead">${sentence}</p></div></header>` +
-    (list ? `<p class="ritual-h">Needs a look</p><ul class="ritual-rows">${list}</ul>` : '') + '</div>';
+  const jobsHtml = attention.map((t, i) => {
+    const what = [t.overdue ? `${t.overdue} ritual${t.overdue > 1 ? 's' : ''} ended with nothing recorded` : '', t.unassignedAhead ? `${t.unassignedAhead} coming ritual${t.unassignedAhead > 1 ? 's have' : ' has'} no priest yet` : ''].filter(Boolean).join(' · ');
+    return `<div class="pa-job" data-ritual-row="${e(t.temple.id)}:${t.overdue ? 'late' : 'open'}"><div><b>${e(t.temple.name)}</b><span>${e(what)} · ${eoLine(eos[i])}</span></div>` +
+      `<div><a class="button" href="${e(ministryRitualsTempleUrl(t.temple.id))}">Open</a></div></div>`;
+  }).join('');
+  const tile = (l: string, n: number, href: string) => `<a class="pa-tile am-tile" href="${e(href)}"><small>${e(l)}</small><b>${n}</b><span>&nbsp;</span></a>`;
+  const sum = (f: (r: MinistryView['rows'][number]) => number) => v.rows.reduce((n, r) => n + f(r), 0);
+  const card = `<div class="pa-page" data-am-page="today" data-ritual-today="ministry"><div class="pa-card" data-pa="first"><h2>Temples that need a look</h2><p class="pa-lead">${e(sentence)}</p>` +
+    (jobsHtml || '<p class="pa-none">Nothing needs a call today.</p>') + '</div>' +
+    `<div class="pa-tiles" data-pa="tiles">${tile('Temples', v.rows.length, ministryRitualsUrl)}${tile('Coming up', sum(r => r.scheduledAhead), ministryRitualsUrl)}${tile('Without a priest', sum(r => r.unassignedAhead), ministryRitualsUrl)}${tile('Not recorded', sum(r => r.overdue), ministryRitualsUrl)}</div></div>`;
   return drawer({ id: 'page-title', title: 'Temple ritual calendars', subtitle: `${v.rows.length} temple${v.rows.length === 1 ? '' : 's'} · today ${longDay(v.today)}`, close: '/ministry',
-    body: card + ministryTools(v.scope.jurisdiction) + `<p class="ritual-h ritual-full">All temples</p>` +
+    body: card + `<div class="pa-page"><div class="pa-card">` + ministryTools(v.scope.jurisdiction) +
       section('Temples', table({ caption: 'Ritual calendars by temple', head: ['Temple', `Next ${w} days`, `Done, last ${w} days`, `Cancelled, last ${w} days`, 'Not recorded', 'Closed days ahead'],
         numeric: [2, 3, 4, 5], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-rituals-table' })) +
-      moreDetails('More details: what this page shows', `<p class="note">Read only. Scheduled, fulfilled, cancelled and overdue rituals and blackout days for the temples in your scope (${e(v.scope.stateScope)}${v.scope.jurisdiction ? ' · ' + e(v.scope.jurisdiction) : ''}). Priest identities and free-text reasons stay with each temple; nothing can be scheduled or changed from here.</p>`) });
+      moreDetails('More details: what this page shows', `<p class="note">Read only. Scheduled, fulfilled, cancelled and overdue rituals and blackout days for the temples in your scope (${e(v.scope.stateScope)}${v.scope.jurisdiction ? ' · ' + e(v.scope.jurisdiction) : ''}). Priest identities and free-text reasons stay with each temple; nothing can be scheduled or changed from here.</p>`) + '</div></div>' });
 }
 function ministryTempleDrawer(t: MinistryTemple, eo?: Person) {
   const w = t.summary.windowDays;
@@ -486,13 +495,15 @@ export async function ritualsMinistryPage(h: { rituals: Rituals; rules: PilotRul
   // Registry operators and approvers, and catalogue reviewers, reach the sources and rules without oversight of temple calendars.
   const v = await h.rituals.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
   const roster = x.roster ?? noPeople;
-  const main = v ? await ministryPage(v, x) : drawer({ id: 'page-title', title: 'Ritual calendar', subtitle: 'Statewide panchanga and ritual rules', close: '/ministry',
+  const raw = v ? await ministryPage(v, x) : drawer({ id: 'page-title', title: 'Ritual calendar', subtitle: 'Statewide panchanga and ritual rules', close: '/ministry',
     body: '<div class="eticket-path ritual-today" data-ritual-today="ministry"><header class="path-top"><div><span class="path-kicker">Ritual calendar</span><p class="path-lead">You look after the statewide panchanga that temples use for festival dates, and the ritual rules. Temple calendars themselves are watched by the deputy commissioner.</p></div></header></div>' + ministryTools() });
+  const main = drawer({ ...raw.options, body: stripDrawerLinks(raw.options.body) });
   if (!v && b === 'temples') return null;
+  const asPage = (d: Panel, kind: string) => drawer({ ...d.options, close: ministryRitualsUrl, back: d.options.back ?? ministryRitualsUrl, backLabel: d.options.backLabel ?? 'Ritual calendars', body: pageBody(d.options.body, kind) });
   if (!b) return { main };
-  if (b === 'temples' && c) return { main, drawer: ministryTempleDrawer(await h.rituals.ministryTemple(session, c), await x.eo?.(c).catch(() => undefined)) };
-  if (b === 'sources' && !c) { const d = ministrySourcesDrawer(await h.rituals.config.sources(session), roster); return d ? { main, drawer: d } : null; }
-  if (b === 'sources' && c) { const d = await optional(() => h.rituals.config.source(session, c)); return d ? { main, drawer: sourceDrawer(d, ministrySourcesUrl) } : null; }
+  if (b === 'temples' && c) { const d = ministryTempleDrawer(await h.rituals.ministryTemple(session, c), await x.eo?.(c).catch(() => undefined)); return { main: asPage(d, 'ministry-temple'), panel: d }; }
+  if (b === 'sources' && !c) { const d = ministrySourcesDrawer(await h.rituals.config.sources(session), roster); return d ? { main: asPage(d, 'ministry-sources'), panel: d } : null; }
+  if (b === 'sources' && c) { const d = await optional(() => h.rituals.config.source(session, c)); if (!d) return null; const p = sourceDrawer(d, ministrySourcesUrl); return { main: asPage(p, 'ministry-source'), panel: p }; }
   if (b === 'rules') {
     const districts = await x.districts?.().catch(() => []) ?? [];
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'CR' }).catch(error => {
@@ -500,11 +511,11 @@ export async function ritualsMinistryPage(h: { rituals: Rituals; rules: PilotRul
       if (!c && !query.get('jurisdiction') && error instanceof AccessError && error.status === 403) return null;
       throw error;
     });
-    if (!rv) return { main, drawer: drawer({ id: 'rules-title', title: 'Ritual rules', subtitle: 'Choose a district', close: ministryRitualsUrl,
-      body: `<div class="ritual-summary"><p class="ritual-sentence">Rules apply to one district. Choose the district whose rules you want to see.</p></div>` + districtPicker(districts) }) };
+    if (!rv) { const pick = drawer({ id: 'rules-title', title: 'Ritual rules', subtitle: 'Choose a district', close: ministryRitualsUrl,
+      body: `<div class="ritual-summary"><p class="ritual-sentence">Rules apply to one district. Choose the district whose rules you want to see.</p></div>` + districtPicker(districts) }); return { main: asPage(pick, 'ministry-rules'), panel: pick }; }
     const settings = (await import('./rituals-policy.ts')).ritualDefaults;
-    if (!c) return { main, drawer: ministryRulesDrawer(rv, settings, districts) };
-    if (rv.rules.some(r => r.id === c)) return { main, drawer: ministryRuleDrawer(rv, c, settings) };
+    if (!c) { const d = ministryRulesDrawer(rv, settings, districts); return { main: asPage(d, 'ministry-rules'), panel: d }; }
+    if (rv.rules.some(r => r.id === c)) { const d = ministryRuleDrawer(rv, c, settings); return { main: asPage(d, 'ministry-rule'), panel: d }; }
   }
   return null;
 }

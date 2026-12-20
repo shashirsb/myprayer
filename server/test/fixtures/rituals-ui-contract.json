@@ -5139,22 +5139,14 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-b",
-    "/ministry/rituals/temples/{temple a}"
+    "/ministry/rituals"
    ]
   },
   "/ministry/rituals/sources": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-b",
-    "/ministry/rituals/temples/{temple a}"
+    "/ministry/rituals"
    ]
   },
   "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
@@ -5162,21 +5154,25 @@
    "forms": [],
    "links": [
     "/ministry/rituals",
-    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-b",
-    "/ministry/rituals/temples/{temple a}"
+    "/ministry/rituals/rules/CR-10?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-11?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-12?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-2?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-3?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-4?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-5?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-6?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-7?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-8?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-9?jurisdiction=syn-dist-1"
    ]
   },
   "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-b",
-    "/ministry/rituals/temples/{temple a}"
+    "/ministry/rituals"
    ]
   },
   "/temple/rituals/calendar": {
@@ -5270,10 +5266,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules?jurisdiction=syn-dist-2",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-c"
+    "/ministry/rituals"
    ]
   },
   "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
@@ -5281,19 +5274,25 @@
    "forms": [],
    "links": [
     "/ministry/rituals",
-    "/ministry/rituals/rules?jurisdiction=syn-dist-2",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-c"
+    "/ministry/rituals/rules/CR-10?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-11?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-12?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-2?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-3?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-4?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-5?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-6?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-7?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-8?jurisdiction=syn-dist-2",
+    "/ministry/rituals/rules/CR-9?jurisdiction=syn-dist-2"
    ]
   },
   "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules?jurisdiction=syn-dist-2",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-c"
+    "/ministry/rituals"
    ]
   },
   "/temple/rituals/calendar": {
@@ -5386,24 +5385,14 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-b",
-    "/ministry/rituals/temples/syn-temple-c",
-    "/ministry/rituals/temples/{temple a}"
+    "/ministry/rituals"
    ]
   },
   "/ministry/rituals/sources": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-b",
-    "/ministry/rituals/temples/syn-temple-c",
-    "/ministry/rituals/temples/{temple a}"
+    "/ministry/rituals"
    ]
   },
   "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
@@ -5411,23 +5400,27 @@
    "forms": [],
    "links": [
     "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-b",
-    "/ministry/rituals/temples/syn-temple-c",
-    "/ministry/rituals/temples/{temple a}"
+    "/ministry/rituals/rules/CR-10?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-11?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-12?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-2?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-3?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-4?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-5?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-6?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-7?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-8?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-9?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-2"
    ]
   },
   "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources",
-    "/ministry/rituals/temples/syn-temple-b",
-    "/ministry/rituals/temples/syn-temple-c",
-    "/ministry/rituals/temples/{temple a}"
+    "/ministry/rituals"
    ]
   },
   "/temple/rituals/calendar": {
@@ -5566,9 +5559,7 @@
     }
    ],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources"
+    "/ministry/rituals"
    ]
   },
   "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
@@ -5576,8 +5567,20 @@
    "forms": [],
    "links": [
     "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources"
+    "/ministry/rituals/rules/CR-10?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-11?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-12?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-2?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-3?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-4?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-5?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-6?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-7?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-8?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-9?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-2"
    ]
   },
   "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
@@ -5623,9 +5626,7 @@
     }
    ],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources"
+    "/ministry/rituals"
    ]
   },
   "/temple/rituals/calendar": {
@@ -5718,9 +5719,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources"
+    "/ministry/rituals"
    ]
   },
   "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
@@ -5728,17 +5727,27 @@
    "forms": [],
    "links": [
     "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources"
+    "/ministry/rituals/rules/CR-10?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-11?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-12?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-2?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-3?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-4?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-5?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-6?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-7?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-8?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules/CR-9?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-2"
    ]
   },
   "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources"
+    "/ministry/rituals"
    ]
   },
   "/temple/rituals/calendar": {
@@ -5831,9 +5840,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/rituals",
-    "/ministry/rituals/rules",
-    "/ministry/rituals/sources"
+    "/ministry/rituals"
    ]
   },
   "/ministry/rituals/rules?jurisdiction=syn-dist-1": {

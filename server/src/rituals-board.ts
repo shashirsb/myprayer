@@ -79,7 +79,7 @@ export function todayBoard(v: Overview, people: RitualPeople) {
   const empty = can.schedule ? 'Nothing needs you now. Plan the next seva when you are ready.' : !v.full ? 'No ritual is given to you in these days. You will see it here and in Notifications.' : 'Nothing needs you now.';
   const heading = !v.full ? 'Your rituals' : 'Ritual calendar jobs for you';
   const first = card(heading, `<p class="pa-lead">${e(lead)}</p>` + (rows.length ? rows.join('') : `<p class="pa-none">${e(empty)}</p>`) +
-    (can.schedule ? `<p class="rt-plan">${btn('Plan a ritual', ritualsHome + '/new', true, 'data-new-ritual')}</p>` : ''), 'data-pa="first"');
+    (can.schedule ? `<p class="rt-plan">${btn('Plan a ritual', ritualsHome + '/new', true, 'data-new-ritual')}</p>` : ''), 'data-pa="first"' + (v.overdue.length ? ' id="overdue"' : ''));
   const tiles = v.full
     ? `<div class="pa-tiles" data-pa="tiles">${tile('Coming up', scheduled.length, plural(scheduled.filter(o => o.day <= addOne(today)).length, 'today or tomorrow', 'today or tomorrow'), calendarUrl)}` +
       `${tile('Without a priest', noPriest.length, '', calendarUrl)}${tile('Not recorded', v.overdue.length, v.overdue.length ? 'needs recording' : '', calendarUrl)}` +
