@@ -1427,3 +1427,7 @@ body.signin .signin-tag{font-size:clamp(11px,.75vw,14px);margin-top:1vh;max-widt
 @media (max-width:959px){body.signin .signin-logo-tile{width:104px}body.signin .signin-word{font-size:20px}body.signin .signin-tag{font-size:12px}}
 /* Wordmark as in Shashi's crop (2026-12-20): extra-bold, tight letters, "my" white, "temple" yellow. */
 body.signin .signin-word{font-weight:800;letter-spacing:-.05em}
+[data-am-page^="grievance"] .pa-two .am-people{grid-template-columns:minmax(0,1fr)}
+[data-am-page^="grievance"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+body.app a.grv-card{box-sizing:border-box;min-width:0;max-width:100%}
+body.app .grv-group{min-width:0}
