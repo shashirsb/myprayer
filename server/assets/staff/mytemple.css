@@ -1381,3 +1381,5 @@ body.signin.choosing .signin-head{border-bottom:8px solid var(--main)}
   body.signin .signin-caption p+p{font-size:18px;margin-left:0}
   body.signin .signin-art::after{height:16px}
 }
+/* On a tall page (the development test login adds fields) the logo panel stays in view while the form scrolls. */
+@media (min-width:960px){body.signin .signin-art{position:sticky;top:0;align-self:start;height:100vh}}
