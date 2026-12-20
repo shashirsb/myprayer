@@ -4,8 +4,8 @@
 //     delegation: proposed by the delegator (a subset of their own powers) ──► approved by an independent officer against an authority
 //                 instrument ──► in force between its dates ──► revoked by the delegator or the approver, or ended with the court order it rests on.
 //     shift:      draft ──► assigned to eligible workers (induction, rest, hours) ──► published ──► attendance ──► corrections within the window.
-//     payroll:    proposed by a finance officer for a past period ──► approved by another officer ──► issued (the period's attendance locks).
-//     budget:     proposed by the executive officer ──► (committee resolution above the threshold) ──► approved by another officer ──► revised.
+//     payroll:    proposed by a finance officer for a past period ──► approved by another officer (the EO at an EO-final temple, PB-1) ──► issued (the period's attendance locks).
+//     budget:     proposed by the executive officer ──► (committee resolution above the threshold) ──► approved by another officer (the EO at an EO-final temple, PB-1) ──► revised.
 import { reportingContact } from './reporting-contact.ts';
 import { randomUUID } from 'node:crypto';
 import type { Operation, Place } from './fund-core.ts';

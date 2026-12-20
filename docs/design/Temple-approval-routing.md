@@ -317,3 +317,15 @@ Decided on the decision card "Who signs off a repair that Lakshmi gave to a work
 - The repair page names who signs off: a works certifier who is neither the worker nor the giver, else the Executive Officer (`src/assets-path.ts` repairStops).
 - Seats granted before this change keep their stored permission list. `dev/grant-eo-repair-signoff.ts` (laptop only, dry run by default) adds the permission and an authority instrument copied from the department order already recorded on the EO seat; it never invents an order.
 - Tests: `test/assets-eo-signoff.test.ts`; the assets role contract was re-recorded for this change (EO-final gains the sign-off form on a repaired work order).
+
+
+## PB-1 · The EO approves budgets, contract-labour budgets and payroll (Shashi, 20 Dec 2026)
+
+Asked: "Should budget and payroll be approved by the EO, like assets?" Answer: **yes, everything**.
+
+- At an EO-final temple the EO approves the annual staff budget, the contract-labour budget and every payroll period. `policy.approve` is already one of the EO's decisions there (`templeDecisions` in `src/roles.ts`), and the appointed administrator no longer holds it. The administrator prepares budgets (`policy.propose`) and the accountant prepares payroll (`finance.reconcile`).
+- The same-person rule is unchanged: a preparer never approves their own proposal, and the EO needs a current authority instrument for `policy.approve`.
+- Pages: the EO gets a "Needs your decision" card and the decide form; preparers see "Waiting for approval" naming the EO. No page change was needed.
+- A temple that is not EO-final keeps its appointed administrator as the approver (as with RS-1 for repairs).
+- Laptop: the Sri Vishnu Sagara EO seat already holds `policy.approve` and its instrument, so no grant script is needed.
+- Test: `test/staffing-eo-approval.test.ts`.
