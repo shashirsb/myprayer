@@ -191,7 +191,7 @@ const upiClaims = new WeakMap<ServerResponse, () => Promise<void>>();
 // a typed URL), it gets a small page with a pop-up in plain words and a way back, never raw {"error":...}. Scripts (fetch) still get JSON.
 const requestOf = new WeakMap<ServerResponse, IncomingMessage>();
 const errorWords: Record<string, [string, string]> = {
-  permission_denied: ['You can’t do this', 'The role you signed in with does not allow this, or you are not on a counter any more. Sign in with the right role card, or ask your administrator.'],
+  permission_denied: ['You can’t do this', 'Your jobs do not allow this, or it belongs to another temple. Ask your administrator if you think you should have it.'],
   counter_assignment_required: ['You have no counter yet', 'You are not on a counter right now. Ask your e-ticket administrator to put you on one, then sign in again.'],
   staff_session_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
   forbidden: ['You can’t do this', 'The role you signed in with does not allow this. Sign in with the right role card, or ask your administrator.'],
@@ -209,7 +209,12 @@ function browserOpened(req: IncomingMessage | undefined) {
 }
 function errorPage(req: IncomingMessage, status: number, code: string) {
   const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-  const [title, words] = errorWords[code] ?? (status >= 500 ? errorWords.access_service_unavailable : ['This could not be done', 'The system said no to this request. Go back and check the details, or ask your administrator.']);
+  const [title0, words0] = errorWords[code] ?? (status >= 500 ? errorWords.access_service_unavailable : ['This could not be done', 'The system said no to this request. Go back and check the details, or ask your administrator.']);
+  let [title, words] = [title0, words0];
+  // Property and leases says what the page is for and whom to ask, rather than the general words.
+  if (/^\/(temple|ministry)\/estate/.test(req.url ?? '') && (code === 'not_found' || code === 'permission_denied')) {
+    [title, words] = ['Not available', 'This property, lease or month is not in your temple’s records, or your jobs do not include Property and leases. It is for the estate team: ask the property administrator or the Executive Officer if you need it.'];
+  }
   let back = '/temple';
   // Same site only: compare host names (a proxy in front may pass the host without its port).
   try { const r = new URL(String(req.headers.referer ?? '')); const host = String(req.headers.host ?? '').replace(/:\d+$/, '');
@@ -220,7 +225,7 @@ function errorPage(req: IncomingMessage, status: number, code: string) {
     '.pop{background:#fff;border-radius:16px;max-width:440px;width:calc(100% - 40px);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}' +
     '.bar{height:8px;background:#c8102e}.in{padding:24px 26px}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 20px;color:#333}' +
     '.row{display:flex;gap:10px;flex-wrap:wrap}a{display:inline-block;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none}' +
-    'a.main{background:#ffcd00;color:#1a1a1a}a.alt{border:1px solid #ccc;color:#1a1a1a}small{display:block;margin-top:16px;color:#555;font-size:12px}</style></head><body>' +
+    'a.main{background:#ffcd00;color:#1a1a1a}a.alt{border:1px solid #ccc;color:#1a1a1a}a:focus-visible{outline:3px solid #1a1a1a;outline-offset:2px}small{display:block;margin-top:16px;color:#555;font-size:12px}</style></head><body>' +
     '<div class="pop" role="alertdialog" aria-labelledby="t" aria-describedby="d"><div class="bar"></div><div class="in"><h1 id="t">' + esc(title) + '</h1><p id="d">' + esc(words) + '</p>' +
     '<div class="row"><a class="main" href="' + esc(signIn ? '/staff/sign-in' : back) + '" autofocus>' + (signIn ? 'Sign in' : 'Go back') + '</a>' + (back !== '/temple' && !signIn ? '<a class="alt" href="/temple">Home</a>' : '') + '</div>' +
     '<small>Reference: ' + esc(code) + ' (' + status + ')</small></div></div></body></html>';
@@ -433,6 +438,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       assetsBills: !!hospitality && has(...maintenancePermissions.read, maintenancePermissions.contractor),
       // Temple property and lease revenue (mirrors src/estate.ts overview).
       estate: !!hospitality && has(...estatePolicy.permissions.read),
+      estateBank: !!hospitality && has(estatePolicy.permissions.receipt, 'finance.reconcile'),
       // Devotee grievances (mirrors src/grievances.ts overview: help desk, grievance officers, support readers and temple oversight).
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
@@ -889,7 +895,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   // approval under the temple's grant model (the EO alone where the EO holds final authority). Read-only; failures leave the cards unnamed.
   async function estatePeople(session: string, institution: string, eoFinal?: boolean): Promise<People> {
     const approvers = ['executive-officer', 'appointed-administrator'].filter(r => templeRolesWith('estate.lease.approve', eoFinal).includes(r));
-    return access.roleHolders(session, institution, ['asset-custodian', 'accountant', ...approvers]).catch(() => ({}));
+    return access.roleHolders(session, institution, ['property-administrator', 'asset-custodian', 'accountant', ...approvers]).catch(() => ({}));
   }
   // The people of the accommodation and prasada boards (src/hospitality-boards.ts): who holds each working role at the viewer's temple, by
   // name and work mobile. Read-only; an unavailable directory leaves the boards without names (roles show as "Nobody yet").

@@ -184,7 +184,7 @@ export function receiptDrawer(v: ReceiptView, people: People = {}) {
     '<p class="consequence">The slip goes to the simulated printer and is marked SYNTHETIC. Later copies are marked DUPLICATE and need a reason.</p>', v.prints.length ? 'Print duplicate' : 'Print original') : '';
   const qr = v.qr ? `<section data-receipt-qr><figure class="qr-image">${qrSvg(v.qr, 'QR code for rent receipt ' + x.number)}<figcaption>Scan to verify</figcaption></figure>` +
     `<p>Verification link</p><code class="qr-token" data-qr>${e(v.qr)}</code></section>` : '<p>QR verification is off for this temple (LR-18).</p>';
-  return drawer({ id: 'receipt-title', title: 'Rent receipt ' + x.number, subtitle: `${x.demandNumber} · ${rupees(x.amountMinor)}`, close: '/temple/estate',
+  return drawer({ id: 'receipt-title', title: 'Rent receipt ' + x.number, subtitle: `${x.demandNumber} · ${rupees(x.amountMinor)}`, close: '/temple/estate/rent',
     body: lead + (printForm ? sec('Print the slip', printForm) : '') + `<dl data-receipt-detail="${e(x.number)}:${x.amountMinor}"><dt>Demand</dt><dd><a data-opens-drawer href="/temple/estate/demands/${e(encodeURIComponent(x.demandId))}">${e(x.demandNumber)}</a></dd>` +
       `<dt>Amount</dt><dd>${rupees(x.amountMinor)}</dd><dt>Mode</dt><dd>${e(x.mode)}${x.reference ? ' · ' + e(x.reference) : ''}</dd><dt>Received on</dt><dd>${e(x.receivedOn)}</dd></dl>` +
       qr + sec('Printed copies', prints) });
@@ -207,7 +207,7 @@ export function bankDrawer(v: BankView, people: People = {}) {
     : v.unexported === 0 ? '<p>No journal entries are waiting to be exported.</p>'
     : `<h3>Export the estate journal</h3>` + form('/v1/estate/exports', 'estate-export', hidden('requestKey', key('exp')) +
     `<p class="consequence">${v.unexported} unexported entr${v.unexported === 1 ? 'y' : 'ies'} go to ${e(v.destination)} (demo codes, FX-1). Each entry is sent once; a failed send can be retried.</p>`, 'Export journal')) : '';
-  return drawer({ id: 'estate-bank-title', title: 'Bank reconciliation and journal export', subtitle: `${v.today} (IST) · mock bank, local sandbox`, close: '/temple/estate',
+  return drawer({ id: 'estate-bank-title', title: 'Bank reconciliation and journal export', subtitle: `${v.today} (IST) · mock bank, local sandbox`, close: '/temple/estate/rent',
     body: bankSteps(v, people) + `<p class="note">Mock statements only. Nothing here talks to a bank or an accounting system.</p><dl data-bank-summary="${v.statements.length}|${v.exports.length}|${v.unexported}"><dt>Unexported journal entries</dt><dd>${v.unexported}</dd></dl>` +
       sec('Statements', statements + importForm) + sec('Exports', exports + exportForm) });
 }

@@ -141,7 +141,7 @@ test('lease journey: property, lease proposal, independent activation, one deman
   for (const a of ['estate.property.register', 'estate.lease.approve', 'estate.demand.raise', 'estate.receipt.record']) assert.ok(rows.some(r => r.action === a), 'mart ' + a);
   assert.ok(rows.some(r => r.action === 'estate.receipt.record' && r.outcome === 'denied'));
   // 8. Pages render in the right drawer.
-  const page = await h.request('/temple/estate', x.accountant.a);
+  const page = await h.request('/temple/estate/rent', x.accountant.a);
   assert.equal(page.status, 200); assert.match(page.text, /data-estate-reconciliation="1350000\|550000\|800000\|800000\|reconciled"/); assert.match(page.text, /data-estate-pending/);
   assert.match((await h.request('/temple/estate/leases/' + lease.id, x.approver.a)).text, /data-lease-detail="[^"]+:active"/);
   assert.match((await h.request('/temple/estate/demands/' + d2.id, x.accountant.a)).text, /data-form="receipt-record"/);
