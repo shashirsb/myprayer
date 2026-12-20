@@ -152,7 +152,7 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.assetsLifecycle && caps.assetsPlanned ? [{ label: 'Planned work and spares', href: '/temple/assets/lifecycle/planned', match: ['/temple/assets/lifecycle/spares'] }] : []),
     ...(caps.assetsLifecycle && caps.assetsTags ? [{ label: 'QR tags', href: '/temple/assets/lifecycle/tags' }] : []),
     ...(caps.assetsLifecycle && caps.assetsBooks ? [{ label: caps.assetsRegister ? 'Yearly depreciation' : 'Depreciation', href: '/temple/assets/lifecycle/depreciation' }] : []),
-    ...(caps.assetsBills ? [{ label: caps.assetsRegister ? 'Contractor bills' : 'My bills', href: '/temple/assets/bills' }] : []),
+    ...(caps.assetsBills ? [{ label: caps.assetsRegister || caps.assetsLifecycle ? 'Contractor bills' : 'My bills', href: '/temple/assets/bills' }] : []),
   ] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/ritual-operations', '/temple/deity-visits'], links: [
     { label: 'Ritual calendar', href: '/temple/rituals', match: ['/temple/rituals', '/temple/ritual-operations'] },
