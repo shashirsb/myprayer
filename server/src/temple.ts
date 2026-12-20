@@ -31,6 +31,7 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
     return { body: Buffer.from(await readFile(new URL('../assets/ministry/' + name.slice('ministry-'.length) + '.jpg.b64', import.meta.url), 'utf8'), 'base64'), type: 'image/jpeg' };
   }
   // The mytemple logo (Karnataka map, temple tower and ribbon) has a clear background, so it is a PNG.
+  if (name === 'mytemple-logo-large') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo-large.png', import.meta.url)), type: 'image/png' };
   if (name === 'mytemple-logo') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), type: 'image/png' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
@@ -53,7 +54,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Temple property and lease revenue (module 9).
   estate?: boolean; estateBank?: boolean;
   // Devotee support and grievances (module 10).
-  grievances?: boolean;
+  grievances?: boolean; grievancesBoard?: boolean; grievancesRecord?: boolean; grievancesSupport?: boolean;
   // Calendar and ritual fulfilment (module 11).
   rituals?: boolean; sanitation?: boolean; sanitationBoard?: boolean; sanitationSchedule?: boolean; sanitationReport?: boolean; sanitationSetup?: boolean; sanitationDecisions?: boolean; sanitationContracts?: boolean; sanitationStock?: boolean;
   // Staff & Governance (module 17) and Festival control (module 13).
@@ -234,7 +235,15 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     { label: 'Rent and payments', href: '/temple/estate/rent', match: ['/temple/estate/demands', '/temple/estate/receipts'] },
     ...(caps.estateBank ? [{ label: 'Bank and exports', href: '/temple/estate/bank' }] : []),
   ] });
-  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', href: '/temple/grievances', match: ['/temple/grievances'] });
+  // One menu, every job's pages: Today (or My work for an officer), then the short pages of the module.
+  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', match: ['/temple/grievances'], links: [
+    { label: caps.grievancesBoard ? 'Today' : 'My work', href: '/temple/grievances', match: [] },
+    { label: 'Complaints', href: '/temple/grievances/cases' },
+    ...(caps.grievancesRecord ? [{ label: 'Record a complaint', href: '/temple/grievances/new' }] : []),
+    ...(caps.grievancesBoard ? [{ label: 'Decisions', href: '/temple/grievances/decisions' }] : []),
+    ...(caps.grievancesSupport ? [{ label: 'Lost items and missing people', href: '/temple/grievances/support' }, { label: 'Missing people', href: '/temple/grievances/missing' },
+      { label: 'Found and lost items', href: '/temple/grievances/found' }, { label: 'Helpline calls', href: '/temple/grievances/helpline' }, { label: 'Complaint lists', href: '/temple/grievances/lists' }] : []),
+  ] });
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
   if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/temple/reports', match: ['/temple/reports'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });

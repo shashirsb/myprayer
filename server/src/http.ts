@@ -444,6 +444,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       estateBank: !!hospitality && has(estatePolicy.permissions.receipt, 'finance.reconcile'),
       // Devotee grievances (mirrors src/grievances.ts overview: help desk, grievance officers, support readers and temple oversight).
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
+      grievancesBoard: !!hospitality && has(grievancePolicy.permissions.route, ...grievancePolicy.permissions.oversight),   // Today (the help desk, the EO and oversight); the officers see My work
+      grievancesRecord: !!hospitality && has(grievancePolicy.permissions.route),
+      grievancesSupport: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.decide, 'temple.operations.read'),   // lost items, missing people, helpline, lists (the auditor is refused these)
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
       rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
       ritualsFull: !!hospitality && has(...ritualsPolicy.permissions.read),
@@ -1956,7 +1959,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
         if (hospitality && a === 'grievances' && caps.grievances && !d) {
           const routed = await grievanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query,
-            institution => access.roleHolders(session, institution, grievanceRoles));
+            institution => access.roleHolders(session, institution, grievanceRoles), { support: [grievancePolicy.permissions.route, grievancePolicy.permissions.decide, 'temple.operations.read'].some(p => active.permissions.includes(p)) });
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
