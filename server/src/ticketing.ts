@@ -185,9 +185,13 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       const { resource } = await permit(op, permission, assignment && templeScope(assignment));
       const [items, pending] = await Promise.all([store.list(resource), store.pendingTariffs(resource, localDay(op.at))]);
       const eligible = pending.filter(t => t.workflowCheck?.state!=='waiting' && t.workflowCheck?.by!==personId && assignment && roleDecision(assignment, 'tariff.approve', { ...t, initiatorPersonId: t.proposedBy }, personId, op.at));
+      // A change of an offering's setting waits for the same approver (decideSetting: tariff.approve, never the proposer).
+      const settings = assignment ? items.filter(i => i.pendingSetting && i.pendingSetting.proposedBy !== personId
+        && roleDecision(assignment, 'tariff.approve', { ...i, initiatorPersonId: i.pendingSetting.proposedBy, amountMinor: 0 }, personId, op.at)) : [];
       await store.record(event(op, 'allowed', resource, undefined, { count: items.length, pending: pending.length }));
       return { items: items.length, review: eligible.length, other: pending.length - eligible.length,
-        decisions: eligible.map(t => ({ id:t.id, itemId:t.itemId, amountMinor:t.amountMinor, itemName: items.find(i => i.id === t.itemId)?.name })) };
+        decisions: eligible.map(t => ({ id:t.id, itemId:t.itemId, amountMinor:t.amountMinor, itemName: items.find(i => i.id === t.itemId)?.name })),
+        settings: settings.map(i => ({ id: i.id, name: i.name })) };
     },
     async catalogue(session: string, itemId?: string): Promise<CatalogueEntry[]> {
       const op = await operation(session, 'ticketing.catalogue.read');
