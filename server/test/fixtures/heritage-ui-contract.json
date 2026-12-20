@@ -15749,7 +15749,6 @@
     }
    ],
    "links": [
-    "/temple/heritage/items/{item overdue}",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15757,7 +15756,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage/items/{item issue requested}",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15765,7 +15763,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage/items/{item issue authorised}",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15782,7 +15779,6 @@
     }
    ],
    "links": [
-    "/temple/heritage/items/{item issue handed over}",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15804,7 +15800,6 @@
     }
    ],
    "links": [
-    "/temple/heritage/items/{item issue with the priest}",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15812,7 +15807,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage/items/{item issue handed back}",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15820,7 +15814,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage/items/{item issue returned}",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15828,7 +15821,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage/items/{item issue refused}",
     "/temple/heritage?milestones=1"
    ]
   },
@@ -15836,7 +15828,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/heritage/items/{item issue cancelled}",
     "/temple/heritage?milestones=1"
    ]
   },

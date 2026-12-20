@@ -107,7 +107,8 @@ test('heritage: each role keeps every page, form, field, rule and link it had be
     const gone = (kind: 'forms' | 'links') => base[role][kind].filter((x: string) => !cur[role][kind].includes(x));
     const gained = (kind: 'forms' | 'links') => cur[role][kind].filter((x: string) => !base[role][kind].includes(x));
     for (const k of ['forms', 'links'] as const) {
-      for (const x of gone(k)) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
+      // Deliberate: a priest was shown links to the ornament page that answer 403 (a priest cannot read the register); they are plain text now.
+      for (const x of gone(k)) if (!(k === 'links' && role === 'priest' && /^\/temple\/heritage\/items\//.test(x))) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
       for (const x of gained(k)) if (!(k === 'links' && /^\/temple\/heritage\/(register|work|valuation|rituals|inspections|insurance|incidents|history)(\?|#|$)/.test(x))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
     }
   }
