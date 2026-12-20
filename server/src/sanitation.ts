@@ -32,7 +32,7 @@ import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision, o
 import type { Assignment } from './roles.ts';
 import type { RitualDelivery } from './rituals.ts';
 import { seriesDays } from './rituals.ts';
-import { areaCategoryLabels, cancelCategoryLabels, reopenCategoryLabels, sanitationPending, sanitationPolicy, sanitationRules, sanitationSettings } from './sanitation-policy.ts';
+import { areaCategoryLabels, cancelCategoryLabels, eoAutoNote, isEoRequester, reopenCategoryLabels, sanitationPending, sanitationPolicy, sanitationRules, sanitationSettings } from './sanitation-policy.ts';
 import type { SanitationSettings } from './sanitation-policy.ts';
 import { istDay } from './settlement.ts';
 
@@ -630,14 +630,17 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
         const at = op.at.toISOString();
         const version = versions.reduce((m, v) => Math.max(m, v.version), 0) + 1;
         // Without an approval step (SN-2 checklistApproval = false) the draft is in use at once; the record says no approval was required.
-        const auto = !s.checklistApproval;
+        // The Executive Officer's own draft is approved at once and marked (no second person; Shashi, 2026-12-20).
+        const byEo = s.checklistApproval && isEoRequester(op);
+        const auto = !s.checklistApproval || byEo;
         const c: SanitationChecklist = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, title: title!, version, items, checksum,
           status: auto ? 'approved' : 'pending', ...(auto ? {} : { open: true as const }), requestKey: requestKey!, draftedBy: op.actor.personId, draftedRole: op.actor.assignment!.role, draftedAt: at, reason: reason!,
-          ...(auto ? { decision: { by: systemActor, role: 'none', at, outcome: 'approved' as const, note: 'SN-2: no independent approval required' } } : {}), ...synthetic(op) };
+          ...(byEo ? { decision: { by: op.actor.personId, role: op.actor.assignment!.role, at, outcome: 'approved' as const, note: eoAutoNote, auto: true as const } }
+            : auto ? { decision: { by: systemActor, role: 'none', at, outcome: 'approved' as const, note: 'SN-2: no independent approval required' } } : {}), ...synthetic(op) };
         if (await tx.insert('sanitationChecklists', c) === 'duplicate') throw new Refusal('checklist_draft_already_open', 409, { code: code! });
         if (auto) for (const v of versions.filter(v => v.status === 'approved')) await tx.update('sanitationChecklists', v.id, { status: 'approved' }, { status: 'superseded' });
         await tx.append(event(op, 'allowed', place, c.id, { checklist: c.id, code: c.code, version, items: items.length, critical: items.filter(i => i.critical).length, imageItems: items.filter(i => i.photo).length,
-          checksum: checksum.slice(0, 16), approvalRequired: !auto, reason: redactText(reason!) }));
+          checksum: checksum.slice(0, 16), approvalRequired: !auto, ...(byEo ? { autoApproved: 'executive-officer' } : {}), reason: redactText(reason!) }));
         return { checklist: c, replayed: false };
       });
     },

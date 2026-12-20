@@ -3,7 +3,8 @@
 //   officer      demo-operator, executive officer (areas, checklist drafts)       approver   demo-tariff-approver (policy.approve)
 //   supervisor   demo-sanitation-supervisor (module-supervisor: schedule, reinspect, reopen)
 //   inspector    demo-sanitation-inspector (module-supervisor)                     cleaner    demo-cleaner, second demo-second-cleaner (housekeeper)
-import { demoApprover, demoCleaner, demoLogin, demoMaintenanceSupervisor, demoSanitationInspector, demoSanitationSupervisor, demoSecondCleaner, demoWorksCertifier } from '../dev/demo.ts';
+import { demoApprover, demoCleaner, demoModuleAdmin, demoLogin, demoMaintenanceSupervisor, demoSanitationInspector, demoSanitationSupervisor, demoSecondCleaner, demoWorksCertifier } from '../dev/demo.ts';
+import { assignmentFor } from '../dev/roster.ts';
 import { syntheticPhoto } from '../dev/sanitation-demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
@@ -13,6 +14,12 @@ export async function sanitationWorld() {
   const h = w.h;
   w.minute();
   const officer = w.officer;
+  // The sanitation administrator drafts what must wait for an approver; the Executive Officer's own drafts are approved at once (Shashi, 2026-12-20).
+  const draftSeat = (login: string, x: T) => { const a = { ...assignmentFor('sanitation-administrator', { institution: w.temple(x), jurisdiction: 'syn-dist-1' }, h.clock().getTime(), true, true), id: 'sanitation-administrator@draft-' + x }; h.accounts.get(login)!.assignments.push(a); return a.id; };
+  const drafter = { a: await h.signIn(demoModuleAdmin, draftSeat(demoModuleAdmin, 'a')), b: await h.signIn(demoModuleAdmin, draftSeat(demoModuleAdmin, 'b')) };
+  // The drafter who is also an approver (the same-person rule): the sanitation administrator given the approving seat too.
+  const approvingSeat = (() => { const a = { ...assignmentFor('appointed-administrator', { institution: w.temple('a'), jurisdiction: 'syn-dist-1' }, h.clock().getTime()), id: 'appointed-administrator@draft-a' }; h.accounts.get(demoModuleAdmin)!.assignments.push(a); return a.id; })();
+  const selfDrafter = drafter, selfDraftApprover = await h.signIn(demoModuleAdmin, approvingSeat);
   const approver = w.rateApprover;                                                     // appointed-administrator at A and B (another person)
   const selfApprover = w.selfRateApprover;                                             // demo-operator as appointed-administrator (the drafter)
   const supervisor = { a: await h.signIn(demoSanitationSupervisor, 'module-supervisor@temple-a'), b: await h.signIn(demoSanitationSupervisor, 'module-supervisor@temple-b') };
@@ -41,7 +48,7 @@ export async function sanitationWorld() {
   };
   // Checklist drafted by the officer and approved by the appointed administrator.
   const checklist = async (x: T = 'a', code = 'TOILET', items = 'Floors dry and clean; photo\nSoap and water available; critical\nTaps and flush working\nWaste bins emptied') => {
-    const c = (await ok(h.request('/v1/sanitation/checklists', officer[x], { requestKey: w.next('chk'), code, title: 'Synthetic checklist ' + code, items, reason: 'Synthetic first version' }))).checklist;
+    const c = (await ok(h.request('/v1/sanitation/checklists', drafter[x], { requestKey: w.next('chk'), code, title: 'Synthetic checklist ' + code, items, reason: 'Synthetic first version' }))).checklist;
     return (await ok(h.request('/v1/sanitation/checklists/decide', approver[x], { checklist: c.id, decision: 'approve', note: 'Synthetic approval' }), 200)).checklist;
   };
   const area = async (x: T = 'a', fields: Record<string, unknown> = {}) => (await ok(h.request('/v1/sanitation/areas', officer[x], { requestKey: w.next('area'),
@@ -87,7 +94,7 @@ export async function sanitationWorld() {
     minutes(35);
     return { area: a, round: await record(r) };
   };
-  return { w, h, t, ok, officer, approver, selfApprover, supervisor, inspector, cleaner, second, maintenance, worker, certifier, clerk, ministry1, ministry2, state, ruleDecider, accSupervisor,
+  return { w, h, t, ok, officer, drafter, selfDrafter, selfDraftApprover, approver, selfApprover, supervisor, inspector, cleaner, second, maintenance, worker, certifier, clerk, ministry1, ministry2, state, ruleDecider, accSupervisor,
     minutes, choices, pick, checklist, area, schedule, once, photo, submit, submitBody, record, inspect, inspectBody, reinspect, complete, round, events, recorded };
 }
 export type SanitationWorld = Awaited<ReturnType<typeof sanitationWorld>>;

@@ -13,7 +13,7 @@ import { redactText } from './evidence.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
 import type { HospitalityStore, HospitalityTx, PayoutAttempt, SanitationContract, SanitationInvoice, SanitationRound } from './hospitality-store.ts';
 import { entry, fingerprint, intIn, upperCode } from './sanitation-ops-util.ts';
-import { sanitationPolicy } from './sanitation-policy.ts';
+import { eoAutoNote, isEoRequester, sanitationPolicy } from './sanitation-policy.ts';
 import type { makeSanitation } from './sanitation.ts';
 import type { ProcurementCtx } from './procurement.ts';
 
@@ -92,13 +92,17 @@ export function makeSanitationContracts(store: HospitalityStore, access: FundAcc
       }
       const at = op.at.toISOString();
       const { seq, number } = await numberOf(tx, temple.id, 'CTR');
-      const autoActive = !s.contractApproval;
+      // The Executive Officer's own engagement is approved at once and marked (Shashi, 2026-12-20); a contractor still to be onboarded blocks it as it would block a decision.
+      const byEo = s.contractApproval && isEoRequester(op);
+      if (byEo) { const px = await procurementLink(tx, temple.id); if (px?.sanitationOnboardingRequired && !(await tx.find('procOnboarding', { institution: temple.id, vendorRef })).some(o => o.status === 'approved')) throw new Refusal('contractor_onboarding_required', 409, { vendorRef: vendorRef! }); }
+      const autoActive = !s.contractApproval || byEo;
       const contract: SanitationContract = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, number, seq, requestKey: requestKey!, fingerprint: print,
         vendorName: vendorName!, vendorRef: vendorRef!, areaIds, areaCodes, ratePerRoundMinor: rate!, validFrom: from!, validTo: to!, status: autoActive ? 'active' : 'pending', ...(autoActive ? {} : { open: true as const }),
-        version: 1, draftedBy: op.actor.personId, draftedRole: op.actor.assignment!.role, draftedAt: at, reason: reason!, history: [entry(op.actor.personId, at, 'drafted', { rate: rate! })], ...synthetic(op) };
+        version: 1, draftedBy: op.actor.personId, draftedRole: op.actor.assignment!.role, draftedAt: at, reason: reason!, history: [entry(op.actor.personId, at, 'drafted', { rate: rate! }), ...(byEo ? [entry(op.actor.personId, at, 'approved', { auto: true })] : [])],
+        ...(byEo ? { decision: { by: op.actor.personId, role: op.actor.assignment!.role, at, outcome: 'approved' as const, note: eoAutoNote, auto: true as const } } : {}), ...synthetic(op) };
       if (await tx.insert('sanitationContracts', contract) === 'duplicate') throw new Refusal('engagement_code_taken', 409, { code: code! });
       await tx.append(event(op, 'allowed', place, contract.id, { contract: contract.id, contractNumber: number, engagement: code!, vendorRef: vendorRef!, rateMinor: rate!, areas: areaCodes.join(','), validFrom: from!, validTo: to!,
-        approval: autoActive ? 'not_required' : 'pending' }, 'sanitation.contract.draft'));
+        approval: byEo ? 'auto_eo' : autoActive ? 'not_required' : 'pending' }, 'sanitation.contract.draft'));
       if (!autoActive) await ctx.notify(tx, s, contract, 'invoice_recorded', await ctx.holdersOf(temple, op.at, [P.approveChecklist]), contract.id + ':draft', { subject: { id: contract.id, number }, title: `Engagement ${number} awaits a decision`,
         body: `${vendorName} proposed for ${areaCodes.join(', ')} at ${(rate! / 100).toFixed(2)} per verified round, ${from} to ${to}.` });
       return { contract, replayed: false };
