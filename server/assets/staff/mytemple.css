@@ -1133,3 +1133,77 @@ body.app #assignment-card .job-row small{font-size:12px;color:#555}
 .pa-tile small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#555}
 .pa-tile b{font-size:26px}
 .coupon-serve-first{background:#fff3c4;border:2px solid var(--yellow);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+/* Assets and maintenance (module 8): tiles as links, register filters and find, the repairs board, asset picks (approved mockup 20 Dec 2026). */
+a.pa-tile.am-tile{display:block;color:#1a1a1a;text-decoration:none}
+a.pa-tile.am-tile span{display:block;font-size:12px;color:#555}
+a.pa-tile.am-tile:hover,a.pa-tile.am-tile:focus-visible{border-color:#1a1a1a}
+.am-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.am-find{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.am-find input{min-width:min(340px,70vw)}
+.am-filters{display:flex;gap:8px;flex-wrap:wrap}
+.am-filters a{padding:9px 14px;border-radius:8px;border:1px solid #bdbdbd;background:#fff;color:#1a1a1a;font-weight:700;font-size:14px;text-decoration:none}
+.am-filters a[aria-current]{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.am-filters a b{font-weight:800}
+.am-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.am-col{background:#f6f6f6;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.am-col-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+a.am-rc{display:flex;flex-direction:column;gap:4px;background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:12px;color:#1a1a1a;text-decoration:none}
+a.am-rc span{font-size:13px;color:#555}
+a.am-rc:hover,a.am-rc:focus-visible{border-color:#1a1a1a}
+.am-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+a.pa-tile.am-pick{display:flex;flex-direction:column;gap:2px;color:#1a1a1a;text-decoration:none}
+a.pa-tile.am-pick b{font-size:16px}
+a.pa-tile.am-pick span{font-size:13px;color:#555}
+a.pa-tile.am-pick:hover,a.pa-tile.am-pick:focus-visible{border-color:#1a1a1a;background:#fff3c4}
+.pa-card .person-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+/* Assets: one asset and one repair as pages (mockup boards A3, A5). */
+.am-chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 4px}
+table.am-about{width:100%;border-collapse:collapse}
+table.am-about th,table.am-about td{text-align:left;padding:10px;border-top:1px solid #e3e3e3;font-size:15px;vertical-align:top}
+table.am-about th{font-weight:400;color:#1a1a1a;width:40%}
+.am-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.pa-card.am-can{display:flex;flex-direction:column;gap:8px}
+.pa-card.am-can h3{margin:0;font-size:20px}
+.pa-card.am-can p{margin:0;font-size:14px;color:#3a3a3a}
+details.am-do>summary{list-style:none;display:inline-block;cursor:pointer}
+details.am-do>summary::-webkit-details-marker{display:none}
+details.am-do[open]{grid-column:1/-1}
+.am-do-body{margin-top:12px}
+.pa-card.am-can:has(details.am-do[open]){grid-column:1/-1}
+.am-split{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:1100px){.am-split{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+ol.am-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+ol.am-steps li{display:flex;gap:14px;align-items:flex-start}
+ol.am-steps li b{display:block;font-size:16px}
+ol.am-steps li small{display:block;font-size:13px;color:#555}
+ol.am-steps li[data-stop$=":later"] b{color:#5a5a5a}
+ol.am-steps .path-mark{flex:none}
+.pa-card.am-now h2{margin-top:4px}
+.am-act{margin:10px 0}
+.am-fault{margin:10px 0 0;font-size:15px}
+.pa-card.am-form{max-width:900px}
+/* Assets pages in the mockup look: the cards say who acts next, so the generic route box, review pill and intro lines are not shown. */
+body.app main:has([data-am-page]) :is([data-journey],.journey,.task-intro,.approval-help,.tab-legend,.tab-total,.journey-help,.task-tip,.live-link,.approval-next,[data-live-progress]){display:none!important}
+@media (min-width:1100px){[data-am-page] .pa-two{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+details.am-do>summary.button{display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border:1px solid #bdbdbd;border-radius:8px;background:#fff;color:#1a1a1a;font-weight:700;font-size:14px}
+details.am-do>summary.button:hover,details.am-do>summary.button:focus-visible{border-color:#1a1a1a}
+details.am-do[open]>summary.button{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+ol.am-steps .path-mark{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;font-weight:800;font-size:14px;background:#fff;border:2px solid #bdbdbd;color:#5a5a5a}
+ol.am-steps .path-mark[data-mark=done]{background:#1a1a1a;border-color:#1a1a1a;color:#fff}
+ol.am-steps .path-mark[data-mark=now],ol.am-steps .path-mark[data-mark=waiting]{background:var(--yellow,#ffcd00);border-color:var(--yellow,#ffcd00);color:#1a1a1a;box-shadow:0 0 0 5px #fff3c4}
+.am-now .photo-row figure,.am-now figure.receipt-photo{max-width:160px}
+.am-now figure.receipt-photo img{width:100%;height:auto}
+.app a.button.am-dark:not(.btn-secondary){background:#1a1a1a;border-color:#1a1a1a;color:#fff}
+.app a.button.am-dark:not(.btn-secondary):hover,.app a.button.am-dark:not(.btn-secondary):focus-visible{background:#3a3a3a;border-color:#3a3a3a;color:#fff}
+.am-two-btn{display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+table.am-plain{width:100%;border-collapse:collapse}
+table.am-plain th{text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#555;padding:8px 10px;border-bottom:1px solid #e3e3e3}
+table.am-plain td{padding:10px;border-bottom:1px solid #e3e3e3;vertical-align:top}
+form.am-pick-asset{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:0 0 14px}
+form.am-pick-asset label{flex:1;min-width:260px;display:flex;flex-direction:column;gap:6px;font-weight:700}
+form.am-pick-asset small{flex-basis:100%;color:#555}
+form.am-pick-asset select{width:100%;max-width:100%}
+@media (max-width:700px){table.am-plain{display:block;overflow-x:auto}form.am-pick-asset label{min-width:0}.am-split,.pa-two{grid-template-columns:minmax(0,1fr)!important}}
+.am-half{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:1000px){.am-half{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+main:has([data-am-page]) .person-grid .person-nophone{display:none}

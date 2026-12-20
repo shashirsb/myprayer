@@ -19,7 +19,7 @@ const limits = ['pattern', 'minlength', 'maxlength', 'min', 'max', 'inputmode', 
 const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 function plain(value: string, names: Names) {
   let v = value; for (const [k, label] of names) if (!/^[0-9a-f-]{36}$/.test(k)) v = v.replaceAll(k, label);
-  return v.replace(uuid, id => names.get(id) ?? '{id}').replace(/\b(ast|ver|wo|val|dsp|trf|spm|pms|mb|req)-[\w-]{8,}(?![\w-])/g, '$1-{key}').replace(/\b\d{4}-\d{2}-\d{2}\b/g, '{day}').replaceAll('&amp;', '&');
+  return v.replace(uuid, id => names.get(id) ?? '{id}').replace(/\b(ast|ver|wo|val|dsp|trf|spm|pms|mb|rw|req)-[\w-]{8,}(?![\w-])/g, '$1-{key}').replace(/\b\d{4}-\d{2}-\d{2}\b/g, '{day}').replaceAll('&amp;', '&');
 }
 const ours = /\/v1\/(assets|maintenance)\b/;
 function formsOf(html: string, names: Names) {
@@ -51,7 +51,9 @@ export function assetsPages(r: Awaited<ReturnType<typeof assetsWorld>>['records'
     ...[r.reported, r.assigned, r.repaired, r.closed].map(x => a + '/work-orders/' + x.id),
     l, l + '/assets/' + r.verified.id, l + '/assets/' + r.noCustodian.id, l + '/valuations/' + r.valuedOk.id, l + '/valuations/' + r.valuePending.id, l + '/disposals/' + r.disposal.id,
     l + '/transfers/' + r.move.id, l + '/transfers/' + r.transfer.id, l + '/spares/' + r.spare.id, l + '/tags/' + r.tag.id, l + '/scan',
-    '/temple/procurement/maintenance', '/ministry/assets', '/ministry/assets/temples/' + temple];
+    '/temple/procurement/maintenance', '/ministry/assets', '/ministry/assets/temples/' + temple,
+    // Redesign pages (approved mockup 20 Dec 2026): the same forms, split over the menu's pages.
+    a + '/register', a + '/register?show=check', a + '/repairs', a + '/report', a + '/report/' + r.verified.id, l + '/planned', l + '/tags', l + '/depreciation', a + '/bills', a + '/check', a + '/check?asset=' + r.unverified.id];
 }
 
 test('assets and maintenance: each role keeps every page, form, field, rule and link it had before the redesign', async () => {
@@ -83,6 +85,7 @@ test('assets and maintenance: each role keeps every page, form, field, rule and 
   }
   const text = JSON.stringify(seen, null, 1) + '\n';
   if (process.env.UPDATE_ASSETS_CONTRACT === '1') { writeFileSync(fixture, text); return; }
+  if (process.env.ASSETS_CONTRACT_OUT) { writeFileSync(process.env.ASSETS_CONTRACT_OUT, text); return; }
   const before = JSON.parse(readFileSync(fixture, 'utf8')), now = JSON.parse(text);
   const changed: string[] = [];
   for (const role of new Set([...Object.keys(before), ...Object.keys(now)])) for (const url of new Set([...Object.keys(before[role] ?? {}), ...Object.keys(now[role] ?? {})])) {

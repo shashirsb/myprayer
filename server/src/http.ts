@@ -104,7 +104,7 @@ import { storesPolicy } from './stores-policy.ts';
 import { assetsPolicy } from './assets-policy.ts';
 import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
 import { assetRoles } from './assets-path.ts';
-import { assetLifecyclePage } from './assets-lifecycle-pages.ts';
+import { assetLifecyclePage, lifecycleWaiting } from './assets-lifecycle-pages.ts';
 import { estatePolicy } from './estate-policy.ts';
 import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
 import { grievancePolicy } from './grievance-policy.ts';
@@ -136,7 +136,8 @@ import { flagQueryKeys } from './oversight-views.ts';
 import { tendersPolicy } from './tenders-policy.ts';
 import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
 import { noDirectory, pathPermissions } from './tender-path.ts';
-import { procurementTemplePage, tenderMarketTemplePage } from './procurement-pages.ts';
+import { maintenancePermissions } from './maintenance-bills.ts';
+import { maintenanceBillsPage, procurementTemplePage, tenderMarketTemplePage } from './procurement-pages.ts';
 import { heritagePolicy } from './heritage-policy.ts';
 import { heritageMinistryPage, heritageTemplePage } from './heritage-pages.ts';
 import { directory as heritageDirectory, heritageRoles } from './heritage-path.ts';
@@ -421,6 +422,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       stores: !!hospitality && has(...storesPolicy.permissions.read),
       // Asset register and maintenance (mirrors src/assets.ts overview: register readers, or assigned work only).
       assets: !!hospitality && has(...assetsPolicy.permissions.read, ...assetsPolicy.permissions.assigned),
+      // Assets sub-pages (menu only; each page and action is still authorized by src/assets.ts and src/assets-lifecycle.ts).
+      assetsRegister: !!hospitality && has(...assetsPolicy.permissions.read),
+      assetsReport: !!hospitality && has(...assetsPolicy.permissions.report),
+      assetsCheck: !!hospitality && has(...assetsPolicy.permissions.verify),
+      assetsLifecycle: !!hospitality && has(...assetsPolicy.permissions.read, 'adjustment.approve', 'finance.reconcile', 'policy.approve'),
+      assetsPlanned: !!hospitality && has('work.order.assign', 'asset.custody.record'),
+      assetsTags: !!hospitality && has('asset.custody.record'),
+      assetsBooks: !!hospitality && has('finance.reconcile'),
+      assetsBills: !!hospitality && has(...maintenancePermissions.read, maintenancePermissions.contractor),
       // Temple property and lease revenue (mirrors src/estate.ts overview).
       estate: !!hospitality && has(...estatePolicy.permissions.read),
       // Devotee grievances (mirrors src/grievances.ts overview: help desk, grievance officers, support readers and temple oversight).
@@ -2003,9 +2013,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             a === 'identity-lifecycle' && !b ? await staffPeople(session, active.institution) : undefined);
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
         }
-        if (hospitality && a === 'assets' && caps.assets && !d) {
+        if (hospitality && a === 'assets' && (caps.assets || (b === 'bills' && caps.assetsBills)) && !d) {
           const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));
-          const routed = await assetsTemplePage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), people);
+          const query = new URLSearchParams(req.url?.split('?')[1]);
+          // Contractor bills from Assets (same page, forms and checks as Procurement › Maintenance bills; forms refresh this page).
+          if (b === 'bills' && !c) {
+            if (!caps.assetsBills) return notFound();
+            return page(maintenanceBillsPage(await hospitality.maintenanceBills.view(session), name, { home: '/temple/assets', homeLabel: 'Assets today', stay: true }));
+          }
+          const life = hospitality.assetLifecycle;
+          const routed = await assetsTemplePage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), people, query, {
+            waiting: caps.assetsLifecycle ? async () => lifecycleWaiting(await life.overview(session), people) : undefined, scan: !!caps.assetsTags && !!caps.assetsLifecycle, eoSigns: !!active.eoFinal, decider: active.role === 'executive-officer',
+            bills: caps.assetsBills ? async () => { const bl = (await hospitality.maintenanceBills.view(session)).bills.filter(x => x.status === 'verified' || x.status === 'approved');
+              return { count: bl.length, amountMinor: bl.reduce((n, x) => n + x.payableMinor, 0) }; } : undefined });
           if (!routed) return notFound();
           return page(routed.main, routed.drawer, routed.scripts);
         }

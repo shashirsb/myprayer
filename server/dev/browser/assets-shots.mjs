@@ -20,6 +20,9 @@ const screens = [
   ['certifier', '01-assets', a], ['certifier', '02-order-signoff', a + '/work-orders/' + ids.repaired],
   ['reporter', '01-assets', a], ['reporter', '02-item-fault', a + '/items/' + ids.verified],
   ['accountant', '01-bills', '/temple/procurement/maintenance'],
+  ['admin', '20-register', a + '/register'], ['admin', '21-register-check', a + '/register?show=check'], ['admin', '22-repairs', a + '/repairs'], ['admin', '23-report', a + '/report'],
+  ['admin', '24-report-asset', a + '/report/' + ids.verified], ['admin', '25-planned', l + '/planned'], ['admin', '26-tags', l + '/tags'], ['admin', '27-bills', a + '/bills'],
+  ['finalOfficer', '20-repairs', a + '/repairs'], ['worker', '01-assets', a], ['contractor', '05-bills', a + '/bills'], ['accountant', '02-depreciation', l + '/depreciation'], ['reporter', '03-report', a + '/report'], ['verifier', '02-check', a + '/check'], ['verifier', '03-check-asset', a + '/check?asset=' + ids.unverified], ['finalOfficer', '21-item', a + '/items/' + ids.verified], ['finalOfficer', '22-order-repaired', a + '/work-orders/' + ids.repaired], ['accountant', '03-bills', a + '/bills'],
   ['ministryReviewer', '01-ministry', '/ministry/assets'], ['ministryReviewer', '02-temple', '/ministry/assets/temples/' + temple],
 ].filter(([who, name]) => only.test(who + '-' + name));
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });

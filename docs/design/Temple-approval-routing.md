@@ -307,3 +307,13 @@ and `room.block.approve` are the Executive Officer's alone, for every request, e
 - Unchanged: the requester never decides their own request; the EO still needs a current authority instrument for each decision.
   A temple that is not EO-final keeps its supervisor deciding.
 
+
+## RS-1 · The person who gave a repair out does not sign it off (Shashi, 20 Dec 2026)
+
+Decided on the decision card "Who signs off a repair that Lakshmi gave to a worker?" in the thread "Redesign Assets and maintenance": **send sign-off to the EO**.
+
+- A maintenance repair (work order) is signed off by someone who neither did the repair nor gave it to the worker (`src/assets.ts` signOff refuses `assigner_sign_off_goes_to_eo`, 403, before and inside the transaction).
+- The Executive Officer is exempt from that refusal and, at EO-final temples, holds `work.order.certify` (`src/roles.ts`, EO template), so a small temple where the maintenance administrator is also the works certifier still closes its repairs: the EO signs off.
+- The repair page names who signs off: a works certifier who is neither the worker nor the giver, else the Executive Officer (`src/assets-path.ts` repairStops).
+- Seats granted before this change keep their stored permission list. `dev/grant-eo-repair-signoff.ts` (laptop only, dry run by default) adds the permission and an authority instrument copied from the department order already recorded on the EO seat; it never invents an order.
+- Tests: `test/assets-eo-signoff.test.ts`; the assets role contract was re-recorded for this change (EO-final gains the sign-off form on a repaired work order).

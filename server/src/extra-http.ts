@@ -5,7 +5,7 @@ import { workOrderUrl } from './assets-pages.ts';
 import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { qrSvg } from './qr-image.ts';
-import { tagPublicUrl } from './assets-lifecycle-pages.ts';
+import { depreciationUrl, plannedUrl, tagPublicUrl } from './assets-lifecycle-pages.ts';
 import { AccessError } from './access.ts';
 import { automationUrl, governanceAutomationPage } from './governance-automation-pages.ts';
 import { identityLifecyclePage, identityUrl } from './identity-lifecycle-pages.ts';
@@ -32,16 +32,16 @@ export const extraRoutes: Record<string, Handler> = {
   // M08-01 valuation, depreciation, disposal and transfers.
   '/v1/assets/valuations': async (h, s, b) => { const r = await h.assetLifecycle.recordValuation(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: lifecycleValuationUrl(r.valuation.id) }); },
   '/v1/assets/valuations/decide': async (h, s, b) => { const r = await h.assetLifecycle.decideValuation(s, b); return ok(200, { ...r, drawerUrl: lifecycleValuationUrl(r.valuation.id) }); },
-  '/v1/assets/depreciation': async (h, s, b) => { const r = await h.assetLifecycle.runDepreciation(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: lifecycleUrl }); },
+  '/v1/assets/depreciation': async (h, s, b) => { const r = await h.assetLifecycle.runDepreciation(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: depreciationUrl }); },
   '/v1/assets/disposals': async (h, s, b) => { const r = await h.assetLifecycle.proposeDisposal(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: lifecycleDisposalUrl(r.disposal.id) }); },
   '/v1/assets/disposals/decide': async (h, s, b) => { const r = await h.assetLifecycle.decideDisposal(s, b); return ok(200, { ...r, drawerUrl: lifecycleDisposalUrl(r.disposal.id) }); },
   '/v1/assets/transfers': async (h, s, b) => { const r = await h.assetLifecycle.proposeTransfer(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: lifecycleTransferUrl(r.transfer.id) }); },
   '/v1/assets/transfers/decide': async (h, s, b) => { const r = await h.assetLifecycle.decideTransfer(s, b); return ok(200, { ...r, drawerUrl: lifecycleTransferUrl(r.transfer.id) }); },
   '/v1/assets/transfers/receive': async (h, s, b) => { const r = await h.assetLifecycle.receiveTransfer(s, b); return ok(200, { ...r, drawerUrl: 'asset' in r && r.asset ? lifecycleAssetUrl(r.asset.id) : lifecycleTransferUrl(r.transfer.id) }); },
   // M08-02 preventive schedules and spares.
-  '/v1/assets/schedules': async (h, s, b) => { const r = await h.assetLifecycle.createSchedule(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: lifecycleUrl }); },
-  '/v1/assets/schedules/state': async (h, s, b) => { const r = await h.assetLifecycle.setSchedule(s, b); return ok(200, { ...r, drawerUrl: lifecycleUrl }); },
-  '/v1/assets/schedules/generate': async (h, s) => { const r = await h.assetLifecycle.generateDue(s); return ok(200, { ...r, drawerUrl: r.created.length === 1 ? workOrderUrl(r.created[0].id) : lifecycleUrl }); },
+  '/v1/assets/schedules': async (h, s, b) => { const r = await h.assetLifecycle.createSchedule(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: plannedUrl }); },
+  '/v1/assets/schedules/state': async (h, s, b) => { const r = await h.assetLifecycle.setSchedule(s, b); return ok(200, { ...r, drawerUrl: plannedUrl }); },
+  '/v1/assets/schedules/generate': async (h, s) => { const r = await h.assetLifecycle.generateDue(s); return ok(200, { ...r, drawerUrl: r.created.length === 1 ? workOrderUrl(r.created[0].id) : plannedUrl }); },
   '/v1/assets/spares': async (h, s, b) => { const r = await h.assetLifecycle.registerSpare(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: lifecycleSpareUrl(r.spare.id) }); },
   '/v1/assets/spares/move': async (h, s, b) => { const r = await h.assetLifecycle.moveSpare(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: lifecycleSpareUrl(r.move.spareId) }); },
   // M08-04 QR tags and evidence retention.
@@ -49,7 +49,7 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/assets/tags/retire': async (h, s, b) => { const r = await h.assetLifecycle.retireTag(s, b); return ok(200, { ...r, drawerUrl: lifecycleTagUrl(r.tag.id) }); },
   '/v1/assets/tags/scan': async (h, s, b) => { const r = await h.assetLifecycle.scan(s, b.code); return ok(200, { ...r, drawerUrl: r.view === 'reader' ? lifecycleAssetUrl(r.asset.id) : workOrderUrl(r.workOrder!.id) }); },
   '/v1/assets/evidence/hold': async (h, s, b) => { const r = await h.assetLifecycle.setHold(s, b); return ok(200, { ...r, drawerUrl: lifecycleAssetUrl(r.asset.id) }); },
-  '/v1/assets/evidence/sweep': async (h, s) => { const r = await h.assetLifecycle.sweepEvidence(s); return ok(200, { ...r, drawerUrl: lifecycleUrl }); },
+  '/v1/assets/evidence/sweep': async (h, s) => { const r = await h.assetLifecycle.sweepEvidence(s); return ok(200, { ...r, drawerUrl: plannedUrl }); },
   // M15-01..03 heritage records.
   '/v1/heritage/imports/review': async (h, s, b) => { const r = await records(h).reviewImport(s, b); return ok(200, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },
   '/v1/heritage/imports/apply': async (h, s, b) => { const r = await records(h).applyImport(s, b); return ok(200, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },

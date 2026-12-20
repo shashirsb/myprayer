@@ -47,7 +47,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Procurement and stores (module 7).
   stores?: boolean;
   // Temple asset register and maintenance (module 8).
-  assets?: boolean;
+  assets?: boolean; assetsRegister?: boolean; assetsReport?: boolean; assetsCheck?: boolean; assetsLifecycle?: boolean; assetsPlanned?: boolean; assetsTags?: boolean; assetsBooks?: boolean; assetsBills?: boolean;
   // Temple property and lease revenue (module 9).
   estate?: boolean;
   // Devotee support and grievances (module 10).
@@ -141,7 +141,19 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.kitchen ? [{ label: 'Kitchen', href: '/temple/kitchen' }] : []),
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
-  if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
+  // Accountants and finance staff without the register still reach depreciation and contractor bills (laptop audit 20 Dec).
+  if (caps.assets || caps.assetsLifecycle || caps.assetsBills) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', match: ['/temple/assets'], links: [
+    ...(caps.assets ? [{ label: caps.assetsRegister ? 'Assets today' : 'My repairs', href: '/temple/assets', match: caps.assetsRegister ? [] : ['/temple/assets/work-orders'] }] : []),
+    ...(caps.assetsRegister ? [{ label: 'Asset register', href: '/temple/assets/register', match: ['/temple/assets/items', '/temple/assets/new'] },
+      { label: 'Repairs', href: '/temple/assets/repairs', match: ['/temple/assets/work-orders'] }] : []),
+    ...(caps.assetsReport && caps.assetsRegister ? [{ label: 'Report a fault', href: '/temple/assets/report' }] : []),
+    ...(caps.assetsCheck && caps.assetsRegister ? [{ label: 'Check assets', href: '/temple/assets/check' }] : []),
+    ...(caps.assetsLifecycle && (caps.assetsRegister || !caps.assetsBooks) ? [{ label: 'Values and approvals', href: '/temple/assets/lifecycle', match: ['/temple/assets/lifecycle/assets', '/temple/assets/lifecycle/valuations', '/temple/assets/lifecycle/disposals', '/temple/assets/lifecycle/transfers'] }] : []),
+    ...(caps.assetsLifecycle && caps.assetsPlanned ? [{ label: 'Planned work and spares', href: '/temple/assets/lifecycle/planned', match: ['/temple/assets/lifecycle/spares'] }] : []),
+    ...(caps.assetsLifecycle && caps.assetsTags ? [{ label: 'QR tags', href: '/temple/assets/lifecycle/tags' }] : []),
+    ...(caps.assetsLifecycle && caps.assetsBooks ? [{ label: caps.assetsRegister ? 'Yearly depreciation' : 'Depreciation', href: '/temple/assets/lifecycle/depreciation' }] : []),
+    ...(caps.assetsBills ? [{ label: caps.assetsRegister ? 'Contractor bills' : 'My bills', href: '/temple/assets/bills' }] : []),
+  ] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/ritual-operations', '/temple/deity-visits'], links: [
     { label: 'Ritual calendar', href: '/temple/rituals', match: ['/temple/rituals', '/temple/ritual-operations'] },
     { label: 'Deity Home Booking', href: '/temple/deity-visits', match: ['/temple/deity-visits'] },
@@ -320,7 +332,8 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   }
   if (caps.assets) {
     cards.push({ id: 'assets', href: '/temple/assets', title: 'Assets and maintenance', description: 'Fixed asset register, custody, independent verification, faults, work orders and sign-off.', icon: 'devices' });
-    steps.push(['/temple/assets', 'Look after assets', 'Register an asset, assign its custodian, verify it, and report faults for repair and sign-off.']);
+    steps.push(caps.assetsRegister ? ['/temple/assets', 'Look after assets', caps.assetsCheck ? 'Register an asset, choose who looks after it, have someone else check it, and report faults for repair.' : 'See the temple assets and report a fault when something breaks.']
+      : ['/temple/assets', 'Do your repairs', 'Open a repair given to you, fix it, add a photo and say what you did.']);
   }
   if (caps.rituals) {
     cards.push({ id: 'rituals', href: '/temple/rituals', title: 'Ritual calendar', description: 'Seva occurrences and recurrences, temple blackout days, priest assignment without overlaps, fulfilment and cancellation.', icon: 'calendar' });

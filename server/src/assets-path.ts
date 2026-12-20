@@ -26,15 +26,23 @@ export function who(people: AssetPeople | undefined, personId: string | undefine
   return undefined;
 }
 // Name for a person id in lists and sentences; the id itself only when the roster does not know the person.
-export const nameOf = (people: AssetPeople | undefined, personId: string | undefined | null) => personId ? who(people, personId)?.name ?? personId : '';
+// A worker or contractor without the roster (an empty lookup) sees "temple staff" instead of a sign-in id (laptop audit 20 Dec).
+export const nameOf = (people: AssetPeople | undefined, personId: string | undefined | null) => personId ? who(people, personId)?.name ?? (people && !Object.keys(people).length ? 'temple staff' : personId) : '';
 export function personOrId(people: AssetPeople | undefined, personId: string, role: string, heading?: string) {
   const p = who(people, personId);
   return p ? personCard(p, role, heading) : `<div class="person-card person-empty" data-person-role="${e(role)}">${heading ? `<b class="person-heading">${e(heading)}</b>` : ''}` +
-    `<div class="person-row"><span class="person-avatar" aria-hidden="true">?</span><div><strong>${e(personId)}</strong><small>${e(roleLabel(role))}</small></div></div></div>`;
+    `<div class="person-row"><span class="person-avatar" aria-hidden="true">?</span><div><strong>${e(roleLabel(role))}</strong><small>Name not shown to you</small></div></div></div>`;
 }
+// The roles of a step that someone holds at this temple; the first role alone when nobody holds any (one "Nobody yet" card).
+export function heldRoles(people: AssetPeople | undefined, roles: string[], skip?: string[]) {
+  const held = roles.filter(r => (people?.[r] ?? []).some(p => !skip?.includes(p.personId ?? '') && !skip?.includes(p.login ?? '')));
+  return held.length ? held : roles.slice(0, 1);
+}
+// Who gives out repairs: the maintenance administrator (MA-1), or a maintenance supervisor where one is still on the roster.
+export const giverRoles = ['maintenance-administrator', 'maintenance-supervisor'];
 function roleCards(people: AssetPeople | undefined, roles: string[], heading?: string, skip?: string) {
   return roles.flatMap(role => {
-    const list = (people?.[role] ?? []).filter(p => p.personId !== skip && p.login !== skip);
+    const list = (people?.[role] ?? []).filter(p => !skip || (p.personId !== skip && p.login !== skip));
     return list.length ? list.slice(0, 2).map(p => personCard(p, role, heading)) : [roleEmptyCard(role, heading)];
   }).join('');
 }
@@ -49,7 +57,7 @@ export type GuideStop = {
 function helpLine(people: AssetPeople | undefined, roles: string[], me?: string) {
   const first = roles.map(r => (people?.[r] ?? []).find(p => p.personId !== me && !p.you)).find(Boolean);
   const call = first ? `Call ${e(first.name)}${first.phone ? ` on <a href="${e(phoneHref(first.phone))}">${e(phoneText(first.phone))}</a>` : ''} (${e(roleLabel(roles.find(r => people?.[r]?.includes(first)) ?? roles[0]))}).`
-    : 'Nobody holds the maintenance supervisor role yet. Ask your Executive Officer who to call.';
+    : 'Nobody holds the maintenance administrator role yet. Ask your Executive Officer who to call.';
   return `<details class="path-help"><summary>Need help?</summary><p>${call} Say which asset and which step you are on.</p><p>There is no ticket desk for staff yet; a phone call is the way.</p></details>`;
 }
 // One guided card: a kicker, a plain lead sentence, the progress bar, the stops (only the current one open), and "More details".
@@ -69,7 +77,7 @@ export function guideCard(o: { kicker: string; lead: string; stops: GuideStop[];
     if (cards && (!s.mine || s.people?.length)) body.push(`<div class="path-who"><b>${e(s.heading ?? (s.mine ? 'With' : 'Whose turn'))}</b><div class="person-grid">${cards}</div></div>`);
     if (s.act) body.push(`<div class="path-act">${s.act}</div>`);
     if (s.wait) body.push(`<p class="path-wait"><b>While you wait</b> ${s.wait}</p>`);
-    if (s.state !== 'done') body.push(helpLine(people, o.helpRoles ?? ['maintenance-supervisor'], o.me));
+    if (s.state !== 'done') body.push(helpLine(people, o.helpRoles ?? giverRoles, o.me));
     return `<li class="path-now" data-stop="${e(s.id)}:${s.state}" aria-current="step">${head}<div class="path-open">${body.join('')}</div></li>`;
   }).join('');
   const more = o.more ? `<details class="path-more"><summary>${e(o.moreLabel ?? 'More details')}</summary><div class="path-more-body">${o.more}</div></details>` : '';
@@ -97,24 +105,29 @@ export function repairStops(w: Order, can: OrderCan, people: AssetPeople | undef
   const assigneeName = nameOf(people, w.assignee?.personId);
   const report: GuideStop = { id: 'report', title: 'Fault reported', state: 'done', mine: false, detail: '', status: `${nameOf(people, w.fault.reportedBy)} · ${day(w.fault.reportedAt)}` };
   const assign: GuideStop = { id: 'assign', title: st === 'reported' ? 'Give the repair to a worker' : 'Repair given to ' + assigneeName, mine: can.assign && st === 'reported',
-    state: st === 'reported' ? 'now' : 'done', roles: ['maintenance-supervisor'], heading: 'Who gives out repairs',
-    detail: 'The maintenance supervisor picks a temple maintenance worker or a contractor. Only that person then sees this repair.',
+    state: st === 'reported' ? 'now' : 'done', roles: heldRoles(people, giverRoles), heading: 'Who gives out repairs',
+    detail: 'The maintenance administrator picks a temple maintenance worker or a contractor. Only that person then sees this repair.',
     status: st === 'reported' || !w.assignee ? undefined : `By ${nameOf(people, w.assignee.assignedBy)} · ${day(w.assignee.at)}`, act: st === 'reported' ? forms.assign : undefined,
-    wait: st === 'reported' && !can.assign ? 'Keep people away from the faulty equipment. If it is unsafe, call the supervisor now.' : undefined };
-  const repair: GuideStop = { id: 'repair', title: st === 'assigned' ? 'Do the repair and send photos' : 'Repaired', mine: can.repair,
+    wait: st === 'reported' && !can.assign ? 'Keep people away from the faulty equipment. If it is unsafe, call the maintenance administrator now.' : undefined };
+  const repair: GuideStop = { id: 'repair', title: st === 'assigned' ? 'Do the repair and send photos' : st === 'reported' ? 'Repair it with a photo' : 'Repaired', mine: can.repair,
     state: st === 'assigned' ? 'now' : st === 'reported' ? 'later' : 'done', roles: ['maintenance-worker', 'works-contractor'],
-    people: w.assignee ? [can.repair ? { personId: w.assignee.assignedBy, role: 'maintenance-supervisor' } : { personId: w.assignee.personId, role: assigneeRole }] : undefined, heading: can.repair ? 'Given to you by' : 'Working on it',
-    detail: can.repair ? `Fix it, take at least one photo of the finished work, and write what you did. Due by ${w.dueBy}.`
-      : `${assigneeName || 'The worker'} fixes it and records the work with photos. Due by ${w.dueBy}${w.overdue ? ' (overdue)' : ''}.`,
+    people: w.assignee ? [can.repair ? { personId: w.assignee.assignedBy, role: heldRoles(people, giverRoles)[0] } : { personId: w.assignee.personId, role: assigneeRole }] : undefined, heading: can.repair ? 'Given to you by' : 'Working on it',
+    detail: can.repair ? `Fix it, take at least one photo of the finished work, and write what you did. Due by ${day(w.dueBy)}.`
+      : `${assigneeName || 'The worker'} fixes it and records the work with photos. Due by ${day(w.dueBy)}${w.overdue ? ' (overdue)' : ''}.`,
     status: st === 'reported' ? undefined : st === 'assigned' ? (w.reworks.length ? 'Sent back for rework' : 'In progress') : `${nameOf(people, w.repair?.by)}${w.repair ? ' · ' + day(w.repair.at) : ''}`,
     act: st === 'assigned' ? (forms.repair ?? '') + (forms.reassign ? `<details class="decide-back"><summary>Give this repair to someone else</summary>${forms.reassign}</details>` : '') || undefined : undefined,
-    wait: st === 'assigned' && !can.repair ? `Call ${e(assigneeName || 'the worker')} if nothing has changed by ${e(w.dueBy)}.` : undefined };
+    wait: st === 'assigned' && !can.repair ? `Call ${e(assigneeName || 'the worker')} if nothing has changed by ${e(day(w.dueBy))}.` : undefined };
+  // RS-1: a works certifier who neither repaired it nor gave it out; when none is left, the Executive Officer.
+  const skip = [w.repair?.by, w.assignee?.personId, w.assignee?.assignedBy].filter((x): x is string => !!x);
+  const certifiers = (people?.['works-certifier'] ?? []).filter(p => !skip.includes(p.personId ?? '') && !skip.includes(p.login ?? ''));
+  const signRoles = certifiers.length ? ['works-certifier'] : ['executive-officer'];
   const sign: GuideStop = { id: 'sign', title: st === 'closed' ? 'Signed off and closed' : 'Check the repair and sign off', mine: can.signOff,
-    state: st === 'repaired' ? (can.signOff ? 'now' : 'waiting') : st === 'closed' ? 'done' : 'later', roles: ['works-certifier'], heading: can.signOff ? 'Repaired by' : 'Waiting on',
+    state: st === 'repaired' ? (can.signOff ? 'now' : 'waiting') : st === 'closed' ? 'done' : 'later', roles: signRoles, heading: can.signOff ? 'Repaired by' : 'Waiting on',
     people: can.signOff && w.repair ? [{ personId: w.repair.by, role: assigneeRole }] : undefined,
     detail: st === 'closed' ? `Signed off by ${nameOf(people, w.signOff?.by)}. The asset is back in service.`
       : can.signOff ? 'Look at the repair and its photos. Sign off to close it, or send it back if it is not right. You cannot sign off your own repair.'
-      : 'A works certifier who did not do the repair checks it and signs it off. Then the order closes and the asset is back in service.',
+      : signRoles[0] === 'executive-officer' ? 'The Executive Officer checks it and signs it off, because the person who gave it out may not. Then the order closes and the asset is back in service.'
+      : 'A works certifier who did not do the repair and did not give it out checks it and signs it off. Then the order closes and the asset is back in service.',
     status: st === 'closed' ? nameOf(people, w.signOff?.by) : undefined, act: st === 'repaired' ? (forms.signOff ?? forms.held) : undefined };
   return [report, assign, repair, sign];
 }

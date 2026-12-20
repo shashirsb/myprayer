@@ -168,7 +168,8 @@ function onboardingDrawer(v: Board) {
   return drawer({ id: 'proc-onboarding-title', title: 'Contractor papers', subtitle: 'Needed before a cleaning or maintenance contract (rule PX-13, provisional)', close: back, body: (record + decide) || '<p>Nothing to do for you here.</p>' });
 }
 // Maintenance contractor bills (M08-03): its own page, so contractors reach it without the procurement board.
-function maintenancePage(v: Maint, name: string) {
+// `o`: shown from Assets (back link to Assets today, forms refresh the page they are on).
+function maintenancePage(v: Maint, name: string, o: { home?: string; homeLabel?: string; stay?: boolean } = {}) {
   const module = v.moduleState === 'active' ? '' : `<p class="note" data-maintenance-module="${e(v.moduleState)}">Maintenance billing is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: bills cannot be submitted or paid until the Ministry activates it.</p>`;
   const bills = v.bills.map(b => [`<span data-maint-bill="${e(b.number)}:${b.status}${b.held ? ':held' : ''}">${e(b.number)}</span><br><small>${e(b.vendor)} · ${e(b.workOrderNumber)} · ${e(b.vendorInvoiceRef)}</small>`,
     money(b.netMinor), money(b.taxMinor), money(b.tdsMinor), money(b.payableMinor), statusChip(b.status) + (b.held ? ' ' + chip('Held for rework', 'warn') : '')]);
@@ -192,11 +193,26 @@ function maintenancePage(v: Maint, name: string) {
     if (v.can.accept && r.status === 'rectified') blocks.push(section('Accept ' + r.number, form('/v1/maintenance/reworks/accept', 'maint-rework-accept-' + r.seq, hidden('rework', r.id) + select('outcome', 'Outcome', [['accept', 'Accept'], ['reopen', 'Reopen']]) +
       input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record')));
   }
-  return drawer({ id: 'page-title', title: 'Maintenance contractor bills', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
+  if (o.stay) {
+    // From Assets (mockup W5): one card with the bills in plain words, then each action as its own card. Same forms, refreshing this page.
+    const words: Record<string, string> = { submitted: 'Being checked against the repair', verified: 'Checked, waiting for approval', approved: 'Approved, waiting for payment', rejected: 'Sent back', paid: 'Paid', payout_failed: 'Payment failed, being retried' };
+    const card = (title: string, body: string) => `<div class="pa-card"><h2>${e(title)}</h2>${body}</div>`;
+    const rows = v.bills.map(b => `<tr><td><b>${e(b.workOrderNumber)}</b><br><small>${e(b.assetNumber)} · ${e(b.vendor)}</small></td><td><span data-maint-bill="${e(b.number)}:${b.status}${b.held ? ':held' : ''}">${e(b.vendorInvoiceRef)}</span><br><small>${e(b.number)}</small></td><td>${money(b.payableMinor)}<br><small>net ${money(b.netMinor)} · GST ${money(b.taxMinor)} · TDS ${money(b.tdsMinor)}</small></td><td>${chip(words[b.status] ?? b.status, b.status === 'paid' ? 'neutral' : b.status === 'rejected' || b.status === 'payout_failed' ? 'danger' : 'warn')}${b.held ? ' ' + chip('Held for rework', 'warn') : ''}</td></tr>`).join('');
+    const list = rows ? `<table class="am-plain" data-maint-bills><thead><tr><th>Repair</th><th>Bill</th><th>Amount</th><th>Where it stands</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="pa-none">No bills yet.</p>';
+    const rw = v.reworks.length ? card('Warranty reworks', `<table class="am-plain" data-reworks><thead><tr><th>Rework</th><th>What failed</th><th>Now</th></tr></thead><tbody>${v.reworks.map(r => `<tr><td><span data-rework="${e(r.number)}:${r.status}">${e(r.number)}</span><br><small>${e(r.workOrderNumber)}</small></td><td>${e(r.description)}</td><td>${statusChip(r.status)}</td></tr>`).join('')}</tbody></table>`) : '';
+    const acts = blocks.join('').replaceAll('<section class="section"', '<div class="pa-card"').replaceAll('</section>', '</div>').replaceAll('<form ', '<form data-stay-here ');
+    const mine = v.mode === 'contractor';
+    return drawer({ id: 'page-title', title: mine ? 'My bills' : 'Contractor bills', subtitle: name, close: o.home ?? '/temple', back: o.home ?? '/temple', backLabel: o.homeLabel ?? 'Overview',
+      body: `<p class="assets-lead">${mine ? 'Your bills for repairs you finished, and where each one is.' : 'Contractors bill signed-off repairs; the maintenance administrator checks each bill against the repair; it is then approved and paid.'}</p>` + module +
+        `<div class="pa-page" data-am-page="bills">${card(mine ? 'My bills' : 'Bills', `<p class="pa-lead">Bills are for repairs that are signed off.</p>` + list)}${rw}${acts}</div>` });
+  }
+  const page = drawer({ id: 'page-title', title: 'Maintenance contractor bills', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: o.home ?? '/temple', back: o.home ?? '/temple', backLabel: o.homeLabel ?? 'Overview',
     body: `<p class="note">${v.mode === 'contractor' ? 'You see the work orders assigned to you that were signed off: bill them, and rectify any warranty rework.' : 'Contractors bill signed-off work orders; the maintenance supervisor verifies; finance approves within authority; the accountant releases a simulated payout. A warranty rework holds an unpaid bill. Rules PX-7 and PX-12 are provisional.'}</p>` + module +
       section('Bills', table({ caption: 'Bills', head: ['Bill', 'Net', 'GST', 'TDS', 'Payable', 'Status'], numeric: [1, 2, 3, 4], attrs: 'data-maint-bills', rows: bills, empty: 'No bills yet.' })) +
-      section('Warranty reworks', table({ caption: 'Reworks', head: ['Rework', 'Description', 'Status'], attrs: 'data-reworks', rows: reworks, empty: 'No reworks.' })) + blocks.join('') });
+      section('Warranty reworks', table({ caption: 'Reworks', head: ['Rework', 'Description', 'Status'], attrs: 'data-reworks', rows: reworks, empty: 'No reworks.' })) + (o.stay ? blocks.join('').replaceAll('<form ', '<form data-stay-here ') : blocks.join('')) });
+  return page;
 }
+export const maintenanceBillsPage = maintenancePage;
 export async function procurementTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], people: People = {}): Promise<Routed> {
   if (b === 'maintenance' && !c) return { main: maintenancePage(await h.maintenanceBills.view(session), name) };
   const v = await h.procurement.overview(session);
