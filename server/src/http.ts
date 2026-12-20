@@ -456,6 +456,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Cleanliness and sanitation (mirrors src/sanitation.ts overview: readers, assigned cleaners and action owners, checklist approvers).
       sanitation: !!hospitality && has(...sanitationPolicy.permissions.read, ...sanitationPolicy.permissions.assigned, sanitationPolicy.permissions.approveChecklist, sanitationPolicy.permissions.invoiceRecord,
         sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
+      // Its pages by job: the whole board, the cleaner's own work, scheduling and setup, decisions, contractors and payments, supplies.
+      sanitationBoard: !!hospitality && has(...sanitationPolicy.permissions.read),
+      sanitationReport: !!hospitality && has(...sanitationPolicy.permissions.read.filter(x => x !== 'audit.read')),
+      sanitationSchedule: !!hospitality && has(sanitationPolicy.permissions.schedule),
+      sanitationSetup: !!hospitality && has(sanitationPolicy.permissions.configure),
+      sanitationDecisions: !!hospitality && has(sanitationPolicy.permissions.approveChecklist, sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.invoiceRecord),
+      sanitationContracts: !!hospitality && has(...sanitationPolicy.permissions.read, sanitationPolicy.permissions.invoiceRecord, sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease),
+      sanitationStock: !!hospitality && has(...sanitationPolicy.permissions.read, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
       // Festival control (mirrors src/festival.ts overview: readers, marshals and volunteers).
       festivals: !!hospitality && has(...festivalPolicy.permissions.read, festivalPolicy.permissions.staff, festivalPolicy.permissions.report),
       festivalsFull: !!hospitality && has(...festivalPolicy.permissions.read),
@@ -464,8 +472,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       oversight: !!hospitality && has(...oversightPolicy.permissions.templeRead),
       // Tenders, contracts and works (mirrors src/tenders.ts overview: board readers, bound panel and sanctioners, contractor staff).
       tenders: !!hospitality && has(...tendersPolicy.permissions.read, tendersPolicy.permissions.evaluate, tendersPolicy.permissions.award, tendersPolicy.permissions.contractor),
+      // Its pages by job: the whole board with the vendor register (readers), the tender or contract of a bound person.
+      tendersBoard: !!hospitality && has(...tendersPolicy.permissions.read),
+      tendersContractor: !!hospitality && has(tendersPolicy.permissions.contractor) && !has(...tendersPolicy.permissions.read),
       // Jewellery and heritage (module 15): register readers and ritual recipients.
       heritage: !!hospitality?.heritage && has(...heritagePolicy.permissions.read, heritagePolicy.permissions.recipient),
+      // Its pages by job: the whole register (everyone but a priest), the decisions board (administrator, EO, approvers), recording new ornaments.
+      heritageRegister: !!hospitality?.heritage && has(...heritagePolicy.permissions.read),
+      heritageBoard: !!hospitality?.heritage && has(heritagePolicy.permissions.approve, heritagePolicy.permissions.authorise, 'registry.module.request'),
+      heritageIntake: !!hospitality?.heritage && has(heritagePolicy.permissions.custody),
       // Pilgrim amenities (mirrors src/amenities-ops.ts overview: readers, supervisors, counter attendants, barbers and priests).
       amenities: !!hospitality && has(...amenityPolicy.permissions.read, amenityPolicy.permissions.supervise, amenityPolicy.permissions.operate, amenityPolicy.permissions.perform),
       // Its pages by job: the whole board (counters, prices, services, routes), the claims and counts, a counter, a chair.
@@ -2447,9 +2462,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               case 'estate': return show((await estateMinistryPage(h.estate,session,detail))?.drawer);
               case 'rituals': { const r = await ritualsMinistryPage(h,session,detail,filter); return show(r?.drawer ?? r?.panel); }
               case 'institutions': return show((await institutionalMinistryPage(h,session,detail,filter))?.drawer);
-              case 'tenders': return show((await tendersMinistryPage(h,session,detail,filter))?.drawer);
+              case 'tenders': { const r = await tendersMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'amenities': { const r = await amenityMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
-              case 'heritage': return show((await heritageMinistryPage(h,session,detail,filter))?.drawer);
+              case 'heritage': { const r = await heritageMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'festivals': { const r = await festivalMinistryPage(h,session,detail,filter); return show(r?.panel ?? r?.drawer); }
               case 'sanitation': return show((await sanitationMinistryPage(h,session,detail,filter))?.drawer);
               default: return notFound();

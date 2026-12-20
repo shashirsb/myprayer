@@ -67,8 +67,8 @@ export function guidedCard(dir: Directory, stops: PathStop[], options: { kicker:
     const body = [`<div class="path-head"><span class="path-eyebrow">${e(eyebrow)}</span><h3>${e(stop.title)}</h3><p>${e(stop.detail)}</p></div>`];
     if (stop.block) body.push(`<p class="path-wait path-block"><b>What is missing</b> ${stop.block}</p>`);
     body.push(whoCards(dir, stop.who, stop.mine ? 'Others who can also do this' : stop.state === 'waiting' ? 'Who has this now' : 'Whose turn', stop.mine));
-    if (stop.action && stop.mine && !stop.block) body.push(`<div class="path-act"><a class="button path-action" data-opens-drawer href="${e(stop.action.href)}">${e(stop.action.label)} →</a></div>`);
-    else if (stop.action) body.push(`<p class="path-look"><a data-opens-drawer href="${e(stop.action.href)}">See this step</a></p>`);
+    if (stop.action && stop.mine && !stop.block) body.push(`<div class="path-act"><a class="button path-action" href="${e(stop.action.href)}">${e(stop.action.label)} →</a></div>`);
+    else if (stop.action) body.push(`<p class="path-look"><a href="${e(stop.action.href)}">See this step</a></p>`);
     if (stop.wait) body.push(`<p class="path-wait"><b>While you wait</b> ${e(stop.wait)}</p>`);
     body.push(help(dir, stop.who, options.office ?? []));
     return `<li class="path-now" data-stop="${e(stop.key)}:${stop.state}" aria-current="step">${head}<div class="path-open">${body.join('')}</div></li>`;
@@ -209,7 +209,7 @@ export function contractCard(v: ContractView, dir: Directory, more: string) {
   const mine = rows.filter(r => r.mine), others = rows.filter(r => !r.mine);
   const row = (r: WaitRow) => `<li class="works-row" data-works-row="${e(r.key)}:${r.mine ? 'mine' : 'waiting'}"><div class="works-row-head"><span class="path-eyebrow">${r.mine ? 'Your turn' : 'Waiting'}${r.late ? ' · late' : ''}</span><b>${e(r.title)}</b><p>${e(r.detail)}</p></div>` +
     whoCards(dir, r.who, r.mine ? 'Others who can also do this' : 'Who has this now', r.mine) +
-    (r.mine ? `<a class="button path-action" data-opens-drawer href="${e(r.href)}">${e(r.action)} →</a>` : `<a class="works-look" data-opens-drawer href="${e(r.href)}">See it</a>`) + '</li>';
+    (r.mine ? `<a class="button path-action" href="${e(r.href)}">${e(r.action)} →</a>` : `<a class="works-look" href="${e(r.href)}">See it</a>`) + '</li>';
   const lead = c.status === 'closed' ? 'This contract is closed.' : mine.length ? `${mine.length} thing${mine.length === 1 ? '' : 's'} for you to do` : rows.length ? `Nothing for you now · ${rows.length} with others` : c.status === 'active' ? 'Work is on site. Nothing is waiting on anyone right now.' : 'Nothing is waiting right now.';
   const office = orRole(holders(dir, 'tender.draft'), 'procurement-officer');
   const helpBlock = help(dir, rows[0]?.who ?? [], office);

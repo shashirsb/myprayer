@@ -261,13 +261,13 @@ test('module enablement by two Ministry people, suspended module refuses new wor
   const back = await w.ok(h.request('/v1/hospitality/module/propose', w.operator, { temple: x.t('a'), module: 'sanitation', state: 'active', reason: 'Synthetic resume' }));
   await w.ok(h.request('/v1/hospitality/module/decide', w.approver, { change: back.change.id, decision: 'approve', reason: 'Synthetic approval' }), 200);
   const r = await x.once(a.id, { assignee: await x.pick('demo-cleaner') });
-  // Pages: the supervisor sees the board and drawers; the cleaner sees only assigned work; navigation shows the module to the right roles.
+  // Pages: the supervisor sees the board and full pages; the cleaner sees only assigned work; navigation shows the module to the right roles.
   const board = await h.request('/temple/sanitation', x.supervisor.a);
   assert.equal(board.status, 200); assert.match(board.text, /data-sanitation-rounds/); assert.match(board.text, /data-schedule-rounds/);
   for (const path of ['/temple/sanitation/schedule', '/temple/sanitation/checklists', '/temple/sanitation/notifications', '/temple/sanitation/rounds/' + r.id, '/temple/sanitation/areas/' + a.id]) {
     const p = await h.request(path, x.supervisor.a);
     assert.equal(p.status, 200, path);
-    assert.match(p.text, /class="drawer|data-drawer|role="dialog"/, path);
+    assert.match(p.text, /data-am-page="sanitation-/, path); assert.doesNotMatch(p.text, /data-opens-drawer/, path);
   }
   const officerPage = await h.request('/temple/sanitation/areas/new', x.officer.a);
   assert.match(officerPage.text, /sanitation-area-create/);

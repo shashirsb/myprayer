@@ -385,8 +385,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     read('/temple/sanitation', async (add, notify) => {
       const v = await h.sanitationContracts.overview(session);
       const url = '/temple/sanitation/contracts';
-      for (const c of v.contracts) if (c.can.decide && decisionReady(c,v.personId)) notify('Cleaning contract · ' + c.number, approvalLink(url,c.id));
-      for (const i of v.invoices) if (i.can.decide && decisionReady(i,v.personId)) notify('Cleaning invoice · ' + i.number, approvalLink(url,i.id));
+      for (const c of v.contracts) if (c.can.decide && decisionReady(c,v.personId)) notify('Cleaning contract · ' + c.number, '/temple/sanitation/contracts/' + encodeURIComponent(c.id));
+      for (const i of v.invoices) if (i.can.decide && decisionReady(i,v.personId)) notify('Cleaning invoice · ' + i.number, '/temple/sanitation/invoices/' + encodeURIComponent(i.id));
       add(v.contracts.filter(c => c.can.decide).length, 'Crew contracts awaiting approval', 'due', 'Review contracts', url);
       add(sum(v.contracts, c => c.can.invoice ? c.unbilled : 0), 'Verified rounds awaiting invoicing', 'due', 'Record invoice', url);
       add(v.invoices.filter(i => i.can.decide).length, 'Cleaning invoices for review', 'due', 'Review invoices', url);
@@ -553,13 +553,31 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (!h.heritageOps) throw new Error();
     const v = await h.heritageOps.overview(session);
     const eligible = new Set(v.pendingDecisions);
-    for (const [items,path,label] of [[v.issues,'issues','Custody'],[v.coverages,'coverages','Insurance'],[v.discrepancies,'discrepancies','Discrepancy']] as const)
-      for (const item of items) if (eligible.has(item.id) && decisionReady(item,v.personId))
-        notify(label + ' · ' + item.number, '/temple/heritage/' + path + '/' + encodeURIComponent(item.id));
-    add(v.underInsured.length, 'Underinsured items', 'urgent', 'Check cover', '/temple/heritage#register');
-    add(v.issues.filter(i => i.status === 'requested').length, 'Custody requests', 'due', 'Review custody', '/temple/heritage#issues');
-    add(v.issues.filter(i => i.status === 'return_offered').length, 'Returns awaiting receipt', 'due', 'Review custody', '/temple/heritage#issues');
+    const byId = new Map(v.items.map(x => [x.id, x]));
+    const base = '/temple/heritage/', nm = (id: string, fallback: string) => byId.get(id)?.description ?? fallback;
+    const decide = (label: string, href: string, action: string, detail: string) => notify(label, href, 1, { status: 'Needs your decision', action, detail });
+    // Every decision, whoever it waits for: the named approver finds the same list here, on the module's page and on the record's own page.
+    for (const i of v.issues) if (i.status === 'requested' && eligible.has(i.id) && decisionReady(i, v.personId)) decide('Ritual issue · ' + nm(i.valuableId, i.number), base + 'issues/' + encodeURIComponent(i.id), 'Authorise or refuse', 'Nothing leaves the strongroom until you decide.');
+    for (const x of v.items) if (eligible.has(x.id)) decide('New value · ' + x.description, base + 'items/' + encodeURIComponent(x.id), 'Approve or reject', 'The valuer proposed a value that needs a second person.');
+    for (const c of v.coverages) if (c.status === 'proposed' && eligible.has(c.id) && decisionReady(c, v.personId)) decide('Insurance cover · ' + c.number, base + 'coverages/' + encodeURIComponent(c.id), 'Approve or refuse', 'It is bound with the insurer only after you approve.');
+    for (const d of v.discrepancies) if (d.status === 'responded' && eligible.has(d.id) && decisionReady(d, v.personId)) decide('Discrepancy · ' + nm(d.valuableId, d.number), base + 'discrepancies/' + encodeURIComponent(d.id), 'Close it or send it back', 'Read the answer, then close it or send it back.');
+    for (const i of v.inspections) if (eligible.has(i.id)) decide('Inspection · ' + i.number, base + 'inspections/' + encodeURIComponent(i.id), 'Countersign or return', 'Read the lines, then countersign or return it.');
+    for (const i of v.incidents) if (eligible.has(i.id)) decide('Loss, theft or damage · ' + nm(i.valuableId, i.number), base + 'incidents/' + encodeURIComponent(i.id), 'Close or write off', 'Writing off cannot be undone.');
+    add(v.underInsured.length, 'Underinsured items', 'urgent', 'Check cover', '/temple/heritage/insurance');
+    add(v.issues.filter(i => i.status === 'requested').length, 'Custody requests', 'due', 'Review custody', '/temple/heritage/rituals');
+    add(v.issues.filter(i => i.status === 'return_offered').length, 'Returns awaiting receipt', 'due', 'Review custody', '/temple/heritage/rituals');
   }, has('policy.approve') || has('adjustment.approve'));
+  // The people who do the work: hand-overs and returns, custody, answers and a priest's confirmation.
+  read('/temple/heritage', async add => {
+    if (!h.heritageOps) throw new Error();
+    const v = await h.heritageOps.overview(session);
+    const me = v.personId, byId = new Map(v.items.map(x => [x.id, x]));
+    add(v.issues.filter(i => i.status === 'authorised' && byId.get(i.valuableId)?.custodian === me).length, 'Ornaments to hand over for a ritual', 'due', 'Hand over', '/temple/heritage');
+    add(v.items.filter(x => x.status === 'awaiting_custody' && v.can.intake && x.recordedBy !== me).length, 'Ornaments to take into custody', 'due', 'Take custody', '/temple/heritage');
+    add(v.discrepancies.filter(d => d.status === 'open' && d.owner === me).length, 'Discrepancies to answer', 'due', 'Respond', '/temple/heritage/incidents');
+    add(v.issues.filter(i => i.recipient === me && i.status === 'handed_over').length, 'Ornaments to confirm you have received', 'urgent', 'Confirm', '/temple/heritage');
+    add(v.issues.filter(i => i.recipient === me && i.status === 'issued').length, 'Ornaments with you to hand back after the ritual', 'info', 'Hand back', '/temple/heritage');
+  }, false, 'Jewellery and heritage');
   read('/temple/oversight', async add => {
     const v = await h.oversightViews.board(session);
     add(v.counts.overdueResponse, 'Overdue flag responses', 'urgent', 'Review flags', '/temple/oversight#red-flags');
