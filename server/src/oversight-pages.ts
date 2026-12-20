@@ -20,6 +20,7 @@ import { callLine, closerRoles, currentFlagStop, exportApproverRoles, exportRequ
 import type { FlagStop, FlagView, People } from './oversight-path.ts';
 import { personCard, phoneText, roleEmptyCard } from './eticket-path.ts';
 import { roleLabel } from './module-milestones.ts';
+import { districtName } from './district-name.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -190,14 +191,14 @@ function dashboardBody(v: Dash, can: { scan: boolean }) {
     section('By level', table({ caption: 'Flags by level', attrs: 'data-oversight-by-level', head: ['Level', 'Live'], numeric: [1], rows: v.byLevel.map(x => [e(x.label), countLink(x.live, drill({ status: 'live', level: String(x.level) }), `data-level="${x.level}"`)]), empty: '' })) +
     section('Age of live flags', table({ caption: 'Aging', head: ['Days open', 'Live'], numeric: [1], attrs: 'data-oversight-aging', rows: v.aging.map(x => [e(x.bucket), countLink(x.live, drill({ status: 'live', age: x.bucket }), `data-age="${e(x.bucket)}"`)]), empty: '' })) +
     (v.byDistrict.length ? section('By district', table({ caption: 'Districts', attrs: 'data-oversight-by-district', head: ['District', 'Temples', 'Watched', 'Live', 'High', 'Escalated'], numeric: [1, 2, 3, 4, 5],
-      rows: v.byDistrict.map(x => [e(x.jurisdiction), String(x.temples), String(x.watched), countLink(x.live, drill({ district: x.jurisdiction, status: 'live' }), `data-district="${e(x.jurisdiction)}"`), countLink(x.high, drill({ district: x.jurisdiction, status: 'live', severity: 'high' })), countLink(x.escalated, drill({ district: x.jurisdiction, status: 'live', escalated: 'yes' }))]), empty: '' })) : '') +
+      rows: v.byDistrict.map(x => [e(districtName(x.jurisdiction)), String(x.temples), String(x.watched), countLink(x.live, drill({ district: x.jurisdiction, status: 'live' }), `data-district="${e(x.jurisdiction)}"`), countLink(x.high, drill({ district: x.jurisdiction, status: 'live', severity: 'high' })), countLink(x.escalated, drill({ district: x.jurisdiction, status: 'live', escalated: 'yes' }))]), empty: '' })) : '') +
     section('By temple', table({ caption: 'Temples', attrs: 'data-oversight-by-temple', head: ['Temple', 'District', 'Watched', 'Live', 'High', 'Top level', 'Awaiting', 'Overdue', 'Steps unverified', 'Visits'], numeric: [3, 4, 5, 6, 7, 8, 9],
-      rows: v.byTemple.map(x => [e(x.name), e(x.jurisdiction), x.watched ? 'Yes' : 'No', countLink(x.live, drill({ temple: x.id, status: 'live' }), `data-temple="${e(x.id)}"`), countLink(x.high, drill({ temple: x.id, status: 'live', severity: 'high' })), String(x.topLevel), countLink(x.live - x.responded, drill({ temple: x.id, status: 'open' })), countLink(x.overdueResponses, drill({ temple: x.id, status: 'live', overdue: 'yes' })), String(x.remediationOpen), String(x.visitsScheduled)]), empty: 'No temples in scope.' })) +
+      rows: v.byTemple.map(x => [e(x.name), e(districtName(x.jurisdiction)), x.watched ? 'Yes' : 'No', countLink(x.live, drill({ temple: x.id, status: 'live' }), `data-temple="${e(x.id)}"`), countLink(x.high, drill({ temple: x.id, status: 'live', severity: 'high' })), String(x.topLevel), countLink(x.live - x.responded, drill({ temple: x.id, status: 'open' })), countLink(x.overdueResponses, drill({ temple: x.id, status: 'live', overdue: 'yes' })), String(x.remediationOpen), String(x.visitsScheduled)]), empty: 'No temples in scope.' })) +
     section('Remediation and visits', `<p data-oversight-remediation>Steps open ${v.remediation.open} · reported ${v.remediation.reported} · overdue ${v.remediation.overdue} · verified ${v.remediation.verified}. Visits scheduled ${v.visits.scheduled} · done ${v.visits.done} · missed ${v.visits.missed}.</p>`) +
     section(`Raised in the last ${v.windowDays} days`, table({ caption: 'Trend', head: ['Week starting', 'Raised'], numeric: [1], attrs: 'data-oversight-trend', rows: v.trend.map(x => [e(x.week), countLink(x.raised, drill({ week: x.week }), `data-week="${e(x.week)}"`)]), empty: 'Nothing raised in the window.' }));
   return screenLead(`Red flags about temples in ${where}. A flag is raised when a temple's own records show a problem, such as rent unpaid or a repair overdue.`, '<b>Start here:</b> the cards below, top first.') +
     `<div class="oversight-group" data-oversight-needs><h3>Needs an officer</h3>${needs}</div>` +
-    `<p data-oversight-scope class="oversight-scope">${v.totals.temples} temple${v.totals.temples === 1 ? '' : 's'} in ${e(v.scope.jurisdiction ?? 'the whole state')}, ${v.totals.watched} with oversight on · ${d.flags} flags so far (${d.closed} closed, ${d.dismissed} dismissed)</p>` + tiles + scanForm +
+    `<p data-oversight-scope class="oversight-scope">${v.totals.temples} temple${v.totals.temples === 1 ? '' : 's'} in ${e(v.scope.jurisdiction ? districtName(v.scope.jurisdiction) : 'the whole state')}, ${v.totals.watched} with oversight on · ${d.flags} flags so far (${d.closed} closed, ${d.dismissed} dismissed)</p>` + tiles + scanForm +
     moreDetails('More details: flags by signal, level, age, temple and week', tables);
 }
 export async function oversightMinistryPage(h: H, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), lookup?: OversightPeople): Promise<Routed> {
@@ -310,7 +311,7 @@ async function exportsRoute(h: H, session: string, main: Panel, c: string | unde
     const d = await optional(() => h.oversightExports.detail(session, c));
     if (!d) return null;
     const x = d.export;
-    const body = kvs([['Number', e(x.number)], ['Status', stat(x.status)], ['What', e(exportKindLabels.find(([a]) => a === x.exportKind)?.[1] ?? x.exportKind)], ['District', e(x.scopeJurisdiction ?? '')], ['Purpose', e(x.purpose)],
+    const body = kvs([['Number', e(x.number)], ['Status', stat(x.status)], ['What', e(exportKindLabels.find(([a]) => a === x.exportKind)?.[1] ?? x.exportKind)], ['District', e(districtName(x.scopeJurisdiction))], ['Purpose', e(x.purpose)],
       ['Requested', `${e(ist(x.requestedAt))} · ${e(x.requestedRole)}`], ...(x.decision ? [['Decision', `${e(x.decision.outcome)} · ${e(x.decision.role)} · ${e(x.decision.note)}`] as [string, string]] : []),
       ...(x.expiresAt ? [['Available until', e(ist(x.expiresAt)) + ` · downloads ${x.downloads.length} of ${x.maxDownloads}`] as [string, string]] : []),
       ...(x.generated ? [['Content', `${x.generated.rows} rows${x.generated.truncated ? ' (row limit reached)' : ''} · sha256 <code data-export-sha>${e(x.generated.sha256)}</code>`] as [string, string]] : [])]) +
@@ -321,10 +322,10 @@ async function exportsRoute(h: H, session: string, main: Panel, c: string | unde
     const lead = d.can.decide ? screenLead(`${asker?.p.name ?? 'An officer'} asked for this file. Read the purpose, then approve or reject. You cannot download it yourself.`)
       : d.can.download ? screenLead('Approved. Download the file before it expires.') : x.status === 'requested' ? screenLead('Waiting for a different officer to approve it.') : '';
     const people2 = (asker ? personCard(asker.p, asker.role, 'Asked by') : '') + (x.status === 'requested' ? peopleCards(exportApproverRoles().filter(r => !asker || r !== asker.role || (people[r] ?? []).length > 1), people, 'Decides') : '');
-    return { main, drawer: drawer({ id: 'drawer-title', title: `Evidence export ${x.number.split('/').slice(-2).join('/')}`, subtitle: `${exportKindLabels.find(([a]) => a === x.exportKind)?.[1] ?? x.exportKind} · ${x.scopeJurisdiction ?? ''}`, close: ministryExportsUrl, body: lead + (people2 ? whoGrid('People', people2) : '') + body }) };
+    return { main, drawer: drawer({ id: 'drawer-title', title: `Evidence export ${x.number.split('/').slice(-2).join('/')}`, subtitle: `${exportKindLabels.find(([a]) => a === x.exportKind)?.[1] ?? x.exportKind} · ${districtName(x.scopeJurisdiction)}`, close: ministryExportsUrl, body: lead + (people2 ? whoGrid('People', people2) : '') + body }) };
   }
   const l = await optional(() => h.oversightExports.list(session));
-  const rows = (list: NonNullable<typeof l>['mine']) => list.map(x => [link(ministryExportUrl(x.id), x.number, `data-export="${e(x.number)}"`), e(x.exportKind), e(x.scopeJurisdiction ?? ''), stat(x.status), e(ist(x.requestedAt))]);
+  const rows = (list: NonNullable<typeof l>['mine']) => list.map(x => [link(ministryExportUrl(x.id), x.number, `data-export="${e(x.number)}"`), e(x.exportKind), e(districtName(x.scopeJurisdiction)), stat(x.status), e(ist(x.requestedAt))]);
   return { main, drawer: drawer({ id: 'drawer-title', title: 'Evidence exports', subtitle: 'Controlled, approved, expiring', close: ministryOversightUrl, actions: l?.can.request ? button(ministryExportsUrl + '/new', 'Request an export', 'data-export-new', false) : '',
     body: l ? screenLead('Files of oversight records, each for one district. One officer asks, a different officer approves, and only the one who asked can download it.') + section('Awaiting your decision', table({ caption: 'Requests to decide', attrs: 'data-exports-awaiting', head: ['Export', 'Kind', 'District', 'Status', 'Requested'], rows: rows(l.awaiting), empty: 'Nothing awaits your decision.' })) +
       section('Your exports', table({ caption: 'Your exports', attrs: 'data-exports-mine', head: ['Export', 'Kind', 'District', 'Status', 'Requested'], rows: rows(l.mine), empty: 'You have not requested an export.' })) : '<p class="note">Your assignment cannot use evidence exports.</p>' }) };
@@ -353,7 +354,7 @@ function rulesDrawer(v: RulesView) {
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
   });
-  return drawer({ id: 'rules-title', title: 'Oversight rules OV-1 to OV-10', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministryOversightUrl,
+  return drawer({ id: 'rules-title', title: 'Oversight rules OV-1 to OV-10', subtitle: `${v.scope.stateScope} · ${districtName(v.scope.jurisdiction)}`, close: ministryOversightUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of government oversight stays blocked until every rule is decided.</p>' +
       `<form class="filters filters-inline" method="get" action="${ministryOversightRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-oversight-rules', rows, empty: '' }) });

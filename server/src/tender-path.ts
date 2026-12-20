@@ -3,6 +3,7 @@
 // (who may act, who may not because they prepared or evaluated, what waits for a due time); every button opens the same drawer and form as
 // before, and every form posts to the same endpoint with the same fields. People come from the temple's own roster (access.staffDirectory) and
 // the tender's own panel and award-signer lists (tenders.detail); a viewer without the directory (contract staff) sees role titles only.
+import { aboveLimitWords } from './above-limit.ts';
 import { escapeHtml } from './drawer.ts';
 import { personCard, phoneText } from './eticket-path.ts';
 import type { Person } from './eticket-path.ts';
@@ -79,7 +80,7 @@ export function guidedCard(dir: Directory, stops: PathStop[], options: { kicker:
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // The tender: eight stops from draft to contract.
-type TenderView = { tender: Tender; can: Record<string, boolean>; personId: string; panel: string[]; sanctioners: string[]; settings: { sanctionRequired: boolean; minPanelAtOpening: number; minEvaluators: number };
+type TenderView = { above?: string[]; tender: Tender; can: Record<string, boolean>; personId: string; panel: string[]; sanctioners: string[]; settings: { sanctionRequired: boolean; minPanelAtOpening: number; minEvaluators: number };
   bids: { status: string }[]; today: string };
 export const tenderDrawer = (id: string, panel: string) => '/temple/tenders/' + encodeURIComponent(id) + '/' + panel;
 
@@ -102,10 +103,10 @@ export function tenderStops(d: TenderView, dir: Directory, now: Date): PathStop[
       detail: 'Write what the work is, list the quantities with estimated rates, and set the closing date for bids. When it is ready, send it for sanction.',
       status: at('routed') ? 'Done by ' + nameOf(dir, t.draftedBy) : undefined, action: { label: 'Send for sanction', href: tenderDrawer(t.id, 'lifecycle') } },
     { n: 2, key: 'sanction', title: 'Sanction the estimate', who: orRole(holders(dir, 'purchase.request.approve', [t.draftedBy, t.routedBy]), 'executive-officer'),
-      mine: d.can.sanction && !preparers.slice(0, 2).includes(me), state: at('sanctioned') ? 'done' : t.status === 'routed' ? (d.can.sanction && !preparers.slice(0, 2).includes(me) ? 'now' : 'waiting') : 'later',
+      mine: d.can.sanction && !d.above?.includes('sanction') && !preparers.slice(0, 2).includes(me), state: at('sanctioned') ? 'done' : t.status === 'routed' ? (d.can.sanction && !d.above?.includes('sanction') && !preparers.slice(0, 2).includes(me) ? 'now' : 'waiting') : 'later',
       detail: `The Executive Officer, never the person who prepared it, checks the estimate of ${rupees(t.estimateMinor)} and sanctions it or sends it back to draft.`,
       status: t.sanction ? 'Sanctioned by ' + nameOf(dir, t.sanction.by) : undefined, action: { label: 'Sanction the estimate', href: tenderDrawer(t.id, 'lifecycle') },
-      wait: t.status === 'routed' && !d.can.sanction ? 'Nothing to do until it is sanctioned. You will see it here the moment it is.' : undefined },
+      wait: t.status === 'routed' && d.above?.includes('sanction') ? aboveLimitWords : t.status === 'routed' && !d.can.sanction ? 'Nothing to do until it is sanctioned. You will see it here the moment it is.' : undefined },
     { n: 3, key: 'publish', title: 'Publish the notice', who: routers, mine: d.can.route, state: at('published') ? 'done' : t.status === 'sanctioned' ? (d.can.route ? 'now' : 'waiting') : 'later',
       detail: 'Publishing puts the notice on the temple’s public tender page. Bids can be recorded from then until the closing time.',
       status: t.publication ? 'Published ' + day(t.publication.at) : undefined, action: { label: 'Publish the notice', href: tenderDrawer(t.id, 'lifecycle') } },
@@ -122,12 +123,13 @@ export function tenderStops(d: TenderView, dir: Directory, now: Date): PathStop[
       detail: `Each panel member first says whether they have a link with any bidder, then marks every bid qualified or not with a reason. When at least ${d.settings.minEvaluators} have checked, one of them seals the report; the lowest qualified bid is recommended.`,
       status: t.report ? `Report sealed by ${nameOf(dir, t.report.by)}` : t.status === 'opened' ? `${new Set(t.evaluations.map(x => x.personId)).size} of ${panel.length} panel members have checked` + (d.can.evaluate ? ` · you: ${mineDone('')} of ${liveBids}` : '') : undefined,
       action: { label: 'Check the bids', href: tenderDrawer(t.id, 'evaluation') } },
-    { n: 7, key: 'award', title: 'Sign the award', who: orRole(signers, 'procurement-sanctioner'), mine: d.can.award && signers.some(s => s.personId === me),
-      state: t.status === 'awarded' ? 'done' : t.status === 'evaluated' ? (d.can.award && signers.some(s => s.personId === me) ? 'now' : 'waiting') : 'later',
+    { n: 7, key: 'award', title: 'Sign the award', who: orRole(signers, 'procurement-sanctioner'), mine: d.can.award && !d.above?.includes('award') && signers.some(s => s.personId === me),
+      state: t.status === 'awarded' ? 'done' : t.status === 'evaluated' ? (d.can.award && !d.above?.includes('award') && signers.some(s => s.personId === me) ? 'now' : 'waiting') : 'later',
       detail: t.report?.recommended ? `Recommended: ${t.report.recommended.vendorName} at ${rupees(t.report.recommended.totalMinor)}. The procurement sanctioner for this tender, who did not prepare, sanction, open or check it, signs or rejects.`
         : 'The procurement sanctioner for this tender, who did not prepare, sanction, open or check it, signs the award or rejects it.',
       status: t.award?.status === 'approved' ? `Awarded to ${t.award.vendorName}, ${rupees(t.award.valueMinor)}` : t.award ? `${t.award.signatures.length} of ${t.award.required} signatures` : undefined,
       action: { label: 'Sign the award', href: tenderDrawer(t.id, 'award') },
+      wait: t.status === 'evaluated' && d.above?.includes('award') ? aboveLimitWords : undefined,
       block: t.status === 'evaluated' && !signers.length ? `Nobody can sign: the procurement sanctioners for tender ${e(t.code)} either prepared, sanctioned, opened or checked it, or none is bound to it. Ask ${e(accessName)} to add a procurement sanctioner for tender ${e(t.code)}.` : undefined },
     { n: 8, key: 'contract', title: 'Draft the works contract', who: officers, mine: d.can.draft, state: t.contractId ? 'done' : t.status === 'awarded' ? (d.can.draft ? 'now' : 'waiting') : 'later',
       detail: 'Set the start and end dates, the performance security and the milestones. The contractor then accepts it and the procurement sanctioner signs it.',
@@ -149,7 +151,7 @@ export function tenderCard(d: TenderView, dir: Directory, now: Date, more: strin
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // A contract: its stage, and the list of what is waiting now and who has it.
-type ContractView = { contract: WorksContract; measurements: WorksMeasurement[]; bills: WorksBill[]; amendments: { id: string; number: string; status: string; proposedBy: string; kind: string; reason: string }[];
+type ContractView = { above?: string[]; contract: WorksContract; measurements: WorksMeasurement[]; bills: WorksBill[]; amendments: { id: string; number: string; status: string; proposedBy: string; kind: string; reason: string }[];
   can: Record<string, boolean>; personId: string; mode: string; settings: { contractorAcknowledges: boolean }; delayed: string[]; today: string };
 export const contractDrawer = (id: string, panel: string) => '/temple/tenders/contracts/' + encodeURIComponent(id) + '/' + panel;
 export type WaitRow = { key: string; title: string; detail: string; who: Who[]; mine: boolean; href: string; action: string; late?: boolean };
@@ -166,33 +168,33 @@ export function contractRows(v: ContractView, dir: Directory): WaitRow[] {
   const item = (code: string) => c.items.find(i => i.code === code)?.description ?? code;
   if (c.status === 'draft' && !c.acceptance) rows.push({ key: 'accept', title: 'Contractor accepts the contract', detail: `${c.vendorName} signs the contract (simulated e-sign).`, who: [vendor], mine: !!v.can.contractor, href: contractDrawer(c.id, 'lifecycle'), action: 'Accept the contract' });
   if (c.status === 'draft' && c.acceptance) rows.push({ key: 'execute', title: 'Sign the contract for the temple', detail: `Accepted by ${c.acceptance.signatory}. The procurement sanctioner, who did not draft it, now signs it; work can start once it is signed.`, who: signers,
-    mine: !!v.can.award && c.draftedBy !== me, href: contractDrawer(c.id, 'lifecycle'), action: 'Sign the contract' });
+    mine: !!v.can.award && c.draftedBy !== me && !v.above?.includes('execute:' + c.id), href: contractDrawer(c.id, 'lifecycle'), action: 'Sign the contract' });
   if (c.status === 'active') {
     for (const m of v.measurements) {
       if (m.status === 'recorded' && v.settings.contractorAcknowledges) rows.push({ key: 'ack:' + m.number, title: `Measurement ${m.number}: ${m.quantity} of ${item(m.itemCode)}`, detail: `${m.location}, measured ${m.day} by ${nameOf(dir, m.recordedBy)}. The contractor confirms the quantity.`,
         who: [vendor], mine: !!v.can.contractor, href: contractDrawer(c.id, 'measurements'), action: 'Acknowledge the measurement' });
       if (m.status === 'acknowledged' || (m.status === 'recorded' && !v.settings.contractorAcknowledges)) rows.push({ key: 'check:' + m.number, title: `Measurement ${m.number}: ${m.quantity} of ${item(m.itemCode)}`,
-        detail: `${m.location}. A works certifier, not the person who measured, checks it on site and certifies or rejects it.`, who: certifiers(m.recordedBy), mine: !!v.can.certify && m.recordedBy !== me, href: contractDrawer(c.id, 'measurements'), action: 'Check the measurement' });
+        detail: `${m.location}. A works certifier, not the person who measured, checks it on site and certifies or rejects it.`, who: certifiers(m.recordedBy), mine: !!v.can.certify && m.recordedBy !== me && !v.above?.includes(m.id), href: contractDrawer(c.id, 'measurements'), action: 'Check the measurement' });
     }
     for (const m of c.milestones) {
       const late = v.delayed.includes(m.id);
       if (m.status === 'open' && m.progress < 100) rows.push({ key: 'progress:' + m.name, title: `Milestone “${m.name}”: ${m.progress}% done`, detail: `Due ${m.dueDay}${late ? ', and late' : ''}. The site engineer records progress.`, who: engineers, mine: !!v.can.engineer, href: contractDrawer(c.id, 'milestones'), action: 'Record progress', late });
       if (m.status === 'open' && m.progress >= 100) rows.push({ key: 'claim:' + m.name, title: `Milestone “${m.name}” is 100% done`, detail: 'The contractor claims it as complete.', who: [vendor], mine: !!v.can.contractor, href: contractDrawer(c.id, 'milestones'), action: 'Claim completion', late });
-      if (m.status === 'claimed') rows.push({ key: 'certify:' + m.name, title: `Milestone “${m.name}” claimed`, detail: 'A works certifier, not the person who recorded the progress, inspects it and certifies it or returns it.', who: certifiers(m.progressBy), mine: !!v.can.certify && m.progressBy !== me, href: contractDrawer(c.id, 'milestones'), action: 'Certify the milestone', late });
+      if (m.status === 'claimed') rows.push({ key: 'certify:' + m.name, title: `Milestone “${m.name}” claimed`, detail: 'A works certifier, not the person who recorded the progress, inspects it and certifies it or returns it.', who: certifiers(m.progressBy), mine: !!v.can.certify && m.progressBy !== me && !v.above?.includes(m.id), href: contractDrawer(c.id, 'milestones'), action: 'Certify the milestone', late });
     }
     const billable = v.measurements.filter(m => m.status === 'certified');
     if (billable.length && v.mode === 'temple') rows.push({ key: 'bill', title: `${billable.length} certified measurement${billable.length === 1 ? '' : 's'} not billed yet`, detail: 'The accountant records a running bill; the retention is held back.', who: accountants, mine: !!v.can.billRecord, href: contractDrawer(c.id, 'bills'), action: 'Record a running bill' });
     const done = c.milestones.length && c.milestones.every(m => m.status === 'certified');
-    if (done) rows.push({ key: 'complete', title: 'Every milestone is certified', detail: 'A works certifier issues the completion certificate. The defect liability period starts then.', who: certifiers(), mine: !!v.can.certify, href: contractDrawer(c.id, 'lifecycle'), action: 'Issue the completion certificate' });
+    if (done) rows.push({ key: 'complete', title: 'Every milestone is certified', detail: 'A works certifier issues the completion certificate. The defect liability period starts then.', who: certifiers(), mine: !!v.can.certify && !v.above?.includes('complete:' + c.id), href: contractDrawer(c.id, 'lifecycle'), action: 'Issue the completion certificate' });
   }
   for (const b of v.bills) {
     if (b.status === 'recorded') rows.push({ key: 'approve:' + b.number, title: `Bill ${b.number}: ${rupees(b.netMinor)} to pay`, detail: `Recorded by ${nameOf(dir, b.recordedBy)}. Someone with payment approval, not the person who recorded it, approves or rejects it.`,
-      who: orRole(holders(dir, 'contract.payment.approve', [b.recordedBy]), 'finance-approver'), mine: !!v.can.billApprove && b.recordedBy !== me, href: contractDrawer(c.id, 'bills'), action: 'Approve the bill' });
+      who: orRole(holders(dir, 'contract.payment.approve', [b.recordedBy]), 'finance-approver'), mine: !!v.can.billApprove && b.recordedBy !== me && !v.above?.includes(b.id), href: contractDrawer(c.id, 'bills'), action: 'Approve the bill' });
     if (b.status === 'approved' || b.status === 'payout_failed') rows.push({ key: 'release:' + b.number, title: `Bill ${b.number} approved: ${rupees(b.netMinor)}`, detail: b.status === 'payout_failed' ? 'The last payment attempt failed. The accountant tries again.' : 'The accountant releases the payment (simulated).',
       who: releasers, mine: !!v.can.billRelease, href: contractDrawer(c.id, 'bills'), action: b.status === 'payout_failed' ? 'Try the payment again' : 'Release the payment' });
   }
   for (const a of v.amendments.filter(x => x.status === 'pending')) rows.push({ key: 'amend:' + a.number, title: `Change ${a.number} proposed`, detail: `“${a.reason}” Proposed by ${nameOf(dir, a.proposedBy)}. The procurement sanctioner, if they did not propose it, approves or rejects it.`,
-    who: orRole(holders(dir, 'tender.award', [a.proposedBy]), 'procurement-sanctioner'), mine: !!v.can.award && a.proposedBy !== me, href: contractDrawer(c.id, 'amendments'), action: 'Decide the change' });
+    who: orRole(holders(dir, 'tender.award', [a.proposedBy]), 'procurement-sanctioner'), mine: !!v.can.award && a.proposedBy !== me && !v.above?.includes(a.id), href: contractDrawer(c.id, 'amendments'), action: 'Decide the change' });
   if (c.status === 'completed') rows.push({ key: 'close', title: 'Close the contract', detail: `After the defect liability period (until ${c.completion?.dlpUntil ?? ''}) a works certifier closes the contract and the final bill releases the retention.`,
     who: certifiers(), mine: !!v.can.certify && (c.completion?.dlpUntil ?? '9999') <= v.today, href: contractDrawer(c.id, 'lifecycle'), action: 'Close the contract' });
   void officers;

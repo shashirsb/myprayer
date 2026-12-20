@@ -1,4 +1,5 @@
 import { ministryCascade } from './ministry-line.ts';
+import { districtName } from './district-name.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 13 screens (Festival Control). Temple: the festival board, the festival page (plan, zone board, shifts, counts and queue actions, incidents,
 // notices, sanitation requests, departures, after-action review, audit trail) with right drawers for every action: a new plan, plan sections, the
@@ -282,7 +283,7 @@ function noticesDrawer(d: Detail) {
     input('reason', 'Reason for a revision (optional)', 'maxlength="250"') + '<p class="consequence">A different person publishes it. A published revision supersedes the earlier notice and staff on shift are told.</p>', 'Save draft')) : '';
   const rows = d.notices.map(n => [`${e(n.topic)} r${n.revision}<br><small>${e(n.number)}</small>`, Object.entries(n.texts).map(([l, t]) => `<strong>${e(l)}</strong> ${e(t.title)}`).join('<br>'),
     `<span data-notice="${e(n.topic)}:${n.revision}:${n.status}${n.current ? ':current' : ''}">${n.status === 'published' && n.current ? chip('Published: current', 'ok') : n.status === 'draft' ? chip('Draft', 'warn') : chip('Superseded', 'neutral')}</span>`,
-    n.status === 'draft' && (d.can.configure || d.can.control) ? form('/v1/festival/notices/publish', 'festival-notice-publish', hidden('notice', n.id), 'Publish') : '']);
+    n.status === 'draft' && (d.can.configure || d.can.control || d.can.decide) ? form('/v1/festival/notices/publish', 'festival-notice-publish', hidden('notice', n.id), 'Publish') : '']);
   return drawer({ id: 'festival-notices-title', title: 'Notices', subtitle: f.number, close: close(f.id), body: table({ caption: 'Notices', head: ['Notice', 'Text', 'Status', ''], attrs: 'data-festival-notices-list', rows, empty: 'No notices.' }) + draft });
 }
 function sanitationDrawer(d: Detail, c: Choices) {
@@ -382,7 +383,7 @@ function ministryAttention(v: MinistryView) {
     `<h2>${items.length ? `${items.length} temple${items.length === 1 ? ' needs' : 's need'} attention` : 'All calm'}</h2>${body}<p class="path-hint">Temples run their own festivals. Call the temple's Executive Officer if something here worries you.</p></section>`;
 }
 function ministryPage(v: MinistryView) {
-  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryFestivalTempleUrl(x.temple.id))}" data-ministry-festival="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
+  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryFestivalTempleUrl(x.temple.id))}" data-ministry-festival="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(districtName(x.temple.jurisdiction)),
     `<span data-ministry-festival-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
     `${x.festivals} (${x.live} live, ${x.pendingApproval} awaiting approval)`, `<span data-ministry-festival-red="${e(x.temple.id)}:${x.zonesRed}">${x.zonesRed ? chip(String(x.zonesRed), 'danger') : '0'}</span> · ${x.zonesHeld} held`,
     `<span data-ministry-festival-incidents="${e(x.temple.id)}:${x.incidentsOpen}:${x.incidentsCritical}">${x.incidentsOpen}</span> open · ${x.incidentsCritical} critical · ${x.incidentsEscalated} escalated · ${x.incidentsLateAck} late`,
@@ -398,7 +399,7 @@ function ministryPage(v: MinistryView) {
     }), empty: 'No temples in your scope.' })) : '';
   const missing = [...new Set(v.rows.flatMap(x => x.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const w = v.rows[0]?.window ?? festivalDefaults.ministryWindowDays;
-  return drawer({ id: 'page-title', title: 'Temple festival control', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
+  return drawer({ id: 'page-title', title: 'Temple festival control', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + districtName(v.scope.jurisdiction) : ''} · ${v.today} (IST)`, close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryFestivalRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-festival-rules>Rules FE-1 to FE-13</a> <a class="button btn-secondary" href="/ministry/festival-extensions${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-festival-extensions>Festival operations and rules FV-1 to FV-7</a>`,
     body: ministryAttention(v) + `<details class="path-more fx-more"><summary>More details: rules, how this page works, opening the module</summary><div class="path-more-body"><p class="note">Read only. Festivals, crowd levels, incidents, sanitation requests and after-action reviews for the temples in your scope (${w} days back and ahead). Notice text, contact numbers, staff names and incident descriptions stay with each temple; nothing can be planned or changed from here.</p>` +
       `<p class="note" data-festival-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` + modules + '</div></details>' +
@@ -408,7 +409,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.festivals.map(f => [`${e(f.name)}<br><small>${e(f.number)} · ${e(f.startDay)} to ${e(f.endDay)}</small>`, `<span data-ministry-festival-status="${e(f.code)}:${f.status}">${statusChip(f.status)}</span>`, `${f.zones} (${f.zonesRed} red, ${f.zonesHeld} held)`,
     `<span data-ministry-incidents="${e(f.code)}:${f.incidents.total}:${f.incidents.open}">${f.incidents.total}</span> total · ${f.incidents.open} open · ${f.incidents.critical} critical · ${f.incidents.escalated} escalated · ${f.incidents.lateAck} late`,
     `${f.shifts.assigned} of ${f.shifts.headcount} assigned · ${f.shifts.checkedIn} checked in`, `${f.sanitationRequests.open} open of ${f.sanitationRequests.total}`, f.review ? e(f.review) : '—']);
-  return drawer({ id: 'ministry-festival-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryFestivalsUrl,
+  return drawer({ id: 'ministry-festival-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${districtName(t.temple.jurisdiction)} · read only`, close: ministryFestivalsUrl,
     body: table({ caption: 'Festivals', head: ['Festival', 'Status', 'Zones', 'Incidents', 'Shifts', 'Sanitation', 'Review'], attrs: 'data-ministry-festival-festivals', rows, empty: 'No festivals.' }) });
 }
 type ParamSpec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };
@@ -432,7 +433,7 @@ function ministryRulesDrawer(v: RulesView, settings: FestivalSettings) {
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
   });
-  return drawer({ id: 'rules-title', title: 'Festival rules FE-1 to FE-13', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministryFestivalsUrl,
+  return drawer({ id: 'rules-title', title: 'Festival rules FE-1 to FE-13', subtitle: `${v.scope.stateScope} · ${districtName(v.scope.jurisdiction)}`, close: ministryFestivalsUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the festival module stays blocked until every rule is decided.</p>' +
       `<form class="filters filters-inline" method="get" action="${ministryFestivalRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-festival-rules', rows, empty: '' }) });

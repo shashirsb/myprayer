@@ -11,6 +11,7 @@
 //   retender        a cancelled tender is re-issued as a new draft (new code) linked both ways
 //   warranty        defects reported by the engineer during the defect liability period, rectified by the contractor's staff, verified by a
 //                   works certifier (not the reporter); the final bill and the closure are refused while any defect is open (src/works.ts)
+import { singleLineActor } from './approval-line.ts';
 import { caseRefs } from './roles.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
@@ -26,6 +27,14 @@ import { tendersPolicy } from './tenders-policy.ts';
 
 const TP = tendersPolicy.permissions;
 const codePattern = /^[A-Z0-9][A-Z0-9-]{1,23}$/;
+
+// Who may not decide a challenge on a tender: the people who prepared it, and the people who sanctioned or signed it. At a one-line temple (rule AL-1, owner decision
+// 2026-12-20) the Executive Officer who sanctioned or signed the tender may decide a challenge on it; everywhere else the independence rule is unchanged.
+export function challengeConflict(actor: Operation['actor'], t: Pick<Tender, 'draftedBy' | 'routedBy' | 'sanction' | 'award'>) {
+  const me = actor.personId;
+  const prepared = [t.draftedBy, t.routedBy], signed = [t.sanction?.by, ...(t.award?.signatures ?? []).map(s => s.by)];
+  return prepared.includes(me) || signed.includes(me) && !singleLineActor(actor);
+}
 
 export function makeTenderControls(tctx: TenderCtx, pctx: ProcurementCtx) {
   const { store, core, contractorOf } = tctx;
@@ -124,8 +133,7 @@ export function makeTenderControls(tctx: TenderCtx, pctx: ProcurementCtx) {
       const op = await operation(session, 'tender.challenge.decide');
       const c = idOf(body.challenge) ? await store.get('tenderChallenges', body.challenge as string) : null;
       const { t, place } = await tenderFor(op, c?.tenderId ?? body.challenge, [TP.award], () => ({ initiatorPersonId: c?.filedBy, amountMinor: 0 }));
-      const involved = new Set([t.draftedBy, t.routedBy, t.sanction?.by, ...(t.award?.signatures ?? []).map(s => s.by)].filter(Boolean));
-      if (involved.has(op.actor.personId)) return refuse(op, 'decider_not_independent', 403, place, c!.id);
+      if (challengeConflict(op.actor, t)) return refuse(op, 'decider_not_independent', 403, place, c!.id);
       const outcome: 'upheld' | 'dismissed' | null = body.outcome === 'upheld' || body.outcome === 'dismissed' ? body.outcome : null, reason = reasonOf(body);
       if (!outcome || !reason) return refuse(op, !reason ? 'reason_required' : 'invalid_outcome', 400, place, c!.id);
       const authority = decide(op, TP.award, place, { caseId: t.code, workOrderId: t.code, initiatorPersonId: c!.filedBy, amountMinor: 0 });

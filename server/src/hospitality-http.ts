@@ -187,6 +187,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/procurement/consumables/receive': async (h, s, b) => { const r = await h.procurement.receiveConsumables(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
   '/v1/procurement/invoices': async (h, s, b) => { const r = await h.procurement.recordInvoice(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
   '/v1/procurement/invoices/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideInvoice(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/invoices/exceptions/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideException(s, b), drawerUrl: procurementUrl }),
   '/v1/procurement/invoices/release': async (h, s, b) => ok(200, { ...await h.procurement.releasePayment(s, b), drawerUrl: procurementUrl }),
   '/v1/procurement/onboarding': async (h, s, b) => { const r = await h.procurement.recordOnboarding(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
   '/v1/procurement/onboarding/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideOnboarding(s, b), drawerUrl: procurementUrl }),

@@ -126,7 +126,8 @@ export function makeStayOperations(store: HospitalityStore, access: FundAccess, 
     // ---- Desk board: arrivals (late, overdue) and deposits ----
     async deskBoard(session: string) {
       const op = await operation(session, 'accommodation.operations.board');
-      const { place } = await dc.ownTemple(op, P.booking.read, true);
+      // The deduction decider (room.charge.dispute: the supervisor, and the EO of an EO-final one-line temple) reads this board without holding a desk power.
+      const { place } = await dc.ownTemple(op, [...P.booking.read, 'room.charge.dispute'], true);
       const now = dc.clock(), today = istDay(now);
       const hhmm = new Date(now.getTime() + 330 * 60_000).toISOString().slice(11, 16);
       const bookings = (await store.find('bookings', { institution: place.id, status: 'confirmed' }, 5000)).filter(b => b.checkIn <= today);
@@ -139,7 +140,10 @@ export function makeStayOperations(store: HospitalityStore, access: FundAccess, 
       const deposits = (await store.find('roomDeposits', { institution: place.id }, 5000)).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt)).slice(0, 200);
       const s = await dc.templeSettings(place.id);
       await store.record(event(op, 'allowed', place, undefined, { arrivals: arrivals.length, deposits: deposits.length }));
-      return { day: today, arrivals, deposits: deposits.map(depositView), sources: s.sources,
+      const me = op.actor.personId, mayDecide = can(op, 'room.charge.dispute', place);
+      // What this person may decide now: a deduction the person who collected the deposit or checked the room out does not decide (same-person rule).
+      const decidable = mayDecide ? deposits.filter(d => d.status === 'deduction_pending' && d.checkout?.by !== me && d.collectedBy !== me).map(d => d.id) : [];
+      return { day: today, personId: me, decidable, arrivals, deposits: deposits.map(depositView), sources: s.sources,
         rules: { depositRupees: s.settings.roomDepositRupees, linenSetsPerRoom: s.settings.linenSetsPerRoom, linenLossRupees: s.settings.linenLossRupees, approval: s.settings.depositDeductionApproval },
         can: { collect: can(op, P.booking.checkIn, place), checkout: can(op, P.booking.checkOut, place), decide: can(op, 'room.charge.dispute', place), cancel: can(op, P.booking.write, place) } };
     },

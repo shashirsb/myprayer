@@ -112,7 +112,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const today = istDay(op.at);
       const date = validDay(day) ? day : today;
       const [offerings, slots, coupons, rates, module] = await Promise.all([store.find('offerings', { institution: temple.id }, 500), store.find('slots', { institution: temple.id, date }, 500),
-        store.find('coupons', { institution: temple.id, date }, 5000), core.ratesFor(temple.id, 'prasada'), core.moduleOf(temple.id, 'prasada')]);
+        store.find('coupons', { institution: temple.id, date }, 5000), core.ratesFor(temple.id, 'prasada', op, place), core.moduleOf(temple.id, 'prasada')]);
       const prices = await Promise.all(offerings.filter(o => o.charge === 'paid').map(async o => ({ offering: o.id, rate: await core.rateOn(store, o.id, date) })));
       const closedPlans = await store.find('plans', { institution: temple.id, date, status: 'closed' });
       const closedSlots = new Set(closedPlans.map(plan => plan.slotId));

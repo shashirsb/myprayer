@@ -3,6 +3,7 @@ import { taskWords } from './workflow.ts';
 // Shared page shell for every signed-in page (docs/design/LAYOUT.md §3): top bar, role-aware sidebar with expandable groups, page frame,
 // footer, editorial hero, illustrated cards / work tiles, and the art registry. One stylesheet family (/staff/tokens.css, /staff/app.css).
 import { escapeHtml } from './drawer.ts';
+import { districtName } from './district-name.ts';
 
 // ---- Art registry (§2): approved realistic grayscale editorial illustrations only. Served from /staff/art/<name>; decorative (alt="").
 // The focal point of each image lives in app.css ([data-art=…]) so 3:1, 2:1 and 4:1 sources crop to their subject at 5:2.
@@ -240,7 +241,7 @@ function assignmentMenu(context: ShellContext) {
     /audit/i.test(role) ? art.audit :
     ministry ? 'scene-oversight' : 'scene-staffing';
   const fields = [
-    [ministry ? 'Office' : 'Temple', context.place], ['Jurisdiction', jurisdiction],
+    [ministry ? 'Office' : 'Temple', context.place], ['Jurisdiction', ministry && jurisdiction ? districtName(jurisdiction) : jurisdiction],
     [/cashier|counter/i.test(role) ? 'Counter' : 'Station', station],
     ['Shift', shift], ['Case', caseId], ['Work order', workOrderId],
   ].map(([name, value]) => value ? '<dt>'+name+'</dt><dd>'+escapeHtml(value)+'</dd>' : '').join('');

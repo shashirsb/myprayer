@@ -3,6 +3,7 @@ import { templeIdentifier } from './temple-profile.ts';
 // with right-drawer flows for registering an asset, custody, independent verification, fault reports, work order assignment, repair with
 // photos and sign-off; and the Ministry assets page (verification status and overdue work per temple in scope, temple drill-down drawer).
 // Every read and action is authorized by src/assets.ts; these pages only decide what to show.
+import { districtName } from './district-name.ts';
 import { AccessError } from './access.ts';
 import { assetsPolicy } from './assets-policy.ts';
 import type { Assets } from './assets.ts';
@@ -411,7 +412,7 @@ type EoLookup = (templeId: string) => Promise<AssetPeople>;
 const followUp = (r: MinistryView['rows'][number]) => [r.overdueOrders ? `${r.overdueOrders} overdue repair${r.overdueOrders > 1 ? 's' : ''}` : '', r.discrepancy ? `${r.discrepancy} check${r.discrepancy > 1 ? 's' : ''} found a problem` : '',
   r.unverified + r.due ? `${r.unverified + r.due} asset${r.unverified + r.due > 1 ? 's' : ''} not checked or due` : ''].filter(Boolean);
 function ministryPage(v: MinistryView, eos: Map<string, AssetPeople>) {
-  const rows = v.rows.map(r => [`<a data-opens-drawer href="${e(ministryAssetsTempleUrl(r.temple.id))}" data-ministry-assets="${e(r.temple.id)}">${e(r.temple.name)}</a>`, e(r.temple.jurisdiction), String(r.assets),
+  const rows = v.rows.map(r => [`<a data-opens-drawer href="${e(ministryAssetsTempleUrl(r.temple.id))}" data-ministry-assets="${e(r.temple.id)}">${e(r.temple.name)}</a>`, e(districtName(r.temple.jurisdiction)), String(r.assets),
     `<span data-ministry-verified="${e(r.temple.id)}:${r.verified}">${r.verified}</span>`, String(r.due), String(r.unverified), String(r.discrepancy), String(r.openOrders),
     `<span data-ministry-overdue="${e(r.temple.id)}:${r.overdueOrders}">${r.overdueOrders ? chip(String(r.overdueOrders), 'danger') : '0'}</span>`, String(r.awaitingSignOff)]);
   const flagged = v.rows.filter(r => followUp(r).length);

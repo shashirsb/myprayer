@@ -24,6 +24,7 @@ import type { ProcurementCtx } from './procurement.ts';
 import { istDay } from './settlement.ts';
 import { lines, mask } from './tenders.ts';
 import type { TenderCtx } from './tenders.ts';
+import { challengeConflict } from './tenders-controls.ts';
 import { tendersPolicy } from './tenders-policy.ts';
 
 const TP = tendersPolicy.permissions;
@@ -375,11 +376,22 @@ export function makeTenderMarket(tctx: TenderCtx, pctx: ProcurementCtx) {
       await store.record(event(op, 'allowed', place, temple.id, { rateContracts: rateContracts.length, concessions: concessions.length }));
       const auctions = tenders.filter(t => t.auction).map(t => ({ tender: { id: t.id, number: t.number, code: t.code, title: t.title }, status: t.auction!.status, closesAt: t.auction!.closesAt, extensions: t.auction!.extensions,
         bids: t.auction!.bids.length, lowestMinor: t.auction!.bids.length ? Math.min(...t.auction!.bids.map(b => b.totalMinor)) : null }));
+      const openChallenges = await store.find('tenderChallenges', { institution: temple.id, status: 'open' }, 200);
       const contractor = contractorOf(op);
       const [linkedVendor] = contractor ? await store.find('tenderVendors', { institution: temple.id, registrationRef: contractor.vendorRef }) : [];
       const eligibleBidder = linkedVendor?.status === 'verified' && !debarred(linkedVendor, istDay(op.at));
       return { temple, rateContractMaxDays: policy.settings.rateContractMaxDays, concessionMinIncrementPercent: policy.settings.concessionMinIncrementPercent, concessionMaxYears: policy.settings.concessionMaxYears, today: istDay(op.at), personId: op.actor.personId, auctions, twoEnvelope: tenders.filter(t => t.envelopes === 'two').map(t => ({ id: t.id, number: t.number, status: t.status, financialOpened: !!t.financialOpening })),
-        rateContracts: rateContracts.sort((a, b) => b.seq - a.seq), concessions: concessions.sort((a, b) => b.seq - a.seq).map(c => ({
+        // A draft rate contract: this person executes it, or holds the power but not at this value (the Executive Officer decides it), or neither.
+        rateContracts: rateContracts.sort((a, b) => b.seq - a.seq).map(rc => {
+          const value = rc.items.reduce((n, i) => n + i.ceilingQty * i.rateMinor, 0), extra = { caseId: rc.tenderCode, workOrderId: rc.tenderCode, initiatorPersonId: rc.draftedBy };
+          const open = rc.status === 'draft' && rc.draftedBy !== op.actor.personId;
+          return { ...rc, valueMinor: value, canExecute: open && can(op, TP.award, place, { ...extra, amountMinor: value }), aboveLimit: open && !can(op, TP.award, place, { ...extra, amountMinor: value }) && can(op, TP.award, place, { ...extra, amountMinor: 0 }) };
+        }),
+        // Open challenges to an award, for the temple's own staff: this person decides one when they hold the award power and are not one of the people who prepared, sanctioned or signed the tender.
+        challenges: contractor ? [] : openChallenges.flatMap(c => { const t = tenders.find(x => x.id === c.tenderId);
+          return t ? [{ id: c.id, number: c.number, tenderId: t.id, tenderNumber: t.number, tenderTitle: t.title, vendorName: c.vendorName, grounds: c.grounds, filedAt: c.filedAt,
+            canDecide: !challengeConflict(op.actor, t) && can(op, TP.award, place, { caseId: t.code, workOrderId: t.code, initiatorPersonId: c.filedBy, amountMinor: 0 }) }] : []; }),
+        concessions: concessions.sort((a, b) => b.seq - a.seq).map(c => ({
           ...c,
           canBid: eligibleBidder && contractor?.workRef === c.code && Date.parse(c.closesAt) > op.at.getTime() && can(op, TP.contractor, place, { workOrderId: c.code }),
           canAward: can(op, TP.award, place, { caseId: c.code, initiatorPersonId: c.draftedBy, amountMinor: c.bids.reduce((highest, bid) => Math.max(highest, bid.feeMinor), 0) })

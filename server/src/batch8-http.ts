@@ -3,7 +3,7 @@
 import type { RitualPeople } from './rituals-ux.ts';
 import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
-import { ministryRitualOpsPanel, ritualOpsPage, ritualOpsReportUrl, ritualOpsStatementUrl, ritualOpsUrl } from './ritual-ops-pages.ts';
+import { ministryRitualOpsPanel, ritualOpsPage, ritualOpsReportUrl, ritualOpsStatementUrl, ritualOpsUrl, ritualOpsWindowUrl } from './ritual-ops-pages.ts';
 import { ministryLocationsPanel, ministryLocationsTemplePanel, sanitationLocationsPage, sanitationLocationsUrl } from './sanitation-insights-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -15,6 +15,7 @@ type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
 export const batch8Routes: Record<string, Handler> = {
   // M11-02 partial-day blackouts.
   '/v1/ritual-ops/windows': async (h, s, b) => { const r = await h.ritualOps.declareWindow(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: ritualOpsUrl }); },
+  '/v1/ritual-ops/windows/decide': async (h, s, b) => { const r = await h.ritualOps.decideWindow(s, b); return ok(200, { ...r, drawerUrl: ritualOpsWindowUrl(r.window.id) }); },
   '/v1/ritual-ops/windows/lift': async (h, s, b) => ok(200, { ...await h.ritualOps.liftWindow(s, b), drawerUrl: ritualOpsUrl }),
   // M11-02 priest remuneration.
   '/v1/ritual-ops/rates': async (h, s, b) => { const r = await h.ritualOps.proposeRate(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: ritualOpsUrl }); },

@@ -204,7 +204,7 @@ export function registerWorkflows(path) {
   path('Ritual statement', 'Compare services and amounts with the period covered. Release only after review.',
     ['Prepare','statement-prepare'], ['Decision','statement-decide'], ['Release','statement-release']);
   path('Ritual restrictions', 'Check affected services and bookings before applying or lifting a restriction.',
-    ['Declare','window-declare blackout-declare'], ['Lift','window-lift /v1/rituals/blackouts/lift']);
+    ['Declare','window-declare blackout-declare'], ['Decide','window-decide /v1/ritual-ops/windows/decide'], ['Lift','window-lift /v1/rituals/blackouts/lift']);
   path('Endowed service', 'Match the endowment to the promised service and dates before generating occurrences.',
     ['Record','endowment-record'], ['Link','endowment-link'], ['Generate','endowment-generate'], ['End','endowment-end']);
   path('Deity home visit', 'Check the deity, the dates and the devotee\'s address. The deity goes out only once the visit is paid.',

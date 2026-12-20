@@ -1,4 +1,5 @@
 import { ministryCascade } from './ministry-line.ts';
+import { districtName } from './district-name.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 14 screens (Pilgrim Amenities). Temple: the amenities board (points by kind, how full, custody, today's work), one point's page (its
 // records, the day's collections, the audit trail) with right drawers for every action: register a point, details and opening, fees (propose,
@@ -250,7 +251,7 @@ function lostDrawer(d: View, depositId: string | null) {
     d.deposits.filter(x => (x.status === 'held' || x.status === 'unclaimed') && x.lostClaim?.status !== 'pending').map(x => [x.id, `${x.token} · rack ${x.held ? x.rack : '—'} · ${x.description}`] as [string, string])) +
     input('description', 'What the pilgrim says they left', 'required minlength="5" maxlength="200" placeholder="Brown sandals, size 8, left at 7 am"') + input('idNote', 'Identity card seen: its type only, never its number', (s.lostTokenIdNoteRequired ? 'required ' : '') + 'minlength="5" maxlength="200" placeholder="Aadhaar card seen"') +
     `<p class="consequence">${s.lostTokenApproval ? 'Ask the pilgrim to wait. The supervisor checks the claim and releases the items; you do not hand anything over yet.' : 'The items can be released at once; the claim is recorded.'}</p>`, 'Send the claim to the supervisor')) : '';
-  const decide = d.can.supervise ? section('Claims awaiting a decision', pending.length ? pending.map(x => `<div data-lost-claim="${e(x.token)}"><p><strong>${e(x.token)}</strong> · ${e(x.description)}<br><small>Claim: ${e(x.lostClaim!.description)} · recorded by ${e(who(d as unknown as Named, x.lostClaim!.by))} · ${e(ist(x.lostClaim!.at))}</small></p>` +
+  const decide = d.can.supervise || d.can.decide ? section('Claims awaiting a decision', pending.length ? pending.map(x => `<div data-lost-claim="${e(x.token)}"><p><strong>${e(x.token)}</strong> · ${e(x.description)}<br><small>Claim: ${e(x.lostClaim!.description)} · recorded by ${e(who(d as unknown as Named, x.lostClaim!.by))} · ${e(ist(x.lostClaim!.at))}</small></p>` +
     (x.lostClaim!.by === d.personId ? '<p class="note">You recorded this claim; another supervisor decides.</p>' : form('/v1/amenities/deposits/lost/decide', 'amenity-lost-decide', hidden('deposit', x.id) + select('decision', 'Decision', [['approve', 'Release the items'], ['reject', 'Reject the claim']]) +
       input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Record decision')) + '</div>').join('') : '<p>No pending claims.</p>') : '';
   const shown = chosen ? `<p data-lost-result="${e(chosen.token)}:${chosen.status}:${chosen.lostClaim?.status ?? ''}">${e(chosen.token)}: ${depositChip(chosen)}${chosen.lostClaim ? ' · claim ' + e(chosen.lostClaim.status) : ''}</p>` : '';
@@ -272,6 +273,8 @@ function custodyDrawer(d: View, c: Choices) {
     parts.push(section('Put someone else in charge (the person in charge is away)', here.length ? form('/v1/amenities/handovers/takeover', 'amenity-takeover', hidden('point', p.id) + hidden('requestKey', key('aho')) +
       select('person', 'Give custody to', here.map(a => [a.personId + '|' + a.assignmentId, who(d as unknown as Named, a.personId)] as [string, string])) + input('count', 'Your count of deposits on the racks', 'required inputmode="numeric" pattern="\\d{1,5}"') +
       input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Take over', true) : '<p>No one works at this counter\'s desk yet. Ask the access administrator to give a cashier this desk.</p>'));
+  }
+  if (d.can.supervise || d.can.decide) {
     parts.push(...disputed.map(h => section('Disputed ' + h.number, `<p data-handover="${e(h.number)}:disputed">Expected ${h.expected} · outgoing ${h.outgoingCount} · incoming ${h.incomingCount ?? '—'} · ${e(who(d as unknown as Named, h.from.personId))} → ${e(who(d as unknown as Named, h.to?.personId ?? ''))}</p>` +
       (h.from.personId === d.personId || h.to?.personId === d.personId ? '<p class="note">You were part of this handover; another supervisor resolves it.</p>'
         : form('/v1/amenities/handovers/resolve', 'amenity-handover-resolve', hidden('handover', h.id) + input('note', 'Resolution (what the recount found)', 'required minlength="5" maxlength="300"'), 'Resolve')))));
@@ -346,7 +349,7 @@ function parkingDrawer(d: View) {
     '<p class="consequence">The pass and the registration must match.</p>', 'Let out', true) +
     form('/v1/amenities/parking/lost', 'amenity-lost-pass', hidden('point', p.id) + input('plate', 'Registration number (lost pass)', 'required minlength="6" maxlength="14"') + input('note', 'What was checked (papers, keys; no numbers)', 'required minlength="5" maxlength="200"'), 'Record lost pass', true)) : '';
   const pending = d.vehicles.filter(v => v.lostPass?.status === 'pending');
-  const decide = d.can.supervise && pending.length ? section('Lost passes awaiting release', pending.map(v => `<div data-lost-pass="${e(v.number)}"><p>${e(v.number)} · ${e(v.plateMasked)} · recorded by ${e(who(d as unknown as Named, v.lostPass!.by))}: ${e(v.lostPass!.note)}</p>` +
+  const decide = (d.can.supervise || d.can.decide) && pending.length ? section('Lost passes awaiting release', pending.map(v => `<div data-lost-pass="${e(v.number)}"><p>${e(v.number)} · ${e(v.plateMasked)} · recorded by ${e(who(d as unknown as Named, v.lostPass!.by))}: ${e(v.lostPass!.note)}</p>` +
     (v.lostPass!.by === d.personId ? '<p class="note">You recorded this; another supervisor decides.</p>' : form('/v1/amenities/parking/lost/decide', 'amenity-lost-pass-decide', hidden('pass', v.id) + select('decision', 'Decision', [['approve', 'Release the vehicle'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Record decision')) + '</div>').join('')) : '';
   return drawer({ id: 'amenity-parking-title', title: 'Parking', subtitle: `${p.code} · stay up to ${s.maxStayHours} hours`, close: close(p.id), body: park + out + decide + section('Vehicles', vehicleTable(d)) });
 }
@@ -480,7 +483,7 @@ export async function amenityTemplePage(h: H, session: string, name: string, [b,
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Ministry
 function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
-  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryAmenityTempleUrl(x.temple.id))}" data-ministry-amenity="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
+  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryAmenityTempleUrl(x.temple.id))}" data-ministry-amenity="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(districtName(x.temple.jurisdiction)),
     `<span data-ministry-amenity-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
     `${x.open} open of ${x.points}`, `<span data-ministry-amenity-deposits="${e(x.temple.id)}:${x.held}:${x.unclaimed}">${x.held} held · ${x.unclaimed} unclaimed</span>${x.locked ? ' · ' + chip(x.locked + ' locked', 'danger') : ''}${x.lostPending ? ' · ' + x.lostPending + ' lost-token' : ''}`,
     `${x.disposed} disposed · ${x.lostReleases} lost-token releases · ${x.sealsBroken ? chip(x.sealsBroken + ' seals broken', 'warn') : '0 seals broken'} · ${x.handoverDisputes ? chip(x.handoverDisputes + ' handover disputes', 'danger') : '0 disputes'}`,
@@ -502,7 +505,7 @@ function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
       [x.unclaimed, 'items not collected'], [x.lostPending, 'lost-token claims waiting'], [x.visitOverstays, 'groups over time in bathing or rest halls'], [x.parkingOverstays, 'vehicles parked over time']];
     const shown = flags.filter(([n]) => n > 0);
     const eo = (people[x.temple.id]?.['executive-officer'] ?? [])[0];
-    return `<article class="amen-card" data-ministry-temple-card="${e(x.temple.id)}:${shown.length}"><header><span class="amen-kind">${e(x.temple.jurisdiction)} · ${x.module === 'active' ? 'Open' : e(x.module.replace('_', ' '))}</span>` +
+    return `<article class="amen-card" data-ministry-temple-card="${e(x.temple.id)}:${shown.length}"><header><span class="amen-kind">${e(districtName(x.temple.jurisdiction))} · ${x.module === 'active' ? 'Open' : e(x.module.replace('_', ' '))}</span>` +
       `<h3><a data-opens-drawer href="${e(ministryAmenityTempleUrl(x.temple.id))}">${e(x.temple.name)}</a></h3><p class="amen-where">${x.open} of ${x.points} counters open · ${x.held} items held · ${x.tonsureToday} tonsures today · ${x.parked} vehicles parked</p></header>` +
       (shown.length ? `<p class="amen-line" data-tone="wait">Needs a look: ${shown.map(([n, t]) => `${n} ${e(t)}`).join(' · ')}</p>` : '<p class="amen-line" data-tone="go">Nothing unusual in the last ' + w + ' days.</p>') +
       (eo ? personCard(eo, 'executive-officer', 'Temple contact') : '') + '</article>';
@@ -510,7 +513,7 @@ function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
   const lead = `<section class="counter-home" data-ministry-amenity-cards="${v.rows.length}"><p class="amen-kicker">Read only · last ${w} days</p><p class="amen-lead">${v.rows.filter(x => x.locked || x.handoverDisputes || x.sealsBroken || x.unclaimed || x.lostPending).length} of ${v.rows.length} temples need a look.</p>` +
     `<p class="amen-line" data-tone="${missing.length ? 'wait' : 'go'}">${missing.length ? `Rules ${e(missing[0]!)} to ${e(missing.at(-1)!)}: ${missing.length} still need a departmental decision. Temples can only use demo values until then.` : 'All amenity rules are decided by the department.'} <a data-opens-drawer href="${ministryAmenityRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}">See the rules</a></p>` +
     `<div class="amen-cards">${cards || '<p>No temples in your scope.</p>'}</div></section>`;
-  return drawer({ id: 'page-title', title: 'Temple pilgrim amenities', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
+  return drawer({ id: 'page-title', title: 'Temple pilgrim amenities', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + districtName(v.scope.jurisdiction) : ''} · ${v.today} (IST)`, close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryAmenityRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-amenity-rules>Rules AM-1 to AM-12</a>`,
     body: lead + `<details class="path-more amen-classic"><summary>More details: every count, by temple, and module changes</summary><div class="path-more-body"><p class="note">Read only. Counts per temple in your scope (${w} days back where a period applies). Claim tokens, check codes, registration numbers, devotee names, phone numbers and staff names stay with each temple; nothing can be changed from here.</p>` +
       `<p class="note" data-amenity-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` +
@@ -520,7 +523,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.points.map(p => [`${e(p.name)}<br><small>${e(p.number)} · ${e(p.code)}</small>`, e(label(amenityKindLabels, p.kind)), `<span data-ministry-point="${e(p.code)}:${p.status}">${e(p.status)}</span>`,
     `${p.occupancy} of ${p.capacity}`, p.held !== null ? `${p.held} held · ${p.unclaimed} unclaimed · ${p.lostPending} lost-token` : p.today ? `${p.today.booked} booked · ${p.today.completed} done · ${p.today.noShow} no-show` : p.parked !== null ? `${p.parked} parked · ${p.overstays} over time` : p.inside !== null ? `${p.inside} groups inside · ${p.overstays} over time` : '—',
     p.fees ? String(p.fees) + ' fee version(s)' : 'Free']);
-  return drawer({ id: 'ministry-amenity-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryAmenitiesUrl,
+  return drawer({ id: 'ministry-amenity-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${districtName(t.temple.jurisdiction)} · read only`, close: ministryAmenitiesUrl,
     body: table({ caption: 'Amenity points', head: ['Point', 'Kind', 'Status', 'Occupancy', 'Today', 'Fees'], attrs: 'data-ministry-amenity-points', rows, empty: 'No amenity points.' }) });
 }
 type Spec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };
@@ -544,7 +547,7 @@ function ministryRulesDrawer(v: RulesView, settings: AmenitySettings) {
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
   });
-  return drawer({ id: 'rules-title', title: 'Pilgrim amenity rules AM-1 to AM-12', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: ministryAmenitiesUrl,
+  return drawer({ id: 'rules-title', title: 'Pilgrim amenity rules AM-1 to AM-12', subtitle: `${v.scope.stateScope} · ${districtName(v.scope.jurisdiction)}`, close: ministryAmenitiesUrl,
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the amenities module stays blocked until every rule is decided.</p>' +
       `<form class="filters filters-inline" method="get" action="${ministryAmenityRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-amenity-rules', rows, empty: '' }) });

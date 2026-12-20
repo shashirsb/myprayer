@@ -8,6 +8,9 @@ import type { AppliedPolicy, HistoryEntry } from './hospitality-store.ts';
 export type RitualWindow = {
   id: string; from: string; to: string; category: string; reason: string; by: string; role: string; at: string; requestKey: string;
   lifted?: { by: string; at: string; reason: string; requestKey: string };
+  // A closure proposed by someone other than the Executive Officer waits for the Executive Officer ('proposed'); it closes the time only once approved. No status: in force
+  // (declared by the Executive Officer, or declared before approval was asked for).
+  status?: 'proposed' | 'approved' | 'rejected'; decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string };
 };
 
 // ---------------- M11-02 priest remuneration (RX-2) ----------------

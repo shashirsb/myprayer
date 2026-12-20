@@ -17,7 +17,7 @@ type Point = {
   id: string; code: string; kind: string; name: string; location: string; station: string; capacity: number; occupancy: number; status: string; openNow: boolean;
   opens: string; closes: string; classes: Record<string, number> | null; classOccupancy: Record<string, number> | null; custodian: { personId: string; since: string } | null;
   feeProposal: { unit: string; amountMinor: number; proposedBy: string; reason: string } | null; fees: { unit: string; amountMinor: number; version: number }[]; barbersToday: string[];
-  held?: number; unclaimed?: number; lostPending?: number; locked?: number; handover?: { id: string; number: string; status: string } | null; inside?: number; overstays?: number;
+  held?: number; unclaimed?: number; lostPending?: number; lostPassPending?: number; locked?: number; handover?: { id: string; number: string; status: string } | null; inside?: number; overstays?: number;
   today?: { booked: number; checkedIn: number; completed: number; noShow: number }; parked?: number; services?: number; offered?: number;
 };
 type Service = { id: string; code: string; name: string; status: string; proposedBy: string; amountMinor: number };
@@ -25,7 +25,7 @@ export type AmenityView = {
   mode: 'temple' | 'counter' | 'performer'; personId: string; today: string; points: Point[]; moduleState: string; productionReady: boolean;
   work: { tonsure: { id: string; number: string; start: string; persons: number; pointCode: string }[]; vehicle: { id: string; number: string; serviceName: string; vehicleClass: string; plate: string }[] } | null;
   services: Service[]; routes: { status: string; current?: boolean; draftedBy: string; code: string; name: string }[];
-  can: { configure: boolean; supervise: boolean; fee: boolean; approve: boolean; publish: boolean; perform: boolean; read: boolean };
+  can: { configure: boolean; supervise: boolean; decide?: boolean; fee: boolean; approve: boolean; publish: boolean; perform: boolean; read: boolean };
 };
 
 export const amenitiesHome = '/temple/amenities';
@@ -140,10 +140,13 @@ export function waitingItems(v: AmenityView, people: People): WaitItem[] {
   const out: WaitItem[] = [];
   const who = (id: string) => nameOf(people, id) ?? 'a colleague';
   for (const p of v.points) {
-    if (v.can.supervise) {
+    if (v.can.supervise || v.can.decide) {
       if (p.lostPending) out.push({ kind: 'lost', title: `${p.lostPending} lost-token claim${p.lostPending > 1 ? 's' : ''} at ${p.name}`, detail: 'A pilgrim is waiting at the counter. Check the description, then release the items or reject the claim.', href: pointUrl(p.id, 'lost'), action: 'Decide the claim', urgent: true });
-      if (p.locked) out.push({ kind: 'locked', title: `${p.locked} deposit${p.locked > 1 ? 's' : ''} locked at ${p.name}`, detail: 'Wrong check codes were tried too often. Only a lost-token claim can release them now.', href: pointUrl(p.id, 'lost'), action: 'Open lost tokens', urgent: true });
       if (p.handover?.status === 'disputed') out.push({ kind: 'dispute', title: `Handover counts do not match at ${p.name}`, detail: 'Recount the racks with both attendants, then record what you found.', href: pointUrl(p.id, 'custody'), action: 'Resolve the count', urgent: true });
+      if (p.kind === 'parking' && p.lostPassPending) out.push({ kind: 'lost-pass', title: `${p.lostPassPending} lost-pass claim${p.lostPassPending > 1 ? 's' : ''} at ${p.name}`, detail: 'A driver is waiting at the exit. Check what was seen, then release the vehicle or reject the claim.', href: pointUrl(p.id, 'parking'), action: 'Decide the claim', urgent: true });
+    }
+    if (v.can.supervise) {
+      if (p.locked) out.push({ kind: 'locked', title: `${p.locked} deposit${p.locked > 1 ? 's' : ''} locked at ${p.name}`, detail: 'Wrong check codes were tried too often. Only a lost-token claim can release them now.', href: pointUrl(p.id, 'lost'), action: 'Open lost tokens', urgent: true });
       if (isDeposit(p.kind) && p.status === 'open' && !p.custodian && (p.held ?? 0) > 0) out.push({ kind: 'nobody', title: `Nobody is in charge of ${p.name}`, detail: `${p.held} deposits are on the racks. Give the counter to an attendant on duty.`, href: pointUrl(p.id, 'custody'), action: 'Give custody' });
       if (p.kind === 'tonsure' && p.status === 'open' && !p.barbersToday.length) out.push({ kind: 'barbers', title: `No barber on duty today at ${p.name}`, detail: 'Walk-ins cannot be checked in until a barber is on duty.', href: pointUrl(p.id, 'barbers'), action: 'Put barbers on duty' });
       if (p.status === 'closed') out.push({ kind: 'closed', title: `${p.name} is closed`, detail: `Open it when an attendant is ready. Hours: ${hoursText(p)}.`, href: pointUrl(p.id, 'settings'), action: 'Open or close' });

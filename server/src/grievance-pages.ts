@@ -2,6 +2,7 @@
 // complaint on a devotee's behalf, triage and assignment, internal notes, the response shown to the devotee and the resolution; and the
 // Ministry grievance page (counts and overdue cases per temple in scope, module enablement, a case drawer with the audit history and no
 // personal data). Every read and action is authorized by src/grievances.ts; these pages only decide what to show.
+import { districtName } from './district-name.ts';
 import { ministryCascade } from './ministry-line.ts';
 import { AccessError } from './access.ts';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -206,7 +207,7 @@ const callLine = (p?: { name: string; phone?: string }, role = 'EO') => p ? `${e
 // The Ministry's page: late complaints first, each with the temple and the person to call there; then one card per temple; the numbers
 // and the module change forms stay, under "More details". Restricted fields only, exactly as before.
 function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
-  const rows = v.rows.map(x => [e(x.temple.name), e(x.temple.jurisdiction), `<span data-ministry-grievance-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Open', 'ok') : chip(moduleWord(x.module), 'neutral')}</span>`,
+  const rows = v.rows.map(x => [e(x.temple.name), e(districtName(x.temple.jurisdiction)), `<span data-ministry-grievance-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Open', 'ok') : chip(moduleWord(x.module), 'neutral')}</span>`,
     String(x.counts.open), `<span data-ministry-grievance-overdue="${e(x.temple.id)}:${x.counts.overdue}">${x.counts.overdue ? chip(String(x.counts.overdue), 'danger') : '0'}</span>`, String(x.counts.escalated),
     `${x.counts.respondedInTime} of ${x.counts.responded}`, String(x.counts.resolved)]);
   const overdue = v.rows.flatMap(x => x.overdue.map(c => [`<a data-opens-drawer href="${e(ministryGrievanceUrl(c.id))}" data-ministry-grievance="${e(c.number)}">${e(c.number)}</a>`, e(x.temple.name),

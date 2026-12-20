@@ -8,8 +8,10 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import { handoff, moduleForPath, nextMilestone } from './module-milestones.ts';
 import { moduleMeta } from './module-catalogue.ts';
 import type { Readiness } from './module-milestones.ts';
-import { newBookingUrl } from './hospitality-view.ts';
+import { bookingUrl, couponUrl, newBookingUrl } from './hospitality-view.ts';
 import { rupees } from './fund-policy.ts';
+import { refundModuleLabel } from './refund-approvals.ts';
+import { qualificationLabels } from './rituals-policy.ts';
 import { homeWork as institutionalWork } from './institutional-pages.ts';
 import { serviceName as institutionName } from './institutional-guide.ts';
 
@@ -149,11 +151,13 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.departures.filter(b => b.status === 'checked_in').length, 'Departures today', 'due', v.can.checkOut ? 'Check out' : 'View departures', desk + '#departures');
     add(nights.reduce((n, x) => n + (x?.notReady ?? 0), 0), 'Rooms not ready tonight', 'due', 'View availability', desk + '#availability');
     if (v.can.decideRate) for (const r of v.rates.slice(0,30))
-      if (r.status === 'pending' && r.proposedBy !== v.personId && decisionReady(r,v.personId))
+      if (r.status === 'pending' && r.proposedBy !== v.personId && !r.aboveLimit && decisionReady(r,v.personId))
         notify('Room rate · ' + r.targetName, approvalLink(desk,r.id));
     if (v.can.approveBlock) for (const b of v.blocks)
       if (b.status === 'pending' && b.requestedBy !== v.personId && v.decidesBlock?.[b.id] !== false && decisionReady(b,v.personId)) notify('Room block', approvalLink(desk, b.id));
     if (v.can.approveBlock) add(v.blocks.filter(b => b.status === 'pending' && b.requestedBy !== v.personId && v.decidesBlock?.[b.id] !== false).length, 'Room blocks for review', 'due', 'Review blocks', desk + '#room-blocks');
+    // Reprints of printed room slips (room.block.approve) waiting for this person.
+    if (v.can.approveBlock) for (const r of (await h.slips.waiting(session, 'booking').catch(() => ({ reprints: [] }))).reprints) notify('Room slip reprint · ' + r.number, approvalLink(bookingUrl(r.targetId), r.id));
     add(v.inHouse.length, 'Stays in house', 'info', 'View stays', desk + '#in-house');
     add(available, 'Rooms available tonight', 'info', available && v.can.book ? 'New booking' : 'Availability', available && v.can.book ? newBookingUrl() : desk + '#availability', true);
   }, has('room.block.approve') || has('tariff.approve'));
@@ -166,8 +170,10 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   read('/temple/prasada', async (add, notify) => {
     const v = await h.prasada.overview(session);
     if (v.can.decideRate) for (const r of v.rates.slice(0,30))
-      if (r.status === 'pending' && r.proposedBy !== v.personId && decisionReady(r,v.personId))
+      if (r.status === 'pending' && r.proposedBy !== v.personId && !r.aboveLimit && decisionReady(r,v.personId))
         notify('Meal rate · ' + r.targetName, approvalLink('/temple/prasada',r.id));
+    // Reprints of printed meal coupons (ticket.reprint.approve) waiting for this person.
+    for (const r of (await h.slips.waiting(session, 'coupon').catch(() => ({ reprints: [] }))).reprints) notify('Meal coupon reprint · ' + r.number, approvalLink(couponUrl(r.targetId), r.id));
     add(v.coupons.filter(c => ['reserved','partially_fulfilled'].includes(c.status)).length, 'Coupons awaiting service', 'due', 'View coupons', '/temple/prasada#coupons');
     add(v.slots.filter(s => s.status === 'open' && s.capacity > s.allocated).length, 'Meal slots with capacity', 'info', 'View slots', '/temple/prasada#service-slots');
   }, has('tariff.approve'));
@@ -183,10 +189,35 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const map = v.maps.find(x => x.status === 'proposed');
     if (v.can.approve && map && map.proposedBy !== v.personId && decisionReady(map,v.personId))
       notify('Account map · version ' + map.version, approvalLink('/temple/hospitality-accounts',map.id));
+    // Held online and counter refunds: the Executive Officer's final decision, once the finance check is given (or passed up) and not by the requester or the checker.
+    if (v.can.decideRefund) {
+      for (const o of v.refundApprovals) if (o.approval && o.approval.check && o.approval.requestedBy !== v.personId && o.approval.check.by !== v.personId)
+        notify('Refund · ' + rupees(o.approval.amountMinor), approvalLink('/temple/hospitality-accounts', o.id));
+    }
     add(v.exceptions.length, 'Account exceptions', 'urgent');
     add(v.unsettled.length, 'Unsettled entries');
     add(v.unexported, 'Entries awaiting export');
   }, has('adjustment.approve'));
+  // Counter, amenity, security deposit and hall refunds wait on the accounts page for the Executive Officer's final approval after the finance check (src/refund-approvals.ts).
+  // That page is not in every approver's menu, so these reach the bell on their own (decisions only: the page's other counts stay where they are).
+  if (has('refund.approve')) read('/temple/hospitality-accounts', async (_add, notify) => {
+    const v = await h.accounts.overview(session);
+    if (v.can.decideRefund) for (const a of v.gateApprovals) if (a.status === 'awaiting_eo' && a.requestedBy !== v.personId && a.check?.by !== v.personId)
+      notify('Refund · ' + rupees(a.amountMinor) + ' · ' + refundModuleLabel[a.module], approvalLink('/temple/hospitality-accounts', a.id), 1, { status: 'Needs your decision', action: 'Approve or reject' });
+  }, true, 'Money and refunds');
+  // Officer replacements, offboarding requests and access reviews (src/identity-lifecycle.ts) wait for a staff-assignment approver, who is the EO at an EO-final temple.
+  // The page is not in every approver's menu, so these reach the bell on their own (decisions only).
+  if (has('staff.assignment.approve')) read('/temple/identity-lifecycle', async (_add, notify) => {
+    const v = await h.identity.overview(session);
+    if (!v.can.approve) return;
+    const url = '/temple/identity-lifecycle';
+    for (const x of v.successions) if (x.status === 'proposed' && ![x.proposedBy, x.outgoing.personId, x.incoming.personId].includes(v.me))
+      notify('Officer replacement · ' + x.number, approvalLink(url, x.id), 1, { status: 'Needs your decision', action: 'Read and decide' });
+    for (const x of v.offboardings) if (x.status === 'pending' && ![x.requestedBy, x.personId, ...x.approvals.map(a => a.by)].includes(v.me))
+      notify('Ending of access · ' + x.number, approvalLink(url, x.id), 1, { status: 'Needs your decision', action: 'Read and decide' });
+    for (const x of v.reviews) if (x.status === 'open' && x.items.some(i => !i.decision && i.personId !== v.me))
+      notify('Access review · ' + x.number, approvalLink(url, x.id), 1, { status: 'Needs your decision', action: 'Review the access' });
+  }, true, 'Users & Roles');
   read('/temple/stores', async (add, notify) => {
     const v = await h.stores.overview(session);
     const pending = v.requests.filter(r => r.status === 'pending');
@@ -210,7 +241,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
         notify(item.label, approvalLink('/temple/procurement/' + item.page, item.id));
     }, true);
   // Module 8: each role sees its own part of a repair first (give it out, do it, sign it off, check an asset); one item opens directly.
-  read('/temple/assets', async add => {
+  read('/temple/assets', async (add, notify) => {
     const v = await h.assets.overview(session);
     const me = v.personId;
     const open = v.workOrders.filter(x => x.status !== 'closed');
@@ -229,6 +260,9 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     }
     if (v.can.assign) put(open.filter(w => w.status === 'reported'), 'Faults to give to a worker', open.some(w => w.status === 'reported' && w.overdue) ? 'urgent' : 'due', 'Give out the repair');
     if (v.can.signOff) put(open.filter(w => w.status === 'repaired' && w.assignee?.personId !== me && w.repair?.by !== me), 'Repairs to check and sign off', 'due', 'Check the repair');
+    // The bell carries each repair this person may sign off; the repair's own page says whether it is theirs (whoever gave a repair out never signs it off, except the EO: src/assets.ts signOff).
+    if (v.can.signOff) for (const w of open) if (w.status === 'repaired' && w.assignee?.personId !== me && w.repair?.by !== me && (w.assignee?.assignedBy !== me || (await h.assets.workOrder(session, w.id).catch(() => null))?.can.signOff))
+      notify('Repair sign-off · ' + w.number, '/temple/assets/work-orders/' + encodeURIComponent(w.id));
     if (v.can.verify) {
       const due = v.assets.filter(a => a.custodian && a.custodian.personId !== me && a.registeredBy !== me && a.custodian.assignedBy !== me && a.verificationState.state !== 'verified');
       add(due.length, 'Assets to check', 'due', 'Check an asset', due.length === 1 ? '/temple/assets/items/' + encodeURIComponent(due[0]!.id) : '/temple/assets#assets');
@@ -239,7 +273,23 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     }
     put(open.filter(w => w.overdue && !counted.has(w.id)), 'Overdue repairs', 'urgent', 'See overdue repairs', '/temple/assets#orders');
     put(open.filter(w => !w.overdue && !counted.has(w.id)), 'Repairs in progress', 'info', 'See repairs', '/temple/assets#orders');
-  });
+  }, has('work.order.certify'));
+  // Values, removals, transfers and contractor bills wait for the same approvers on the Assets pages (src/assets-lifecycle-pages.ts lifecycleWaiting, src/procurement-pages.ts).
+  read('/temple/assets', async (_add, notify) => {
+    const life = await h.assetLifecycle.overview(session).catch(() => null);
+    if (life?.can.approve) {
+      const me = life.personId;
+      for (const x of life.valuations) if (x.status === 'pending' && x.by !== me && !life.above.includes(x.id) && decisionReady(x, me))
+        notify('Asset value · ' + x.number, '/temple/assets/lifecycle/valuations/' + encodeURIComponent(x.id));
+      for (const d of life.disposals) if (d.status === 'proposed' && d.proposedBy !== me && !life.above.includes(d.id) && decisionReady(d, me))
+        notify('Asset removal · ' + d.number, '/temple/assets/lifecycle/disposals/' + encodeURIComponent(d.id));
+      for (const t of life.transfers) if (t.status === 'proposed' && t.type === 'temple' && t.proposedBy !== me && !life.above.includes(t.id) && decisionReady(t, me))
+        notify('Asset transfer · ' + t.number, '/temple/assets/lifecycle/transfers/' + encodeURIComponent(t.id));
+    }
+    const bills = await h.maintenanceBills.view(session).catch(() => null);
+    if (bills?.can.approve) for (const b of bills.bills) if (b.status === 'verified' && b.submittedBy !== bills.personId && b.verification?.by !== bills.personId && !bills.above.includes(b.id) && decisionReady(b, bills.personId))
+      notify('Contractor bill · ' + b.number, approvalLink('/temple/assets/bills', b.id));
+  }, has('adjustment.approve') || has('contract.payment.approve'));
   read('/temple/estate', async (add, notify) => {
     const v = await h.estate.overview(session);
     const eligible = new Set(v.pendingDecisions);
@@ -258,6 +308,19 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   }, has('estate.lease.approve'));
   // Plain words per role (src/grievance-path.ts): the officer sees their own complaints to answer or close, the help desk those that need
   // an officer, everyone the late ones. Same counts as before, read from the same overview.
+  // Lost property that a second person must hand over, and a public source that a second person must block: the help desk, and the EO
+  // of an EO-final one-line temple (support.request.decide). The person who checked the owner or proposed the block never decides it.
+  if (has('support.request.decide')) read('/temple/grievances', async (add, notify) => {
+    const v = await h.support.overview(session);
+    const me = v.personId;
+    const items = (v.found as { id: string; number?: string; status: string; data: { category?: string; claim?: { by: string } } }[]).filter(r => r.status === 'release_pending' && r.data.claim?.by !== me);
+    const blocks = (v.blocks as { id: string; number?: string; status: string; by: string; data: { caseNumber?: string } }[]).filter(r => r.status === 'proposed' && r.by !== me);
+    for (const r of items) notify('Lost property to hand over · ' + (r.number ?? ''), approvalLink('/temple/grievances/support/' + encodeURIComponent(r.id), r.id), 1,
+      { status: 'Needs your decision', action: 'Hand it over', detail: 'A valuable found item was checked against its owner by a colleague. You are the second person.' });
+    for (const r of blocks) notify('Block a public source · ' + (r.data.caseNumber ?? r.number ?? ''), approvalLink('/temple/grievances/support/' + encodeURIComponent(r.id), r.id), 1,
+      { status: 'Needs your decision', action: 'Approve or reject the block', detail: 'The help desk asks to stop one public source from sending more complaints. Approve only if it is abuse.' });
+    add(items.length + blocks.length, 'Lost property and blocks to decide', 'urgent', 'Review', '/temple/grievances/support');
+  }, true);
   read('/temple/grievances', async add => {
     const { counts, cases, can } = await h.grievances.overview(session);
     const mine = cases.filter(c => c.mine);
@@ -280,10 +343,20 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   if (has('adjustment.approve')) read('/temple/rituals', async (_add, notify) => {
     const v = await h.ritualOps.overview(session);
     if (!v.can.rateApprove) return;
-    for (const x of v.rates) if (x.status === 'pending' && x.proposedBy !== v.me && decisionReady(x,v.me))
+    for (const x of v.rates) if (x.status === 'pending' && x.proposedBy !== v.me && !v.above.includes(x.id) && decisionReady(x,v.me))
       notify('Seva rate · ' + rupees(x.amountMinor), approvalLink('/temple/ritual-operations', x.id));
-    for (const x of v.statements) if (x.status === 'prepared' && x.preparedBy !== v.me && x.priestId !== v.me && decisionReady(x,v.me))
+    for (const d of v.windows) for (const w of d.windows) if (w.status === 'proposed' && !w.lifted && w.by !== v.me)
+      notify('Closure to rituals · ' + d.day + ' ' + w.from + ' to ' + w.to, approvalLink('/temple/ritual-operations/windows/' + encodeURIComponent(w.id), w.id), 1,
+        { status: 'Needs your decision', action: 'Decide the closure', detail: 'Proposed by someone else. No ritual is stopped for that time until you approve it.' });
+    for (const x of v.statements) if (x.status === 'prepared' && x.preparedBy !== v.me && x.priestId !== v.me && !v.above.includes(x.id) && decisionReady(x,v.me))
       notify('Priest pay statement · ' + x.number, '/temple/ritual-operations/statements/' + encodeURIComponent(x.id));
+  }, true, 'Calendar & Rituals');
+  // Priest qualifications recorded by another person wait for a staff-assignment approver (the EO at an EO-final temple) to verify.
+  if (has('staff.assignment.approve')) read('/temple/rituals', async (_add, notify) => {
+    const q = await h.rituals.config.qualifications(session);
+    if (!q.can.verify) return;
+    for (const x of q.records) if (x.status === 'recorded' && x.recordedBy !== q.personId)
+      notify('Priest qualification · ' + (qualificationLabels.find(([k]) => k === x.code)?.[1] ?? x.code), approvalLink('/temple/rituals/qualifications', x.id));
   }, true, 'Calendar & Rituals');
   // Deity Home Booking: day rates, refunds and return problems are the EO's; sending out and bringing back are the desk's.
   read('/temple/deity-visits', async (add, notify) => {
@@ -334,12 +407,17 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.rounds.filter(r => ['submitted','reinspection_due'].includes(r.status)).length, 'Rounds awaiting inspection', v.mode === 'assigned' ? 'info' : 'due', 'View rounds', '/temple/sanitation#rounds');
     add(v.rounds.filter(r => r.day === v.today && r.status === 'scheduled').length, 'Scheduled rounds today', 'due', 'View rounds', '/temple/sanitation#rounds');
   }, has(sanitation.approveChecklist));
-  read('/temple/governance', async add => {
+  read('/temple/governance', async (add, notify) => {
     const v = await h.governance.overview(session);
     add(v.findings.filter(f => f.overdue).length, 'Overdue findings', 'urgent', 'Review findings', '/temple/governance/objections#findings');
     add(v.cases.filter(c => ['routed','advice','reviewed'].includes(c.status)).length, 'Cases in review', 'due', 'View cases', '/temple/governance/objections#cases');
     add(v.resolutions.length, 'Resolutions on file', 'info');
-  });
+    // An answered audit objection waits for whoever may close it (the auditor, or the EO where one line decides); the page decides per finding.
+    if (has('audit.finding.close')) for (const f of v.findings.filter(f => f.status === 'answered').slice(0, 20)) {
+      const d = await h.governance.finding(session, f.id).catch(() => null);
+      if (d?.can?.close) notify('Audit objection to close · ' + f.number, '/temple/governance/findings/' + encodeURIComponent(f.id));
+    }
+  }, has('audit.finding.close'));
   read('/temple/staffing', async (add, notify) => {
     const v = await h.staffing.overview(session);
     add(v.shifts.filter(s => s.date === v.today && s.status === 'published').length, 'Published shifts today', 'due', 'View shifts');
@@ -350,6 +428,18 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.can.payrollApprove) for (const p of v.payroll) if (p.status === 'proposed' && p.generatedBy !== v.personId && decisionReady(p,v.personId))
       notify('Payroll · ' + p.number, '/temple/staffing/payroll/' + encodeURIComponent(p.id));
     add(v.payroll.filter(p => p.status === 'proposed').length, 'Payroll proposals awaiting review', v.can.payrollApprove ? 'due' : 'info');
+    // The contract-labour budget is decided on this module's page by the same approver (policy.approve), so the bell carries it too.
+    if (v.can.budgetApprove) {
+      const labour = await h.staffing.labourView(session).catch(() => null);
+      if (labour?.can.approve) for (const b of labour.budgets) if (b.status === 'proposed' && b.proposedBy !== labour.personId && decisionReady(b, labour.personId))
+        notify('Contract-labour budget · ' + b.number, '/temple/staffing/labour/' + encodeURIComponent(b.id));
+    }
+    // A payroll file the pay office did not accept is settled by the same approver, on the money-checks page (a different person from the sender).
+    if (v.can.payrollApprove) {
+      const money = await h.governanceAutomation.overview(session).catch(() => null);
+      if (money?.can.resolve) for (const t of money.transmissions) if (t.status === 'exception' && t.sentBy !== money.me)
+        notify('Payroll file to settle · ' + t.payrollNumber, approvalLink('/temple/governance-automation', t.id));
+    }
   }, has('staff.assignment.approve') || has('policy.approve'));
   read('/temple/festivals', async (add, notify) => {
     const v = await h.festival.overview(session);
@@ -363,6 +453,30 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       notify('Festival plan · ' + f.name, '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Draft', action: 'Get the plan ready', detail: 'Add zones and phone numbers, then send it for approval.' });
     add(v.festivals.filter(f => f.status === 'pending').length, 'Festival plans awaiting approval', 'due', 'Open festival plans', '/temple/festivals#plans');
   }, has('policy.approve'));
+  // A PA announcement waiting for a second person, a notice draft that another person publishes, and a counter void a second person decides:
+  // the festival control room, and the EO of an EO-final one-line temple (festival.decide). Whoever drafted or requested it never decides it.
+  if (has('festival.decide')) read('/temple/festivals', async (add, notify) => {
+    const v = await h.festival.overview(session);
+    if (!v.can.decide) return;
+    let waiting = 0;
+    for (const f of v.festivals.filter(x => x.status === 'live')) {
+      const ext = await h.festivalExtensions.overview(session, f.id), detail = await h.festivalOps.detail(session, f.id);
+      const base = '/temple/festival-extensions/' + encodeURIComponent(f.id);
+      for (const a of ext.announcements) if (a.status === 'awaiting-approval' && a.draftedBy !== ext.personId) {
+        waiting++;
+        notify('Festival announcement · ' + a.number, approvalLink(base, a.id), 1, { status: 'Needs your decision', action: 'Approve or reject', detail: f.name + ': a routine announcement waits for a second person before it plays on the loudspeakers.' });
+      }
+      for (const s of ext.sales) if (s.status === 'void-requested' && s.by !== ext.personId && (!ext.settings.voidIndependent || s.void?.requestedBy !== ext.personId)) {
+        waiting++;
+        notify('Counter void · ' + s.number, approvalLink(base, s.id), 1, { status: 'Needs your decision', action: 'Void or keep the sale', detail: f.name + ': the counter asks to cancel a sale of ' + rupees(s.totalMinor) + '.' });
+      }
+      if (detail.settings.noticeIndependentPublish) for (const n of detail.notices) if (n.status === 'draft' && n.draftedBy !== detail.personId) {
+        waiting++;
+        notify('Festival notice · ' + n.number, approvalLink('/temple/festivals/' + encodeURIComponent(f.id) + '/notices', n.id), 1, { status: 'Needs your decision', action: 'Publish the notice', detail: f.name + ': another person drafted this notice and you publish it.' });
+      }
+    }
+    add(waiting, 'Festival notices, announcements and voids to decide', 'urgent', 'Review', '/temple/festivals');
+  }, true);
   read('/temple/amenities', async (add, notify) => {
     const v = await h.amenityOps.overview(session);
     // Barbers and priests: people checked in to them come first on their desk (src/amenities-desk.ts chairHome).
@@ -372,14 +486,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.mode === 'counter') add(v.points.filter(p => p.status === 'open').length, 'Your amenity counters open', 'due', 'Open my counter', '/temple/amenities');
     else add(v.points.filter(p => p.openNow).length, 'Service points open now', 'info');
     // Supervisor and approver: what waits for them at the counters (the same items as the board's "Waiting for you").
-    const pts = v.points as (typeof v.points[number] & { lostPending?: number; locked?: number; handover?: { status: string } | null })[];
+    const pts = v.points as (typeof v.points[number] & { barbersToday: unknown[] })[];
     if (v.can.supervise) {
-      for (const p of pts) {
-        if (p.lostPending) notify('Lost-token claim at ' + p.name, '/temple/amenities/' + p.id + '/lost', p.lostPending,
-          { status: 'A pilgrim is waiting', action: 'Decide the claim', detail: 'Check what the pilgrim describes, then release the items or reject the claim.' });
-        if (p.handover?.status === 'disputed') notify('Handover counts do not match at ' + p.name, '/temple/amenities/' + p.id + '/custody', 1,
-          { status: 'Needs your decision', action: 'Resolve the count', detail: 'Recount the racks with both attendants, then record what you found.' });
-      }
       add(pts.filter(p => p.kind === 'tonsure' && p.status === 'open' && !p.barbersToday.length).length, 'Tonsure halls with no barber on duty', 'due', 'Put barbers on duty', '/temple/amenities');
       add(pts.filter(p => p.status === 'closed').length, 'Amenity counters closed', 'due', 'Open counters', '/temple/amenities');
     }
@@ -387,13 +495,51 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       notify('Price for ' + p.name, '/temple/amenities/' + p.id + '/fees', 1, { status: 'Needs your decision', action: 'Approve or reject', detail: 'Nothing is charged until you approve. Check the amount and the reason.' });
     if (v.can.approve) for (const x of v.services) if (x.status === 'pending' && x.proposedBy !== v.personId)
       notify('Vehicle service · ' + x.name, '/temple/amenities/services', 1, { status: 'Needs your decision', action: 'Approve or return', detail: 'It is offered at the counter only after you approve.' });
-  });
+  }, has('tariff.approve') || has('policy.approve'), 'Pilgrim amenities');
+  // Lost-token claims, lost-pass claims and disputed handover counts wait for the amenity supervisor, and for the EO of an EO-final one-line temple
+  // (amenity.claim.decide). The person who recorded a claim, or took part in a handover, never decides it (the service refuses them).
+  if (has('module.tasks.assign') || has('amenity.claim.decide')) read('/temple/amenities', async (add, notify) => {
+    const v = await h.amenityOps.overview(session);
+    if (!v.can.supervise && !v.can.decide) return;
+    const pts = v.points as (typeof v.points[number] & { lostPending?: number; lostPassPending?: number; handover?: { status: string } | null })[];
+    for (const p of pts) {
+      if (p.lostPending) notify('Lost-token claim at ' + p.name, '/temple/amenities/' + p.id + '/lost', p.lostPending,
+        { status: 'A pilgrim is waiting', action: 'Decide the claim', detail: 'Check what the pilgrim describes, then release the items or reject the claim.' });
+      if (p.lostPassPending) notify('Lost-pass claim at ' + p.name, '/temple/amenities/' + p.id + '/parking', p.lostPassPending,
+        { status: 'A driver is waiting', action: 'Decide the claim', detail: 'Check what was seen at the exit, then release the vehicle or reject the claim.' });
+      if (p.handover?.status === 'disputed') notify('Handover counts do not match at ' + p.name, '/temple/amenities/' + p.id + '/custody', 1,
+        { status: 'Needs your decision', action: 'Resolve the count', detail: 'Recount the racks with both attendants, then record what you found.' });
+    }
+    add(pts.reduce((n, p) => n + (p.lostPending ?? 0) + (p.lostPassPending ?? 0) + (p.handover?.status === 'disputed' ? 1 : 0), 0), 'Amenity claims and counts to decide', 'urgent', 'Decide', '/temple/amenities');
+  }, true);
   read('/temple/tenders', async (add, notify) => {
     const v = await h.tenders.overview(session);
     const eligible = new Set(v.pendingSanctions);
     for (const t of v.tenders) if (eligible.has(t.id) && decisionReady(t,v.personId))
       notify('Sanction the estimate for ' + t.title, '/temple/tenders/' + encodeURIComponent(t.id) + '/lifecycle', 1,
         { status: 'Needs your decision', action: 'Sanction the estimate', detail: 'Check the estimate, then sanction it or send it back to draft. The procurement officer publishes it after you.' });
+    for (const b of v.pendingBills) notify('Works bill · ' + b.number, approvalLink('/temple/tenders/contracts/' + encodeURIComponent(b.contractId) + '/bills', b.id), 1,
+      { status: 'Needs your decision', action: 'Approve the bill', detail: rupees(b.amountMinor) + ' on contract ' + b.contractNumber + '. Check it against the certified measurements.' });
+    for (const a of v.pendingChanges) notify('Contract change · ' + a.number, approvalLink('/temple/tenders/contracts/' + encodeURIComponent(a.contractId) + '/amendments', a.id), 1,
+      { status: 'Needs your decision', action: 'Decide the change', detail: 'A change to contract ' + a.contractNumber + ' waits for your decision.' });
+    const signable = new Set(v.pendingAwards);
+    for (const t of v.tenders) if (signable.has(t.id))
+      notify('Sign the award for ' + t.title, '/temple/tenders/' + encodeURIComponent(t.id) + '/award', 1,
+        { status: 'Needs your decision', action: 'Sign the award', detail: 'The panel has finished checking the bids. Read the report, then approve the award or reject it.' });
+    // Award challenges and draft rate contracts (the tender market page) wait for a sanctioner who did not prepare, sanction or sign the tender (the EO at an EO-final temple).
+    const market = v.mode === 'temple' ? await h.tenderMarket.view(session).catch(() => null) : null;
+    if (market) {
+      for (const c of market.challenges) if (c.canDecide)
+        notify('Award challenge · ' + c.number, approvalLink('/temple/tender-market/challenge/' + encodeURIComponent(c.id), c.id), 1,
+          { status: 'Needs your decision', action: 'Decide the challenge', detail: c.vendorName + ' challenges the award of ' + c.tenderNumber + '. No contract can be drafted until it is decided.' });
+      for (const r of market.rateContracts) if (r.canExecute)
+        notify('Rate contract · ' + r.number, approvalLink('/temple/tender-market/rate-contract/' + encodeURIComponent(r.id), r.id), 1,
+          { status: 'Needs your decision', action: 'Execute the rate contract', detail: 'Drafted for ' + r.vendorName + ', up to ' + rupees(r.valueMinor) + '. Check the rates, then execute it.' });
+    }
+    // A vendor registered by someone else waits for a person with sanction power to check the papers.
+    if (v.can.sanction) for (const x of v.vendors) if (x.status === 'pending' && x.registeredBy !== v.personId)
+      notify('Vendor check · ' + x.name, '/temple/tenders/vendors/' + encodeURIComponent(x.id), 1,
+        { status: 'Needs your decision', action: 'Verify or reject', detail: 'Check the registration papers before this vendor can bid.' });
     // The viewer's own next steps first, each opening the drawer where the step is done when there is exactly one (src/tender-path.ts names the same steps).
     const now = Date.now(), at = (status: string) => v.tenders.filter(t => t.status === status);
     const one = (list: { id: string }[], panel: string, many = '/temple/tenders') => list.length === 1 ? '/temple/tenders/' + encodeURIComponent(list[0]!.id) + '/' + panel : many;
@@ -465,6 +611,23 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       notify('Receipt template · ' + t.label, '/temple/devotee/templates/' + encodeURIComponent(t.id));
     add(v.templates.filter(t => t.open && t.draftedBy !== v.personId).length, 'Receipt templates for review', 'due', 'View templates', '/temple/devotee/templates');
   }, true);
+  // A closure of ticketing (and a reopening) waits for a second person, tariff.approve: the EO of an EO-final temple, whoever proposed it.
+  if (permissions.includes('tariff.approve')) read('/temple/devotee', async (add, notify) => {
+    const v = await h.ticketClosures.templeView(session);
+    if (!v.canConfirm) return;
+    const mine = (by: string | undefined) => by === v.personId && v.settings.closureSecondPerson;
+    const waiting = v.closures.filter(c => (c.status === 'proposed' && !mine(c.proposedBy)) || (c.status === 'reopening' && !mine(c.reopenProposedBy)));
+    for (const c of waiting) notify((c.status === 'reopening' ? 'Reopen ticketing · ' : 'Close ticketing · ') + c.from + (c.to !== c.from ? ' to ' + c.to : ''), approvalLink('/temple/devotee/closures', c.id));
+    add(waiting.length, 'Closures to confirm', 'urgent', 'Review closures', '/temple/devotee/closures');
+  }, true);
+  // An endowment recorded by one person is accepted by a second (policy.approve): the EO of an EO-final temple.
+  if (permissions.includes('policy.approve')) read('/temple/devotee', async (add, notify) => {
+    const v = await h.onlineGiving.templeView(session);
+    if (!v.canAccept) return;
+    const waiting = v.endowments.filter(x => x.status === 'proposed' && x.proposedBy !== v.personId);
+    for (const x of waiting) notify('Endowment · ' + x.number, approvalLink('/temple/devotee/giving', x.id));
+    add(waiting.length, 'Endowments to accept', 'due', 'Review', '/temple/devotee/giving');
+  }, true);
   if (permissions.includes('meal.shift.read')) read('/temple/devotee', async add => {
     const v = await h.stayOperations.mealBoard(session, {});
     add(v.dispatches.filter(d => !d.ack).length, 'Meal dispatches awaiting acknowledgement', 'due', 'View dispatches', '/temple/devotee/meal-demand');
@@ -477,6 +640,16 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const v = await h.stayOperations.deskBoard(session);
     add(v.deposits.length, 'Guest deposits', 'info', 'View deposits', '/temple/devotee/stay-desk');
   });
+  // A room deposit deduction (linen lost, damage) waits for a decision by someone other than who took the deposit or checked the room out: the
+  // accommodation supervisor, and the EO of an EO-final one-line temple.
+  if (has('room.charge.dispute')) read('/temple/devotee', async (add, notify) => {
+    const v = await h.stayOperations.deskBoard(session);
+    const ids = new Set(v.decidable);
+    for (const d of v.deposits) if (ids.has(d.id))
+      notify('Deposit deduction · ' + d.bookingNumber, approvalLink('/temple/devotee/stay-desk', d.id), 1, { status: 'Needs your decision', action: 'Approve or refund in full',
+        detail: rupees((d.checkout?.linenLostMinor ?? 0) + (d.checkout?.damageMinor ?? 0)) + ' for lost linen or damage, out of the ' + rupees(d.amountMinor) + ' deposit.' });
+    add(ids.size, 'Deposit deductions to decide', 'urgent', 'Review deductions', '/temple/devotee/stay-desk');
+  }, true);
   read('/temple/modules', async (add, notify) => {
     const v = await h.moduleCatalogue.catalogue(session);
     // A module administrator's request waits for the Executive Officer first (MA-1), never for the person who asked.

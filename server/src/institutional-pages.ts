@@ -1,4 +1,5 @@
 import { ministryCascade } from './ministry-line.ts';
+import { aboveLimitWords } from './above-limit.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 19 screens (Institutional Extensions). Temple: the institutions hub (six capabilities and their state), one page per capability
 // (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions) and the public cards, each
@@ -139,7 +140,7 @@ function hallDrawer(v: HV, people: People = {}) {
     : h.status === 'active' ? turnBlock({ mine: false, done: true, title: 'Open for bookings', detail: `${h.capacity} guests · ${rs(h.tariffMinor)} a booking.` }, people) : '';
   const decide = open ? (v.can.decide ? form('/v1/institutional/halls/decide', 'hall-approve', hidden('hall', h.id) + hidden('decision', 'approve') + why(`Checked and approved ${what}`), 'Approve')
       + otherAction('Send it back instead', form('/v1/institutional/halls/decide', 'hall-reject', hidden('hall', h.id) + hidden('decision', 'reject') + whyBack(), 'Send back', true))
-    : `<p data-hall-awaiting class="inst-note">${v.can.decideHeld ? 'You proposed this, or your authority does not cover the amount; a different approver decides.' : 'Awaiting a different administrator with authority.'}</p>`) : '';
+    : `<p data-hall-awaiting class="inst-note">${v.can.decideHeld ? ((h.pendingTariff?.proposedBy ?? h.proposedBy) === v.personId ? 'You proposed this; a different approver decides.' : `${aboveLimitWords} <span data-above-limit></span>`) : 'Awaiting a different administrator with authority.'}</p>`) : '';
   const tariff = v.can.tariff ? otherAction('Change the price', form('/v1/institutional/halls/tariff', 'hall-tariff', hidden('hall', h.id) + input('tariff', 'New price for one booking (₹)', 'required inputmode="decimal" pattern="\\d{1,9}(\\.\\d{1,2})?"') + input('reason', 'Why the price changes', 'minlength="5" maxlength="250" required'), 'Send the new price for approval', true)
     + nextHint('the Executive Officer approves the new price. The old price stays until then.', approvers, people)) : '';
   return sideDrawer('hall-title', h.name, `${h.status === 'active' ? 'Open' : h.status === 'proposed' ? 'Waiting for approval' : statusWord(h.status)} · ${h.capacity} guests`, instUrl('mantapa'), turn + decide + tariff
@@ -354,7 +355,7 @@ function schemeDrawer(v: SD, people: People = {}) {
     : turnBlock({ mine: false, done: true, title: `${statusWord(x.status)} · ${rs(v.remainingMinor)} of ${rs(x.budgetMinor)} left`, detail: waitingApps ? `${waitingApps} application${waitingApps === 1 ? '' : 's'} in progress below.` : `Window ${x.windowFrom} to ${x.windowTo}.` }, people);
   const decide = x.status === 'proposed' ? (c.decide ? form('/v1/institutional/schemes/decide', 'scheme-approve', hidden('scheme', x.id) + hidden('decision', 'approve') + why('Checked the budget, window and rules'), 'Approve')
     + otherAction('Send it back instead', form('/v1/institutional/schemes/decide', 'scheme-reject', hidden('scheme', x.id) + hidden('decision', 'reject') + whyBack(), 'Send back', true))
-    : `<p data-scheme-awaiting class="inst-note">${c.decideHeld ? 'You proposed this, or your authority does not cover the budget; a different approver decides.' : 'Awaiting a different administrator.'}</p>`) : '';
+    : `<p data-scheme-awaiting class="inst-note">${c.decideHeld ? (x.proposedBy === v.personId ? 'You proposed this; a different approver decides.' : `${aboveLimitWords} <span data-above-limit></span>`) : 'Awaiting a different administrator.'}</p>`) : '';
   const apply = c.apply ? form('/v1/institutional/applications', 'application-create', hidden('requestKey', key('app')) + hidden('scheme', x.id) + input('applicantName', 'Student’s name', 'required minlength="3" maxlength="100"') + input('dob', 'Date of birth', 'type="date" required')
     + input('guardianName', 'Parent or guardian (for a minor)', 'maxlength="100"') + input('guardianPhone', 'Their mobile number', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + consentBox('guardian') + input('school', 'School or college', 'required minlength="3" maxlength="120"')
     + select('className', 'Class', x.classes.map(k => [k, k])) + input('income', 'Family income (₹ a year)', 'required inputmode="decimal"') + [1, 2, 3].map(n => select('docType' + n, 'Document ' + n, [['', n === 3 ? 'None' : 'Choose'], ...pairs(docTypes)]).replace(' required', '') + input('docRef' + n, 'Document ' + n + ' number', 'maxlength="64"')).join(''), 'Save the application')

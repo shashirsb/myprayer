@@ -166,6 +166,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AccessError, attemptSeconds, sessionSeconds } from './access.ts';
 import type { makeAccess } from './access.ts';
+import { districtName } from './district-name.ts';
 
 const attemptCookie = '__Host-myp_attempt';
 const staffCookie = '__Host-myp_session';
@@ -768,7 +769,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     if (oversight && caps.districts) {
       const temples = await quietly(() => oversight.list(active)) ?? [];
       waiting.set('districts', temples.filter(t => t.exceptions > 0 || t.inspection === 'Due').slice(0, 10).map(t => ({ state: 'waiting' as const, title: t.name,
-        href: '/ministry/districts/' + encodeURIComponent(t.id), detail: [t.exceptions ? `${t.exceptions} open exception${t.exceptions === 1 ? '' : 's'}` : '', t.inspection === 'Due' ? 'Inspection due' : ''].filter(Boolean).join(' · ') + ' · ' + t.jurisdiction,
+        href: '/ministry/districts/' + encodeURIComponent(t.id), detail: [t.exceptions ? `${t.exceptions} open exception${t.exceptions === 1 ? '' : 's'}` : '', t.inspection === 'Due' ? 'Inspection due' : ''].filter(Boolean).join(' · ') + ' · ' + districtName(t.jurisdiction),
       })));
     }
     return waiting;
@@ -1284,6 +1285,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const v = await ticketing.catalogueWork(session);
             for (const t of v.decisions) notify('Approve the ₹' + (t.amountMinor / 100).toFixed(2) + ' price' + (t.itemName ? ' for ' + t.itemName : ''), approvalLink(itemUrl(t.itemId), t.id), undefined,
               { status: 'Needs your decision', action: 'Review the price', detail: 'Check the amount, the start date and the reason before you approve.' });
+            for (const i of v.settings) notify('Approve the setting change for ' + i.name, approvalLink(itemUrl(i.id), i.id), undefined,
+              { status: 'Needs your decision', action: 'Review the setting', detail: 'Check the change and its reason before you approve.' });
+            add(v.settings.length, 'Setting changes for review', 'due', 'Open catalogue');
             add(v.review, 'Tariffs for review', 'due', 'Open catalogue');
             add(v.other, 'Tariffs awaiting another approver', 'info');
             add(v.items, 'Catalogue items', 'info');
@@ -1370,7 +1374,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           if (funds) {
             read('/temple/donations', async add => add((await funds.donations.counterView(session, null)).receipts.length, 'Receipts today', 'info'));
-            read('/temple/donations/reconcile', async add => add((await funds.donations.reconciliation(session, {})).unremitted.length, 'Unremitted donations'));
+            read('/temple/donations/reconcile', async (add, notify) => {
+              const v = await funds.donations.reconciliation(session, {});
+              add(v.unremitted.length, 'Unremitted donations');
+              // A bank deposit that does not match its receipts waits for someone other than the person who recorded it (adjustment.approve).
+              const review = v.canReview ? v.remittances.filter(r => r.status === 'variance_review' && r.createdBy !== v.personId) : [];
+              for (const r of review) notify('Bank deposit difference · ' + r.reference, approvalLink('/temple/donations/remittances/' + encodeURIComponent(r.id), r.id));
+              add(review.length, 'Deposits to decide', 'due', 'Review');
+            }, has('adjustment.approve'));
             const { corrections, valuables } = funds;
             if (corrections) read('/temple/donations/corrections', async (add, notify) => {
               const v = await corrections.list(session);
@@ -1384,13 +1395,28 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               for (const r of waiting) notify('Fund change', approvalLink('/temple/donations/funds', r.id));
               add(waiting.length, 'Fund changes for your approval');
             }, true); }
-            if (valuables) read('/temple/hundi/valuables', async add => add((await valuables.register(session)).items.filter(i => i.verificationDue).length, 'Valuables due for verification'));
-            read('/temple/hundi', async add => {
+            if (funds.certificates) { const certificates = funds.certificates; read('/temple/donations/certificates', async (add, notify) => {
+              const v = await certificates.list(session);
+              const waiting = v.certificates.filter(c => c.status === 'requested' && c.canDecide);
+              for (const c of waiting) notify('Tax certificate · ' + (c.receiptNumber ?? 'receipt'), approvalLink('/temple/donations/certificates', c.id));
+              add(waiting.length, 'Certificates to decide', 'due', 'Review');
+            }, has('adjustment.approve')); }
+            if (valuables) read('/temple/hundi/valuables', async (add, notify) => {
+              const v = await valuables.register(session);
+              add(v.items.filter(i => i.verificationDue).length, 'Valuables due for verification');
+              const disposals = v.items.filter(i => i.disposalToDecide);
+              for (const i of disposals) notify('Valuable to dispose of · ' + (i.registerNumber ?? i.description ?? 'item'), approvalLink('/temple/hundi/valuables/' + encodeURIComponent(i.id), i.id));
+              add(disposals.length, 'Valuables awaiting a disposal decision', 'due', 'Review');
+            }, has('adjustment.approve'));
+            read('/temple/hundi', async (add, notify) => {
               const v = await funds.hundi.overview(session);
+              for (const x of v.toReview) notify((x.kind === 'seal_discrepancy' ? 'Hundi seal problem · ' : x.kind === 'witness_dispute' ? 'Hundi count disputed · ' : 'Hundi deposit difference · ') + x.number,
+                approvalLink('/temple/hundi/openings/' + encodeURIComponent(x.opening), x.exception));
+              add(v.toReview.length, 'Hundi counts needing a decision', 'due', 'Review');
               add(v.openings.filter(o => o.status === 'awaiting_witness').length, 'Hundi counts awaiting witness');
               add(v.openings.filter(o => o.status === 'ready').length, 'Hundi counts ready to finalise');
               add(v.openings.filter(o => o.status === 'counting').length, 'Hundi counts in progress');
-            });
+            }, has('adjustment.approve'));
           }
           if (deviceAdmin) read('/temple/counters', async add => add((await deviceAdmin.overview(session)).counters.filter(c => c.status === 'active' && !c.staff.length).length, 'Counters without a worker'));
           if (policies) read('/temple/policies', async (add, notify) => {

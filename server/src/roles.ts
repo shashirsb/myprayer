@@ -213,13 +213,21 @@ for (const [role, a] of Object.entries(moduleAdministrators)) {
 // One approval line (AL-1): decisions that otherwise need a third person at a temple of two (the tender award signed by someone who
 // neither prepared nor evaluated, an audit finding closed by someone other than its recorder) are the EO's.
 const lineDecisions = ['tender.award', 'audit.finding.close'];
+// "The EO decides everything" (Shashi, 2026-12-20): at an EO-final, one-line temple the EO also holds the decisions that another role holds elsewhere.
+// None is an authority action (no instrument). room.charge.dispute only decides room deposit deductions; the other three are narrow permissions
+// that exist only for these decisions, so the EO does not also gain the help desk (support.request.route) or the module supervisor's
+// powers (module.tasks.assign: rosters, counters, tasks).
+//   support.request.decide  - lost property release, support restriction (block) decision (src/grievance-support.ts)
+//   amenity.claim.decide    - lost claim token, lost pass and custody handover dispute decisions (src/amenities*.ts)
+//   festival.decide         - festival announcement review and counter void decision (src/festival-*.ts)
+export const oneLineEoDecisions = ['room.charge.dispute', 'support.request.decide', 'amenity.claim.decide', 'festival.decide'];
 function template(role: string, eoFinal = false, singleLine = false): readonly string[] {
   // One Ministry officer (ML-1, the default): the District Commissioner holds every Ministry permission; other Ministry seats hold nothing.
   if (isSoleOfficer({ role })) return soleOfficerPermissions([...ministryRoles].map(r => roles[r] ?? []));
   if (ministrySeatOff(role, isMinistryRole(role))) return [];
   if (eoFinal && singleLine && Object.hasOwn(roles, role) && !isMinistryRole(role)) {
     const base = template(role, true);
-    return role === 'executive-officer' ? [...base, ...lineDecisions] : base.filter(p => !lineDecisions.includes(p));
+    return role === 'executive-officer' ? [...base, ...lineDecisions, ...oneLineEoDecisions] : base.filter(p => !lineDecisions.includes(p));
   }
   if (eoFinal && role==='workflow-verifier') return [...checks,tariffCheck,...counterChecks].map(rule=>rule.permission);
   if (eoFinal && Object.hasOwn(roles,role) && !isMinistryRole(role)) {

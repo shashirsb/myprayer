@@ -300,8 +300,13 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
         return { ...rate!, ...decided };
       });
     },
-    async ratesFor(institution: string, module: HospitalityModule) {
-      return (await store.find('rates', { institution, module }, 2000)).sort((a, b) => b.proposedAt.localeCompare(a.proposedAt));
+    // With the viewer, a pending price above the viewer's limit carries `aboveLimit` (they hold the power, not at this amount): the Executive Officer decides it.
+    async ratesFor(institution: string, module: HospitalityModule, op?: Operation, place?: Place) {
+      const rates = (await store.find('rates', { institution, module }, 2000)).sort((a, b) => b.proposedAt.localeCompare(a.proposedAt));
+      if (!op || !place) return rates;
+      const permission = policy.permissions.rates.approve;
+      return rates.map(r => r.status === 'pending' && r.proposedBy !== op.actor.personId && !core.can(op, permission, place, { initiatorPersonId: r.proposedBy, amountMinor: r.amountMinor })
+        && core.can(op, permission, place, { initiatorPersonId: r.proposedBy, amountMinor: 0 }) ? { ...r, aboveLimit: true as const } : r);
     },
 
     // ---- Ministry oversight: per-temple aggregates only (no guest details, no coupon or booking rows). ----

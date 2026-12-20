@@ -567,10 +567,21 @@ export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
       const s = eff.settings;
       const ids = new Set([c.id, ...measurements.map(m => m.id), ...bills.map(b => b.id), ...amendments.map(a => a.id)]);
       const x = { caseId: c.workRef, workOrderId: c.workRef };
+      // Records this person holds the power for but not at this amount (above their limit): the Executive Officer decides them. By record id.
+      const over = (permission: string, initiatorPersonId: string | undefined, amountMinor: number) => !!initiatorPersonId && initiatorPersonId !== op.actor.personId
+        && can(op, permission, place!, { ...x, initiatorPersonId, amountMinor: 0 }) && !can(op, permission, place!, { ...x, initiatorPersonId, amountMinor });
+      const above = [
+        ...c.milestones.filter(m => m.status === 'claimed' && over(P.certify, m.progressBy, Math.round(c.valueMinor * m.weight / 100))).map(m => m.id),
+        ...measurements.filter(m => ['recorded', 'acknowledged'].includes(m.status) && over(P.certify, m.recordedBy, m.valueMinor)).map(m => m.id),
+        ...bills.filter(b => b.status === 'recorded' && over(P.billApprove, b.recordedBy, b.netMinor)).map(b => b.id),
+        ...amendments.filter(a => a.status === 'pending' && over(P.award, a.proposedBy, c.valueMinor + a.deltaMinor)).map(a => a.id),
+        ...(c.status === 'draft' && over(P.award, c.draftedBy, c.valueMinor) ? ['execute:' + c.id] : []),
+        ...(c.status === 'active' && over(P.certify, 'completion', c.valueMinor) ? ['complete:' + c.id] : []),
+      ];
       await store.record(event(op, 'allowed', place!, c.id, { ...facts(c) }, 'works.contract.read'));
       return { contract: c, tender, measurements: measurements.sort((a, b) => a.seq - b.seq), bills: bills.sort((a, b) => a.seq - b.seq), amendments: amendments.sort((a, b) => a.seq - b.seq), settings: s, today: istDay(op.at), personId: op.actor.personId,
         delayed: delayedMilestones(c, istDay(op.at), s.delayGraceDays).map(m => m.id), mode: readerOk ? 'temple' as const : caseOk ? 'case' as const : 'contractor' as const,
-        reconciliation: reconcileContract(c, measurements, bills, amendments, s.retentionPercent), roster: await people(temple, op.at, c.workRef),
+        above, reconciliation: reconcileContract(c, measurements, bills, amendments, s.retentionPercent), roster: await people(temple, op.at, c.workRef),
         can: { draft: can(op, P.draft, place!), award: can(op, P.award, place!, { ...x, ...core.readAs(op) }), engineer: can(op, P.engineer, place!), certify: can(op, P.certify, place!, { ...x, ...core.readAs(op) }),
           billRecord: can(op, P.billRecord, place!), billApprove: can(op, P.billApprove, place!, core.readAs(op)), billRelease: can(op, P.billRelease, place!), contractor: contractorOk },
         events: readerOk ? await ctx.lineageEvents(c.institution, ids) : null };
