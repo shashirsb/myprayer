@@ -268,8 +268,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -369,8 +377,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -441,8 +457,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -485,8 +509,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -527,8 +559,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -606,8 +646,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -673,8 +721,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -749,8 +805,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -820,8 +884,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -857,6 +929,7 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
     "/temple/festivals?milestones=1"
@@ -896,6 +969,7 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
     "/temple/festivals?milestones=1"
@@ -997,8 +1071,16 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
+    "/temple/festivals/{festival pending}/plan?section=contacts",
+    "/temple/festivals/{festival pending}/plan?section=counters",
+    "/temple/festivals/{festival pending}/plan?section=gates",
+    "/temple/festivals/{festival pending}/plan?section=meals",
+    "/temple/festivals/{festival pending}/plan?section=processions",
+    "/temple/festivals/{festival pending}/plan?section=routes",
+    "/temple/festivals/{festival pending}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -1048,6 +1130,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -1128,6 +1211,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -1187,6 +1271,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -1236,6 +1321,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -1321,6 +1407,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -1340,6 +1427,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -1348,6 +1436,13 @@
     "/temple/festivals/{festival live}/notices",
     "/temple/festivals/{festival live}/operations",
     "/temple/festivals/{festival live}/plan",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/sanitation",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
@@ -1534,6 +1629,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -1658,6 +1754,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -1782,6 +1879,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -1833,7 +1931,7 @@
      "method": "post",
      "fixed": {
       "festival": "{festival live}",
-      "requestKey": "qa-9Wb9SDuVmVkTj8o7"
+      "requestKey": "qa-{key}"
      },
      "fields": {
       "reason": {
@@ -1868,6 +1966,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -1937,6 +2036,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -2052,6 +2152,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -2124,6 +2225,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -2178,6 +2280,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -2249,6 +2352,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -2309,6 +2413,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -2349,6 +2454,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -2367,12 +2473,20 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
     "/temple/festivals/{festival closed}/notices",
     "/temple/festivals/{festival closed}/operations",
     "/temple/festivals/{festival closed}/plan",
+    "/temple/festivals/{festival closed}/plan?section=contacts",
+    "/temple/festivals/{festival closed}/plan?section=counters",
+    "/temple/festivals/{festival closed}/plan?section=gates",
+    "/temple/festivals/{festival closed}/plan?section=meals",
+    "/temple/festivals/{festival closed}/plan?section=processions",
+    "/temple/festivals/{festival closed}/plan?section=routes",
+    "/temple/festivals/{festival closed}/plan?section=shuttles",
     "/temple/festivals/{festival closed}/review",
     "/temple/festivals/{festival closed}/sanitation",
     "/temple/festivals/{festival closed}/shifts",
@@ -2385,6 +2499,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -2403,6 +2518,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -2466,6 +2582,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -2484,6 +2601,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -2622,7 +2740,7 @@
      "method": "post",
      "fixed": {
       "festival": "{festival live}",
-      "requestKey": "ffc-k0vzh3FwTfrz-uPx"
+      "requestKey": "ffc-{key}"
      },
      "fields": {
       "note": {
@@ -2649,7 +2767,7 @@
      "action": "/v1/festival/referrals",
      "method": "post",
      "fixed": {
-      "requestKey": "frf-PqqvLVkWBcaelYez"
+      "requestKey": "frf-{key}"
      },
      "fields": {
       "summary": {
@@ -2691,6 +2809,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -2722,6 +2841,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -2861,8 +2981,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2872,8 +3000,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2883,8 +3019,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2894,8 +3038,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2905,8 +3057,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2916,8 +3076,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2927,8 +3095,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2938,8 +3114,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2949,8 +3133,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -2960,6 +3152,7 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
     "/temple/festivals?milestones=1"
@@ -3043,6 +3236,7 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
     "/temple/festivals?milestones=1"
@@ -3054,8 +3248,16 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
+    "/temple/festivals/{festival pending}/plan?section=contacts",
+    "/temple/festivals/{festival pending}/plan?section=counters",
+    "/temple/festivals/{festival pending}/plan?section=gates",
+    "/temple/festivals/{festival pending}/plan?section=meals",
+    "/temple/festivals/{festival pending}/plan?section=processions",
+    "/temple/festivals/{festival pending}/plan?section=routes",
+    "/temple/festivals/{festival pending}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -3079,6 +3281,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -3093,6 +3296,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -3107,6 +3311,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -3121,6 +3326,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -3154,6 +3360,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3173,6 +3380,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3181,6 +3389,13 @@
     "/temple/festivals/{festival live}/notices",
     "/temple/festivals/{festival live}/operations",
     "/temple/festivals/{festival live}/plan",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/sanitation",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
@@ -3192,6 +3407,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3211,6 +3427,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3230,6 +3447,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3280,6 +3498,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3299,6 +3518,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3318,6 +3538,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3346,6 +3567,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3365,6 +3587,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3384,6 +3607,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3403,6 +3627,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -3442,6 +3667,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -3459,11 +3685,19 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
     "/temple/festivals/{festival closed}/notices",
     "/temple/festivals/{festival closed}/operations",
+    "/temple/festivals/{festival closed}/plan?section=contacts",
+    "/temple/festivals/{festival closed}/plan?section=counters",
+    "/temple/festivals/{festival closed}/plan?section=gates",
+    "/temple/festivals/{festival closed}/plan?section=meals",
+    "/temple/festivals/{festival closed}/plan?section=processions",
+    "/temple/festivals/{festival closed}/plan?section=routes",
+    "/temple/festivals/{festival closed}/plan?section=shuttles",
     "/temple/festivals/{festival closed}/review",
     "/temple/festivals/{festival closed}/sanitation",
     "/temple/festivals/{festival closed}/shifts",
@@ -3476,6 +3710,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -3493,6 +3728,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -3510,6 +3746,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -3551,6 +3788,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -3616,6 +3854,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -3623,6 +3862,7 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -3917,8 +4157,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4018,8 +4266,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4090,8 +4346,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4134,8 +4398,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4176,8 +4448,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4255,8 +4535,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4322,8 +4610,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4398,8 +4694,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4469,8 +4773,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4506,6 +4818,7 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
     "/temple/festivals?milestones=1"
@@ -4545,6 +4858,7 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
     "/temple/festivals?milestones=1"
@@ -4646,8 +4960,16 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
+    "/temple/festivals/{festival pending}/plan?section=contacts",
+    "/temple/festivals/{festival pending}/plan?section=counters",
+    "/temple/festivals/{festival pending}/plan?section=gates",
+    "/temple/festivals/{festival pending}/plan?section=meals",
+    "/temple/festivals/{festival pending}/plan?section=processions",
+    "/temple/festivals/{festival pending}/plan?section=routes",
+    "/temple/festivals/{festival pending}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -4688,6 +5010,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -4702,6 +5025,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -4761,6 +5085,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -4775,6 +5100,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -4825,6 +5151,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -4844,6 +5171,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -4852,6 +5180,13 @@
     "/temple/festivals/{festival live}/notices",
     "/temple/festivals/{festival live}/operations",
     "/temple/festivals/{festival live}/plan",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/sanitation",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
@@ -4863,6 +5198,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -4882,6 +5218,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -4901,6 +5238,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -4951,6 +5289,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -4970,6 +5309,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -4989,6 +5329,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5061,6 +5402,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5080,6 +5422,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5099,6 +5442,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5118,6 +5462,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5158,6 +5503,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -5176,12 +5522,20 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
     "/temple/festivals/{festival closed}/notices",
     "/temple/festivals/{festival closed}/operations",
     "/temple/festivals/{festival closed}/plan",
+    "/temple/festivals/{festival closed}/plan?section=contacts",
+    "/temple/festivals/{festival closed}/plan?section=counters",
+    "/temple/festivals/{festival closed}/plan?section=gates",
+    "/temple/festivals/{festival closed}/plan?section=meals",
+    "/temple/festivals/{festival closed}/plan?section=processions",
+    "/temple/festivals/{festival closed}/plan?section=routes",
+    "/temple/festivals/{festival closed}/plan?section=shuttles",
     "/temple/festivals/{festival closed}/review",
     "/temple/festivals/{festival closed}/sanitation",
     "/temple/festivals/{festival closed}/shifts",
@@ -5194,6 +5548,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -5212,6 +5567,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -5275,6 +5631,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -5293,6 +5650,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -5339,7 +5697,7 @@
      "method": "post",
      "fixed": {
       "festival": "{festival live}",
-      "requestKey": "ffc-SqxHJcAJvEc_QbZZ"
+      "requestKey": "ffc-{key}"
      },
      "fields": {
       "note": {
@@ -5364,6 +5722,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -5371,6 +5730,7 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -5510,8 +5870,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5521,8 +5889,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5532,8 +5908,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5543,8 +5927,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5554,8 +5946,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5565,8 +5965,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5576,8 +5984,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5587,8 +6003,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5598,8 +6022,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5609,6 +6041,7 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
     "/temple/festivals?milestones=1"
@@ -5692,6 +6125,7 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
     "/temple/festivals?milestones=1"
@@ -5703,8 +6137,16 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
+    "/temple/festivals/{festival pending}/plan?section=contacts",
+    "/temple/festivals/{festival pending}/plan?section=counters",
+    "/temple/festivals/{festival pending}/plan?section=gates",
+    "/temple/festivals/{festival pending}/plan?section=meals",
+    "/temple/festivals/{festival pending}/plan?section=processions",
+    "/temple/festivals/{festival pending}/plan?section=routes",
+    "/temple/festivals/{festival pending}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -5728,6 +6170,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -5742,6 +6185,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -5756,6 +6200,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -5770,6 +6215,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -5803,6 +6249,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5822,6 +6269,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5830,6 +6278,13 @@
     "/temple/festivals/{festival live}/notices",
     "/temple/festivals/{festival live}/operations",
     "/temple/festivals/{festival live}/plan",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/sanitation",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
@@ -5841,6 +6296,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5860,6 +6316,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5879,6 +6336,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5929,6 +6387,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5948,6 +6407,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5967,6 +6427,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -5986,6 +6447,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6005,6 +6467,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6024,6 +6487,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6043,6 +6507,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6082,6 +6547,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -6099,11 +6565,19 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
     "/temple/festivals/{festival closed}/notices",
     "/temple/festivals/{festival closed}/operations",
+    "/temple/festivals/{festival closed}/plan?section=contacts",
+    "/temple/festivals/{festival closed}/plan?section=counters",
+    "/temple/festivals/{festival closed}/plan?section=gates",
+    "/temple/festivals/{festival closed}/plan?section=meals",
+    "/temple/festivals/{festival closed}/plan?section=processions",
+    "/temple/festivals/{festival closed}/plan?section=routes",
+    "/temple/festivals/{festival closed}/plan?section=shuttles",
     "/temple/festivals/{festival closed}/review",
     "/temple/festivals/{festival closed}/sanitation",
     "/temple/festivals/{festival closed}/shifts",
@@ -6116,6 +6590,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -6133,6 +6608,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -6150,6 +6626,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -6191,6 +6668,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -6233,6 +6711,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -6240,6 +6719,7 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -6395,8 +6875,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6406,8 +6894,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6417,8 +6913,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6428,8 +6932,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6439,8 +6951,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6450,8 +6970,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6461,8 +6989,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6472,8 +7008,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6483,8 +7027,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6494,6 +7046,7 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
     "/temple/festivals?milestones=1"
@@ -6541,6 +7094,7 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
     "/temple/festivals?milestones=1"
@@ -6552,8 +7106,16 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
+    "/temple/festivals/{festival pending}/plan?section=contacts",
+    "/temple/festivals/{festival pending}/plan?section=counters",
+    "/temple/festivals/{festival pending}/plan?section=gates",
+    "/temple/festivals/{festival pending}/plan?section=meals",
+    "/temple/festivals/{festival pending}/plan?section=processions",
+    "/temple/festivals/{festival pending}/plan?section=routes",
+    "/temple/festivals/{festival pending}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -6577,6 +7139,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -6591,6 +7154,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -6605,6 +7169,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -6619,6 +7184,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -6652,6 +7218,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6671,6 +7238,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6679,6 +7247,13 @@
     "/temple/festivals/{festival live}/notices",
     "/temple/festivals/{festival live}/operations",
     "/temple/festivals/{festival live}/plan",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/sanitation",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
@@ -6690,6 +7265,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6709,6 +7285,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6728,6 +7305,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6778,6 +7356,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6797,6 +7376,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6816,6 +7396,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6835,6 +7416,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6854,6 +7436,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6873,6 +7456,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6892,6 +7476,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -6931,6 +7516,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -6948,11 +7534,19 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
     "/temple/festivals/{festival closed}/notices",
     "/temple/festivals/{festival closed}/operations",
+    "/temple/festivals/{festival closed}/plan?section=contacts",
+    "/temple/festivals/{festival closed}/plan?section=counters",
+    "/temple/festivals/{festival closed}/plan?section=gates",
+    "/temple/festivals/{festival closed}/plan?section=meals",
+    "/temple/festivals/{festival closed}/plan?section=processions",
+    "/temple/festivals/{festival closed}/plan?section=routes",
+    "/temple/festivals/{festival closed}/plan?section=shuttles",
     "/temple/festivals/{festival closed}/review",
     "/temple/festivals/{festival closed}/sanitation",
     "/temple/festivals/{festival closed}/shifts",
@@ -6965,6 +7559,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -6982,6 +7577,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -6999,6 +7595,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -7016,6 +7613,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -7034,6 +7632,7 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -7041,6 +7640,7 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -7156,8 +7756,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7167,8 +7775,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7178,8 +7794,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7189,8 +7813,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7200,8 +7832,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7211,8 +7851,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7222,8 +7870,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7233,8 +7889,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=contacts",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7304,8 +7968,16 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
+    "/temple/festivals/{festival draft}/plan?section=counters",
+    "/temple/festivals/{festival draft}/plan?section=gates",
+    "/temple/festivals/{festival draft}/plan?section=meals",
+    "/temple/festivals/{festival draft}/plan?section=processions",
+    "/temple/festivals/{festival draft}/plan?section=routes",
+    "/temple/festivals/{festival draft}/plan?section=shuttles",
+    "/temple/festivals/{festival draft}/plan?section=zones",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7315,6 +7987,7 @@
    "links": [
     "/temple/festival-extensions/{festival draft}",
     "/temple/festivals",
+    "/temple/festivals/{festival draft}",
     "/temple/festivals/{festival draft}/lifecycle",
     "/temple/festivals/{festival draft}/plan",
     "/temple/festivals?milestones=1"
@@ -7337,6 +8010,7 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
     "/temple/festivals?milestones=1"
@@ -7348,8 +8022,16 @@
    "links": [
     "/temple/festival-extensions/{festival pending}",
     "/temple/festivals",
+    "/temple/festivals/{festival pending}",
     "/temple/festivals/{festival pending}/lifecycle",
     "/temple/festivals/{festival pending}/plan",
+    "/temple/festivals/{festival pending}/plan?section=contacts",
+    "/temple/festivals/{festival pending}/plan?section=counters",
+    "/temple/festivals/{festival pending}/plan?section=gates",
+    "/temple/festivals/{festival pending}/plan?section=meals",
+    "/temple/festivals/{festival pending}/plan?section=processions",
+    "/temple/festivals/{festival pending}/plan?section=routes",
+    "/temple/festivals/{festival pending}/plan?section=shuttles",
     "/temple/festivals?milestones=1"
    ]
   },
@@ -7383,6 +8065,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -7463,6 +8146,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -7522,6 +8206,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -7571,6 +8256,7 @@
    "links": [
     "/temple/festival-extensions/{festival approved}",
     "/temple/festivals",
+    "/temple/festivals/{festival approved}",
     "/temple/festivals/{festival approved}/lifecycle",
     "/temple/festivals/{festival approved}/notices",
     "/temple/festivals/{festival approved}/plan",
@@ -7640,6 +8326,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -7659,6 +8346,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -7667,6 +8355,13 @@
     "/temple/festivals/{festival live}/notices",
     "/temple/festivals/{festival live}/operations",
     "/temple/festivals/{festival live}/plan",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/sanitation",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
@@ -7853,6 +8548,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -7977,6 +8673,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8101,6 +8798,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8152,7 +8850,7 @@
      "method": "post",
      "fixed": {
       "festival": "{festival live}",
-      "requestKey": "qa-RCjew97KZxiowHyA"
+      "requestKey": "qa-{key}"
      },
      "fields": {
       "reason": {
@@ -8187,6 +8885,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8206,6 +8905,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8272,6 +8972,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8344,6 +9045,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8398,6 +9100,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8469,6 +9172,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8529,6 +9233,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/crowd",
     "/temple/festivals/{festival live}/departures",
     "/temple/festivals/{festival live}/incidents",
@@ -8568,6 +9273,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -8585,11 +9291,19 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
     "/temple/festivals/{festival closed}/notices",
     "/temple/festivals/{festival closed}/operations",
+    "/temple/festivals/{festival closed}/plan?section=contacts",
+    "/temple/festivals/{festival closed}/plan?section=counters",
+    "/temple/festivals/{festival closed}/plan?section=gates",
+    "/temple/festivals/{festival closed}/plan?section=meals",
+    "/temple/festivals/{festival closed}/plan?section=processions",
+    "/temple/festivals/{festival closed}/plan?section=routes",
+    "/temple/festivals/{festival closed}/plan?section=shuttles",
     "/temple/festivals/{festival closed}/review",
     "/temple/festivals/{festival closed}/sanitation",
     "/temple/festivals/{festival closed}/shifts",
@@ -8602,6 +9316,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -8619,6 +9334,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -8681,6 +9397,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -8698,6 +9415,7 @@
    "links": [
     "/temple/festival-extensions/{festival closed}",
     "/temple/festivals",
+    "/temple/festivals/{festival closed}",
     "/temple/festivals/{festival closed}/departures",
     "/temple/festivals/{festival closed}/incidents",
     "/temple/festivals/{festival closed}/lifecycle",
@@ -8812,7 +9530,7 @@
      "method": "post",
      "fixed": {
       "festival": "{festival live}",
-      "requestKey": "ffc-GCdJucNVSo_Vxkae"
+      "requestKey": "ffc-{key}"
      },
      "fields": {
       "note": {
@@ -8825,7 +9543,7 @@
      "action": "/v1/festival/referrals",
      "method": "post",
      "fixed": {
-      "requestKey": "frf-z8bi4uyXWUXaCjKO"
+      "requestKey": "frf-{key}"
      },
      "fields": {
       "summary": {
@@ -8867,6 +9585,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -8898,6 +9617,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -9079,6 +9799,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9091,7 +9812,15 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
     "/temple/festivals?milestones=1"
@@ -9121,6 +9850,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9151,6 +9881,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9163,6 +9894,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9206,6 +9938,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9268,6 +10001,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9330,6 +10064,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9342,6 +10077,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9354,6 +10090,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9366,6 +10103,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9390,6 +10128,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/incidents?incident={incident open}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift one}",
@@ -9451,6 +10190,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -9482,6 +10222,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -9619,6 +10360,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9629,6 +10371,14 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9639,6 +10389,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9649,6 +10400,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9659,6 +10411,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9700,6 +10453,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9760,6 +10514,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9820,6 +10575,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9830,6 +10586,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9840,6 +10597,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9850,6 +10608,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9860,6 +10619,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -9919,6 +10679,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -9950,6 +10711,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -10107,6 +10869,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10118,6 +10881,14 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10147,6 +10918,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10158,6 +10930,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10169,6 +10942,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10211,6 +10985,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10222,6 +10997,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10233,6 +11009,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10244,6 +11021,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10255,6 +11033,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10266,6 +11045,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10277,6 +11057,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals/{festival live}/shifts?shift={shift three}",
     "/temple/festivals?milestones=1"
@@ -10337,6 +11118,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -10368,6 +11150,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -10505,6 +11288,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10515,6 +11299,14 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
+    "/temple/festivals/{festival live}/plan?section=contacts",
+    "/temple/festivals/{festival live}/plan?section=counters",
+    "/temple/festivals/{festival live}/plan?section=gates",
+    "/temple/festivals/{festival live}/plan?section=meals",
+    "/temple/festivals/{festival live}/plan?section=processions",
+    "/temple/festivals/{festival live}/plan?section=routes",
+    "/temple/festivals/{festival live}/plan?section=shuttles",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10525,6 +11317,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10535,6 +11328,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10545,6 +11339,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10586,6 +11381,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10596,6 +11392,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10606,6 +11403,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10616,6 +11414,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10626,6 +11425,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10636,6 +11436,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10646,6 +11447,7 @@
    "links": [
     "/temple/festival-extensions/{festival live}",
     "/temple/festivals",
+    "/temple/festivals/{festival live}",
     "/temple/festivals/{festival live}/shifts",
     "/temple/festivals?milestones=1"
    ]
@@ -10705,6 +11507,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival live}"
    ]
   },
@@ -10736,6 +11539,7 @@
     }
    ],
    "links": [
+    "/temple/festivals",
     "/temple/festivals/{festival closed}"
    ]
   },
@@ -11164,6 +11968,19 @@
    "links": [
     "/ministry/festival-extensions?jurisdiction=syn-dist-1",
     "/ministry/festivals",
+    "/ministry/festivals/rules/FE-10?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-11?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-12?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-13?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-1?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-2?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-3?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-4?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-5?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-6?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-7?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-8?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-9?jurisdiction=syn-dist-1",
     "/ministry/festivals/rules?jurisdiction=syn-dist-1",
     "/ministry/festivals/temples/syn-temple-b",
     "/ministry/festivals/temples/{temple a}"
@@ -11359,6 +12176,19 @@
    "links": [
     "/ministry/festival-extensions?jurisdiction=syn-dist-2",
     "/ministry/festivals",
+    "/ministry/festivals/rules/FE-10?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-11?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-12?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-13?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-1?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-2?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-3?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-4?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-5?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-6?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-7?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-8?jurisdiction=syn-dist-2",
+    "/ministry/festivals/rules/FE-9?jurisdiction=syn-dist-2",
     "/ministry/festivals/rules?jurisdiction=syn-dist-2",
     "/ministry/festivals/temples/syn-temple-c"
    ]
@@ -11564,6 +12394,19 @@
     "/ministry/festival-extensions",
     "/ministry/festivals",
     "/ministry/festivals/rules",
+    "/ministry/festivals/rules/FE-10?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-11?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-12?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-13?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-1?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-2?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-3?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-4?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-5?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-6?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-7?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-8?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-9?jurisdiction=syn-dist-1",
     "/ministry/festivals/temples/syn-temple-b",
     "/ministry/festivals/temples/syn-temple-c",
     "/ministry/festivals/temples/{temple a}"
@@ -11576,6 +12419,7 @@
     "/ministry/festival-extensions",
     "/ministry/festivals",
     "/ministry/festivals/rules",
+    "/ministry/festivals/rules?jurisdiction=syn-dist-1",
     "/ministry/festivals/temples/syn-temple-b",
     "/ministry/festivals/temples/syn-temple-c",
     "/ministry/festivals/temples/{temple a}"
@@ -11988,6 +12832,19 @@
     "/ministry/festival-extensions",
     "/ministry/festivals",
     "/ministry/festivals/rules",
+    "/ministry/festivals/rules/FE-10?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-11?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-12?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-13?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-1?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-2?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-3?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-4?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-5?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-6?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-7?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-8?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-9?jurisdiction=syn-dist-1",
     "/ministry/festivals/temples/syn-temple-b",
     "/ministry/festivals/temples/syn-temple-c",
     "/ministry/festivals/temples/{temple a}"
@@ -12125,6 +12982,7 @@
     "/ministry/festival-extensions",
     "/ministry/festivals",
     "/ministry/festivals/rules",
+    "/ministry/festivals/rules?jurisdiction=syn-dist-1",
     "/ministry/festivals/temples/syn-temple-b",
     "/ministry/festivals/temples/syn-temple-c",
     "/ministry/festivals/temples/{temple a}"
@@ -12318,6 +13176,19 @@
    "links": [
     "/ministry/festival-extensions?jurisdiction=syn-dist-1",
     "/ministry/festivals",
+    "/ministry/festivals/rules/FE-10?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-11?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-12?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-13?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-1?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-2?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-3?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-4?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-5?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-6?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-7?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-8?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-9?jurisdiction=syn-dist-1",
     "/ministry/festivals/rules?jurisdiction=syn-dist-1",
     "/ministry/festivals/temples/syn-temple-b",
     "/ministry/festivals/temples/{temple a}"
@@ -12525,6 +13396,19 @@
     "/ministry/festival-extensions",
     "/ministry/festivals",
     "/ministry/festivals/rules",
+    "/ministry/festivals/rules/FE-10?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-11?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-12?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-13?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-1?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-2?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-3?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-4?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-5?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-6?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-7?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-8?jurisdiction=syn-dist-1",
+    "/ministry/festivals/rules/FE-9?jurisdiction=syn-dist-1",
     "/ministry/festivals/temples/syn-temple-b",
     "/ministry/festivals/temples/syn-temple-c",
     "/ministry/festivals/temples/{temple a}"
@@ -12537,6 +13421,7 @@
     "/ministry/festival-extensions",
     "/ministry/festivals",
     "/ministry/festivals/rules",
+    "/ministry/festivals/rules?jurisdiction=syn-dist-1",
     "/ministry/festivals/temples/syn-temple-b",
     "/ministry/festivals/temples/syn-temple-c",
     "/ministry/festivals/temples/{temple a}"

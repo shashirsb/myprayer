@@ -20,7 +20,7 @@ const limits = ['pattern', 'minlength', 'maxlength', 'min', 'max', 'inputmode', 
 const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 function plain(value: string, names: Names) {
   let v = value; for (const [k, label] of names) if (!/^[0-9a-f-]{36}$/.test(k)) v = v.replaceAll(k, label);
-  return v.replace(uuid, id => names.get(id) ?? '{id}').replace(/\b(fes|ntc|fpa|fpl|rev|inc|san|shf|cnt|fbc|fsl|fcc)-[\w-]{8,}(?![\w-])/g, '$1-{key}').replace(/\b\d{4}-\d{2}-\d{2}\b/g, '{day}').replaceAll('&amp;', '&');
+  return v.replace(uuid, id => names.get(id) ?? '{id}').replace(/\b(fes|ntc|fpa|fpl|rev|inc|san|shf|cnt|fbc|fsl|fcc|qa|ffc|frf|fdp|fcn)-[\w-]{8,}(?![\w-])/g, '$1-{key}').replace(/\b\d{4}-\d{2}-\d{2}\b/g, '{day}').replaceAll('&amp;', '&');
 }
 const ours = /\/v1\/(festival|hospitality\/(module|rules))\b/;
 function formsOf(html: string, names: Names) {
@@ -79,7 +79,7 @@ test('festival: each role keeps every page, form, field, rule and link it had be
       if (r.status !== 200) { own[key] = { status: r.status }; continue; }
       const body = /<main\b[\s\S]*<\/main>/.exec(r.text)?.[0] ?? r.text;
       nav ??= linksOf(r.text.replace(body, ''), names);
-      const f = formsOf(r.text, names), l = linksOf(body, names);
+      const f = formsOf(r.text, names), l = linksOf(r.text, names); // the whole page: drawers sat outside <main>
       own[key] = { status: 200, forms: f, links: l };
       for (const x of f) forms.add(JSON.stringify(x));
       for (const x of l) links.add(x.replace(today, '{today}'));
