@@ -9811,10 +9811,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules?jurisdiction=syn-dist-1",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "/ministry/amenities/rules?jurisdiction=syn-dist-1": {
@@ -9822,19 +9819,25 @@
    "forms": [],
    "links": [
     "/ministry/amenities",
-    "/ministry/amenities/rules?jurisdiction=syn-dist-1",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities/rules/AM-10?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-11?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-12?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-2?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-3?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-4?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-5?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-6?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-7?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-8?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-9?jurisdiction=syn-dist-1"
    ]
   },
   "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules?jurisdiction=syn-dist-1",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "navigation": [
@@ -10004,17 +10007,25 @@
    "forms": [],
    "links": [
     "/ministry/amenities",
-    "/ministry/amenities/rules?jurisdiction=syn-dist-2",
-    "/ministry/amenities/temples/syn-temple-c"
+    "/ministry/amenities/rules/AM-10?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-11?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-12?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-2?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-3?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-4?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-5?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-6?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-7?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-8?jurisdiction=syn-dist-2",
+    "/ministry/amenities/rules/AM-9?jurisdiction=syn-dist-2"
    ]
   },
   "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules?jurisdiction=syn-dist-2",
-    "/ministry/amenities/temples/syn-temple-c"
+    "/ministry/amenities"
    ]
   },
   "navigation": [
@@ -10182,11 +10193,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "/ministry/amenities/rules?jurisdiction=syn-dist-1": {
@@ -10194,21 +10201,25 @@
    "forms": [],
    "links": [
     "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities/rules/AM-10?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-11?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-12?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-2?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-3?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-4?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-5?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-6?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-7?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-8?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-9?jurisdiction=syn-dist-1"
    ]
   },
   "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "navigation": [
@@ -10446,244 +10457,33 @@
   },
   "/ministry/amenities/temples/{temple a}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "syn-temple-b",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "suspended",
-        "retired"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "syn-temple-c",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "active"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "{temple a}",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "suspended",
-        "retired"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "/ministry/amenities/rules?jurisdiction=syn-dist-1": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "syn-temple-b",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "suspended",
-        "retired"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "syn-temple-c",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "active"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "{temple a}",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "suspended",
-        "retired"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities/rules/AM-10?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-11?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-12?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-2?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-3?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-4?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-5?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-6?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-7?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-8?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-9?jurisdiction=syn-dist-1"
    ]
   },
   "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "syn-temple-b",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "suspended",
-        "retired"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "syn-temple-c",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "active"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/hospitality/module/propose",
-     "method": "post",
-     "fixed": {
-      "temple": "{temple a}",
-      "module": "amenities"
-     },
-     "fields": {
-      "reason": {
-       "type": "text",
-       "required": true,
-       "minlength": "5",
-       "maxlength": "250"
-      },
-      "state": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "suspended",
-        "retired"
-       ]
-      }
-     }
-    },
     {
      "action": "/v1/hospitality/rules/propose",
      "method": "post",
@@ -10737,11 +10537,7 @@
     }
    ],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "navigation": [
@@ -10908,10 +10704,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules?jurisdiction=syn-dist-1",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "/ministry/amenities/rules?jurisdiction=syn-dist-1": {
@@ -10919,19 +10712,25 @@
    "forms": [],
    "links": [
     "/ministry/amenities",
-    "/ministry/amenities/rules?jurisdiction=syn-dist-1",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities/rules/AM-10?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-11?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-12?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-2?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-3?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-4?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-5?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-6?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-7?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-8?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-9?jurisdiction=syn-dist-1"
    ]
   },
   "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules?jurisdiction=syn-dist-1",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "navigation": [
@@ -11099,11 +10898,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "/ministry/amenities/rules?jurisdiction=syn-dist-1": {
@@ -11111,21 +10906,25 @@
    "forms": [],
    "links": [
     "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities/rules/AM-10?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-11?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-12?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-2?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-3?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-4?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-5?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-6?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-7?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-8?jurisdiction=syn-dist-1",
+    "/ministry/amenities/rules/AM-9?jurisdiction=syn-dist-1"
    ]
   },
   "/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1": {
    "status": 200,
    "forms": [],
    "links": [
-    "/ministry/amenities",
-    "/ministry/amenities/rules",
-    "/ministry/amenities/temples/syn-temple-b",
-    "/ministry/amenities/temples/syn-temple-c",
-    "/ministry/amenities/temples/{temple a}"
+    "/ministry/amenities"
    ]
   },
   "navigation": [

@@ -385,7 +385,7 @@ function barbersDrawer(d: View, c: Choices, day: string) {
   const p = d.point as Sum, raw = d.raw;
   const on = raw.barbers?.[day] ?? [];
   const body = !d.can.supervise ? '<p>The supervisor rosters barbers.</p>' : form('/v1/amenities/barbers', 'amenity-barbers', hidden('point', p.id) + input('day', 'Day', `required type="date" value="${e(day)}"`) +
-    `<fieldset><legend>Barbers on duty (eligible ritual workers of this temple; at most ${raw.capacity} chairs)</legend>${c.performers.map(x => `<label class="inline"><input type="checkbox" name="barbers[]" value="${e(x)}"${on.includes(x) ? ' checked' : ''}> ${e(x)}</label>`).join(' ') || 'Nobody eligible.'}</fieldset>` +
+    `<fieldset><legend>Barbers on duty (eligible ritual workers of this temple; at most ${raw.capacity} chairs)</legend>${c.performers.map(x => `<label class="inline"><input type="checkbox" name="barbers[]" value="${e(x)}"${on.includes(x) ? ' checked' : ''}> ${e(who(d as unknown as Named, x))}</label>`).join(' ') || 'Nobody eligible.'}</fieldset>` +
     '<p class="consequence">A barber with someone in the chair cannot be taken off the roster.</p>', 'Save roster');
   return drawer({ id: 'amenity-barbers-title', title: 'Barbers on duty', subtitle: `${p.code} · ${day}`, close: close(p.id), back: close(p.id), backLabel: p.name, body: `<p data-barbers="${e(day)}:${on.length}">On duty: ${e(on.join(', ') || 'nobody')}</p>` + body });
 }
@@ -420,7 +420,7 @@ function feesDrawer(d: View) {
   const rows = raw.fees.slice().sort((a, b) => b.version - a.version).map(f => [`v${f.version}`, e(unitLabel(f.unit)), f.amountMinor ? rupees(f.amountMinor) : 'Free', `${e(who(d as unknown as Named, f.proposedBy))} → ${e(who(d as unknown as Named, f.approvedBy))}<br><small>${e(ist(f.approvedAt))} · ${e(f.approval)}${f.authorityReference ? ' · ' + e(f.authorityReference) : ''}</small>`]);
   const propose = d.can.configure && units.length && !fp ? section('Propose a fee', form('/v1/amenities/fees', 'amenity-fee-propose', hidden('point', p.id) + select('unit', 'Charged', units.map(u => [u, unitLabel(u)] as [string, string])) +
     input('amount', `Amount in ₹ (0 for free; at most ₹${s.maxFeeRupees})`, 'required inputmode="decimal" pattern="\\d{1,5}(\\.\\d{1,2})?"') + input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
-    `<p class="consequence">${s.independentFeeApproval ? 'A different person with tariff approval power approves it before it is charged (AM-1).' : 'AM-1 applies it at once (no approval required).'}</p>`, 'Propose fee')) : '';
+    `<p class="consequence">${s.independentFeeApproval ? e(eoWords((d as unknown as Named).people ?? {})) + ' approves it before it is charged.' : 'It applies at once (no approval required).'}</p>`, 'Propose fee')) : '';
   const decide = fp ? section('Awaiting approval', `<p data-fee-proposal="${e(fp.unit)}:${fp.amountMinor}">${e(unitLabel(fp.unit))}: ${rupees(fp.amountMinor)} proposed by ${e(who(d as unknown as Named, fp.proposedBy))} · ${e(fp.reason)}</p>` +
     (d.can.fee && fp.proposedBy !== d.personId ? form('/v1/amenities/fees/decide', 'amenity-fee-decide', hidden('point', p.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="300"') +
       '<p class="consequence">Your current authority instrument is recorded with the decision.</p>', 'Record decision') : '<p class="note">A different person with tariff approval power decides.</p>')) : '';
@@ -641,11 +641,11 @@ export async function amenityMinistryPage(h: H & { rules: PilotRules }, session:
     body: '<p class="note">Your assignment does not include oversight of temple amenities; you can work on the amenity rules.</p>' });
   if (!v && b === 'temples') return null;
   if (!b) return { main };
-  if (b === 'temples' && c) return { main, drawer: ministryTempleDrawer(await h.amenityOps.ministryTemple(session, c)) };
+  if (b === 'temples' && c) return { main: ministryTempleDrawer(await h.amenityOps.ministryTemple(session, c)) };
   if (b === 'rules') {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'AM' });
-    if (!c) return { main, drawer: ministryRulesDrawer(rv, amenityDefaults) };
-    if (rv.rules.some(r => r.id === c)) return { main, drawer: ministryRuleDrawer(rv, c, amenityDefaults) };
+    if (!c) return { main: ministryRulesDrawer(rv, amenityDefaults) };
+    if (rv.rules.some(r => r.id === c)) return { main: ministryRuleDrawer(rv, c, amenityDefaults) };
   }
   return null;
 }

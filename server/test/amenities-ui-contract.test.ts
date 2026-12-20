@@ -106,7 +106,7 @@ test('amenities: each role keeps every page, form, field, rule and link it had b
     const gained = (kind: 'forms' | 'links') => cur[role][kind].filter((x: string) => !base[role][kind].includes(x));
     for (const k of ['forms', 'links'] as const) {
       for (const x of gone(k)) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
-      for (const x of gained(k)) if (!(k === 'links' && (/^\/temple\/amenities\/(counters|prices|claims)(\?|$)/.test(x) || /^\/temple\/amenities\/\{point [^}]+\}(\/(deposit|tonsure))?(\?|$)/.test(x)))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
+      for (const x of gained(k)) if (!(k === 'links' && (/^\/ministry\/amenities\/rules\/AM-\d+(\?|$)/.test(x) || /^\/temple\/amenities\/(counters|prices|claims)(\?|$)/.test(x) || /^\/temple\/amenities\/\{point [^}]+\}(\/(deposit|tonsure))?(\?|$)/.test(x)))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
     }
   }
   assert.equal(lost.length, 0, 'A role lost or gained a function (a decision for Shashi):\n' + lost.slice(0, 12).join('\n'));

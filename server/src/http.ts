@@ -2446,7 +2446,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               case 'rituals': { const r = await ritualsMinistryPage(h,session,detail,filter); return show(r?.drawer ?? r?.panel); }
               case 'institutions': return show((await institutionalMinistryPage(h,session,detail,filter))?.drawer);
               case 'tenders': return show((await tendersMinistryPage(h,session,detail,filter))?.drawer);
-              case 'amenities': return show((await amenityMinistryPage(h,session,detail,filter))?.drawer);
+              case 'amenities': { const r = await amenityMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'heritage': return show((await heritageMinistryPage(h,session,detail,filter))?.drawer);
               case 'festivals': return show((await festivalMinistryPage(h,session,detail,filter))?.drawer);
               case 'sanitation': return show((await sanitationMinistryPage(h,session,detail,filter))?.drawer);
