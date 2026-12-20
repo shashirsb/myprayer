@@ -99,6 +99,19 @@ body.app .side-foot :focus-visible{outline-color:#fff}
   body.app:not(:has([data-focused])) .side-foot{position:static}
 }
 
+/* Compact red block on the laptop: two slim buttons in one row, search and Sign out in the next, so the menu list keeps the height */
+@media screen and (min-width:960px){
+  body.app .side-foot{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;padding:10px 20px 8px}
+  body.app .side-foot .side-help{grid-column:1/-1;gap:8px}
+  body.app .side-foot .side-help :is(button,a){min-height:34px;padding:4px 8px;font-size:14px}
+  body.app .side-foot .side-find>span{display:none}
+  body.app .side-foot .side-find .search-trigger{min-height:36px!important;padding:0 10px;gap:8px;font-size:14px!important}
+  body.app .side-foot .side-find .search-trigger svg{width:16px;height:16px;flex:none}
+  body.app .side-foot .side-out{padding:6px 0;font-size:14px;white-space:nowrap}
+  body.app.nav-collapsed:not(:has([data-focused])) .side-foot{grid-template-columns:1fr;padding:8px}
+  body.app.nav-collapsed .side-foot .side-help :is(button,a){min-height:34px}
+}
+
 /* Slim rail: Menu folds the panel down to icons. The role button, approvals and the red block stay. */
 @media screen and (min-width:960px){
   body.app.nav-collapsed:not(:has([data-focused])) .topbar{height:250px;grid-template-columns:1fr;justify-items:center;padding:16px 12px 0;gap:10px}
