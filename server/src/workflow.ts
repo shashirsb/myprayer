@@ -67,6 +67,8 @@ const tasks: Record<string, string> = {
   '/temple/heritage/incidents': 'discrepancy loss theft damage incident report repair write off',
   '/temple/heritage/history': 'history records appraisals imports archives finished issues',
   '/temple/festivals': 'festival events crowd control',
+  '/temple/festivals/new': 'new festival plan draft utsava jatre processions',
+  '/temple/festivals/notifications': 'festival notifications shifts assigned red zone incident review',
   '/temple/amenities': 'pilgrim services deposits claim tokens',
   '/temple/amenities/counters': 'counters footwear cloak room phone deposit bathing rest hall tonsure parking add a counter hours',
   '/temple/amenities/prices': 'prices fees charge approve price counter free',

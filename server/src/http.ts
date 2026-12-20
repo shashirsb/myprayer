@@ -466,6 +466,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       sanitationStock: !!hospitality && has(...sanitationPolicy.permissions.read, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
       // Festival control (mirrors src/festival.ts overview: readers, marshals and volunteers).
       festivals: !!hospitality && has(...festivalPolicy.permissions.read, festivalPolicy.permissions.staff, festivalPolicy.permissions.report),
+      festivalsFull: !!hospitality && has(...festivalPolicy.permissions.read),
+      festivalsPlan: !!hospitality && has(festivalPolicy.permissions.configure),
       // Government oversight (mirrors src/oversight-views.ts board: executive officers and temple operations readers).
       oversight: !!hospitality && has(...oversightPolicy.permissions.templeRead),
       // Tenders, contracts and works (mirrors src/tenders.ts overview: board readers, bound panel and sanctioners, contractor staff).
@@ -2027,7 +2029,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (hospitality && a === 'festivals' && caps.festivals && !d) {
           // Festival Control UX: the temple's people by name and work mobile for the role cards (read-only roster lookup; none on failure).
           const fRoles = { approve: templeRolesWith('policy.approve', active.eoFinal), control: templeRolesWith('module.tasks.assign', active.eoFinal), configure: templeRolesWith('slot.configure', active.eoFinal) };
-          const fPeople = b ? await access.roleHolders(session, active.institution, [...new Set(['executive-officer', 'module-supervisor', 'crowd-worker', 'volunteer', ...fRoles.approve, ...fRoles.control, ...fRoles.configure])]).catch(() => ({})) : {};
+          const fPeople = await access.roleHolders(session, active.institution, [...new Set(['executive-officer', 'module-supervisor', 'crowd-worker', 'volunteer', ...fRoles.approve, ...fRoles.control, ...fRoles.configure, 'festival-administrator'])]).catch(() => ({}));
           const routed = await festivalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, directoryOf(fPeople, fRoles));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
@@ -2463,7 +2465,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               case 'tenders': { const r = await tendersMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'amenities': { const r = await amenityMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'heritage': { const r = await heritageMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
-              case 'festivals': return show((await festivalMinistryPage(h,session,detail,filter))?.drawer);
+              case 'festivals': { const r = await festivalMinistryPage(h,session,detail,filter); return show(r?.panel ?? r?.drawer); }
               case 'sanitation': return show((await sanitationMinistryPage(h,session,detail,filter))?.drawer);
               default: return notFound();
             }
