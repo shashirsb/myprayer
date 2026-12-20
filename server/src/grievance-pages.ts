@@ -12,12 +12,14 @@ import { categoryLabel, grievancePolicy } from './grievance-policy.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
 import type { GrievanceSupport } from './grievance-support.ts';
-import { caseSupportSection, knNote, label, supportDrawer, supportRecordDrawer, supportUrl } from './grievance-support-pages.ts';
+import { caseSupportSection, foundPage, helplinePage, knNote, label, listsPage, missingPage, supportHubPage, supportRecordDrawer } from './grievance-support-pages.ts';
 import type { StaffLang } from './grievance-support-pages.ts';
 import { casePathCard, caseStops, dayTime, dueWords, nameOf, personOf, statusWords, workCard, workGroups } from './grievance-path.ts';
 import type { People } from './eticket-path.ts';
 import { personCard, phoneText } from './eticket-path.ts';
 import { roleLabel } from './module-milestones.ts';
+import { card, btn, dark, job } from './amenities-board.ts';
+import { casesUrl, grievancesUrl, grievanceUrl, grievanceWork, newGrievanceUrl, decisionsPage, todayPage } from './grievance-board.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -27,9 +29,7 @@ type MinistryView = Awaited<ReturnType<Grievances['ministryView']>>;
 type MinistryCase = Awaited<ReturnType<Grievances['ministryCase']>>;
 type Row = Overview['cases'][number];
 
-export const grievancesUrl = '/temple/grievances';
-export const newGrievanceUrl = grievancesUrl + '/new';
-export const grievanceUrl = (id: string, query = '') => grievancesUrl + '/cases/' + encodeURIComponent(id) + (query ? '?' + query : '');
+export { grievancesUrl, newGrievanceUrl, grievanceUrl };
 export const ministryGrievancesUrl = '/ministry/grievances';
 export const ministryGrievanceUrl = (id: string) => ministryGrievancesUrl + '/cases/' + encodeURIComponent(id);
 export const publicGrievanceUrl = (code: string, lang?: string) => '/temples/' + encodeURIComponent(code) + '/grievances' + (lang ? '?lang=' + lang : '');
@@ -56,12 +56,12 @@ function trail(events: Events) {
     rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actorType === 'anonymous' ? 'devotee (public page)' : x.actor)}${x.role ? ' · ' + e(x.role) : ''} · ${e(ist(x.at))}</small>`,
       x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events.' }));
 }
-const caseRow = (r: Row) => [`<a data-opens-drawer href="${e(grievanceUrl(r.id))}" data-grievance="${e(r.number)}">${e(r.number)}</a>${r.mine ? ' ' + chip('Assigned to you', 'neutral') : ''}`,
+const caseRow = (r: Row) => [`<a href="${e(grievanceUrl(r.id))}" data-grievance="${e(r.number)}">${e(r.number)}</a>${r.mine ? ' ' + chip('Assigned to you', 'neutral') : ''}`,
   `${e(ist(r.receivedAt))}<br><small>${e(channelLabel(r.channel))} · ${lang(r.language)}</small>`, e(categoryLabel(r.category, L)), priorityChip(r.priority),
   `<span data-grievance-due="${e(r.number)}:${r.overdue ? 'overdue' : r.missedDeadline ? 'late' : 'ok'}${r.escalated ? ':escalated' : ''}">${due(r)}</span>`,
   r.assigneeRole ? `${e(r.assignee ?? '')}<br><small>${e(r.assigneeRole)}</small>` : '—', `<span data-grievance-status="${e(r.number)}:${r.status}">${statusChip(r.status)}</span>`];
 
-function templePage(v: Overview, templeName: string, people: People = {}) {
+function casesPage(v: Overview, templeName: string, people: People = {}) {
   const head = ['Reference', 'Received', 'Category', 'Priority', 'Response deadline', 'Assigned to', 'Status'].map(h => label(L, h));
   const open = v.cases.filter(c => c.status !== 'resolved');
   const resolved = v.cases.filter(c => c.status === 'resolved').slice(0, 50);
@@ -81,10 +81,9 @@ function templePage(v: Overview, templeName: string, people: People = {}) {
   const names = (role: string) => (people[role] ?? []).map(p => p.name + (p.you ? ' (you)' : '')).join(', ');
   const desk = names('helpdesk-operator'), officers = names('grievance-officer');
   const team = desk || officers ? `<p class="grv-team" data-grv-team>${desk ? 'Help desk: ' + e(desk) + '. ' : ''}${officers ? 'Grievance officer' + ((people['grievance-officer'] ?? []).length > 1 ? 's' : '') + ': ' + e(officers) + '.' : 'No grievance officer on the roster yet: complaints cannot be sent on.'}</p>` : '';
-  return drawer({ id: 'page-title', title: label(L, 'Devotee support and grievances'), subtitle: `${templeName} · ${ist(v.now)}`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: (v.can.record ? `<a class="button" data-opens-drawer href="${newGrievanceUrl}" data-new-grievance>${e(L === 'kn' ? label(L, 'Record a complaint for a devotee') : 'Record a complaint')}</a>` : '') +
-      (v.can.route || v.can.oversee ? ` <a class="button btn-secondary" data-opens-drawer href="${supportUrl}" data-support>${e(L === 'kn' ? label(L, 'Lost property, persons and helpline') : 'Lost item or missing person')}</a>` : '') +
-      ` <a class="button btn-secondary" href="${grievancesUrl}${L === 'kn' ? '' : '?lang=kn'}" data-staff-lang="${L === 'kn' ? 'en' : 'kn'}" lang="${L === 'kn' ? 'en' : 'kn'}">${L === 'kn' ? 'English' : 'ಕನ್ನಡ'}</a>` +
+  return drawer({ id: 'page-title', title: L === 'kn' ? 'ಭಕ್ತರ ಸಹಾಯ ಮತ್ತು ದೂರುಗಳು' : label(L, 'Complaints'), subtitle: `${templeName} · ${ist(v.now)}`, close: '/temple', back: grievancesUrl, backLabel: v.can.route || v.can.oversee ? 'Today' : 'My work',
+    actions: (v.can.record ? `<a class="button" href="${newGrievanceUrl}" data-new-grievance>${e(L === 'kn' ? label(L, 'Record a complaint for a devotee') : 'Record a complaint')}</a>` : '') +
+      ` <a class="button btn-secondary" href="${casesUrl}${L === 'kn' ? '' : '?lang=kn'}" data-staff-lang="${L === 'kn' ? 'en' : 'kn'}" lang="${L === 'kn' ? 'en' : 'kn'}">${L === 'kn' ? 'English' : 'ಕನ್ನಡ'}</a>` +
       ` <a class="button btn-secondary" href="${e(publicGrievanceUrl(v.temple.registryCode))}" data-public-page>Devotees’ complaint page</a>`,
     body: knNote(L) + moduleNote + `<p class="grv-lead" data-grv-lead>${e(lead)}</p>` + team +
       `<div class="count-links case-counts grv-counts" data-grievance-counts="${c.total}|${c.open}|${c.overdue}|${c.escalated}|${c.resolved}">` +
@@ -95,10 +94,14 @@ function templePage(v: Overview, templeName: string, people: People = {}) {
       `<div class="grv-work" id="grv-work">${work}</div>` +
       `<details class="path-more grv-all" id="grv-all"><summary>All complaints (table)</summary><div class="path-more-body">` +
       overdue + section(label(L, 'Open cases'), table({ caption: 'Open cases', head, rows: open.map(caseRow), attrs: 'data-grievance-open', empty: 'No open cases.' }), { id: 'open-cases' }) +
-      section(label(L, 'Recently resolved'), table({ caption: 'Resolved cases', head, rows: resolved.map(caseRow), attrs: 'data-grievance-resolved', empty: 'Nothing resolved yet.' }), { id: 'resolved-cases' }) + '</div></details>' +
-      `<details class="path-more grv-about"><summary>About this page: rules, privacy and what is not built</summary><div class="path-more-body">` + pendingNote(v.pending) +
-      '<p>Devotees can submit complaints in Kannada or English online or through the help desk. Each case has a reference and a private access code. The help desk assigns an officer and a response deadline. Devotees see the response and resolution. Internal notes stay private.</p>' +
-      outOfScope + '</div></details>' });
+      section(label(L, 'Recently resolved'), table({ caption: 'Resolved cases', head, rows: resolved.map(caseRow), attrs: 'data-grievance-resolved', empty: 'Nothing resolved yet.' }), { id: 'resolved-cases' }) + '</div></details>' });
+}
+
+// The rules, privacy and what is not built: at the foot of the Today page.
+function aboutDetails(v: Overview) {
+  return `<details class="path-more grv-about"><summary>About this page: rules, privacy and what is not built</summary><div class="path-more-body">` + pendingNote(v.pending) +
+    '<p>Devotees can submit complaints in Kannada or English online or through the help desk. Each case has a reference and a private access code. The help desk assigns an officer and a response deadline. Devotees see the response and resolution. Internal notes stay private.</p>' +
+    outOfScope + '</div></details>';
 }
 
 function newCaseDrawer(v: Overview) {
@@ -117,7 +120,7 @@ function newCaseDrawer(v: Overview) {
       `<label class="check"><input type="checkbox" name="consent" value="yes"> The devotee agrees that the name and contact are used only to answer this complaint (erased ${G.retention.contactDays} days after it is closed).</label></fieldset>` +
       '<p class="consequence">Next: you will see the reference and a private code once. Read them out or write them down for the devotee, then send the complaint to an officer.</p>', 'Save and give the devotee a code')
     : '<p>Complaints are recorded on a devotee\'s behalf by the temple help desk while the module is active.</p>';
-  return drawer({ id: 'grievance-new-title', title: 'Record a complaint', subtitle: 'For a devotee at the desk, on the phone or by letter', close: grievancesUrl, body });
+  return drawer({ id: 'grievance-new-title', title: 'Record a complaint', subtitle: 'For a devotee at the desk, on the phone or by letter', close: '/temple', back: grievancesUrl, backLabel: v.can.route || v.can.oversee ? 'Today' : 'My work', body });
 }
 
 function caseDrawer(d: Detail, support = '', people: People = {}) {
@@ -128,10 +131,10 @@ function caseDrawer(d: Detail, support = '', people: People = {}) {
     `<div class="grv-code-pair"><div><small>Reference</small><code>${e(c.number)}</code><button type="button" class="person-copy" data-copy-text="${e(c.number)}">Copy</button></div>` +
     `<div><small>Private access code</small><code class="grv-code-big">${e(d.accessCode)}</code><button type="button" class="person-copy" data-copy-text="${e(d.accessCode)}">Copy</button></div></div>` +
     `<p>With both, the devotee can check the answer on the temple's public page.</p>` +
-    `<p class="grv-next">${d.can.assign ? '<a class="button" href="#grv-step">Send it to an officer ↓</a> ' : ''}<a class="button btn-secondary" data-opens-drawer href="${newGrievanceUrl}">Record another complaint</a></p></div>` : '';
+    `<p class="grv-next">${d.can.assign ? '<a class="button" href="#grv-step">Send it to an officer ↓</a> ' : ''}<a class="button btn-secondary" href="${newGrievanceUrl}">Record another complaint</a></p></div>` : '';
   const text = d.textShown ? `<div class="grv-said" data-grievance-text-block><small>The devotee said</small><blockquote data-grievance-text lang="${c.language}">${e(c.description ?? '').replaceAll('\n', '<br>')}</blockquote>` +
       `<dl><dt>Devotee</dt><dd>${c.devoteeName ? e(c.devoteeName) : c.contactErased ? 'Erased under the retention rule (GR-5)' : 'Not given'}</dd>` +
-      `<dt>Contact</dt><dd data-grievance-contact>${c.contact ? `${e(c.contact.kind === 'phone' ? 'Mobile' : 'E-mail')} ${e(c.contact.display)}${d.can.contact && /•/.test(c.contact.display) ? ` · <a data-opens-drawer href="${e(grievanceUrl(c.id, 'contact=1'))}" data-show-contact>Show the full ${c.contact.kind === 'phone' ? 'number' : 'address'} (noted in the record)</a>` : ''}` : c.contactErased ? 'Erased (GR-5)' : 'None'}</dd></dl></div>`
+      `<dt>Contact</dt><dd data-grievance-contact>${c.contact ? `${e(c.contact.kind === 'phone' ? 'Mobile' : 'E-mail')} ${e(c.contact.display)}${d.can.contact && /•/.test(c.contact.display) ? ` · <a href="${e(grievanceUrl(c.id, 'contact=1'))}" data-show-contact>Show the full ${c.contact.kind === 'phone' ? 'number' : 'address'} (noted in the record)</a>` : ''}` : c.contactErased ? 'Erased (GR-5)' : 'None'}</dd></dl></div>`
     : '<p class="grv-said" data-grievance-text-hidden>The complaint text and contact details are seen only by the help desk and the officer answering it.</p>';
   const officerLabel = (o: Detail['officers'][number]) => { const p = personOf(people, o.personId); return p ? `${p.name}${p.phone ? ' · ' + phoneText(p.phone) : ''}${p.you ? ' (you)' : ''}` : `${o.personId} (${o.role})`; };
   const assignForm = (again: boolean) => d.officers.length ? form('/v1/grievances/cases/assign', 'grievance-assign', hidden('case', c.id) + hidden('version', String(c.version)) +
@@ -154,7 +157,7 @@ function caseDrawer(d: Detail, support = '', people: People = {}) {
   const path = casePathCard(c as unknown as Parameters<typeof casePathCard>[0], stops, people, {
     viewerIsDesk: d.can.assign,
     forms: { assign: d.can.assign && !c.assignee ? assignForm(false) : undefined, answer: respondForm || notAssignee || undefined, close: resolveForm || notAssignee || undefined },
-    wait: d.can.assign ? 'If the devotee calls or comes back, give them the officer’s name and the answer-by date. <a data-opens-drawer href="' + newGrievanceUrl + '">Record another complaint</a>' : undefined,
+    wait: d.can.assign ? 'If the devotee calls or comes back, give them the officer’s name and the answer-by date. <a href="' + newGrievanceUrl + '">Record another complaint</a>' : undefined,
     more: (d.can.assign && c.assignee ? section('Change the officer or priority', assignForm(true)) : '') + support +
       `<h3>Record facts</h3><dl class="grv-facts"><dt>Category</dt><dd>${e(categoryLabel(c.category))} · ${lang(c.language)} · ${e(channelLabel(c.channel))}</dd><dt>Priority</dt><dd>${priorityChip(c.priority)}</dd>` +
       `<dt>Received</dt><dd>${e(ist(c.receivedAt))}${c.receivedBy === 'public' ? '' : ' · recorded by ' + e(nameOf(people, c.receivedBy))}</dd><dt>Answer by</dt><dd>${e(ist(c.responseDueAt))} · ${due(c)}</dd>` +
@@ -164,37 +167,70 @@ function caseDrawer(d: Detail, support = '', people: People = {}) {
   const notes = d.textShown ? `<div class="grv-notes"><h3>Notes for staff <small>(never shown to the devotee)</small></h3><ol class="history" data-grievance-notes>${(c.notes ?? []).map(n => `<li>${e(dayTime(n.at))} · ${e(nameOf(people, n.by))}: ${e(n.text)}</li>`).join('')}</ol>` +
       (d.can.note ? form('/v1/grievances/cases/notes', 'grievance-note', hidden('case', c.id) + hidden('requestKey', key('gnt')) + textarea('text', 'Add a note for staff', 'required minlength="3" maxlength="1000"'), 'Add note', true) : '') + '</div>' : '';
   const facts = `<p class="grv-facts-line" data-grievance-detail="${e(c.number)}:${c.status}:${c.version}">${priorityChip(c.priority)} <strong>${e(statusWords[c.status] ?? c.status)}</strong> · <span>${e(dueWords(c))}</span></p>`;
-  return drawer({ id: 'grievance-title', title: `Complaint ${short}`, subtitle: `${categoryLabel(c.category)} · ${lang(c.language)} · ${channelLabel(c.channel)}`, close: grievancesUrl,
+  return drawer({ id: 'grievance-title', title: `Complaint ${short}`, subtitle: `${categoryLabel(c.category)} · ${lang(c.language)} · ${channelLabel(c.channel)}`, close: '/temple', back: casesUrl, backLabel: 'Complaints',
     body: issued + facts + text + answered + `<div id="grv-step">${path}</div>` + notes });
 }
 function contactDrawer(d: Detail) {
   const c = d.case;
-  return drawer({ id: 'grievance-contact-title', title: 'Devotee contact', subtitle: c.number, close: grievancesUrl, back: grievanceUrl(c.id),
+  return drawer({ id: 'grievance-contact-title', title: 'Devotee contact', subtitle: c.number, close: '/temple', back: grievanceUrl(c.id), backLabel: 'The complaint',
     body: `<p data-grievance-contact-full>${e(c.contact?.kind === 'phone' ? 'Mobile' : 'E-mail')}: <strong>${e(c.contact?.display ?? '')}</strong></p><p class="note">Use it only to answer this complaint. This view is recorded in the case's audit trail.</p>` });
 }
 
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
+// The support overview feeds the decisions and jobs on Today; a refusal is "nothing to show", never an error page.
+async function soft<T>(run: () => Promise<T>): Promise<T | null> {
+  try { return await run(); } catch (error) { if (error instanceof AccessError) return null; throw error; }
+}
+const moduleNoteOf = (v: Overview) => v.module === 'active' ? '' : `<p class="note" data-grievance-module="${e(v.module)}">Devotee grievances are <strong>${e(v.module.replace('_', ' '))}</strong> for this temple: new complaints are not accepted until the Ministry activates the module. Existing cases can still be handled.</p>`;
+const leadOf = (v: Overview) => v.can.route ? 'Write down devotees’ complaints and send each one to a grievance officer. Follow up the late ones.'
+  : v.can.officer ? 'Answer the complaints given to you before the date shown, then close them.'
+  : 'See every complaint, who is answering it and which are late. The complaint text stays with the help desk and the officer.';
+
+function homePage(v: Overview, s: SupportOv | null, templeName: string, people: People, board: boolean) {
+  const work = grievanceWork(v as never, s as never, people);
+  const actions = (v.can.record ? `<a class="button" href="${newGrievanceUrl}" data-new-grievance>${e(L === 'kn' ? label(L, 'Record a complaint for a devotee') : 'Record a complaint')}</a>` : '') +
+    ` <a class="button btn-secondary" href="${grievancesUrl}${L === 'kn' ? '' : '?lang=kn'}" data-staff-lang="${L === 'kn' ? 'en' : 'kn'}" lang="${L === 'kn' ? 'en' : 'kn'}">${L === 'kn' ? 'English' : 'ಕನ್ನಡ'}</a>` +
+    ` <a class="button btn-secondary" href="${e(publicGrievanceUrl(v.temple.registryCode))}" data-public-page>Devotees’ complaint page</a>`;
+  const body = todayPage(v as never, s as never, board ? work : { ...work, decisions: [], jobs: work.jobs.filter(j => j.kind === 'answer' || j.kind === 'close') }, people,
+    { board, moduleNote: knNote(L) + moduleNoteOf(v), lead: leadOf(v), rules: aboutDetails(v) });
+  return drawer({ id: 'page-title', title: L === 'kn' ? label(L, 'Devotee support and grievances') : board ? 'Devotee support today' : 'My work', subtitle: `${templeName} · ${ist(v.now)}`, close: '/temple', back: '/temple', backLabel: 'Overview', actions, body });
+}
+function decisionsPageOf(v: Overview, s: SupportOv | null, templeName: string, people: People) {
+  const work = grievanceWork(v as never, s as never, people);
+  return drawer({ id: 'page-title', title: 'Decisions', subtitle: `${templeName} · ${ist(v.now)}`, close: '/temple', back: grievancesUrl, backLabel: 'Today', body: decisionsPage(work, people, !!s && (s.can.decide || s.can.oversee || s.can.desk)) });
+}
+type SupportOv = Awaited<ReturnType<GrievanceSupport['overview']>>;
+
 export async function grievanceTemplePage(h: { grievances: Grievances; support: GrievanceSupport }, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams,
-  lookup: (institution: string) => Promise<People> = async () => ({})): Promise<Routed> {
+  lookup: (institution: string) => Promise<People> = async () => ({}), reads = { support: true }): Promise<Routed> {
   const g = h.grievances;
   const lang: StaffLang = query.get('lang') === 'kn' ? 'kn' : 'en';
   // Rendering is synchronous: the label language is set just for each render, so concurrent requests never share it.
   const render = <T>(f: () => T) => { L = lang; try { return f(); } finally { L = 'en'; } };
   const v = await g.overview(session);
   const people = await lookup(v.temple.id).catch(() => ({}));
-  const main = render(() => templePage(v, name, people));
-  if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: render(() => newCaseDrawer(v)) };
-  if (b === 'support' && !c) { const s = await optional(() => h.support.overview(session)); return s ? { main, drawer: supportDrawer(s, lang) } : null; }
-  if (b === 'support' && c) { const r = await optional(() => h.support.record(session, c)); return r ? { main, drawer: supportRecordDrawer(r, people) } : null; }
+  // Whoever writes complaints down, decides or oversees sees Today; the officers see "My work" first.
+  const board = v.can.route || v.can.oversee;
+  // Lost property, missing people and lists are read by the help desk, the EO and the people who decide; an auditor is refused them, so they are not asked for.
+  const support = () => h.support.overview(session);
+  const fromSupport = () => reads.support ? soft(support) : Promise.resolve(null);
+  if (!b) { const s = board ? await fromSupport() : null; return { main: render(() => homePage(v, s, name, people, board)) }; }
+  if (b === 'work' && !c) { const s = board ? await fromSupport() : null; return { main: render(() => homePage(v, s, name, people, false)) }; }
+  if (b === 'decisions' && !c) return { main: decisionsPageOf(v, board ? await fromSupport() : null, name, people) };
+  if (b === 'cases' && !c) return { main: render(() => casesPage(v, name, people)) };
+  if (b === 'new' && !c) return { main: render(() => newCaseDrawer(v)) };
+  if (b === 'support' && !c) { const s = await optional(support); return s ? { main: supportHubPage(s, lang) } : null; }
+  if (b === 'support' && c) { const r = await optional(() => h.support.record(session, c)); return r ? { main: supportRecordDrawer(r, people) } : null; }
+  const lists: Record<string, (s: SupportOv, l: StaffLang) => Panel> = { missing: missingPage, found: foundPage, helpline: helplinePage, lists: listsPage };
+  if (b && !c && lists[b]) { const s = await optional(support); return s ? { main: lists[b]!(s, lang) } : null; }
   if (b === 'cases' && c) {
     const contact = query.get('contact') === '1';
     const d = await optional(() => g.caseDetail(session, c, { contact, issued: query.get('issued') === '1' }));
     if (!d) return null;
     const facts = contact ? null : await optional(() => h.support.forCase(session, c)).catch(() => null);
-    return { main, drawer: render(() => contact ? contactDrawer(d) : caseDrawer(d, facts ? caseSupportSection(facts) : '', people)) };
+    return { main: render(() => contact ? contactDrawer(d) : caseDrawer(d, facts ? caseSupportSection(facts) : '', people)) };
   }
   return null;
 }
@@ -210,14 +246,14 @@ function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
   const rows = v.rows.map(x => [e(x.temple.name), e(districtName(x.temple.jurisdiction)), `<span data-ministry-grievance-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Open', 'ok') : chip(moduleWord(x.module), 'neutral')}</span>`,
     String(x.counts.open), `<span data-ministry-grievance-overdue="${e(x.temple.id)}:${x.counts.overdue}">${x.counts.overdue ? chip(String(x.counts.overdue), 'danger') : '0'}</span>`, String(x.counts.escalated),
     `${x.counts.respondedInTime} of ${x.counts.responded}`, String(x.counts.resolved)]);
-  const overdue = v.rows.flatMap(x => x.overdue.map(c => [`<a data-opens-drawer href="${e(ministryGrievanceUrl(c.id))}" data-ministry-grievance="${e(c.number)}">${e(c.number)}</a>`, e(x.temple.name),
+  const overdue = v.rows.flatMap(x => x.overdue.map(c => [`<a href="${e(ministryGrievanceUrl(c.id))}" data-ministry-grievance="${e(c.number)}">${e(c.number)}</a>`, e(x.temple.name),
     e(categoryLabel(c.category)), priorityChip(c.priority), e(ist(c.receivedAt)), `${e(ist(c.responseDueAt))}<br>${due(c)}`, e(c.assigneeRole ?? 'not assigned'), statusChip(c.status)]));
   const late = v.rows.flatMap(x => x.overdue.map(c => ({ x, c })));
   const lateCards = late.length ? `<div class="grv-group" data-grv-group="late:${late.length}"><h3 class="grv-h" id="grv-late">Late complaints <span class="grv-group-count">${late.length}</span></h3><p class="grv-hint">Past the answer deadline. Call the temple’s EO if one stays late.</p><div class="grv-cards">` +
     late.map(({ x, c }) => {
       const holder = c.assigneeRole ? (people[x.temple.id]?.[c.assigneeRole] ?? []) : [];
       const who = c.assigneeRole ? (holder.length === 1 ? `With ${holder[0].name}` : `With the ${roleLabel(c.assigneeRole).toLowerCase()}`) : 'Nobody has it yet';
-      return `<a class="grv-card" data-opens-drawer href="${e(ministryGrievanceUrl(c.id))}" data-ministry-grievance="${e(c.number)}"><span class="grv-card-main"><b>${e(x.temple.name)} · ${e(categoryLabel(c.category))}</b>` +
+      return `<a class="grv-card" href="${e(ministryGrievanceUrl(c.id))}" data-ministry-grievance="${e(c.number)}"><span class="grv-card-main"><b>${e(x.temple.name)} · ${e(categoryLabel(c.category))}</b>` +
         `<small>${e(c.number.split('/').slice(-2).join('/'))} · received ${e(dayTime(c.receivedAt))}</small></span><span class="grv-card-who">${e(who)}</span>` +
         `<span class="grv-card-due" data-tone="late">${e(dueWords(c as never))}</span><span class="grv-card-go" aria-hidden="true">›</span></a>`;
     }).join('') + '</div></div>' : `<p class="grv-empty" data-grv-empty>No late complaints in your scope. Every temple is answering on time.</p>`;
@@ -236,16 +272,20 @@ function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
           : `<span data-module-pending>${e(asked)} asked for; a different Ministry approver decides</span>`)
         : v.canPropose && ministryCascade() ? form('/v1/hospitality/module/propose', 'grievance-module-propose', hidden('temple', x.temple.id) + hidden('module', 'grievances') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
       return [e(x.temple.name), e(moduleWord(x.module)), action];
-    }), empty: 'No temples in your scope.' })) : '';
+    }), empty: 'No temples in your scope.' }), { id: 'module-enablement' }) : '';
+  // The module changes that wait for this person: the proposer never decides their own change.
+  const toDecide = v.canDecide ? v.rows.filter(x => x.pendingChange && x.pendingChange.proposedBy !== v.personId) : [];
+  const decisions = toDecide.length ? card('Decisions for you', `<p class="pa-lead">A Ministry colleague proposed each change below, so the decision is yours. Each opens the form with its reason.</p>` +
+    toDecide.map(x => job(`${x.temple.name}: ${moduleWord(x.pendingChange!.from)} to ${moduleWord(x.pendingChange!.to)}`, 'Open, pause or close the complaints module for this temple.', dark('Decide', '#module-enablement'), `data-wait="module" data-decide data-ministry-decision="${e(x.temple.id)}"`)).join(''), 'data-pa="first"') : '';
   const lead = late.length ? `${late.length} late complaint${late.length === 1 ? '' : 's'} across ${new Set(late.map(l => l.x.temple.id)).size} temple${new Set(late.map(l => l.x.temple.id)).size === 1 ? '' : 's'} in your scope.` : 'Devotee complaints at the temples in your scope.';
   return drawer({ id: 'page-title', title: 'Devotee complaints', subtitle: `${v.rows.length} temple${v.rows.length === 1 ? '' : 's'} in your scope · ${ist(v.now)}`, close: '/ministry',
-    body: `<p class="grv-lead" data-grv-lead>${e(lead)}</p><div class="grv-ministry grv-work">` + lateCards + temples + '</div>' +
-      `<details class="path-more grv-all"><summary>All numbers (tables)${modules ? ' and module changes' : ''}</summary><div class="path-more-body">` +
+    body: `<p class="grv-lead" data-grv-lead>${e(lead)}</p>${decisions ? `<div class="pa-page" data-am-page="grievance-ministry">${decisions}</div>` : ''}<div class="grv-ministry grv-work">` + lateCards + temples + '</div>' + modules +
+      `<details class="path-more grv-all"><summary>All numbers (tables)</summary><div class="path-more-body">` +
       section('Temples', table({ caption: 'Complaints by temple', head: ['Temple', 'District', 'Module', 'Open', 'Late', 'Told the EO', 'Answered in time', 'Closed'], numeric: [3, 4, 5, 7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-grievance-table' })) +
-      section('Late complaints', table({ caption: 'Late complaints', head: ['Reference', 'Temple', 'Category', 'Priority', 'Received', 'Deadline', 'Who has it', 'Status'], rows: overdue, empty: 'No late complaints in your scope.', attrs: 'data-ministry-grievance-overdue-list' })) + modules + '</div></details>' +
+      section('Late complaints', table({ caption: 'Late complaints', head: ['Reference', 'Temple', 'Category', 'Priority', 'Received', 'Deadline', 'Who has it', 'Status'], rows: overdue, empty: 'No late complaints in your scope.', attrs: 'data-ministry-grievance-overdue-list' })) + '</div></details>' +
       `<details class="path-more grv-about"><summary>What you can see here</summary><div class="path-more-body"><p class="note">Complaint text, devotee names and contact details, internal notes and responses stay with each temple; you see references, categories, dates, roles and the audit history.</p>${pendingNote(v.pending)}</div></details>` });
 }
-function ministryCaseDrawer(m: MinistryCase, people: People = {}) {
+function ministryCaseDrawer(m: MinistryCase, people: People = {}, rest = '') {
   const c = m.case;
   const eo = people['executive-officer']?.[0];
   const holder = c.assigneeRole ? (people[c.assigneeRole] ?? []) : [];
@@ -260,7 +300,8 @@ function ministryCaseDrawer(m: MinistryCase, people: People = {}) {
       `<dt>With</dt><dd>${c.assigneeRole ? `${e(roleLabel(c.assigneeRole))} (sent by the ${e(roleLabel(c.assignedByRole ?? '').toLowerCase())})` : 'Nobody yet'}</dd><dt>Status</dt><dd>${statusChip(c.status)}</dd></dl>` +
       '<p class="note">Restricted view: no complaint text, devotee details, notes or responses.</p>' +
       section('Audit history', table({ caption: 'Audit history', head: ['#', 'When', 'Action', 'Role', 'Outcome'], numeric: [0], attrs: 'data-ministry-grievance-history',
-        rows: m.history.map(h => [String(h.seq), e(ist(h.at)), e(h.action), e(h.role ?? ''), h.outcome === 'allowed' ? chip('allowed', 'ok') : chip('refused: ' + (h.reason ?? ''), 'danger')]), empty: 'No events.' })) + '</div></details>' });
+        rows: m.history.map(h => [String(h.seq), e(ist(h.at)), e(h.action), e(h.role ?? ''), h.outcome === 'allowed' ? chip('allowed', 'ok') : chip('refused: ' + (h.reason ?? ''), 'danger')]), empty: 'No events.' })) + '</div></details>' +
+      (rest ? '<div class="grv-rest">' + rest + '</div>' : '') });
 }
 export async function grievanceMinistryPage(g: Grievances, session: string, [b, c]: (string | undefined)[], onlyTemple?: string,
   lookup: (temple: string) => Promise<People> = async () => ({})): Promise<Routed> {
@@ -270,6 +311,6 @@ export async function grievanceMinistryPage(g: Grievances, session: string, [b, 
   const people: Record<string, People> = Object.fromEntries(await Promise.all(v.rows.map(async x => [x.temple.id, await lookup(x.temple.id).catch(() => ({}))] as const)));
   const main = ministryPage(v, people);
   if (!b) return { main };
-  if (b === 'cases' && c) { const m = await g.ministryCase(session, c); return { main, drawer: ministryCaseDrawer(m, people[m.temple.id] ?? await lookup(m.temple.id).catch(() => ({}))) }; }
+  if (b === 'cases' && c) { const m = await g.ministryCase(session, c); return { main: ministryCaseDrawer(m, people[m.temple.id] ?? await lookup(m.temple.id).catch(() => ({})), main.options.body) }; }
   return null;
 }

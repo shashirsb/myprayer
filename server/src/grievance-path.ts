@@ -20,7 +20,7 @@ type Can = { assign: boolean; respond: boolean; resolve: boolean };
 
 export const helpdeskRoles = ['helpdesk-operator'];
 export const officerRoles = ['grievance-officer'];
-export const grievanceRoles = [...helpdeskRoles, ...officerRoles, 'executive-officer', 'auditor'];
+export const grievanceRoles = [...helpdeskRoles, ...officerRoles, 'executive-officer', 'auditor', 'grievance-administrator'];
 
 // Dates as people say them: "Fri 18 Dec, 12:09 am".
 export const dayTime = (iso?: string | null) => iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)).replace(/ at /, ', ') : '';
@@ -142,7 +142,7 @@ export function workGroups(rows: Row[], viewer: { desk: boolean; officer: boolea
 export function workCard(r: Row, href: string, label: (category: string) => string, people: People) {
   const who = r.status === 'new' ? 'Needs an officer' : r.assignee ? (r.mine ? 'With you' : 'With ' + nameOf(people, r.assignee)) : statusWords[r.status] ?? r.status;
   const tone = r.overdue ? 'late' : r.status === 'new' ? 'new' : 'ok';
-  return `<a class="grv-card" data-opens-drawer data-grv-card="${e(r.number)}:${e(r.status)}:${tone}" href="${e(href)}"><span class="grv-card-main"><b>${e(label(r.category))}</b>` +
+  return `<a class="grv-card" data-grv-card="${e(r.number)}:${e(r.status)}:${tone}" href="${e(href)}"><span class="grv-card-main"><b>${e(label(r.category))}</b>` +
     `<small>${e(r.number.split('/').slice(-2).join('/'))} · received ${e(dayTime(r.receivedAt))}</small></span>` +
     `<span class="grv-card-who">${e(who)}</span><span class="grv-card-due" data-tone="${tone}">${e(dueWords(r))}</span><span class="grv-card-go" aria-hidden="true">›</span></a>`;
 }

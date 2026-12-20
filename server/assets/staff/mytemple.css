@@ -1433,6 +1433,10 @@ body.signin .signin-tag{font-size:clamp(11px,.75vw,14px);margin-top:1vh;max-widt
 @media (max-width:959px){body.signin .signin-logo-tile{width:104px}body.signin .signin-word{font-size:20px}body.signin .signin-tag{font-size:12px}}
 /* Wordmark as in Shashi's crop (2026-12-20): extra-bold, tight letters, "my" white, "temple" yellow. */
 body.signin .signin-word{font-weight:800;letter-spacing:-.05em}
+[data-am-page^="grievance"] .pa-two .am-people{grid-template-columns:minmax(0,1fr)}
+[data-am-page^="grievance"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+body.app a.grv-card{box-sizing:border-box;min-width:0;max-width:100%}
+body.app .grv-group{min-width:0}
 /* "mytemple" now sits below the logo, above the tagline (Shashi, 2026-12-20); the logo stays in the exact middle. */
 body.signin .signin-logo-tile{grid-row:2}
 body.signin .signin-below{grid-row:3;align-self:start;display:grid;justify-items:center;gap:1vh;padding-top:2vh}
@@ -1447,4 +1451,14 @@ body.signin .signin-tag{align-self:auto;margin:0}
   body.signin .signin-below{display:contents}
   body.signin .signin-tag{grid-row:1;align-self:end;margin:0 0 2.5vh;text-align:center}
   body.signin .signin-word{grid-row:3;align-self:start;margin:2.5vh 0 0}
+}
+/* Final order (Shashi, 2026-12-20): the logo in the exact middle, the tagline below it, "mytemple" last. */
+@media (min-width:960px){
+  body.signin .signin-below{display:grid;grid-row:3;align-self:start;justify-items:center;gap:1.4vh;padding-top:2.5vh}
+  body.signin .signin-tag{grid-row:auto;order:1;align-self:auto;margin:0}
+  body.signin .signin-word{grid-row:auto;order:2;align-self:auto;margin:0}
+}
+@media (max-width:959px){
+  body.signin .signin-tag{order:1}
+  body.signin .signin-word{order:2;flex-basis:100%;font-size:22px}
 }
