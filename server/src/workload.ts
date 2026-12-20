@@ -8,7 +8,7 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import { handoff, moduleForPath, nextMilestone } from './module-milestones.ts';
 import { moduleMeta } from './module-catalogue.ts';
 import type { Readiness } from './module-milestones.ts';
-import { newBookingUrl } from './hospitality-view.ts';
+import { bookingUrl, couponUrl, newBookingUrl } from './hospitality-view.ts';
 import { rupees } from './fund-policy.ts';
 import { refundModuleLabel } from './refund-approvals.ts';
 import { qualificationLabels } from './rituals-policy.ts';
@@ -156,6 +156,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.can.approveBlock) for (const b of v.blocks)
       if (b.status === 'pending' && b.requestedBy !== v.personId && v.decidesBlock?.[b.id] !== false && decisionReady(b,v.personId)) notify('Room block', approvalLink(desk, b.id));
     if (v.can.approveBlock) add(v.blocks.filter(b => b.status === 'pending' && b.requestedBy !== v.personId && v.decidesBlock?.[b.id] !== false).length, 'Room blocks for review', 'due', 'Review blocks', desk + '#room-blocks');
+    // Reprints of printed room slips (room.block.approve) waiting for this person.
+    if (v.can.approveBlock) for (const r of (await h.slips.waiting(session, 'booking').catch(() => ({ reprints: [] }))).reprints) notify('Room slip reprint · ' + r.number, approvalLink(bookingUrl(r.targetId), r.id));
     add(v.inHouse.length, 'Stays in house', 'info', 'View stays', desk + '#in-house');
     add(available, 'Rooms available tonight', 'info', available && v.can.book ? 'New booking' : 'Availability', available && v.can.book ? newBookingUrl() : desk + '#availability', true);
   }, has('room.block.approve') || has('tariff.approve'));
@@ -170,6 +172,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.can.decideRate) for (const r of v.rates.slice(0,30))
       if (r.status === 'pending' && r.proposedBy !== v.personId && decisionReady(r,v.personId))
         notify('Meal rate · ' + r.targetName, approvalLink('/temple/prasada',r.id));
+    // Reprints of printed meal coupons (ticket.reprint.approve) waiting for this person.
+    for (const r of (await h.slips.waiting(session, 'coupon').catch(() => ({ reprints: [] }))).reprints) notify('Meal coupon reprint · ' + r.number, approvalLink(couponUrl(r.targetId), r.id));
     add(v.coupons.filter(c => ['reserved','partially_fulfilled'].includes(c.status)).length, 'Coupons awaiting service', 'due', 'View coupons', '/temple/prasada#coupons');
     add(v.slots.filter(s => s.status === 'open' && s.capacity > s.allocated).length, 'Meal slots with capacity', 'info', 'View slots', '/temple/prasada#service-slots');
   }, has('tariff.approve'));
@@ -185,6 +189,13 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const map = v.maps.find(x => x.status === 'proposed');
     if (v.can.approve && map && map.proposedBy !== v.personId && decisionReady(map,v.personId))
       notify('Account map · version ' + map.version, approvalLink('/temple/hospitality-accounts',map.id));
+    // Held online and counter refunds: the Executive Officer's final decision, once the finance check is given (or passed up) and not by the requester or the checker.
+    if (v.can.decideRefund) {
+      for (const o of v.refundApprovals) if (o.approval && o.approval.check && o.approval.requestedBy !== v.personId && o.approval.check.by !== v.personId)
+        notify('Refund · ' + rupees(o.approval.amountMinor), approvalLink('/temple/hospitality-accounts', o.id));
+      for (const a of v.gateApprovals) if (a.status === 'awaiting_eo' && a.requestedBy !== v.personId && a.check?.by !== v.personId)
+        notify('Refund · ' + rupees(a.amountMinor), approvalLink('/temple/hospitality-accounts', a.id));
+    }
     add(v.exceptions.length, 'Account exceptions', 'urgent');
     add(v.unsettled.length, 'Unsettled entries');
     add(v.unexported, 'Entries awaiting export');
@@ -459,6 +470,18 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     for (const t of v.tenders) if (eligible.has(t.id) && decisionReady(t,v.personId))
       notify('Sanction the estimate for ' + t.title, '/temple/tenders/' + encodeURIComponent(t.id) + '/lifecycle', 1,
         { status: 'Needs your decision', action: 'Sanction the estimate', detail: 'Check the estimate, then sanction it or send it back to draft. The procurement officer publishes it after you.' });
+    for (const b of v.pendingBills) notify('Works bill · ' + b.number, approvalLink('/temple/tenders/contracts/' + encodeURIComponent(b.contractId) + '/bills', b.id), 1,
+      { status: 'Needs your decision', action: 'Approve the bill', detail: rupees(b.amountMinor) + ' on contract ' + b.contractNumber + '. Check it against the certified measurements.' });
+    for (const a of v.pendingChanges) notify('Contract change · ' + a.number, approvalLink('/temple/tenders/contracts/' + encodeURIComponent(a.contractId) + '/amendments', a.id), 1,
+      { status: 'Needs your decision', action: 'Decide the change', detail: 'A change to contract ' + a.contractNumber + ' waits for your decision.' });
+    const signable = new Set(v.pendingAwards);
+    for (const t of v.tenders) if (signable.has(t.id))
+      notify('Sign the award for ' + t.title, '/temple/tenders/' + encodeURIComponent(t.id) + '/award', 1,
+        { status: 'Needs your decision', action: 'Sign the award', detail: 'The panel has finished checking the bids. Read the report, then approve the award or reject it.' });
+    // A vendor registered by someone else waits for a person with sanction power to check the papers.
+    if (v.can.sanction) for (const x of v.vendors) if (x.status === 'pending' && x.registeredBy !== v.personId)
+      notify('Vendor check · ' + x.name, '/temple/tenders/vendors/' + encodeURIComponent(x.id), 1,
+        { status: 'Needs your decision', action: 'Verify or reject', detail: 'Check the registration papers before this vendor can bid.' });
     // The viewer's own next steps first, each opening the drawer where the step is done when there is exactly one (src/tender-path.ts names the same steps).
     const now = Date.now(), at = (status: string) => v.tenders.filter(t => t.status === status);
     const one = (list: { id: string }[], panel: string, many = '/temple/tenders') => list.length === 1 ? '/temple/tenders/' + encodeURIComponent(list[0]!.id) + '/' + panel : many;
