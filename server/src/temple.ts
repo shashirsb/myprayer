@@ -55,7 +55,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Devotee support and grievances (module 10).
   grievances?: boolean;
   // Calendar and ritual fulfilment (module 11).
-  rituals?: boolean; sanitation?: boolean;
+  rituals?: boolean; sanitation?: boolean; sanitationBoard?: boolean; sanitationSchedule?: boolean; sanitationReport?: boolean; sanitationSetup?: boolean; sanitationDecisions?: boolean; sanitationContracts?: boolean; sanitationStock?: boolean;
   // Staff & Governance (module 17) and Festival control (module 13).
   governance?: boolean; staffing?: boolean; festivals?: boolean;
   // Government oversight (module 18).
@@ -205,7 +205,16 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.amenitiesBoard ? [{ label: 'Vehicle services', href: '/temple/amenities/services' }, { label: 'Routes and shuttles', href: '/temple/amenities/routes' }] : []),
     ...(caps.amenitiesChair && (caps.amenitiesBoard || caps.amenitiesCounter) ? [{ label: 'People in my chair', href: '/temple/amenities/work' }] : []),
   ] });
-  if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
+  if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', match: ['/temple/sanitation'], links: [
+    { label: caps.sanitationBoard ? 'Today' : caps.sanitationContracts || caps.sanitationDecisions ? 'Payments and approvals' : caps.sanitationStock ? 'Supplies' : 'My cleaning work', href: '/temple/sanitation', match: [] },
+    ...(caps.sanitationDecisions && caps.sanitationBoard ? [{ label: 'Decisions', href: '/temple/sanitation/decisions' }] : []),
+    ...(caps.sanitationBoard ? [{ label: 'Rounds', href: '/temple/sanitation/rounds' }, { label: 'Fixes', href: '/temple/sanitation/actions' }, { label: 'Areas', href: '/temple/sanitation/areas', match: ['/temple/sanitation/areas/new'] }, { label: 'Checklists', href: '/temple/sanitation/checklists' }] : []),
+    ...(caps.sanitationSchedule ? [{ label: 'Schedule rounds', href: '/temple/sanitation/schedule' }] : []),
+    ...(caps.sanitationContracts && caps.sanitationBoard ? [{ label: 'Contractors and payments', href: '/temple/sanitation/contracts', match: ['/temple/sanitation/invoices'] }] : []),
+    ...(caps.sanitationStock && (caps.sanitationBoard || caps.sanitationContracts) ? [{ label: 'Supplies', href: '/temple/sanitation/stock' }] : []),
+    ...(caps.sanitationBoard ? [{ label: 'Messages', href: '/temple/sanitation/notifications' }] : []),
+    ...(caps.sanitationReport ? [{ label: 'Report', href: '/temple/sanitation/report' }] : []),
+  ] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'land', match: ['/temple/estate'], links: [
     { label: 'Property today', href: '/temple/estate', match: [] },
     { label: 'Properties', href: '/temple/estate/properties', match: ['/temple/estate/new'] },

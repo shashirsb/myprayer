@@ -383,8 +383,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     read('/temple/sanitation', async (add, notify) => {
       const v = await h.sanitationContracts.overview(session);
       const url = '/temple/sanitation/contracts';
-      for (const c of v.contracts) if (c.can.decide && decisionReady(c,v.personId)) notify('Cleaning contract · ' + c.number, approvalLink(url,c.id));
-      for (const i of v.invoices) if (i.can.decide && decisionReady(i,v.personId)) notify('Cleaning invoice · ' + i.number, approvalLink(url,i.id));
+      for (const c of v.contracts) if (c.can.decide && decisionReady(c,v.personId)) notify('Cleaning contract · ' + c.number, '/temple/sanitation/contracts/' + encodeURIComponent(c.id));
+      for (const i of v.invoices) if (i.can.decide && decisionReady(i,v.personId)) notify('Cleaning invoice · ' + i.number, '/temple/sanitation/invoices/' + encodeURIComponent(i.id));
       add(v.contracts.filter(c => c.can.decide).length, 'Crew contracts awaiting approval', 'due', 'Review contracts', url);
       add(sum(v.contracts, c => c.can.invoice ? c.unbilled : 0), 'Verified rounds awaiting invoicing', 'due', 'Record invoice', url);
       add(v.invoices.filter(i => i.can.decide).length, 'Cleaning invoices for review', 'due', 'Review invoices', url);

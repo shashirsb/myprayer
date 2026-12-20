@@ -1309,3 +1309,14 @@ main:has([data-am-page]) [data-pa=values] .pa-job .chip{white-space:normal}
 [data-am-page^="heritage"] .pa-inline{padding:0 0 10px}
 [data-am-page^="heritage"] details.note{margin:8px 0}
 @media (max-width:640px){[data-am-page^="heritage"] .pa-card table{display:block;overflow-x:auto;max-width:100%}}
+
+/* Pilgrim sanitation (module 14): the same cards as E-tickets and Assets. Colours: black, white, red, yellow and their shades only. */
+[data-am-page^="sanitation"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
+[data-am-page^="sanitation"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+[data-am-page^="sanitation"] .pa-card form label.inline{display:flex;gap:8px;align-items:center;font-weight:400}
+[data-am-page^="sanitation"] .pa-card form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;font-weight:400}
+[data-am-page^="sanitation"] .pa-card table td form{margin:6px 0 0}
+[data-am-page^="sanitation"] .pa-actions .button{margin:0}
+[data-am-page^="sanitation"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+[data-am-page^="sanitation"] .pa-job[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
+[data-am-page^="sanitation"] details.note{margin:8px 0}
