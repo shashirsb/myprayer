@@ -134,7 +134,7 @@ import { oversightMinistryPage, oversightTemplePage } from './oversight-pages.ts
 import type { OversightPeople } from './oversight-pages.ts';
 import { flagQueryKeys } from './oversight-views.ts';
 import { tendersPolicy } from './tenders-policy.ts';
-import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
+import { noContractPage, tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
 import { noDirectory, pathPermissions } from './tender-path.ts';
 import { maintenancePermissions } from './maintenance-bills.ts';
 import { maintenanceBillsPage, procurementTemplePage, tenderMarketTemplePage } from './procurement-pages.ts';
@@ -2001,14 +2001,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'tender-market' && caps.tenders && !d) {
-          const routed = await tenderMarketTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const dirNone = caps.tendersContractor ? await access.staffDirectory(session, active.institution, pathPermissions, { contractorsMayRead: true }).catch(() => noDirectory) : noDirectory;
+          const routed = await tenderMarketTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)))
+            .catch(e => { if (caps.tendersContractor && !b && (e as { status?: number }).status === 403) return { main: noContractPage(name, dirNone, active.workOrderId) } as never; throw e; });
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'tenders' && caps.tenders) {
           // Names and work mobiles of the temple's own staff for the guided tender and works screens (src/tender-path.ts); none for contract staff.
-          const dir = await access.staffDirectory(session, active.institution, pathPermissions).catch(() => noDirectory);
-          const routed = await tendersTemplePage(hospitality, session, name, [b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), dir);
+          const dir = await access.staffDirectory(session, active.institution, pathPermissions, { contractorsMayRead: true }).catch(() => noDirectory);
+          // A contractor whose seat is linked to no tender contract gets a clear page, not a refusal.
+          const routed = await tendersTemplePage(hospitality, session, name, [b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), dir)
+            .catch(e => { if (caps.tendersContractor && !b && (e as { status?: number }).status === 403) return { main: noContractPage(name, dir, active.workOrderId) } as never; throw e; });
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

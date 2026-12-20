@@ -26,6 +26,7 @@ import { lines, mask } from './tenders.ts';
 import type { TenderCtx } from './tenders.ts';
 import { challengeConflict } from './tenders-controls.ts';
 import { tendersPolicy } from './tenders-policy.ts';
+import { autoApprove, eoOwnReason, isEoOwn, ownMark } from './eo-own.ts';
 
 const TP = tendersPolicy.permissions;
 const codePattern = /^[A-Z0-9][A-Z0-9-]{1,23}$/;
@@ -68,7 +69,7 @@ export function makeTenderMarket(tctx: TenderCtx, pctx: ProcurementCtx) {
   }
   const facts = (t: Pick<Tender, 'id' | 'number' | 'code'>) => ({ tender: t.id, tenderNumber: t.number, code: t.code });
 
-  return {
+  const market = {
     // ---- Two envelopes (PX-9): chosen before publication by the procurement officer. ----
     async setEnvelopes(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'tender.envelopes.set');
@@ -262,11 +263,12 @@ export function makeTenderMarket(tctx: TenderCtx, pctx: ProcurementCtx) {
       const op = await operation(session, 'tender.ratecontract.execute');
       const rc = idOf(body.rateContract) ? await store.get('rateContracts', body.rateContract as string) : null;
       const value = rc ? rc.items.reduce((n, i) => n + i.ceilingQty * i.rateMinor, 0) : 0;
-      const { t, place } = await tenderFor(op, rc?.tenderId ?? body.rateContract, [TP.award], () => ({ initiatorPersonId: rc?.draftedBy, amountMinor: value }));
-      if (rc!.draftedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, rc!.id);
-      const reason = reasonOf(body);
+      const own = isEoOwn(body, op.actor, rc?.institution, rc?.draftedBy);
+      const { t, place } = await tenderFor(op, rc?.tenderId ?? body.rateContract, [TP.award], () => ({ initiatorPersonId: own ? ownMark(op) : rc?.draftedBy, amountMinor: value }));
+      if (!own && rc!.draftedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, rc!.id);
+      const reason = reasonOf(body) ?? (own ? eoOwnReason : null);
       if (!reason) return refuse(op, 'reason_required', 400, place, rc!.id);
-      const authority = decide(op, TP.award, place, { caseId: t.code, initiatorPersonId: rc!.draftedBy, amountMinor: value });
+      const authority = decide(op, TP.award, place, { caseId: t.code, initiatorPersonId: own ? ownMark(op) : rc!.draftedBy, amountMinor: value });
       return guarded(op, place, rc!.id, async tx => {
         await activeIn(tx, t.institution, 'tenders');
         const at = tx.now().toISOString(), execution = { by: op.actor.personId, at, reason: reason!, authorityReference: authority?.authorityReference ?? '' };
@@ -337,13 +339,14 @@ export function makeTenderMarket(tctx: TenderCtx, pctx: ProcurementCtx) {
       const c = idOf(body.concession) ? await store.get('concessions', body.concession as string) : null;
       const place = c ? placeOf(c) : null;
       const top = c?.bids.length ? c.bids.reduce((a, b) => b.feeMinor > a.feeMinor ? b : a) : null;
-      const extra = { caseId: c?.code, initiatorPersonId: c?.draftedBy, amountMinor: top ? top.feeMinor : 0 };
+      const own = isEoOwn(body, op.actor, c?.institution, c?.draftedBy);
+      const extra = { caseId: c?.code, initiatorPersonId: own ? ownMark(op) : c?.draftedBy, amountMinor: top ? top.feeMinor : 0 };
       await require(op, [TP.award], place, typeof body.concession === 'string' ? body.concession.slice(0, 64) : undefined, extra);
       const temple = await tctx.templeOf(c!.institution);
       await tctx.gate(op, temple, place!);
       await pctx.gate(op, temple, place!);
-      if (c!.draftedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place!, c!.id);
-      const reason = reasonOf(body);
+      if (!own && c!.draftedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place!, c!.id);
+      const reason = reasonOf(body) ?? (own ? eoOwnReason : null);
       if (!reason) return refuse(op, 'reason_required', 400, place!, c!.id);
       const authority = decide(op, TP.award, place!, extra);
       return guarded(op, place!, c!.id, async tx => {
@@ -400,5 +403,16 @@ export function makeTenderMarket(tctx: TenderCtx, pctx: ProcurementCtx) {
         can: { draft: can(op, TP.draft, place), route: can(op, TP.route, place) } };
     },
   };
+  // EO's own request (src/eo-own.ts): a rate contract the Executive Officer drafts is executed at once, marked.
+  return { ...market, async createRateContract(session: string, body: Record<string, unknown>) {
+    const r = await market.createRateContract(session, body);
+    const rc = (r as { rateContract?: { id: string; status: string; institution: string; draftedBy: string } }).rateContract;
+    if (rc && rc.status === 'draft' && !(r as { replayed?: boolean }).replayed) {
+      const actor = (await operation(session, 'tender.ratecontract.auto')).actor;
+      const d = await autoApprove(isEoOwn({ auto: true }, actor, rc.institution, rc.draftedBy), () => market.executeRateContract(session, { rateContract: rc.id, auto: true }));
+      if (d) return { ...r, ...d } as typeof r;
+    }
+    return r;
+  } };
 }
 export type TenderMarket = ReturnType<typeof makeTenderMarket>;

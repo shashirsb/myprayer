@@ -14,6 +14,7 @@ import { itmsIdentity } from './temple-profile.ts';
 // instruments with amount limits, the procurement approval power of Module 7 (purchase.request.approve) for the sanction, the module gate,
 // the pilot-rule path, the evidence chain and lineage.
 import { singleLineActor } from './approval-line.ts';
+import { autoApprove, eoOwnReason, isEoOwn, ownMark } from './eo-own.ts';
 import { forLine } from './approval-line.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Account } from './access.ts';
@@ -189,7 +190,7 @@ function makeVendors(ctx: TenderCtx) {
     await require(op, [permission], v ? placeOf(v) : null, typeof id === 'string' ? id.slice(0, 64) : undefined, v ? extra(v) : undefined);
     return v!;
   }
-  return {
+  const vendors = {
     async registerVendor(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'tender.vendor.register');
       const { temple, place } = await myTemple(op);
@@ -222,13 +223,15 @@ function makeVendors(ctx: TenderCtx) {
     },
     async verifyVendor(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'tender.vendor.verify');
-      const v = await loadVendor(op, body.vendor, P.sanction, x => ({ initiatorPersonId: x.registeredBy, amountMinor: 0 }));
+      const pre = typeof body.vendor === 'string' && uuidPattern.test(body.vendor) ? await store.get('tenderVendors', body.vendor) : null;
+      const own = isEoOwn(body, op.actor, pre?.institution, pre?.registeredBy);
+      const v = await loadVendor(op, body.vendor, P.sanction, x => ({ initiatorPersonId: own ? ownMark(op) : x.registeredBy, amountMinor: 0 }));
       const place = placeOf(v);
       await gate(op, await ctx.templeOf(v.institution), place);
       const outcome = body.outcome === 'verified' ? 'verified' as const : body.outcome === 'rejected' ? 'rejected' as const : null;
-      const note = text(body.note, 5, 250);
+      const note = text(body.note, 5, 250) ?? (own ? eoOwnReason : null);
       if (!outcome || !note) return refuse(op, 'invalid_decision', 400, place, v.id);
-      const authority = decide(op, P.sanction, place, { initiatorPersonId: v.registeredBy, amountMinor: 0 });
+      const authority = decide(op, P.sanction, place, { initiatorPersonId: own ? ownMark(op) : v.registeredBy, amountMinor: 0 });
       return guarded(op, place, v.id, async tx => {
         const at = tx.now().toISOString();
         const verification = { by: op.actor.personId, at, outcome, note: note!, authorityReference: authority?.authorityReference ?? '' };
@@ -280,6 +283,17 @@ function makeVendors(ctx: TenderCtx) {
       });
     },
   };
+  // EO's own request (src/eo-own.ts): a vendor the Executive Officer registers is verified at once, marked.
+  return { ...vendors, async registerVendor(session: string, body: Record<string, unknown>) {
+    const r = await vendors.registerVendor(session, body);
+    const v = (r as { vendor?: { id: string; status: string; institution: string; registeredBy: string } }).vendor;
+    if (v && !(r as { replayed?: boolean }).replayed && v.status === 'pending') {
+      const actor = (await operation(session, 'tender.auto')).actor;
+      const d = await autoApprove(isEoOwn({ auto: true }, actor, v.institution, v.registeredBy), () => vendors.verifyVendor(session, { vendor: v.id, outcome: 'verified', auto: true }));
+      if (d) return { ...r, ...d } as typeof r;
+    }
+    return r;
+  } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -322,7 +336,7 @@ function makeTenderFlow(ctx: TenderCtx) {
   }
   const reasonOf = (body: Record<string, unknown>) => text(body.reason, 5, 250);
 
-  return {
+  const flow = {
     async createTender(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'tender.create');
       const { temple, place } = await myTemple(op);
@@ -392,12 +406,14 @@ function makeTenderFlow(ctx: TenderCtx) {
     // Sanction of the estimate (Module 7's procurement approval power): a different person whose instrument covers the estimate.
     async sanctionTender(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'tender.sanction');
-      const { t, place } = await tenderFor(op, body.tender, [P.sanction], x => ({ initiatorPersonId: x.draftedBy, amountMinor: x.estimateMinor }));
-      if (t.routedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, t.id);
+      const pre = (await loadTender(body.tender)).doc;
+      const own = isEoOwn(body, op.actor, pre?.institution, pre?.routedBy);
+      const { t, place } = await tenderFor(op, body.tender, [P.sanction], x => ({ initiatorPersonId: own ? ownMark(op) : x.draftedBy, amountMinor: x.estimateMinor }));
+      if (!own && t.routedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, t.id);
       const decision = body.decision === 'approve' || body.decision === 'return' ? body.decision : null;
-      const reason = reasonOf(body);
+      const reason = reasonOf(body) ?? (own ? eoOwnReason : null);
       if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, t.id);
-      const authority = decide(op, P.sanction, place, { caseId: t.code, initiatorPersonId: t.draftedBy, amountMinor: t.estimateMinor });
+      const authority = decide(op, P.sanction, place, { caseId: t.code, initiatorPersonId: own ? ownMark(op) : t.draftedBy, amountMinor: t.estimateMinor });
       return guarded(op, place, t.id, async tx => {
         const f = await freshTender(tx, t.id, versionOf(body));
         if (f.status !== 'routed') throw new Refusal('tender_not_routed', 409, { status: f.status });
@@ -406,7 +422,7 @@ function makeTenderFlow(ctx: TenderCtx) {
           ? await saveTender(tx, f, { status: 'sanctioned', sanction: { by: op.actor.personId, at, reason: reason!, authorityReference: authority?.authorityReference ?? '' } }, 'sanctioned', op.actor.personId, at)
           : await saveTender(tx, f, { status: 'draft' }, 'returned', op.actor.personId, at);
         await tx.append(event(op, 'allowed', place, t.id, { ...tenderFacts(f), decision, estimateMinor: f.estimateMinor, draftedBy: f.draftedBy, authorityReference: redactText(authority?.authorityReference ?? ''),
-          reason: redactText(reason!) }, 'tender.sanction.' + decision));
+          reason: redactText(reason!), ...(own ? { autoApproved: true } : {}) }, 'tender.sanction.' + decision));
         return { tender: saved };
       });
     },
@@ -667,6 +683,17 @@ function makeTenderFlow(ctx: TenderCtx) {
       });
     },
   };
+  // EO's own request (src/eo-own.ts): a tender the Executive Officer routes for sanction is sanctioned at once, marked.
+  return { ...flow, async routeTender(session: string, body: Record<string, unknown>) {
+    const r = await flow.routeTender(session, body);
+    const t = (r as { tender?: { id: string; status: string; institution: string; routedBy?: string } }).tender;
+    if (t?.status === 'routed') {
+      const actor = (await operation(session, 'tender.auto')).actor;
+      const saved = await autoApprove(isEoOwn({ auto: true }, actor, t.institution, t.routedBy), () => flow.sanctionTender(session, { tender: t.id, decision: 'approve', auto: true }));
+      if (saved) return saved as typeof r;
+    }
+    return r;
+  } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
