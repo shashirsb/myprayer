@@ -8,6 +8,7 @@ import { chip, section, table } from './layout.ts';
 import type { ModuleCatalogue } from './module-catalogue.ts';
 import type { TempleIdentity } from './temple-identity.ts';
 import { administratorLabel, administratorOf } from './module-administrators.ts';
+import { districtName } from './district-name.ts';
 
 const e = escapeHtml;
 export const templeModulesUrl = '/temple/modules';
@@ -159,7 +160,7 @@ export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdenti
   if (!temple) return { main };
   const v = await cat.catalogue(session, temple);
   const i = await id.versions(session, temple).catch(() => null);
-  return { main, drawer: drawer({ id: 'temple-modules', title: v.temple.name, subtitle: `${templeIdentifier(v.temple)} · ${v.temple.jurisdiction}`, close: ministryModulesUrl, body: catalogueBody(v) + (i ? identityBody(i, ministryModulesUrl) : '') }) };
+  return { main, drawer: drawer({ id: 'temple-modules', title: v.temple.name, subtitle: `${templeIdentifier(v.temple)} · ${districtName(v.temple.jurisdiction)}`, close: ministryModulesUrl, body: catalogueBody(v) + (i ? identityBody(i, ministryModulesUrl) : '') }) };
 }
 
 // Public page of a temple's published identity, in the language asked for (first required language otherwise).

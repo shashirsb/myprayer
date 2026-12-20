@@ -19,6 +19,7 @@ import type { Crew } from './hospitality-boards.ts';
 import { todayBoard } from './prasada-admin.ts';
 import { moreDetails, nameOf, needHelp, peopleCards, setupSteps, workBoard, workButton } from './work-board.ts';
 import type { SetupStep, WorkItem } from './work-board.ts';
+import { districtName } from './district-name.ts';
 const housekeepingUrl = '/temple/accommodation/housekeeping';
 
 export const accommodationUrl = '/temple/accommodation';
@@ -318,7 +319,7 @@ export function ministryHospitalityPage(v: MinistryView) {
       '<label>Reason <input name="reason" minlength="5" maxlength="250" required></label>', 'Propose') : '';
     return `<span data-module-state="${module}:${e(state)}">${e(state.replace('_', ' '))}</span>${pending}${propose}`;
   };
-  const rows = v.rows.map(r => [`<span data-hospitality-temple="${e(r.temple.id)}">${e(r.temple.name)}</span><br><small>${e(r.temple.registryCode)} · ${e(r.temple.jurisdiction)}</small>`,
+  const rows = v.rows.map(r => [`<span data-hospitality-temple="${e(r.temple.id)}">${e(r.temple.name)}</span><br><small>${e(r.temple.registryCode)} · ${e(districtName(r.temple.jurisdiction))}</small>`,
     moduleCell(r, 'accommodation'), `${r.accommodation.occupiedTonight}/${r.accommodation.units}${r.accommodation.blockedTonight ? ` (+${r.accommodation.blockedTonight} blocked)` : ''}`,
     `${r.accommodation.bookings} · ${r.accommodation.inHouse} in house · ${r.accommodation.cancelled} cancelled`, rupees(r.accommodation.collectedMinor), rupees(r.accommodation.refundDueMinor),
     moduleCell(r, 'prasada'), `${r.prasada.allocatedToday}/${r.prasada.capacityToday} · served ${r.prasada.fulfilledToday}`, rupees(r.prasada.collectedMinor)]);

@@ -16,8 +16,10 @@ import { rupees } from './fund-policy.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
 import type { Lease, RentDemand } from './hospitality-store.ts';
 import { chip, section, table } from './layout.ts';
+import type { RecordDecision } from './estate-desk.ts';
 import { dayLabel, longDay, actionWords, alwaysShown, decisionCard, demandSummary, estateDesk, estateRoles, leaseWaiting, monthLabel, nameOf, peopleCards } from './estate-desk.ts';
 import type { People } from './eticket-path.ts';
+import { districtName } from './district-name.ts';
 
 const e = escapeHtml;
 // Drawer sections stay in one scroll, summary first, rather than behind the drawer tab bar (which would hide the form the
@@ -75,7 +77,7 @@ type View = 'today' | 'properties' | 'leases' | 'rent';
 const viewUrl: Record<View, string> = { today: estateUrl, properties: estateUrl + '/properties', leases: estateUrl + '/leases', rent: estateUrl + '/rent' };
 const viewTitle: Record<View, string> = { today: 'Property today', properties: 'Properties', leases: 'Leases', rent: 'Rent and payments' };
 const tile = (label: string, value: string, note: string, href: string) => `<a class="pa-tile am-tile" href="${e(href)}"><small>${e(label)}</small><b>${e(value)}</b><span>${e(note)}</span></a>`;
-function templePage(v: Overview, templeName: string, people: People, view: View = 'today') {
+function templePage(v: Overview, templeName: string, people: People, view: View = 'today', decisions: RecordDecision[] = []) {
   const today = longDay(v.today);
   // The full register, in plain words: names first, months as "October 2026", the permanent numbers kept small beside them.
   const properties = table({ caption: 'Every property', head: ['Property', 'Kind', 'Where', 'Now'], attrs: 'data-properties',
@@ -96,7 +98,7 @@ function templePage(v: Overview, templeName: string, people: People, view: View 
     v.reconciliation.reconciled ? 'rent, payments, accounts' : `${v.reconciliation.exceptions.length} exception(s)`, viewUrl.rent + '#books')}</div>`;
   const nav = `<nav class="pa-actions" aria-label="Property and leases pages">${(Object.keys(viewUrl) as View[]).map(k => `<a class="button${k === view ? '' : ' btn-secondary'}" href="${e(viewUrl[k])}">${e(viewTitle[k])}</a>`).join('')}</nav>`;
   const body = view === 'today'
-    ? tiles + estateDesk(v, people, { personId: v.personId }, { lease: leaseUrl, demand: demandUrl, property: propertyUrl }, '')
+    ? tiles + estateDesk(v, people, { personId: v.personId }, { lease: leaseUrl, demand: demandUrl, property: propertyUrl }, '', decisions)
     : view === 'properties' ? nav + `<div class="pa-card">${v.properties.length ? sec('Properties', properties) : empty('No property is registered yet. Start with the shop, hall or land the temple lets.', registerBtn)}</div>`
     : view === 'leases' ? nav + `<div class="pa-card">${v.leases.length ? sec('Leases', leases) : empty('No lease yet. Open a property and propose a lease to a tenant.', `<a class="button" href="${viewUrl.properties}">Properties</a>`)}</div>`
     : nav + `<div class="pa-card">${v.demands.length ? sec('Rent', demands, { id: 'demands' }) : empty('No rent has been raised yet. Rent is raised from an approved lease, one month at a time.', `<a class="button" href="${viewUrl.leases}">Leases</a>`)}</div>` +
@@ -204,7 +206,8 @@ export async function estateTemplePage(h: EstateServices, session: string, name:
   const v = await estate.overview(session);
   const viewOf = (): View => b === 'properties' ? 'properties' : b === 'leases' ? 'leases' : b === 'rent' || b === 'demands' || b === 'receipts' || b === 'bank' ? 'rent' : b === 'new' ? 'properties' : 'today';
   const view = viewOf();
-  const main = templePage(v, name, people, view);
+  const decisions = view === 'today' ? await h.estateLifecycle.decisions(session).catch(() => []) : [];
+  const main = templePage(v, name, people, view, decisions);
   const back = viewUrl[view];
   if (!b || (!c && (b === 'properties' || b === 'leases' || b === 'rent'))) return { main };
   if (b === 'new' && !c) return { main, drawer: withClose(back, () => newPropertyDrawer(v)) };
@@ -225,7 +228,7 @@ function ministryCards(v: MinistryView, people: Record<string, People>) {
   if (!late.length) return `<div class="estate-summary" data-estate-summary="paid" data-ministry-estate-cards="0"><p class="estate-summary-head">No temple in your scope is late with rent</p><p>Every temple's demands, receipts and journal agree.</p></div>`;
   return `<section class="estate-desk" data-ministry-estate-cards="${late.length}"><p class="path-kicker">Property and leases · temples to follow up</p>` +
     `<p class="estate-hint">${late.length === 1 ? 'One temple needs' : late.length + ' temples need'} a call about rent. Ask the Executive Officer what is being done; the accountant knows each tenant's payments.</p>` +
-    late.map(x => `<div class="estate-wait"><p class="estate-terms"><strong>${e(x.temple.name)}</strong> · ${e(x.temple.jurisdiction)}<br>` +
+    late.map(x => `<div class="estate-wait"><p class="estate-terms"><strong>${e(x.temple.name)}</strong> · ${e(districtName(x.temple.jurisdiction))}<br>` +
       `${x.overdueMinor ? `${r(x.overdueMinor)} late${x.oldestDaysPastDue ? `, oldest ${x.oldestDaysPastDue} days` : ''}` : 'No late rent'} · ${r(x.outstandingMinor)} still to collect` +
       `${x.reconciled ? '' : ` · ${x.exceptions} record(s) that do not agree`}</p>` +
       `<div class="person-grid">${ministryPeople(people[x.temple.id] ?? {})}</div>` +
@@ -234,11 +237,11 @@ function ministryCards(v: MinistryView, people: Record<string, People>) {
 const ministryLabels: Record<string, string> = { 'executive-officer': 'Executive Officer', accountant: 'Accountant' };
 const ministryPeople = (p: People) => peopleCards(p, ['executive-officer'], 'Call first', undefined, ministryLabels) + peopleCards(p, [estateRoles.accountant], 'Knows the payments', undefined, ministryLabels);
 function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
-  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryEstateTempleUrl(x.temple.id))}" data-ministry-estate="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction), String(x.properties),
+  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryEstateTempleUrl(x.temple.id))}" data-ministry-estate="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(districtName(x.temple.jurisdiction)), String(x.properties),
     String(x.activeLeases), r(x.demandedMinor), r(x.receivedMinor), `<span data-ministry-outstanding="${e(x.temple.id)}:${x.outstandingMinor}">${r(x.outstandingMinor)}</span>`,
     `<span data-ministry-overdue="${e(x.temple.id)}:${x.overdueMinor}">${x.overdueMinor ? chip(r(x.overdueMinor), 'danger') : r(0)}</span>`, x.oldestDaysPastDue ? String(x.oldestDaysPastDue) : '—',
     `<span data-ministry-reconciled="${e(x.temple.id)}:${x.reconciled}">${x.properties === 0 ? chip('No property yet', 'neutral') : x.reconciled ? chip('Reconciled', 'ok') : chip(x.exceptions + ' exception(s)', 'danger')}</span>`]);
-  return drawer({ id: 'page-title', title: 'Temple property and lease revenue', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${longDay(v.today)}`, close: '/ministry',
+  return drawer({ id: 'page-title', title: 'Temple property and lease revenue', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + districtName(v.scope.jurisdiction) : ''} · ${longDay(v.today)}`, close: '/ministry',
     body: ministryCards(v, people) + `<details class="path-more" open><summary>More details: every temple's figures</summary><p class="note">Rent demanded, received, outstanding and overdue, and whether demands, receipts and the journal agree, for the temples in your scope only. Lessee names, phone numbers and receipt references stay with each temple.</p>` + pendingNote(v.pending) +
       sec('Temples', table({ caption: 'Lease revenue by temple', head: ['Temple', 'District', 'Properties', 'Leases', 'Asked', 'Paid', 'Owed', 'Late', 'Oldest (days)', 'Books'],
         numeric: [2, 3, 4, 5, 6, 7, 8], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-estate-table' })) + '</details>' });
@@ -249,7 +252,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
       `<span data-ministry-lease-overdue="${e(l.number)}:${l.overdueMinor}">${l.overdueMinor ? chip(`${r(l.overdueMinor)} · ${l.oldestDaysPastDue} days`, 'danger') : r(0)}</span>`, leaseChip(l.status)]), empty: 'No leases.' });
   const ageing = table({ caption: 'Late rent by age', head: ['Days late', 'Amount', 'Months'], numeric: [1, 2], attrs: 'data-ministry-temple-ageing',
     rows: t.ageing.map(a => [e(a.label), r(a.amountMinor), String(a.demands)]), empty: '' });
-  return drawer({ id: 'ministry-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction}`, close: ministryEstateUrl,
+  return drawer({ id: 'ministry-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${districtName(t.temple.jurisdiction)}`, close: ministryEstateUrl,
     body: `<div class="estate-summary" data-estate-summary="${t.summary.overdueMinor ? 'waiting' : 'paid'}"><p class="estate-summary-head">${t.summary.overdueMinor ? `${r(t.summary.overdueMinor)} of rent is late` : 'No rent is late'}</p>` +
       `<p data-ministry-temple-summary="${t.summary.properties}|${t.summary.activeLeases}|${t.summary.outstandingMinor}|${t.summary.overdueMinor}|${t.summary.reconciled}">${t.summary.properties} properties · ${t.summary.activeLeases} let · ${r(t.summary.outstandingMinor)} still to collect · ${t.summary.reconciled ? 'the books agree' : t.summary.exceptions + ' record(s) where the books do not agree'}. Tenant names and phones stay with the temple.</p></div>` +
       sec('Leases', leases) + sec('How late', ageing) +

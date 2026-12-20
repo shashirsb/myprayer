@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
 import { art, cardRow, chip, icon, section, shell, table } from './layout.ts';
 import type { Card, NavGroup } from './layout.ts';
+import { districtName } from './district-name.ts';
 
 // Oversight modules (the approved reference surface). Each card has its own approved illustration; the catalogue card uses the seva
 // illustration until its own is supplied (docs/design/LAYOUT.md §2.5 brief A4).
@@ -31,6 +32,7 @@ export type MinistryAssignment = { roles?: string[]; person?: string; station?: 
 const roleTitle = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
+const scopeName = (a: MinistryAssignment) => districtName(scopeOf(a));
 
 export function ministryNav(a: MinistryAssignment, caps: { approvals?: boolean; reports?: boolean; upiReadiness?: boolean; firstHires?: boolean; institutions?: boolean; oversight?: boolean; heritage?: boolean; tenders?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean; devotee?: boolean }): NavGroup[] {
   const allowed = allowedModules(a);
@@ -88,7 +90,7 @@ export function ministryNav(a: MinistryAssignment, caps: { approvals?: boolean; 
   });
 }
 export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; workScope?: string; } = {}) {
-  return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', roleDesk: true, assignment: { jurisdiction: scopeOf(a), station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId }, place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeOf(a), person: a.person, jobs: a.roles?.length },
+  return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', roleDesk: true, assignment: { jurisdiction: scopeOf(a), station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId }, place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeName(a), person: a.person, jobs: a.roles?.length },
     nav, current, main, ...options });
 }
 
@@ -111,7 +113,7 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
   }).join('');
   const first = links[0];
   const primary = search.trim() ? undefined : focus ?? (first ? { label: 'Start here', action: 'Open ' + first.label,
-    detail: 'Review ' + first.group.label.toLowerCase() + ' for ' + scopeOf(a) + '.', href: first.href } : undefined);
+    detail: 'Review ' + first.group.label.toLowerCase() + ' for ' + scopeName(a) + '.', href: first.href } : undefined);
   const quick = links.filter(l => l.href !== primary?.href).filter(l => ['districts','registry','catalogue','oversight'].includes(l.group.id))
     .filter(l => !l.group.links || l.href === l.group.links[0]?.href)
     .map(l => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.group.label)}</a>`).join('');
@@ -119,7 +121,7 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
   const results = (cards.length ? cardRow(cards) : '') +
     (directoryHtml ? `<nav class="ministry-directory" aria-label="Assigned pages">${directoryHtml}</nav>` : '');
   const searching = !!search.trim();
-  const head = todayHead({ art: art.ministryHero, title: searching ? 'Search results' : undefined, lines: ['Ministry oversight', escapeHtml(roleTitle(a.role)), escapeHtml(scopeOf(a))] });
+  const head = todayHead({ art: art.ministryHero, title: searching ? 'Search results' : undefined, lines: ['Ministry oversight', escapeHtml(roleTitle(a.role)), escapeHtml(scopeName(a))] });
   const shortcuts = quick ? `<nav class="overview-actions" aria-label="Assigned work"><strong>Assigned work</strong>${quick}</nav>` : '';
   const pages = (districts && !nav.length ? '<p><a href="/ministry/districts">Temples in your scope</a></p>' : '') +
     (searching ? '<p class="search-reset"><a href="/ministry">Clear search</a></p>' : '') +
@@ -144,7 +146,7 @@ export function modulePanel(a: MinistryAssignment, id: string, data?: WorkSummar
     : data.limited.length ? 'Some counts require a different assignment. Ask your Ministry supervisor to verify your jurisdiction.'
     : !rows.some(r => r.priority !== 'info') ? 'No pending items for this assignment.' : '';
   const links = rows.map(r => `<li><a href="${escapeHtml(r.href)}"><strong>${r.count} · ${escapeHtml(r.label)}</strong> — ${escapeHtml(r.action)}</a></li>`).join('');
-  return drawer({ id: 'page-title', title: m.title, subtitle: scopeOf(a), close: '/ministry', back: '/ministry', backLabel: 'Overview',
+  return drawer({ id: 'page-title', title: m.title, subtitle: scopeName(a), close: '/ministry', back: '/ministry', backLabel: 'Overview',
     body: `<div data-module-work="${id}">${warning ? '<p class="note">' + warning + '</p>' : ''}${links ? '<ul class="links">' + links + '</ul>' : ''}` +
       `<a class="button btn-secondary" href="${href}">${action}</a></div>` });
 }
@@ -159,9 +161,9 @@ export function districtsPanel(a: MinistryAssignment, temples: TempleSummary[], 
   ];
   const selected = choices.find(choice => choice.key === filter) ?? choices[0];
   const filters = choices.map(choice => `<a href="/ministry/districts${choice.key ? '?status=' + choice.key : ''}"${choice === selected ? ' aria-current="page"' : ''}><strong>${choice.records.length}</strong> ${choice.label}</a>`).join('');
-  const rows = selected.records.map(t => [`<a data-opens-drawer href="/ministry/districts/${encodeURIComponent(t.id)}">${escapeHtml(t.name)}</a>`, escapeHtml(t.jurisdiction),
+  const rows = selected.records.map(t => [`<a data-opens-drawer href="/ministry/districts/${encodeURIComponent(t.id)}">${escapeHtml(t.name)}</a>`, escapeHtml(districtName(t.jurisdiction)),
     chip(t.inspection, t.inspection === 'Due' ? 'warn' : 'ok'), String(t.exceptions)]);
-  return drawer({ id: 'page-title', title: 'District oversight', subtitle: 'Temples in scope · ' + scopeOf(a), close: '/ministry', back: '/ministry', backLabel: 'Overview',
+  return drawer({ id: 'page-title', title: 'District oversight', subtitle: 'Temples in scope · ' + scopeName(a), close: '/ministry', back: '/ministry', backLabel: 'Overview',
     body: `<nav class="count-links" aria-label="Filter temples">${filters}</nav>` +
       table({ caption: selected.label, head: ['Temple', 'Jurisdiction', 'Inspection', 'Exceptions'], rows, numeric: [3],
         empty: temples.length ? 'No temples match this filter.' : 'No temples are available in this assignment.' }) });
