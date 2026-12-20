@@ -27,7 +27,7 @@ test('festival: the EO sees every decision on the item page, the module page and
   // The bell lists each one for the EO.
   const bell = await h.bell(s.finalOfficer);
   const labels = bell.map(i => i.label).join(' | ');
-  for (const part of [/Plan for Pending festival/, /Notice /, /Announcement /, /Counter prices /, /After-action review of Closed festival/]) assert.match(labels, part, 'bell: ' + part);
+  for (const part of [/Festival plan · Pending festival/, /Festival notice · /, /Festival announcement · /, /Counter prices /, /After-action review of Closed festival/]) assert.match(labels, part, 'bell: ' + part);
   // The one who asked sees who decides, not a decision.
   const officer = await page(f, s.officer);
   assert.match(officer, /Waiting for someone else/);

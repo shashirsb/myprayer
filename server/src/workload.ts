@@ -453,7 +453,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     for (const j of work.jobs) notify(j.title, j.href, j.count, { status: j.urgent ? 'Needs you now' : j.kind === 'draft' ? 'Draft' : j.kind === 'live' || j.kind === 'shift' ? 'Live now' : 'To do', action: j.action, detail: j.detail });
     add(v.festivals.filter(f => f.status === 'live').length, 'Live festivals', 'due', 'Open festival control', '/temple/festivals#plans');
     add(v.festivals.filter(f => f.status === 'pending').length, 'Festival plans awaiting approval', 'due', 'Open festival control', '/temple/festivals#plans');
-    add(work.decisions.filter(d => d.kind !== 'plan' && d.kind !== 'review').length, 'Festival notices, announcements, prices and voids to decide', 'urgent', 'Review', '/temple/festivals');
+    add(work.decisions.filter(d => d.kind !== 'plan' && d.kind !== 'review').length, 'Festival notices, announcements and voids to decide', 'urgent', 'Review', '/temple/festivals');
   }, true);
   read('/temple/amenities', async (add, notify) => {
     const v = await h.amenityOps.overview(session);

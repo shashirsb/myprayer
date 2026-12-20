@@ -55,15 +55,15 @@ export async function festivalWork(h: FestivalWorkHost, session: string, v: Over
     if (f.status === 'draft') { if (v.can.configure) out.jobs.push({ kind: 'draft', festival: f.id, title: `Get the plan ready: ${f.name}`, detail: 'Add zones and phone numbers, then send it for approval.', href: fUrl(f.id), action: 'Get the plan ready' }); continue; }
     const initiator = f.submittedBy ?? f.draftedBy;
     if (f.status === 'pending') {
-      if (v.can.approve && initiator !== me && ready(f, me)) out.decisions.push({ kind: 'plan', festival: f.id, by: who(initiator), title: `Plan for ${f.name}`, detail: `Sent by ${who(initiator)}. Approve it so the control room can roster shifts, or send it back with what to change.`, href: fUrl(f.id), action: 'Decide', decide: ['Approve the plan', 'Send back'] });
-      else if (initiator === me) out.waiting.push([`Plan for ${f.name}`, `Waiting for ${approvers} to approve it.`]);
+      if (v.can.approve && initiator !== me && ready(f, me)) out.decisions.push({ kind: 'plan', festival: f.id, by: who(initiator), title: `Festival plan · ${f.name}`, detail: `Sent by ${who(initiator)}. Approve it so the control room can roster shifts, or send it back with what to change.`, href: fUrl(f.id), action: 'Decide', decide: ['Approve the plan', 'Send back'] });
+      else if (initiator === me) out.waiting.push([`Festival plan · ${f.name}`, `Waiting for ${approvers} to approve it.`]);
     }
     const d = await optional(() => h.festivalOps.detail(session, f.id));
     const ext = f.status === 'pending' ? null : await optional(() => h.festivalExtensions.overview(session, f.id));
     if (d && f.status !== 'pending') {
       const acts = d.can.configure || d.can.control || d.can.decide;
       if (d.settings.noticeIndependentPublish) for (const n of d.notices.filter(x => x.status === 'draft')) {
-        if (acts && n.draftedBy !== me) out.decisions.push({ kind: 'notice', festival: f.id, by: who(n.draftedBy), title: `Notice ${n.number}: ${n.topic}`, detail: `${f.name}: ${who(n.draftedBy)} drafted this notice. Publish it so devotees and staff see it.`, href: fUrl(f.id, 'notices'), action: 'Publish', decide: ['Publish the notice', 'Leave it as a draft'] });
+        if (acts && n.draftedBy !== me) out.decisions.push({ kind: 'notice', festival: f.id, by: who(n.draftedBy), title: `Festival notice · ${n.number}`, detail: `${f.name}: ${who(n.draftedBy)} drafted this notice. Publish it so devotees and staff see it.`, href: fUrl(f.id, 'notices'), action: 'Publish', decide: ['Publish the notice', 'Leave it as a draft'] });
         else if (n.draftedBy === me) out.waiting.push([`Notice ${n.number}: ${n.topic}`, `Waiting for ${approvers} to publish it.`]);
       }
       if (f.status === 'approved' && d.can.control) out.jobs.push({ kind: 'approved', festival: f.id, title: `${f.name} is approved`, detail: d.shifts.length ? `${d.shifts.length} shifts planned. Go live from ${dayLabel(f.startDay)}.` : 'Put crowd marshals and volunteers on shifts, then go live.', href: fUrl(f.id), action: 'Get people ready' });
@@ -79,7 +79,7 @@ export async function festivalWork(h: FestivalWorkHost, session: string, v: Over
     if (ext && ext.mode === 'reader') {
       const base = extUrl(f.id);
       for (const a of ext.announcements.filter(x => x.status === 'awaiting-approval')) {
-        if ((ext.can.control || ext.can.configure || ext.can.decide) && a.draftedBy !== me) out.decisions.push({ kind: 'announcement', festival: f.id, by: who(a.draftedBy), title: `Announcement ${a.number}`, detail: `${f.name}: ${who(a.draftedBy)} wants it played on the loudspeakers. A second person approves a routine announcement first.`, href: base, action: 'Decide', decide: ['Approve', 'Reject'] });
+        if ((ext.can.control || ext.can.configure || ext.can.decide) && a.draftedBy !== me) out.decisions.push({ kind: 'announcement', festival: f.id, by: who(a.draftedBy), title: `Festival announcement · ${a.number}`, detail: `${f.name}: ${who(a.draftedBy)} wants it played on the loudspeakers. A second person approves a routine announcement first.`, href: base, action: 'Decide', decide: ['Approve', 'Reject'] });
         else if (a.draftedBy === me) out.waiting.push([`Announcement ${a.number}`, `Waiting for ${approvers} to approve it.`]);
       }
       for (const p of ext.priceLists.filter(x => x.status === 'draft')) {
@@ -87,7 +87,7 @@ export async function festivalWork(h: FestivalWorkHost, session: string, v: Over
         else if (p.draftedBy === me) out.waiting.push([`Counter prices ${p.number}`, `Waiting for ${approvers} to approve them.`]);
       }
       for (const s of ext.sales.filter(x => x.status === 'void-requested')) {
-        if ((ext.can.control || ext.can.decide) && s.by !== me && (!ext.settings.voidIndependent || s.void?.requestedBy !== me)) out.decisions.push({ kind: 'void', festival: f.id, by: who(s.by), title: `Cancel sale ${s.number} (${rupees(s.totalMinor)})`, detail: `${f.name}: the counter asks to cancel it. Void it or keep the sale.`, href: base, action: 'Decide', decide: ['Void the sale', 'Keep the sale'] });
+        if ((ext.can.control || ext.can.decide) && s.by !== me && (!ext.settings.voidIndependent || s.void?.requestedBy !== me)) out.decisions.push({ kind: 'void', festival: f.id, by: who(s.by), title: `Counter void · ${s.number}`, detail: `${f.name}: the counter asks to cancel it. Void it or keep the sale.`, href: base, action: 'Decide', decide: ['Void the sale', 'Keep the sale'] });
         else if (s.void?.requestedBy === me) out.waiting.push([`Cancel sale ${s.number}`, `Waiting for ${eo} or the control room to decide.`]);
       }
       for (const c of ext.sessions) if (c.close?.status === 'variance-pending' && ext.can.control && c.close.declaredBy !== me)
