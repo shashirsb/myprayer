@@ -1427,3 +1427,18 @@ body.signin .signin-tag{font-size:clamp(11px,.75vw,14px);margin-top:1vh;max-widt
 @media (max-width:959px){body.signin .signin-logo-tile{width:104px}body.signin .signin-word{font-size:20px}body.signin .signin-tag{font-size:12px}}
 /* Wordmark as in Shashi's crop (2026-12-20): extra-bold, tight letters, "my" white, "temple" yellow. */
 body.signin .signin-word{font-weight:800;letter-spacing:-.05em}
+/* "mytemple" now sits below the logo, above the tagline (Shashi, 2026-12-20); the logo stays in the exact middle. */
+body.signin .signin-logo-tile{grid-row:2}
+body.signin .signin-below{grid-row:3;align-self:start;display:grid;justify-items:center;gap:1vh;padding-top:2vh}
+body.signin .signin-word{align-self:auto;margin:0;font-size:clamp(20px,2.2vw,34px)}
+body.signin .signin-tag{align-self:auto;margin:0}
+@media (max-width:959px){
+  body.signin .signin-below{display:contents}
+  body.signin .signin-word{font-size:24px}
+}
+/* Order top to bottom: tagline, logo, "mytemple" wordmark (Shashi, 2026-12-20). */
+@media (min-width:960px){
+  body.signin .signin-below{display:contents}
+  body.signin .signin-tag{grid-row:1;align-self:end;margin:0 0 2.5vh;text-align:center}
+  body.signin .signin-word{grid-row:3;align-self:start;margin:2.5vh 0 0}
+}
