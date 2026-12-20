@@ -1,11 +1,14 @@
 // Sanitation location report screens (pre-GCP batch 8, M12-01): /temple/sanitation-locations (CSV at /temple/sanitation-locations/report.csv)
 // and the Ministry view /ministry/sanitation-locations with a temple drill-down /ministry/sanitation-locations/<temple>. src/sanitation-insights.ts
 // authorizes every read; this page decides only what to show.
-import { drawer, escapeHtml } from './drawer.ts';
+import { drawer as basicDrawer, escapeHtml } from './drawer.ts';
+import type { PanelOptions } from './drawer.ts';
+import { card, wrap } from './sanitation-board.ts';
 import type { Panel } from './drawer.ts';
 import { input } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
 import type { SanitationInsights } from './sanitation-insights.ts';
+const drawer = (o: PanelOptions) => basicDrawer({ ...o, body: wrap('locations', /class="pa-card/.test(o.body) ? o.body : card('', o.body)) });
 
 const e = escapeHtml;
 export const sanitationLocationsUrl = '/temple/sanitation-locations';

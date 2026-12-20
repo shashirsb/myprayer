@@ -5,8 +5,8 @@ import { templeIdentifier } from './temple-profile.ts';
 // scope, temple drill-down, module enablement and the JH rules). Every read and action is authorised by src/heritage.ts and src/heritage-ops.ts;
 // these pages only decide what to show.
 import { AccessError } from './access.ts';
-import { drawer, escapeHtml } from './drawer.ts';
-import type { Panel } from './drawer.ts';
+import { drawer as basicDrawer, escapeHtml } from './drawer.ts';
+import type { Panel, PanelOptions } from './drawer.ts';
 import { rupees } from './fund-policy.ts';
 import type { HeritageCoverage, HeritageDiscrepancy, HeritageIncident, HeritageInspection, HeritageIssue, Valuable } from './funds-store.ts';
 import { grams } from './heritage.ts';
@@ -17,6 +17,9 @@ import { form, hidden, historyList, input, ist, key, select } from './hospitalit
 import { approverRoles, authoriserRoles, holderCards, holders, needHelp, recordCard, dueText, issuePath, issueStops, issueWords, itemWords, nameOf, personByLogin, whoLine, workCard } from './heritage-path.ts';
 import type { Directory, IssueForms, Turn, WorkRow } from './heritage-path.ts';
 import { personCard, phoneText, roleEmptyCard } from './eticket-path.ts';
+import { approverWords, none, registerUrl, outCard, priestPage, todayPage, todoItems } from './heritage-board.ts';
+import type { Todo } from './heritage-board.ts';
+import { btn, card, dark, job, plural } from './amenities-board.ts';
 // A datetime-local value in IST, `hours` from now (pre-filled times; helper tweak B).
 const istInput = (hours: number) => new Date(Date.now() + hours * 3_600_000 + 19_800_000).toISOString().slice(0, 16);
 import { chip, countLinks, section, table } from './layout.ts';
@@ -26,6 +29,9 @@ import { districtName } from './district-name.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
+// Every page of this module is a full page of white cards (the E-tickets and Donations look): a titled block is a card, never a tab or a drawer.
+const drawer = (o: PanelOptions) => basicDrawer({ ...o, ...(o.back === undefined && o.close === '/temple/heritage' ? { back: '/temple/heritage', backLabel: 'Today' } : {}),
+  body: /^<div class="pa-page"/.test(o.body) ? o.body : `<div class="pa-page" data-am-page="heritage-page">${/class="pa-card/.test(o.body) ? o.body : card('', o.body)}</div>` });
 type H = Pick<HospitalityServices, 'heritage' | 'heritageOps'> & { heritage: NonNullable<HospitalityServices['heritage']>; heritageOps: NonNullable<HospitalityServices['heritageOps']> };
 type Overview = Awaited<ReturnType<H['heritageOps']['overview']>>;
 type ItemView = Awaited<ReturnType<H['heritageOps']['item']>>;
@@ -90,73 +96,109 @@ function issueNeedsAttention(issue: Overview['issues'][number]) {
   return ['requested', 'authorised', 'handed_over', 'return_offered', 'lost'].includes(issue.status) ||
     (issue.status === 'issued' && !!issue.overdueAt);
 }
-// What waits on this person today, in the order a custodian or approver works: decisions, hand-overs and returns, then custody and checks.
-function workRows(v: Overview, dir?: Directory): WorkRow[] {
-  const me = v.personId;
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Temple: Today (or My work), then one short page per job. Every page is a full page of cards; the forms are the ones the record pages hold.
+const valueForm = (id: string, hasValue: boolean) => form('/v1/heritage/valuation', 'heritage-value', hidden('valuable', id) + input('value', 'Value (₹)', 'required inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?"') + input('basis', 'Basis (assay report, market rate, appraisal)', 'required minlength="5" maxlength="200"'), hasValue ? 'Record revaluation' : 'Record value');
+const revaluationForm = (id: string) => form('/v1/heritage/revaluation/decide', 'heritage-revaluation-decide', hidden('valuable', id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('reason', 'Reason', 'required minlength="5" maxlength="300"'), 'Record decision');
+function rowsOf(v: Overview, dir?: Directory) {
   const byId = new Map(v.items.map(x => [x.id, x]));
-  const name = (id: string, fallback: string) => byId.get(id)?.description ?? fallback;
-  const rows: WorkRow[] = [];
-  for (const i of v.issues) {
-    const item = byId.get(i.valuableId);
-    const priest = whoLine(dir, i.recipient, 'Priest:');
-    if (i.status === 'requested' && v.pendingDecisions.includes(i.id)) rows.push({ title: name(i.valuableId, i.registerNumber), sub: `Authorise for ${i.occasion} · out ${dueText(i.outAt)}`, who: whoLine(dir, i.requestedBy, 'Asked by'), href: heritageIssueUrl(i.id), action: 'Authorise', attr: 'authorise:' + i.number });
-    if (i.status === 'authorised' && item?.custodian === me) rows.push({ title: name(i.valuableId, i.registerNumber), sub: `Hand over for ${i.occasion} · out ${dueText(i.outAt)}`, who: priest, href: heritageIssueUrl(i.id), action: 'Hand over', attr: 'handover:' + i.number });
-    if (i.status === 'return_offered' && item?.custodian === me) rows.push({ title: name(i.valuableId, i.registerNumber), sub: 'The priest is handing it back. Weigh it and receive it.', who: priest, href: heritageIssueUrl(i.id), action: 'Receive back', attr: 'receive:' + i.number, tone: 'urgent' });
-    if (i.status === 'issued' && i.overdueAt && item?.custodian === me) rows.push({ title: name(i.valuableId, i.registerNumber), sub: `Overdue: was due back ${dueText(i.dueBack)}`, who: priest, href: heritageIssueUrl(i.id), action: 'See the issue', attr: 'overdue:' + i.number, tone: 'urgent' });
-  }
-  for (const x of v.items) if (x.status === 'awaiting_custody' && v.can.intake && x.recordedBy !== me)
-    rows.push({ title: x.description, sub: 'Recorded at intake. Take it into custody.', who: whoLine(dir, x.recordedBy, 'Recorded by'), href: heritageItemUrl(x.id), action: 'Take custody', attr: 'custody:' + (x.registerNumber ?? x.id) });
-  for (const d of v.discrepancies) {
-    if (d.status === 'open' && d.owner === me) rows.push({ title: name(d.valuableId, d.registerNumber), sub: `Discrepancy: ${words(d.kind)} · answer by ${d.dueDay}`, href: heritageDiscrepancyUrl(d.id), action: 'Respond', attr: 'discrepancy:' + d.number, tone: d.escalation ? 'urgent' : 'normal' });
-    if (d.status === 'responded' && v.pendingDecisions.includes(d.id)) rows.push({ title: name(d.valuableId, d.registerNumber), sub: `Discrepancy answered: ${words(d.kind)}. Decide it.`, who: whoLine(dir, d.response?.by ?? d.owner, 'Answered by'), href: heritageDiscrepancyUrl(d.id), action: 'Decide', attr: 'discrepancy-decide:' + d.number });
-  }
-  for (const c of v.coverages) if (c.status === 'proposed' && v.pendingDecisions.includes(c.id)) rows.push({ title: `Insurance cover with ${c.insurerName}`, sub: `${money(c.sumInsuredMinor)} · ${c.startDay} to ${c.endDay}`, who: whoLine(dir, c.proposedBy, 'Proposed by'), href: heritageCoverageUrl(c.id), action: 'Approve or refuse', attr: 'cover:' + c.number });
-  for (const i of v.inspections) if (i.status === 'open' && i.inspector === me) rows.push({ title: 'Inspection ' + i.number, sub: `${i.lines.filter(l => l.outcome).length} of ${i.lines.length} items checked`, href: heritageInspectionUrl(i.id), action: 'Continue', attr: 'inspection:' + i.number });
-  return rows;
-}
-function outCard(v: Overview, dir?: Directory) {
-  const byId = new Map(v.items.map(x => [x.id, x]));
-  const out = v.issues.filter(i => ['handed_over', 'issued', 'return_offered'].includes(i.status));
-  if (!out.length) return '';
-  return `<div class="hx-out" data-heritage-out="${out.length}"><h3>Out for rituals now</h3><ul class="hx-work">${out.map(i => `<li${i.overdueAt ? ' data-urgent' : ''}><div><strong>${e(byId.get(i.valuableId)?.description ?? i.registerNumber)}</strong><small>${e(issueWords[i.status] ?? '')} · back by ${e(dueText(i.dueBack))}</small><small class="hx-who">${whoLine(dir, i.recipient, 'Priest:')}</small></div><a class="button btn-secondary" data-opens-drawer href="${e(heritageIssueUrl(i.id))}">Open</a></li>`).join('')}</ul></div>`;
-}
-function registerPage(v: Overview, templeName: string, dir?: Directory) {
-  const module = v.moduleState === 'active' ? '' : `<p class="note" data-heritage-module="${e(v.moduleState)}">Jewellery and heritage is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: the register can be read, but nothing can be recorded until the Ministry activates the module.</p>`;
-  const buttons = (v.can.intake ? `<a class="button" data-opens-drawer href="${newIntakeUrl}" data-new-intake>Record intake</a> ` : '') + (v.can.inspect ? `<a class="button btn-secondary" data-opens-drawer href="${newInspectionUrl}" data-new-inspection>Start inspection</a> ` : '')
-    + (v.can.insure ? `<a class="button btn-secondary" data-opens-drawer href="${newCoverageUrl}" data-new-coverage>Insurance cover</a> ` : '') + `<a class="button btn-secondary" data-opens-drawer href="${heritageInboxUrl}" data-heritage-inbox>Notifications</a> <a class="button btn-secondary" href="/temple/heritage-records" data-heritage-records>Appraisals, imports and archives</a>`;
-  if (v.mode === 'recipient') {
-    const byId = new Map(v.items.map(x => [x.id, x]));
-    const cards: WorkRow[] = v.issues.filter(i => !['returned', 'cancelled', 'rejected'].includes(i.status)).map(i => ({
-      title: byId.get(i.valuableId)?.description ?? `Ornament for ${i.occasion}`, sub: `${issueWords[i.status] ?? words(i.status)} · ${i.registerNumber} · back by ${dueText(i.dueBack)}`,
-      who: whoLine(dir, byId.get(i.valuableId)?.custodian, 'Custodian:'), href: heritageIssueUrl(i.id), tone: i.overdueAt ? 'urgent' : 'normal', attr: 'mine:' + i.number,
-      action: i.status === 'handed_over' ? 'Confirm I have it' : i.status === 'issued' ? 'Hand it back' : 'See progress' }));
-    const rows = v.issues.map(i => [`<a data-opens-drawer href="${e(heritageIssueUrl(i.id))}" data-heritage-issue="${e(i.number)}">${e(byId.get(i.valuableId)?.description ?? i.number)}</a><br><small>${e(i.number)} · ${e(i.registerNumber)}</small>`, e(i.occasion), e(ist(i.dueBack)), `<span data-tab-attention="${issueNeedsAttention(i)}" data-issue-status="${e(i.number)}:${i.status}">${statusChip(i.status)}</span>`]);
-    return drawer({ id: 'page-title', title: 'Ornaments with you', subtitle: `${templeName} · ${v.today}`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: `<a class="button btn-secondary" data-opens-drawer href="${heritageInboxUrl}" data-heritage-inbox>Notifications</a>`,
-      body: module + workCard(cards, 'Your work today', 'Nothing is issued to you right now. When the custodian hands you an ornament for a ritual, it shows here.') +
-        '<p class="note hx-hint" data-heritage-recipient-only>Confirm each ornament when the custodian gives it to you. After the ritual, give it back to the custodian in person and press Hand it back.</p>' +
-        `<details class="path-more"><summary>All issues to you</summary><div class="path-more-body">${table({ caption: 'Ritual issues to you', head: ['Ornament', 'Occasion', 'Due back', 'Status'], attrs: 'data-heritage-issues', rows, empty: 'Nothing is issued to you.' })}</div></details>` });
-  }
-  const byId = new Map(v.items.map(x => [x.id, x]));
-  const work = workRows(v, dir);
-  const items = v.items.map(x => [`<a data-opens-drawer href="${e(heritageItemUrl(x.id))}" data-heritage-item="${e(x.registerNumber ?? x.id)}"><strong>${e(x.description)}</strong></a><br><small>${e(x.registerNumber ?? '(unnumbered)')} · ${e(label(heritageKindLabels, x.heritage?.kind ?? '') === '' ? x.category : label(heritageKindLabels, x.heritage?.kind ?? x.category))}${x.condition ? ' · ' + e(label(conditionLabels, x.condition)) : ''} · ${x.valuation ? e(money(x.valuation.valueMinor)) : 'not valued'}</small>`,
+  const items = v.items.map(x => [`<a href="${e(heritageItemUrl(x.id))}" data-heritage-item="${e(x.registerNumber ?? x.id)}"><strong>${e(x.description)}</strong></a><br><small>${e(x.registerNumber ?? '(unnumbered)')} · ${e(label(heritageKindLabels, x.heritage?.kind ?? '') === '' ? x.category : label(heritageKindLabels, x.heritage?.kind ?? x.category))}${x.condition ? ' · ' + e(label(conditionLabels, x.condition)) : ''} · ${x.valuation ? e(money(x.valuation.valueMinor)) : 'not valued'}</small>`,
     `<span data-tab-attention="${itemNeedsAttention(x, v)}" data-heritage-status="${e(x.registerNumber ?? x.id)}:${x.status}">${e(itemWords[x.status] ?? words(x.status))}</span>${x.pendingRevaluation ? ' ' + chip('Revaluation waiting', 'warn') : ''}${x.openIncident ? ' ' + chip(words(x.openIncident.kind), 'danger') : ''}${x.valuation ? '' : ' ' + chip('Not valued', 'warn')}`,
     x.custodian ? e(nameOf(dir, x.custodian)) : '—',
     `<span data-heritage-cover="${e(x.registerNumber ?? x.id)}:${e(v.insurance[x.id]?.state ?? 'not_required')}">${insuranceChip(v.insurance[x.id]?.state ?? 'not_required')}</span>${x.inspectionDue ? ' ' + chip('Inspection due', 'warn') : ''}${x.revaluationDue ? ' ' + chip('Revaluation due', 'warn') : ''}`]);
-  const issues = v.issues.map(i => [`<a data-opens-drawer href="${e(heritageIssueUrl(i.id))}" data-heritage-issue="${e(i.number)}">${e(byId.get(i.valuableId)?.description ?? i.number)}</a><br><small>${e(i.number)} · ${e(i.registerNumber)}</small>`, e(i.occasion), e(nameOf(dir, i.recipient)), e(ist(i.dueBack)) + (i.overdueAt ? ' ' + chip('Overdue', 'danger') : ''), `<span data-tab-attention="${issueNeedsAttention(i)}" data-issue-status="${e(i.number)}:${i.status}">${statusChip(i.status)}</span>`]);
-  const insp = v.inspections.map(i => [`<a data-opens-drawer href="${e(heritageInspectionUrl(i.id))}" data-heritage-inspection="${e(i.number)}">${e(i.number)}</a>`, e(nameOf(dir, i.inspector)), `${i.lines.filter(l => l.outcome).length} of ${i.lines.length} recorded`, `<span data-tab-attention="${i.status !== 'countersigned'}" data-inspection-status="${e(i.number)}:${i.status}">${statusChip(i.status)}</span>`]);
-  const disc = v.discrepancies.map(d => [`<a data-opens-drawer href="${e(heritageDiscrepancyUrl(d.id))}" data-heritage-discrepancy="${e(d.number)}">${e(byId.get(d.valuableId)?.description ?? d.number)}</a><br><small>${e(d.number)} · ${e(d.registerNumber)}</small>`, e(words(d.kind)), e(nameOf(dir, d.owner)), `${e(d.dueDay)}${d.escalation ? ' ' + chip('Escalated: ' + d.escalation, 'danger') : ''}`, `<span data-tab-attention="${d.status !== 'closed'}" data-discrepancy-status="${e(d.number)}:${d.status}">${statusChip(d.status)}</span>`]);
-  const cov = v.coverages.map(c => [`<a data-opens-drawer href="${e(heritageCoverageUrl(c.id))}" data-heritage-coverage="${e(c.number)}">${e(c.number)}</a>`, e(c.insurerName), `${e(c.startDay)} to ${e(c.endDay)}`, e(money(c.sumInsuredMinor)) + (v.underInsured.includes(c.id) ? ' ' + chip('Under-insured', 'warn') : ''),
+  const issues = v.issues.map(i => [`<a href="${e(heritageIssueUrl(i.id))}" data-heritage-issue="${e(i.number)}">${e(byId.get(i.valuableId)?.description ?? i.number)}</a><br><small>${e(i.number)} · ${e(i.registerNumber)}</small>`, e(i.occasion), e(nameOf(dir, i.recipient)), e(ist(i.dueBack)) + (i.overdueAt ? ' ' + chip('Overdue', 'danger') : ''), `<span data-tab-attention="${issueNeedsAttention(i)}" data-issue-status="${e(i.number)}:${i.status}">${statusChip(i.status)}</span>`]);
+  const insp = v.inspections.map(i => [`<a href="${e(heritageInspectionUrl(i.id))}" data-heritage-inspection="${e(i.number)}">${e(i.number)}</a>`, e(nameOf(dir, i.inspector)), `${i.lines.filter(l => l.outcome).length} of ${i.lines.length} recorded`, `<span data-tab-attention="${i.status !== 'countersigned'}" data-inspection-status="${e(i.number)}:${i.status}">${statusChip(i.status)}</span>`]);
+  const disc = v.discrepancies.map(d => [`<a href="${e(heritageDiscrepancyUrl(d.id))}" data-heritage-discrepancy="${e(d.number)}">${e(byId.get(d.valuableId)?.description ?? d.number)}</a><br><small>${e(d.number)} · ${e(d.registerNumber)}</small>`, e(words(d.kind)), e(nameOf(dir, d.owner)), `${e(d.dueDay)}${d.escalation ? ' ' + chip('Escalated: ' + d.escalation, 'danger') : ''}`, `<span data-tab-attention="${d.status !== 'closed'}" data-discrepancy-status="${e(d.number)}:${d.status}">${statusChip(d.status)}</span>`]);
+  const cov = v.coverages.map(c => [`<a href="${e(heritageCoverageUrl(c.id))}" data-heritage-coverage="${e(c.number)}">${e(c.number)}</a>`, e(c.insurerName), `${e(c.startDay)} to ${e(c.endDay)}`, e(money(c.sumInsuredMinor)) + (v.underInsured.includes(c.id) ? ' ' + chip('Under-insured', 'warn') : ''),
     `<span data-tab-attention="${['proposed','approved'].includes(c.status) || (c.status === 'bound' && (v.underInsured.includes(c.id) || c.endDay < v.today))}" data-coverage-status="${e(c.number)}:${c.status}">${statusChip(c.status)}</span>`]);
-  const inc = v.incidents.map(i => [`<a data-opens-drawer href="${e(heritageIncidentUrl(i.id))}" data-heritage-incident="${e(i.number)}">${e(byId.get(i.valuableId)?.description ?? i.number)}</a><br><small>${e(i.number)} · ${e(i.registerNumber)}</small>`, e(words(i.kind)) + (i.lateReport ? ' ' + chip('Late report', 'warn') : ''), e(ist(i.reportedAt)), `<span data-tab-attention="${!['closed','written_off'].includes(i.status)}" data-incident-status="${e(i.number)}:${i.status}">${statusChip(i.status)}</span>`]);
+  const inc = v.incidents.map(i => [`<a href="${e(heritageIncidentUrl(i.id))}" data-heritage-incident="${e(i.number)}">${e(byId.get(i.valuableId)?.description ?? i.number)}</a><br><small>${e(i.number)} · ${e(i.registerNumber)}</small>`, e(words(i.kind)) + (i.lateReport ? ' ' + chip('Late report', 'warn') : ''), e(ist(i.reportedAt)), `<span data-tab-attention="${!['closed','written_off'].includes(i.status)}" data-incident-status="${e(i.number)}:${i.status}">${statusChip(i.status)}</span>`]);
+  return { items, issues, insp, disc, cov, inc };
+}
+const t = (caption: string, head: string[], attrs: string, rows: string[][], empty: string) => table({ caption, head, attrs, rows, empty });
+const todosOf = (v: Overview, dir: Directory | undefined, kinds: string[]) => todoItems(v, dir).filter(x => kinds.includes(x.kind));
+const todoCard = (title: string, rows: Todo[], empty: string) => card(title, rows.length ? rows.map(x => job(x.title, x.detail, x.decide ? `<span class="am-two-btn">${dark(x.decide[0], x.href)}${btn(x.decide[1], x.href)}</span>` : x.urgent ? dark(x.action, x.href) : btn(x.action, x.href), `data-wait="${e(x.kind)}" data-heritage-work="${e(x.attr)}"${x.urgent ? ' data-urgent' : ''}${x.decide ? ' data-decide' : ''}`)).join('') : none(empty), 'data-pa="work"');
+const inactive = (v: Overview) => v.moduleState === 'active' ? '' : card('', `<p class="note" data-heritage-module="${e(v.moduleState)}">Jewellery and heritage is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: the register can be read, but nothing can be recorded until the Ministry activates the module.</p>`);
+const page = (kind: string, inner: string) => `<div class="pa-page" data-am-page="heritage-${kind}">${inner}</div>`;
+const head = (title: string, subtitle: string, body: string, actions?: string) => drawer({ id: 'page-title', title, subtitle, close: '/temple', back: heritageUrl, backLabel: 'Today', ...(actions ? { actions } : {}), body });
+
+function homePage(v: Overview, templeName: string, dir: Directory | undefined, board: boolean) {
+  if (v.mode === 'recipient') return drawer({ id: 'page-title', title: 'Ornaments with you', subtitle: `${templeName} · ${v.today}`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: btn('Messages', heritageInboxUrl, false, 'data-heritage-inbox'), body: priestPage(v, dir) });
+  return drawer({ id: 'page-title', title: board ? 'Jewellery and heritage today' : 'My work in jewellery and heritage', subtitle: `${templeName} · ${v.today}`, close: '/temple', back: '/temple', backLabel: 'Overview', body: todayPage(v, dir, board) });
+}
+function registerListPage(v: Overview, templeName: string, dir?: Directory) {
+  const r = rowsOf(v, dir);
+  const buttons = `<p class="pa-actions">${v.can.intake ? btn('Record a new ornament', newIntakeUrl, true, 'data-new-intake') : ''}${btn('Messages', heritageInboxUrl, false, 'data-heritage-inbox')}</p>`;
+  return head('Ornaments', `${templeName} · ${v.items.length} in the register`, page('register', inactive(v) + card('Register', buttons + t('Register', ['Ornament', 'Where it is', 'Custodian', 'Cover and checks'], 'data-heritage-items', r.items, 'No items in the register yet. Record a new ornament to add the first one.'), 'data-pa="register" id="register"')));
+}
+// Valuation: the first value, a new value that waits for approval, values that are due, and every value ever recorded.
+function valuationPage(v: Overview, templeName: string, dir?: Directory) {
+  const me = v.personId, pending = new Set(v.pendingDecisions);
+  const live = v.items.filter(x => !['disposed', 'written_off'].includes(x.status));
+  const may = (x: Overview['items'][number]) => v.can.value && !x.pendingRevaluation && x.custodian !== me && x.recordedBy !== me;
+  const first = live.filter(x => x.status === 'in_custody' && !x.valuation);
+  const wait = live.filter(x => x.pendingRevaluation);
+  const due = live.filter(x => x.revaluationDue && !x.pendingRevaluation);
+  const line = (x: Overview['items'][number], extra: string) => job(x.description, `${x.registerNumber ?? ''} · ${x.valuation ? 'now ' + money(x.valuation.valueMinor) : 'not valued'} · held by ${nameOf(dir, x.custodian) || 'nobody yet'}`, `<a class="button btn-secondary" href="${e(heritageItemUrl(x.id))}">Open</a>`) + extra;
+  const shown = (xs: typeof live) => xs.slice(0, 8).map(x => line(x, may(x) ? `<div class="pa-inline" data-heritage-turn="value">${valueForm(x.id, !!x.valuation)}</div>` : `<p class="pa-lead">${x.custodian === me || x.recordedBy === me ? 'You hold or recorded this, so someone else values it.' : v.can.value ? '' : 'The valuer records the value.'}</p>`)).join('') + (xs.length > 8 ? `<p class="pa-lead">${xs.length - 8} more are in the register.</p>` : '');
+  const pend = wait.map(x => { const p = x.valuations?.findLast(y => y.status === 'pending');
+    return job(x.description, `New value ${money(p?.valueMinor)}${x.valuation ? ` (now ${money(x.valuation.valueMinor)})` : ''} · “${p?.basis ?? ''}” · proposed by ${nameOf(dir, p?.by)}`, `<a class="button btn-secondary" href="${e(heritageItemUrl(x.id))}">Open</a>`) +
+      (pending.has(x.id) ? `<div class="pa-inline" data-heritage-turn="revaluation">${revaluationForm(x.id)}</div>` : `<p class="pa-lead">Waiting for ${approverWords(dir, approverRoles(dir?.eoFinal), [me, x.custodian, x.recordedBy, p?.by])} to approve it.</p>`); }).join('');
+  const history = v.items.flatMap(x => (x.valuations ?? (x.valuation ? [{ ...x.valuation, kind: 'initial' as const, status: 'applied' as const }] : [])).map(y => ({ x, y }))).sort((a, b) => b.y.at.localeCompare(a.y.at));
+  const hist = t('Every value recorded', ['Ornament', 'When', 'Value', 'Basis', 'Status'], 'data-valuation-history', history.slice(0, 40).map(({ x, y }) => [`<a href="${e(heritageItemUrl(x.id))}">${e(x.description)}</a>`, e(ist(y.at)),
+    e(money(y.valueMinor)) + (y.previousMinor !== undefined ? `<br><small>was ${e(money(y.previousMinor))}, ${((y.changePermille ?? 0) / 10).toFixed(1)}% change</small>` : ''), e(y.basis) + `<br><small>${e(nameOf(dir, y.by))}</small>`, `<span data-valuation-status="${y.kind}:${y.status}">${statusChip(y.status)}</span>`]), 'No value has been recorded yet.');
+  return head('Valuation', `${templeName} · what each ornament is worth`, page('valuation', inactive(v) +
+    card(`Waiting for a first value (${first.length})`, first.length ? shown(first) : none('Every ornament in custody has a value.'), 'data-pa="first"') +
+    card(`New values waiting for approval (${wait.length})`, wait.length ? pend : none('No new value is waiting.'), 'data-pa="pending"') +
+    card(`Due for a new value (${due.length})`, due.length ? shown(due) : none(`Every value is newer than ${v.settings.revaluationIntervalMonths} months.`), 'data-pa="due"') +
+    card('Valuation history', hist, 'data-pa="history"')));
+}
+// Rituals: asking for an ornament, authorising, handing over, the priest's confirmation, and the return.
+function ritualsPage(v: Overview, templeName: string, dir?: Directory) {
+  const r = rowsOf(v, dir);
+  const ready = v.items.filter(x => x.status === 'in_custody' && !x.openIncident && x.condition !== 'damaged');
+  const give = v.can.requestIssue ? card('Give an ornament for a ritual', `<p class="pa-lead">Choose the ornament. Its page has the short form: the priest, the occasion and the times. Someone else authorises it, then the custodian hands it to the priest.</p>` +
+    (ready.length ? ready.slice(0, 12).map(x => job(x.description, `${x.registerNumber ?? ''} · ${x.valuation ? money(x.valuation.valueMinor) : 'not valued'} · held by ${nameOf(dir, x.custodian)}`, btn('Give for a ritual', heritageItemUrl(x.id)), 'data-heritage-give')).join('') : none('No ornament is in the strongroom and ready to give.')), 'data-pa="give"') : '';
+  return head('Rituals: giving and getting back', `${templeName} · ornaments that leave the strongroom for a ritual`, page('rituals', inactive(v) +
+    todoCard('Waiting on you', todosOf(v, dir, ['authorise', 'handover', 'receive', 'overdue']), 'Nothing about a ritual waits on you.') + outCard(v, dir) + give +
+    card('All ritual issues', t('Ritual issues', ['Ornament', 'Occasion', 'Priest', 'Due back', 'Status'], 'data-heritage-issues', r.issues, 'No issues.'), 'data-pa="issues" id="issues"')));
+}
+function inspectionsPage(v: Overview, templeName: string, dir?: Directory) {
+  const r = rowsOf(v, dir);
+  const due = v.items.filter(x => x.inspectionDue && !['disposed', 'written_off'].includes(x.status));
+  const start = v.can.inspect ? `<p class="pa-actions">${btn('Start an inspection', newInspectionUrl, true, 'data-new-inspection')}</p>` : '';
+  return head('Inspections', `${templeName} · every ornament is checked at least every ${v.settings.inspectionIntervalDays} days`, page('inspections', inactive(v) +
+    todoCard('Waiting on you', todosOf(v, dir, ['inspection', 'countersign', 'inspect-due']), 'No inspection waits on you.') +
+    card('Due for inspection', (due.length ? `<p class="pa-lead">${plural(due.length, 'ornament')} not checked in the last ${v.settings.inspectionIntervalDays} days.</p><ul>${due.slice(0, 12).map(x => `<li><a href="${e(heritageItemUrl(x.id))}">${e(x.description)}</a> <small>${e(x.registerNumber ?? '')}</small></li>`).join('')}</ul>` : none('Every ornament has been inspected in time.')) + start, 'data-pa="due"') +
+    card('All inspections', t('Inventory and condition inspections', ['Inspection', 'Inspector', 'Lines', 'Status'], 'data-heritage-inspections', r.insp, 'No inspections yet.'), 'data-pa="inspections" id="inspections"')));
+}
+function insurancePage(v: Overview, templeName: string, dir?: Directory) {
+  const r = rowsOf(v, dir);
+  const propose = v.can.insure ? `<p class="pa-actions">${btn('Propose insurance cover', newCoverageUrl, true, 'data-new-coverage')}</p>` : '';
+  const live = v.items.filter(x => x.valuation && !['disposed', 'written_off'].includes(x.status));
+  const state = (x: typeof live[number]) => v.insurance[x.id]?.state ?? 'not_required';
+  const bare = live.filter(x => ['uninsured', 'expired', 'renewal_due'].includes(state(x)));
+  return head('Insurance', `${templeName} · cover for the ornaments (simulated insurer)`, page('insurance', inactive(v) +
+    todoCard('Waiting on you', todosOf(v, dir, ['cover', 'bind', 'cover-needed']), 'No insurance decision waits on you.') +
+    card('Ornaments without cover or with cover ending', (bare.length ? t('Cover that needs attention', ['Ornament', 'Value', 'Cover'], 'data-heritage-cover-gaps', bare.map(x => [`<a href="${e(heritageItemUrl(x.id))}">${e(x.description)}</a>`, e(money(x.valuation?.valueMinor)), insuranceChip(state(x))]), '') : none('Every valued ornament that needs cover has it.')) + propose, 'data-pa="gaps"') +
+    card('All cover', t('Insurance cover (simulated insurer)', ['Cover', 'Insurer', 'Period', 'Sum insured', 'Status'], 'data-heritage-coverages', r.cov, 'No cover recorded.'), 'data-pa="cover" id="insurance-cover"')));
+}
+function incidentsPage(v: Overview, templeName: string, dir?: Directory) {
+  const r = rowsOf(v, dir);
+  return head('Problems: discrepancies, loss and damage', `${templeName} · what did not match, and what was lost, stolen or damaged`, page('incidents', inactive(v) +
+    todoCard('Waiting on you', todosOf(v, dir, ['discrepancy', 'discrepancy-decide', 'incident-close', 'incident']), 'No discrepancy or report waits on you.') +
+    card('Discrepancies', t('Discrepancies', ['Ornament', 'Kind', 'Answers', 'Response due', 'Status'], 'data-heritage-discrepancies', r.disc, 'No discrepancies.'), 'data-pa="discrepancies" id="discrepancies"') +
+    card('Loss, theft and damage', `<p class="pa-lead">To report one, open the ornament in the <a href="${e(registerUrl)}">register</a> and choose Report loss, theft or damage.</p>` + t('Loss, theft and damage incidents', ['Ornament', 'Kind', 'Reported', 'Status'], 'data-heritage-incidents', r.inc, 'No incidents.'), 'data-pa="incidents" id="loss-and-damage"')));
+}
+function historyPage(v: Overview, templeName: string, dir?: Directory) {
+  const byId = new Map(v.items.map(x => [x.id, x]));
+  const done = v.issues.filter(i => ['returned', 'rejected', 'cancelled', 'lost'].includes(i.status));
+  const closed = [...v.discrepancies.filter(d => d.status === 'closed').map(d => [`<a href="${e(heritageDiscrepancyUrl(d.id))}">${e(byId.get(d.valuableId)?.description ?? d.number)}</a>`, 'Discrepancy: ' + e(words(d.kind)), e(d.closure ? nameOf(dir, d.closure.by) : '')]),
+    ...v.incidents.filter(i => !i.open).map(i => [`<a href="${e(heritageIncidentUrl(i.id))}">${e(byId.get(i.valuableId)?.description ?? i.number)}</a>`, 'Report: ' + e(words(i.kind)) + (i.closure ? ' · ' + e(words(i.closure.outcome)) : ''), e(i.closure ? nameOf(dir, i.closure.by) : '')])];
   const about = '<details class="path-more hx-about"><summary>About this register and its rules</summary><div class="path-more-body"><p>The temple\'s register of jewellery, ornaments and heritage items: intake and custody (the same register as hundi finds), valuation history, authorised ritual issue and return, periodic inspections, insurance cover and loss or damage incidents. Every change names who did it, and the person who approves is never the person who asked.</p>' + rulesNote(v.sources, v.productionReady) + '</div></details>';
-  return drawer({ id: 'page-title', title: 'Jewellery and heritage', subtitle: `${templeName} · today ${v.today}`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: module + workCard(work, 'Your work today', v.can.requestIssue ? 'Nothing waits on you. To give an ornament for a ritual, open it in the register below and press Give for a ritual.' : 'Nothing waits on you right now.') + outCard(v, dir) +
-      section('Register', table({ caption: 'Register', head: ['Ornament', 'Where it is', 'Custodian', 'Cover and checks'], attrs: 'data-heritage-items', rows: items, empty: 'No items in the register yet. Record intake to add the first one.' }), { id: 'register' }) +
-      section('Ritual issues', table({ caption: 'Ritual issues', head: ['Ornament', 'Occasion', 'Priest', 'Due back', 'Status'], attrs: 'data-heritage-issues', rows: issues, empty: 'No issues.' }), { id: 'issues' }) +
-      section('Inspections', table({ caption: 'Inventory and condition inspections', head: ['Inspection', 'Inspector', 'Lines', 'Status'], attrs: 'data-heritage-inspections', rows: insp, empty: 'No inspections yet.' }), { id: 'inspections' }) +
-      section('Discrepancies', table({ caption: 'Discrepancies', head: ['Ornament', 'Kind', 'Answers', 'Response due', 'Status'], attrs: 'data-heritage-discrepancies', rows: disc, empty: 'No discrepancies.' }), { id: 'discrepancies' }) +
-      section('Insurance cover', table({ caption: 'Insurance cover (simulated insurer)', head: ['Cover', 'Insurer', 'Period', 'Sum insured', 'Status'], attrs: 'data-heritage-coverages', rows: cov, empty: 'No cover recorded.' }), { id: 'insurance-cover' }) +
-      section('Loss and damage', table({ caption: 'Loss, theft and damage incidents', head: ['Ornament', 'Kind', 'Reported', 'Status'], attrs: 'data-heritage-incidents', rows: inc, empty: 'No incidents.' }), { id: 'loss-and-damage' }) + about });
+  return head('History and records', `${templeName} · what is finished, and where the older records are`, page('history', inactive(v) +
+    card('Records and messages', `<p class="pa-actions">${btn('Messages', heritageInboxUrl, false, 'data-heritage-inbox')}<a class="button btn-secondary" href="/temple/heritage-records" data-heritage-records>Appraisals, imports and archives</a></p>`, 'data-pa="records"') +
+    card('Finished ritual issues', t('Finished ritual issues', ['Ornament', 'Occasion', 'Priest', 'Result'], 'data-heritage-issue-history', done.map(i => [`<a href="${e(heritageIssueUrl(i.id))}">${e(byId.get(i.valuableId)?.description ?? i.number)}</a><br><small>${e(i.number)}</small>`, e(i.occasion), e(nameOf(dir, i.recipient)), e(issueWords[i.status] ?? words(i.status))]), 'No finished issues yet.'), 'data-pa="finished"') +
+    card('Closed discrepancies and reports', t('Closed discrepancies and reports', ['Ornament', 'What', 'Closed by'], 'data-heritage-closed', closed, 'Nothing has been closed yet.'), 'data-pa="closed"') + card('', about)));
 }
 
 function intakeDrawer(v: Overview, dir?: Directory) {
@@ -227,16 +269,16 @@ function itemDrawer(d: ItemView, c: Choices | null, dir?: Directory) {
     (c.occurrences.length ? select('occurrence', 'Scheduled ritual (optional)', [['', 'None'], ...c.occurrences.map(o => [o.number, `${o.number} · ${o.name} · ${o.day} ${o.start}`] as [string, string])]).replace(' required', '') : '') +
     input('outAt', 'Out from (filled in with now; change it if needed)', `required type="datetime-local" value="${istInput(0)}"`) + input('dueBack', `Back by (at most ${s.maxIssueHours} hours after it goes out)`, `required type="datetime-local" value="${istInput(Math.min(6, s.maxIssueHours))}"`) +
     `<p class="consequence">It goes to ${e(holders(dir, authoriserRoles(dir?.eoFinal), [d.personId, v.custodian]).map(h => h.p.name).join(' or ') || 'the person who authorises issues')} to authorise, then ${e(nameOf(dir, v.custodian) || 'the custodian')} hands it over.</p>`, 'Send for authorisation')) : '';
-  const hand = k.handOver && d.issue ? section('Hand over', `<p>Issue <a data-opens-drawer href="${e(heritageIssueUrl(d.issue.id))}">${e(d.issue.number)}</a> is authorised for ${e(d.issue.recipient)}.</p>`) : '';
+  const hand = k.handOver && d.issue ? section('Hand over', `<p>Issue <a href="${e(heritageIssueUrl(d.issue.id))}">${e(d.issue.number)}</a> is authorised for ${e(d.issue.recipient)}.</p>`) : '';
   const incident = k.report ? section('Report loss, theft or damage', form('/v1/heritage/incidents', 'heritage-incident-report', hidden('valuable', v.id) + hidden('requestKey', key('jld')) +
     select('kind', 'Kind', incidentKindLabels.filter(([x]) => s.incidentKinds.includes(x))) + input('discoveredAt', 'Discovered (IST)', 'required type="datetime-local"') + textarea('description', 'What happened', 'required minlength="10" maxlength="400"') +
     input('policeReference', `Police complaint reference${s.policeReferenceForTheft ? ' (required for theft)' : ''}`, 'maxlength="64"'), 'Report')) : '';
   const rel = (title: string, rows: string[][], head: string[], attr: string) => rows.length ? section(title, table({ caption: title, head, rows, attrs: attr, empty: '' })) : '';
-  const related = rel('Ritual issues', d.issues.map(i => [`<a data-opens-drawer href="${e(heritageIssueUrl(i.id))}">${e(i.number)}</a>`, e(i.occasion), e(i.recipient), statusChip(i.status)]), ['Issue', 'Occasion', 'Recipient', 'Status'], 'data-item-issues')
-    + rel('Inspections', d.inspections.map(i => [`<a data-opens-drawer href="${e(heritageInspectionUrl(i.id))}">${e(i.number)}</a>`, e(i.inspector), e(i.line.outcome ?? 'not yet recorded'), statusChip(i.status)]), ['Inspection', 'Inspector', 'Found', 'Status'], 'data-item-inspections')
-    + rel('Discrepancies', d.discrepancies.map(x => [`<a data-opens-drawer href="${e(heritageDiscrepancyUrl(x.id))}">${e(x.number)}</a>`, e(words(x.kind)), e(x.owner), statusChip(x.status)]), ['Discrepancy', 'Kind', 'Owner', 'Status'], 'data-item-discrepancies')
-    + rel('Insurance cover', d.coverages.map(x => [`<a data-opens-drawer href="${e(heritageCoverageUrl(x.id))}">${e(x.number)}</a>`, `${e(x.startDay)} to ${e(x.endDay)}`, e(money(x.sumInsuredMinor)), statusChip(x.status)]), ['Cover', 'Period', 'Sum insured', 'Status'], 'data-item-coverages')
-    + rel('Incidents', d.incidents.map(x => [`<a data-opens-drawer href="${e(heritageIncidentUrl(x.id))}">${e(x.number)}</a>`, e(x.kind), e(ist(x.reportedAt)), statusChip(x.status)]), ['Incident', 'Kind', 'Reported', 'Status'], 'data-item-incidents');
+  const related = rel('Ritual issues', d.issues.map(i => [`<a href="${e(heritageIssueUrl(i.id))}">${e(i.number)}</a>`, e(i.occasion), e(i.recipient), statusChip(i.status)]), ['Issue', 'Occasion', 'Recipient', 'Status'], 'data-item-issues')
+    + rel('Inspections', d.inspections.map(i => [`<a href="${e(heritageInspectionUrl(i.id))}">${e(i.number)}</a>`, e(i.inspector), e(i.line.outcome ?? 'not yet recorded'), statusChip(i.status)]), ['Inspection', 'Inspector', 'Found', 'Status'], 'data-item-inspections')
+    + rel('Discrepancies', d.discrepancies.map(x => [`<a href="${e(heritageDiscrepancyUrl(x.id))}">${e(x.number)}</a>`, e(words(x.kind)), e(x.owner), statusChip(x.status)]), ['Discrepancy', 'Kind', 'Owner', 'Status'], 'data-item-discrepancies')
+    + rel('Insurance cover', d.coverages.map(x => [`<a href="${e(heritageCoverageUrl(x.id))}">${e(x.number)}</a>`, `${e(x.startDay)} to ${e(x.endDay)}`, e(money(x.sumInsuredMinor)), statusChip(x.status)]), ['Cover', 'Period', 'Sum insured', 'Status'], 'data-item-coverages')
+    + rel('Incidents', d.incidents.map(x => [`<a href="${e(heritageIncidentUrl(x.id))}">${e(x.number)}</a>`, e(x.kind), e(ist(x.reportedAt)), statusChip(x.status)]), ['Incident', 'Kind', 'Reported', 'Status'], 'data-item-incidents');
   // The one or two things this person can do now come first, as path panels; every fact, list and history moves under More details.
   const turn = (title: string, detail: string, inner: string, attr: string) => `<div class="path-open hx-turn" data-heritage-turn="${attr}"><div class="path-head"><span class="path-eyebrow">Your turn</span><h3>${e(title)}</h3><p>${e(detail)}</p></div>${inner}</div>`;
   const strip = (html: string) => html.replace(/^<section[^>]*>\s*<h2[^>]*>[^<]*<\/h2>/, '').replace(/<\/section>$/, '');
@@ -247,7 +289,7 @@ function itemDrawer(d: ItemView, c: Choices | null, dir?: Directory) {
     value && turn(v.valuation ? 'Revalue' : 'Record its value', v.valuation ? `Recorded value ${money(v.valuation.valueMinor)}. Enter the new value and its basis.` : 'Enter the value and what it is based on (assay report, market rate or appraisal).', `<div class="path-act">${strip(value)}</div>`, 'value'),
   ].filter(Boolean).join('');
   const waiting = pending && !k.decideRevaluation ? `<div class="path-who hx-waiting"><b>Waiting: new value to be approved</b><div class="person-grid">${holders(dir, approverRoles(dir?.eoFinal), [v.custodian, v.recordedBy]).slice(0, 2).map(h => personCard({ ...h.p, you: h.p.login === d.personId }, h.role, 'Approves')).join('') || roleEmptyCard(approverRoles(dir?.eoFinal)[0]!, 'Approves')}</div></div>` : '';
-  const out = d.issue ? `<p class="path-wait"><b>Out for a ritual</b> ${e(issueWords[d.issue.status] ?? '')}. <a data-opens-drawer href="${e(heritageIssueUrl(d.issue.id))}">Open the issue</a></p>` : '';
+  const out = d.issue ? `<p class="path-wait"><b>Out for a ritual</b> ${e(issueWords[d.issue.status] ?? '')}. <a href="${e(heritageIssueUrl(d.issue.id))}">Open the issue</a></p>` : '';
   const essentials = `<div class="hx-essentials"><div><span class="path-kicker">Where it is</span><p class="hx-big" data-item-place="${v.status}">${e(itemWords[v.status] ?? words(v.status))}</p><small>${e(v.location ?? '')}${v.weightMilligrams !== undefined ? ' · ' + e(grams(v.weightMilligrams)) : ''}${v.condition ? ' · ' + e(label(conditionLabels, v.condition)) : ''}${v.valuation ? ' · ' + e(money(v.valuation.valueMinor)) : ''}</small></div>${v.custodian ? personByLogin(dir, v.custodian, 'asset-custodian', 'Custodian') : ''}</div>`;
   const reportFold = incident ? `<details class="path-more hx-report"><summary>Report loss, theft or damage</summary><div class="path-more-body">${strip(incident)}</div></details>` : '';
   const more = facts + section('Valuation history', valuationTable(v)) + related + section('Custody and change history', v.history?.length ? historyList(v.history) : '<p>No history.</p>') + trail(d.events);
@@ -275,7 +317,7 @@ function issueDrawer(d: DetailView, dir?: Directory) {
       input('weight', 'Weight on the scale now, in grams' + weightHint(i.handover?.weightMilligrams), `inputmode="decimal" pattern="\\d{1,6}(\\.\\d{1,3})?"${i.handover?.weightMilligrams !== undefined ? ' required' : ''}`) + select('condition', 'Condition now', conditionLabels, i.handover?.condition ?? item?.condition ?? 'good') + input('note', 'Note (optional)', 'maxlength="300"'), 'Receive back') : undefined,
   };
   const cancel = ['requested', 'authorised'].includes(i.status) && (i.requestedBy === me || k.authorise) ? sign('/v1/heritage/issues/cancel', 'heritage-issue-cancel', input('reason', 'Why it is cancelled', 'required minlength="5" maxlength="300"'), 'Cancel issue', true) : undefined;
-  const facts = kv([['Ornament', `<a data-opens-drawer href="${e(heritageItemUrl(i.valuableId))}">${e(item?.description ?? i.registerNumber)}</a>`], ['Register number', e(i.registerNumber)], ['Issue number', e(i.number)], ['Status', `<span data-issue-state="${i.status}">${statusChip(i.status)}</span> ${e(issueWords[i.status] ?? '')}`],
+  const facts = kv([['Ornament', i.recipient === me && k.recipient && !(k.custody || k.approve || k.authorise || k.insure || k.inspect) ? e(item?.description ?? i.registerNumber) : `<a href="${e(heritageItemUrl(i.valuableId))}">${e(item?.description ?? i.registerNumber)}</a>`], ['Register number', e(i.registerNumber)], ['Issue number', e(i.number)], ['Status', `<span data-issue-state="${i.status}">${statusChip(i.status)}</span> ${e(issueWords[i.status] ?? '')}`],
     ['Purpose', e(i.purpose)], ['Occasion', e(i.occasion)], ['Priest', e(nameOf(dir, i.recipient))], ['Asked by', e(nameOf(dir, i.requestedBy))], ['Out from', e(ist(i.outAt))], ['Back by', e(ist(i.dueBack))], ['Overdue since', i.overdueAt ? e(ist(i.overdueAt)) : ''],
     ['Authorised by', i.authorisation ? e(nameOf(dir, i.authorisation.by)) + (i.authorisation.authorityReference ? ' · ' + e(i.authorisation.authorityReference) : '') : ''], ['Handed over', i.handover ? `${e(nameOf(dir, i.handover.by))} · ${e(grams(i.handover.weightMilligrams))} · ${e(i.handover.condition)}` : ''],
     ['Acknowledged', i.acknowledgement ? e(nameOf(dir, i.acknowledgement.by)) + ' · ' + e(ist(i.acknowledgement.at)) : ''], ['Received back', i.receipt ? `${e(nameOf(dir, i.receipt.by))} · ${e(grams(i.receipt.weightMilligrams))} · ${e(i.receipt.condition)}` : '']]);
@@ -286,7 +328,7 @@ function issueDrawer(d: DetailView, dir?: Directory) {
 function inspectionDrawer(d: DetailView, dir?: Directory) {
   const i = d.doc as unknown as HeritageInspection, me = d.personId;
   const mine = i.inspector === me && i.status === 'open';
-  const rows = i.lines.map(l => [`<a data-opens-drawer href="${e(heritageItemUrl(l.valuableId))}">${e(l.registerNumber)}</a><br><small>${e(itemWords[l.expected.status] ?? words(l.expected.status))} · ${e(l.expected.location ?? 'no location')} · ${e(grams(l.expected.weightMilligrams))} · ${e(l.expected.condition ?? '')}</small>`,
+  const rows = i.lines.map(l => [`<a href="${e(heritageItemUrl(l.valuableId))}">${e(l.registerNumber)}</a><br><small>${e(itemWords[l.expected.status] ?? words(l.expected.status))} · ${e(l.expected.location ?? 'no location')} · ${e(grams(l.expected.weightMilligrams))} · ${e(l.expected.condition ?? '')}</small>`,
     l.outcome ? `<span data-line-outcome="${e(l.registerNumber)}:${l.outcome}">${statusChip(l.outcome === 'present' ? 'in_custody' : 'lost').replace(/>[^<]*</, `>${e(words(l.outcome))}<`)}</span><br><small>${e(grams(l.weightMilligrams))} · ${e(l.condition ?? '')} · ${e(l.location ?? '')}${l.discrepancyIds?.length ? ' · ' + l.discrepancyIds.length + ' discrepancy' : ''}</small>`
       : mine ? `<details><summary>Record what you found</summary>${form('/v1/heritage/inspections/line', 'heritage-inspection-line', hidden('inspection', i.id) + hidden('valuable', l.valuableId) + select('outcome', 'Found', [['present', 'Present'], ['missing', 'Missing'], ['out_on_issue', 'Out on issue']]) +
         input('weight', `Weight on the scale, in grams${l.expected.weightMilligrams !== undefined ? ' (register: ' + grams(l.expected.weightMilligrams) + ')' : ''}`, 'inputmode="decimal" pattern="\\d{1,6}(\\.\\d{1,3})?"') + select('condition', 'Condition', conditionLabels, l.expected.condition ?? 'good') + input('location', 'Location', `maxlength="120" value="${e(l.expected.location ?? '')}"`) + input('note', 'Note (required if missing)', 'maxlength="300"'), 'Record line')}</details>` : 'Not checked yet']);
@@ -310,7 +352,7 @@ function discrepancyDrawer(d: DetailView, dir?: Directory) {
   if (d.reports.length) actions.push(['incident', 'Reported as an incident']);
   const canRespond = x.status === 'open' && x.owner === me && d.can.custody;
   const respondForm = !actions.length
-    ? `<p>Report the loss or theft first. <a data-opens-drawer href="${e(heritageItemUrl(x.valuableId))}">Open ${e(d.item?.description ?? x.registerNumber)}</a> and choose Report loss, theft or damage, then come back here to pick the report.</p>`
+    ? `<p>Report the loss or theft first. <a href="${e(heritageItemUrl(x.valuableId))}">Open ${e(d.item?.description ?? x.registerNumber)}</a> and choose Report loss, theft or damage, then come back here to pick the report.</p>`
     : form('/v1/heritage/discrepancies/respond', 'heritage-discrepancy-respond', hidden('discrepancy', x.id) + select('action', 'What happened', actions) +
     textarea('explanation', 'Explain in a few sentences', 'required minlength="10" maxlength="400"') + (d.reports.length
       ? select('incident', 'Incident for this item', [['', 'Choose a report'], ...d.reports.map((i): [string,string] => [i.id, i.number + ' · ' + words(i.kind) + ' · ' + words(i.status)])]) : ''), 'Send my answer') + (x.kind === 'missing' ? '<p class="consequence">A missing item needs a loss or theft report; it closes only when that incident is closed.</p>' : '');
@@ -320,7 +362,7 @@ function discrepancyDrawer(d: DetailView, dir?: Directory) {
   if (canDecide) turns.push({ title: 'Decide', detail: `${nameOf(dir, x.response?.by ?? x.owner)} answered: "${x.response?.explanation ?? ''}"`, form: form('/v1/heritage/discrepancies/decide', 'heritage-discrepancy-decide', hidden('discrepancy', x.id) + select('decision', 'Decision', [['close', 'Close it'], ['send_back', 'Send it back']]) + input('reason', 'Reason', 'required minlength="5" maxlength="300"'), 'Record decision'), attr: 'decide' });
   const waiting = x.status === 'open' && !canRespond ? { heading: 'Waiting for an answer', text: `The custodian answers by ${x.dueDay}.`, cards: personByLogin(dir, x.owner, 'asset-custodian', 'Answers') }
     : x.status === 'responded' && !canDecide ? { heading: 'Waiting for a decision', text: 'Someone with approval power who neither owns nor answered it decides.', cards: holderCards(dir, approverRoles(dir?.eoFinal), [x.owner, x.response?.by], 'Decides') } : undefined;
-  const facts = kv([['Ornament', `<a data-opens-drawer href="${e(heritageItemUrl(x.valuableId))}">${e(d.item?.description ?? x.registerNumber)}</a>`], ['Number', e(x.number)], ['Status', `<span data-discrepancy-state="${x.status}">${statusChip(x.status)}</span>`], ['Source', e(x.source.number)],
+  const facts = kv([['Ornament', `<a href="${e(heritageItemUrl(x.valuableId))}">${e(d.item?.description ?? x.registerNumber)}</a>`], ['Number', e(x.number)], ['Status', `<span data-discrepancy-state="${x.status}">${statusChip(x.status)}</span>`], ['Source', e(x.source.number)],
     ['Facts', e(Object.entries(x.facts).map(([k, v]) => k + ' ' + v).join(', '))], ['Answers', e(nameOf(dir, x.owner))], ['Response due', e(x.dueDay)], ['Escalation', x.escalation ? chip(x.escalation, 'danger') : ''], ['Response', x.response ? e(nameOf(dir, x.response.by) + ': ' + x.response.explanation) : ''],
     ['Closed by', x.closure ? e(nameOf(dir, x.closure.by)) + ' · ' + e(x.closure.reason) : '']]);
   return drawer({ id: 'heritage-discrepancy-title', title: d.item?.description ?? x.number, subtitle: `Discrepancy · ${words(x.kind)}`, close: heritageUrl,
@@ -340,7 +382,7 @@ function coverageDrawer(d: DetailView, dir?: Directory) {
   const waiting = c.status === 'proposed' && !canDecide ? { heading: 'Waiting for approval', text: 'Someone with approval power other than the proposer approves.', cards: holderCards(dir, approverRoles(dir?.eoFinal), [c.proposedBy], 'Approves') }
     : c.status === 'approved' && !d.can.insure ? { heading: 'Approved, waiting to be bound', text: 'The accountant binds it with the insurer.', cards: holderCards(dir, ['accountant'], [], 'Binds') } : undefined;
   const facts = kv([['Number', e(c.number)], ['Status', `<span data-coverage-state="${c.status}">${statusChip(c.status)}</span>`], ['Period', `${e(c.startDay)} to ${e(c.endDay)}`], ['Sum insured', e(money(c.sumInsuredMinor))], ['Premium', e(money(c.premiumMinor))],
-    ['Proposed by', e(nameOf(dir, c.proposedBy))], ['Approved by', c.approval ? e(nameOf(dir, c.approval.by)) : ''], ['Policy reference', c.binding ? e(c.binding.policyReference) + ' (simulated)' : ''], ['Renewal of', c.renewalOf ? e(c.renewalOf) : ''], ['Items', c.items.map(id => `<a data-opens-drawer href="${e(heritageItemUrl(id))}">${e(id.slice(0, 8))}</a>`).join(', ')]]);
+    ['Proposed by', e(nameOf(dir, c.proposedBy))], ['Approved by', c.approval ? e(nameOf(dir, c.approval.by)) : ''], ['Policy reference', c.binding ? e(c.binding.policyReference) + ' (simulated)' : ''], ['Renewal of', c.renewalOf ? e(c.renewalOf) : ''], ['Items', c.items.map(id => `<a href="${e(heritageItemUrl(id))}">${e(id.slice(0, 8))}</a>`).join(', ')]]);
   return drawer({ id: 'heritage-coverage-title', title: `Insurance cover with ${c.insurerName}`, subtitle: `${c.startDay} to ${c.endDay} · ${money(c.sumInsuredMinor)}`, close: heritageUrl,
     body: recordCard({ kicker: 'Insurance cover · ' + c.number, attr: 'coverage:' + c.status, lead: c.status === 'proposed' ? 'Proposed, waiting for approval.' : c.status === 'approved' ? 'Approved, not yet bound with the insurer.' : ['bound', 'renewed'].includes(c.status) ? `In force until ${c.endDay}.` : `Cover ${words(c.status)}.`,
       turns, waiting, help: needHelp('Call the person named above if the cover start date is close.'), more: facts + section('History', historyList(c.history)) + trail(d.events) }) });
@@ -365,7 +407,7 @@ function incidentDrawer(d: DetailView, dir?: Directory) {
     form: form('/v1/heritage/incidents/note', 'heritage-incident-note', hidden('incident', i.id) + textarea('note', 'Note', 'required minlength="5" maxlength="400"'), 'Add note') });
   const waiting = open && !canClose && !turns.some(t => !t.fold) ? { heading: 'Waiting', text: i.kind === 'damage' && ['reported', 'investigating'].includes(i.status) ? 'The custodian records the repair; then someone with approval power closes it.' : 'Someone with approval power who neither reported it nor holds the ornament closes it.',
     cards: personByLogin(dir, d.item?.custodian, 'asset-custodian', 'Custodian') + holderCards(dir, approverRoles(dir?.eoFinal), [i.reportedBy, d.item?.custodian], 'Closes') } : undefined;
-  const facts = kv([['Ornament', `<a data-opens-drawer href="${e(heritageItemUrl(i.valuableId))}">${e(d.item?.description ?? i.registerNumber)}</a>`], ['Number', e(i.number)], ['Status', `<span data-incident-state="${i.status}">${statusChip(i.status)}</span>`],
+  const facts = kv([['Ornament', `<a href="${e(heritageItemUrl(i.valuableId))}">${e(d.item?.description ?? i.registerNumber)}</a>`], ['Number', e(i.number)], ['Status', `<span data-incident-state="${i.status}">${statusChip(i.status)}</span>`],
     ['Discovered', e(ist(i.discoveredAt))], ['Reported', `${e(nameOf(dir, i.reportedBy))} · ${e(ist(i.reportedAt))}${i.lateReport ? ' ' + chip('Late', 'warn') : ''}`], ['Description', e(i.description)], ['Police reference', i.policeReference ? e(i.policeReference) : ''],
     ['Escalation', i.escalation ? chip('Ministry', 'danger') : ''], ['Claim', i.claim ? `${e(i.claim.coverageNumber)} · ${e(i.claim.insurerRef)} · ${e(money(i.claim.amountMinor))} · ${e(i.claim.status)}${i.claim.settledMinor !== undefined ? ' · ' + e(money(i.claim.settledMinor)) : ''} (simulated)` : ''],
     ['Recovery', i.recovery ? `${e(nameOf(dir, i.recovery.by))} · ${e(i.recovery.condition)}` : ''], ['Repair', i.repair ? `${e(nameOf(dir, i.repair.by))} · ${e(i.repair.condition)} · ${e(i.repair.workReference)}` : ''], ['Closure', i.closure ? `${e(nameOf(dir, i.closure.by))} · ${e(i.closure.outcome)} · ${e(i.closure.reason)}` : '']]);
@@ -399,31 +441,37 @@ export async function heritageTemplePage(svc: HospitalityServices, session: stri
   const h = need(svc);
   const v = await h.heritageOps.overview(session);
   const dir = people ? await people(v.temple.id, v.personId).catch(() => undefined) : undefined;
-  const main = registerPage(v, name, dir);
-  if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: intakeDrawer(v, dir) };
-  if (b === 'notifications' && !c) return { main, drawer: inboxDrawer(await h.heritageOps.notifications(session), dir) };
-  if (b === 'inspections' && c === 'new') return { main, drawer: newInspectionDrawer(v) };
-  if (b === 'coverages' && c === 'new') return { main, drawer: newCoverageDrawer(v) };
-  if (!c) return null;
+  // Whoever decides or runs the module sees Today; the people who do the work see My work first.
+  const board = !!dir && ['heritage-administrator', 'executive-officer', 'appointed-administrator', 'finance-approver'].some(role => (dir.people[role] ?? []).some(p => (p.personId ?? p.login) === v.personId)) || v.can.approve || v.can.authorise;
+  if (!b) return { main: homePage(v, name, dir, board) };
+  if (b === 'notifications' && !c) return { main: inboxDrawer(await h.heritageOps.notifications(session), dir) };
+  if (b === 'new' && !c) return { main: intakeDrawer(v, dir) };
+  if (b === 'inspections' && c === 'new') return { main: newInspectionDrawer(v) };
+  if (b === 'coverages' && c === 'new') return { main: newCoverageDrawer(v) };
+  if (!c) {
+    if (b === 'work') return { main: homePage(v, name, dir, false) };
+    if (v.mode === 'recipient') return null;
+    const jobs: Record<string, (v: Overview, name: string, dir?: Directory) => Panel> = { register: registerListPage, valuation: valuationPage, rituals: ritualsPage, inspections: inspectionsPage, insurance: insurancePage, incidents: incidentsPage, history: historyPage };
+    return jobs[b] ? { main: jobs[b]!(v, name, dir) } : null;
+  }
   if (b === 'items') {
     const d = await optional(() => h.heritageOps.item(session, c));
     if (!d) return null;
     const choices = d.can.requestIssue ? await optional(() => h.heritageOps.choices(session)) : null;
-    return { main, drawer: itemDrawer(d, choices, dir) };
+    return { main: itemDrawer(d, choices, dir) };
   }
   const kinds = { issues: 'issue', inspections: 'inspection', discrepancies: 'discrepancy', coverages: 'coverage', incidents: 'incident' } as const;
   const kind = (kinds as Record<string, 'issue' | 'inspection' | 'discrepancy' | 'coverage' | 'incident'>)[b];
   if (!kind) return null;
   const d = await optional(() => h.heritageOps.detail(session, kind, c));
   if (!d) return null;
-  return { main, drawer: kind === 'issue' ? issueDrawer(d, dir) : kind === 'inspection' ? inspectionDrawer(d, dir) : kind === 'discrepancy' ? discrepancyDrawer(d, dir) : kind === 'coverage' ? coverageDrawer(d, dir) : incidentDrawer(d, dir) };
+  return { main: kind === 'issue' ? issueDrawer(d, dir) : kind === 'inspection' ? inspectionDrawer(d, dir) : kind === 'discrepancy' ? discrepancyDrawer(d, dir) : kind === 'coverage' ? coverageDrawer(d, dir) : incidentDrawer(d, dir) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Ministry
 function ministryPage(v: MinistryView) {
-  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryHeritageTempleUrl(x.temple.id))}" data-ministry-heritage="${e(x.temple.id)}"><strong>${e(x.temple.name)}</strong></a><br><small><span data-ministry-heritage-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? 'switched on' : e(words(x.module))}</span></small>`,
+  const rows = v.rows.map(x => [`<a href="${e(ministryHeritageTempleUrl(x.temple.id))}" data-ministry-heritage="${e(x.temple.id)}"><strong>${e(x.temple.name)}</strong></a><br><small><span data-ministry-heritage-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? 'switched on' : e(words(x.module))}</span></small>`,
     `${x.total} items${x.valueMinor !== undefined ? ' · ' + e(money(x.valueMinor)) : ''}${x.unvalued ? '<br><small>' + x.unvalued + ' not valued</small>' : ''}`, `${x.out} out${x.overdueOut ? ' ' + chip(x.overdueOut + ' overdue', 'danger') : ''}${x.inspectionsDue ? '<br><small>' + x.inspectionsDue + ' inspections due</small>' : ''}`,
     [`<span data-ministry-heritage-discrepancies="${e(x.temple.id)}:${x.discrepanciesOpen}:${x.discrepanciesMinistry}">${x.discrepanciesOpen} discrepancies</span>${x.discrepanciesMinistry ? ' ' + chip(x.discrepanciesMinistry + ' escalated to you', 'danger') : ''}`,
       `<span data-ministry-heritage-incidents="${e(x.temple.id)}:${x.incidentsOpen}">${x.incidentsOpen} open incidents</span>${x.writtenOff ? ' · ' + x.writtenOff + ' written off' : ''}`].join('<br>'),
@@ -444,17 +492,17 @@ function ministryPage(v: MinistryView) {
     ...v.rows.filter(x => x.discrepanciesMinistry || x.overdueOut || x.incidentsOpen || x.uninsured).map(x => ({ title: x.temple.name, attr: 'temple:' + x.temple.id, href: ministryHeritageTempleUrl(x.temple.id), action: 'Open temple', tone: (x.discrepanciesMinistry || x.overdueOut ? 'urgent' : 'normal') as 'urgent' | 'normal',
       sub: [x.discrepanciesMinistry ? `${x.discrepanciesMinistry} discrepancy escalated to the Ministry` : '', x.overdueOut ? `${x.overdueOut} ornament(s) overdue from a ritual` : '', x.incidentsOpen ? `${x.incidentsOpen} open loss or damage incident(s)` : '', x.uninsured ? `${x.uninsured} item(s) uninsured` : ''].filter(Boolean).join(' · ') })),
   ];
-  return drawer({ id: 'page-title', title: 'Temple jewellery and heritage', subtitle: `${v.scope.jurisdiction ? 'Temples in your district' : 'Temples in your state'} · ${v.today}`, close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryHeritageRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-heritage-rules>Rules for this module</a>`,
+  return drawer({ id: 'page-title', title: 'Temple jewellery and heritage', subtitle: `${v.scope.jurisdiction ? 'Temples in your district' : 'Temples in your state'} · ${v.today}`, close: '/ministry', back: '/ministry', backLabel: 'Ministry',
+    actions: `<a class="button btn-secondary" href="${ministryHeritageRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-heritage-rules>Rules for this module</a>`,
     body: workCard(work, 'Needs your attention', 'Nothing needs the Ministry right now: no escalations, overdue returns, open incidents or uninsured items in your temples.') +
-      `<p class="note" data-heritage-rules-pending="${missing}">${missing ? `${missing} rule(s) still wait for a departmental decision. Until every rule is decided, temples can use this module only with test data.` : 'Every rule has a departmental decision.'} <a data-opens-drawer href="${ministryHeritageRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}">See the rules</a></p>` +
+      `<p class="note" data-heritage-rules-pending="${missing}">${missing ? `${missing} rule(s) still wait for a departmental decision. Until every rule is decided, temples can use this module only with test data.` : 'Every rule has a departmental decision.'} <a href="${ministryHeritageRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}">See the rules</a></p>` +
       section('Temples', table({ caption: 'Jewellery and heritage by temple', head: ['Temple', 'Register', 'Out for rituals', 'Problems', 'Insurance'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-heritage-table' })) + modules +
       '<details class="path-more hx-about"><summary>What the Ministry sees here</summary><div class="path-more-body"><p>Read only. Register counts, recorded value (where the rule allows), items out on issue, inspections due, discrepancies, incidents and insurance status for the temples in your scope. Item descriptions, people\'s names and police references stay with each temple; nothing can be recorded or changed from here.</p></div></details>' });
 }
 function ministryTempleDrawer(t: MinistryTemple) {
   const items = t.items.map(x => [e(x.registerNumber) + ('description' in x && x.description ? '<br><small>' + e(String(x.description)) + '</small>' : ''), e(words(x.kind)), `<span data-ministry-item-status="${e(x.registerNumber)}:${x.status}">${statusChip(x.status)}</span>`, x.condition ? e(x.condition) : '—',
     'valueMinor' in x ? e(money(x.valueMinor as number)) : 'hidden', insuranceChip(x.insurance) + (x.inspectionDue ? ' ' + chip('Inspection due', 'warn') : '')]);
-  return drawer({ id: 'ministry-heritage-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${districtName(t.temple.jurisdiction)} · read only`, close: ministryHeritageUrl,
+  return drawer({ id: 'ministry-heritage-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${districtName(t.temple.jurisdiction)} · read only`, close: ministryHeritageUrl, back: ministryHeritageUrl, backLabel: 'Heritage',
     body: table({ caption: 'Register', head: ['Item', 'Kind', 'Status', 'Condition', 'Value', 'Checks'], attrs: 'data-ministry-heritage-items', rows: items, empty: 'No items.' }) +
       section('Open discrepancies', table({ caption: 'Discrepancies', head: ['Number', 'Item', 'Kind', 'Status', 'Escalation'], attrs: 'data-ministry-heritage-discrepancy-list', rows: t.discrepancies.map(d => [e(d.number), e(d.registerNumber), e(words(d.kind)), e(d.status), d.escalation ? chip(d.escalation, 'danger') : '—']), empty: 'None.' })) +
       section('Incidents', table({ caption: 'Incidents', head: ['Number', 'Item', 'Kind', 'Status', 'Claim'], attrs: 'data-ministry-heritage-incident-list', rows: t.incidents.map(i => [e(i.number), e(i.registerNumber), e(i.kind) + (i.late ? ' ' + chip('late report', 'warn') : ''), e(i.status), i.claim ? e(i.claim) : '—']), empty: 'None.' })) +
@@ -476,11 +524,11 @@ function ministryRulesDrawer(v: RulesView, settings: HeritageSettings) {
   const rows = v.rules.map(r => {
     const def = heritageRules.find(x => x.id === r.id)!;
     const proposed = Object.keys(def.parameters).map(k => `${k}: ${JSON.stringify((settings as unknown as Record<string, unknown>)[k])}`).join('; ');
-    return [`<a data-opens-drawer href="${e(ministryHeritageRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
+    return [`<a href="${e(ministryHeritageRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
   });
-  return drawer({ id: 'rules-title', title: 'Jewellery and heritage rules JH-1 to JH-10', subtitle: `${v.scope.stateScope} · ${districtName(v.scope.jurisdiction)}`, close: ministryHeritageUrl,
+  return drawer({ id: 'rules-title', title: 'Jewellery and heritage rules JH-1 to JH-10', subtitle: `${v.scope.stateScope} · ${districtName(v.scope.jurisdiction)}`, close: ministryHeritageUrl, back: ministryHeritageUrl, backLabel: 'Heritage',
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the module stays blocked until every rule is decided.</p>' +
       `<form class="filters filters-inline" method="get" action="${ministryHeritageRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-heritage-rules', rows, empty: '' }) });
@@ -503,22 +551,22 @@ function ministryRuleDrawer(v: RulesView, ruleId: string, settings: HeritageSett
   const versions = table({ caption: 'Versions', head: ['Version', 'Status', 'Parameters', 'Proposed', 'Review', 'Decision'], attrs: 'data-rule-versions',
     rows: r.versions.map(x => [String(x.version), `<span data-rule-version="${x.version}:${e(x.status)}${x.synthetic ? ':synthetic' : ''}">${e(x.status)}${x.synthetic ? ' (synthetic)' : ''}</span>`, `<small>${e(JSON.stringify(x.parameters))}</small>`, `${e(x.proposedBy)} · ${e(ist(x.proposedAt))}`,
       x.review ? `${e(x.review.by)}: ${e(x.review.recommendation)}` : '—', x.decision ? `${e(x.decision.outcome)} · ${e(x.decision.orderReference)} (${e(x.decision.orderDate)}) · ${e(x.decision.authority)} · recorded by ${e(x.decision.by)}` : '—']), empty: 'No versions yet.' });
-  return drawer({ id: 'rule-title', title: `${ruleId} ${def.title}`, subtitle: r.approved ? `Approved version ${r.approved.version}${r.approved.synthetic ? ' (synthetic fixture, local only)' : ''}` : 'Pending departmental decision', close: ministryHeritageRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction),
+  return drawer({ id: 'rule-title', title: `${ruleId} ${def.title}`, subtitle: r.approved ? `Approved version ${r.approved.version}${r.approved.synthetic ? ' (synthetic fixture, local only)' : ''}` : 'Pending departmental decision', back: ministryHeritageRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction), backLabel: 'Rules', close: ministryHeritageRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction),
     body: `<p><strong>Proposed rule:</strong> ${e(def.rule)}</p><p><strong>Rationale:</strong> ${e(def.rationale)}</p><p><strong>Required approver:</strong> ${e(def.approver)}</p>` + versions + propose + review + decide });
 }
 export async function heritageMinistryPage(svc: HospitalityServices, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
   const h = { ...need(svc), rules: svc.rules };
   // Registry operators and approvers without oversight permission reach the rules and module changes only.
   const v = await h.heritageOps.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
-  const main = v ? ministryPage(v) : drawer({ id: 'page-title', title: 'Temple jewellery and heritage', subtitle: 'Rules', close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryHeritageRulesUrl}" data-ministry-heritage-rules>Rules JH-1 to JH-10</a>`, body: '<p class="note">Your assignment does not include oversight of temple jewellery and heritage; you can work on its rules.</p>' });
+  const main = v ? ministryPage(v) : drawer({ id: 'page-title', title: 'Temple jewellery and heritage', subtitle: 'Rules', close: '/ministry', back: '/ministry', backLabel: 'Ministry',
+    actions: `<a class="button btn-secondary" href="${ministryHeritageRulesUrl}" data-ministry-heritage-rules>Rules JH-1 to JH-10</a>`, body: '<p class="note">Your assignment does not include oversight of temple jewellery and heritage; you can work on its rules.</p>' });
   if (!v && b === 'temples') return null;
   if (!b) return { main };
-  if (b === 'temples' && c) return { main, drawer: ministryTempleDrawer(await h.heritageOps.ministryTemple(session, c)) };
+  if (b === 'temples' && c) return { main: ministryTempleDrawer(await h.heritageOps.ministryTemple(session, c)) };
   if (b === 'rules') {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'JH' });
-    if (!c) return { main, drawer: ministryRulesDrawer(rv, heritageDefaults) };
-    if (rv.rules.some(r => r.id === c)) return { main, drawer: ministryRuleDrawer(rv, c, heritageDefaults) };
+    if (!c) return { main: ministryRulesDrawer(rv, heritageDefaults) };
+    if (rv.rules.some(r => r.id === c)) return { main: ministryRuleDrawer(rv, c, heritageDefaults) };
   }
   return null;
 }

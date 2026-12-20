@@ -638,11 +638,23 @@ export function makeHeritageOps(ctx: HeritageContext) {
           can(op,P.approve,place,{initiatorPersonId:c.proposedBy,amountMinor:c.sumInsuredMinor})) pendingDecisions.add(c.id);
         for (const d of discrepancies) if (d.status === 'responded' && ![d.owner,d.response?.by].includes(me) &&
           can(op,P.approve,place,{initiatorPersonId:d.response?.by ?? d.owner,amountMinor:d.valueMinor ?? 0})) pendingDecisions.add(d.id);
+        // The other approvals, so the pages and the bell show them to the named approver (read only; the services decide exactly as before): a new
+        // value that needs a second person (the item's id), an inspection waiting for its countersignature, and a loss, theft or damage report ready to close.
+        for (const item of items) {
+          const pending = item.pendingRevaluation ? item.valuations?.findLast(x => x.status === 'pending') : undefined;
+          if (pending && ![pending.by, item.custodian, item.recordedBy].includes(me) && can(op,P.approve,place,{initiatorPersonId:pending.by,amountMinor:pending.valueMinor})) pendingDecisions.add(item.id);
+        }
+        for (const i of inspections) if (i.status === 'submitted' && i.inspector !== me && can(op,P.authorise,place,{initiatorPersonId:i.inspector,amountMinor:0})) pendingDecisions.add(i.id);
+        for (const i of incidents) {
+          const item = byId.get(i.valuableId);
+          const ready = i.open && (['repaired','recovered'].includes(i.status) || (!!i.claim && i.claim.status !== 'lodged'));
+          if (ready && item && ![i.reportedBy,item.custodian].includes(me) && can(op,P.approve,place,{initiatorPersonId:i.reportedBy,amountMinor:s.writeOffApproval ? valueOf(item) : 0})) pendingDecisions.add(i.id);
+        }
       }
       const view = {
         pendingDecisions: [...pendingDecisions],
         temple, today, mode: full ? 'register' as const : 'recipient' as const, personId: me, moduleState: state, settings: s, sources: eff.sources, missing: eff.missing, policy: eff.policy, productionReady: eff.productionReady,
-        can: { intake: can(op, P.custody, place), inspect: P.inspect.some(p => can(op, p, place)), insure: can(op, P.insure, place), report: P.report.some(p => can(op, p, place)), requestIssue: P.requestIssue.some(p => can(op, p, place)) },
+        can: { approve: can(op, P.approve, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }), authorise: can(op, P.authorise, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }), value: can(op, P.value, place), intake: can(op, P.custody, place), inspect: P.inspect.some(p => can(op, p, place)), insure: can(op, P.insure, place), report: P.report.some(p => can(op, p, place)), requestIssue: P.requestIssue.some(p => can(op, p, place)) },
         crew, kinds: { insurers: options.insurer?.insurers ?? [], simulated: !!options.insurer?.simulated },
       };
       if (!full) return { ...view, items: items.filter(v => v.issue?.recipient === me).map(v => ({ ...v, history: undefined, inspectionDue: false, revaluationDue: false })), issues: mineIssues, inspections: [], discrepancies: [], coverages: [], incidents: [], insurance: {} as Record<string, never>, underInsured: [] as string[] };
