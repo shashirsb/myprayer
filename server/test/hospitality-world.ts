@@ -9,8 +9,8 @@ import { harness } from './demo-harness.ts';
 export type T = 'a' | 'b';
 // 2027-01-10 10:00 IST.
 export const startAt = Date.parse('2027-01-10T04:30:00Z');
-export async function hospitalityWorld(options: { activate?: { accommodation?: T[]; prasada?: T[]; rituals?: T[]; sanitation?: T[]; governance?: T[]; festivals?: T[]; amenities?: T[]; heritage?: T[]; estate?: T[]; oversight?: T[]; tenders?: T[]; mantapa?: T[]; publications?: T[]; education?: T[]; goshala?: T[]; scholarships?: T[]; affiliates?: T[] }; startAt?: number } = {}) {
-  const h = await harness({ startAt: options.startAt ?? startAt });
+export async function hospitalityWorld(options: { env?: Record<string, string>; activate?: { accommodation?: T[]; prasada?: T[]; rituals?: T[]; sanitation?: T[]; governance?: T[]; festivals?: T[]; amenities?: T[]; heritage?: T[]; estate?: T[]; oversight?: T[]; tenders?: T[]; mantapa?: T[]; publications?: T[]; education?: T[]; goshala?: T[]; scholarships?: T[]; affiliates?: T[] }; startAt?: number } = {}) {
+  const h = await harness({ startAt: options.startAt ?? startAt, ...(options.env ? { env: options.env } : {}) });
   const minute = () => h.advance(61_000);   // sign-in is throttled to 5 per login per minute
   const operator = await h.signIn(demoRegistryOperator, 'registry-operator@syn-state');
   const approver = await h.signIn(demoRegistryApprover, 'registry-approver@syn-state@syn-dist-1');

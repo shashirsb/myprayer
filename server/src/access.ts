@@ -1205,16 +1205,20 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // review contacts already show. A temple viewer sees only its own temple; contract staff and outside teams are never listed, and a contract
     // viewer gets nothing. Holders say which role seat gives them the permission; case and work-order bindings are not checked here (the service's
     // own panel and sanctioner lists do that).
-    async staffDirectory(raw: string, institution: string, permissions: string[]): Promise<{ people: Record<string, { name: string; phone?: string; you?: boolean }>;
+    async staffDirectory(raw: string, institution: string, permissions: string[], options: { contractorsMayRead?: boolean } = {}): Promise<{ people: Record<string, { name: string; phone?: string; you?: boolean }>;
       holders: Record<string, { personId: string; role: string }[]> }> {
       const { account, assignment: a } = await context(raw);
       const out = { people: {} as Record<string, { name: string; phone?: string; you?: boolean }>, holders: {} as Record<string, { personId: string; role: string }[]> };
-      if (!a || !store.staffAt || a.contract || assignmentWorkspace(a.role) !== 'temple' || a.institution !== institution) return out;
+      // Contract staff see nobody, except where a screen asks for it (Tenders, Contracts and Works: a contractor sees the name and work mobile of the
+      // temple people who act on their contract, and nobody else).
+      const contractor = !!a && (!!a.contract || a.role === 'works-contractor');
+      if (!a || !store.staffAt || (a.contract && !options.contractorsMayRead) || assignmentWorkspace(a.role) !== 'temple' || a.institution !== institution) return out;
       const now = clock();
       const staff = (await store.staffAt(institution).catch(() => [])).filter(p => p.enabled && !p.developmentTester);
       for (const p of staff) {
         const seats = openAssignments(p, now).filter(x => x.institution === institution && !x.contract);
         if (!seats.length) continue;
+        if (contractor && options.contractorsMayRead && !seats.some(x => permissions.some(permission => grantedPermissions(x).includes(permission)))) continue;
         out.people[p.personId] = { name: p.displayName ?? p.staffLogin ?? p.personId, ...(p.contact?.mobile ? { phone: p.contact.mobile } : {}), ...(p.personId === account.personId ? { you: true } : {}) };
         for (const permission of new Set(permissions)) {
           const seat = seats.find(x => grantedPermissions(x).includes(permission) &&

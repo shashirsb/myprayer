@@ -12,7 +12,7 @@ import { rupees } from './fund-policy.ts';
 import type { Tender, TenderVendor, WorksBill, WorksContract } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
 import { chip, table } from './layout.ts';
-import { btn, card, contractRows, eoWords, marketUrl, nameOf as personNameOf, todayPage, vendorsUrl } from './tenders-board.ts';
+import { btn, card, contractRows, eoWords, marketUrl, nameOf as personNameOf, todayPage, vendorsUrl, whoDoesWhat } from './tenders-board.ts';
 import type { Market as BoardMarket, Ov } from './tenders-board.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PilotRules } from './pilot-rules.ts';
@@ -317,6 +317,13 @@ function billsDrawer(v: ContractView, dir: Directory = noDirectory) {
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
+}
+// A works contractor whose seat is not yet linked to a tender contract (for example one bound only to a maintenance work order): a clear page, never blank or refused.
+export function noContractPage(templeName: string, dir: Directory, workRef?: string) {
+  const body = card('You have no tender contract yet', `<p>${workRef ? `Your seat is linked to work order <b>${escapeHtml(workRef)}</b>, which is not a tender contract. ` : ''}A contract appears here as soon as the temple links your company to a tender and drafts the contract.</p>`
+    + `<p><b>Next step:</b> ask the people below to link your seat to your tender (they will need your vendor registration number). Nothing is wrong with your sign-in.</p>`)
+    + card('Who to ask', whoDoesWhat(dir, { can: {} }));
+  return drawer({ id: 'page-title', title: 'My contract', subtitle: `${templeName} · nothing to do yet`, close: '/temple', back: '/temple', backLabel: 'Overview', body });
 }
 export async function tendersTemplePage(h: H, session: string, name: string, [b, c, d]: (string | undefined)[], dir: Directory = noDirectory): Promise<Routed> {
   const v = await h.tenders.overview(session);

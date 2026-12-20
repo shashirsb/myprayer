@@ -372,7 +372,13 @@ test('staff artwork is served from an allow-list and matches the approved site a
   assert.match(await script.text(), /Escape/);
   const page = await fetch(base + '/staff/sign-in');
   assert.match(page.headers.get('content-security-policy')!, /img-src 'self'/);
-  assert.match(await page.text(), /\/staff\/art\/temple-login/);
+  const signIn = await page.text();
+  assert.match(signIn, /\/staff\/art\/mytemple-logo-large/, 'the sign-in left panel shows the large mytemple logo');
+  assert.doesNotMatch(signIn, /temple-login/, 'the photo is gone from the sign-in page');
+  assert.doesNotMatch(signIn, /class="topbar"/, 'the sign-in page has no header bar');
+  const logo = await fetch(base + '/staff/art/mytemple-logo-large');
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get('content-type'), 'image/png');
 });
 
 test('the Temple workspace uses the shared shell: role-aware sidebar, approved art or work tiles, and permission details in the contextual drawer', async () => {

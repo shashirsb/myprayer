@@ -16,6 +16,7 @@ import { toPaise } from './fund-policy.ts';
 import { Refusal, Retry, addDays, daysBetween, keyPattern, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { Tender, WorksAmendment, WorksBill, WorksContract, WorksItem, WorksMeasurement, WorksMilestone } from './hospitality-store.ts';
 import { grantedPermissions } from './roles.ts';
+import { autoApprove, eoOwnReason, isEoOwn, ownMark } from './eo-own.ts';
 import { istDay } from './settlement.ts';
 import { P, current, entry, fingerprint, flag, intOf, itemCodePattern, lines, percentOf } from './tenders.ts';
 import type { TenderCtx } from './tenders.ts';
@@ -96,7 +97,7 @@ export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
   }
   const active = (c: WorksContract) => { if (c.status !== 'active') throw new Refusal('contract_not_active', 409, { status: c.status }); };
 
-  return {
+  const works = {
     // ---- Contract (TW-7): from the award of a tender of this temple. ----
     async createContract(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'works.contract.create');
@@ -173,12 +174,14 @@ export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
     // Execution: a sanctioner bound to the tender who did not draft the contract (authority instrument covering the value).
     async execute(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'works.contract.execute');
-      const { c, place } = await contractFor(op, body.contract, [P.award], x => ({ initiatorPersonId: x.draftedBy, amountMinor: x.valueMinor }));
-      const reason = reasonOf(body);
+      const pre = typeof body.contract === 'string' && uuidPattern.test(body.contract) ? await store.get('worksContracts', body.contract) : null;
+      const own = isEoOwn(body, op.actor, pre?.institution, pre?.draftedBy);
+      const { c, place } = await contractFor(op, body.contract, [P.award], x => ({ initiatorPersonId: own ? ownMark(op) : x.draftedBy, amountMinor: x.valueMinor }));
+      const reason = reasonOf(body) ?? (own ? eoOwnReason : null);
       if (!reason) return refuse(op, 'reason_required', 400, place, c.id);
       const tender = await store.get('tenders', c.tenderId);
       if (tender?.award?.signatures.some(s => s.by === op.actor.personId) && false) return refuse(op, 'signed_award', 403, place, c.id);
-      const authority = decide(op, P.award, place, { caseId: c.workRef, initiatorPersonId: c.draftedBy, amountMinor: c.valueMinor });
+      const authority = decide(op, P.award, place, { caseId: c.workRef, initiatorPersonId: own ? ownMark(op) : c.draftedBy, amountMinor: c.valueMinor });
       return guarded(op, place, c.id, async tx => {
         await activeIn(tx, c.institution, 'tenders');
         const f = await fresh(tx, c.id, versionOf(body));
@@ -239,14 +242,15 @@ export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
     async decideAmendment(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'works.amendment.decide');
       const a = typeof body.amendment === 'string' && uuidPattern.test(body.amendment) ? await store.get('worksAmendments', body.amendment) : null;
-      const { c, place, s } = await contractFor(op, a?.contractId ?? body.amendment, [P.award], () => ({ initiatorPersonId: a?.proposedBy, amountMinor: (a ? 0 : 0) + (a?.deltaMinor ?? 0) + 0 }));
+      const own = isEoOwn(body, op.actor, a?.institution, a?.proposedBy);
+      const { c, place, s } = await contractFor(op, a?.contractId ?? body.amendment, [P.award], () => ({ initiatorPersonId: own ? ownMark(op) : a?.proposedBy, amountMinor: (a ? 0 : 0) + (a?.deltaMinor ?? 0) + 0 }));
       void s;
       const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
-      const reason = reasonOf(body);
+      const reason = reasonOf(body) ?? (own ? eoOwnReason : null);
       if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, a!.id);
       // The sanctioner's instrument must cover the revised contract value (TW-8).
       const revised = c.valueMinor + a!.deltaMinor;
-      const authority = decide(op, P.award, place, { caseId: c.workRef, initiatorPersonId: a!.proposedBy, amountMinor: revised });
+      const authority = decide(op, P.award, place, { caseId: c.workRef, initiatorPersonId: own ? ownMark(op) : a!.proposedBy, amountMinor: revised });
       if (!authority) return refuse(op, 'value_above_authority', 403, place, a!.id, { revisedMinor: revised });
       return guarded(op, place, a!.id, async tx => {
         await activeIn(tx, c.institution, 'tenders');
@@ -317,11 +321,12 @@ export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
       const op = await operation(session, 'works.milestone.certify');
       const pre = typeof body.contract === 'string' && uuidPattern.test(body.contract) ? await store.get('worksContracts', body.contract) : null;
       const target = pre?.milestones.find(x => x.id === body.milestone);
-      const { c, place } = await contractFor(op, body.contract, [P.certify], () => ({ initiatorPersonId: target?.progressBy, amountMinor: Math.round((pre?.valueMinor ?? 0) * (target?.weight ?? 0) / 100) }));
+      const own = isEoOwn(body, op.actor, pre?.institution, target?.progressBy);
+      const { c, place } = await contractFor(op, body.contract, [P.certify], () => ({ initiatorPersonId: own ? ownMark(op) : target?.progressBy, amountMinor: Math.round((pre?.valueMinor ?? 0) * (target?.weight ?? 0) / 100) }));
       const m = c.milestones.find(x => x.id === body.milestone);
-      const decision = body.decision === 'certify' || body.decision === 'return' ? body.decision : null, note = text(body.note, 5, 250);
+      const decision = body.decision === 'certify' || body.decision === 'return' ? body.decision : null, note = text(body.note, 5, 250) ?? (own ? eoOwnReason : null);
       if (!m || !decision || !note) return refuse(op, 'invalid_decision', 400, place, c.id);
-      const authority = decide(op, P.certify, place, { caseId: c.workRef, initiatorPersonId: m.progressBy, amountMinor: Math.round(c.valueMinor * m.weight / 100) });
+      const authority = decide(op, P.certify, place, { caseId: c.workRef, initiatorPersonId: own ? ownMark(op) : m.progressBy, amountMinor: Math.round(c.valueMinor * m.weight / 100) });
       return guarded(op, place, c.id, async tx => {
         const f = await fresh(tx, c.id, versionOf(body));
         active(f);
@@ -380,11 +385,12 @@ export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
     async check(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'works.measurement.check');
       const m = typeof body.measurement === 'string' && uuidPattern.test(body.measurement) ? await store.get('worksMeasurements', body.measurement) : null;
-      const { c, place, s } = await contractFor(op, m?.contractId ?? body.measurement, [P.certify], () => ({ initiatorPersonId: m?.recordedBy, amountMinor: m?.valueMinor ?? 0 }));
-      const outcome = body.outcome === 'certified' ? 'certified' as const : body.outcome === 'rejected' ? 'rejected' as const : null, note = text(body.note, 5, 250);
+      const own = isEoOwn(body, op.actor, m?.institution, m?.recordedBy);
+      const { c, place, s } = await contractFor(op, m?.contractId ?? body.measurement, [P.certify], () => ({ initiatorPersonId: own ? ownMark(op) : m?.recordedBy, amountMinor: m?.valueMinor ?? 0 }));
+      const outcome = body.outcome === 'certified' ? 'certified' as const : body.outcome === 'rejected' ? 'rejected' as const : null, note = text(body.note, 5, 250) ?? (own ? eoOwnReason : null);
       const certifiedQuantity = outcome === 'certified' ? (body.certifiedQuantity === undefined || body.certifiedQuantity === '' ? m!.quantity : intOf(body.certifiedQuantity)) : 0;
       if (!outcome || !note || certifiedQuantity === null || certifiedQuantity < 0 || certifiedQuantity > m!.quantity || (outcome === 'certified' && certifiedQuantity < 1)) return refuse(op, 'invalid_check', 400, place, m?.id);
-      const authority = decide(op, P.certify, place, { caseId: c.workRef, initiatorPersonId: m!.recordedBy, amountMinor: m!.valueMinor });
+      const authority = decide(op, P.certify, place, { caseId: c.workRef, initiatorPersonId: own ? ownMark(op) : m!.recordedBy, amountMinor: m!.valueMinor });
       return guarded(op, place, m!.id, async tx => {
         const f = await fresh(tx, c.id);
         active(f);
@@ -455,11 +461,12 @@ export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
     async decideBill(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'works.bill.decide');
       const b = typeof body.bill === 'string' && uuidPattern.test(body.bill) ? await store.get('worksBills', body.bill) : null;
-      const { c, place, s } = await contractFor(op, b?.contractId ?? body.bill, [P.billApprove], () => ({ initiatorPersonId: b?.recordedBy, amountMinor: b?.netMinor ?? 0 }));
-      const decision = body.decision === 'approve' ? 'approve' as const : body.decision === 'reject' ? 'reject' as const : null, reason = reasonOf(body);
+      const own = isEoOwn(body, op.actor, b?.institution, b?.recordedBy);
+      const { c, place, s } = await contractFor(op, b?.contractId ?? body.bill, [P.billApprove], () => ({ initiatorPersonId: own ? ownMark(op) : b?.recordedBy, amountMinor: b?.netMinor ?? 0 }));
+      const decision = body.decision === 'approve' ? 'approve' as const : body.decision === 'reject' ? 'reject' as const : null, reason = reasonOf(body) ?? (own ? eoOwnReason : null);
       if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, b!.id);
-      if (s.billIndependentApproval && b!.recordedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, b!.id);
-      const authority = decide(op, P.billApprove, place, { caseId: c.workRef, initiatorPersonId: b!.recordedBy, amountMinor: b!.netMinor });
+      if (!own && s.billIndependentApproval && b!.recordedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, b!.id);
+      const authority = decide(op, P.billApprove, place, { caseId: c.workRef, initiatorPersonId: own ? ownMark(op) : b!.recordedBy, amountMinor: b!.netMinor });
       return guarded(op, place, b!.id, async tx => {
         const at = tx.now().toISOString();
         const d = { by: op.actor.personId, at, outcome: decision === 'approve' ? 'approved' as const : 'rejected' as const, reason: reason!, authorityReference: authority?.authorityReference ?? '' };
@@ -587,6 +594,24 @@ export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
         events: readerOk ? await ctx.lineageEvents(c.institution, ids) : null };
     },
   };
+  // EO's own request (src/eo-own.ts): a bill or a contract change the Executive Officer records or proposes is approved at once, marked.
+  const own = async (session: string, institution: string, by: string | undefined) => {
+    const actor = (await core.operation(session, 'works.auto')).actor;
+    return isEoOwn({ auto: true }, actor, institution, by);
+  };
+  return { ...works,
+    async recordBill(session: string, body: Record<string, unknown>) {
+      const r = await works.recordBill(session, body);
+      const b = (r as { bill?: { id: string; status: string; institution: string; recordedBy: string }; replayed?: boolean }).bill;
+      if (b && b.status === 'recorded' && !(r as { replayed?: boolean }).replayed) { const d = await autoApprove(await own(session, b.institution, b.recordedBy), () => works.decideBill(session, { bill: b.id, decision: 'approve', auto: true })); if (d) return { ...r, ...d } as typeof r; }
+      return r;
+    },
+    async proposeAmendment(session: string, body: Record<string, unknown>) {
+      const r = await works.proposeAmendment(session, body);
+      const a = (r as { amendment?: { id: string; status: string; institution: string; proposedBy: string } }).amendment;
+      if (a && a.status === 'pending' && !(r as { replayed?: boolean }).replayed) { const d = await autoApprove(await own(session, a.institution, a.proposedBy), () => works.decideAmendment(session, { amendment: a.id, decision: 'approve', auto: true })); if (d) return { ...r, ...d } as typeof r; }
+      return r;
+    } };
 }
 export type Works = ReturnType<typeof makeWorks>;
 export { flag };
