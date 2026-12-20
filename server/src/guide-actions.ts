@@ -831,6 +831,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Ritual restrictions': [
     { label: 'Declare', kind: 'Create', anyOf: ['slot.configure'] },
+    { label: 'Decide', kind: 'Review', anyOf: ['adjustment.approve'] },
     { label: 'Lift', kind: 'Modify', anyOf: ['slot.configure'] },
   ],
   'Endowed service': [
