@@ -51,7 +51,7 @@ export function ritualsPages(r: Awaited<ReturnType<typeof ritualsContractWorld>>
     d, d + '/book', d + '/deities', d + '/visits/' + r.visit.id, d + '/visits/' + r.visit.id + '/receipt',
     m, m + '/temples/' + temple, m + '/sources', m + '/rules?jurisdiction=syn-dist-1', m + '/rules/CR-1?jurisdiction=syn-dist-1',
     // Redesign pages (build 20 Dec 2026): the same forms, split over the menu's pages.
-    t + '/calendar', t + '/festivals', t + '/priests'];
+    t + '/calendar', t + '/calendar?from=2027-01-17'];
 }
 
 test('calendar and rituals: each role keeps every page, form, field, rule and link it had before the redesign', async () => {

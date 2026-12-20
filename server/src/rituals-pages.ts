@@ -20,6 +20,7 @@ import type { Rituals } from './rituals.ts';
 import type { RitualConfig } from './rituals-calendar.ts';
 import { blackoutCategoryLabels, cancelCategoryLabels, channelLabels, notifyEventLabels, qualificationLabels, repeatLabels, ritualRules, sourceKindLabels, tithiNames, weekdayLabels } from './rituals-policy.ts';
 import type { RitualSettings, RuleSource } from './rituals-policy.ts';
+import { calendarUrl, pageBody, todayBoard } from './rituals-board.ts';
 import { dayLabel, longDay, helpBox, moreDetails, nameOf, nextLine, noPeople, roleCard, todayCard, toolsGrid } from './rituals-ux.ts';
 import type { RitualPeople } from './rituals-ux.ts';
 
@@ -83,9 +84,9 @@ const checks = (name: string, legend: string, options: [string, string][], chose
   `<fieldset><legend>${e(legend)}</legend>${options.map(([v, l]) => `<label class="inline"><input type="checkbox" name="${e(name)}[]" value="${e(v)}"${chosen.includes(v) ? ' checked' : ''}> ${e(l)}</label>`).join(' ')}</fieldset>`;
 const textarea = (name: string, text: string, attrs = '', value = '') => `<label>${e(text)} <textarea name="${e(name)}" ${attrs}>${e(value)}</textarea></label>`;
 
-function templePage(v: Overview, templeName: string, people: RitualPeople = noPeople) {
+function calendarPage(v: Overview, templeName: string, people: RitualPeople = noPeople) {
   const prev = addDays(v.from, -v.days), next = addDays(v.from, v.days);
-  const nav = scheduleNav(ritualsUrl, 'calendar', v.from, v.to, prev, next);
+  const nav = scheduleNav(calendarUrl, 'calendar', v.from, v.to, prev, next);
   const calendar = table({ caption: `Rituals ${longDay(v.from)} to ${longDay(v.to)}`, head: ['Day', 'Time', 'Seva', 'Priest', 'Status'], attrs: 'data-ritual-calendar',
     rows: occurrenceRows(v.occurrences, people), empty: v.full ? 'Nothing scheduled in these days.' : 'No rituals are assigned to you in these days.' });
   const overdue = v.overdue.length ? section('Not recorded yet', table({ caption: 'Rituals past their end with nothing recorded', head: ['Day', 'Time', 'Seva', 'Priest', 'Status'], attrs: 'data-ritual-overdue',
@@ -118,9 +119,8 @@ function templePage(v: Overview, templeName: string, people: RitualPeople = noPe
   const how = v.full ? '<details class="note ritual-how"><summary>How it works</summary>' +
       '<p>The ritual lead schedules approved sevas and assigns qualified priests. Priests cannot have overlapping rituals at any temple. Blackout dates are excluded. The assigned priest records completion. The ritual lead can reschedule or cancel. Cancellation closes matching booking slots and opens refunds for review. Every action and refusal is recorded.</p></details>'
     : '<p class="note">You see the rituals assigned to you. Record each one as performed after it starts.</p>';
-  return drawer({ id: 'page-title', title: 'Ritual calendar', subtitle: `${templeName} · today ${longDay(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: module + todayCard(v, people, occurrenceUrl, newRitualUrl) + toolsGrid(tools) +
-      `<p class="ritual-h ritual-full">${v.full ? 'Full calendar and lists' : 'All your rituals'}</p>` + nav + overdue + section('Calendar', calendar) + festivals + section('Blackout days', blackouts) + sevas +
+  return drawer({ id: 'page-title', title: 'Calendar', subtitle: `${templeName} · today ${longDay(v.today)}`, close: ritualsUrl, back: ritualsUrl, backLabel: 'Ritual calendar today', actions,
+    body: module + nav + overdue + section('Calendar', calendar) + festivals + section('Blackout days', blackouts) + sevas +
       moreDetails('More details: rules in effect and how it works', how + rulesNote(v.rules, v.productionReady)) });
 }
 function newRitualDrawer(v: Overview, q: URLSearchParams) {
@@ -349,20 +349,23 @@ export async function ritualsTemplePage(rituals: Rituals, session: string, name:
     return { main: drawer({ id: 'page-title', title: 'Priest qualifications', subtitle: name, close: '/temple', body: '<p class="note">Verify qualifications recorded by another person; verified qualifications are checked when a priest is assigned.</p>' }), drawer: qualificationsDrawer(q, '', people) };
   }
   const v = v0;
-  const main = templePage(v, name, people);
-  if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: newRitualDrawer(v, query) };
-  if (b === 'blackouts' && !c) return v.full ? { main, drawer: blackoutsDrawer(v, people) } : null;
-  if (b === 'sources' && !c) { const d = templeSourcesDrawer(await rituals.config.sources(session), people); return d && v.full ? { main, drawer: d } : null; }
-  if (b === 'sources' && c) { const d = await optional(() => rituals.config.source(session, c)); return d ? { main, drawer: sourceDrawer(d, ritualSourcesUrl) } : null; }
+  // Every screen of the module is a page of its own (menu: Today, Calendar, Plan a ritual, Closed days, Festival dates, Priests, Refunds, Notifications).
+  const page = (d: Panel, kind: string) => drawer({ ...d.options, close: ritualsUrl, back: d.options.back ?? ritualsUrl, backLabel: d.options.backLabel ?? 'Ritual calendar', body: pageBody(d.options.body, kind) });
+  if (!b && query.has('from')) return { main: calendarPage(v, name, people) };
+  if (!b) return { main: drawer({ id: 'page-title', title: 'Ritual calendar', subtitle: `${name} · today ${longDay(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Overview', body: todayBoard(v, people) }) };
+  if (b === 'calendar' && !c) return { main: calendarPage(v, name, people) };
+  if (b === 'new' && !c) return { main: page(newRitualDrawer(v, query), 'new') };
+  if (b === 'blackouts' && !c) return v.full ? { main: page(blackoutsDrawer(v, people), 'blackouts') } : null;
+  if (b === 'sources' && !c) { const d = templeSourcesDrawer(await rituals.config.sources(session), people); return d && v.full ? { main: page(d, 'sources') } : null; }
+  if (b === 'sources' && c) { const d = await optional(() => rituals.config.source(session, c)); return d ? { main: page(sourceDrawer(d, ritualSourcesUrl), 'source') } : null; }
   if (b === 'qualifications' && !c) {
     const q = await rituals.config.qualifications(session);
-    return { main, drawer: qualificationsDrawer(q, profileForm(v), people) };
+    return { main: page(qualificationsDrawer(q, profileForm(v), people), 'qualifications') };
   }
-  if (b === 'notifications' && !c) return { main, drawer: inboxDrawer(await rituals.notifications(session), people) };
-  if (b === 'reconciliation' && !c) return v.full ? { main, drawer: reconciliationDrawer(await rituals.reconciliation(session, { from: query.get('from'), to: query.get('to') }), people) } : null;
-  if (b === 'occurrences' && c) { const d = await optional(() => rituals.occurrence(session, c)); return d ? { main, drawer: occurrenceDrawer(d, people) } : null; }
-  if (b === 'series' && c) { const d = await optional(() => rituals.series(session, c)); return d ? { main, drawer: seriesDrawer(d) } : null; }
+  if (b === 'notifications' && !c) return { main: page(inboxDrawer(await rituals.notifications(session), people), 'notifications') };
+  if (b === 'reconciliation' && !c) return v.full ? { main: page(reconciliationDrawer(await rituals.reconciliation(session, { from: query.get('from'), to: query.get('to') }), people), 'reconciliation') } : null;
+  if (b === 'occurrences' && c) { const d = await optional(() => rituals.occurrence(session, c)); return d ? { main: page(occurrenceDrawer(d, people), 'occurrence') } : null; }
+  if (b === 'series' && c) { const d = await optional(() => rituals.series(session, c)); return d ? { main: page(seriesDrawer(d), 'series') } : null; }
   return null;
 }
 

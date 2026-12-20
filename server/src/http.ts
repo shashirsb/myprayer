@@ -437,6 +437,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
       rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
+      ritualsFull: !!hospitality && has(...ritualsPolicy.permissions.read),
+      ritualsPlan: !!hospitality && has(ritualsPolicy.permissions.schedule),
+      ritualsSetup: !!hospitality && has(ritualsPolicy.permissions.configure, ritualsPolicy.permissions.qualifyRecord, ritualsPolicy.permissions.qualifyVerify),
+      ritualsRefunds: !!hospitality && has(...ritualsPolicy.permissions.read, ritualsPolicy.permissions.refundApprove, ritualsPolicy.permissions.refundCheck),
       // Staff & Governance (mirrors src/governance-bodies.ts and src/staffing.ts overviews).
       governance: !!hospitality && has(...governancePolicy.permissions.read),
       staffing: !!hospitality && has(...staffingPermissions.read),
