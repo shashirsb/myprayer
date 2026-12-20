@@ -10,6 +10,8 @@ import { moduleMeta } from './module-catalogue.ts';
 import type { Readiness } from './module-milestones.ts';
 import { newBookingUrl } from './hospitality-view.ts';
 import { rupees } from './fund-policy.ts';
+import { refundModuleLabel } from './refund-approvals.ts';
+import { qualificationLabels } from './rituals-policy.ts';
 import { homeWork as institutionalWork } from './institutional-pages.ts';
 import { serviceName as institutionName } from './institutional-guide.ts';
 
@@ -187,6 +189,26 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.unsettled.length, 'Unsettled entries');
     add(v.unexported, 'Entries awaiting export');
   }, has('adjustment.approve'));
+  // Counter, amenity, security deposit and hall refunds wait on the accounts page for the Executive Officer's final approval after the finance check (src/refund-approvals.ts).
+  // That page is not in every approver's menu, so these reach the bell on their own (decisions only: the page's other counts stay where they are).
+  if (has('refund.approve')) read('/temple/hospitality-accounts', async (_add, notify) => {
+    const v = await h.accounts.overview(session);
+    if (v.can.decideRefund) for (const a of v.gateApprovals) if (a.status === 'awaiting_eo' && a.requestedBy !== v.personId && a.check?.by !== v.personId)
+      notify('Refund · ' + rupees(a.amountMinor) + ' · ' + refundModuleLabel[a.module], approvalLink('/temple/hospitality-accounts', a.id), 1, { status: 'Needs your decision', action: 'Approve or reject' });
+  }, true, 'Money and refunds');
+  // Officer replacements, offboarding requests and access reviews (src/identity-lifecycle.ts) wait for a staff-assignment approver, who is the EO at an EO-final temple.
+  // The page is not in every approver's menu, so these reach the bell on their own (decisions only).
+  if (has('staff.assignment.approve')) read('/temple/identity-lifecycle', async (_add, notify) => {
+    const v = await h.identity.overview(session);
+    if (!v.can.approve) return;
+    const url = '/temple/identity-lifecycle';
+    for (const x of v.successions) if (x.status === 'proposed' && ![x.proposedBy, x.outgoing.personId, x.incoming.personId].includes(v.me))
+      notify('Officer replacement · ' + x.number, approvalLink(url, x.id), 1, { status: 'Needs your decision', action: 'Read and decide' });
+    for (const x of v.offboardings) if (x.status === 'pending' && ![x.requestedBy, x.personId, ...x.approvals.map(a => a.by)].includes(v.me))
+      notify('Ending of access · ' + x.number, approvalLink(url, x.id), 1, { status: 'Needs your decision', action: 'Read and decide' });
+    for (const x of v.reviews) if (x.status === 'open' && x.items.some(i => !i.decision && i.personId !== v.me))
+      notify('Access review · ' + x.number, approvalLink(url, x.id), 1, { status: 'Needs your decision', action: 'Review the access' });
+  }, true, 'Users & Roles');
   read('/temple/stores', async (add, notify) => {
     const v = await h.stores.overview(session);
     const pending = v.requests.filter(r => r.status === 'pending');
@@ -303,6 +325,13 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       notify('Seva rate · ' + rupees(x.amountMinor), approvalLink('/temple/ritual-operations', x.id));
     for (const x of v.statements) if (x.status === 'prepared' && x.preparedBy !== v.me && x.priestId !== v.me && decisionReady(x,v.me))
       notify('Priest pay statement · ' + x.number, '/temple/ritual-operations/statements/' + encodeURIComponent(x.id));
+  }, true, 'Calendar & Rituals');
+  // Priest qualifications recorded by another person wait for a staff-assignment approver (the EO at an EO-final temple) to verify.
+  if (has('staff.assignment.approve')) read('/temple/rituals', async (_add, notify) => {
+    const q = await h.rituals.config.qualifications(session);
+    if (!q.can.verify) return;
+    for (const x of q.records) if (x.status === 'recorded' && x.recordedBy !== q.personId)
+      notify('Priest qualification · ' + (qualificationLabels.find(([k]) => k === x.code)?.[1] ?? x.code), approvalLink('/temple/rituals/qualifications', x.id));
   }, true, 'Calendar & Rituals');
   // Deity Home Booking: day rates, refunds and return problems are the EO's; sending out and bringing back are the desk's.
   read('/temple/deity-visits', async (add, notify) => {
