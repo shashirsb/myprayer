@@ -463,8 +463,8 @@ export function makeFestivalOps(ctx: FestivalCtx) {
     async publishNotice(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'festival.notice.publish');
       const n0 = typeof body.notice === 'string' && uuidPattern.test(body.notice) ? await store.get('festivalNotices', body.notice) : null;
-      await require(op, [P.control, P.configure], n0 ? placeOf(n0) : null, typeof body.notice === 'string' ? body.notice.slice(0, 64) : undefined);
-      const { f, place, temple, s } = await festivalFor(op, n0!.festivalId, [P.control, P.configure]);
+      await require(op, [P.control, P.configure, P.decide], n0 ? placeOf(n0) : null, typeof body.notice === 'string' ? body.notice.slice(0, 64) : undefined);
+      const { f, place, temple, s } = await festivalFor(op, n0!.festivalId, [P.control, P.configure, P.decide]);
       if (s.noticeIndependentPublish && n0!.draftedBy === op.actor.personId) return refuse(op, 'publisher_not_independent', 403, place, n0!.id);
       if (!runnable(f)) return refuse(op, 'festival_not_running', 409, place, n0!.id);
       const found = await people(temple, op.at), shifts = await store.find('festivalShifts', { festivalId: f.id }, 5000);
@@ -642,7 +642,7 @@ export function makeFestivalOps(ctx: FestivalCtx) {
         notices: (isFull ? rec.notices : rec.notices.filter(n => n.current)).sort((a, b) => a.topic.localeCompare(b.topic) || b.revision - a.revision), requests,
         departures: rec.departures.sort((a, b) => a.day.localeCompare(b.day) || a.time.localeCompare(b.time)), review: isFull ? rec.review : null,
         events: isFull ? await lineageEvents(f.institution, new Set([f.id, ...rec.incidents.map(x => x.id), ...rec.requests.map(x => x.id), ...rec.shifts.map(x => x.id), ...rec.notices.map(x => x.id), ...(rec.review ? [rec.review.id] : [])])) : null,
-        can: { configure: canConfigure, approve: can(op, P.approve, place, readAs(op)), approveHeld: can(op, P.approve, place, { initiatorPersonId: f.submittedBy ?? f.draftedBy, amountMinor: 0 }), control: canControl, report: can(op, P.report, place) } };
+        can: { configure: canConfigure, decide: can(op, P.decide, place), approve: can(op, P.approve, place, readAs(op)), approveHeld: can(op, P.approve, place, { initiatorPersonId: f.submittedBy ?? f.draftedBy, amountMinor: 0 }), control: canControl, report: can(op, P.report, place) } };
     },
     async notifications(session: string) {
       const op = await operation(session, 'festival.notification.list');

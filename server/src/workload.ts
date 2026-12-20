@@ -308,6 +308,19 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   }, has('estate.lease.approve'));
   // Plain words per role (src/grievance-path.ts): the officer sees their own complaints to answer or close, the help desk those that need
   // an officer, everyone the late ones. Same counts as before, read from the same overview.
+  // Lost property that a second person must hand over, and a public source that a second person must block: the help desk, and the EO
+  // of an EO-final one-line temple (support.request.decide). The person who checked the owner or proposed the block never decides it.
+  if (has('support.request.decide')) read('/temple/grievances', async (add, notify) => {
+    const v = await h.support.overview(session);
+    const me = v.personId;
+    const items = (v.found as { id: string; number?: string; status: string; data: { category?: string; claim?: { by: string } } }[]).filter(r => r.status === 'release_pending' && r.data.claim?.by !== me);
+    const blocks = (v.blocks as { id: string; number?: string; status: string; by: string; data: { caseNumber?: string } }[]).filter(r => r.status === 'proposed' && r.by !== me);
+    for (const r of items) notify('Lost property to hand over · ' + (r.number ?? ''), approvalLink('/temple/grievances/support/' + encodeURIComponent(r.id), r.id), 1,
+      { status: 'Needs your decision', action: 'Hand it over', detail: 'A valuable found item was checked against its owner by a colleague. You are the second person.' });
+    for (const r of blocks) notify('Block a public source · ' + (r.data.caseNumber ?? r.number ?? ''), approvalLink('/temple/grievances/support/' + encodeURIComponent(r.id), r.id), 1,
+      { status: 'Needs your decision', action: 'Approve or reject the block', detail: 'The help desk asks to stop one public source from sending more complaints. Approve only if it is abuse.' });
+    add(items.length + blocks.length, 'Lost property and blocks to decide', 'urgent', 'Review', '/temple/grievances/support');
+  }, true);
   read('/temple/grievances', async add => {
     const { counts, cases, can } = await h.grievances.overview(session);
     const mine = cases.filter(c => c.mine);
@@ -437,6 +450,30 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       notify('Festival plan · ' + f.name, '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Draft', action: 'Get the plan ready', detail: 'Add zones and phone numbers, then send it for approval.' });
     add(v.festivals.filter(f => f.status === 'pending').length, 'Festival plans awaiting approval', 'due', 'Open festival plans', '/temple/festivals#plans');
   }, has('policy.approve'));
+  // A PA announcement waiting for a second person, a notice draft that another person publishes, and a counter void a second person decides:
+  // the festival control room, and the EO of an EO-final one-line temple (festival.decide). Whoever drafted or requested it never decides it.
+  if (has('festival.decide')) read('/temple/festivals', async (add, notify) => {
+    const v = await h.festival.overview(session);
+    if (!v.can.decide) return;
+    let waiting = 0;
+    for (const f of v.festivals.filter(x => x.status === 'live')) {
+      const ext = await h.festivalExtensions.overview(session, f.id), detail = await h.festivalOps.detail(session, f.id);
+      const base = '/temple/festival-extensions/' + encodeURIComponent(f.id);
+      for (const a of ext.announcements) if (a.status === 'awaiting-approval' && a.draftedBy !== ext.personId) {
+        waiting++;
+        notify('Festival announcement · ' + a.number, approvalLink(base, a.id), 1, { status: 'Needs your decision', action: 'Approve or reject', detail: f.name + ': a routine announcement waits for a second person before it plays on the loudspeakers.' });
+      }
+      for (const s of ext.sales) if (s.status === 'void-requested' && s.by !== ext.personId && (!ext.settings.voidIndependent || s.void?.requestedBy !== ext.personId)) {
+        waiting++;
+        notify('Counter void · ' + s.number, approvalLink(base, s.id), 1, { status: 'Needs your decision', action: 'Void or keep the sale', detail: f.name + ': the counter asks to cancel a sale of ' + rupees(s.totalMinor) + '.' });
+      }
+      if (detail.settings.noticeIndependentPublish) for (const n of detail.notices) if (n.status === 'draft' && n.draftedBy !== detail.personId) {
+        waiting++;
+        notify('Festival notice · ' + n.number, approvalLink('/temple/festivals/' + encodeURIComponent(f.id) + '/notices', n.id), 1, { status: 'Needs your decision', action: 'Publish the notice', detail: f.name + ': another person drafted this notice and you publish it.' });
+      }
+    }
+    add(waiting, 'Festival notices, announcements and voids to decide', 'urgent', 'Review', '/temple/festivals');
+  }, true);
   read('/temple/amenities', async (add, notify) => {
     const v = await h.amenityOps.overview(session);
     // Barbers and priests: people checked in to them come first on their desk (src/amenities-desk.ts chairHome).
@@ -446,14 +483,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.mode === 'counter') add(v.points.filter(p => p.status === 'open').length, 'Your amenity counters open', 'due', 'Open my counter', '/temple/amenities');
     else add(v.points.filter(p => p.openNow).length, 'Service points open now', 'info');
     // Supervisor and approver: what waits for them at the counters (the same items as the board's "Waiting for you").
-    const pts = v.points as (typeof v.points[number] & { lostPending?: number; locked?: number; handover?: { status: string } | null })[];
+    const pts = v.points as (typeof v.points[number] & { barbersToday: unknown[] })[];
     if (v.can.supervise) {
-      for (const p of pts) {
-        if (p.lostPending) notify('Lost-token claim at ' + p.name, '/temple/amenities/' + p.id + '/lost', p.lostPending,
-          { status: 'A pilgrim is waiting', action: 'Decide the claim', detail: 'Check what the pilgrim describes, then release the items or reject the claim.' });
-        if (p.handover?.status === 'disputed') notify('Handover counts do not match at ' + p.name, '/temple/amenities/' + p.id + '/custody', 1,
-          { status: 'Needs your decision', action: 'Resolve the count', detail: 'Recount the racks with both attendants, then record what you found.' });
-      }
       add(pts.filter(p => p.kind === 'tonsure' && p.status === 'open' && !p.barbersToday.length).length, 'Tonsure halls with no barber on duty', 'due', 'Put barbers on duty', '/temple/amenities');
       add(pts.filter(p => p.status === 'closed').length, 'Amenity counters closed', 'due', 'Open counters', '/temple/amenities');
     }
@@ -462,6 +493,22 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.can.approve) for (const x of v.services) if (x.status === 'pending' && x.proposedBy !== v.personId)
       notify('Vehicle service · ' + x.name, '/temple/amenities/services', 1, { status: 'Needs your decision', action: 'Approve or return', detail: 'It is offered at the counter only after you approve.' });
   });
+  // Lost-token claims, lost-pass claims and disputed handover counts wait for the amenity supervisor, and for the EO of an EO-final one-line temple
+  // (amenity.claim.decide). The person who recorded a claim, or took part in a handover, never decides it (the service refuses them).
+  if (has('module.tasks.assign') || has('amenity.claim.decide')) read('/temple/amenities', async (add, notify) => {
+    const v = await h.amenityOps.overview(session);
+    if (!v.can.supervise && !v.can.decide) return;
+    const pts = v.points as (typeof v.points[number] & { lostPending?: number; lostPassPending?: number; handover?: { status: string } | null })[];
+    for (const p of pts) {
+      if (p.lostPending) notify('Lost-token claim at ' + p.name, '/temple/amenities/' + p.id + '/lost', p.lostPending,
+        { status: 'A pilgrim is waiting', action: 'Decide the claim', detail: 'Check what the pilgrim describes, then release the items or reject the claim.' });
+      if (p.lostPassPending) notify('Lost-pass claim at ' + p.name, '/temple/amenities/' + p.id + '/parking', p.lostPassPending,
+        { status: 'A driver is waiting', action: 'Decide the claim', detail: 'Check what was seen at the exit, then release the vehicle or reject the claim.' });
+      if (p.handover?.status === 'disputed') notify('Handover counts do not match at ' + p.name, '/temple/amenities/' + p.id + '/custody', 1,
+        { status: 'Needs your decision', action: 'Resolve the count', detail: 'Recount the racks with both attendants, then record what you found.' });
+    }
+    add(pts.reduce((n, p) => n + (p.lostPending ?? 0) + (p.lostPassPending ?? 0) + (p.handover?.status === 'disputed' ? 1 : 0), 0), 'Amenity claims and counts to decide', 'urgent', 'Decide', '/temple/amenities');
+  }, true);
   read('/temple/tenders', async (add, notify) => {
     const v = await h.tenders.overview(session);
     const eligible = new Set(v.pendingSanctions);
@@ -580,6 +627,16 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const v = await h.stayOperations.deskBoard(session);
     add(v.deposits.length, 'Guest deposits', 'info', 'View deposits', '/temple/devotee/stay-desk');
   });
+  // A room deposit deduction (linen lost, damage) waits for a decision by someone other than who took the deposit or checked the room out: the
+  // accommodation supervisor, and the EO of an EO-final one-line temple.
+  if (has('room.charge.dispute')) read('/temple/devotee', async (add, notify) => {
+    const v = await h.stayOperations.deskBoard(session);
+    const ids = new Set(v.decidable);
+    for (const d of v.deposits) if (ids.has(d.id))
+      notify('Deposit deduction · ' + d.bookingNumber, approvalLink('/temple/devotee/stay-desk', d.id), 1, { status: 'Needs your decision', action: 'Approve or refund in full',
+        detail: rupees((d.checkout?.linenLostMinor ?? 0) + (d.checkout?.damageMinor ?? 0)) + ' for lost linen or damage, out of the ' + rupees(d.amountMinor) + ' deposit.' });
+    add(ids.size, 'Deposit deductions to decide', 'urgent', 'Review deductions', '/temple/devotee/stay-desk');
+  }, true);
   read('/temple/modules', async (add, notify) => {
     const v = await h.moduleCatalogue.catalogue(session);
     // A module administrator's request waits for the Executive Officer first (MA-1), never for the person who asked.

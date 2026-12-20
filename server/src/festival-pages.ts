@@ -282,7 +282,7 @@ function noticesDrawer(d: Detail) {
     input('reason', 'Reason for a revision (optional)', 'maxlength="250"') + '<p class="consequence">A different person publishes it. A published revision supersedes the earlier notice and staff on shift are told.</p>', 'Save draft')) : '';
   const rows = d.notices.map(n => [`${e(n.topic)} r${n.revision}<br><small>${e(n.number)}</small>`, Object.entries(n.texts).map(([l, t]) => `<strong>${e(l)}</strong> ${e(t.title)}`).join('<br>'),
     `<span data-notice="${e(n.topic)}:${n.revision}:${n.status}${n.current ? ':current' : ''}">${n.status === 'published' && n.current ? chip('Published: current', 'ok') : n.status === 'draft' ? chip('Draft', 'warn') : chip('Superseded', 'neutral')}</span>`,
-    n.status === 'draft' && (d.can.configure || d.can.control) ? form('/v1/festival/notices/publish', 'festival-notice-publish', hidden('notice', n.id), 'Publish') : '']);
+    n.status === 'draft' && (d.can.configure || d.can.control || d.can.decide) ? form('/v1/festival/notices/publish', 'festival-notice-publish', hidden('notice', n.id), 'Publish') : '']);
   return drawer({ id: 'festival-notices-title', title: 'Notices', subtitle: f.number, close: close(f.id), body: table({ caption: 'Notices', head: ['Notice', 'Text', 'Status', ''], attrs: 'data-festival-notices-list', rows, empty: 'No notices.' }) + draft });
 }
 function sanitationDrawer(d: Detail, c: Choices) {

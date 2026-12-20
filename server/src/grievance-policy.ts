@@ -39,6 +39,9 @@ export const grievancePolicy = {
   permissions: {
     // Help desk (helpdesk-operator): records complaints on a devotee's behalf, triages, assigns and reassigns, sees every case of the temple.
     route: 'support.request.route',
+    // Decisions on lost property handed over by a second person and on blocking an abusive public source (support.request.decide): the help desk
+    // as before, and the EO of an EO-final one-line temple, who gains no other help-desk power.
+    decide: 'support.request.decide',
     // Grievance officer: responds to and resolves the cases assigned to them (case-bound assignment, as module 8 binds contractors' work).
     resolve: 'support.request.resolve',
     detail: ['support.request.read'],

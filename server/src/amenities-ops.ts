@@ -315,7 +315,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     async decideLostPass(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'amenity.parking.lost.decide');
       const v0 = await passFor(op, body);
-      const { p, place, s } = await pointFor(op, v0.pointId, [P.supervise]);
+      const { p, place, s } = await pointFor(op, v0.pointId, [P.supervise, P.decide]);
       const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null, note = text(body.note, 5, 250);
       if (v0.lostPass?.status !== 'pending') return refuse(op, 'no_pending_claim', 409, place, v0.id);
       if (v0.lostPass.by === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, v0.id);
@@ -719,7 +719,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     }
     if (p.kind === 'parking') {
       const parked = await store.find('amenityVehicles', { pointId: p.id, status: 'parked' }, 20000);
-      return { ...base, parked: parked.length, overstays: parked.filter(v => at.getTime() - Date.parse(v.enteredAt) > s.maxStayHours * HOUR).length };
+      return { ...base, parked: parked.length, lostPassPending: parked.filter(v => v.lostPass?.status === 'pending').length, overstays: parked.filter(v => at.getTime() - Date.parse(v.enteredAt) > s.maxStayHours * HOUR).length };
     }
     const servicesOf = await store.find('amenityServices', { pointId: p.id }, 200);
     return { ...base, services: servicesOf.length, offered: servicesOf.filter(x => x.status === 'active').length };
@@ -754,7 +754,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
       return { mode: isFull ? 'temple' as const : mine.length ? 'counter' as const : 'performer' as const, temple, place, today, personId: me, points, work,
         services: servicesAll.sort((a, b) => a.code.localeCompare(b.code)), routes: routesAll.filter(r => r.status === 'draft' || r.status === 'published').sort((a, b) => a.code.localeCompare(b.code) || b.revision - a.revision),
         festivalTransport: isFull ? await festivalTransport(temple.id, op.at) : [], settings: s, sources: eff.sources, productionReady: eff.productionReady, moduleState: module.state,
-        can: { configure: can(op, P.configure, place), supervise: can(op, P.supervise, place), fee: can(op, P.fee, place, readAs(op)), approve: can(op, P.approve, place, readAs(op)),
+        can: { configure: can(op, P.configure, place), supervise: can(op, P.supervise, place), decide: can(op, P.decide, place), fee: can(op, P.fee, place, readAs(op)), approve: can(op, P.approve, place, readAs(op)),
           publish: P.publish.some(x => can(op, x, place, readAs(op))), perform: performer, read: isFull } };
     },
     // Choices for drawers: attendants (per station), performers.
@@ -801,7 +801,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         services: servicesOf.sort((a, b) => a.code.localeCompare(b.code)), bookings: bookings.filter(b => b.day >= addDays(today, -1)).sort((a, b) => a.day.localeCompare(b.day) || a.seq - b.seq),
         collections: collections([...deposits.map(d => ({ fee: d.fee, at: d.depositedAt })), ...visitsAll.map(v => ({ fee: v.fee, at: v.enteredAt })), ...appointments.map(a => ({ fee: a.fee, at: a.checkedInAt ?? a.bookedAt })),
           ...vehicles.map(v => ({ fee: v.fee, at: v.enteredAt })), ...bookings.map(b => ({ fee: b.fee, at: b.bookedAt }))], today),
-        events, can: { configure: can(op, P.configure, place!), supervise: can(op, P.supervise, place!), fee: can(op, P.fee, place!, readAs(op)), approve: can(op, P.approve, place!, readAs(op)), perform: performer } };
+        events, can: { configure: can(op, P.configure, place!), supervise: can(op, P.supervise, place!), decide: can(op, P.decide, place!), fee: can(op, P.fee, place!, readAs(op)), approve: can(op, P.approve, place!, readAs(op)), perform: performer } };
     },
     // ---- Public amenities page (AM-11): open points (how full, where allowed), approved fees, published routes, festival transport. No names. ----
     async publicView(templeCode: string) {

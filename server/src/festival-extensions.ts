@@ -284,8 +284,8 @@ export function makeFestivalExtensions(x: ExtensionCtx) {
     async decideAnnouncement(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'festival.pa.decide');
       const a0 = typeof body.announcement === 'string' && uuidPattern.test(body.announcement) ? await store.get('festivalAnnouncements', body.announcement) : null;
-      await require(op, [P.control, P.configure], a0 ? placeOf(a0) : null, typeof body.announcement === 'string' ? body.announcement.slice(0, 64) : undefined);
-      const { f, place } = await festivalFor(op, a0!.festivalId, [P.control, P.configure]);
+      await require(op, [P.control, P.configure, P.decide], a0 ? placeOf(a0) : null, typeof body.announcement === 'string' ? body.announcement.slice(0, 64) : undefined);
+      const { f, place } = await festivalFor(op, a0!.festivalId, [P.control, P.configure, P.decide]);
       const outcome = body.decision === 'approve' ? 'approved' as const : body.decision === 'reject' ? 'rejected' as const : null, note = text(body.note, 5, 250);
       if (a0!.draftedBy === op.actor.personId) return refuse(op, 'approver_not_independent', 403, place, a0!.id);
       if (!outcome || !note) return refuse(op, !outcome ? 'invalid_decision' : 'reason_required', 400, place, a0!.id);
@@ -436,7 +436,7 @@ export function makeFestivalExtensions(x: ExtensionCtx) {
     async decideVoid(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'festival.counter.void.decide');
       const s0 = typeof body.sale === 'string' && uuidPattern.test(body.sale) ? await store.get('festivalSales', body.sale) : null;
-      await require(op, [P.control], s0 ? placeOf(s0) : null, typeof body.sale === 'string' ? body.sale.slice(0, 64) : undefined);
+      await require(op, [P.control, P.decide], s0 ? placeOf(s0) : null, typeof body.sale === 'string' ? body.sale.slice(0, 64) : undefined);
       const place = placeOf(s0!), f = (await store.get('festivals', s0!.festivalId))!, { x: xs } = await gates(op, await templeOf(f.institution), place);
       const approve = body.decision === 'approve' ? true : body.decision === 'reject' ? false : null;
       if (approve === null) return refuse(op, 'invalid_decision', 400, place, s0!.id);
@@ -664,7 +664,7 @@ export function makeFestivalExtensions(x: ExtensionCtx) {
         sessions: await Promise.all(sessions.map(async s => ({ ...s, totals: reader || mySales.some(x => x.sessionKey === s.key) ? await sessionTotals(s.key) : null, close: closes.find(c => c.sessionKey === s.key) ?? null }))),
         feeds: reader ? feeds.map(({ tokenHash: _t, ...fd }) => ({ ...fd, stale: !fd.lastReadingAt || at.getTime() - Date.parse(fd.lastReadingAt) > (fv.settings as FestivalExtensionSettings).feedStaleMinutes * MIN })) : [],
         journal: reader ? journal.filter(j => ids.has(j.refs.source)).sort((a, b) => a.postedAt.localeCompare(b.postedAt)) : [],
-        can: { control: can(op, P.control, place!), configure: can(op, P.configure, place!), approve: can(op, P.approve, place!, readAs(op)), sell: !reader || can(op, P.control, place!), simulator: x.simulatorOn },
+        can: { control: can(op, P.control, place!), decide: can(op, P.decide, place!), configure: can(op, P.configure, place!), approve: can(op, P.approve, place!, readAs(op)), sell: !reader || can(op, P.control, place!), simulator: x.simulatorOn },
         events: reader ? await x.lineageEvents(f.institution, new Set([f.id, ...broadcasts.map(b => b.id), ...announcements.map(a => a.id), ...priceLists.map(p => p.id), ...ids, ...feeds.map(d => d.id)])) : null };
     },
     // Retries of pending PA plays (FV-2).
