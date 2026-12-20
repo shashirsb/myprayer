@@ -9,7 +9,7 @@ const sizes = [['laptop', 1280, 800], ['phone', 390, 844]].filter(s => !process.
 mkdirSync(out, { recursive: true });
 const g = '/temple/governance', s = '/temple/staffing', m = '/ministry/governance';
 const screens = [
-  ['officer', '01-governance', g], ['officer', '02-staffing', s], ['officer', '03-money-checks', '/temple/governance-automation'],
+  ['officer', '01-governance', g], ['officer', '01b-committee', g + '/committee'], ['officer', '01c-orders', g + '/orders'], ['officer', '01d-objections', g + '/objections'], ['officer', '02-staffing', s], ['officer', '02b-contract', s + '/contract'], ['officer', '02c-team', s + '/team'], ['officer', '02d-pay', s + '/pay'], ['officer', '02e-history', s + '/history'], ['officer', '03-money-checks', '/temple/governance-automation'],
   ['officer', '04-resolution-new', g + '/resolutions/new'], ['officer', '05-meeting-new', g + '/meetings/new'], ['officer', '06-finding-new', g + '/findings/new'],
   ['officer', '07-resolution-voting', g + '/resolutions/' + ids.resVoting], ['officer', '08-resolution-effective', g + '/resolutions/' + ids.resEffective],
   ['officer', '09-meeting-signed', g + '/meetings/' + ids.meetSigned], ['officer', '10-meeting-today', g + '/meetings/' + ids.meetOpen], ['officer', '11-meeting-noquorum', g + '/meetings/' + ids.meetNoQuorum],

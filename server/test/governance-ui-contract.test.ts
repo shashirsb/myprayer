@@ -48,7 +48,7 @@ const linksOf = (html: string, names: Names) => [...new Set([...html.matchAll(/<
 export function governancePages(r: Awaited<ReturnType<typeof governanceWorld>>['records'], temple: string) {
   const g = '/temple/governance', s = '/temple/staffing', m = '/ministry/governance';
   const ids = (base: string, ...xs: { id: string }[]) => xs.map(x => base + '/' + x.id);
-  return ['/temple', g, g + '/resolutions/new', g + '/meetings/new', g + '/findings/new', '/temple/governance-automation',
+  return ['/temple', g, g + '/committee', g + '/orders', g + '/objections', s + '/contract', s + '/team', s + '/pay', s + '/history', g + '/resolutions/new', g + '/meetings/new', g + '/findings/new', '/temple/governance-automation',
     ...ids(g + '/resolutions', r.resEffective, r.resPassed, r.resVoting, r.resProposed), ...ids(g + '/meetings', r.meetNoQuorum, r.meetSigned, r.meetHeld, r.meetOpen, r.meetScheduled),
     ...ids(g + '/findings', r.fOpen, r.fAnswered, r.fClosed, r.fOverdue), ...ids(g + '/directions', r.orderDone.directions[0], r.orderReported.directions[0], r.orderOpen.directions[0], r.orderStayed.directions[0]),
     ...ids(g + '/cases', r.caseDraft, r.caseRouted, r.caseReviewed, r.caseDecided, r.caseWithdrawn, r.caseCommittee, r.caseAdvice), ...ids(g + '/orders', r.orderDone.order, r.orderReported.order, r.orderOpen.order, r.orderStayed.order, r.orderVacated.order),

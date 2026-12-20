@@ -23,11 +23,11 @@ test('governance demo seed: two temples, rules as labelled synthetic fixtures, c
   // The signed-in pages show the seeded data.
   h.advance(60_000);
   const chair = await h.signIn(demoCommitteeChair, 'committee-chair@temple-a');
-  const page = await h.request('/temple/governance', chair);
+  const page = await h.request('/temple/governance/committee', chair);
   assert.equal(page.status, 200);
   assert.match(page.text, /Adopt the annual maintenance plan/);
   const approver = await h.signIn(demoApprover, 'appointed-administrator@temple-a');
-  const staffing = await h.request('/temple/staffing', approver);
+  const staffing = await h.request('/temple/staffing/pay', approver);
   assert.equal(staffing.status, 200);
   assert.match(staffing.text, /FY2026-27/);
   const secretariat = await h.signIn(demoGovSecretariat, 'department-secretariat@syn-state');

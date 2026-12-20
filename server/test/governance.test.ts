@@ -167,17 +167,21 @@ test('audit objection: recorded, answered by the temple, closed only by an indep
 test('pages: temple governance and staffing, and the Ministry oversight, render and are scoped', async () => {
   const g = await world(), { w, h } = g;
   const drafted = await w.ok(g.draft());
-  const t = await h.request('/temple/governance', w.officer.a);
+  const home = await h.request('/temple/governance', w.officer.a);
+  assert.equal(home.status, 200);
+  for (const page of ['committee', 'orders', 'objections']) assert.match(home.text, new RegExp('data-gov-page="' + page + '"'), 'the home links to ' + page);
+  assert.match((await h.request('/temple/governance/objections', w.officer.a)).text, /data-governance-cases/);
+  const t = await h.request('/temple/governance/orders', w.officer.a);
   assert.equal(t.status, 200);
-  assert.match(t.text, /data-governance-cases/);
   assert.match(t.text, /data-order-help/);
   assert.doesNotMatch(t.text, /data-new-court-order/);
   assert.match(t.text, /Department secretariat/);
   assert.match(t.text, /id="court-orders"/);
   assert.match(t.text, /Governance/);
-  const s = await h.request('/temple/staffing', w.officer.a);
+  const s = await h.request('/temple/staffing/team', w.officer.a);
   assert.equal(s.status, 200);
   assert.match(s.text, /Organization/);
+  assert.equal((await h.request('/temple/staffing', w.officer.a)).status, 200);
   const m = await h.request('/ministry/governance', g.secretariat);
   assert.equal(m.status, 200);
   assert.match(m.text, /data-ministry-governance-temples/);
@@ -288,7 +292,7 @@ test('committee meetings: agenda, attendance and quorum, versioned minutes signe
   assert.equal(page.status, 200);
   assert.match(page.text, /data-meeting-followups/);
   assert.match(page.text, /data-minutes-version="2"/);
-  assert.match((await h.request('/temple/governance', m1b)).text, /data-governance-meetings/);
+  assert.match((await h.request('/temple/governance/committee', m1b)).text, /data-governance-meetings/);
   // A court order in force naming the chairperson a restrained signatory stops their signature until it is vacated.
   const sec0 = await h.signIn(demoGovSecretariat, 'department-secretariat@syn-state');
   const officer0 = await h.signIn('demo', 'executive-officer@temple-a'), chair0 = await h.signIn(demoCommitteeChair, 'committee-chair@temple-a');

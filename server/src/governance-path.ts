@@ -197,9 +197,12 @@ export function taskCard(c: TaskCard) {
     (c.after ? `<p class="path-wait"><b>What happens next</b> ${c.after}</p>` : '') + (c.help ?? '') +
     (c.more ? `<details class="path-more gov-card-more"><summary>More details</summary><div class="path-more-body">${c.more}</div></details>` : '') + '</section>';
 }
-export function cardList(title: string, lead: string, cards: string[], empty?: string) {
+export function cardList(title: string, lead: string, cards: string[], empty?: string, cap = 4) {
   if (!cards.length && !empty) return '';
-  return `<section class="gov-cards" data-gov-cards="${e(title)}"><header><h2>${e(title)}</h2><p>${e(lead)}</p></header>${cards.length ? cards.join('') : `<p class="gov-empty">${e(empty!)}</p>`}</section>`;
+  // A long list shows the first few cards; the rest are one tap away on the same page (every card and form stays in the page).
+  const shown = cards.slice(0, cap), rest = cards.slice(cap);
+  const list = cards.length ? shown.join('') + (rest.length ? `<details class="gov-rest" data-gov-rest><summary>Show ${rest.length} more</summary>${rest.join('')}</details>` : '') : `<p class="gov-empty">${e(empty!)}</p>`;
+  return `<section class="gov-cards" data-gov-cards="${e(title)}"><header><h2>${e(title)}</h2><p>${e(lead)}</p></header>${list}</section>`;
 }
 // Person cards for ids (records carry person ids); unknown ids show as plain text.
 export function peopleCards(dir: Directory | undefined, ids: { id?: string; role?: string; heading?: string }[]) {

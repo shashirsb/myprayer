@@ -3871,3 +3871,4 @@ body.app .topbar:has(.job-pill) .search-trigger{flex:0 1 200px}
 .topbar-details{display:none}
 
 .gp-actions-note{grid-column:1/-1;margin:0;color:#444;font-size:.92em}.gp-group{display:grid;gap:4px;align-content:start}.gp-group>b{border-bottom:2px solid #ffcc00;padding-bottom:2px;margin-bottom:2px}
+.gov-lead{margin:0 0 14px;color:#444}.gov-link-row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.gov-rest{margin-top:10px}.gov-rest>summary{cursor:pointer;font-weight:700;padding:8px 0}

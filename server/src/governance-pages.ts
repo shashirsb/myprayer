@@ -65,12 +65,16 @@ export async function governanceTemplePage(h: HospitalityServices, session: stri
   let body = withSetup(board.body, setupInput(v, staff), ui).body, actions = board.actions;
   if (ui.dir) {   // person-first: set-up path (while open), the work cards, then the full board under More details
     const setup = withSetup('', setupInput(v, staff), ui);
-    body = (setup.done ? '' : setup.body) + await governanceCards(g, session, v, ui) +
-      `<details class="gov-more" data-gov-records><summary>More details: every record and other actions</summary><div class="gov-other-actions">${board.actions}</div>${board.body}</details>`;
+    body = (setup.done ? '' : setup.body) + await governanceCards(g, session, v, ui) + govLinks(board.actions);
     actions = reach.staffing ? button(staffingUrl, 'Staff and budgets').replace(' data-opens-drawer', '') : '';
   }
   const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions, body });
   if (!b) return { main };
+  // One page per job (Committee and meetings, Court orders and directions, Cases and objections): the records and their buttons.
+  const sub = (title: string, lead: string, parts: string, acts = '') => ({ main: drawer({ id: 'page-title', title, subtitle: name, close: governanceUrl, back: governanceUrl, backLabel: 'Governance', actions: acts, body: `<p class="gov-lead">${e(lead)}</p>` + parts }) });
+  if (!c && b === 'committee') return sub('Committee and meetings', 'The governing body, its meetings and its resolutions.', board.parts.committee, (v.can.propose ? button(`${governanceUrl}/resolutions/new`, 'Propose a resolution', 'data-new-resolution') + button(`${governanceUrl}/meetings/new`, 'Schedule a meeting', 'data-new-meeting') : ''));
+  if (!c && b === 'orders') return sub('Court orders and directions', 'Orders that bind the temple, and what the temple must do about each.', board.parts.orders);
+  if (!c && b === 'objections') return sub('Cases and objections', 'Government cases about this temple, audit objections and inspection findings.', board.parts.objections, (v.can.auditRecord ? button(`${governanceUrl}/findings/new`, 'Record an audit objection', 'data-new-finding') : ''));
   if (b === 'resolutions' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a resolution', name, governanceUrl, form('/v1/governance/resolutions', 'governance-resolution-new', k('res') +
     select('kind', 'Kind', resolutionKindLabels) + input('title', 'Title', 'required minlength="5" maxlength="160"') + area('text', 'Resolution text', 'What the committee resolves') + dateField('meetingOn', 'Meeting date (optional)', '', false), 'Propose')) };
   if (b === 'meetings' && c === 'new') return { main, drawer: panel('drawer-title', 'Schedule a committee meeting', name, governanceUrl, form('/v1/governance/meetings', 'governance-meeting-new', k('mtg') +
@@ -85,6 +89,12 @@ export async function governanceTemplePage(h: HospitalityServices, session: stri
   if (b === 'cases' && c) { const d = await optional(() => g.caseDetail(session, c)); return d ? { main, drawer: caseDrawer(d, name, governanceUrl, ui) } : null; }
   if (b === 'orders' && c) { const d = await optional(() => g.courtOrder(session, c)); return d ? { main, drawer: courtOrderDrawer(d, name, governanceUrl) } : null; }
   return null;
+}
+// The page-per-job links on the Governance home, and the other actions that used to sit under "More details".
+function govLinks(actions: string) {
+  return `<section class="gov-cards" data-gov-links><header><h2>Records and other actions</h2><p>One page for each kind of record.</p></header><p class="gov-link-row">` +
+    link(governanceUrl + '/committee', 'Committee and meetings', 'class="button btn-secondary" data-gov-page="committee"') + link(governanceUrl + '/orders', 'Court orders and directions', 'class="button btn-secondary" data-gov-page="orders"') +
+    link(governanceUrl + '/objections', 'Cases and objections', 'class="button btn-secondary" data-gov-page="objections"') + `</p>${actions ? `<div class="gov-other-actions">${actions}</div>` : ''}</section>`;
 }
 type Board = Omit<Awaited<ReturnType<HospitalityServices['governance']['overview']>>, 'place'>;
 function boardBody(v: Board, contact?: string, _ui: Ui = {}, reach = { staffing: true, automation: true }) {
@@ -108,7 +118,10 @@ function boardBody(v: Board, contact?: string, _ui: Ui = {}, reach = { staffing:
   const buttons = (v.can.propose ? button(`${governanceUrl}/resolutions/new`, 'Propose a resolution', 'data-new-resolution', false) + button(`${governanceUrl}/meetings/new`, 'Schedule a meeting', 'data-new-meeting') : '') + (v.can.auditRecord ? button(`${governanceUrl}/findings/new`, 'Record an audit objection', 'data-new-finding') : '') +
     (reach.staffing ? button(staffingUrl, 'Staff and budgets', 'data-staffing-link').replace(' data-opens-drawer', '') : '') + (reach.automation ? button('/temple/governance-automation', 'Money checks and payroll sending', 'data-automation-link').replace(' data-opens-drawer', '') : '');
   const pending = v.pending.length && v.policy.source !== 'approved' ? `<p class="note" data-governance-policy>Some of the rules this page follows are still proposed values until the department decides them (${e(v.policy.source)}). This is a practice build.</p>` : '';
-  return { actions: buttons, body: `${pending}${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}${section('Directions and compliance', directions, { id: 'directions-and-compliance' })}${section('Court orders', handoff + orders, { id: 'court-orders' })}${section('Government cases', cases, { id: 'cases' })}${section('Audit objections and inspection findings', findings, { id: 'findings' })}` };
+  const parts = { committee: `${pending}${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}`,
+    orders: `${section('Directions and compliance', directions, { id: 'directions-and-compliance' })}${section('Court orders', handoff + orders, { id: 'court-orders' })}`,
+    objections: `${section('Government cases', cases, { id: 'cases' })}${section('Audit objections and inspection findings', findings, { id: 'findings' })}` };
+  return { actions: buttons, parts, body: parts.committee + parts.orders + parts.objections };
 }
 // ---------------------------------------------------------------- Committee and compliance work as cards (UI only)
 // The board's open items, each as one card for the person who can act on it now; the details come from the same read calls the drawers use.
@@ -193,7 +206,7 @@ async function governanceCards(g: G, session: string, v: Board, ui: Ui) {
   if (v.can.auditRecord) cards.push(taskCard({ kind: 'finding-new', eyebrow: 'Audit', title: 'Record an audit objection', text: 'Write what you found; the temple answers it here.',
     action: `<a class="button path-action" data-opens-drawer href="${governanceUrl}/findings/new">Record an objection →</a>` }));
   const committee = members.length ? `<section class="gov-cards" data-gov-committee><header><h2>Your committee</h2><p>${e(caseNo(v.committee!.number))} · until ${e(niceDate(v.committee!.termTo))}</p></header>${peopleCards(dir, members.map(m => ({ id: m.personId, heading: m.seat === 'chair' ? 'Chairperson' : m.seat === 'trustee' ? 'Trustee' : 'Member' })))}</section>` : '';
-  return cardList('Your work today', 'One card for each thing you can do now. Everything else is under More details.', cards, 'Nothing needs you right now.') +
+  return cardList('Your work today', 'One card for each thing you can do now. Everything else is on its own page below.', cards, 'Nothing needs you right now.') +
     cardList('Waiting on others', 'Open items, with the person who has them now.', waiting) + committee;
 }
 const resolutionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['resolution']>>, name: string, ui: Ui = {}) => {
@@ -294,17 +307,29 @@ export async function staffingTemplePage(h: HospitalityServices, session: string
   // four tabs: contract workers, temple staff, pay and attendance, history. Your work today (cards) sits above the tabs.
   const setup = gov ? withSetup('', setupInput(gov, v), ui) : { body: '', done: true };
   const cards = staffCards(v, ui, setup.done ? [] : ['budget-new']);
-  const tabs = section('Contract workers', labour ? labourWorkers(labour) : '<p class="empty">Contract workers are shown to the staff administrator, the accountant and the Executive Officer.</p>', { id: 'contract-labour' }) +
-    section('Temple staff', `<p class="sb-note">People and their roles are kept in <a href="/temple/users">Users &amp; Roles</a>, so there is one list of people. Units, positions, registered workers and acting arrangements are here.</p>` +
-      section('Organization', sb.parts.org) + section('Workforce', sb.parts.workers) + section('Delegations (acting arrangements)', sb.parts.dels), { id: 'temple-staff' }) +
-    section('Pay and attendance', section('Shifts and attendance', sb.parts.shifts) + sb.parts.payroll + sb.parts.budgets, { id: 'pay-attendance' }) +
-    section('History', labour ? labourHistory(labour) : '<p class="empty">Nothing yet.</p>', { id: 'staff-history' });
-  const body = (labour ? budgetCard(labour) : '') + (setup.done ? '' : setup.body) + (cards ? `<div class="sb-today">${cards}</div>` : '') + tabs;
+  const contractBody = section('Contract workers', labour ? labourWorkers(labour) : '<p class="empty">Contract workers are shown to the staff administrator, the accountant and the Executive Officer.</p>', { id: 'contract-labour' });
+  const teamBody = `<p class="sb-note">People and their roles are kept in <a href="/temple/users">Users &amp; Roles</a>, so there is one list of people. Units, positions, registered workers and acting arrangements are here.</p>` +
+    section('Organization', sb.parts.org) + section('Workforce', sb.parts.workers) + section('Delegations (acting arrangements)', sb.parts.dels);
+  const payBody = section('Shifts and attendance', sb.parts.shifts) + sb.parts.payroll + sb.parts.budgets;
+  const historyBody = section('History', labour ? labourHistory(labour) : '<p class="empty">Nothing yet.</p>', { id: 'staff-history' });
+  const jobLinks = `<section class="gov-cards" data-sb-links><header><h2>Records</h2><p>One page for each job.</p></header><p class="gov-link-row">` +
+    link(staffingUrl + '/contract', 'Contract workers', 'class="button btn-secondary" data-sb-page="contract"') + link(staffingUrl + '/team', 'Temple staff', 'class="button btn-secondary" data-sb-page="team"') +
+    link(staffingUrl + '/pay', 'Pay and attendance', 'class="button btn-secondary" data-sb-page="pay"') + link(staffingUrl + '/history', 'History', 'class="button btn-secondary" data-sb-page="history"') + '</p></section>';
+  const body = (labour ? budgetCard(labour) : '') + (setup.done ? '' : setup.body) + (cards ? `<div class="sb-today">${cards}</div>` : '') + jobLinks;
   const actions = [labour?.can.engage && labour.current ? `<a class="button" data-opens-drawer href="${staffingUrl}/labour/engage" data-labour-engage>+ Engage a contract worker</a>` : '',
     labour?.can.propose && !labour.budgets.some(x => x.status === 'proposed') ? button(`${staffingUrl}/labour/budget-new`, labour.current ? 'Propose a budget' : 'Propose the contract-labour budget', 'data-labour-propose') : '',
     `<details class="sb-more-actions"><summary>More actions</summary>${sb.actions}</details>`].filter(Boolean).join(' ');
   const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: sb.actions ? actions : actions.replace(/<details class="sb-more-actions">[^]*<\/details>/, ''), body });
   if (!b) return { main };
+  // One page per job: contract workers, temple staff, pay and attendance, history.
+  const subPage = (title: string, lead: string, inner: string, acts = '') => ({ main: drawer({ id: 'page-title', title, subtitle: name, close: staffingUrl, back: staffingUrl, backLabel: 'Staff and budgets', actions: acts, body: `<p class="gov-lead">${e(lead)}</p>` + inner }) });
+  if (!c && b === 'contract') return subPage('Contract workers', 'People engaged by the day through a firm, within the approved budget.', contractBody + (labour ? budgetCard(labour) : ''),
+    [labour?.can.engage && labour.current ? `<a class="button" data-opens-drawer href="${staffingUrl}/labour/engage" data-labour-engage>+ Engage a contract worker</a>` : '', labour?.can.propose && !labour.budgets.some(x => x.status === 'proposed') ? button(`${staffingUrl}/labour/budget-new`, labour.current ? 'Propose a budget' : 'Propose the contract-labour budget', 'data-labour-propose') : ''].filter(Boolean).join(' '));
+  if (!c && b === 'team') return subPage('Temple staff', 'Units and positions, registered workers and acting arrangements.', teamBody,
+    (v.can.org ? button(`${staffingUrl}/org/new`, 'Add unit or position', 'data-new-org') + button(`${staffingUrl}/workers/new`, 'Register a worker', 'data-new-worker') + button(`${staffingUrl}/delegations/new`, 'Propose a delegation', 'data-new-delegation') : ''));
+  if (!c && b === 'pay') return subPage('Pay and attendance', 'Shifts, attendance, payroll and the staff budgets.', payBody,
+    (v.can.roster ? button(`${staffingUrl}/shifts/new`, 'Create a shift', 'data-new-shift') : '') + (v.can.payrollPropose ? button(`${staffingUrl}/payroll/new`, 'Propose payroll export', 'data-new-payroll') : '') + (v.can.budgetPropose ? button(`${staffingUrl}/budgets/new`, 'Propose a budget', 'data-new-budget') : ''));
+  if (!c && b === 'history') return subPage('History', 'What happened to contract workers and budgets over time.', historyBody);
   const close = staffingUrl;
   if (b === 'labour' && labour) { const d = labourDrawer(labour, c, name, ui); return d ? { main, drawer: d } : null; }
   if (b === 'org' && c === 'new') return { main, drawer: panel('drawer-title', 'Add a unit or position', name, close,
@@ -414,8 +439,8 @@ function labourDrawer(v: LabourView, c: string | undefined, name: string, ui: Ui
 }
 type StaffView = Omit<Awaited<ReturnType<HospitalityServices['staffing']['overview']>>, 'place'>;
 function staffBody(v: StaffView, _ui: Ui = {}) {
-  const org = table({ caption: 'Units and positions', head: ['Code', 'Name', 'Kind', 'Reports to', 'Holder'], attrs: 'data-staffing-org', rows: v.org.map(o => [link(`${staffingUrl}/org/${o.id}`, o.code, `data-org="${e(o.code)}"`), e(o.name), e(o.kind), e(v.org.find(x => x.id === o.reportsTo)?.name ?? '—'), e(o.holder?.personId ?? (o.kind === 'position' ? 'Vacant' : '—'))]), empty: 'No units or positions recorded.' });
-  const dels = table({ caption: 'Delegations', head: ['Number', 'Delegate', 'Actions', 'Period', 'Status'], attrs: 'data-staffing-delegations', rows: v.delegations.map(d => [link(`${staffingUrl}/delegations/${d.id}`, caseNo(d.number), `data-delegation="${e(d.number)}"`), e(d.delegate.personId), e(d.actions.join(', ')),
+  const org = table({ caption: 'Units and positions', head: ['Code', 'Name', 'Kind', 'Reports to', 'Holder'], attrs: 'data-staffing-org', rows: v.org.map(o => [link(`${staffingUrl}/org/${o.id}`, o.code, `data-org="${e(o.code)}"`), e(o.name), e(o.kind), e(v.org.find(x => x.id === o.reportsTo)?.name ?? '—'), (o.holder?.personId ? personInline(_ui.dir, o.holder.personId) : e(o.kind === 'position' ? 'Vacant' : '—'))]), empty: 'No units or positions recorded.' });
+  const dels = table({ caption: 'Delegations', head: ['Number', 'Delegate', 'Actions', 'Period', 'Status'], attrs: 'data-staffing-delegations', rows: v.delegations.map(d => [link(`${staffingUrl}/delegations/${d.id}`, caseNo(d.number), `data-delegation="${e(d.number)}"`), personInline(_ui.dir, d.delegate.personId), e(d.actions.map(permissionWords).join(', ')),
     `${e(d.from)} to ${e(d.to)}`, d.inForce ? chip('In force', 'ok') : d.expired ? chip('Expired', 'neutral') : status(d.status)]), empty: 'No delegations.' });
   const workers = v.workers.length || v.can.roster || v.can.org ? table({ caption: 'Workers', head: ['Code', 'Name', 'Category', 'Induction', 'Status'], attrs: 'data-staffing-workers', rows: v.workers.map(w => [link(`${staffingUrl}/workers/${w.id}`, w.code, `data-worker="${e(w.code)}"`), e(w.name), e(lbl(workerCategoryLabels, w.category)),
     w.category === 'volunteer' ? (w.inductionValid ? chip('Valid', 'ok') : chip('Needed', 'warn')) : '—', status(w.status)]), empty: 'No workers recorded.' }) : '<p class="empty">Workers are shown to the roster office and the executive officer.</p>';
@@ -546,7 +571,7 @@ export function staffCards(v: StaffView, ui: Ui = {}, skip: string[] = []) {
     cards.push(taskCard({ kind: 'budget-actual', eyebrow: 'When money is spent', title: `Record spending against ${b.period}`, text: 'Add each payment against its budget line so the remaining amount stays right.',
       action: `<a class="button path-action" data-opens-drawer href="${e(`${staffingUrl}/budgets/${b.id}`)}">Record spending →</a>` }));
   const keep = (c: string) => !skip.some(kind => c.includes(`data-gov-card="${kind}"`));
-  return cardList('Your work today', 'One card for each thing you can do now. Everything else is under More details.', cards.filter(keep), 'Nothing needs you right now.') +
+  return cardList('Your work today', 'One card for each thing you can do now. Everything else is on its own page below.', cards.filter(keep), 'Nothing needs you right now.') +
     cardList('Waiting on others', 'Things you sent, with the person who has them now.', waiting);
 }
 
@@ -673,7 +698,7 @@ async function ministryCards(g: HospitalityServices['governance'], session: stri
   }
   const lead = cards.length ? 'Each card is one case or temple that needs you now, with the person to call.' : 'Nothing needs you right now.';
   if (waiting.length) return cardList('Your work today', lead, cards, 'Nothing needs you right now.') + cardList('Waiting on others', 'Cases you are part of that someone else holds now.', waiting);
-  return cardList('Your work today', lead, cards, 'Nothing needs you right now. Cases you are part of are under More details.');
+  return cardList('Your work today', lead, cards, 'Nothing needs you right now. Cases you are part of are on their own page.');
 }
 function caseWorkDrawer(w: CaseWork) {
   const list = (id: string, title: string, rows: CaseWork['toRoute']) => section(title, table({ caption: title, head: ['Case', 'Temple', 'Subject', 'Due'], attrs: `data-casework="${e(title)}"`, rows: rows.map(x => [link(`${ministryGovernanceUrl}/cases/${x.id}`, caseNo(x.number), `data-case="${e(x.number)}" data-case-status="${e(x.number)}:${x.status}"`), e(x.templeName), e(x.subject), e(x.dueOn ?? '—')]), empty: 'None.' }), { id });
