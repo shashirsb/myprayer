@@ -1425,3 +1425,5 @@ body.signin .signin-logo-tile{width:min(92%,80vh,720px)}
 body.signin .signin-word{font-size:clamp(16px,1.8vw,28px);margin-bottom:1vh}
 body.signin .signin-tag{font-size:clamp(11px,.75vw,14px);margin-top:1vh;max-width:none}
 @media (max-width:959px){body.signin .signin-logo-tile{width:104px}body.signin .signin-word{font-size:20px}body.signin .signin-tag{font-size:12px}}
+/* Wordmark as in Shashi's crop (2026-12-20): extra-bold, tight letters, "my" white, "temple" yellow. */
+body.signin .signin-word{font-weight:800;letter-spacing:-.05em}
