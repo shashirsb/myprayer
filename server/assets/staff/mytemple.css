@@ -1263,3 +1263,12 @@ main:has([data-am-page]) .chip{overflow-wrap:normal;word-break:normal}
 .am-three>label,.am-two-col>label{min-width:0}
 .am-three select,.am-two-col select,.am-three input,.am-two-col input{width:100%;max-width:100%}
 .app details.am-do>summary.button:not(.btn-secondary){background:var(--main);border-color:var(--main);color:#fff}
+/* Fourth pass: one-line chips on job rows, search box wide enough for its hint, selects not cut off */
+main:has([data-am-page]) .pa-job>div:last-child{max-width:none;flex:none}
+main:has([data-am-page]) .pa-job .chip{white-space:nowrap}
+main:has([data-am-page]) [data-pa=values] .pa-job>div:last-child{max-width:46%;flex:0 1 auto}
+main:has([data-am-page]) [data-pa=values] .pa-job .chip{white-space:normal}
+.am-find{flex:0 0 min(460px,100%);max-width:none}
+.am-find input{min-width:0;width:100%;text-overflow:clip}
+.am-three select,.am-two-col select{padding-right:28px;text-overflow:ellipsis;font-size:15px}
+.am-three{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr)}
