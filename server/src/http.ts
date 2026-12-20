@@ -509,7 +509,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       estate: caps.estate && operational(...estatePolicy.permissions.read),
       hospitalityAccounts: caps.hospitalityAccounts && operational(...hospitalityPolicy.permissions.accounts.read),
       tenders: caps.tenders && (has(...tendersPolicy.permissions.read, tendersPolicy.permissions.evaluate, tendersPolicy.permissions.award) ||
-        (identity?.contracted && !!active.workOrderId && has(tendersPolicy.permissions.contractor))),
+        (!!active.workOrderId && has(tendersPolicy.permissions.contractor))),   // a contractor not yet linked to a tender still gets the menu entry and a clear page
     };
     // Modules not open at this temple: the sidebar shows them as one "Not open" line (src/temple.ts closeModules). Read failures leave the
     // menu as it was.
