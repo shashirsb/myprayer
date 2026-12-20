@@ -141,7 +141,7 @@ test('lease journey: property, lease proposal, independent activation, one deman
   for (const a of ['estate.property.register', 'estate.lease.approve', 'estate.demand.raise', 'estate.receipt.record']) assert.ok(rows.some(r => r.action === a), 'mart ' + a);
   assert.ok(rows.some(r => r.action === 'estate.receipt.record' && r.outcome === 'denied'));
   // 8. Pages render in the right drawer.
-  const page = await h.request('/temple/estate', x.accountant.a);
+  const page = await h.request('/temple/estate/rent', x.accountant.a);
   assert.equal(page.status, 200); assert.match(page.text, /data-estate-reconciliation="1350000\|550000\|800000\|800000\|reconciled"/); assert.match(page.text, /data-estate-pending/);
   assert.match((await h.request('/temple/estate/leases/' + lease.id, x.approver.a)).text, /data-lease-detail="[^"]+:active"/);
   assert.match((await h.request('/temple/estate/demands/' + d2.id, x.accountant.a)).text, /data-form="receipt-record"/);
@@ -261,4 +261,41 @@ test('rent demand with a missing or unrelated lease remains readable without a r
     assert.match(page.text, /Lease details unavailable/);
     assert.doesNotMatch(page.text, /Unrelated tenant|data-form="receipt-record"/);
   }
+});
+
+// Regression (Shashi, 2026-12-20): the card named the approver, but the approver saw no button and the bell said nothing, because the rent was above the
+// limit on their authority order. The named approver must always either have the decision on the lease page and in the bell, or be told exactly why not.
+test('the named lease approver sees the decision and the bell count, or is told the rent is above their limit', async () => {
+  const x = await estateWorld();
+  const { w, h } = x;
+  const bell = async (who: string) => {
+    const page = await h.request('/temple', who);
+    const scope = page.text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+    assert.ok(scope);
+    const reply = await h.once('/temple/workload?approvals=1', who, undefined, { 'x-work-scope': scope });
+    assert.equal(reply.status, 200);
+    return reply.json().approvals as { label?: string; title?: string; href: string }[];
+  };
+  const prop = (await w.ok(x.property())).property;
+  const normal = (await w.ok(x.propose(prop.id))).lease;                       // ₹4,500 a month: inside the synthetic ₹50,000 order
+  // 1. Inside the limit: the approver's lease page has the approve and reject forms, Property today has the decision, and the bell counts it.
+  const lease = await h.request('/temple/estate/leases/' + normal.id, x.approver.a);
+  assert.equal(lease.status, 200);
+  assert.match(lease.text, /data-estate-decision/); assert.match(lease.text, /name="decision" value="approve"/); assert.doesNotMatch(lease.text, /data-over-limit/);
+  assert.match(JSON.stringify(await bell(x.approver.a)), new RegExp(normal.id));
+  assert.match((await h.request('/temple/estate', x.approver.a)).text, /data-estate-decision|data-estate-decide/);
+  // 2. The proposer (clerk) is never counted and never gets the button.
+  assert.doesNotMatch(JSON.stringify(await bell(x.clerk.a)), new RegExp(normal.id));
+  assert.doesNotMatch((await h.request('/temple/estate/leases/' + normal.id, x.clerk.a)).text, /name="decision" value="approve"/);
+  await w.ok(x.decide(normal.id), 200);
+  // 3. Above the limit: no approve form (the service would refuse), but the lease page, Property today and the bell all say so.
+  const prop2 = (await w.ok(x.property())).property;
+  const big = (await w.ok(x.propose(prop2.id, { rent: '60000' }))).lease;
+  const bigPage = await h.request('/temple/estate/leases/' + big.id, x.approver.a);
+  assert.match(bigPage.text, /data-over-limit/); assert.match(bigPage.text, /above your approval limit/i); assert.doesNotMatch(bigPage.text, /name="decision" value="approve"/);
+  assert.match(bigPage.text, /₹50,000\.00 a month/);
+  assert.match((await h.request('/temple/estate', x.approver.a)).text, new RegExp(`data-estate-over-limit="${big.number.replace(/[/]/g, '\\/')}"`));
+  const items = await bell(x.approver.a);
+  assert.ok(items.some(i => i.href.includes(big.id)), 'the bell lists the lease above the limit');
+  assert.equal((await x.decide(big.id)).json().error, 'authority_limit_exceeded');
 });

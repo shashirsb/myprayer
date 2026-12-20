@@ -25,13 +25,14 @@ export const actionWords = (action: string) => { const [, noun = '', ...rest] = 
 export const LEASE_APPROVE_NOTE = 'Checked the property, the tenant and the rent. Approved.';
 // The roles that do the module's work, for "Who does what here" and the waiting cards. Lease approval is held by the appointed
 // administrator, or by the Executive Officer where the EO holds final authority; both are looked up and only holders are shown.
-export const estateRoles = { clerk: 'asset-custodian', accountant: 'accountant', approvers: ['executive-officer', 'appointed-administrator'] } as const;
-export const estateRoleLabel: Record<string, string> = { 'asset-custodian': 'Estate clerk', accountant: 'Accountant', 'executive-officer': 'Lease approver', 'appointed-administrator': 'Lease approver' };
+export const estateRoles = { admin: 'property-administrator', clerk: 'asset-custodian', accountant: 'accountant', approvers: ['executive-officer', 'appointed-administrator'] } as const;
+export const longDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${Number(day.slice(8))} ${monthNames[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}` : day;
+export const estateRoleLabel: Record<string, string> = { 'property-administrator': 'Property administrator', 'asset-custodian': 'Estate clerk', accountant: 'Accountant', 'executive-officer': 'Lease approver', 'appointed-administrator': 'Lease approver' };
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // "2026-10" → "October 2026"; anything else is shown as it is.
 export const monthLabel = (period: string) => /^\d{4}-\d{2}$/.test(period) ? `${monthNames[Number(period.slice(5)) - 1]} ${period.slice(0, 4)}` : period;
-const dayLabel = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${Number(day.slice(8))} ${monthNames[Number(day.slice(5, 7)) - 1]!.slice(0, 3)}` : day;
+export const dayLabel = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${Number(day.slice(8))} ${monthNames[Number(day.slice(5, 7)) - 1]!.slice(0, 3)}` : day;
 export const lateWords = (d: Pick<Demand, 'overdue' | 'daysPastDue' | 'dueOn' | 'outstandingMinor'>) =>
   d.outstandingMinor <= 0 ? 'Paid' : d.overdue ? `${d.daysPastDue} day${d.daysPastDue === 1 ? '' : 's'} late` : `Due ${dayLabel(d.dueOn)}`;
 const istDay = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
@@ -108,22 +109,27 @@ export function estateDesk(v: Overview, people: People, viewer: Viewer, links: L
         `<div class="person-grid">${peopleCards(people, estateRoles.approvers, 'Waiting for', l.proposedBy)}</div>` +
         `<p class="path-wait"><b>While you wait</b> Collect the tenant's documents for the deed. <a data-opens-drawer href="${e(links.lease(l.id))}">Open the lease</a></p></div>`).join('')));
   }
+  const over = v.leases.filter(l => v.overLimit.includes(l.id));
+  if (over.length) groups.unshift(group('over-limit', 'Above your approval limit', `You hold lease approval, but ${over.length === 1 ? 'this rent is' : 'these rents are'} more than your authority order allows${v.approvalLimitMinor ? ` (${rupees(v.approvalLimitMinor)} a month)` : ''}. A higher limit is needed before you can approve.`,
+    `<ul class="estate-rows">${over.map(l => row(`data-estate-over-limit="${e(l.number)}"`, e(l.lessee.name), e(l.propertyName), e(rupees(l.rentMinor)), 'a month', true,
+      `<a class="button secondary" data-opens-drawer href="${e(links.lease(l.id))}">See why</a>`)).join('')}</ul>`));
   if (!groups.length) groups.push(group('read', late.length ? 'Tenants who are late' : 'Rent this month', late.length ? 'The accountant records payments; the estate clerk sends reminders.' : 'Nothing is late.',
     late.length ? `<ul class="estate-rows">${late.map(d => row(`data-estate-late="${e(d.number)}"`, e(tenant(d)), `${e(placeOf(d))} · rent for ${e(monthLabel(d.period))}`, e(rupees(d.outstandingMinor)), e(lateWords(d)), true,
       `<a class="button secondary" data-opens-drawer href="${e(links.demand(d.id))}">See the month</a>`)).join('')}</ul>` : ''));
 
-  const parts = [unpaid.length ? `${plural(new Set(unpaid.map(d => d.leaseId)).size, 'tenant')} owe ${rupees(owed)}${late.length ? (late.length === unpaid.length ? ', all of it late' : `, ${rupees(late.reduce((n, d) => n + d.outstandingMinor, 0))} of it late`) : ''}.` : 'No rent is owed.',
+  const parts = [unpaid.length ? `${plural(new Set(unpaid.map(d => d.leaseId)).size, 'tenant')} ${new Set(unpaid.map(d => d.leaseId)).size === 1 ? 'owes' : 'owe'} ${rupees(owed)}${late.length ? (late.length === unpaid.length ? ', all of it late' : `, ${rupees(late.reduce((n, d) => n + d.outstandingMinor, 0))} of it late`) : ''}.` : 'No rent is owed.',
     decisions.length ? `${plural(decisions.length, 'lease')} ${decisions.length === 1 ? 'needs' : 'need'} your decision.` : proposed.length ? `${plural(proposed.length, 'lease')} waiting for a decision.` : '',
     v.can.demand && toRaise.length ? `${plural(toRaise.length, 'lease')} ${toRaise.length === 1 ? 'needs its' : 'need their'} rent raised.` : ''].filter(Boolean);
   const team = `<section class="estate-group estate-team" data-estate-group="team"><h3>Who does what here</h3><div class="person-grid">` +
-    peopleCards(people, [estateRoles.clerk], 'Registers property, proposes leases, raises rent') +
+    ((people[estateRoles.admin] ?? []).length ? peopleCards(people, [estateRoles.admin], 'Runs property and leases: registers, proposes, raises rent') : '') +
+    peopleCards(people, [estateRoles.clerk], 'Registers property, proposes leases, raises rent', (people[estateRoles.admin] ?? [])[0]?.login) +
     peopleCards(people, [estateRoles.accountant], 'Records rent payments') +
     peopleCards(people, estateRoles.approvers, 'Approves leases') + '</div>' + helpBlock(people, viewer) + '</section>';
   return `<section class="eticket-path estate-desk" data-estate-desk="${e(groups.map(g => g.match(/data-estate-group="([a-z]+)"/)?.[1]).join(' '))}">` +
     `<header class="path-top"><div><span class="path-kicker">Property and leases · rent this month</span><p class="path-lead">${e(parts.join(' '))}</p></div>` +
     `<span class="path-count"><strong>${e(rupees(owed))}</strong> to collect</span></header>` +
     groups.join('') + team +
-    `<details class="path-more"><summary>More details: every property, lease and month, and the reconciliation</summary><div class="path-more-body">${more}</div></details></section>`;
+    (more ? `<details class="path-more"><summary>More details: every property, lease and month, and the reconciliation</summary><div class="path-more-body">${more}</div></details>` : '') + '</section>';
 }
 
 function helpBlock(people: People, viewer: Viewer) {

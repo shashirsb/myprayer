@@ -145,6 +145,12 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
   };
   const isReader = (op: Operation, place: Place) => P.read.some(p => can(op, p, place, readAs(op)));
   const approveExtra = (l: Pick<Lease, 'proposedBy' | 'rentMinor'>) => ({ initiatorPersonId: l.proposedBy, amountMinor: l.rentMinor });
+  // The person holds lease approval and is not the proposer, but the monthly rent is above the limit on their authority order: they must be
+  // shown that (and counted), not left with a card that names them and no button.
+  const overLimit = (op: Operation, place: Place, l: Pick<Lease, 'status' | 'proposedBy' | 'rentMinor'>) => l.status === 'proposed' && l.proposedBy !== op.actor.personId &&
+    !can(op, P.approve, place, approveExtra(l)) && can(op, P.approve, place, { initiatorPersonId: l.proposedBy, amountMinor: 0 });
+  // The monthly limit on the viewer's current lease-approval order (minor units), when it has one.
+  const limitOf = (op: Operation) => { const now = op.at.getTime(); const o = (op.actor.assignment?.authority ?? []).find(a => a.permission === P.approve && a.validFrom.getTime() <= now && a.validUntil.getTime() > now); return o?.maximumAmountMinor; };
   async function load<K extends 'properties' | 'leases' | 'rentDemands' | 'rentReceipts'>(kind: K, id: unknown) {
     const doc = typeof id === 'string' && uuidPattern.test(id) ? await store.get(kind, id) : null;
     return { doc, ref: typeof id === 'string' ? id.slice(0, 64) : undefined };
@@ -213,6 +219,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
           can(op, P.approve, place, approveExtra(l))).map(l => l.id),
         demands: r.demands.sort((a, b) => b.seq - a.seq).map(d => ({ ...d, ...demandState(d, today) })),
         reconciliation: rec,
+        overLimit: r.leases.filter(l => overLimit(op, place, l)).map(l => l.id), approvalLimitMinor: limitOf(op) ?? null,
         can: { register: can(op, P.register, place), propose: can(op, P.propose, place), demand: can(op, P.demand, place), receipt: can(op, P.receipt, place),
           approve: can(op, P.approve, place, readAs(op)) },
         pending: estatePending };
@@ -250,7 +257,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
         reconciliation: leaseReconciliation(l, r, today),
         events: await lineageEvents(l.institution, new Set([l.id, l.propertyId, ...demands.map(d => d.id), ...receipts.map(x => x.id)])),
         can: { decide: l.status === 'proposed' && l.proposedBy !== me && can(op, P.approve, place, approveExtra(l)),
-          decideHeld: l.status === 'proposed' && can(op, P.approve, place, readAs(op)), demand: l.status === 'active' && can(op, P.demand, place), clerk: can(op, P.propose, place) } };
+          decideHeld: l.status === 'proposed' && can(op, P.approve, place, readAs(op)), overLimit: overLimit(op, place, l), limitMinor: limitOf(op) ?? null, demand: l.status === 'active' && can(op, P.demand, place), clerk: can(op, P.propose, place) } };
     },
 
     // ---- Demand drawer: the demand, its receipts, what is outstanding and the trail. ----

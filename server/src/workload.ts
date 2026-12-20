@@ -247,6 +247,12 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     for (const l of v.leases) if (eligible.has(l.id) && decisionReady(l,v.personId))
       notify('Approve lease: ' + l.propertyName + ' for ' + l.lessee.name, '/temple/estate/leases/' + encodeURIComponent(l.id), 1,
         { status: 'Needs your decision', action: 'Read and approve', detail: rupees(l.rentMinor) + ' a month for ' + l.termMonths + ' months. Rent can be raised once you approve.' });
+    const words: Record<string, string> = { auction: 'Decide the auction', renewal: 'Decide the lease renewal', revision: 'Decide the rent revision', closure: 'Decide the lease closure', encroachment: 'Decide the encroachment' };
+    for (const x of await h.estateLifecycle.decisions(session).catch(() => []))
+      notify((words[x.type] ?? 'Decide') + ' ' + x.number, '/temple/estate/records/' + encodeURIComponent(x.id), 1, { status: 'Needs your decision', action: 'Read and decide', detail: 'Someone else started it, so you decide it.' });
+    for (const l of v.leases) if (v.overLimit.includes(l.id))
+      notify('Lease above your limit: ' + l.propertyName + ' for ' + l.lessee.name, '/temple/estate/leases/' + encodeURIComponent(l.id), 1,
+        { status: 'Above your approval limit', action: 'See why', detail: rupees(l.rentMinor) + ' a month is more than your authority order allows' + (v.approvalLimitMinor ? ' (' + rupees(v.approvalLimitMinor) + ')' : '') + '. It needs a higher limit before you can approve it.' });
     add(v.demands.filter(d => d.overdue).length, 'Tenants late with rent', 'urgent', 'See who owes rent', '/temple/estate');
     add(v.demands.filter(d => !d.overdue && d.outstandingMinor > 0).length, 'Rent due, not yet paid', 'due', 'See who owes rent', '/temple/estate');
   }, has('estate.lease.approve'));

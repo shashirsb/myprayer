@@ -49,7 +49,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Temple asset register and maintenance (module 8).
   assets?: boolean; assetsRegister?: boolean; assetsReport?: boolean; assetsCheck?: boolean; assetsLifecycle?: boolean; assetsPlanned?: boolean; assetsTags?: boolean; assetsBooks?: boolean; assetsBills?: boolean;
   // Temple property and lease revenue (module 9).
-  estate?: boolean;
+  estate?: boolean; estateBank?: boolean;
   // Devotee support and grievances (module 10).
   grievances?: boolean;
   // Calendar and ritual fulfilment (module 11).
@@ -169,7 +169,13 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', href: '/temple/festivals', match: ['/temple/festivals'] });
   if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', href: '/temple/amenities', match: ['/temple/amenities'] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
-  if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'land', href: '/temple/estate', match: ['/temple/estate'] });
+  if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'land', match: ['/temple/estate'], links: [
+    { label: 'Property today', href: '/temple/estate', match: [] },
+    { label: 'Properties', href: '/temple/estate/properties', match: ['/temple/estate/new'] },
+    { label: 'Leases', href: '/temple/estate/leases' },
+    { label: 'Rent and payments', href: '/temple/estate/rent', match: ['/temple/estate/demands', '/temple/estate/receipts'] },
+    ...(caps.estateBank ? [{ label: 'Bank and exports', href: '/temple/estate/bank' }] : []),
+  ] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', href: '/temple/grievances', match: ['/temple/grievances'] });
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
   if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/temple/reports', match: ['/temple/reports'] });
