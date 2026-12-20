@@ -22,10 +22,10 @@ export async function sanitationContractWorld() {
   const toilet = await x.checklist('a');                                   // TOILET v1, approved
   n(toilet.id, 'checklist approved');
   const rooms = await x.checklist('a', 'ROOMS', 'Corridors swept; photo\nNo pest activity; critical\nLinen store tidy');
-  const rejected = (await ok(h.request('/v1/sanitation/checklists', x.officer.a, { requestKey: w.next('chk'), code: 'KITCHEN', title: 'Synthetic kitchen checklist', items: 'Counters wiped\nDrains clear; critical', reason: 'Synthetic kitchen checklist' }))).checklist;
+  const rejected = (await ok(h.request('/v1/sanitation/checklists', x.drafter.a, { requestKey: w.next('chk'), code: 'KITCHEN', title: 'Synthetic kitchen checklist', items: 'Counters wiped\nDrains clear; critical', reason: 'Synthetic kitchen checklist' }))).checklist;
   await ok(h.request('/v1/sanitation/checklists/decide', x.approver.a, { checklist: rejected.id, decision: 'reject', note: 'Needs a photo item (synthetic)' }), 200);
   n(rejected.id, 'checklist sent back');
-  const waiting = (await ok(h.request('/v1/sanitation/checklists', x.officer.a, { requestKey: w.next('chk'), code: 'TOILET', title: 'Synthetic toilet checklist, new version', items: 'Floors dry and clean; photo\nSoap and water available; critical\nTaps and flush working\nWaste bins emptied\nMirrors wiped', reason: 'Added the mirrors' }))).checklist;
+  const waiting = (await ok(h.request('/v1/sanitation/checklists', x.drafter.a, { requestKey: w.next('chk'), code: 'TOILET', title: 'Synthetic toilet checklist, new version', items: 'Floors dry and clean; photo\nSoap and water available; critical\nTaps and flush working\nWaste bins emptied\nMirrors wiped', reason: 'Added the mirrors' }))).checklist;
   n(waiting.id, 'checklist waiting');
 
   // ---- Areas: a toilet block, a guest block with a room, a water point with an asset, one retired. ----
@@ -85,7 +85,7 @@ export async function sanitationContractWorld() {
   // ---- Contractor engagements, crew rounds, invoices and payouts. ----
   const contract = await x.engagement('a', [grounds.id, kitchenArea.id]);
   n(contract.id, 'engagement active');
-  const draftedContract = (await ok(h.request('/v1/sanitation/contracts', x.officer.a, { requestKey: w.next('ctr'), code: 'SYN-CREW-9', vendorName: 'Second Synthetic Services', vendorRef: 'SYN-VND-9',
+  const draftedContract = (await ok(h.request('/v1/sanitation/contracts', x.drafter.a, { requestKey: w.next('ctr'), code: 'SYN-CREW-9', vendorName: 'Second Synthetic Services', vendorRef: 'SYN-VND-9',
     areas: [toiletArea.id], ratePerRoundMinor: 15000, validFrom: addDays(today, -1), validTo: addDays(today, 30), reason: 'Synthetic second engagement' }), 201)).contract;
   n(draftedContract.id, 'engagement waiting');
   await x.closedCrewRound(grounds.id); await x.closedCrewRound(kitchenArea.id);
@@ -153,7 +153,7 @@ export async function sanitationContractWorld() {
   const v3 = await propose('SN-3');
   await ok(h.request('/v1/hospitality/rules/review', regApprover, { version: v3.id, recommendation: 'approve', note: 'Synthetic review' }), 200);
   const sessions: Record<string, string> = {
-    administrator, finalOfficer, officer: x.officer.a, approver: x.approver.a, self: x.selfApprover, supervisor: x.supervisor.a, inspector: x.inspector.a, accSupervisor: x.accSupervisor,
+    administrator, finalOfficer, officer: x.officer.a, approver: x.approver.a, self: x.selfDraftApprover, supervisor: x.supervisor.a, inspector: x.inspector.a, accSupervisor: x.accSupervisor,
     cleaner: x.cleaner.a, secondCleaner: x.second.a, crew: x.crew.a, crew2: x.crew2.a, outsider: x.outsider.a, accountant: x.accountant.a, financeApprover: x.financeApprover.a,
     storekeeper: x.storekeeper.a, maintenance: x.maintenance, worker: x.worker, otherTempleSupervisor: x.supervisor.b, otherOfficer: x.officer.b,
     ministry1: x.ministry1, ministry2: x.ministry2, state: x.state, ruleDecider: x.ruleDecider, operator, regApprover,

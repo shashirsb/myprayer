@@ -201,6 +201,8 @@ export const demoTenderVendorStaff = ['demo-tender-vendor-1', 'demo-tender-vendo
 export const demoTenderAccountant = 'demo-tender-accountant';
 export const tenderVendorRefs = ['SYN-REG-1001', 'SYN-REG-1002'];
 export const tenderCodes = ['TND-1', 'TND-2', 'TND-3', 'TND-4', 'TND-5', 'TND-6'];
+// The Tenders UI contract world binds more tenders (set MYPRAYER_DEMO_MANY_TENDERS=1 before the roster is built); every other roster keeps the six above.
+export const manyTenderCodes = [...tenderCodes, 'TND-7', 'TND-8', 'TND-9', 'TND-10', 'TND-11', 'TND-12', 'TND-13', 'TND-14'];
 export const tenderLogins = [demoTenderOfficer, ...demoTenderPanel, ...demoTenderSanctioners, ...demoTenderVendorStaff, demoTenderAccountant];
 export const crewEngagementCode = 'SYN-CREW-1';
 export const crewVendorRef = 'SYN-VND-CLEAN';
@@ -363,7 +365,7 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
     ministryPersona(demoOvDeputy, 'deputy-commissioner', true), ministryPersona(demoOvSecondDeputy, 'deputy-commissioner', true), ministryPersona(demoOvAssistant, 'assistant-commissioner', true),
     ministryPersona(demoOvAuditor, 'ministry-auditor', true), ministryPersona(demoOvStateReader, 'state-oversight-reader', false), ministryPersona(demoOvSecondInspector, 'inspector', true)];
   // Module 16 personas: the officer and the accountant hold temple-wide roles; panel members, sanctioners and vendor staff hold one assignment per tender code.
-  const perCode = (role: string, tweak: (a: Assignment, code: string) => Assignment): Assignment[] => approvalPlaces.flatMap(place => tenderCodes.map(code => {
+  const perCode = (role: string, tweak: (a: Assignment, code: string) => Assignment): Assignment[] => approvalPlaces.flatMap(place => ((env.MYPRAYER_DEMO_MANY_TENDERS ?? process.env.MYPRAYER_DEMO_MANY_TENDERS) === '1' ? manyTenderCodes : tenderCodes).map(code => {
     const base = assignmentFor(role, place);
     return tweak({ ...base, id: base.id + ':' + code }, code);
   }));

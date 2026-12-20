@@ -6,12 +6,14 @@ import { templeIdentifier } from './temple-profile.ts';
 // Ministry people) and the TW-1 … TW-12 rules (propose, review, record the department's decision). The services authorize every read and action;
 // these pages only decide what to show.
 import { AccessError } from './access.ts';
-import { drawer, escapeHtml } from './drawer.ts';
-import type { Panel } from './drawer.ts';
+import { drawer as basicDrawer, escapeHtml } from './drawer.ts';
+import type { Panel, PanelOptions } from './drawer.ts';
 import { rupees } from './fund-policy.ts';
 import type { Tender, TenderVendor, WorksBill, WorksContract } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
-import { chip, countLinks, section, table } from './layout.ts';
+import { chip, table } from './layout.ts';
+import { btn, card, contractRows, eoWords, marketUrl, nameOf as personNameOf, todayPage, vendorsUrl } from './tenders-board.ts';
+import type { Market as BoardMarket, Ov } from './tenders-board.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
@@ -25,7 +27,10 @@ import type { TenderSettings } from './tenders-policy.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
-type H = Pick<HospitalityServices, 'tenders' | 'works'>;
+// Every page of this module is a full page of white cards (the E-tickets and Donations look): a titled block is a card, never a tab or a drawer.
+const section = (title: string, body: string, _options?: { id?: string }) => card(title, body);
+const drawer = (o: PanelOptions) => basicDrawer({ ...o, back: o.back ?? o.close, backLabel: o.backLabel ?? (o.close === tendersUrl ? 'Tenders and works' : /\/contracts\/[^/]+$/.test(o.close) ? 'Contract' : o.close === marketUrl ? 'Market and controls' : o.close.startsWith('/ministry/tenders') ? 'Temple tenders and works' : o.close === vendorsUrl ? 'Vendors' : o.close === '/ministry' ? 'Government oversight' : 'Tender'), body: `<div class="pa-page" data-am-page="tenders-page">${/class="pa-card/.test(o.body) ? o.body : card('', o.body)}</div>` });
+type H = Pick<HospitalityServices, 'tenders' | 'works' | 'tenderMarket'>;
 type Overview = Awaited<ReturnType<H['tenders']['overview']>>;
 type Detail = Awaited<ReturnType<H['tenders']['detail']>>;
 type VendorView = Awaited<ReturnType<H['tenders']['vendor']>>;
@@ -68,52 +73,33 @@ function trail(events: { seq: number; action: string; actor: string; at: string 
     rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actor)} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
       x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events.' }));
 }
-const actionLink = (href: string, text: string, attr: string, secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}" ${attr}>${e(text)}</a> `;
+const actionLink = (href: string, text: string, attr: string, secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" href="${e(href)}" ${attr}>${e(text)}</a> `;
 // One plain line at the top of an action drawer: what this step does and who gets it next (src/tender-path.ts person cards).
 const signpost = (dir: Directory, text: string, next: { personId?: string; role: string; label?: string }[] = [], heading = 'After you, it goes to') =>
-  `<div class="tender-signpost" data-tender-signpost><p>${e(text)}</p>${next.length ? whoCards(dir, next, heading) : ''}</div>`;
+  card('', `<div class="tender-signpost" data-tender-signpost><p class="pa-lead">${e(text)}</p>${next.length ? whoCards(dir, next, heading) : ''}</div>`);
 const holdersOf = (dir: Directory, permission: string, except: (string | undefined)[] = []) => (dir.holders[permission] ?? []).filter(h => !except.includes(h.personId)).slice(0, 3);
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Temple board
-function boardPage(v: Overview, templeName: string, dir: Directory = noDirectory, now = new Date()) {
-  const full = v.mode === 'temple';
+function boardPage(v: Overview, templeName: string, dir: Directory = noDirectory, now = new Date(), market: BoardMarket = null) {
   const module = v.moduleState === 'active' ? '' : `<p class="note" data-tender-module="${e(v.moduleState)}">Tenders and works are <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: records can be prepared but nothing can be published, awarded or contracted until the Ministry activates the module.</p>`;
-  const tenders = v.tenders.map(t => [`<a data-opens-drawer href="${e(tenderUrl(t.id))}" data-tender="${e(t.code)}">${e(t.title)}</a><br><small>${e(t.number)} · ${e(t.code)}</small>`, e(label(categoryLabels, t.category)),
-    money(t.estimateMinor), e(ist(t.bidDueAt)), `<span data-tender-status="${e(t.code)}:${t.status}">${statusChip(t.status)}</span>`, v.mode === 'temple' ? String(t.bids) : '—']);
-  const contracts = v.contracts.map(c => [`<a data-opens-drawer href="${e(contractUrl(c.id))}" data-contract="${e(c.workRef)}">${e(c.title)}</a><br><small>${e(c.number)} · ${e(c.vendorName)}</small>`, money(c.valueMinor),
-    `${e(c.startDay)} to ${e(c.endDay)}`, `<span data-contract-status="${e(c.workRef)}:${c.status}">${statusChip(c.status)}</span>`, `${c.milestones.filter(m => m.status === 'certified').length} of ${c.milestones.length} certified`]);
-  const vendors = v.vendors.map(x => [`<a data-opens-drawer href="${e(vendorUrl(x.id))}" data-vendor="${e(x.registrationRef)}">${e(x.name)}</a><br><small>${e(x.number)} · ${e(x.registrationRef)}</small>`,
-    e(x.categories.map(c => label(categoryLabels, c)).join(', ')), `<span data-vendor-status="${e(x.registrationRef)}:${x.debarred ? 'debarred' : x.status}">${x.debarred ? chip('Debarred until ' + (x.debarment?.until ?? ''), 'danger') : statusChip(x.status)}</span>`]);
-  const buttons = (v.can.draft ? actionLink(newTenderUrl, 'New tender', 'data-new-tender', false) + actionLink(newVendorUrl, 'Register a vendor', 'data-new-vendor') : '')
-    // Pre-GCP batch 4: market and e-procurement controls, and the procurement board (src/procurement-pages.ts).
-    + `<a class="button btn-secondary" href="/temple/tender-market" data-open-market>Market and controls</a> ` + (full ? `<a class="button btn-secondary" href="/temple/procurement" data-open-procurement>Procurement</a> ` : '');
-  return drawer({ id: 'page-title', title: 'Tenders, contracts and works', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: module + boardGuide(v, dir, now) + `<details class="path-more board-more" data-board-more><summary>More details: counts, rules and full tables</summary><div class="path-more-body">` + ((full ? countLinks('Procurement records', [[tenders.length, 'Tenders', 'tenders'],
-      [contracts.length, 'Works contracts', 'contracts'], [vendors.length, 'Registered vendors', 'vendors']]) : '') +
-      `<p class="note">${full ? 'The procurement officer drafts and publishes tenders; a different person sanctions the estimate; vendors bid under seal; the panel opens, evaluates and ranks; sanctioners sign the award; then the contract, amendments, milestones, measurement book, bills and completion are tracked here.'
-      : v.mode === 'case' ? 'You see the tenders you are assigned to (evaluation panel or sanctioner).' : 'You see the contract awarded to your company: acknowledge measurements and claim milestones.'}</p>` +
-      rulesNote(v.sources, v.productionReady) +
-      section('Tenders', table({ caption: 'Tenders', head: ['Tender', 'Category', 'Estimate', 'Bid due', 'Status', 'Bids'], attrs: 'data-tender-list', numeric: [2, 5], rows: tenders, empty: 'No tenders yet.' }), { id: 'tenders' }) +
-      section('Works contracts', table({ caption: 'Contracts', head: ['Contract', 'Value', 'Period', 'Status', 'Milestones'], attrs: 'data-contract-list', numeric: [1], rows: contracts, empty: 'No contracts yet.' }), { id: 'contracts' }) +
-      (full ? section('Vendor register', table({ caption: 'Vendors', head: ['Vendor', 'Categories', 'Status'], attrs: 'data-vendor-list', rows: vendors, empty: 'No vendors registered.' }), { id: 'vendors' }) : '')) + '</div></details>' });
+  const title = v.mode === 'contractor' ? 'My contract' : v.mode === 'case' ? 'My tender' : 'Tenders and works';
+  const actions = (v.can.draft ? actionLink(newTenderUrl, 'New tender', 'data-new-tender', false) : '') + actionLink(marketUrl, 'Market and controls', 'data-open-market');
+  const rules = v.mode === 'temple' ? card('Rules', rulesNote(v.sources, v.productionReady), 'data-pa="rules"') : '';
+  return drawer({ id: 'page-title', title, subtitle: `${templeName} · ${dayText(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
+    body: module + todayPage(v as unknown as Ov, market, dir, now, '') + `<div class="pa-page" data-am-page="tenders-rules">${rules}</div>` });
 }
-// The top of the board: what needs the viewer now, then each tender and contract as one line with its stage and who has it.
-function boardGuide(v: Overview, dir: Directory, now: Date) {
-  const pending = new Set(v.pendingSanctions);
-  const tenders = v.tenders.map(t => ({ t, ...tenderLine(t, dir, now, pending.has(t.id), v.can as Record<string, boolean>, v.personId) }));
-  const line = (href: string, title: string, sub: string, text: string, holder: string, mine: boolean, attr: string) =>
-    `<li class="board-line" ${attr}><a data-opens-drawer href="${e(href)}"><b>${e(title)}</b><small>${e(sub)}</small></a><span class="board-stage">${e(text)}${holder ? `<small>With ${e(holder)}</small>` : ''}</span>${mine ? '<span class="path-eyebrow">Your turn</span>' : ''}</li>`;
-  const tenderRows = tenders.map(x => line(tenderUrl(x.t.id), x.t.title, `${x.t.number} · ${rupees(x.t.estimateMinor)}`, x.text, x.holder, x.mine, `data-board-tender="${e(x.t.code)}:${x.mine ? 'mine' : 'other'}"`));
-  const contractRows = v.contracts.map(c => line(contractUrl(c.id), c.title, `${c.number} · ${c.vendorName} · ${money(c.valueMinor)}`,
-    c.status === 'draft' ? 'Waiting for signatures' : c.status === 'active' ? `Work on site · ${c.milestones.filter(m => m.status === 'certified').length} of ${c.milestones.length} milestones certified` : c.status === 'completed' ? 'Completed, in defect liability' : 'Closed',
-    '', false, `data-board-contract="${e(c.workRef)}"`));
-  const mine = tenders.filter(x => x.mine);
-  const needs = mine.length ? `<div class="board-needs" data-board-needs="${mine.length}"><h2>Needs you now</h2><ul class="board-lines">${mine.map(x => line(tenderUrl(x.t.id), x.t.title, x.t.number, x.text, '', true, `data-board-need="${e(x.t.code)}"`)).join('')}</ul></div>`
-    : `<p class="board-clear" data-board-needs="0">${v.mode === 'contractor' ? 'Your contract is below. Open it to see what is waiting.' : 'Nothing on a tender needs you right now.'}${v.can.draft ? ' To start a new one, press New tender.' : ''}</p>`;
-  return `<div class="board-guide">${needs}` +
-    (tenderRows.length ? `<div class="board-section"><h2>Tenders</h2><ul class="board-lines">${tenderRows.join('')}</ul></div>` : v.mode === 'temple' ? `<p class="board-clear">No tenders yet.${v.can.draft ? ' Register the vendors who may bid first, then press New tender.' : ''}</p>` : '') +
-    (contractRows.length ? `<div class="board-section"><h2>Works contracts</h2><ul class="board-lines">${contractRows.join('')}</ul></div>` : '') + '</div>';
+const dayText = (day: string) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+// Vendors: the register of the temple, with the check each pending vendor waits for.
+function vendorsPage(v: Overview, templeName: string, dir: Directory) {
+  const rows = v.vendors.map(x => [`<a href="${e(vendorUrl(x.id))}" data-vendor="${e(x.registrationRef)}"><b>${e(x.name)}</b></a><br><small>${e(x.number)} · ${e(x.registrationRef)} · ${e(x.city)}</small>`,
+    e(x.categories.map(c => label(categoryLabels, c)).join(', ')),
+    `<span data-vendor-status="${e(x.registrationRef)}:${x.debarred ? 'debarred' : x.status}">${x.debarred ? chip('Debarred until ' + (x.debarment?.until ?? ''), 'danger') : statusChip(x.status)}</span>` + (x.status === 'pending' ? `<br><small>Registered by ${e(personNameOf(dir, x.registeredBy))}</small>` : ''),
+    btn('Open', vendorUrl(x.id))]);
+  const buttons = v.can.draft ? `<p class="pa-actions">${btn('Register a vendor', newVendorUrl, true, 'data-new-vendor')}</p>` : '';
+  return drawer({ id: 'page-title', title: 'Vendors', subtitle: `${templeName} · who may bid`, close: tendersUrl, back: tendersUrl, backLabel: 'Tenders and works',
+    body: card('', `<p class="pa-lead">Only a verified vendor of the right category can bid. A person with sanction power who did not register the vendor checks the papers.</p>` +
+      table({ caption: 'Vendors', head: ['Vendor', 'Categories', 'Status', ''], attrs: 'data-vendor-list', rows, empty: 'No vendors registered.' }) + buttons, 'data-pa="vendors"') });
 }
 function newTenderDrawer(v: Overview) {
   const s = v.settings;
@@ -124,14 +110,14 @@ function newTenderDrawer(v: Overview) {
     input('bidDueDay', 'Bids due on', 'required type="date"') + input('bidDueTime', 'Bids due at (IST)', 'required type="time" value="15:00"') +
     `<p class="consequence">The tender starts as a draft. The estimate is the sum of quantities times estimated rates; earnest money is ${s.emdPercent}% of it. ${s.sanctionRequired ? 'A different person with sanction power sanctions the estimate before publication.' : 'TW-1: no independent sanction required.'} ` +
     `The bid period must be at least ${s.minBidDays} days (${s.longBidDays} above ${rupees(s.longBidAboveMinor)}).</p>`, 'Create draft');
-  return drawer({ id: 'tender-new-title', title: 'New tender', subtitle: 'Temple-unique code', close: tendersUrl, body });
+  return drawer({ id: 'tender-new-title', title: 'New tender', subtitle: 'Temple-unique code', close: tendersUrl, back: tendersUrl, backLabel: 'Tenders and works', body });
 }
 function newVendorDrawer(v: Overview) {
   const body = !v.can.draft ? '<p>Vendors are registered by the procurement officer.</p>' : form('/v1/tenders/vendors', 'vendor-register', hidden('requestKey', key('ven')) +
     input('name', 'Vendor name', 'required minlength="3" maxlength="100"') + input('registrationRef', 'Registration reference', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\/\\-]{3,31}" maxlength="32"') +
     input('city', 'City', 'required maxlength="60"') + checkboxes('categories', 'Categories the vendor may bid for', categoryLabels) +
     `<p class="consequence">${v.settings.vendorVerification ? 'A different person with sanction power verifies the registration before the vendor can bid.' : 'TW-2: no independent verification required.'}</p>`, 'Register vendor');
-  return drawer({ id: 'vendor-new-title', title: 'Register a vendor', close: tendersUrl, body });
+  return drawer({ id: 'vendor-new-title', title: 'Register a vendor', close: vendorsUrl, back: vendorsUrl, backLabel: 'Vendors', body });
 }
 function vendorDrawer(x: VendorView, dir: Directory = noDirectory) {
   const v = x.vendor;
@@ -140,7 +126,7 @@ function vendorDrawer(x: VendorView, dir: Directory = noDirectory) {
   const debar = v.status === 'verified' && !v.debarred && x.can.sanction ? section('Debar', form('/v1/tenders/vendors/debar', 'vendor-debar', hidden('vendor', v.id) + input('until', 'Debarred until', 'required type="date"') + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Debar vendor')) : '';
   const lift = v.debarred && x.can.sanction ? section('Lift the debarment', v.debarment?.by === x.personId ? '<p>You imposed this debarment; a different person lifts it.</p>'
     : form('/v1/tenders/vendors/lift', 'vendor-lift', hidden('vendor', v.id) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Lift debarment')) : '';
-  return drawer({ id: 'vendor-title', title: v.name, subtitle: `${v.number} · ${v.registrationRef}`, close: tendersUrl,
+  return drawer({ id: 'vendor-title', title: v.name, subtitle: `${v.number} · ${v.registrationRef}`, close: vendorsUrl, back: vendorsUrl, backLabel: 'Vendors',
     body: (v.status === 'pending' ? signpost(dir, `Registered by ${nameOf(dir, v.registeredBy)}. Before this vendor can bid, someone with sanction power who did not register it checks the papers and verifies it.`, holdersOf(dir, 'purchase.request.approve', [v.registeredBy]), 'Verified by') : '') + `<dl data-vendor-detail="${e(v.registrationRef)}:${v.debarred ? 'debarred' : v.status}"><dt>Status</dt><dd>${v.debarred ? chip('Debarred until ' + (v.debarment?.until ?? ''), 'danger') : statusChip(v.status)}</dd><dt>City</dt><dd>${e(v.city)}</dd>` +
       `<dt>Categories</dt><dd>${e(v.categories.map(c => label(categoryLabels, c)).join(', '))}</dd></dl>` + verify + debar + lift +
       section('Bids and contracts', table({ caption: 'Bids', head: ['Bid', 'Tender', 'Status'], rows: x.bids.map(b => [e(b.number), e(b.tenderNumber), e(b.status + ' · tender ' + b.tenderStatus)]), empty: 'No bids.' }) +
@@ -159,19 +145,21 @@ function tenderPage(d: Detail, name: string, dir: Directory = noDirectory, now =
   const links = actionLink(tenderPanelUrl(t.id, 'lifecycle'), 'Lifecycle', 'data-tender-lifecycle', false) + actionLink(tenderPanelUrl(t.id, 'bids'), 'Bids', 'data-tender-bids') +
     (t.status === 'opened' || t.status === 'evaluated' || t.status === 'awarded' ? actionLink(tenderPanelUrl(t.id, 'evaluation'), 'Evaluation', 'data-tender-evaluation') : '') +
     (t.status === 'evaluated' || t.status === 'awarded' ? actionLink(tenderPanelUrl(t.id, 'award'), 'Award', 'data-tender-award') : '') +
-    (t.contractId ? `<a class="button btn-secondary" data-opens-drawer href="${e(contractUrl(t.contractId))}" data-open-contract>Contract</a>` : '');
+    (t.contractId ? `<a class="button btn-secondary" href="${e(contractUrl(t.contractId))}" data-open-contract>Contract</a>` : '') + actionLink(marketUrl + '/tender/' + encodeURIComponent(t.id), 'Questions, challenges and securities', 'data-open-controls');
   const items = table({ caption: 'Bill of quantities', head: ['Item', 'Description', 'Unit', 'Quantity', 'Estimated rate'], numeric: [3, 4], attrs: 'data-tender-items',
     rows: t.items.map(i => [e(i.code), e(i.description), e(label(unitLabels, i.unit)), String(i.quantity), money(i.estimateRateMinor)]), empty: 'No items.' });
+  const facts = `<p><span data-tender-status="${e(t.code)}:${t.status}">${statusChip(t.status)}</span> · estimate ${money(t.estimateMinor)} · earnest money ${money(t.emdMinor)} · bids due <span data-bid-due>${e(ist(t.bidDueAt))}</span>` +
+    `${t.publication?.portalReference ? ' · portal <span data-portal-reference>' + e(t.publication.portalReference) + '</span> (simulated)' : ''}</p>` + timeline(t) + `<p>${e(t.scope)}</p>`;
+  const detail = card('This tender', `<p class="path-links" data-tender-links><span>Every part of this tender:</span> ${links}</p>` + facts, 'data-pa="tender"') + card('Bill of quantities', items) +
+    (t.corrigenda.length ? section('Corrigenda', table({ caption: 'Corrigenda', head: ['#', 'Due date moved', 'Reason'], rows: t.corrigenda.map(c => [String(c.n), `${e(ist(c.previousDueAt))} → ${e(ist(c.newDueAt))}`, e(c.reason)]), empty: '' })) : '') +
+    (t.report ? section('Evaluation report', `<p>Checksum <code data-report-checksum>${e(t.report.checksum)}</code>${t.report.lowCompetition ? ' · ' + chip('Fewer bids than the minimum', 'warn') : ''}</p>` +
+      table({ caption: 'Ranking', head: ['Rank', 'Bid', 'Vendor', 'Total', 'Votes', 'Flags'], numeric: [3], attrs: 'data-tender-ranking',
+        rows: t.report.ranking.map(r => [r.rank ? String(r.rank) : '—', e(r.bidNumber), e(r.vendorName), money(r.totalMinor), `${r.votes.qualified} qualified · ${r.votes.not} not`,
+          (r.qualified ? '' : chip('Not qualified', 'neutral')) + (r.abnormallyLow ? ' ' + chip('Abnormally low', 'warn') : '')]), empty: '' })) : '') +
+    (t.award ? section('Award', `<p data-award-status="${e(t.code)}:${t.award.status}:${t.award.signatures.length}/${t.award.required}">${t.award.number ? e(t.award.number) + ' · ' : ''}${e(t.award.vendorName)} · ${money(t.award.valueMinor)} · ${t.award.signatures.length} of ${t.award.required} signature(s) · ${e(t.award.status)}</p>`) : '') +
+    section('History', historyList(t.history)) + trail(d.events);
   return drawer({ id: 'page-title', title: t.title, subtitle: `${name} · ${t.number}`, close: tendersUrl, back: tendersUrl, backLabel: 'Tenders and works',
-    body: tenderCard(d as never, dir, now, `<p class="path-links" data-tender-links><span>Every part of this tender:</span> ${links}</p>` + `<p><span data-tender-status="${e(t.code)}:${t.status}">${statusChip(t.status)}</span> · estimate ${money(t.estimateMinor)} · earnest money ${money(t.emdMinor)} · bids due <span data-bid-due>${e(ist(t.bidDueAt))}</span>` +
-      `${t.publication?.portalReference ? ' · portal <span data-portal-reference>' + e(t.publication.portalReference) + '</span> (simulated)' : ''}</p>` + timeline(t) + `<p>${e(t.scope)}</p>` + items +
-      (t.corrigenda.length ? section('Corrigenda', table({ caption: 'Corrigenda', head: ['#', 'Due date moved', 'Reason'], rows: t.corrigenda.map(c => [String(c.n), `${e(ist(c.previousDueAt))} → ${e(ist(c.newDueAt))}`, e(c.reason)]), empty: '' })) : '') +
-      (t.report ? section('Evaluation report', `<p>Checksum <code data-report-checksum>${e(t.report.checksum)}</code>${t.report.lowCompetition ? ' · ' + chip('Fewer bids than the minimum', 'warn') : ''}</p>` +
-        table({ caption: 'Ranking', head: ['Rank', 'Bid', 'Vendor', 'Total', 'Votes', 'Flags'], numeric: [3], attrs: 'data-tender-ranking',
-          rows: t.report.ranking.map(r => [r.rank ? String(r.rank) : '—', e(r.bidNumber), e(r.vendorName), money(r.totalMinor), `${r.votes.qualified} qualified · ${r.votes.not} not`,
-            (r.qualified ? '' : chip('Not qualified', 'neutral')) + (r.abnormallyLow ? ' ' + chip('Abnormally low', 'warn') : '')]), empty: '' })) : '') +
-      (t.award ? section('Award', `<p data-award-status="${e(t.code)}:${t.award.status}:${t.award.signatures.length}/${t.award.required}">${t.award.number ? e(t.award.number) + ' · ' : ''}${e(t.award.vendorName)} · ${money(t.award.valueMinor)} · ${t.award.signatures.length} of ${t.award.required} signature(s) · ${e(t.award.status)}</p>`) : '') +
-      section('History', historyList(t.history)) + trail(d.events)) });
+    body: tenderCard(d as never, dir, now, '') + detail });
 }
 const close = (id: string) => tenderUrl(id);
 function lifecycleDrawer(d: Detail, dir: Directory = noDirectory, now = new Date()) {
@@ -196,7 +184,7 @@ function lifecycleDrawer(d: Detail, dir: Directory = noDirectory, now = new Date
   if (t.status === 'published' && d.can.draft) blocks.push(section('Corrigendum (extends the due date only)', form('/v1/tenders/corrigendum', 'tender-corrigendum', id + input('bidDueDay', 'New due date', 'required type="date"') + input('bidDueTime', 'New due time (IST)', 'required type="time" value="15:00"') + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Issue corrigendum')));
   if (t.status === 'published' && d.can.route) blocks.push(section('Open the bids (after the due time)', form('/v1/tenders/open', 'tender-open', id + (d.panel.length ? `<fieldset><legend>Panel members present</legend>${d.panel.map(p => `<label class="inline"><input type="checkbox" name="present[]" value="${e(p)}"> ${e(nameOf(dir, p))}</label>`).join(' ')}</fieldset>` : `<p>No panel members are bound to this tender yet. Ask ${e(holdersOf(dir, 'staff.assignment.propose').map(h => nameOf(dir, h.personId)).join(' or ') || 'the access administrator')} to add evaluation panel members for tender ${e(t.code)} on the staff roster.</p>`), 'Open the bids')));
   if (!['awarded', 'cancelled'].includes(t.status) && d.can.route) blocks.push(section('Cancel the tender', form('/v1/tenders/cancel', 'tender-cancel', id + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Cancel tender', true)));
-  return drawer({ id: 'tender-lifecycle-title', title: 'Lifecycle', subtitle: `${t.number} · ${statusLabels[t.status]}`, close: close(t.id), body: sign + (blocks.join('') || `<p>Nothing for you to do at this stage. ${e(t.status === 'routed' ? 'It is waiting for sanction.' : t.status === 'published' ? 'Bids are being collected.' : '')}</p>`) });
+  return drawer({ id: 'tender-lifecycle-title', title: ({ draft: 'Prepare the tender and send it for sanction', routed: 'Sanction the estimate', sanctioned: 'Publish the notice', published: closed ? 'Open the bids' : 'Bids are open' } as Record<string, string>)[t.status] ?? 'Where this tender stands', subtitle: `${t.title} · ${t.number} · ${statusLabels[t.status]}`, close: close(t.id), body: sign + (blocks.join('') || `<p>Nothing for you to do at this stage. ${e(t.status === 'routed' ? 'It is waiting for sanction.' : t.status === 'published' ? 'Bids are being collected.' : '')}</p>`) });
 }
 function bidsDrawer(d: Detail, dir: Directory = noDirectory) {
   const t = d.tender;
@@ -207,7 +195,7 @@ function bidsDrawer(d: Detail, dir: Directory = noDirectory) {
     select('vendor', 'Vendor (verified, not debarred, of this category)', d.eligibleVendors.map(v => [v.id, `${v.name} (${v.number})`])) +
     textarea('rates', `Rates in rupees, one per line as CODE=rate (for example ${t.items[0]?.code ?? 'B1'}=${t.items[0] ? Math.round(t.items[0].estimateRateMinor / 100) : 6500})`, 'data-rows="bid" required rows="4"', t.items.map(i => i.code + '=').join('\n')) + input('emdReference', 'Earnest money reference', 'required maxlength="64"') +
     input('emdAmount', `Earnest money amount (₹, at least ${(t.emdMinor / 100).toFixed(2)})`, 'required inputmode="decimal"'), 'Record bid')) : '';
-  return drawer({ id: 'tender-bids-title', title: 'Bids', subtitle: `${t.number} · ${d.sealed ? 'sealed: no quote is visible before the opening' : 'opened'}`, close: close(t.id),
+  return drawer({ id: 'tender-bids-title', title: 'Sealed bids', subtitle: `${t.title} · ${t.number} · ${d.sealed ? 'sealed: no quote is visible before the opening' : 'opened'}`, close: close(t.id),
     body: signpost(dir, d.sealed ? 'Record each sealed bid as it arrives, with its earnest money reference. Quotes stay hidden from everyone until the opening.' : 'The bids are open. Quotes are shown below; the panel checks them in Evaluation.') +
       table({ caption: 'Bids', head: ['Bid', 'Total', 'Status', 'Received', ''], attrs: 'data-bid-list', numeric: [1], rows, empty: 'No bids yet.' }) + record });
 }
@@ -222,7 +210,7 @@ function evaluationDrawer(d: Detail, dir: Directory = noDirectory) {
   const finalise = t.status === 'opened' && d.can.evaluate ? section('Finalise the report', form('/v1/tenders/evaluations/finalise', 'tender-finalise', hidden('tender', t.id) + hidden('version', String(t.version)), 'Finalise and seal the report')) : '';
   const done = t.evaluations.length ? table({ caption: 'Evaluations', head: ['Member', 'Bid', 'Result'], attrs: 'data-tender-evaluations',
     rows: t.evaluations.map(x => [e(nameOf(dir, x.personId)), e(d.bids.find(b => b.id === x.bidId)?.number ?? ''), x.qualified ? chip('Qualified', 'ok') : chip('Not qualified', 'neutral')]), empty: '' }) : '';
-  return drawer({ id: 'tender-evaluation-title', title: 'Check the bids', subtitle: `${t.number} · panel: ${d.panel.map(p => nameOf(dir, p)).join(', ') || 'none bound to this tender'}`, close: close(t.id),
+  return drawer({ id: 'tender-evaluation-title', title: 'Check the bids', subtitle: `${t.title} · ${t.number} · panel: ${d.panel.map(p => nameOf(dir, p)).join(', ') || 'none bound to this tender'}`, close: close(t.id),
     body: (t.status === 'opened' ? signpost(dir, `First say whether you have any link with a bidder. Then mark every bid qualified or not, with a reason. When at least ${d.settings.minEvaluators} members have checked, one of you seals the report; the lowest qualified bid is recommended.`, signers, 'The sealed report goes to') : '') +
       (t.opening ? `<p data-opening>Opened ${e(ist(t.opening.at))} by ${e(nameOf(dir, t.opening.by))} in front of ${e(t.opening.present.map(p => nameOf(dir, p)).join(', '))}.</p>` : '') + declare + evaluate + finalise + done });
 }
@@ -238,7 +226,7 @@ function awardDrawer(d: Detail, dir: Directory = noDirectory) {
     input('startDay', 'Start date', 'required type="date"') + input('endDay', 'End date', 'required type="date"') + input('securityReference', 'Performance security reference', 'required maxlength="40"') +
     input('securityAmount', 'Performance security (₹)', 'required inputmode="decimal"') + textarea('milestones', 'Milestones (one per line: name; due date; weight; weights total 100)', 'data-rows="milestones" required rows="4" placeholder="Foundation; 2027-02-20; 40"') +
     input('assetNumber', 'Temple asset number (optional)', 'maxlength="40"'), 'Draft contract')) : '';
-  return drawer({ id: 'tender-award-title', title: 'Award', subtitle: `${t.number} · checksum ${t.report?.checksum.slice(0, 12) ?? ''}`, close: close(t.id),
+  return drawer({ id: 'tender-award-title', title: t.status === 'evaluated' ? 'Sign the award' : t.status === 'awarded' && !t.contractId ? 'Draft the works contract' : 'Award', subtitle: `${t.title} · ${t.number} · checksum ${t.report?.checksum.slice(0, 12) ?? ''}`, close: close(t.id),
     body: (t.status === 'evaluated' && rec ? signpost(dir, `Signing awards the work to ${rec.vendorName} at ${money(rec.totalMinor)}. Rejecting cancels the tender so it can be tendered again.`, holdersOf(dir, 'tender.draft'), 'After the award, the contract is drafted by')
       : t.status === 'awarded' && !t.contractId ? signpost(dir, 'The award is signed. Draft the works contract: dates, performance security and milestones. The contractor then accepts it.') : '') +
       (a ? `<p data-award-status="${e(t.code)}:${a.status}:${a.signatures.length}/${a.required}">${e(a.status)} · ${a.signatures.length} of ${a.required} signature(s)${a.number ? ' · ' + e(a.number) : ''}</p>` : '<p>No signature yet.</p>') + sigs + sign + contract });
@@ -251,19 +239,21 @@ function contractPage(v: ContractView, name: string, dir: Directory = noDirector
   const c = v.contract;
   const links = actionLink(contractPanelUrl(c.id, 'lifecycle'), 'Lifecycle', 'data-contract-lifecycle', false) + actionLink(contractPanelUrl(c.id, 'amendments'), 'Amendments', 'data-contract-amendments') +
     actionLink(contractPanelUrl(c.id, 'milestones'), 'Milestones', 'data-contract-milestones') + actionLink(contractPanelUrl(c.id, 'measurements'), 'Measurement book', 'data-contract-measurements') +
-    (v.mode === 'temple' ? actionLink(contractPanelUrl(c.id, 'bills'), 'Bills and payment', 'data-contract-bills') : '');
+    (v.mode === 'temple' ? actionLink(contractPanelUrl(c.id, 'bills'), 'Bills and payment', 'data-contract-bills') : '') + (v.mode === 'temple' ? actionLink(marketUrl + '/tender/' + encodeURIComponent(c.tenderId), 'Defects and securities', 'data-open-controls') : '');
   const items = table({ caption: 'Contract items', head: ['Item', 'Description', 'Unit', 'Quantity', 'Rate', 'Measured', 'Certified'], numeric: [3, 4, 5, 6], attrs: 'data-contract-items',
     rows: c.items.map(i => [e(i.code) + (i.extra ? ' ' + chip('Extra', 'warn') : ''), e(i.description), e(label(unitLabels, i.unit)), String(i.quantity), money(i.rateMinor),
       String(v.measurements.filter(m => m.itemCode === i.code && m.status !== 'rejected').reduce((n, m) => n + m.quantity, 0)),
       String(v.measurements.filter(m => m.itemCode === i.code && ['certified', 'billed'].includes(m.status)).reduce((n, m) => n + (m.certifiedQuantity ?? 0), 0))]), empty: '' });
   const r = v.reconciliation;
-  return drawer({ id: 'page-title', title: c.title, subtitle: `${name} · ${c.number} · ${c.vendorName}`, close: tendersUrl, back: tenderUrl(c.tenderId), backLabel: 'Tender',
-    body: contractCard(v as never, dir, `<p class="path-links" data-contract-links><span>Every part of this contract:</span> ${links}</p>` + `<p><span data-contract-status="${e(c.workRef)}:${c.status}">${statusChip(c.status)}</span> · value <span data-contract-value>${money(c.valueMinor)}</span> (original ${money(c.originalValueMinor)}) · ${e(c.startDay)} to ${e(c.endDay)}` +
-      `${c.endDay !== c.originalEndDay ? ' (extended from ' + e(c.originalEndDay) + ')' : ''}${c.completion ? ' · defect liability until ' + e(c.completion.dlpUntil) : ''}</p>` + items +
-      section('Milestones', table({ caption: 'Milestones', head: ['Milestone', 'Due', 'Weight', 'Progress', 'Status'], numeric: [2, 3], attrs: 'data-milestone-list', rows: c.milestones.map(m => [e(m.name), e(m.dueDay), String(m.weight) + '%', m.progress + '%',
-        `<span data-milestone="${e(m.name)}:${m.status}${v.delayed.includes(m.id) ? ':delayed' : ''}">${v.delayed.includes(m.id) ? chip('Delayed', 'danger') : statusChip(m.status === 'open' ? 'pending' : m.status === 'claimed' ? 'routed' : 'verified')} ${e(m.status)}</span>`]), empty: '' })) +
-      (v.mode === 'temple' ? section('Reconciliation', `<p data-reconciliation="${r.ok ? 'ok' : 'failed'}">${r.ok ? chip('Reconciled', 'ok') : chip('Does not reconcile', 'danger')} · certified ${money(r.certifiedMinor)} · billed ${money(r.billedGrossMinor)} · retention held ${money(r.retentionHeldMinor)} · paid ${money(r.paidMinor)}</p>`) : '') +
-      section('History', historyList(c.history)) + trail(v.events)) });
+  const facts = `<p><span data-contract-status="${e(c.workRef)}:${c.status}">${statusChip(c.status)}</span> · value <span data-contract-value>${money(c.valueMinor)}</span> (original ${money(c.originalValueMinor)}) · ${e(c.startDay)} to ${e(c.endDay)}` +
+    `${c.endDay !== c.originalEndDay ? ' (extended from ' + e(c.originalEndDay) + ')' : ''}${c.completion ? ' · defect liability until ' + e(c.completion.dlpUntil) : ''}</p>`;
+  const detail = card('This contract', `<p class="path-links" data-contract-links><span>Every part of this contract:</span> ${links}</p>` + facts, 'data-pa="contract"') + card('Contract items', items) +
+    section('Milestones', table({ caption: 'Milestones', head: ['Milestone', 'Due', 'Weight', 'Progress', 'Status'], numeric: [2, 3], attrs: 'data-milestone-list', rows: c.milestones.map(m => [e(m.name), e(m.dueDay), String(m.weight) + '%', m.progress + '%',
+      `<span data-milestone="${e(m.name)}:${m.status}${v.delayed.includes(m.id) ? ':delayed' : ''}">${v.delayed.includes(m.id) ? chip('Delayed', 'danger') : statusChip(m.status === 'open' ? 'pending' : m.status === 'claimed' ? 'routed' : 'verified')} ${e(m.status)}</span>`]), empty: '' })) +
+    (v.mode === 'temple' ? section('Reconciliation', `<p data-reconciliation="${r.ok ? 'ok' : 'failed'}">${r.ok ? chip('Reconciled', 'ok') : chip('Does not reconcile', 'danger')} · certified ${money(r.certifiedMinor)} · billed ${money(r.billedGrossMinor)} · retention held ${money(r.retentionHeldMinor)} · paid ${money(r.paidMinor)}</p>`) : '') +
+    section('History', historyList(c.history)) + trail(v.events);
+  return drawer({ id: 'page-title', title: c.title, subtitle: `${name} · ${c.number} · ${c.vendorName}`, close: tendersUrl, back: v.mode === 'temple' ? tenderUrl(c.tenderId) : tendersUrl, backLabel: v.mode === 'temple' ? 'Tender' : 'My contract',
+    body: contractCard(v as never, dir, '') + detail });
 }
 function contractLifecycleDrawer(v: ContractView, dir: Directory = noDirectory) {
   const c = v.contract, id = hidden('contract', c.id) + hidden('version', String(c.version));
@@ -272,7 +262,7 @@ function contractLifecycleDrawer(v: ContractView, dir: Directory = noDirectory) 
   if (c.status === 'draft' && c.acceptance && v.can.award) blocks.push(section('Execute the contract', c.draftedBy === v.personId ? '<p>You drafted this contract; a different sanctioner executes it.</p>' : v.above.includes('execute:' + c.id) ? aboveLimitNote : form('/v1/works/contracts/execute', 'contract-execute', id + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Execute contract')));
   if (c.status === 'active' && v.can.certify) blocks.push(section('Completion certificate', v.above.includes('complete:' + c.id) ? aboveLimitNote : form('/v1/works/contracts/complete', 'contract-complete', id + input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Issue completion certificate')));
   if (c.status === 'completed' && v.can.certify) blocks.push(section('Close the contract (after the defect liability period)', form('/v1/works/contracts/close', 'contract-close', id + input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Close contract')));
-  return drawer({ id: 'contract-lifecycle-title', title: 'Contract lifecycle', subtitle: `${c.number} · ${statusLabels[c.status]}`, close: contractUrl(c.id), body: (c.status === 'draft' && !c.acceptance ? signpost(dir, `Accepting signs the contract for ${c.vendorName} (simulated e-sign). Then the temple’s procurement sanctioner signs it.`, holdersOf(dir, 'tender.award', [c.draftedBy]))
+  return drawer({ id: 'contract-lifecycle-title', title: c.status === 'draft' ? (c.acceptance ? 'Sign the contract for the temple' : 'Contractor accepts the contract') : c.status === 'active' ? 'Complete the contract' : c.status === 'completed' ? 'Close the contract' : 'Contract closed', subtitle: `${c.title} · ${c.number} · ${statusLabels[c.status]}`, close: contractUrl(c.id), body: (c.status === 'draft' && !c.acceptance ? signpost(dir, `Accepting signs the contract for ${c.vendorName} (simulated e-sign). Then the temple’s procurement sanctioner signs it.`, holdersOf(dir, 'tender.award', [c.draftedBy]))
       : c.status === 'draft' ? signpost(dir, 'Signing for the temple starts the contract. The site engineer then records progress and measurements.', holdersOf(dir, 'work.order.assign'))
       : c.status === 'active' ? signpost(dir, 'Issue the completion certificate only when every milestone is certified. The defect liability period starts on that day.')
       : c.status === 'completed' ? signpost(dir, `Close the contract after the defect liability period (until ${c.completion?.dlpUntil ?? ''}). The final bill then releases the retention.`) : '') + (c.acceptance ? `<p data-acceptance>Accepted by ${e(c.acceptance.signatory)} (${e(c.acceptance.signRef)}).</p>` : '') + (blocks.join('') || '<p>Nothing to do for you at this stage.</p>') });
@@ -286,7 +276,7 @@ function amendmentsDrawer(v: ContractView, dir: Directory = noDirectory) {
     select('kind', 'Kind', amendmentKindLabels) + input('newEndDay', 'Extension of time: new end date', 'type="date"') + select('itemCode', 'Quantity change: item', c.items.map(i => [i.code, `${i.code} · ${i.description} (${i.quantity})`])) +
     input('quantity', 'New quantity (or quantity of the extra item)', 'inputmode="numeric"') + input('description', 'Extra item: description', 'maxlength="120"') + select('unit', 'Extra item: unit', unitLabels) + input('rate', 'Extra item: agreed rate (₹)', 'inputmode="decimal"') +
     input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Propose amendment')) : '';
-  return drawer({ id: 'contract-amendments-title', title: 'Amendments', subtitle: `${c.number} · limit ${v.settings.maxVariationPercent}% of the original value, ${v.settings.maxExtensionDays} days`, close: contractUrl(c.id),
+  return drawer({ id: 'contract-amendments-title', title: 'Changes to the contract', subtitle: `${c.title} · ${c.number} · limit ${v.settings.maxVariationPercent}% of the original value, ${v.settings.maxExtensionDays} days`, close: contractUrl(c.id),
     body: signpost(dir, `A change of time, quantity or a new item. Changes stay within ${v.settings.maxVariationPercent}% of the original value and ${v.settings.maxExtensionDays} extra days. The procurement sanctioner, if they did not propose it, decides.`, holdersOf(dir, 'tender.award', [v.personId]), 'Decided by') +
       table({ caption: 'Amendments', head: ['Amendment', 'Effect', 'Reason', 'Status', ''], attrs: 'data-amendment-list', rows, empty: 'No amendments.' }) + propose });
 }
@@ -300,7 +290,7 @@ function milestonesDrawer(v: ContractView, dir: Directory = noDirectory) {
         select('decision', 'Decision', [['certify', 'Certify'], ['return', 'Return for rework']]) + input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Decide', true)) : ''].join('');
     return `<div data-milestone-block="${e(m.name)}"><h3>${e(m.name)} <small>${m.weight}% · due ${e(m.dueDay)} · ${m.progress}% · ${e(m.status)}</small></h3>${act}</div>`;
   }).join('');
-  return drawer({ id: 'contract-milestones-title', title: 'Milestones', subtitle: `${c.number}`, close: contractUrl(c.id), body: signpost(dir, 'The site engineer records progress. At 100% the contractor claims the milestone, and a works certifier who did not record the progress certifies it or returns it.', holdersOf(dir, 'work.order.certify'), 'Certified by') + blocks });
+  return drawer({ id: 'contract-milestones-title', title: 'Milestones', subtitle: `${c.title} · ${c.number}`, close: contractUrl(c.id), body: signpost(dir, 'The site engineer records progress. At 100% the contractor claims the milestone, and a works certifier who did not record the progress certifies it or returns it.', holdersOf(dir, 'work.order.certify'), 'Certified by') + blocks });
 }
 function measurementsDrawer(v: ContractView, dir: Directory = noDirectory) {
   const c = v.contract;
@@ -310,7 +300,7 @@ function measurementsDrawer(v: ContractView, dir: Directory = noDirectory) {
       select('outcome', 'Check-measurement', [['certified', 'Certify'], ['rejected', 'Reject']]) + input('certifiedQuantity', 'Certified quantity (blank = as recorded)', 'inputmode="numeric"') + input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Decide', true)) : '']);
   const record = c.status === 'active' && v.can.engineer ? section('Record a measurement', form('/v1/works/measurements', 'measurement-record', hidden('contract', c.id) + hidden('requestKey', key('mb')) +
     select('itemCode', 'Item', c.items.map(i => [i.code, `${i.code} · ${i.description}`])) + input('day', 'Date measured', `required type="date" max="${e(v.today)}"`) + input('location', 'Location', 'required maxlength="100"') + input('quantity', 'Quantity (in the item’s unit, for example 30)', 'required inputmode="numeric"'), 'Record measurement')) : '';
-  return drawer({ id: 'contract-measurements-title', title: 'Measurement book', subtitle: `${c.number}`, close: contractUrl(c.id), body: signpost(dir, `The site engineer records what was measured on site.${v.settings.contractorAcknowledges ? ' The contractor confirms it,' : ''} then a works certifier who did not measure it checks it. Certified quantities can be billed.`, holdersOf(dir, 'work.order.certify'), 'Checked by') + table({ caption: 'Measurements', head: ['Entry', 'Item and quantity', 'Value', 'Status', '', ''], attrs: 'data-measurement-list', numeric: [2], rows, empty: 'No measurements yet.' }) + record });
+  return drawer({ id: 'contract-measurements-title', title: 'Measurement book', subtitle: `${c.title} · ${c.number}`, close: contractUrl(c.id), body: signpost(dir, `The site engineer records what was measured on site.${v.settings.contractorAcknowledges ? ' The contractor confirms it,' : ''} then a works certifier who did not measure it checks it. Certified quantities can be billed.`, holdersOf(dir, 'work.order.certify'), 'Checked by') + table({ caption: 'Measurements', head: ['Entry', 'Item and quantity', 'Value', 'Status', '', ''], attrs: 'data-measurement-list', numeric: [2], rows, empty: 'No measurements yet.' }) + record });
 }
 function billsDrawer(v: ContractView, dir: Directory = noDirectory) {
   const c = v.contract;
@@ -319,7 +309,7 @@ function billsDrawer(v: ContractView, dir: Directory = noDirectory) {
     b.status === 'recorded' && v.can.billApprove ? (b.recordedBy === v.personId ? '<small>You recorded this bill.</small>' : v.above.includes(b.id) ? aboveLimitNote : form('/v1/works/bills/decide', 'bill-decide-' + b.number, hidden('bill', b.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Decide', true)) : '',
     ['approved', 'payout_failed'].includes(b.status) && v.can.billRelease ? form('/v1/works/bills/release', 'bill-release-' + b.number, hidden('bill', b.id), b.status === 'payout_failed' ? 'Retry payment' : 'Release payment', true) : '']);
   const record = v.can.billRecord ? section('Record a bill', form('/v1/works/bills', 'bill-record', hidden('contract', c.id) + hidden('requestKey', key('wb')) + select('kind', 'Kind', [['running', 'Running bill (certified measurements, less retention)'], ['final', 'Final bill (retention, after the defect liability period)']]), 'Record bill')) : '';
-  return drawer({ id: 'contract-bills-title', title: 'Bills and payment', subtitle: `${c.number} · retention ${v.settings.retentionPercent}% · payment is simulated`, close: contractUrl(c.id),
+  return drawer({ id: 'contract-bills-title', title: 'Bills and payment', subtitle: `${c.title} · ${c.number} · retention ${v.settings.retentionPercent}% · payment is simulated`, close: contractUrl(c.id),
     body: signpost(dir, `The accountant records a running bill from the certified measurements, holding back ${v.settings.retentionPercent}%. Someone with payment approval who did not record it approves it; then the accountant releases the payment.`, holdersOf(dir, 'contract.payment.approve', [v.personId]), 'Approved by') +
       table({ caption: 'Bills', head: ['Bill', 'Gross', 'Retention', 'Net', 'Status', '', ''], attrs: 'data-bill-list', numeric: [1, 2, 3], rows, empty: 'No bills yet.' }) + record });
 }
@@ -330,31 +320,33 @@ async function optional<T>(run: () => Promise<T>): Promise<T | null> {
 }
 export async function tendersTemplePage(h: H, session: string, name: string, [b, c, d]: (string | undefined)[], dir: Directory = noDirectory): Promise<Routed> {
   const v = await h.tenders.overview(session);
-  const main = boardPage(v, name, dir);
+  const market = v.mode === 'temple' && !b ? await h.tenderMarket.view(session).catch(() => null) : null;
+  const main = boardPage(v, name, dir, new Date(), market as BoardMarket);
   if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: newTenderDrawer(v) };
-  if (b === 'vendors' && c === 'new' && !d) return { main, drawer: newVendorDrawer(v) };
-  if (b === 'vendors' && c && !d) { const x = await optional(() => h.tenders.vendor(session, c)); return x ? { main, drawer: vendorDrawer(x, dir) } : null; }
+  if (b === 'new' && !c) return { main: newTenderDrawer(v) };
+  if (b === 'vendors' && !c) return v.mode === 'temple' ? { main: vendorsPage(v, name, dir) } : null;
+  if (b === 'vendors' && c === 'new' && !d) return { main: newVendorDrawer(v) };
+  if (b === 'vendors' && c && !d) { const x = await optional(() => h.tenders.vendor(session, c)); return x ? { main: vendorDrawer(x, dir) } : null; }
   if (b === 'contracts' && c) {
     const x = await optional(() => h.works.contractView(session, c));
     if (!x) return null;
     const page = contractPage(x, name, dir);
     if (!d) return { main: page };
-    if (d === 'lifecycle') return { main: page, drawer: contractLifecycleDrawer(x, dir) };
-    if (d === 'amendments') return { main: page, drawer: amendmentsDrawer(x, dir) };
-    if (d === 'milestones') return { main: page, drawer: milestonesDrawer(x, dir) };
-    if (d === 'measurements') return { main: page, drawer: measurementsDrawer(x, dir) };
-    if (d === 'bills' && x.mode === 'temple') return { main: page, drawer: billsDrawer(x, dir) };
+    if (d === 'lifecycle') return { main: contractLifecycleDrawer(x, dir) };
+    if (d === 'amendments') return { main: amendmentsDrawer(x, dir) };
+    if (d === 'milestones') return { main: milestonesDrawer(x, dir) };
+    if (d === 'measurements') return { main: measurementsDrawer(x, dir) };
+    if (d === 'bills' && x.mode === 'temple') return { main: billsDrawer(x, dir) };
     return null;
   }
   const t = await optional(() => h.tenders.detail(session, b));
   if (!t) return null;
   const page = tenderPage(t, name, dir);
   if (!c) return { main: page };
-  if (c === 'lifecycle') return { main: page, drawer: lifecycleDrawer(t, dir) };
-  if (c === 'bids') return { main: page, drawer: bidsDrawer(t, dir) };
-  if (c === 'evaluation') return { main: page, drawer: evaluationDrawer(t, dir) };
-  if (c === 'award') return { main: page, drawer: awardDrawer(t, dir) };
+  if (c === 'lifecycle') return { main: lifecycleDrawer(t, dir) };
+  if (c === 'bids') return { main: bidsDrawer(t, dir) };
+  if (c === 'evaluation') return { main: evaluationDrawer(t, dir) };
+  if (c === 'award') return { main: awardDrawer(t, dir) };
   return null;
 }
 
@@ -362,7 +354,7 @@ export async function tendersTemplePage(h: H, session: string, name: string, [b,
 // Ministry
 function ministryPage(v: MinistryView, people: People = {}) {
   const named = (id: string) => Object.entries(people).flatMap(([role, list]) => list.map(p => ({ p, role }))).find(x => x.p.login === id || x.p.name === id);
-  const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryTenderTempleUrl(x.temple.id))}" data-ministry-tender="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
+  const rows = v.rows.map(x => [`<a href="${e(ministryTenderTempleUrl(x.temple.id))}" data-ministry-tender="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
     `<span data-ministry-tender-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
     `<span data-ministry-tenders="${e(x.temple.id)}:${x.tenders}:${x.open}:${x.awarded}">${x.tenders}</span> (${x.open} open, ${x.inEvaluation} in evaluation, ${x.awarded} awarded, ${x.cancelled} cancelled)`,
     money(x.awardedMinor) + (x.lowCompetitionAwards ? '<br>' + chip(x.lowCompetitionAwards + ' with few bids', 'warn') : ''),
@@ -380,7 +372,7 @@ function ministryPage(v: MinistryView, people: People = {}) {
     }), empty: 'No temples in your scope.' })) : '';
   const missing = [...new Set(v.rows.flatMap(x => x.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   return drawer({ id: 'page-title', title: 'Temple tenders and works', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryTenderRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-tender-rules>Rules TW-1 to TW-12</a>`,
+    actions: `<a class="button btn-secondary" href="${ministryTenderRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-tender-rules>Rules TW-1 to TW-12</a>`,
     body: `<p class="ministry-lead">Read only: tenders, awards, contracts and payments at the temples in your scope. Open a temple to see each tender and contract. Quotes stay sealed until each opening.</p>` +
       `<p class="note" data-tender-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` +
       section('Temples', table({ caption: 'Tenders by temple', head: ['Temple', 'District', 'Module', 'Tenders', 'Awarded value', 'Contracts', 'Delayed milestones', 'Paid'], numeric: [7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-tender-table' })) + modules });
@@ -409,7 +401,7 @@ function ministryRulesDrawer(v: RulesView) {
   const rows = v.rules.map(r => {
     const def = tenderRules.find(x => x.id === r.id)!;
     const proposed = Object.keys(def.parameters).map(k => `${k}: ${JSON.stringify(tenderFormDefaults[k])}`).join('; ');
-    return [`<a data-opens-drawer href="${e(ministryTenderRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
+    return [`<a href="${e(ministryTenderRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
   });
@@ -441,15 +433,15 @@ function ministryRuleDrawer(v: RulesView, ruleId: string) {
 export async function tendersMinistryPage(h: H & { rules: PilotRules }, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), people: People = {}): Promise<Routed> {
   const v = await h.tenders.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
   const main = v ? ministryPage(v, people) : drawer({ id: 'page-title', title: 'Temple tenders and works', subtitle: 'Tender rules', close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryTenderRulesUrl}" data-ministry-tender-rules>Rules TW-1 to TW-12</a>`,
+    actions: `<a class="button btn-secondary" href="${ministryTenderRulesUrl}" data-ministry-tender-rules>Rules TW-1 to TW-12</a>`,
     body: '<p class="note">Your assignment does not include oversight of temple tenders; you can work on the tender rules.</p>' });
   if (!v && b === 'temples') return null;
   if (!b) return { main };
-  if (b === 'temples' && c) return { main, drawer: ministryTempleDrawer(await h.tenders.ministryTemple(session, c)) };
+  if (b === 'temples' && c) return { main: ministryTempleDrawer(await h.tenders.ministryTemple(session, c)) };
   if (b === 'rules') {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'TW' });
-    if (!c) return { main, drawer: ministryRulesDrawer(rv) };
-    if (rv.rules.some(r => r.id === c)) return { main, drawer: ministryRuleDrawer(rv, c) };
+    if (!c) return { main: ministryRulesDrawer(rv) };
+    if (rv.rules.some(r => r.id === c)) return { main: ministryRuleDrawer(rv, c) };
   }
   return null;
 }

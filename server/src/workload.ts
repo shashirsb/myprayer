@@ -12,6 +12,8 @@ import { bookingUrl, couponUrl, newBookingUrl } from './hospitality-view.ts';
 import { rupees } from './fund-policy.ts';
 import { refundModuleLabel } from './refund-approvals.ts';
 import { qualificationLabels } from './rituals-policy.ts';
+import { festivalWork } from './festival-board.ts';
+import { emptyDirectory } from './festival-ux.ts';
 import { homeWork as institutionalWork } from './institutional-pages.ts';
 import { serviceName as institutionName } from './institutional-guide.ts';
 
@@ -441,41 +443,17 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
         notify('Payroll file to settle · ' + t.payrollNumber, approvalLink('/temple/governance-automation', t.id));
     }
   }, has('staff.assignment.approve') || has('staff.budget.approve'));
+  // Festival control: the same list as the module page (src/festival-board.ts), so the bell, the page and the item never disagree. Decisions first (plan,
+  // notice, announcement, counter prices, cancelled sale, cash difference, calendar change, review): the approver of the plan (the EO of an EO-final temple)
+  // and the control room. Whoever drafted or requested an item never decides it.
   read('/temple/festivals', async (add, notify) => {
     const v = await h.festival.overview(session);
-    add(v.festivals.filter(f => f.status === 'live').length, 'Live festivals', 'due', 'Open festival plans', '/temple/festivals#plans');
-    if (v.can.approve) for (const f of v.festivals) if (f.status === 'pending' && (f.submittedBy ?? f.draftedBy) !== v.personId && decisionReady(f,v.personId))
-      notify('Festival plan · ' + f.name, '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Needs your decision', action: 'Approve the plan', detail: 'The control room sent it. Approve it, or send it back with what to change.' });
-    // Festival Control UX: the live festival is the day's one job for everyone who works it; a draft is the planner's.
-    for (const f of v.festivals.filter(f => f.status === 'live'))
-      notify(f.name + ' is live', '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Live now', action: v.mode === 'temple' ? 'Open the control room' : 'Open your shift', detail: v.mode === 'temple' ? 'Problems reported, red zones and empty shifts show first.' : 'Check in at your post, count the crowd and report problems.' });
-    if (v.can.configure) for (const f of v.festivals.filter(f => f.status === 'draft'))
-      notify('Festival plan · ' + f.name, '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Draft', action: 'Get the plan ready', detail: 'Add zones and phone numbers, then send it for approval.' });
-    add(v.festivals.filter(f => f.status === 'pending').length, 'Festival plans awaiting approval', 'due', 'Open festival plans', '/temple/festivals#plans');
-  }, has('policy.approve'));
-  // A PA announcement waiting for a second person, a notice draft that another person publishes, and a counter void a second person decides:
-  // the festival control room, and the EO of an EO-final one-line temple (festival.decide). Whoever drafted or requested it never decides it.
-  if (has('festival.decide')) read('/temple/festivals', async (add, notify) => {
-    const v = await h.festival.overview(session);
-    if (!v.can.decide) return;
-    let waiting = 0;
-    for (const f of v.festivals.filter(x => x.status === 'live')) {
-      const ext = await h.festivalExtensions.overview(session, f.id), detail = await h.festivalOps.detail(session, f.id);
-      const base = '/temple/festival-extensions/' + encodeURIComponent(f.id);
-      for (const a of ext.announcements) if (a.status === 'awaiting-approval' && a.draftedBy !== ext.personId) {
-        waiting++;
-        notify('Festival announcement · ' + a.number, approvalLink(base, a.id), 1, { status: 'Needs your decision', action: 'Approve or reject', detail: f.name + ': a routine announcement waits for a second person before it plays on the loudspeakers.' });
-      }
-      for (const s of ext.sales) if (s.status === 'void-requested' && s.by !== ext.personId && (!ext.settings.voidIndependent || s.void?.requestedBy !== ext.personId)) {
-        waiting++;
-        notify('Counter void · ' + s.number, approvalLink(base, s.id), 1, { status: 'Needs your decision', action: 'Void or keep the sale', detail: f.name + ': the counter asks to cancel a sale of ' + rupees(s.totalMinor) + '.' });
-      }
-      if (detail.settings.noticeIndependentPublish) for (const n of detail.notices) if (n.status === 'draft' && n.draftedBy !== detail.personId) {
-        waiting++;
-        notify('Festival notice · ' + n.number, approvalLink('/temple/festivals/' + encodeURIComponent(f.id) + '/notices', n.id), 1, { status: 'Needs your decision', action: 'Publish the notice', detail: f.name + ': another person drafted this notice and you publish it.' });
-      }
-    }
-    add(waiting, 'Festival notices, announcements and voids to decide', 'urgent', 'Review', '/temple/festivals');
+    const work = await festivalWork(h, session, v, emptyDirectory());
+    for (const d of work.decisions) notify(d.title, d.href, 1, { status: 'Needs your decision', action: d.decide?.[0] ?? d.action, detail: d.detail });
+    for (const j of work.jobs) notify(j.title, j.href, j.count, { status: j.urgent ? 'Needs you now' : j.kind === 'draft' ? 'Draft' : j.kind === 'live' || j.kind === 'shift' ? 'Live now' : 'To do', action: j.action, detail: j.detail });
+    add(v.festivals.filter(f => f.status === 'live').length, 'Live festivals', 'due', 'Open festival control', '/temple/festivals#plans');
+    add(v.festivals.filter(f => f.status === 'pending').length, 'Festival plans awaiting approval', 'due', 'Open festival control', '/temple/festivals#plans');
+    add(work.decisions.filter(d => d.kind !== 'plan' && d.kind !== 'review').length, 'Festival notices, announcements and voids to decide', 'urgent', 'Review', '/temple/festivals');
   }, true);
   read('/temple/amenities', async (add, notify) => {
     const v = await h.amenityOps.overview(session);

@@ -57,13 +57,13 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Calendar and ritual fulfilment (module 11).
   rituals?: boolean; sanitation?: boolean; sanitationBoard?: boolean; sanitationSchedule?: boolean; sanitationReport?: boolean; sanitationSetup?: boolean; sanitationDecisions?: boolean; sanitationContracts?: boolean; sanitationStock?: boolean;
   // Staff & Governance (module 17) and Festival control (module 13).
-  governance?: boolean; staffing?: boolean; festivals?: boolean;
+  governance?: boolean; staffing?: boolean; festivals?: boolean; festivalsFull?: boolean; festivalsPlan?: boolean;
   // Government oversight (module 18).
   oversight?: boolean;
   // Pilgrim amenities (module 14).
   amenities?: boolean; amenitiesBoard?: boolean; amenitiesPrices?: boolean; amenitiesClaims?: boolean; amenitiesCounter?: boolean; amenitiesChair?: boolean;
   // Jewellery & Heritage (module 15).
-  heritage?: boolean; heritageRegister?: boolean; heritageBoard?: boolean; heritageIntake?: boolean; tenders?: boolean; institutions?: boolean;
+  heritage?: boolean; heritageRegister?: boolean; heritageBoard?: boolean; heritageIntake?: boolean; tenders?: boolean; tendersBoard?: boolean; tendersContractor?: boolean; institutions?: boolean;
   // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
   devotee?: boolean;
   // Modules not open at the temple (registry module keys, 'funds', 'ticketing'; 'ticketing-setup' while e-ticketing is not even in setup).
@@ -185,7 +185,12 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   ] });
   if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
-  if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
+  // One menu, every job's pages: Today (or My contract, or My tender), then the short pages of the module.
+  if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', match: ['/temple/tenders', '/temple/tender-market'], links: [
+    { label: caps.tendersBoard ? 'Today' : caps.tendersContractor ? 'My contract' : 'My tender', href: '/temple/tenders', match: [] },
+    ...(caps.tendersBoard ? [{ label: 'Vendors', href: '/temple/tenders/vendors' }] : []),
+    { label: 'Market and controls', href: '/temple/tender-market' },
+  ] });
   // One menu, every job's pages: Today (or My work, or the ornaments given to a priest), then the short pages of the module.
   if (caps.heritage) nav.push(!caps.heritageRegister ? { id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', href: '/temple/heritage', match: ['/temple/heritage'] }
     : { id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', match: ['/temple/heritage'], links: [
@@ -195,7 +200,11 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
       { label: 'Inspections', href: '/temple/heritage/inspections', match: ['/temple/heritage/inspections/new'] }, { label: 'Insurance', href: '/temple/heritage/insurance', match: ['/temple/heritage/coverages'] },
       { label: 'Problems', href: '/temple/heritage/incidents' }, { label: 'History and records', href: '/temple/heritage/history', match: ['/temple/heritage-records'] },
     ] });
-  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', href: '/temple/festivals', match: ['/temple/festivals'] });
+  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', match: ['/temple/festivals', '/temple/festival-extensions'], links: [
+    { label: caps.festivalsFull ? 'Festival control today' : 'My festival shifts', href: '/temple/festivals', match: [] },
+    ...(caps.festivalsPlan ? [{ label: 'New festival plan', href: '/temple/festivals/new' }] : []),
+    { label: 'Notifications', href: '/temple/festivals/notifications' },
+  ] });
   // One menu, every job's pages: Today (or My counter, or People in my chair), then the short pages of the module.
   if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', match: ['/temple/amenities'], links: [
     { label: caps.amenitiesBoard ? 'Today' : caps.amenitiesCounter ? 'My counter' : 'People in my chair', href: '/temple/amenities', match: [] },

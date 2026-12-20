@@ -17,6 +17,8 @@ import { indentStops, procurementMoving, procurementWork, trailOfIndent } from '
 import { aboveLimitNote } from './above-limit.ts';
 import { personName, workPath } from './work-path.ts';
 import { personCard, roleEmptyCard } from './eticket-path.ts';
+import { card } from './tenders-board.ts';
+import type { PanelOptions } from './drawer.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -250,75 +252,80 @@ export async function procurementTemplePage(h: H, session: string, name: string,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
+// The market pages are full pages of white cards (the E-tickets and Donations look), like the rest of module 16.
+const msection = (title: string, body: string) => card(title, body);
+const mdrawer = (o: PanelOptions) => drawer({ ...o, back: o.back ?? o.close, backLabel: o.backLabel ?? (o.close === tenderMarketBoardUrl ? 'Market and controls' : o.close === tenderMarketBoardUrl + '/rate-contracts' ? 'Rate contracts' : o.close === '/temple' ? 'Overview' : 'Tenders'),
+  body: `<div class="pa-page" data-am-page="tenders-market">${/class="pa-card/.test(o.body) ? o.body : card('', o.body)}</div>` });
+const mlink = (href: string, text: string, attr = '') => `<a class="button btn-secondary" href="${e(href)}" ${attr}>${e(text)}</a> `;
 // Tender market and controls
 type Tenders = Awaited<ReturnType<H['tenders']['overview']>>['tenders'];
 function marketPage(v: Market, tenders: Tenders, name: string) {
-  const list = tenders.map(t => [`<a data-opens-drawer href="${e(tenderMarketBoardUrl + '/tender/' + t.id)}" data-market-tender="${e(t.code)}">${e(t.title)}</a><br><small>${e(t.number)} · ${e(t.code)}</small>`, statusChip(t.status)]);
+  const list = tenders.map(t => [`<a href="${e(tenderMarketBoardUrl + '/tender/' + t.id)}" data-market-tender="${e(t.code)}">${e(t.title)}</a><br><small>${e(t.number)} · ${e(t.code)}</small>`, statusChip(t.status)]);
   const auctions = v.auctions.map(a => [`<span data-auction="${e(a.tender.code)}:${a.status}">${e(a.tender.number)}</span>`, money(a.lowestMinor), String(a.bids), e(ist(a.closesAt)), String(a.extensions)]);
-  const rcs = v.rateContracts.map(r => [`<a data-opens-drawer href="${e(tenderMarketBoardUrl + '/rate-contract/' + r.id)}" data-rate-contract="${e(r.number)}:${r.status}">${e(r.number)}</a><br><small>${e(r.vendorName)}</small>`, `${e(r.validFrom)} to ${e(r.validTo)}`, statusChip(r.status)]);
+  const rcs = v.rateContracts.map(r => [`<a href="${e(tenderMarketBoardUrl + '/rate-contract/' + r.id)}" data-rate-contract="${e(r.number)}:${r.status}">${e(r.number)}</a><br><small>${e(r.vendorName)}</small>`, `${e(r.validFrom)} to ${e(r.validTo)}`, statusChip(r.status)]);
   const cons = v.concessions.map(c => [`<span data-concession="${e(c.code)}:${c.status}">${e(c.title)}</span><br><small>${e(c.number)} · ${e(c.space)}</small>`, money(c.reserveFeeMinor), String(c.bids.length), statusChip(c.status)]);
-  const actions = link(tenderMarketBoardUrl + '/rate-contracts', 'Rate contracts', 'data-open-rate-contracts') + link(tenderMarketBoardUrl + '/concessions', 'Concessions', 'data-open-concessions');
-  return drawer({ id: 'page-title', title: 'Tender market and controls', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple/tenders', backLabel: 'Tenders', actions,
+  const actions = mlink(tenderMarketBoardUrl + '/rate-contracts', 'Rate contracts', 'data-open-rate-contracts') + mlink(tenderMarketBoardUrl + '/concessions', 'Concessions', 'data-open-concessions');
+  return mdrawer({ id: 'page-title', title: 'Market and controls', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple/tenders', backLabel: 'Tenders', actions,
     body: '<p class="note">Two-envelope tenders, bids by the vendor\'s own staff, reverse auctions among technically qualified bidders, rate contracts and concessions; clarifications, award challenges, securities, retender and defects. Portal, e-sign and payouts are simulated. Rules are provisional (PX-10, PX-11).</p>' +
-      section('Tenders', table({ caption: 'Tenders', head: ['Tender', 'Status'], attrs: 'data-market-tenders', rows: list, empty: 'No tenders you can see.' })) +
-      section('Reverse auctions', table({ caption: 'Auctions', head: ['Tender', 'Lowest', 'Bids', 'Closes', 'Extensions'], numeric: [1, 2, 4], attrs: 'data-auction-list', rows: auctions, empty: 'No auctions.' })) +
-      (v.challenges.length ? section('Award challenges waiting for a decision', table({ caption: 'Challenges', head: ['Challenge', 'Tender', 'Bidder', 'Filed'], attrs: 'data-challenge-list',
-        rows: v.challenges.map(c => [`<a data-opens-drawer href="${e(tenderMarketBoardUrl + '/challenge/' + c.id)}" data-challenge="${e(c.number)}" id="approval-${e(c.id)}">${e(c.number)}</a>`, e(c.tenderNumber + ' · ' + c.tenderTitle), e(c.vendorName), e(ist(c.filedAt))]), empty: '' })) : '') +
-      section('Rate contracts', table({ caption: 'Rate contracts', head: ['Contract', 'Validity', 'Status'], attrs: 'data-rate-contract-list', rows: rcs, empty: 'No rate contracts.' })) +
-      section('Concessions', table({ caption: 'Concessions', head: ['Concession', 'Reserve fee', 'Bids', 'Status'], numeric: [1, 2], attrs: 'data-concession-list', rows: cons, empty: 'No concessions.' })) });
+      msection('Tenders', table({ caption: 'Tenders', head: ['Tender', 'Status'], attrs: 'data-market-tenders', rows: list, empty: 'No tenders you can see.' })) +
+      msection('Reverse auctions', table({ caption: 'Auctions', head: ['Tender', 'Lowest', 'Bids', 'Closes', 'Extensions'], numeric: [1, 2, 4], attrs: 'data-auction-list', rows: auctions, empty: 'No auctions.' })) +
+      (v.challenges.length ? msection(v.challenges.some(c => c.canDecide) ? 'Decisions for you: award challenges' : 'Award challenges waiting for a decision', table({ caption: 'Challenges', head: ['Challenge', 'Tender', 'Bidder', 'Filed'], attrs: 'data-challenge-list',
+        rows: v.challenges.map(c => [`<a href="${e(tenderMarketBoardUrl + '/challenge/' + c.id)}" data-challenge="${e(c.number)}" id="approval-${e(c.id)}">${e(c.number)}</a>`, e(c.tenderNumber + ' · ' + c.tenderTitle), e(c.vendorName), e(ist(c.filedAt))]), empty: '' })) : '') +
+      msection('Rate contracts', table({ caption: 'Rate contracts', head: ['Contract', 'Validity', 'Status'], attrs: 'data-rate-contract-list', rows: rcs, empty: 'No rate contracts.' })) +
+      msection('Concessions', table({ caption: 'Concessions', head: ['Concession', 'Reserve fee', 'Bids', 'Status'], numeric: [1, 2], attrs: 'data-concession-list', rows: cons, empty: 'No concessions.' })) });
 }
 function controlsDrawer(x: Controls) {
   const t = x.tender, id = hidden('tender', t.id), temple = x.mode === 'temple', vendor = x.mode === 'contractor';
   const blocks: string[] = [];
-  if (temple && x.can.answer && t.status === 'draft') blocks.push(section('Envelopes', form('/v1/tenders/envelopes', 'tender-envelopes', id + select('envelopes', 'Bids are received in', [['single', 'One envelope'], ['two', 'Two envelopes (technical, then financial)']]), 'Save')));
+  if (temple && x.can.answer && t.status === 'draft') blocks.push(msection('Envelopes', form('/v1/tenders/envelopes', 'tender-envelopes', id + select('envelopes', 'Bids are received in', [['single', 'One envelope'], ['two', 'Two envelopes (technical, then financial)']]), 'Save')));
   if (vendor && t.status === 'published') {
-    blocks.push(section('Submit your sealed bid', form('/v1/tenders/bids/submit', 'vendor-bid', id + hidden('requestKey', key('vbid')) + textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'data-rows="bid" required rows="3"') +
+    blocks.push(msection('Submit your sealed bid', form('/v1/tenders/bids/submit', 'vendor-bid', id + hidden('requestKey', key('vbid')) + textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'data-rows="bid" required rows="3"') +
       input('emdReference', 'Earnest money reference', 'required maxlength="64"') + input('emdAmount', 'Earnest money (₹)', 'required inputmode="decimal"') + input('technicalRef', 'Technical envelope reference (two envelopes)', 'maxlength="40"') +
       textarea('technicalSummary', 'Technical envelope summary', 'maxlength="600"'), 'Submit sealed bid')));
-    blocks.push(section('Ask a clarification', form('/v1/tenders/clarifications', 'clarification-ask', id + hidden('requestKey', key('clr')) + textarea('question', 'Question (answers are published to every bidder without your name)', 'required minlength="10" maxlength="600"'), 'Ask')));
+    blocks.push(msection('Ask a clarification', form('/v1/tenders/clarifications', 'clarification-ask', id + hidden('requestKey', key('clr')) + textarea('question', 'Question (answers are published to every bidder without your name)', 'required minlength="10" maxlength="600"'), 'Ask')));
   }
-  if (temple && x.can.answer) for (const q of x.openQuestions) blocks.push(section('Answer ' + q.number, `<p>${e(q.question)}</p>` + form('/v1/tenders/clarifications/answer', 'clarification-answer-' + q.number, hidden('clarification', q.id) +
+  if (temple && x.can.answer) for (const q of x.openQuestions) blocks.push(msection('Answer ' + q.number, `<p>${e(q.question)}</p>` + form('/v1/tenders/clarifications/answer', 'clarification-answer-' + q.number, hidden('clarification', q.id) +
     textarea('answer', 'Answer (published)', 'required minlength="10" maxlength="1000"') + select('corrigendum', 'Changes the scope?', [['false', 'No'], ['true', 'Yes: a corrigendum was issued after the question']]), 'Publish answer')));
-  if (temple && t.status === 'opened') blocks.push(section('Open the financial envelopes (qualified bids only)', form('/v1/tenders/open-financial', 'tender-open-financial', id + textarea('present', 'Panel members present (one per line)', 'data-rows="present" required rows="2"'), 'Open financial envelopes')));
-  if (temple && t.status === 'opened') blocks.push(section('Reverse auction', form('/v1/tenders/auction/start', 'auction-start', id + input('minutes', 'Duration (minutes)', 'required inputmode="numeric" value="30"'), 'Start auction') +
+  if (temple && t.status === 'opened') blocks.push(msection('Open the financial envelopes (qualified bids only)', form('/v1/tenders/open-financial', 'tender-open-financial', id + textarea('present', 'Panel members present (one per line)', 'data-rows="present" required rows="2"'), 'Open financial envelopes')));
+  if (temple && t.status === 'opened') blocks.push(msection('Reverse auction', form('/v1/tenders/auction/start', 'auction-start', id + input('minutes', 'Duration (minutes)', 'required inputmode="numeric" value="30"'), 'Start auction') +
     form('/v1/tenders/auction/close', 'auction-close', id, 'Close auction', true)));
-  if (vendor && t.status === 'opened') blocks.push(section('Auction bid', form('/v1/tenders/auction/bid', 'auction-bid', id + input('total', 'Your new total (₹), lower than the current lowest by the step', 'required inputmode="decimal"'), 'Bid')));
-  if (vendor && t.status === 'awarded' && !t.contractId) blocks.push(section('Challenge the award (standstill period)', form('/v1/tenders/challenges', 'challenge-file', id + hidden('requestKey', key('chl')) + textarea('grounds', 'Grounds', 'required minlength="20" maxlength="1000"'), 'File challenge')));
-  for (const c of x.challenges.filter(c => c.status === 'open')) if (x.can.decide) blocks.push(section('Decide challenge ' + c.number, `<p>${e(c.vendorName)}: ${e(c.grounds)}</p>` + form('/v1/tenders/challenges/decide', 'challenge-decide-' + c.number, hidden('challenge', c.id) +
+  if (vendor && t.status === 'opened') blocks.push(msection('Auction bid', form('/v1/tenders/auction/bid', 'auction-bid', id + input('total', 'Your new total (₹), lower than the current lowest by the step', 'required inputmode="decimal"'), 'Bid')));
+  if (vendor && t.status === 'awarded' && !t.contractId) blocks.push(msection('Challenge the award (standstill period)', form('/v1/tenders/challenges', 'challenge-file', id + hidden('requestKey', key('chl')) + textarea('grounds', 'Grounds', 'required minlength="20" maxlength="1000"'), 'File challenge')));
+  for (const c of x.challenges.filter(c => c.status === 'open')) if (x.can.decide) blocks.push(msection('Decide challenge ' + c.number, `<p>${e(c.vendorName)}: ${e(c.grounds)}</p>` + form('/v1/tenders/challenges/decide', 'challenge-decide-' + c.number, hidden('challenge', c.id) +
     select('outcome', 'Outcome', [['dismissed', 'Dismiss'], ['upheld', 'Uphold (the tender is cancelled)']]) + reason, 'Record decision')));
   if (temple && (t.status === 'awarded' || t.status === 'cancelled')) {
     const settled = new Set(x.securities.filter(s => s.kind === 'emd').map(s => s.bidId));
     const open = x.bids.filter(b => !settled.has(b.id) && b.id !== t.award?.bidId);
-    if (open.length && x.can.release) blocks.push(section('Release earnest money', form('/v1/tenders/securities/emd-release', 'emd-release', select('bid', 'Bid', open.map(b => [b.id, `${b.number} · ${b.vendorName} · ${money(b.emdMinor)}`])) + input('reference', 'Release reference', 'required maxlength="40"'), 'Release')));
-    if (open.length && x.can.decide) blocks.push(section('Forfeit earnest money', form('/v1/tenders/securities/emd-forfeit', 'emd-forfeit', select('bid', 'Bid', open.map(b => [b.id, `${b.number} · ${b.vendorName}`])) + reason, 'Forfeit', true)));
+    if (open.length && x.can.release) blocks.push(msection('Release earnest money', form('/v1/tenders/securities/emd-release', 'emd-release', select('bid', 'Bid', open.map(b => [b.id, `${b.number} · ${b.vendorName} · ${money(b.emdMinor)}`])) + input('reference', 'Release reference', 'required maxlength="40"'), 'Release')));
+    if (open.length && x.can.decide) blocks.push(msection('Forfeit earnest money', form('/v1/tenders/securities/emd-forfeit', 'emd-forfeit', select('bid', 'Bid', open.map(b => [b.id, `${b.number} · ${b.vendorName}`])) + reason, 'Forfeit', true)));
   }
-  if (temple && t.contractId && x.can.answer && !x.securities.some(s => s.kind === 'performance')) blocks.push(section('Record the performance security', form('/v1/tenders/securities/performance', 'performance-security', hidden('contract', t.contractId) +
+  if (temple && t.contractId && x.can.answer && !x.securities.some(s => s.kind === 'performance')) blocks.push(msection('Record the performance security', form('/v1/tenders/securities/performance', 'performance-security', hidden('contract', t.contractId) +
     input('reference', 'Bank guarantee reference', 'required maxlength="40"') + input('amount', 'Amount (₹)', 'required inputmode="decimal"') + input('validUntil', 'Valid until (covers the defect liability period)', 'required type="date"'), 'Record security')));
-  for (const s of x.securities.filter(s => s.kind === 'performance' && s.status === 'held')) if (x.can.release) blocks.push(section('Release the performance security', form('/v1/tenders/securities/performance-release', 'performance-release', hidden('security', s.id), 'Release after closure')));
-  if (temple && t.status === 'cancelled' && !t.retenderedAs && x.can.answer) blocks.push(section('Retender', form('/v1/tenders/retender', 'tender-retender', id + hidden('requestKey', key('rt')) + input('code', 'New tender code', 'required maxlength="24"') +
+  for (const s of x.securities.filter(s => s.kind === 'performance' && s.status === 'held')) if (x.can.release) blocks.push(msection('Release the performance security', form('/v1/tenders/securities/performance-release', 'performance-release', hidden('security', s.id), 'Release after closure')));
+  if (temple && t.status === 'cancelled' && !t.retenderedAs && x.can.answer) blocks.push(msection('Retender', form('/v1/tenders/retender', 'tender-retender', id + hidden('requestKey', key('rt')) + input('code', 'New tender code', 'required maxlength="24"') +
     input('bidDueDay', 'Bids due on', 'required type="date"') + input('bidDueTime', 'Bids due at (IST)', 'required type="time" value="15:00"'), 'Create retender draft')));
-  if (t.contractId && x.can.engineer) blocks.push(section('Report a defect (defect liability period)', form('/v1/works/defects', 'defect-report', hidden('contract', t.contractId) + hidden('requestKey', key('def')) +
+  if (t.contractId && x.can.engineer) blocks.push(msection('Report a defect (defect liability period)', form('/v1/works/defects', 'defect-report', hidden('contract', t.contractId) + hidden('requestKey', key('def')) +
     textarea('description', 'Defect', 'required minlength="10" maxlength="400"') + input('location', 'Location', 'required maxlength="120"') + input('dueDay', 'Rectify by', 'required type="date"'), 'Report defect')));
   for (const d of x.defects) {
-    if (vendor && d.status === 'open') blocks.push(section('Rectify ' + d.number, form('/v1/works/defects/rectify', 'defect-rectify-' + d.number, hidden('defect', d.id) + textarea('note', 'What was done', 'required minlength="10" maxlength="300"'), 'Mark rectified')));
-    if (temple && d.status === 'rectified' && x.can.certify) blocks.push(section('Verify ' + d.number, form('/v1/works/defects/verify', 'defect-verify-' + d.number, hidden('defect', d.id) + select('outcome', 'Outcome', [['accept', 'Accept'], ['reopen', 'Reopen']]) +
+    if (vendor && d.status === 'open') blocks.push(msection('Rectify ' + d.number, form('/v1/works/defects/rectify', 'defect-rectify-' + d.number, hidden('defect', d.id) + textarea('note', 'What was done', 'required minlength="10" maxlength="300"'), 'Mark rectified')));
+    if (temple && d.status === 'rectified' && x.can.certify) blocks.push(msection('Verify ' + d.number, form('/v1/works/defects/verify', 'defect-verify-' + d.number, hidden('defect', d.id) + select('outcome', 'Outcome', [['accept', 'Accept'], ['reopen', 'Reopen']]) +
       input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record verification')));
   }
   const published = table({ caption: 'Published answers', head: ['#', 'Question', 'Answer'], attrs: 'data-clarifications', rows: x.published.map(p => [e(p.number), e(p.question), e(p.answer) + (p.corrigendum ? ' ' + chip('With corrigendum', 'warn') : '')]), empty: 'No published answers.' });
   const lists = (x.challenges.length ? table({ caption: 'Challenges', head: ['#', 'Bidder', 'Status'], attrs: 'data-challenges', rows: x.challenges.map(c => [e(c.number), e(c.vendorName), statusChip(c.status)]), empty: '' }) : '') +
     (x.securities.length ? table({ caption: 'Securities', head: ['Kind', 'Vendor', 'Amount', 'Status'], numeric: [2], attrs: 'data-securities', rows: x.securities.map(s => [e(s.kind), e(s.vendorName), money(s.amountMinor), `<span data-security="${e(s.kind)}:${s.status}">${statusChip(s.status)}</span>`]), empty: '' }) : '') +
     (x.defects.length ? table({ caption: 'Defects', head: ['#', 'Defect', 'Status'], attrs: 'data-defects', rows: x.defects.map(d => [e(d.number), e(d.description), `<span data-defect="${e(d.number)}:${d.status}">${statusChip(d.status)}</span>`]), empty: '' }) : '');
-  return drawer({ id: 'tender-controls-title', title: t.title, subtitle: `${t.number} · ${t.status}${t.retenderOf ? ' · retender of ' + t.retenderOf.number : ''}${t.retenderedAs ? ' · retendered as ' + t.retenderedAs.number : ''}`, close: tenderMarketBoardUrl,
-    body: section('Clarifications', published) + lists + (blocks.join('') || '<p>Nothing to do for you at this stage.</p>') });
+  return mdrawer({ id: 'tender-controls-title', title: t.title, subtitle: `${t.number} · ${t.status}${t.retenderOf ? ' · retender of ' + t.retenderOf.number : ''}${t.retenderedAs ? ' · retendered as ' + t.retenderedAs.number : ''}`, close: tenderMarketBoardUrl,
+    body: msection('Clarifications', published) + lists + (blocks.join('') || '<p>Nothing to do for you at this stage.</p>') });
 }
 function rateContractsDrawer(v: Market) {
-  const create = v.can.draft && v.awardedTenders.length ? section('Rate contract from an awarded tender', form('/v1/tenders/rate-contracts', 'rate-contract-create', hidden('requestKey', key('rc')) + select('tender', 'Tender', v.awardedTenders.map(t => [t.id, `${t.number} · ${t.title}`])) +
+  const create = v.can.draft && v.awardedTenders.length ? msection('Rate contract from an awarded tender', form('/v1/tenders/rate-contracts', 'rate-contract-create', hidden('requestKey', key('rc')) + select('tender', 'Tender', v.awardedTenders.map(t => [t.id, `${t.number} · ${t.title}`])) +
     input('validFrom', 'Valid from', 'required type="date"') + input('validTo', 'Valid to', 'required type="date"') + textarea('ceilings', 'Quantity ceilings, one per line as CODE=quantity', 'data-rows="ceilings" rows="3"'), 'Draft rate contract')) : '';
   const drafts = v.rateContracts.filter(r => r.status === 'draft' && !r.aboveLimit);
   const tooBig = v.rateContracts.filter(r => r.aboveLimit);
-  const execute = (tooBig.length ? section('Above your limit', tooBig.map(r => `<p>${e(r.number)} · ${money(r.valueMinor)}</p>`).join('') + aboveLimitNote) : '')
-    + (drafts.length ? section('Execute a rate contract (a sanctioner bound to the tender)', form('/v1/tenders/rate-contracts/execute', 'rate-contract-execute', select('rateContract', 'Rate contract', drafts.map(r => [r.id, `${r.number} · ${r.vendorName}`])) + reason, 'Execute')) : '');
-  return drawer({ id: 'rate-contracts-title', title: 'Rate contracts', subtitle: `Maximum validity: ${v.rateContractMaxDays} days (PX-10)`, close: tenderMarketBoardUrl, body: (create + execute) || (v.can.draft ? '<p>Award a tender before drafting a rate contract.</p>' : '<p>No rate contracts are awaiting action here.</p>') });
+  const execute = (tooBig.length ? msection('Above your limit', tooBig.map(r => `<p>${e(r.number)} · ${money(r.valueMinor)}</p>`).join('') + aboveLimitNote) : '')
+    + (drafts.length ? msection('Execute a rate contract (a sanctioner bound to the tender)', form('/v1/tenders/rate-contracts/execute', 'rate-contract-execute', select('rateContract', 'Rate contract', drafts.map(r => [r.id, `${r.number} · ${r.vendorName}`])) + reason, 'Execute')) : '');
+  return mdrawer({ id: 'rate-contracts-title', title: 'Rate contracts', subtitle: `Maximum validity: ${v.rateContractMaxDays} days (PX-10)`, close: tenderMarketBoardUrl, body: (create + execute) || (v.can.draft ? '<p>Award a tender before drafting a rate contract.</p>' : '<p>No rate contracts are awaiting action here.</p>') });
 }
 // One draft rate contract on its own page: what it holds, and the control for the person who decides it.
 function rateContractDrawer(v: Market, id: string) {
@@ -329,7 +336,7 @@ function rateContractDrawer(v: Market, id: string) {
     : r.draftedBy === v.personId ? '<p class="note">You drafted this rate contract; a different sanctioner executes it.</p>'
     : r.aboveLimit ? aboveLimitNote
     : r.canExecute ? form('/v1/tenders/rate-contracts/execute', 'rate-contract-execute', hidden('rateContract', r.id) + reason, 'Execute') : '<p class="note">A sanctioner who did not draft it executes it.</p>';
-  return drawer({ id: 'rate-contract-title', title: r.number, subtitle: `${r.vendorName} · ${r.validFrom} to ${r.validTo} · up to ${money(r.valueMinor)}`, close: tenderMarketBoardUrl + '/rate-contracts', body: `<p>From tender ${e(r.tenderNumber)}, award ${e(r.awardNumber)}.</p>` + items + section('Decision', act) });
+  return mdrawer({ id: 'rate-contract-title', title: r.number, subtitle: `${r.vendorName} · ${r.validFrom} to ${r.validTo} · up to ${money(r.valueMinor)}`, close: tenderMarketBoardUrl + '/rate-contracts', body: `<p>From tender ${e(r.tenderNumber)}, award ${e(r.awardNumber)}.</p>` + items + msection('Decision', act) });
 }
 // One challenge to an award on its own page, with the decision for the person who may decide it.
 function challengeDrawer(v: Market, id: string) {
@@ -337,28 +344,28 @@ function challengeDrawer(v: Market, id: string) {
   if (!c) return null;
   const act = c.canDecide ? form('/v1/tenders/challenges/decide', 'challenge-decide', hidden('challenge', c.id) + select('outcome', 'Decision', [['upheld', 'Uphold the challenge (the tender is cancelled)'], ['dismissed', 'Dismiss the challenge']]) + reason, 'Record decision')
     : '<p class="note" data-challenge-not-yours>Someone who did not prepare, sanction or sign this tender decides the challenge.</p>';
-  return drawer({ id: 'challenge-title', title: c.number, subtitle: `Challenge to the award of ${c.tenderNumber} · ${c.vendorName}`, close: tenderMarketBoardUrl, body: `<p data-challenge-grounds>${e(c.grounds)}</p><p class="note">Filed ${e(ist(c.filedAt))}. No contract is drafted while a challenge is open.</p>` + section('Decision', act) });
+  return mdrawer({ id: 'challenge-title', title: c.number, subtitle: `Challenge to the award of ${c.tenderNumber} · ${c.vendorName}`, close: tenderMarketBoardUrl, body: `<p data-challenge-grounds>${e(c.grounds)}</p><p class="note">Filed ${e(ist(c.filedAt))}. No contract is drafted while a challenge is open.</p>` + msection('Decision', act) });
 }
 function concessionsDrawer(v: Market) {
-  const create = v.can.draft ? section('Let a concession by forward auction', form('/v1/tenders/concessions', 'concession-create', hidden('requestKey', key('con')) + input('code', 'Code', 'required maxlength="24"') + input('title', 'Title', 'required maxlength="120"') +
+  const create = v.can.draft ? msection('Let a concession by forward auction', form('/v1/tenders/concessions', 'concession-create', hidden('requestKey', key('con')) + input('code', 'Code', 'required maxlength="24"') + input('title', 'Title', 'required maxlength="120"') +
     input('space', 'Space', 'required maxlength="120"') + input('estateRef', 'Property reference (optional)', 'maxlength="40"') + input('reserveFee', 'Reserve fee per year (₹)', 'required inputmode="decimal"') + input('years', 'Years', 'required inputmode="numeric"') +
     input('closesDay', 'Bids close on', 'required type="date"') + input('closesTime', 'Bids close at (IST)', 'required type="time" value="18:00"'), 'Open concession')) : '';
   const open = v.concessions.filter(c => c.status === 'open');
   const eligibleBids = open.filter(c => c.canBid);
   const eligibleAwards = open.filter(c => c.canAward);
-  const bid = eligibleBids.length ? section('Bid (bidder\'s own staff)', form('/v1/tenders/concessions/bid', 'concession-bid', select('concession', 'Concession', eligibleBids.map(c => [c.id, `${c.number} · ${c.title}`])) + input('fee', 'Yearly fee (₹)', 'required inputmode="decimal"'), 'Bid')) : '';
-  const award = eligibleAwards.length ? section('Award (a sanctioner bound to the concession)', form('/v1/tenders/concessions/award', 'concession-award', select('concession', 'Concession', eligibleAwards.map(c => [c.id, `${c.number} · ${c.bids.length} bid(s)`])) + reason, 'Award')) : '';
-  return drawer({ id: 'concessions-title', title: 'Concessions', subtitle: `Minimum bid increase: ${v.concessionMinIncrementPercent}%. Maximum concession term: ${v.concessionMaxYears} year(s) (PX-10).`, close: tenderMarketBoardUrl, body: (create + bid + award) || '<p>Nothing to do for you here.</p>' });
+  const bid = eligibleBids.length ? msection('Bid (bidder\'s own staff)', form('/v1/tenders/concessions/bid', 'concession-bid', select('concession', 'Concession', eligibleBids.map(c => [c.id, `${c.number} · ${c.title}`])) + input('fee', 'Yearly fee (₹)', 'required inputmode="decimal"'), 'Bid')) : '';
+  const award = eligibleAwards.length ? msection('Award (a sanctioner bound to the concession)', form('/v1/tenders/concessions/award', 'concession-award', select('concession', 'Concession', eligibleAwards.map(c => [c.id, `${c.number} · ${c.bids.length} bid(s)`])) + reason, 'Award')) : '';
+  return mdrawer({ id: 'concessions-title', title: 'Concessions', subtitle: `Minimum bid increase: ${v.concessionMinIncrementPercent}%. Maximum concession term: ${v.concessionMaxYears} year(s) (PX-10).`, close: tenderMarketBoardUrl, body: (create + bid + award) || '<p>Nothing to do for you here.</p>' });
 }
 export async function tenderMarketTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
   const v = await h.tenderMarket.view(session);
   const tenders = (await h.tenders.overview(session)).tenders;
   const main = marketPage(v, tenders, name);
   if (!b) return { main };
-  if (b === 'rate-contracts' && !c) return { main, drawer: rateContractsDrawer(v) };
-  if (b === 'concessions' && !c) return { main, drawer: concessionsDrawer(v) };
-  if (b === 'rate-contract' && c) { const x = rateContractDrawer(v, c); return x ? { main, drawer: x } : null; }
-  if (b === 'challenge' && c) { const x = challengeDrawer(v, c); return x ? { main, drawer: x } : null; }
-  if (b === 'tender' && c) { const x = await optional(() => h.tenderControls.view(session, c)); return x ? { main, drawer: controlsDrawer(x) } : null; }
+  if (b === 'rate-contracts' && !c) return { main: rateContractsDrawer(v) };
+  if (b === 'concessions' && !c) return { main: concessionsDrawer(v) };
+  if (b === 'rate-contract' && c) { const x = rateContractDrawer(v, c); return x ? { main: x } : null; }
+  if (b === 'challenge' && c) { const x = challengeDrawer(v, c); return x ? { main: x } : null; }
+  if (b === 'tender' && c) { const x = await optional(() => h.tenderControls.view(session, c)); return x ? { main: controlsDrawer(x) } : null; }
   return null;
 }

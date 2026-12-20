@@ -10,28 +10,28 @@ test('engagements: drafted by the officer, decided by a different approver; crew
   const { w, h, ok } = x;
   await x.checklist('a');
   const a1 = await x.area('a'), a2 = await x.area('a');
-  const draft = (await ok(h.request('/v1/sanitation/contracts', x.officer.a, { requestKey: w.next('ctr'), code: x.crewEngagementCode, vendorName: 'Synthetic Cleaning Services', vendorRef: x.crewVendorRef,
+  const draft = (await ok(h.request('/v1/sanitation/contracts', x.drafter.a, { requestKey: w.next('ctr'), code: x.crewEngagementCode, vendorName: 'Synthetic Cleaning Services', vendorRef: x.crewVendorRef,
     areas: [a1.id], ratePerRoundMinor: 25000, validFrom: '2027-01-09', validTo: '2027-03-01', reason: 'Synthetic engagement' }), 201)).contract;
   assert.equal(draft.status, 'pending');
   // Not assignable while pending.
   assert.ok(!(await x.choices(x.supervisor.a)).crew.some(c => c.personId === demoCrewOne));
   assert.equal((await x.schedule(a1.id, { assignee: demoCrewOne + '|works-contractor@temple-a' })).json().error, 'engagement_not_active');
   // The drafter cannot decide; a clerk cannot decide; the approver can; deciding twice is refused.
-  assert.equal((await h.request('/v1/sanitation/contracts/decide', x.selfApprover, { contract: draft.id, decision: 'approve', note: 'Own engagement (synthetic)' })).json().error, 'self_review_refused');
+  assert.equal((await h.request('/v1/sanitation/contracts/decide', x.selfDraftApprover, { contract: draft.id, decision: 'approve', note: 'Own engagement (synthetic)' })).json().error, 'self_review_refused');
   assert.equal((await h.request('/v1/sanitation/contracts/decide', x.cleaner.a, { contract: draft.id, decision: 'approve', note: 'Not allowed (synthetic)' })).status, 403);
   const active = (await ok(h.request('/v1/sanitation/contracts/decide', x.approver.a, { contract: draft.id, decision: 'approve', note: 'Synthetic approval' }), 200)).contract;
   assert.deepEqual([active.status, active.decision.by], ['active', 'demo-tariff-approver']);
   assert.equal((await h.request('/v1/sanitation/contracts/decide', x.approver.a, { contract: draft.id, decision: 'reject', note: 'Too late (synthetic)' })).json().error, 'contract_already_decided');
   // Replays and key reuse.
   const body = { requestKey: 'ctr-fixed-key-0001', code: 'SYN-CREW-2', vendorName: 'Second vendor', vendorRef: 'SYN-VND-2', areas: [a2.id], ratePerRoundMinor: 10000, validFrom: '2027-01-09', validTo: '2027-02-01', reason: 'Synthetic second engagement' };
-  assert.equal((await h.request('/v1/sanitation/contracts', x.officer.a, body)).status, 201);
-  assert.equal((await h.request('/v1/sanitation/contracts', x.officer.a, body)).json().replayed, true);
-  assert.equal((await h.request('/v1/sanitation/contracts', x.officer.a, { ...body, ratePerRoundMinor: 10001 })).json().error, 'request_key_reused');
-  assert.equal((await h.request('/v1/sanitation/contracts', x.officer.a, { ...body, requestKey: w.next('ctr') })).json().error, 'engagement_code_taken');
-  assert.equal((await h.request('/v1/sanitation/contracts', x.officer.a, { ...body, requestKey: w.next('ctr'), code: 'SYN-CREW-3', ratePerRoundMinor: 99999999 })).json().error, 'invalid_rate');
-  assert.equal((await h.request('/v1/sanitation/contracts', x.officer.a, { ...body, requestKey: w.next('ctr'), code: 'SYN-CREW-3', validTo: '2029-01-01' })).json().error, 'engagement_too_long');
+  assert.equal((await h.request('/v1/sanitation/contracts', x.drafter.a, body)).status, 201);
+  assert.equal((await h.request('/v1/sanitation/contracts', x.drafter.a, body)).json().replayed, true);
+  assert.equal((await h.request('/v1/sanitation/contracts', x.drafter.a, { ...body, ratePerRoundMinor: 10001 })).json().error, 'request_key_reused');
+  assert.equal((await h.request('/v1/sanitation/contracts', x.drafter.a, { ...body, requestKey: w.next('ctr') })).json().error, 'engagement_code_taken');
+  assert.equal((await h.request('/v1/sanitation/contracts', x.drafter.a, { ...body, requestKey: w.next('ctr'), code: 'SYN-CREW-3', ratePerRoundMinor: 99999999 })).json().error, 'invalid_rate');
+  assert.equal((await h.request('/v1/sanitation/contracts', x.drafter.a, { ...body, requestKey: w.next('ctr'), code: 'SYN-CREW-3', validTo: '2029-01-01' })).json().error, 'engagement_too_long');
   // Rejection leaves the second engagement unusable.
-  const second = (await w.ok(h.request('/v1/sanitation/contracts', x.officer.a, { ...body, requestKey: w.next('ctr'), code: 'SYN-CREW-3', vendorRef: 'SYN-VND-3' }), 201)).contract;
+  const second = (await w.ok(h.request('/v1/sanitation/contracts', x.drafter.a, { ...body, requestKey: w.next('ctr'), code: 'SYN-CREW-3', vendorRef: 'SYN-VND-3' }), 201)).contract;
   assert.equal((await ok(h.request('/v1/sanitation/contracts/decide', x.approver.a, { contract: second.id, decision: 'reject', note: 'Rate too high (synthetic)' }), 200)).contract.status, 'rejected');
   // Crew choices list the crew once the engagement is active; scope: area 1 only, never temple B's areas.
   const crew = await x.crewPick();

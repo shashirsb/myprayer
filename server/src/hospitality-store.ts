@@ -507,7 +507,7 @@ export type ChecklistItem = { ref: string; text: string; critical: boolean; phot
 export type SanitationChecklist = {
   id: string; institution: string; jurisdiction?: string; code: string; title: string; version: number; items: ChecklistItem[]; checksum: string;
   status: 'pending' | 'approved' | 'rejected' | 'superseded'; open?: true; requestKey: string; draftedBy: string; draftedRole: string; draftedAt: string; reason: string;
-  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string }; synthetic?: boolean;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string; auto?: true }; synthetic?: boolean;
 };
 export type RoundItemResult = { ref: string; result: 'pass' | 'fail' | 'na'; severity?: 'critical' | 'major' | 'minor'; note?: string; evidenceIds: string[] };
 export type RoundInspection = { kind: 'inspection' | 'reinspection'; by: string; role: string; at: string; outcome: 'pass' | 'fail'; results: RoundItemResult[]; note: string; requestKey: string };
@@ -710,7 +710,7 @@ export type SanitationContract = {
   vendorName: string; vendorRef: string; areaIds: string[]; areaCodes: string[]; ratePerRoundMinor: number; validFrom: string; validTo: string;
   status: 'pending' | 'active' | 'rejected' | 'suspended' | 'ended'; open?: true; version: number;
   draftedBy: string; draftedRole: string; draftedAt: string; reason: string;
-  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string };
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string; auto?: true };
   history: HistoryEntry[]; synthetic?: boolean;
 };
 export type InvoiceLine = { roundId: string; roundNumber: string; areaCode: string; day: string; verifiedAt: string; amountMinor: number };
