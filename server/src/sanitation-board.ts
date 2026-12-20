@@ -73,7 +73,7 @@ export const roundRows = (list: ShownRound[], showCleaner = true, P: SanitationP
   `<a href="${e(roundUrl(r.id))}" data-round="${e(r.number)}" title="${e(r.number + ' · ' + r.checklistCode + ' v' + r.checklistVersion)}">${e(r.areaName)}</a>`,
   ...(showCleaner ? [r.assignee ? `<span data-round-cleaner="${e(r.number)}:${e(r.assignee.personId)}">${e(nameOf(P, r.assignee.personId))}</span>` : '<span class="muted">Not assigned</span>'] : []),
   `<span data-round-status="${e(r.number)}:${r.status}${r.overdue ? ':overdue-' + r.overdue.kind : ''}">${roundChip(r)}</span>${r.escalation?.level ? ' <small data-round-escalation="' + e(r.number) + ':' + r.escalation.level + '">escalated L' + r.escalation.level + '</small>' : ''}`]);
-export const actionRows = (list: ShownAction[], P: SanitationPeople = noPeople) => list.map(a => [`<a href="${e(actionUrl(a.id))}" data-action="${e(a.number)}" title="${e(a.number + ' · ' + a.roundNumber)}">Fix at ${e(a.areaCode)}</a>`,
+export const actionRows = (list: ShownAction[], P: SanitationPeople = noPeople, opens: (a: ShownAction) => boolean = () => true) => list.map(a => [opens(a) ? `<a href="${e(actionUrl(a.id))}" data-action="${e(a.number)}" title="${e(a.number + ' · ' + a.roundNumber)}">Fix at ${e(a.areaCode)}</a>` : `<span data-action="${e(a.number)}">Fix at ${e(a.areaCode)}</span>`,
   `${severityChip(a.severity)} ${e(a.itemText)}${a.kind === 'repair' ? `<br><small>Repair through a work order</small>` : ''}`, e(nameOf(P, a.owner.personId)), e(new Date(a.dueAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) + ', ' + istClock(a.dueAt)),
   `<span data-action-status="${e(a.number)}:${a.status}${a.overdue ? ':overdue' : ''}">${actionChip(a)}</span>`]);
 

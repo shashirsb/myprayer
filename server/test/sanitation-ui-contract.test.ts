@@ -106,11 +106,11 @@ test('sanitation: each role keeps every page, form, field, rule and link it had 
   const lost: string[] = [];
   // The day navigation moved from the board to the Rounds page; the redesign adds list pages and links to item pages (a dead link is caught by the
   // gap-hunt test, which opens every link of every role).
-  const moved = (x: string) => x.replace(/^\/temple\/sanitation\?from=/, '/temple/sanitation/rounds?from=');
+  const moved = (x: string) => x.replace(/^\/temple\/sanitation\?from=/, '/temple/sanitation/rounds?from=').replace(/^(\/ministry\/sanitation\/rules)\?jurisdiction=[\w-]+$/, '$1');
   const newOk = /^\/temple\/sanitation(\/[^?]*)?(\?.*)?$/;
   for (const role of Object.keys(base)) {
-    const gone = (kind: 'forms' | 'links') => base[role][kind].map((x: string) => kind === 'links' ? moved(x) : x).filter((x: string) => !cur[role][kind].includes(x));
-    const gained = (kind: 'forms' | 'links') => cur[role][kind].filter((x: string) => !base[role][kind].map((y: string) => kind === 'links' ? moved(y) : y).includes(x));
+    const gone = (kind: 'forms' | 'links') => base[role][kind].map((x: string) => kind === 'links' ? moved(x) : x).filter((x: string) => !cur[role][kind].map((y: string) => kind === 'links' ? moved(y) : y).includes(x));
+    const gained = (kind: 'forms' | 'links') => cur[role][kind].map((y: string) => kind === 'links' ? moved(y) : y).filter((x: string) => !base[role][kind].map((y: string) => kind === 'links' ? moved(y) : y).includes(x));
     for (const k of ['forms', 'links'] as const) {
       for (const x of gone(k)) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
       for (const x of gained(k)) if (!(k === 'links' && newOk.test(x))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);

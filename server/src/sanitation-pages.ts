@@ -304,7 +304,7 @@ function roundDrawer(d: RoundDetail, c: Choices, stock: RoundStock | null = null
   const reopen = d.can.reopen ? section('Reopen', form('/v1/sanitation/rounds/reopen', 'sanitation-reopen', hidden('round', r.id) + hidden('requestKey', key('reo')) +
     select('category', 'Category', reopenCategoryLabels.filter(([k]) => s.reopenCategories.includes(k))) + input('reason', 'Reason', 'required minlength="10" maxlength="300"') +
     '<p class="consequence">A fresh independent inspection is due; supervisors are notified.</p>', 'Reopen round', true)) : '';
-  const actions = d.actions.length ? section('Fixes', table({ caption: 'Corrective actions of this round', head: ['Fix', 'Item', 'Who fixes it', 'Due', 'Status'], attrs: 'data-round-actions', rows: actionRows(d.actions, P), empty: '' })) : '';
+  const actions = d.actions.length ? section('Fixes', table({ caption: 'Corrective actions of this round', head: ['Fix', 'Item', 'Who fixes it', 'Due', 'Status'], attrs: 'data-round-actions', rows: actionRows(d.actions, P, a => a.owner.personId === d.personId || d.can.assign || d.can.cancel || d.can.reopen || d.can.inspectHeld || d.can.reinspect), empty: '' })) : '';
   const inspections = r.inspections.length ? section('Inspections', table({ caption: 'Inspections and reinspections', head: ['Kind', 'By', 'When', 'Outcome'], attrs: 'data-round-inspections',
     rows: r.inspections.map(i => [e(i.kind), `${e(nameOf(P, i.by))} (${e(roleLabel(i.role))})`, e(ist(i.at)), `<span data-inspection="${e(i.kind)}:${i.outcome}:${e(i.by)}">${i.outcome === 'pass' ? chip('Pass', 'ok') : chip('Fail', 'danger')}</span>${i.note ? '<br><small>' + e(i.note) + '</small>' : ''}`]), empty: '' })) : '';
   // The "Your turn" card: the one thing this person does on this round, and who has it next.
@@ -477,7 +477,7 @@ function ministryPage(v: MinistryView) {
     }).join('') || '<p class="pa-none">No temples in your scope.</p>'}</div>`);
   const modulesSection = modules.replace('<section class="section"', '<section class="section" id="san-modules"');
   return drawer({ id: 'page-title', title: 'Temple cleanliness and sanitation', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
-    actions: `<a class="button btn-secondary" href="${ministrySanitationRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-sanitation-rules>Cleaning rules</a>`,
+    actions: `<a class="button btn-secondary" href="${ministrySanitationRulesUrl}${(v.scope.jurisdiction ?? v.rows[0]?.temple.jurisdiction) ? '?jurisdiction=' + encodeURIComponent((v.scope.jurisdiction ?? v.rows[0]?.temple.jurisdiction)!) : ''}" data-ministry-sanitation-rules>Cleaning rules</a>`,
     body: top +
       (toDecide.length ? modulesSection : '') +
       moreDetails(`<p class="note">Read only. Rounds, inspections, corrective actions and escalations for the temples in your scope (${w} days back and ahead). Cleaner and owner identities, photos and free-text findings stay with each temple; nothing can be scheduled or changed from here.</p>` +

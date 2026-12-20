@@ -948,8 +948,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix open critical}",
-    "/temple/sanitation/actions/{fix open minor}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area guest block}",
     "/temple/sanitation/checklists",
@@ -1062,7 +1060,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area water}",
     "/temple/sanitation/checklists",
@@ -3011,8 +3008,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix open critical}",
-    "/temple/sanitation/actions/{fix open minor}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area guest block}",
     "/temple/sanitation/checklists",
@@ -3032,7 +3027,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix done}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area grounds}",
     "/temple/sanitation/checklists",
@@ -3071,7 +3065,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area water}",
     "/temple/sanitation/checklists",
@@ -4371,8 +4364,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix open critical}",
-    "/temple/sanitation/actions/{fix open minor}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area guest block}",
     "/temple/sanitation/checklists",
@@ -4391,7 +4382,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix done}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area grounds}",
     "/temple/sanitation/checklists",
@@ -4455,7 +4445,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area water}",
     "/temple/sanitation/checklists",
@@ -5796,8 +5785,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix open critical}",
-    "/temple/sanitation/actions/{fix open minor}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area guest block}",
     "/temple/sanitation/checklists",
@@ -5817,7 +5804,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix done}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area grounds}",
     "/temple/sanitation/checklists",
@@ -5856,7 +5842,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area water}",
     "/temple/sanitation/checklists",
@@ -6842,8 +6827,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix open critical}",
-    "/temple/sanitation/actions/{fix open minor}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area guest block}",
     "/temple/sanitation/checklists",
@@ -6863,7 +6846,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix done}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area grounds}",
     "/temple/sanitation/checklists",
@@ -6902,7 +6884,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area water}",
     "/temple/sanitation/checklists",
@@ -8454,8 +8435,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix open critical}",
-    "/temple/sanitation/actions/{fix open minor}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area guest block}",
     "/temple/sanitation/checklists",
@@ -8568,7 +8547,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area water}",
     "/temple/sanitation/checklists",
@@ -10648,8 +10626,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix open critical}",
-    "/temple/sanitation/actions/{fix open minor}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area guest block}",
     "/temple/sanitation/checklists",
@@ -10762,7 +10738,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area water}",
     "/temple/sanitation/checklists",
@@ -12683,8 +12658,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix open critical}",
-    "/temple/sanitation/actions/{fix open minor}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area guest block}",
     "/temple/sanitation/checklists",
@@ -12767,7 +12740,6 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/{area water}",
     "/temple/sanitation/checklists",
@@ -13768,7 +13740,6 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
-    "/temple/sanitation/actions/{fix repair}",
     "/temple/sanitation/evidence/{id}",
     "/temple/sanitation?milestones=1"
    ]
@@ -18225,7 +18196,7 @@
    "forms": [],
    "links": [
     "/ministry/sanitation",
-    "/ministry/sanitation/rules",
+    "/ministry/sanitation/rules?jurisdiction=syn-dist-1",
     "/ministry/sanitation/temples/syn-temple-b",
     "/ministry/sanitation/temples/syn-temple-c",
     "/ministry/sanitation/temples/{temple a}"
@@ -18236,7 +18207,7 @@
    "forms": [],
    "links": [
     "/ministry/sanitation",
-    "/ministry/sanitation/rules",
+    "/ministry/sanitation/rules?jurisdiction=syn-dist-1",
     "/ministry/sanitation/temples/syn-temple-b",
     "/ministry/sanitation/temples/syn-temple-c",
     "/ministry/sanitation/temples/{temple a}"
@@ -18247,7 +18218,7 @@
    "forms": [],
    "links": [
     "/ministry/sanitation",
-    "/ministry/sanitation/rules",
+    "/ministry/sanitation/rules?jurisdiction=syn-dist-1",
     "/ministry/sanitation/temples/syn-temple-b",
     "/ministry/sanitation/temples/syn-temple-c",
     "/ministry/sanitation/temples/{temple a}"
@@ -18258,7 +18229,7 @@
    "forms": [],
    "links": [
     "/ministry/sanitation",
-    "/ministry/sanitation/rules",
+    "/ministry/sanitation/rules?jurisdiction=syn-dist-1",
     "/ministry/sanitation/temples/syn-temple-b",
     "/ministry/sanitation/temples/syn-temple-c",
     "/ministry/sanitation/temples/{temple a}"
@@ -18269,7 +18240,7 @@
    "forms": [],
    "links": [
     "/ministry/sanitation",
-    "/ministry/sanitation/rules",
+    "/ministry/sanitation/rules?jurisdiction=syn-dist-1",
     "/ministry/sanitation/temples/syn-temple-b",
     "/ministry/sanitation/temples/syn-temple-c",
     "/ministry/sanitation/temples/{temple a}"
@@ -18280,7 +18251,7 @@
    "forms": [],
    "links": [
     "/ministry/sanitation",
-    "/ministry/sanitation/rules",
+    "/ministry/sanitation/rules?jurisdiction=syn-dist-1",
     "/ministry/sanitation/temples/syn-temple-b",
     "/ministry/sanitation/temples/syn-temple-c",
     "/ministry/sanitation/temples/{temple a}"
