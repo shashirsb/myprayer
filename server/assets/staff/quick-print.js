@@ -372,8 +372,20 @@ export function mountSales(desk) {
       saleDetails.append(receipt);
       stage.append(make('small','Receipt · ' + receipt.querySelector('[data-receipt-number]').textContent));
       const output = split.querySelector('#ticket-output');
+      // Test printer (this laptop has no thermal printer): "Printed" means the test printer accepted the job. The tickets open as a page that the
+      // cashier prints on any printer attached to this computer (Print, or Save as PDF), so printing can be tried without special hardware.
+      const testOutput = () => {
+        const link = split.querySelector('a[data-test-printer-output]');
+        if (!link) return null;
+        const open = make('a','Open tickets to print');
+        open.href = link.getAttribute('href'); open.target = '_blank'; open.rel = 'noopener'; open.className = 'qp-primary';
+        open.dataset.openTickets = '';
+        return [make('small','Test printer: no paper comes out by itself. Open the tickets, then press ⌘P (Ctrl+P) to print on this computer’s printer, or save as PDF.'),open];
+      };
       if (complete) {
         stage.append(make('strong','✓ All tickets printed'),make('p','Give the tickets to the visitor.'));
+        const tickets = testOutput();
+        if (tickets) stage.append(...tickets);
         const review=make('a','Review receipt or request a reprint');
         review.href=sale;
         stage.append(review);
@@ -392,6 +404,8 @@ export function mountSales(desk) {
         else if (print) stage.append(print);
         else if (verify?.dataset.stepUpState === 'required' && (!job || job.dataset.printJobStatus === 'failed_no_paper')) camera(verify,stage);
         if (jobs) stage.append(jobs);
+        const tickets = testOutput();
+        if (tickets) stage.append(...tickets);
         if (!output.querySelector('[data-printing]')) stage.append(make('p','Payment received. Ask the Ticketing Supervisor to check printer access.'));
         stage.append(refreshButton);
       }
@@ -403,6 +417,7 @@ export function mountSales(desk) {
       stage.append(make('p','Review the reserved amount and payment method.'), payment);
     } else {
       const simulate = split.querySelector('[data-form=simulate-captured]');
+      const cashPay = split.querySelector('[data-cash-pay]');
       // UPI: show the temple's own QR (or the step to create it) in place of the generic payment simulator.
       const upi = split.querySelector('[data-upi-pay]');
       const upiShown = upi && (tender === 'upi' || upi.dataset.upiPay === 'open');
@@ -411,6 +426,12 @@ export function mountSales(desk) {
         stage.append(upi);
         if (simulate) saleDetails.append(simulate,split.querySelector('[data-form=simulate-failed]'));
         if (upi.dataset.upiPay !== 'not_set_up') stage.append(refreshButton);
+      } else if (cashPay) {
+        // Cash: no test payment. The cashier counts the money and presses Received.
+        cashPay.querySelector('h3')?.replaceWith(make('strong','Take cash · ' + money(total)));
+        const received = cashPay.querySelector('button[type=submit]');
+        if (received) received.className = 'qp-primary';
+        stage.append(cashPay,refreshButton);
       } else {
         stage.append(make('strong',page.querySelector('.work-guide strong')?.textContent || 'Check payment status'));
         if (simulate) {
@@ -461,7 +482,7 @@ export function mountSales(desk) {
       selection.rate = result.hold.unitAmountMinor;
       total = result.hold.totalMinor;
     }
-    autoPrint = !result || ['simulate-captured','order-create','upi-check','upi-simulate'].includes(event.target.dataset.form);
+    autoPrint = !result || ['cash-received','simulate-captured','order-create','upi-check','upi-simulate'].includes(event.target.dataset.form);
     if (sale) load(sale);
   });
   board(document);
