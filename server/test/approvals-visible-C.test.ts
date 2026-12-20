@@ -217,7 +217,7 @@ test('Governance: an audit objection answered by the temple waits for the EO to 
   await w.ok(h.request('/v1/governance/findings/respond', w.officer.a, { finding: f.id, text: 'Synthetic reconciliation completed and attached.' }), 200);
   const item = await h.request('/temple/governance/findings/' + f.id, w.eo);
   decideForm(item.text, '/v1/governance/findings/close');
-  const page = await h.request('/temple/governance', w.eo);
+  const page = await h.request('/temple/governance/objections', w.eo);   // one page per job: objections have their own page
   assert.match(page.text, new RegExp(f.number));
   assert.equal((await inBell(w, f.id)).length, 1, 'the bell lists the answered objection');
   assert.equal((await inWork(w, f.id)).length, 1);
