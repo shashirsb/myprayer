@@ -109,7 +109,8 @@ test('heritage: each role keeps every page, form, field, rule and link it had be
     for (const k of ['forms', 'links'] as const) {
       // Deliberate: a priest was shown links to the ornament page that answer 403 (a priest cannot read the register); they are plain text now.
       for (const x of gone(k)) if (!(k === 'links' && role === 'priest' && /^\/temple\/heritage\/items\//.test(x))) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
-      for (const x of gained(k)) if (!(k === 'links' && /^\/temple\/heritage\/(register|work|valuation|rituals|inspections|insurance|incidents|history)(\?|#|$)/.test(x))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
+      // Deliberate (decision of the project owner, 2026-12-20): the executive officer asks for a ritual issue too, and it is authorised at once and marked.
+      for (const x of gained(k)) if (!(k === 'forms' && role.startsWith('executive officer') && x.includes('"action":"/v1/heritage/issues"')) && !(k === 'links' && /^\/temple\/heritage\/(register|work|valuation|rituals|inspections|insurance|incidents|history)(\?|#|$)/.test(x))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
     }
   }
   assert.equal(lost.length, 0, 'A role lost or gained a function (a decision for Shashi):\n' + lost.slice(0, 12).join('\n'));

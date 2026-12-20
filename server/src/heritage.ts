@@ -40,6 +40,9 @@ export type HeritageOptions = FundOptions & {
 };
 export const P = heritagePolicy.permissions;
 export const systemActor = 'system:heritage';
+// Starts the reason of a decision the executive officer took on their own request; the pages show it as 'Auto-approved'.
+export const autoPrefix = 'Auto-approved: own request of the executive officer.';
+export const isAuto = (reason?: string) => !!reason && reason.startsWith(autoPrefix);
 const keyPattern = /^[A-Za-z0-9_-]{8,80}$/;
 const personPattern = /^[A-Za-z0-9][A-Za-z0-9@._:-]{2,79}$/;
 const referencePattern = /^[A-Za-z0-9][A-Za-z0-9/._: -]{2,63}$/;
@@ -179,7 +182,14 @@ export function makeHeritageContext(store: FundStore, access: FundAccess, option
   // Photos and documents of an ornament: set by src/heritage-records.ts (needs the image store). Without it, intake takes the reference text only.
   const evidenceFiles: { check?: (op: Operation, institution: string, ids: string[]) => Promise<unknown[] | null>; link?: (ids: string[], v: Valuable) => Promise<void>;
     list?: (valuableId: string) => Promise<{ id: string; name: string; contentType: string; size: number; width?: number; height?: number; uploadedBy: string; uploadedAt: string }[]> } = {};
-  return { core, store, hosp, options, production, settingsOf, templeOf, moduleState, gate, numberFor, entry, stepValuable, stepRecord, facts, synthetic, loadValuable, loadRecord, reader, holderOf,
+  // The executive officer decides at the top of the chain, so the EO's own ritual-issue request is authorised on the spot and marked as such (decision of
+  // the project owner, 2026-12-20). Everyone else keeps the same-person rule. 'temple.operations.read' is held by the EO's seat (ordinary and final) and is
+  // only used here together with the role check.
+  const isEo = (op: Operation) => op.actor.assignment?.role === 'executive-officer';
+  const eoAuto = (op: Operation, involved: (string | undefined)[]) => isEo(op) && involved.includes(op.actor.personId);
+  const autoReason = (reason: string) => autoPrefix + ' ' + reason;
+  const eoDuty = 'temple.operations.read';
+  return { isEo, eoAuto, autoReason, eoDuty, core, store, hosp, options, production, settingsOf, templeOf, moduleState, gate, numberFor, entry, stepValuable, stepRecord, facts, synthetic, loadValuable, loadRecord, reader, holderOf,
     people, notify, systemEvent, lineageEvents, valueOf, appraisalLookup, evidenceFiles, operation, event, refuse, guarded, can, require, readAs, activeIn };
 }
 export type HeritageContext = ReturnType<typeof makeHeritageContext>;
@@ -329,7 +339,7 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
     // JH-3: issue request for a ritual, to a named priest with a current ritual assignment here, for at most the rule's hours.
     async requestIssue(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'heritage.issue.request');
-      const v = await loadValuable(op, body.valuable, P.requestIssue);
+      const v = await loadValuable(op, body.valuable, ctx.isEo(op) ? [...P.requestIssue, ctx.eoDuty] : P.requestIssue);
       const place = placeOf(v);
       const { s, temple } = await gate(op, v.institution, v.id);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
@@ -379,6 +389,10 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
       });
       if (!result.replayed) await notify(s.settings, v, 'issue_requested', crew.authorisers.filter(p => ![op.actor.personId, v.custodian, recipient].includes(p)), result.issue.id,
         { title: 'Ritual issue to authorise', body: `${result.issue.number}: ${v.registerNumber} for ${result.issue.occasion}.`, subject: { id: result.issue.id, number: result.issue.number } });
+      // The executive officer's own request is authorised at once and marked as auto-approved. If that is refused it waits for the usual authoriser.
+      if (!result.replayed && result.issue.status === 'requested' && ctx.isEo(op)) {
+        try { return { ...result, issue: await (this as unknown as AutoApi).authoriseIssue(session, { issue: result.issue.id, decision: 'authorise', reason: 'Requested and authorised by the executive officer.' }) as HeritageIssue }; } catch { /* stays requested */ }
+      }
       return result;
     },
     async authoriseIssue(session: string, body: Record<string, unknown>) {
@@ -388,16 +402,18 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
       const s = item ? (await ctx.settingsOf(await ctx.templeOf(item.institution))).settings : null;
       // The authoriser's instrument must cover the item's value above the rule's limit (JH-3).
       const amountMinor = item && s && valueOf(item) >= s.issueValueLimitRupees * 100 ? valueOf(item) : 0;
-      const extra = { initiatorPersonId: probe?.requestedBy, amountMinor };
-      if (probe && item && [probe.requestedBy, probe.recipient, item.custodian].includes(op.actor.personId) && can(op, P.authorise, placeOf(probe), { ...extra, initiatorPersonId: op.actor.personId + ':other' })) {
+      const auto = !!probe && !!item && ctx.eoAuto(op, [probe.requestedBy, probe.recipient, item.custodian]);
+      const extra = { initiatorPersonId: auto ? op.actor.personId + ':other' : probe?.requestedBy, amountMinor };
+      if (!auto && probe && item && [probe.requestedBy, probe.recipient, item.custodian].includes(op.actor.personId) && can(op, P.authorise, placeOf(probe), { ...extra, initiatorPersonId: op.actor.personId + ':other' })) {
         return refuse(op, 'authoriser_not_independent', 403, placeOf(probe), probe.id);
       }
-      const issue = await loadRecord(op, 'heritageIssues', body.issue, [P.authorise], () => extra) as HeritageIssue;
+      // The EO's own request needs no authority instrument: the EO is the top of the chain (the limit exists to bring the EO in, and the EO is the one asking).
+      const issue = await loadRecord(op, 'heritageIssues', body.issue, auto ? [ctx.eoDuty] : [P.authorise], () => extra) as HeritageIssue;
       const place = placeOf(issue);
       const { s: eff } = await gate(op, issue.institution, issue.id);
-      const authority = ctx.core.decide(op, P.authorise, place, extra);
+      const authority = auto ? undefined : ctx.core.decide(op, P.authorise, place, extra);
       const decision = body.decision === 'authorise' || body.decision === 'reject' ? body.decision : null;
-      const reason = text(body.reason, 5, 300);
+      const typed = text(body.reason, 5, 300), reason = typed && auto ? ctx.autoReason(typed) : typed;
       if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, issue.id);
       const next = await guarded(op, place, issue.id, async tx => {
         await activeIn(tx, issue.institution);
@@ -406,7 +422,7 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
         const updated: HeritageIssue = await stepRecord(tx, 'heritageIssues', issue.id, ['requested'], { status: decision === 'authorise' ? 'authorised' : 'rejected', authorisation }, op.actor.personId,
           decision === 'authorise' ? 'authorised' : 'rejected', { reason: redactText(reason!, 300) }, decision === 'reject' ? ['open'] : []);
         await tx.append({ ...event(op, 'allowed', place, issue.id, { issueNumber: issue.number, valuable: issue.valuableId, registerNumber: issue.registerNumber, decision, requestedBy: issue.requestedBy,
-          recipient: issue.recipient, authorityReference: redactText(authority?.authorityReference ?? ''), reason: redactText(reason!, 300) }), action: 'heritage.issue.' + decision });
+          recipient: issue.recipient, authorityReference: redactText(authority?.authorityReference ?? ''), reason: redactText(reason!, 300), ...(auto ? { autoApproved: true } : {}) }), action: 'heritage.issue.' + decision });
         return updated;
       });
       if (decision === 'authorise') await notify(eff.settings, issue, 'issue_authorised', [item?.custodian ?? '', issue.recipient].filter(Boolean), issue.id,
@@ -535,6 +551,8 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
     },
   };
 }
+// What the auto-authorisation of the executive officer's own request calls back into (kept apart so the object's type does not refer to itself).
+type AutoApi = { authoriseIssue(session: string, body: Record<string, unknown>): Promise<unknown> };
 export type Heritage = ReturnType<typeof makeHeritage>;
 export { conditionLabels, incidentKindLabels, label };
 export type { DiscrepancyKind, HeritageCoverage, HeritageIncident, HeritageInspection, InspectionLine };

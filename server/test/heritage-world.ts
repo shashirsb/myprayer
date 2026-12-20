@@ -4,6 +4,7 @@
 //   clerk      demo-asset-custodian (asset.custody.record: intake, custody)    custodian2  demo-second-custodian (a different custodian)
 //   valuer     demo-asset-valuer (asset.valuation.record)                       finance     demo-finance-approver (adjustment.approve)
 //   admin      demo-tariff-approver (appointed-administrator, policy.approve)    officer     demo (executive officer, slot.configure; the same person as every super-user role)
+//   lead       demo as ritual-lead (ritual.schedule.propose: asks for issues, not the EO, so the same-person rule applies)
 //   accountant demo accountant@temple (finance.reconcile)                        priest      demo-priest, priest2 demo-second-priest (ritual-worker)
 import assert from 'node:assert/strict';
 import { demoApprover, demoAssetCustodian, demoAssetValuer, demoFinanceApprover, demoLogin, demoPriest, demoSecondCustodian, demoSecondPriest } from '../dev/demo.ts';
@@ -21,7 +22,7 @@ export async function heritageWorld(options: { activate?: T[]; fundsActive?: T[]
     assert.equal(decided.status, 200, decided.text);
   }
   type Both = { a: string; b: string };
-  const p = {} as { clerk: Both; custodian2: Both; valuer: Both; finance: Both; admin: Both; officer: Both; accountant: Both; priest: Both; priest2: Both; auditor: string; selfAdmin: string; ministry1: string; ministry2: string; state: string; operator: string; regApprover: string; ruleDecider: string };
+  const p = {} as { lead: Both; clerk: Both; custodian2: Both; valuer: Both; finance: Both; admin: Both; officer: Both; accountant: Both; priest: Both; priest2: Both; auditor: string; selfAdmin: string; ministry1: string; ministry2: string; state: string; operator: string; regApprover: string; ruleDecider: string };
   const signAll = async () => {
     w.minute();
     p.clerk = { a: await h.signIn(demoAssetCustodian, 'asset-custodian@temple-a'), b: await h.signIn(demoAssetCustodian, 'asset-custodian@temple-b') };
@@ -35,6 +36,7 @@ export async function heritageWorld(options: { activate?: T[]; fundsActive?: T[]
     p.accountant = { a: await h.signIn(demoLogin, 'accountant@temple-a'), b: await h.signIn(demoLogin, 'accountant@temple-b') };
     p.priest = { a: await h.signIn(demoPriest, 'ritual-worker@temple-a'), b: await h.signIn(demoPriest, 'ritual-worker@temple-b') };
     p.priest2 = { a: await h.signIn(demoSecondPriest, 'ritual-worker@temple-a'), b: '' };
+    p.lead = { a: await h.signIn(demoLogin, 'ritual-lead@temple-a'), b: '' };   // asks for ritual issues without being the executive officer
     p.selfAdmin = await h.signIn(demoLogin, 'appointed-administrator@temple-a');   // the same person as the officer
     p.auditor = await h.signIn(demoLogin, 'auditor@temple-a');
     w.minute();
@@ -78,7 +80,7 @@ export async function heritageWorld(options: { activate?: T[]; fundsActive?: T[]
   };
   const item = async (valuable: string, who = p.clerk.a) => (await ok(req('/v1/heritage/item?id=' + valuable, who))).valuable as Record<string, any>;
   const detail = async (kind: string, rec: string, who = p.clerk.a) => await ok(req(`/v1/heritage/detail?kind=${kind}&id=${rec}`, who));
-  const requestIssue = (valuable: string, fields: Record<string, unknown> = {}, who = p.officer.a) => req('/v1/heritage/issues', who, { requestKey: w.next('jis'), valuable, recipient: id.priest,
+  const requestIssue = (valuable: string, fields: Record<string, unknown> = {}, who = p.lead.a) => req('/v1/heritage/issues', who, { requestKey: w.next('jis'), valuable, recipient: id.priest,
     occasion: 'Synthetic Brahmotsava procession', purpose: 'Adorn the utsava murti', outAt: local(1), dueBack: local(9), ...fields });
   const issued = async (valuable: string, t: T = 'a') => {
     const r = (await ok(requestIssue(valuable), 201)).issue as { id: string };
