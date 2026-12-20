@@ -32,6 +32,7 @@ export type ModuleChange = {
   id: string; templeId: string; module: HospitalityModule; moduleKey: string; stateScope: string; jurisdiction: string; from: ModuleState; to: ModuleState; baseVersion: number;
   reason: string; proposedBy: string; proposedAt: string; status: 'pending' | 'approved' | 'rejected'; pending?: true;
   decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; synthetic?: boolean;
+  aboveLimit?: true;   // set on a view only: above the viewer's limit, so the Executive Officer decides it
 };
 
 // Rate revision for a paid room type or paid offering (tariff convention: proposed by `tariff.propose`, approved by an independent
@@ -40,6 +41,7 @@ export type RateRevision = {
   id: string; institution: string; jurisdiction?: string; module: HospitalityModule; target: string; targetName: string; amountMinor: number; effectiveFrom: string;
   reason: string; status: 'pending' | 'approved' | 'rejected'; pending?: true; proposedBy: string; proposedAt: string;
   decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; synthetic?: boolean;
+  aboveLimit?: true;   // set on a view only: above the viewer's limit, so the Executive Officer decides it
 };
 
 // ---- Accommodation ----
@@ -1032,7 +1034,7 @@ export type CounterTill = {
   version: number; history: HistoryEntry[]; synthetic?: true;
 };
 // ---------------- Procurement extensions (pre-GCP batch 4: src/procurement.ts, src/tenders-market.ts, src/tenders-controls.ts, src/maintenance-bills.ts) ----------------
-export type ProcDecision = { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+export type ProcDecision = { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string; acceptedExceptions?: string[] };
 export type ProcPayout = { releasedBy: string; releasedAt: string; attempts: number; reference?: string; paidAt?: string; lastError?: string };
 // A budget head allotment for one financial year ({registry code}/BGT/000001): committed by approved orders, spent by approved invoices (PX-1, PX-2).
 export type ProcBudget = {

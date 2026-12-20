@@ -46,7 +46,7 @@ export function indentStops(v: Board, i: Indent, people: People): WorkStop[] {
     { id: 'ask', title: 'Ask to buy', state: 'done', who: raisers, mine: false, holder: asker ? { ...asker, role: askerRole(people, i.raisedBy) } : undefined, detail: '',
       status: `${asker?.name ?? i.raisedBy} asked on ${day(i.raisedAt)} · estimate ${money(i.estimateMinor)}` },
   ];
-  const mineApprove = i.status === 'pending' && v.can.approve && i.raisedBy !== me;
+  const mineApprove = i.status === 'pending' && v.can.approve && !v.above.includes(i.id) && i.raisedBy !== me;
   stops.push({ id: 'approve', title: 'Approve the request', who: ['appointed-administrator'], mine: mineApprove, state: i.status === 'rejected' ? 'done' : st(approvedIndent, i.status === 'pending', mineApprove),
     holder: i.decision ? holder(i.decision.by, 'appointed-administrator') : undefined,
     detail: `Check the purpose, the budget (${i.budgetHead}) and the estimate (${money(i.estimateMinor)}).`, status: i.status === 'rejected' ? 'Sent back' : approvedIndent ? 'Approved' : undefined,
@@ -57,7 +57,7 @@ export function indentStops(v: Board, i: Indent, people: People): WorkStop[] {
     detail: `Record each supplier's quotation (at least ${v.settings.minQuotes} above ${money(v.settings.singleQuoteBelowMinor)}), then prepare the order from the chosen one.`,
     status: order ? `${order.vendorName} · ${money(order.grossMinor)}` : quotes.length ? `${quotes.length} quotation${quotes.length > 1 ? 's' : ''} so far` : undefined,
     form: open(board + '/indents', 'Open requests and quotes', 'data-step="quote-record"') });
-  const mineOrder = order?.status === 'pending' && v.can.approve && order.preparedBy !== me && i.raisedBy !== me;
+  const mineOrder = order?.status === 'pending' && v.can.approve && !v.above.includes(order.id) && order.preparedBy !== me && i.raisedBy !== me;
   stops.push({ id: 'order', title: 'Approve the order', who: ['appointed-administrator'], mine: !!mineOrder, state: st(!!orderApproved, order?.status === 'pending', !!mineOrder),
     detail: order ? `${order.vendorName}, ${money(order.grossMinor)} including tax. A different person from the one who prepared it approves.` : 'Approve the priced order once it is prepared.',
     status: orderApproved ? 'Approved' : order?.status === 'rejected' ? 'Sent back' : undefined, form: open(board + '/indents', 'Open requests and quotes', 'data-step="order-decide"') });
@@ -70,7 +70,7 @@ export function indentStops(v: Board, i: Indent, people: People): WorkStop[] {
   stops.push({ id: 'bill', title: 'Record the supplier bill', who: ['accountant'], mine: mineBill, state: st(live.length > 0, !!orderApproved && anyReceived, mineBill),
     detail: 'Enter the bill line by line. It is matched against the order and what was accepted; a bill that does not match cannot be approved.',
     status: live.length ? live.map(x => x.vendorInvoiceRef).join(', ') : exception ? 'Last bill did not match the order' : undefined, form: open(board + '/invoices', 'Open supplier bills') });
-  const mineFinance = matched.some(x => x.recordedBy !== me) && v.can.pay;
+  const mineFinance = matched.some(x => x.recordedBy !== me && !v.above.includes(x.id)) && v.can.pay;
   stops.push({ id: 'finance', title: 'Finance approves the bill', who: ['finance-approver'], mine: mineFinance, state: st(live.length > 0 && !matched.length, matched.length > 0, mineFinance),
     detail: `Check the bill matches the order and the delivery, then approve ${matched[0] ? money(matched[0].payableMinor) : 'the payable amount'}.`,
     status: live.length && !matched.length ? 'Approved' : undefined, form: open(board + '/invoices', 'Open supplier bills') });
@@ -84,7 +84,7 @@ export function indentStops(v: Board, i: Indent, people: People): WorkStop[] {
 export function procurementWork(v: Board, people: People) {
   const me = v.personId, cards: string[] = [];
   const from = (login: string, role: string, heading: string) => { const p = nameOf(people, login); return p ? { person: p, role, heading } : undefined; };
-  for (const b of v.budgets) if (b.status === 'pending' && v.can.approve && b.recordedBy !== me)
+  for (const b of v.budgets) if (b.status === 'pending' && v.can.approve && !v.above.includes(b.id) && b.recordedBy !== me)
     cards.push(workCard({ eyebrow: 'Needs your decision', title: `Budget ${b.head} · ${b.name}: ${money(b.allottedMinor)} for ${b.fiscalYear}`, from: from(b.recordedBy, 'accountant', 'Recorded by'),
       action: open(board + '/budgets', 'Open budgets'), attr: `data-work="budget:${e(b.head)}"` }));
   if (v.moduleState === 'active' && v.can.budget && !v.budgets.some(b => b.status === 'approved' || b.status === 'pending'))

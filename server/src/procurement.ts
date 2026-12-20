@@ -158,6 +158,50 @@ export function makeProcurement(ctx: ProcurementCtx) {
     return v;
   }
 
+  // Approve (matched only) or reject (matched or exception; a matched rejection frees the reserved quantities). Approval spends the budget and posts.
+  // `exceptionMode` (invoice exceptions): the invoice must be an exception; approving accepts the exception, and the quantities are reserved on the order now, as a matched invoice does when recorded.
+  async function decideInvoiceAs(session: string, body: Record<string, unknown>, exceptionMode: boolean) {
+    const op = await operation(session, exceptionMode ? 'procurement.invoice.exception.decide' : 'procurement.invoice.decide');
+    const { doc: inv, place, s } = await load(op, 'procInvoices', body.invoice, [P.invoiceApprove], x => ({ initiatorPersonId: x.recordedBy, amountMinor: x.payableMinor }));
+    if ((s.paymentApproverNotRecorder || exceptionMode) && inv.recordedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, inv.id);
+    if (exceptionMode && inv.status !== 'exception') return refuse(op, inv.status === 'matched' ? 'invoice_not_an_exception' : 'invoice_already_decided', 409, place, inv.id, { status: inv.status });
+    const decision = body.decision === 'approve' ? 'approved' as const : body.decision === 'reject' ? 'rejected' as const : null, reason = reasonOf(body);
+    if (!decision || !reason) return refuse(op, !reason ? 'reason_required' : 'invalid_decision', 400, place, inv.id);
+    if (decision === 'approved' && inv.status === 'exception' && !exceptionMode) return refuse(op, 'invoice_has_exceptions', 409, place, inv.id, { exceptions: inv.exceptions.join(',') });
+    const authority = decide(op, P.invoiceApprove, place, { initiatorPersonId: inv.recordedBy, amountMinor: inv.payableMinor });
+    return guarded(op, place, inv.id, async tx => {
+      await activeIn(tx, inv.institution, 'procurement');
+      const f = (await tx.get('procInvoices', inv.id))!;
+      if (f.status !== 'matched' && f.status !== 'exception') throw new Refusal('invoice_already_decided', 409, { status: f.status });
+      if (decision === 'approved' && f.status !== 'matched' && !exceptionMode) throw new Refusal('invoice_has_exceptions', 409);
+      if (exceptionMode && f.status !== 'exception') throw new Refusal('invoice_not_an_exception', 409, { status: f.status });
+      const at = tx.now().toISOString(), dec = { by: op.actor.personId, at, outcome: decision!, reason: reason!, authorityReference: authority?.authorityReference ?? '', ...(exceptionMode && decision === 'approved' ? { acceptedExceptions: f.exceptions } : {}) };
+      const o = (await tx.get('procOrders', f.orderId))!;
+      let journal: HospitalityJournalEntry | null = null;
+      if (decision === 'approved') {
+        const b = (await tx.get('procBudgets', o.budgetId))!;
+        if (!await tx.update('procBudgets', b.id, { version: b.version }, { spentMinor: b.spentMinor + f.grossMinor, committedMinor: Math.max(0, b.committedMinor - f.grossMinor), version: b.version + 1,
+          history: [...b.history, entry(op.actor.personId, at, 'spent', { invoice: f.number, amountMinor: f.grossMinor })] })) throw new Retry();
+        // An accepted exception was not reserved when it was recorded: the invoiced quantities are taken on the order now.
+        const reserved = exceptionMode ? { lines: o.lines.map(l => { const x = f.lines.find(y => y.n === l.n); return x ? { ...l, invoicedQty: l.invoicedQty + x.quantity } : l; }) } : {};
+        if (!await tx.update('procOrders', o.id, { version: o.version }, { invoicedMinor: o.invoicedMinor + f.grossMinor, ...reserved, version: o.version + 1 })) throw new Retry();
+        if (s.postToJournal) {
+          // Ingredients and other goods are both stock held in stores; only sanitation consumables post to their own expense account.
+          const net = (consumable: boolean) => f.lines.filter(l => (o.lines.find(x => x.n === l.n)?.kind === 'consumable') === consumable).reduce((n, l) => n + l.netMinor, 0);
+          journal = await post(tx, f, 'proc-invoice|' + f.id, 'supplier_invoice', [['inventory', net(false), 0], ['consumables', net(true), 0], ['gstInput', f.taxMinor, 0],
+            ['payables', 0, f.payableMinor], ['tdsPayable', 0, f.tdsMinor]], op.actor.personId, tx.now(), { order: o.number, vendor: f.vendorName });
+        }
+      } else if (f.status === 'matched') {
+        const lines = o.lines.map(l => { const x = f.lines.find(y => y.n === l.n); return x ? { ...l, invoicedQty: Math.max(0, l.invoicedQty - x.quantity) } : l; });
+        if (!await tx.update('procOrders', o.id, { version: o.version }, { lines, version: o.version + 1 })) throw new Retry();
+      }
+      if (!await tx.update('procInvoices', f.id, { version: f.version }, { status: decision!, decision: dec, version: f.version + 1, history: [...f.history, entry(op.actor.personId, at, decision!)] })) throw new Retry();
+      await tx.append({ ...event(op, 'allowed', place, f.id, { number: f.number, order: f.orderNumber, decision: decision!, payableMinor: f.payableMinor, recordedBy: f.recordedBy, exceptions: f.exceptions.join(',') || 'none',
+        journal: journal?.id ?? 'none', authorityReference: redactText(dec.authorityReference), reason: redactText(reason!), ...(exceptionMode ? { exceptionAccepted: decision === 'approved' } : {}) }), action: 'procurement.invoice.' + (exceptionMode ? 'exception.' : '') + (decision === 'approved' ? 'approve' : 'reject') });
+      return { invoice: { ...f, status: decision!, decision: dec } as ProcInvoice, journal };
+    });
+  }
+
   return {
     pending: procurementPending,
     // ---- Budget heads (PX-2): recorded by the accountant, approved by a different person with an authority instrument covering the allotment. ----
@@ -499,43 +543,10 @@ export function makeProcurement(ctx: ProcurementCtx) {
       });
     },
     // Approve (matched only) or reject (matched or exception; a matched rejection frees the reserved quantities). Approval spends the budget and posts.
-    async decideInvoice(session: string, body: Record<string, unknown>) {
-      const op = await operation(session, 'procurement.invoice.decide');
-      const { doc: inv, place, s } = await load(op, 'procInvoices', body.invoice, [P.invoiceApprove], x => ({ initiatorPersonId: x.recordedBy, amountMinor: x.payableMinor }));
-      if (s.paymentApproverNotRecorder && inv.recordedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, inv.id);
-      const decision = body.decision === 'approve' ? 'approved' as const : body.decision === 'reject' ? 'rejected' as const : null, reason = reasonOf(body);
-      if (!decision || !reason) return refuse(op, !reason ? 'reason_required' : 'invalid_decision', 400, place, inv.id);
-      if (decision === 'approved' && inv.status === 'exception') return refuse(op, 'invoice_has_exceptions', 409, place, inv.id, { exceptions: inv.exceptions.join(',') });
-      const authority = decide(op, P.invoiceApprove, place, { initiatorPersonId: inv.recordedBy, amountMinor: inv.payableMinor });
-      return guarded(op, place, inv.id, async tx => {
-        await activeIn(tx, inv.institution, 'procurement');
-        const f = (await tx.get('procInvoices', inv.id))!;
-        if (f.status !== 'matched' && f.status !== 'exception') throw new Refusal('invoice_already_decided', 409, { status: f.status });
-        if (decision === 'approved' && f.status !== 'matched') throw new Refusal('invoice_has_exceptions', 409);
-        const at = tx.now().toISOString(), dec = { by: op.actor.personId, at, outcome: decision!, reason: reason!, authorityReference: authority?.authorityReference ?? '' };
-        const o = (await tx.get('procOrders', f.orderId))!;
-        let journal: HospitalityJournalEntry | null = null;
-        if (decision === 'approved') {
-          const b = (await tx.get('procBudgets', o.budgetId))!;
-          if (!await tx.update('procBudgets', b.id, { version: b.version }, { spentMinor: b.spentMinor + f.grossMinor, committedMinor: Math.max(0, b.committedMinor - f.grossMinor), version: b.version + 1,
-            history: [...b.history, entry(op.actor.personId, at, 'spent', { invoice: f.number, amountMinor: f.grossMinor })] })) throw new Retry();
-          if (!await tx.update('procOrders', o.id, { version: o.version }, { invoicedMinor: o.invoicedMinor + f.grossMinor, version: o.version + 1 })) throw new Retry();
-          if (s.postToJournal) {
-            // Ingredients and other goods are both stock held in stores; only sanitation consumables post to their own expense account.
-            const net = (consumable: boolean) => f.lines.filter(l => (o.lines.find(x => x.n === l.n)?.kind === 'consumable') === consumable).reduce((n, l) => n + l.netMinor, 0);
-            journal = await post(tx, f, 'proc-invoice|' + f.id, 'supplier_invoice', [['inventory', net(false), 0], ['consumables', net(true), 0], ['gstInput', f.taxMinor, 0],
-              ['payables', 0, f.payableMinor], ['tdsPayable', 0, f.tdsMinor]], op.actor.personId, tx.now(), { order: o.number, vendor: f.vendorName });
-          }
-        } else if (f.status === 'matched') {
-          const lines = o.lines.map(l => { const x = f.lines.find(y => y.n === l.n); return x ? { ...l, invoicedQty: Math.max(0, l.invoicedQty - x.quantity) } : l; });
-          if (!await tx.update('procOrders', o.id, { version: o.version }, { lines, version: o.version + 1 })) throw new Retry();
-        }
-        if (!await tx.update('procInvoices', f.id, { version: f.version }, { status: decision!, decision: dec, version: f.version + 1, history: [...f.history, entry(op.actor.personId, at, decision!)] })) throw new Retry();
-        await tx.append({ ...event(op, 'allowed', place, f.id, { number: f.number, order: f.orderNumber, decision: decision!, payableMinor: f.payableMinor, recordedBy: f.recordedBy, exceptions: f.exceptions.join(',') || 'none',
-          journal: journal?.id ?? 'none', authorityReference: redactText(dec.authorityReference), reason: redactText(reason!) }), action: 'procurement.invoice.' + (decision === 'approved' ? 'approve' : 'reject') });
-        return { invoice: { ...f, status: decision!, decision: dec } as ProcInvoice, journal };
-      });
-    },
+    async decideInvoice(session: string, body: Record<string, unknown>) { return decideInvoiceAs(session, body, false); },
+    // An invoice that does not match its order or delivery (status "exception"): approving it accepts the exception, with a reason, and it is then paid like a matched invoice
+    // (the Executive Officer decides it at an EO-final temple); rejecting it sends it back to the supplier. Same limit and same-person checks as a matched invoice; the recorder never decides.
+    async decideException(session: string, body: Record<string, unknown>) { return decideInvoiceAs(session, body, true); },
     // Payment release (PX-6) through the payout adapter (simulated; idempotent by invoice id). A failure leaves the invoice for a retry.
     async releasePayment(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'procurement.invoice.release');
@@ -637,17 +648,21 @@ export function makeProcurement(ctx: ProcurementCtx) {
       const desc = <T extends { seq: number }>(l: T[]) => l.sort((a, b) => b.seq - a.seq);
       const debit = journal.reduce((n, e) => n + e.lines.reduce((m, l) => m + l.debitMinor, 0), 0), credit = journal.reduce((n, e) => n + e.lines.reduce((m, l) => m + l.creditMinor, 0), 0);
       const approvals: {id:string; page:string; label:string}[] = [];
+      // Records this person holds the power for but not at this amount (above their limit): the Executive Officer decides them.
+      const above: string[] = [];
       const pending = (record: {id:string}, page:string, label:string, initiatorPersonId:string, amountMinor:number, permission:string = P.approve) => {
         const stamp = (record as {workflowCheck?: {state:string; by?:string}}).workflowCheck;
         if (stamp?.state === 'waiting' || stamp?.by === op.actor.personId || initiatorPersonId === op.actor.personId) return;
         if (can(op,permission,place,{initiatorPersonId,amountMinor})) approvals.push({id:record.id,page,label});
+        else if (amountMinor > 0 && can(op,permission,place,{initiatorPersonId,amountMinor:0})) above.push(record.id);
       };
       for (const b of budgets) if (b.status === 'pending') pending(b,'budgets','Budget · ' + b.head,b.recordedBy,b.allottedMinor);
       for (const i of indents) if (i.status === 'pending') pending(i,'indents','Indent · ' + i.number,i.raisedBy,i.estimateMinor);
       for (const o of orders) if (o.status === 'pending') pending(o,'indents','Purchase order · ' + o.number,o.preparedBy,o.grossMinor);
       for (const i of invoices) if (i.status === 'matched') pending(i,'invoices','Invoice · ' + i.number,i.recordedBy,i.payableMinor,P.invoiceApprove);
+      for (const i of invoices) if (i.status === 'exception') pending(i,'invoices','Invoice exception · ' + i.number,i.recordedBy,i.payableMinor,P.invoiceApprove);
       for (const o of onboarding) if (o.status === 'pending') pending(o,'onboarding','Vendor onboarding · ' + o.number,o.recordedBy,0);
-      return { approvals, temple, today: istDay(op.at), personId: op.actor.personId, settings: eff.settings, sources: eff.sources, policy: eff.policy, pending: procurementPending,
+      return { approvals, above, temple, today: istDay(op.at), personId: op.actor.personId, settings: eff.settings, sources: eff.sources, policy: eff.policy, pending: procurementPending,
         moduleState: (await moduleOf(temple.id, 'procurement')).state, budgets: desc(budgets), indents: desc(indents), quotes: desc(quotes), orders: desc(orders).map(o => withReceipts(o, storesRequests)), invoices: desc(invoices),
         journal: journal.sort((a, b) => b.postedAt.localeCompare(a.postedAt)), journalBalanced: debit === credit, onboarding: desc(onboarding),
         vendors: vendors.filter(v => v.status === 'verified'), ingredients: ingredients.filter(i => i.status === 'active'), consumables: items.filter(i => i.status === 'active'), goodsKinds, goodsUnits, rateContracts, awarded,

@@ -742,6 +742,13 @@ function makeTenderReads(ctx: TenderCtx) {
       await store.record(event(op, 'allowed', place!, t!.id, { tender: t!.id, tenderNumber: t!.number, sealed: sealed(t!) }));
       return { tender: t!, bids: bids.sort((a, b) => a.seq - b.seq).map(b => showBid(t!, b)), sealed: sealed(t!), contract, settings: eff.settings, sources: eff.sources, productionReady: eff.productionReady,
         can: canFor(op, place!, t!), personId: op.actor.personId, panel: roster.panel, sanctioners: roster.sanctioners, today,
+        // Decisions on this tender this person holds the power for but not at this amount: the Executive Officer decides them.
+        above: [
+          ...(t!.status === 'routed' && t!.draftedBy !== op.actor.personId && can(op, P.sanction, place!, { caseId: t!.code, initiatorPersonId: t!.draftedBy, amountMinor: 0 })
+            && !can(op, P.sanction, place!, { caseId: t!.code, initiatorPersonId: t!.draftedBy, amountMinor: t!.estimateMinor }) ? ['sanction'] : []),
+          ...(t!.status === 'evaluated' && t!.report?.recommended && t!.draftedBy !== op.actor.personId && can(op, P.award, place!, { caseId: t!.code, initiatorPersonId: t!.draftedBy, amountMinor: 0 })
+            && !can(op, P.award, place!, { caseId: t!.code, initiatorPersonId: t!.draftedBy, amountMinor: t!.report.recommended.totalMinor }) ? ['award'] : []),
+        ],
         eligibleVendors: vendors.filter(v => v.status === 'verified' && !debarredOn(v, today) && v.categories.includes(t!.category)).map(v => ({ id: v.id, number: v.number, name: v.name })),
         events: reader(op, place!) ? await lineageEvents(t!.institution, ids) : null };
     },

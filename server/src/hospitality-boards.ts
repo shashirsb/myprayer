@@ -68,7 +68,7 @@ export function frontDeskBoard(v: DeskView, crew: Crew, urls: { booking: (id: st
 // Prices and room blocks waiting for the viewer's decision (EO, or the appointed administrator at a temple without an EO-final grant).
 export function decisionsBoard(o: { rates: RateRevision[]; blocks: RoomBlock[]; canRate: boolean; canBlock: boolean; personId: string; crew: Crew; today: string;
   rateForms: (r: RateRevision) => string; blockForms: (b: RoomBlock) => string; module: 'accommodation' | 'prasada' }) {
-  const rates = o.canRate ? o.rates.filter(r => r.status === 'pending' && r.proposedBy !== o.personId) : [];
+  const rates = o.canRate ? o.rates.filter(r => r.status === 'pending' && r.proposedBy !== o.personId && !r.aboveLimit) : [];
   const blocks = o.canBlock ? o.blocks.filter(b => b.status === 'pending' && b.requestedBy !== o.personId) : [];
   if (!rates.length && !blocks.length) return '';
   const items: WorkItem[] = [
