@@ -375,7 +375,7 @@ export function mountSales(desk) {
       // Test printer (this laptop has no thermal printer): "Printed" means the test printer accepted the job. The tickets open as a page that the
       // cashier prints on any printer attached to this computer (Print, or Save as PDF), so printing can be tried without special hardware.
       const testOutput = () => {
-        const link = split.querySelector('a[data-test-printer-output]');
+        const link = split.querySelector('a[data-test-printer-output]') ?? stage.querySelector('a[data-test-printer-output]');
         if (!link) return null;
         const open = make('a','Open tickets to print');
         open.href = link.getAttribute('href'); open.target = '_blank'; open.rel = 'noopener'; open.className = 'qp-primary';
