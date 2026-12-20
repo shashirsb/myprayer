@@ -144,7 +144,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
     return { seq, number: `${temple?.registryCode ?? institution}/${series}/${String(seq).padStart(6, '0')}` };
   };
   const isReader = (op: Operation, place: Place) => P.read.some(p => can(op, p, place, readAs(op)));
-  const approveExtra = (l: Pick<Lease, 'proposedBy' | 'rentMinor'>) => ({ initiatorPersonId: l.proposedBy, amountMinor: l.rentMinor });
+  const approveExtra = (l: Pick<Lease, 'proposedBy' | 'rentMinor'>) => ({ initiatorPersonId: l.proposedBy, amountMinor: estatePolicy.permissions.approvalAmountLimit ? l.rentMinor : 0 });
   // The person holds lease approval and is not the proposer, but the monthly rent is above the limit on their authority order: they must be
   // shown that (and counted), not left with a card that names them and no button.
   const overLimit = (op: Operation, place: Place, l: Pick<Lease, 'status' | 'proposedBy' | 'rentMinor'>) => l.status === 'proposed' && l.proposedBy !== op.actor.personId &&

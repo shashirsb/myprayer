@@ -35,6 +35,10 @@ export const estatePolicy = {
     register: 'estate.lease.record', propose: 'estate.lease.record', demand: 'estate.lease.record',
     // Lease activation by an appointed administrator with a current authority instrument, never the proposer (LR-3).
     approve: 'estate.lease.approve',
+    // Shashi, 2026-12-20: "There is no limit. There is no limit for year for lease." A lease approver (the EO, or an appointed administrator) approves any rent;
+    // the amount limit on the authority instrument is NOT applied to lease, renewal, revision or auction decisions. The instrument itself, a different
+    // approver than the proposer and the audit trail still apply. This is a decision, not a demo default.
+    approvalAmountLimit: false,
     // Rent receipts recorded by the temple accountant (LR-5).
     receipt: 'estate.rent.collect',
     // Temple-side readers (approval powers are checked as "could decide someone else's work").
