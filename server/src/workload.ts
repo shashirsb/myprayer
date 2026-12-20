@@ -251,6 +251,15 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     put(open.filter(w => w.overdue && !counted.has(w.id)), 'Overdue repairs', 'urgent', 'See overdue repairs', '/temple/assets#orders');
     put(open.filter(w => !w.overdue && !counted.has(w.id)), 'Repairs in progress', 'info', 'See repairs', '/temple/assets#orders');
   });
+  // Contractor bills for signed-off repairs: verified by the maintenance supervisor, then approved by someone with payment approval.
+  read('/temple/assets/bills', async (_add, notify) => {
+    const v = await h.maintenanceBills.view(session);
+    if (v.moduleState !== 'active') return;
+    const decidable = new Set(v.decidable);
+    for (const b of v.bills) if (decidable.has(b.id) && decisionReady(b, v.personId))
+      notify('Repair bill · ' + b.number, approvalLink('/temple/assets/bills', b.id), 1,
+        { status: 'Needs your decision', action: 'Approve the bill', detail: rupees(b.payableMinor) + ' to ' + b.vendor + ' for ' + b.workOrderNumber + '. A supervisor has checked it against the repair.' });
+  }, has('contract.payment.approve'), 'Assets');
   read('/temple/estate', async (add, notify) => {
     const v = await h.estate.overview(session);
     const eligible = new Set(v.pendingDecisions);
@@ -399,6 +408,18 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     for (const t of v.tenders) if (eligible.has(t.id) && decisionReady(t,v.personId))
       notify('Sanction the estimate for ' + t.title, '/temple/tenders/' + encodeURIComponent(t.id) + '/lifecycle', 1,
         { status: 'Needs your decision', action: 'Sanction the estimate', detail: 'Check the estimate, then sanction it or send it back to draft. The procurement officer publishes it after you.' });
+    for (const b of v.pendingBills) notify('Works bill · ' + b.number, approvalLink('/temple/tenders/contracts/' + encodeURIComponent(b.contractId) + '/bills', b.id), 1,
+      { status: 'Needs your decision', action: 'Approve the bill', detail: rupees(b.amountMinor) + ' on contract ' + b.contractNumber + '. Check it against the certified measurements.' });
+    for (const a of v.pendingChanges) notify('Contract change · ' + a.number, approvalLink('/temple/tenders/contracts/' + encodeURIComponent(a.contractId) + '/amendments', a.id), 1,
+      { status: 'Needs your decision', action: 'Decide the change', detail: 'A change to contract ' + a.contractNumber + ' waits for your decision.' });
+    const signable = new Set(v.pendingAwards);
+    for (const t of v.tenders) if (signable.has(t.id))
+      notify('Sign the award for ' + t.title, '/temple/tenders/' + encodeURIComponent(t.id) + '/award', 1,
+        { status: 'Needs your decision', action: 'Sign the award', detail: 'The panel has finished checking the bids. Read the report, then approve the award or reject it.' });
+    // A vendor registered by someone else waits for a person with sanction power to check the papers.
+    if (v.can.sanction) for (const x of v.vendors) if (x.status === 'pending' && x.registeredBy !== v.personId)
+      notify('Vendor check · ' + x.name, '/temple/tenders/vendors/' + encodeURIComponent(x.id), 1,
+        { status: 'Needs your decision', action: 'Verify or reject', detail: 'Check the registration papers before this vendor can bid.' });
     // The viewer's own next steps first, each opening the drawer where the step is done when there is exactly one (src/tender-path.ts names the same steps).
     const now = Date.now(), at = (status: string) => v.tenders.filter(t => t.status === status);
     const one = (list: { id: string }[], panel: string, many = '/temple/tenders') => list.length === 1 ? '/temple/tenders/' + encodeURIComponent(list[0]!.id) + '/' + panel : many;

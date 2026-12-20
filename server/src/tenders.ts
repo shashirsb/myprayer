@@ -704,6 +704,13 @@ function makeTenderReads(ctx: TenderCtx) {
       const visible = mode === 'temple' ? tenders : mode === 'case' ? tenders.filter(t => t.code === code) : [];
       const myContracts = mode === 'temple' ? contracts : mode === 'case' ? contracts.filter(c => c.workRef === code) : contracts.filter(c => c.workRef === work?.workRef && c.vendorRef === work?.vendorRef);
       const bids = mode === 'temple' ? await store.find('tenderBids', { institution: temple.id }, 20000) : [];
+      // Works bills and contract changes this person may decide now (the same limits as decideBill and decideAmendment), for the approval bell.
+      const [recorded, proposed] = mode === 'temple' ? await Promise.all([store.find('worksBills', { institution: temple.id, status: 'recorded' }, 500), store.find('worksAmendments', { institution: temple.id, status: 'pending' }, 500)]) : [[], []];
+      const byContract = new Map(contracts.map(c => [c.id, c]));
+      const pendingBills = recorded.flatMap(b => { const c = byContract.get(b.contractId);
+        return c && b.recordedBy !== op.actor.personId && can(op, P.billApprove, place, { caseId: c.workRef, workOrderId: c.workRef, initiatorPersonId: b.recordedBy, amountMinor: b.netMinor }) ? [{ id: b.id, number: b.number, contractId: c.id, contractNumber: c.number, amountMinor: b.netMinor }] : []; });
+      const pendingChanges = proposed.flatMap(a => { const c = byContract.get(a.contractId);
+        return c && a.proposedBy !== op.actor.personId && can(op, P.award, place, { caseId: c.workRef, workOrderId: c.workRef, initiatorPersonId: a.proposedBy, amountMinor: c.valueMinor + a.deltaMinor }) ? [{ id: a.id, number: a.number, contractId: c.id, contractNumber: c.number }] : []; });
       await store.record(event(op, 'allowed', place, temple.id, { mode, tenders: visible.length, contracts: myContracts.length }));
       const today = istDay(op.at);
       return { mode, temple: { id: temple.id, name: temple.name, registryCode: temple.registryCode }, today, moduleState: module.state, settings: eff.settings, sources: eff.sources,
@@ -711,6 +718,12 @@ function makeTenderReads(ctx: TenderCtx) {
         vendors: mode === 'temple' ? vendors.sort((a, b) => a.seq - b.seq).map(v => ({ ...v, debarred: debarredOn(v, today) })) : [],
         pendingSanctions: visible.filter(t => t.status === 'routed' && t.routedBy !== op.actor.personId &&
           t.draftedBy !== op.actor.personId && can(op, P.sanction, place, {caseId:t.code, initiatorPersonId:t.draftedBy, amountMinor:t.estimateMinor})).map(t => t.id),
+        pendingBills, pendingChanges,
+        // Evaluated tenders this person may sign the award of now (the same checks as signAward: not a preparer, opener or evaluator, not already signed).
+        pendingAwards: visible.filter(t => t.status === 'evaluated' && t.report?.recommended && !t.award?.signatures.some(x => x.by === op.actor.personId)
+          && !(singleLineActor(op.actor) ? [t.draftedBy, t.routedBy, t.publication?.by] : [t.draftedBy, t.routedBy, t.sanction?.by, t.publication?.by]).includes(op.actor.personId) && t.opening?.by !== op.actor.personId
+          && !((eff.settings.signerNotEvaluator || singleLineActor(op.actor)) && (t.evaluations.some(x => x.personId === op.actor.personId) || t.report.by === op.actor.personId))
+          && can(op, P.award, place, { caseId: t.code, initiatorPersonId: t.draftedBy, amountMinor: t.report.recommended.totalMinor })).map(t => t.id),
         tenders: visible.sort((a, b) => b.seq - a.seq).map(t => ({ ...t, bids: bids.filter(b => b.tenderId === t.id && b.status === 'received').length })),
         contracts: myContracts.sort((a, b) => b.seq - a.seq) };
     },

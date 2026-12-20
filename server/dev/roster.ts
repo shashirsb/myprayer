@@ -48,7 +48,8 @@ export function assignmentFor(role: string, place: Place, now = Date.now(), eoFi
     id: role + '@' + suffix, role, ...place, ...(eoFinal ? {eoFinal} : {}), ...(eoFinal && singleLine ? { singleLine: true } : {}), permissions, validFrom: new Date(now - 86_400_000),
     ...(permissions.some(needsStation) ? { station: 'syn-counter-01' } : {}),
     ...(needsWorkOrder(role) ? { workOrderId: 'syn-wo-1' } : {}),
-    ...(permissions.some(needsCase) ? { caseId: 'syn-case-1' } : {}),
+    // AL-1: at a one-line temple the EO's case work (tender award, audit finding closure) is not bound to one case at hiring; a bound seat saw no award button on any tender.
+    ...(permissions.some(needsCase) && !(eoFinal && singleLine) ? { caseId: 'syn-case-1' } : {}),
     // Synthetic authority instruments for approval permissions (fictitious references, bounded amounts).
     ...(permissions.some(isAuthorityPermission) ? { authority: permissions.filter(isAuthorityPermission).map(permission => ({
       reference: 'SYN-AUTH-' + role + '-' + permission, permission, validFrom: new Date(now - 86_400_000), validUntil: new Date(now + 5 * 365 * 86_400_000),
