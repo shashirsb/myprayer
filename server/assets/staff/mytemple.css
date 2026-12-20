@@ -1316,3 +1316,5 @@ main:has([data-am-page]) [data-pa=values] .pa-job .chip{white-space:normal}
 [data-am-page^="tenders"] .pa-card .tender-signpost .path-who{margin-top:10px}
 main:has([data-am-page^="tenders"]) .eticket-path{margin:0 0 16px}
 main:has([data-am-page^="tenders"]) .eticket-path.works-card .works-rows{list-style:none;padding:0;margin:12px 0}
+[data-am-page^="tenders"] .pa-job{box-sizing:border-box;max-width:100%}
+@media (max-width:520px){[data-am-page^="tenders"] .pa-job{flex-wrap:wrap}[data-am-page^="tenders"] .pa-job .am-two-btn{justify-content:flex-start}}

@@ -18,6 +18,7 @@ export type Names = Map<string, string>;
 type Any = Record<string, any>;
 
 export async function tendersContractWorld() {
+  process.env.MYPRAYER_DEMO_MANY_TENDERS = '1';   // binds TND-7 … TND-14 as well (dev/demo.ts); other rosters keep six
   const x = await tendersWorld({ activate: { tenders: ['a', 'b'], procurement: ['a'] } });
   const { w, h, ok, req, who, day } = x;
   const names: Names = new Map();

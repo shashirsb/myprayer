@@ -29,7 +29,7 @@ const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
 // Every page of this module is a full page of white cards (the E-tickets and Donations look): a titled block is a card, never a tab or a drawer.
 const section = (title: string, body: string, _options?: { id?: string }) => card(title, body);
-const drawer = (o: PanelOptions) => basicDrawer({ ...o, back: o.back ?? o.close, backLabel: o.backLabel ?? (o.close === tendersUrl ? 'Tenders and works' : /\/contracts\/[^/]+$/.test(o.close) ? 'Contract' : o.close === marketUrl ? 'Market and controls' : o.close.startsWith('/ministry/tenders') ? 'Temple tenders and works' : o.close === vendorsUrl ? 'Vendors' : 'Tender'), body: `<div class="pa-page" data-am-page="tenders-page">${/class="pa-card/.test(o.body) ? o.body : card('', o.body)}</div>` });
+const drawer = (o: PanelOptions) => basicDrawer({ ...o, back: o.back ?? o.close, backLabel: o.backLabel ?? (o.close === tendersUrl ? 'Tenders and works' : /\/contracts\/[^/]+$/.test(o.close) ? 'Contract' : o.close === marketUrl ? 'Market and controls' : o.close.startsWith('/ministry/tenders') ? 'Temple tenders and works' : o.close === vendorsUrl ? 'Vendors' : o.close === '/ministry' ? 'Government oversight' : 'Tender'), body: `<div class="pa-page" data-am-page="tenders-page">${/class="pa-card/.test(o.body) ? o.body : card('', o.body)}</div>` });
 type H = Pick<HospitalityServices, 'tenders' | 'works' | 'tenderMarket'>;
 type Overview = Awaited<ReturnType<H['tenders']['overview']>>;
 type Detail = Awaited<ReturnType<H['tenders']['detail']>>;
