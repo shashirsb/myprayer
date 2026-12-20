@@ -1376,6 +1376,22 @@ main:has([data-am-page^="oversight"]) .eticket-path{margin:0 0 16px}
 .app .qp a.qp-primary{display:block;box-sizing:border-box;text-align:center;text-decoration:none;font-weight:700;border-radius:10px;background:var(--main);color:#fff;padding:13px;width:100%}
 .app .qp [data-cash-pay] form{display:block}
 .app .qp [data-cash-pay] button[type=submit]{width:100%;padding:13px;font-size:16px;border-radius:10px}
+/* Reports and analytics: one block per ticket type on the Seva and darshan page */
+.report-type{border-top:1px solid #e3e3e3;padding:14px 0 4px;margin-top:6px}
+.report-type>h3{font-size:18px;margin:0 0 4px}
+.report-type .report-downloads{margin:6px 0 10px}
+.pa-card .table-wrap{overflow-x:auto;max-width:100%}
+@media (max-width:640px){.pa-card .report-table th[scope=row]{white-space:normal;min-width:140px}}
+.pa-card[data-pa=downloads] .pa-job{flex-wrap:wrap}
+.pa-card[data-pa=downloads] .pa-actions{margin:0;min-width:0}
+.pa-card[data-pa=downloads] .pa-job>div{max-width:100%}
+main:has([data-am-page]) .pa-card[data-pa=downloads] .pa-job>div:last-child{max-width:100%;flex:1 1 auto}
+
+/* Temple institutions (module 19): the same cards as E-tickets and Pilgrim amenities. Colours: black, white, red, yellow and their shades only. */
+[data-am-page="institutions-today"] .pa-actions{margin-top:18px}
+[data-am-page="institutions-today"] .pa-actions .button{margin:0}
+[data-am-page="institutions-today"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+[data-am-page="institutions-today"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
 
 /* ---- Sign-in without the header bar: the big mytemple logo fills the left panel (Shashi, 2026-12-20). Black, white, red, yellow only. ---- */
 body.signin .signin-frame{min-height:100vh}
@@ -1471,4 +1487,13 @@ body.signin .signin-tag{align-self:auto;margin:0}
 @media (max-width:959px){
   body.signin .signin-tag{order:1}
   body.signin .signin-word{order:2;flex-basis:100%;font-size:22px}
+}
+/* Tagline 50% bigger (Shashi, 2026-12-20). */
+body.signin .signin-tag{font-size:clamp(16.5px,1.125vw,21px)}
+@media (max-width:959px){body.signin .signin-tag{font-size:18px}}
+/* Bottom of the panel under the logo: "mytemple" at the left, the tagline at the right, on one line (Shashi, 2026-12-20). */
+@media (min-width:960px){
+  body.signin .signin-below{grid-row:3;align-self:end;width:100%;display:flex;flex-direction:row;justify-content:space-between;align-items:flex-end;gap:20px;padding:0 32px 28px}
+  body.signin .signin-word{order:1;margin:0;text-align:left;font-size:clamp(22px,2.3vw,36px);white-space:nowrap}
+  body.signin .signin-tag{order:2;margin:0;max-width:52%;text-align:right;font-size:clamp(18px,1.6vw,26px);line-height:1.2}
 }

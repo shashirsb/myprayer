@@ -308,7 +308,7 @@ export const stories = {
     ['Check availability first. If full, explain that a waitlist entry does not guarantee a place.', 'Morning slot · Waiting'],
     ['When a place is available, confirm the visitor still wants it and check the new booking reference.', '1 place · Booking B-18']],
   'Collection report': [
-    ['Open Reports and analytics. Choose Collection summary or Every transaction, the module, the transaction types and the start and end dates.', 'E-tickets · Seva · 1 to 31 Dec'],
+    ['Open Reports and analytics. Reports today shows the day in numbers. Open Collection register, Seva and darshan, Every transaction or Money out, then choose the module, the transaction types and the start and end dates.', 'E-tickets · Seva · 1 to 31 Dec'],
     ['Check each line: first and last ticket number, number of tickets and the total. Subtotals are per type; the module total is at the bottom.', 'Kumkumarchane · 000101 to 000480 · ₹38,000'],
     ['Download the PDF to print and sign, or the CSV to open in Excel.', 'collection-summary.pdf']],
   'Hospitality accounts': [

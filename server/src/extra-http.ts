@@ -19,6 +19,8 @@ import type { RitualPeople } from './rituals-ux.ts';
 import { batch8Json, batch8MinistryPage, batch8Routes, batch8TempleFile, batch8TemplePage } from './batch8-http.ts';
 import { batch11Json, batch11Routes, batch11TemplePage } from './batch11-http.ts';
 import { reportFile, reportsPage } from './reports-pages.ts';
+import { views } from './reports-board.ts';
+import type { View } from './reports-board.ts';
 
 type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
@@ -142,6 +144,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
     return assetLifecyclePage(h.assetLifecycle, session, name, [c, d]);
   }
   if (a === 'reports' && !b) return reportsPage(h.reports, session, query);
+  if (a === 'reports' && b && !c && (views as string[]).includes(b)) return reportsPage(h.reports, session, query, false, b as View);
   { const b11 = await batch11TemplePage(h, session, [a, b, c, d]); if (b11 !== undefined) return b11; }
   return batch10TemplePage(h, session, [a, b, c, d]);
 }
