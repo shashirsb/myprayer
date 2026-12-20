@@ -111,4 +111,4 @@ test('festival: each role keeps every page, form, field, rule and link it had be
   assert.equal(changed.length, 0, `${changed.length} page(s) changed what a role can see or do:\n\n` + changed.slice(0, 8).join('\n\n'));
 });
 // Links the redesign may add (new pages of the menu); none may remove one. Extended with each approved page.
-const allowedNewLink = /^\/temple\/festivals\/(plans|alerts)(\?|$)/;
+const allowedNewLink = /^\/temple\/festivals#plans$/;

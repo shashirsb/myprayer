@@ -21,10 +21,12 @@ import type { FestivalSettings } from './festival-policy.ts';
 import { approvedCard, closedCard, datesLabel, emptyDirectory, liveSummaryCard, myShiftCard, needsYouNowCard, pendingCard, planReadyCard } from './festival-ux.ts';
 import type { Directory } from './festival-ux.ts';
 import { roleLabel } from './module-milestones.ts';
+import { festivalWork, festivalsToday } from './festival-board.ts';
+import { pageBody, stripDrawerLinks } from './rituals-board.ts';
 
 const e = escapeHtml;
-type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
-type H = Pick<HospitalityServices, 'festival' | 'festivalOps' | 'festivalReview'>;
+type Routed = { main: Panel; drawer?: Panel; panel?: Panel; scripts?: string[] } | null;
+type H = Pick<HospitalityServices, 'festival' | 'festivalOps' | 'festivalReview' | 'festivalExtensions' | 'festivalPlanning'>;
 type Overview = Awaited<ReturnType<H['festival']['overview']>>;
 type Choices = Awaited<ReturnType<H['festival']['choices']>>;
 type Detail = Awaited<ReturnType<H['festivalOps']['detail']>>;
@@ -69,17 +71,17 @@ function trail(events: Detail['events']) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Temple: board
-function boardPage(v: Overview, templeName: string) {
-  const full = v.mode === 'temple';
-  const module = v.moduleState === 'active' ? '' : `<p class="note" data-festival-module="${e(v.moduleState)}">Festival control is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: plans can be drafted but nothing can go live until the Ministry activates it.</p>`;
-  const rows = v.festivals.map(f => [`<a data-opens-drawer href="${e(festivalUrl(f.id))}" data-festival="${e(f.code)}">${e(f.name)}</a><br><small>${e(f.number)} · ${e(f.code)}</small>`, `${e(f.startDay)} to ${e(f.endDay)}`,
+function festivalTable(v: Overview) {
+  const rows = v.festivals.map(f => [`<a href="${e(festivalUrl(f.id))}" data-festival="${e(f.code)}">${e(f.name)}</a><br><small>${e(f.number)} · ${e(f.code)}${f.status === 'approved' || f.status === 'live' || f.status === 'closed' ? ` · <a href="/temple/festival-extensions/${e(encodeURIComponent(f.id))}">Messages, announcements and sales</a>` : ''}</small>`, `${e(f.startDay)} to ${e(f.endDay)}`,
     `<span data-festival-status="${e(f.code)}:${f.status}">${statusChip(f.status)}</span>`, `${f.zones.length} zone${f.zones.length === 1 ? '' : 's'} · ${f.processions.length} procession${f.processions.length === 1 ? '' : 's'} · ${f.counters.length} counter${f.counters.length === 1 ? '' : 's'}`,
-    f.status === 'closed' ? `<span data-festival-review="${e(f.code)}:${f.review?.status ?? 'not_started'}">${f.review ? e(f.review.status) : chip('Not started', 'warn')}</span>` : '—']);
-  const buttons = (v.can.configure ? `<a class="button" data-opens-drawer href="${newFestivalUrl}" data-new-festival>New festival plan</a> ` : '') + `<a class="button btn-secondary" data-opens-drawer href="${festivalInboxUrl}" data-festival-inbox>Notifications</a>`;
-  return drawer({ id: 'page-title', title: 'Festival control', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: `${full ? '<details class="note"><summary>Planning, staffing and review</summary>' : ''}<p class="note">${full ? 'The executive officer plans the festival (zones, processions, gates and meals, temporary counters, shuttles, accessible routes, contacts). A different approver approves the plan; the control room runs it live, marshals count and report, volunteers see their own shifts, and a different approver signs off the after-action review.'
-      : 'You see festivals you are rostered on and live festivals. Check in to your shift, record counts at your zone and report incidents.'}</p>${full ? '</details>' : ''}` + module + rulesNote(v.sources, v.productionReady) +
-      section('Festivals', table({ caption: 'Festival plans', head: ['Festival', 'Dates', 'Status', 'Plan', 'After-action review'], attrs: 'data-festival-list', rows, empty: 'No festival plans yet.' }), { id: 'plans' }) });
+    f.status === 'closed' ? `<span data-festival-review="${f.code}:${f.review?.status ?? 'not_started'}">${f.review ? e(f.review.status) : chip('Not started', 'warn')}</span>` : '—']);
+  return table({ caption: 'Festival plans', head: ['Festival', 'Dates', 'Status', 'Plan', 'After-action review'], attrs: 'data-festival-list', rows, empty: 'No festival plans yet.' });
+}
+async function boardPage(h: H, session: string, v: Overview, templeName: string, dir: Directory) {
+  const module = v.moduleState === 'active' ? '' : `<p class="note" data-festival-module="${e(v.moduleState)}">Festival control is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: plans can be drafted but nothing can go live until the Ministry activates it.</p>`;
+  const work = await festivalWork(h, session, v, dir);
+  return drawer({ id: 'page-title', title: v.mode === 'temple' ? 'Festival control today' : 'My festival shifts', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
+    body: festivalsToday(v, work, dir, festivalTable(v), module, rulesNote(v.sources, v.productionReady)) });
 }
 function newFestivalDrawer(v: Overview, entries: { source: string; ref: string; day: string; label: string }[]) {
   const s = v.settings;
@@ -167,8 +169,8 @@ function festivalPage(d: Detail, name: string, dir: Directory = emptyDirectory()
     `<p><a class="button btn-secondary" href="/temple/festival-extensions/${e(encodeURIComponent(f.id))}" data-festival-extensions>${full ? 'Devotee messages, announcements, sales, feeds, calendar, forecast and referrals' : 'Counter sales and devotee consent'}</a></p>` +
     section('Zones now', board(d)) + section(full ? 'Shifts' : 'Your shifts', table({ caption: 'Shifts', head: ['When', 'Post', 'Who', 'Filled', 'Assigned', ''], attrs: 'data-festival-shift-list', rows: shiftRows(d.shifts, d.personId, dir, f), empty: 'No shifts.' })) +
     section(full ? 'Incidents' : 'Problems you reported', incidents) + plan + trail(d.events) + `<h3>History</h3>${historyList(f.history)}`;
-  return drawer({ id: 'page-title', title: f.name, subtitle: `${name} · ${datesLabel(f)} · ${statusLabels[f.status]}`, close: festivalsUrl, back: festivalsUrl, backLabel: 'Festivals', actions: tools.head,
-    body: card + `<details class="path-more fx-more"${withCard && !card ? ' open' : ''}><summary>More details</summary><div class="path-more-body">${more}</div></details>` });
+  return drawer({ id: 'page-title', title: f.name, subtitle: `${name} · ${datesLabel(f)} · ${statusLabels[f.status]}`, close: festivalsUrl, back: festivalsUrl, backLabel: 'Festival control', actions: stripDrawerLinks(tools.head),
+    body: stripDrawerLinks(card + `<details class="path-more fx-more"${withCard && !card ? ' open' : ''}><summary>More details</summary><div class="path-more-body">${more}</div></details>`) });
 }
 function incidentChip(i: Pick<FestivalIncident, 'status' | 'escalation' | 'ack'>) {
   if (i.status === 'resolved') return chip('Resolved', 'ok');
@@ -341,26 +343,28 @@ async function optional<T>(run: () => Promise<T>): Promise<T | null> {
 }
 export async function festivalTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), dir: Directory = emptyDirectory()): Promise<Routed> {
   const v = await h.festival.overview(session);
-  const main = boardPage(v, name);
-  if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: newFestivalDrawer(v, await h.festival.calendarChoices(session)) };
-  if (b === 'notifications' && !c) return { main, drawer: inboxDrawer(await h.festivalOps.notifications(session)) };
+  if (!b) return { main: await boardPage(h, session, v, name, dir) };
+  // Every screen of the module is a page of its own (menu: Today, New festival plan, Notifications); the forms are the ones the drawers held.
+  const asPage = (d: Panel, kind: string, to = festivalsUrl, toLabel = 'Festival control') => drawer({ ...d.options, close: to, back: to, backLabel: toLabel, body: pageBody(d.options.body, kind) });
+  if (b === 'new' && !c) return { main: asPage(newFestivalDrawer(v, await h.festival.calendarChoices(session)), 'new') };
+  if (b === 'notifications' && !c) return { main: asPage(inboxDrawer(await h.festivalOps.notifications(session)), 'notifications') };
   const d = await optional(() => h.festivalOps.detail(session, b));
   if (!d) return null;
   const review = d.mode === 'temple' && d.festival.status === 'closed' ? (await optional(() => h.festivalReview.review(session, d.festival.id)))?.review ?? null : null;
-  const page = festivalPage(d, name, dir, review, !c);
-  if (!c) return { main: page };
+  if (!c) return { main: festivalPage(d, name, dir, review, true) };
   const choices = () => h.festival.choices(session);
-  if (c === 'lifecycle') return { main: page, drawer: lifecycleDrawer(d) };
-  if (c === 'plan') return { main: page, drawer: await planDrawer(d, await choices(), query.get('section') ?? 'zones', dir) };
-  if (c === 'shifts') return { main: page, drawer: shiftsDrawer(d, await choices(), query.get('shift'), dir) };
-  if (c === 'crowd') return { main: page, drawer: crowdDrawer(d) };
-  if (c === 'incidents') return { main: page, drawer: incidentsDrawer(d, query.get('incident'), dir) };
-  if (c === 'notices') return { main: page, drawer: noticesDrawer(d) };
-  if (c === 'sanitation') return { main: page, drawer: sanitationDrawer(d, await choices()) };
-  if (c === 'departures') return { main: page, drawer: departuresDrawer(d) };
-  if (c === 'operations') return { main: page, drawer: operationsDrawer(d) };
-  if (c === 'review' && d.mode === 'temple' && d.festival.status === 'closed') { const r = await optional(() => h.festivalReview.review(session, d.festival.id)); return r ? { main: page, drawer: reviewDrawer(d, r, dir) } : null; }
+  const to = festivalUrl(d.festival.id), toLabel = d.festival.name;
+  const sub = (panel: Panel, kind: string) => ({ main: asPage(panel, kind, to, toLabel) });
+  if (c === 'lifecycle') return sub(lifecycleDrawer(d), 'lifecycle');
+  if (c === 'plan') return sub(await planDrawer(d, await choices(), query.get('section') ?? 'zones', dir), 'plan');
+  if (c === 'shifts') return sub(shiftsDrawer(d, await choices(), query.get('shift'), dir), 'shifts');
+  if (c === 'crowd') return sub(crowdDrawer(d), 'crowd');
+  if (c === 'incidents') return sub(incidentsDrawer(d, query.get('incident'), dir), 'incidents');
+  if (c === 'notices') return sub(noticesDrawer(d), 'notices');
+  if (c === 'sanitation') return sub(sanitationDrawer(d, await choices()), 'sanitation');
+  if (c === 'departures') return sub(departuresDrawer(d), 'departures');
+  if (c === 'operations') return sub(operationsDrawer(d), 'operations');
+  if (c === 'review' && d.mode === 'temple' && d.festival.status === 'closed') { const r = await optional(() => h.festivalReview.review(session, d.festival.id)); return r ? sub(reviewDrawer(d, r, dir), 'review') : null; }
   return null;
 }
 
@@ -463,16 +467,19 @@ function ministryRuleDrawer(v: RulesView, ruleId: string, settings: FestivalSett
 export async function festivalMinistryPage(h: H & { rules: PilotRules }, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
   // Registry operators and approvers without oversight permission reach the rules only.
   const v = await h.festivalOps.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
-  const main = v ? ministryPage(v) : drawer({ id: 'page-title', title: 'Temple festival control', subtitle: 'Festival rules', close: '/ministry',
+  const raw = v ? ministryPage(v) : drawer({ id: 'page-title', title: 'Temple festival control', subtitle: 'Festival rules', close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryFestivalRulesUrl}" data-ministry-festival-rules>Rules FE-1 to FE-13</a>`,
     body: '<p class="note">Your assignment does not include oversight of temple festivals; you can work on the festival rules.</p>' });
+  // Every Ministry screen is a page of its own; `panel` keeps the drawer for the Ministry admin console (src/http.ts, task=festivals).
+  const main = drawer({ ...raw.options, body: stripDrawerLinks(raw.options.body), actions: raw.options.actions ? stripDrawerLinks(raw.options.actions) : raw.options.actions });
+  const asPage = (d: Panel, kind: string, to = ministryFestivalsUrl) => drawer({ ...d.options, close: to, back: to, backLabel: 'Temple festival control', body: pageBody(d.options.body, kind) });
   if (!v && b === 'temples') return null;
-  if (!b) return { main };
-  if (b === 'temples' && c) return { main, drawer: ministryTempleDrawer(await h.festivalOps.ministryTemple(session, c)) };
+  if (!b) return { main, panel: raw };
+  if (b === 'temples' && c) { const d = ministryTempleDrawer(await h.festivalOps.ministryTemple(session, c)); return { main: asPage(d, 'ministry-temple'), panel: d }; }
   if (b === 'rules') {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'FE' });
-    if (!c) return { main, drawer: ministryRulesDrawer(rv, festivalDefaults) };
-    if (rv.rules.some(r => r.id === c)) return { main, drawer: ministryRuleDrawer(rv, c, festivalDefaults) };
+    if (!c) { const d = ministryRulesDrawer(rv, festivalDefaults); return { main: asPage(d, 'ministry-rules'), panel: d }; }
+    if (rv.rules.some(r => r.id === c)) { const d = ministryRuleDrawer(rv, c, festivalDefaults); return { main: asPage(d, 'ministry-rule', ministryFestivalRulesUrl + '?jurisdiction=' + encodeURIComponent(rv.scope.jurisdiction)), panel: d }; }
   }
   return null;
 }

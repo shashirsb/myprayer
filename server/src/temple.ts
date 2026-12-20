@@ -57,7 +57,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Calendar and ritual fulfilment (module 11).
   rituals?: boolean; sanitation?: boolean;
   // Staff & Governance (module 17) and Festival control (module 13).
-  governance?: boolean; staffing?: boolean; festivals?: boolean;
+  governance?: boolean; staffing?: boolean; festivals?: boolean; festivalsFull?: boolean; festivalsPlan?: boolean;
   // Government oversight (module 18).
   oversight?: boolean;
   // Pilgrim amenities (module 14).
@@ -187,7 +187,11 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
   if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', href: '/temple/heritage', match: ['/temple/heritage'] });
-  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', href: '/temple/festivals', match: ['/temple/festivals'] });
+  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', match: ['/temple/festivals', '/temple/festival-extensions'], links: [
+    { label: caps.festivalsFull ? 'Festival control today' : 'My festival shifts', href: '/temple/festivals', match: [] },
+    ...(caps.festivalsPlan ? [{ label: 'New festival plan', href: '/temple/festivals/new' }] : []),
+    { label: 'Notifications', href: '/temple/festivals/notifications' },
+  ] });
   // One menu, every job's pages: Today (or My counter, or People in my chair), then the short pages of the module.
   if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', match: ['/temple/amenities'], links: [
     { label: caps.amenitiesBoard ? 'Today' : caps.amenitiesCounter ? 'My counter' : 'People in my chair', href: '/temple/amenities', match: [] },
