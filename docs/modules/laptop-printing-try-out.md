@@ -35,7 +35,7 @@ USB-only printers on a Mac, Bluetooth and 58 mm printers are not supported by th
 ## Thermal printer (real or simulator)
 
 1. Start the simulator, or give the real printer a fixed IP and RAW port 9100.
-2. As `syn-lakshmi-narayan-rao`, open Devices, Printers tab, Register printer. Choose adapter **80 mm ESC/POS thermal printer via print agent**, 576 dots (512 for narrow heads), assign it to the counter in Devices.
+2. As `syn-lakshmi-narayan-rao`, open Devices, Printers tab, Register printer. Choose adapter **80 mm receipt printer (paired through the print agent)**, 576 dots (512 for narrow heads), assign it to the counter in Devices.
 3. Open the printer, **Pair printer**, **Create pairing file**. Download it to the Mac. It expires in 10 minutes.
 4. In a Terminal on the Mac, from the repository's `agent` folder:
    ```
