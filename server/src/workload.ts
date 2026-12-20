@@ -393,8 +393,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   }, has(sanitation.approveChecklist));
   read('/temple/governance', async (add, notify) => {
     const v = await h.governance.overview(session);
-    add(v.findings.filter(f => f.overdue).length, 'Overdue findings', 'urgent', 'Review findings', '/temple/governance#findings');
-    add(v.cases.filter(c => ['routed','advice','reviewed'].includes(c.status)).length, 'Cases in review', 'due', 'View cases', '/temple/governance#cases');
+    add(v.findings.filter(f => f.overdue).length, 'Overdue findings', 'urgent', 'Review findings', '/temple/governance/objections#findings');
+    add(v.cases.filter(c => ['routed','advice','reviewed'].includes(c.status)).length, 'Cases in review', 'due', 'View cases', '/temple/governance/objections#cases');
     add(v.resolutions.length, 'Resolutions on file', 'info');
     // An answered audit objection waits for whoever may close it (the auditor, or the EO where one line decides); the page decides per finding.
     if (has('audit.finding.close')) for (const f of v.findings.filter(f => f.status === 'answered').slice(0, 20)) {

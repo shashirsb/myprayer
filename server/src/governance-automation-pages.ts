@@ -13,8 +13,8 @@ const rupees = (m: number) => '₹' + (m / 100).toLocaleString('en-IN', { minimu
 const textarea = (name: string, label: string, attrs = '') => `<label>${e(label)} <textarea name="${e(name)}" ${attrs}></textarea></label>`;
 type View = Awaited<ReturnType<GovernanceAutomation['overview']>>;
 
-function page(v: View) {
-  const rules = `<details class="note" data-ga-rules="${v.productionReady ? 'ready' : 'pending'}"><summary>Rules behind this page (GA-1 to GA-4): ${v.productionReady ? 'decided by the department' : 'proposed values, still waiting for the department (' + e(v.missing.join(', ')) + ')'}</summary><ul>${
+function page(v: View, governanceOpens = true) {
+  const rules = `<details class="note" data-ga-rules="${v.productionReady ? 'ready' : 'pending'}"><summary>How these checks are set: ${v.productionReady ? 'decided by the department' : 'proposed values, still waiting for the department (' + e(v.missing.join(', ')) + ')'}</summary><ul>${
     Object.entries(v.sources).map(([id, s]) => `<li data-rule-source="${e(id)}:${e(s.state)}"><strong>${e(id)}</strong> ${e(s.state === 'demo-default' ? 'proposed value, development only' : s.state === 'approved-synthetic-fixture' ? 'approved synthetic fixture (never production)' : 'approved by order ' + (s.orderReference ?? ''))}</li>`).join('')}</ul></details>`;
   const budgets = v.budgets.map(b => section(`Budget for ${b.period}: planned and spent`,
     table({ caption: 'Lines', head: ['Line', 'Planned', 'Spent (from the accounts)', 'Spent in total', 'Account codes used'], numeric: [1, 2, 3], attrs: `data-ga-budget="${e(b.number)}"`,
@@ -36,10 +36,10 @@ function page(v: View) {
     empty: 'No approved payroll yet, or payroll is not shown to your role.' });
   const holds = table({ caption: 'Records frozen by a court order', head: ['Court order', 'Record', 'Frozen by'], attrs: 'data-court-holds',
     rows: v.holds.map(x => [e(x.order), `<span data-held="${e(x.kind)}:${e(x.ref)}">${e(x.kind)} ${e(x.ref)}</span>`, e(x.enforcedBy)]), empty: 'Nothing is frozen.' });
-  return drawer({ id: 'page-title', title: 'Money checks and payroll sending', subtitle: `${v.temple.name} · pay office: ${v.receiver === 'simulator' ? 'practice (local simulator)' : 'not connected'}`, close: '/temple/governance', back: '/temple/governance', backLabel: 'Governance',
+  return drawer({ id: 'page-title', title: 'Money checks and payroll sending', subtitle: `${v.temple.name} · pay office: ${v.receiver === 'simulator' ? 'practice only, nothing is really paid' : 'not connected'}`, close: governanceOpens ? '/temple/governance' : '/temple', back: governanceOpens ? '/temple/governance' : '/temple', backLabel: governanceOpens ? 'Governance' : 'Overview',
     body: '<p class="gov-text gov-page">Four checks in one place: how much of each budget line is spent, whether the records reached the Ministry’s reports, sending approved payroll to the pay office, and records a court order has frozen.</p>' +
       (budgets || section('Budget: planned and spent', '<p>No approved budget yet. The accountant proposes it on Staff and budgets.</p>')) + section('Records reached the Ministry’s reports', runs + reconcile) + section('Payroll to the pay office', payroll) + section('Frozen by a court order', holds) + rules });
 }
-export async function governanceAutomationPage(svc: GovernanceAutomation, session: string): Promise<{ main: Panel }> {
-  return { main: page(await svc.overview(session)) };
+export async function governanceAutomationPage(svc: GovernanceAutomation, session: string, governanceOpens = true): Promise<{ main: Panel }> {
+  return { main: page(await svc.overview(session), governanceOpens) };
 }

@@ -285,7 +285,12 @@ test('staff and budgets: daily rates entered as rows, budget card and tabs on th
   const page = (await h.request('/temple/staffing', g.officer.a)).text;
   assert.match(page, /Staff and budgets/);
   assert.match(page, /sb-budget/);
-  for (const tab of ['Contract workers', 'Temple staff', 'Pay and attendance', 'History']) assert.match(page, new RegExp('<h2[^>]*>' + tab));
+  for (const [path, title] of [['contract', 'Contract workers'], ['team', 'Temple staff'], ['pay', 'Pay and attendance'], ['history', 'History']]) {
+    assert.match(page, new RegExp('data-sb-page="' + path + '"'), 'the home links to ' + title);
+    const sub = await h.request('/temple/staffing/' + path, g.officer.a);
+    assert.equal(sub.status, 200, path);
+    assert.match(sub.text, new RegExp('<h1[^>]*>' + title));
+  }
 });
 
 test('Users & Roles: a person who holds many roles can be saved with all of them ticked (laptop: 14 held + 15 module administrators)', async () => {

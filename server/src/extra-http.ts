@@ -134,7 +134,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
   { const routed = await batch8TemplePage(h, session, [a, b, c, d], query, people); if (routed !== undefined) return routed; }
   { const fx = await festivalExtraTemplePage(h, session, [a, b, c]); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return templeModulesPage(h.moduleCatalogue, h.templeIdentity, session);
-  if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session);
+  if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session, await h.governance.overview(session).then(() => true, () => false));
   if (a === 'identity-lifecycle' && !b) return identityLifecyclePage(h.identity, session, staff);
   if (a === 'heritage-records' && !d) { if (!h.heritageRecords) return null; if (c && (b === 'appraisals' || b === 'evidence')) return undefined; return heritageRecordsPage(h.heritageRecords, session, [b, c]); }
   if (a === 'assets' && b === 'lifecycle') {

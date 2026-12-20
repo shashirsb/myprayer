@@ -168,10 +168,21 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     { label: caps.ritualsFull ? 'Ritual operations' : 'My remuneration', href: '/temple/ritual-operations' },
     { label: 'Deity Home Booking', href: '/temple/deity-visits', match: ['/temple/deity-visits'] },
   ] });
-  if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', href: '/temple/governance', match: ['/temple/governance'] });
+  if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', match: ['/temple/governance'], links: [
+    { label: 'Governance', href: '/temple/governance', match: ['/temple/governance/cases', '/temple/governance/findings', '/temple/governance/directions'] },
+    { label: 'Committee and meetings', href: '/temple/governance/committee', match: ['/temple/governance/meetings', '/temple/governance/resolutions'] },
+    { label: 'Court orders and directions', href: '/temple/governance/orders' },
+    { label: 'Cases and objections', href: '/temple/governance/objections' },
+  ] });
   if (caps.verification) nav.push({id:'verification',label:'Verification queue',icon:'people',href:'/temple/verification'});
   if (caps.users) nav.push({ id: 'users', label: 'Users & Roles', icon: 'people', href: '/temple/users' });
-  if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'people', href: '/temple/staffing', match: ['/temple/staffing'] });
+  if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'people', match: ['/temple/staffing'], links: [
+    { label: 'Staff and budgets', href: '/temple/staffing', match: ['/temple/staffing/delegations', '/temple/staffing/budgets', '/temple/staffing/payroll', '/temple/staffing/shifts', '/temple/staffing/workers', '/temple/staffing/org', '/temple/staffing/labour'] },
+    { label: 'Contract workers', href: '/temple/staffing/contract' },
+    { label: 'Temple staff', href: '/temple/staffing/team' },
+    { label: 'Pay and attendance', href: '/temple/staffing/pay' },
+    { label: 'History', href: '/temple/staffing/history' },
+  ] });
   if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
