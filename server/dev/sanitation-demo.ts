@@ -91,7 +91,8 @@ export async function seedSanitation(store: HospitalityStore, options: Hospitali
   for (const t of temples.slice(0, 2)) for (const code of t === a ? ['SANCTUM', 'TOILET', 'ROOMS'] : ['QUEUE', 'SANCTUM']) {
     const f = sanitationChecklistsFixture[code];
     const { checklist } = await setup.sanitation.draftChecklist('officer@' + t.id, { requestKey: k('chk'), code, title: f.title, items: f.items, reason: 'Seeded: first version for the pilot (synthetic)' });
-    await setup.sanitation.decideChecklist('admin@' + t.id, { checklist: checklist.id, decision: 'approve', note: 'Seeded: approved for use (synthetic)' });
+    // The Executive Officer's own draft is approved at once and marked; only another person's draft waits for a decision.
+    if (checklist.status === 'pending') await setup.sanitation.decideChecklist('admin@' + t.id, { checklist: checklist.id, decision: 'approve', note: 'Seeded: approved for use (synthetic)' });
     approved[t.id + code] = checklist.id;
   }
   const area = async (t: Temple, body: Record<string, unknown>) => (await setup.sanitation.createArea('officer@' + t.id, { requestKey: k('area'), ...body })).area;
@@ -160,7 +161,7 @@ export async function seedSanitation(store: HospitalityStore, options: Hospitali
     const eng = async (t: Temple, areas: string[]) => {
       const c = (await setup.sanitationContracts.draft('officer@' + t.id, { requestKey: k('ctr'), code: people.crewCode, vendorName: 'Synthetic Cleaning Services (fixture)', vendorRef: people.crewVendor, areas,
         ratePerRoundMinor: 25000, validFrom: addDays(today, -2), validTo: addDays(today, 60), reason: 'Seeded: contract crew engagement (synthetic)' })).contract;
-      return (await setup.sanitationContracts.decideContract('admin@' + t.id, { contract: c.id, decision: 'approve', note: 'Seeded: approved for the local pilot (synthetic)' })).contract;
+      return c.status === 'pending' ? (await setup.sanitationContracts.decideContract('admin@' + t.id, { contract: c.id, decision: 'approve', note: 'Seeded: approved for the local pilot (synthetic)' })).contract : c;
     };
     const engA = await eng(a, [toilet.id, sanctum.id]), engB = await eng(b, [queue.id]);
     const crewOf = async (t: Temple) => { const c = (await svc(today, '00:00').choices('supervisor@' + t.id)).crew.find(x => x.personId === people.crew)!; return c.personId + '|' + c.assignmentId; };

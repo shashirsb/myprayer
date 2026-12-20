@@ -133,7 +133,7 @@ test('go-live readiness: meals within approved slots and cleaning rounds per lin
   const f = await festivalWorld({ activate: { sanitation: ['a'] } });
   const { ok, req, p, h, w } = f;
   const ck = (await ok(req('/v1/sanitation/checklists', p.officer.a, { requestKey: w.next('chk'), code: 'TOILET', title: 'Synthetic toilet checklist', items: 'Floors clean; photo\nSoap available; critical', reason: 'Synthetic first version' }))).checklist;
-  await ok(req('/v1/sanitation/checklists/decide', p.approver.a, { checklist: ck.id, decision: 'approve', note: 'Synthetic approval' }), 200);
+  assert.equal(ck.status, 'approved');   // the Executive Officer's own draft is approved at once (Shashi, 2026-12-20)
   const area = (await ok(req('/v1/sanitation/areas', p.officer.a, { requestKey: w.next('area'), code: 'TOILET-N', name: 'North toilet block', category: 'toilets', location: 'North gate', checklistCode: 'TOILET' }))).area;
   const kitchen = await w.kitchenSetup('a', 10);
   // A plan with a zone linked to the area (a code that is not registered is refused) and a meal plan above the approved slots.

@@ -95,7 +95,7 @@ function contractPage(c: Contract, v: Contracts, P: SanitationPeople = noPeople)
   const facts = `<dl data-contract-detail="${e(c.code)}:${c.status}"><dt>Engagement</dt><dd>${e(c.number)} · ${e(c.code)} ${statusChip(c.status)}${c.synthetic ? ' ' + chip('Synthetic fixture', 'neutral') : ''}</dd><dt>Contractor</dt><dd>${e(c.vendorName)} (${e(c.vendorRef)})</dd>` +
     `<dt>Areas</dt><dd>${e(c.areaCodes.join(', '))}</dd><dt>Valid</dt><dd>${e(c.validFrom)} to ${e(c.validTo)}</dd><dt>Rate</dt><dd>${rupees(c.ratePerRoundMinor)} INR for each round that passes inspection</dd>` +
     `<dt>Drafted by</dt><dd>${e(nameOf(P, c.draftedBy))}${c.reason ? ' · ' + e(c.reason) : ''}</dd>` +
-    (c.decision ? `<dt>Decision</dt><dd>${e(c.decision.outcome)} · ${e(nameOf(P, c.decision.by))} · ${e(ist(c.decision.at))} · ${e(c.decision.note)}</dd>` : '') +
+    (c.decision ? `<dt>Decision</dt><dd${c.decision.auto ? ' data-auto-approved' : ''}>${e(c.decision.outcome)} · ${e(nameOf(P, c.decision.by))} · ${e(ist(c.decision.at))} · ${e(c.decision.note)}</dd>` : '') +
     `<dt>Crew</dt><dd>${c.crew.length ? plural(c.crew.length, 'crew member') + ': ' + e(c.crew.map(x => nameOf(P, x.personId)).join(', ')) : 'No crew member is on this engagement yet.'}</dd>` +
     `<dt>Not yet billed</dt><dd>${plural(c.unbilled, 'passed round')} (${rupees(c.unbilledMinor)} INR)</dd></dl>`;
   const bill = c.can.invoice ? card('Record the contractor\'s bill', `<p class="pa-lead">Enter the bill exactly as the contractor sent it. It is accepted only if it matches the passed rounds.</p>` + invoiceRecordForm(c, v), 'data-pa="bill"') : '';

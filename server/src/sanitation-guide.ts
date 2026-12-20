@@ -18,6 +18,9 @@ const noRoles = { configure: [], approve: [], schedule: [], inspect: [], clean: 
 export const noPeople: SanitationPeople = { byRole: {}, byId: new Map(), roles: noRoles };
 export function sanitationPeople(byRole: Record<string, Holder[]>, roles: Partial<SanitationPeople['roles']> = {}): SanitationPeople {
   const byId = new Map<string, Holder & { role: string }>();
+  // A person with many jobs is named by the cleaning job first (never "E-ticket administrator" on a cleaning page).
+  const rank = (role: string) => { const i = ['executive-officer', 'sanitation-administrator', 'module-supervisor', 'accommodation-supervisor', 'housekeeper', 'works-contractor', 'accountant', 'finance-approver', 'storekeeper'].indexOf(role); return i < 0 ? 99 : i; };
+  for (const [role, list] of Object.entries(byRole)) for (const p of list) if (p.id && rank(role) < rank(byId.get(p.id)?.role ?? '')) byId.set(p.id, { ...p, role });
   for (const [role, list] of Object.entries(byRole)) for (const p of list) if (p.id && !byId.has(p.id)) byId.set(p.id, { ...p, role });
   return { byRole, byId, roles: { ...noRoles, ...roles } };
 }

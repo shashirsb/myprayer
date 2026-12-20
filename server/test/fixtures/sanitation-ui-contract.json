@@ -2041,6 +2041,22 @@
       "notification": "{id}"
      },
      "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
     }
    ],
    "links": [

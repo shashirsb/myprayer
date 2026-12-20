@@ -263,3 +263,7 @@ export const sanitationPolicy = {
   },
 };
 export type SanitationPolicy = typeof sanitationPolicy;
+
+// The executive officer's own requests need no second person: they are approved at once and the record says so (Shashi, 2026-12-20).
+export const eoAutoNote = 'Approved automatically: requested by the Executive Officer';
+export const isEoRequester = (op: { actor: { assignment?: { role?: string } | null } }) => op.actor.assignment?.role === 'executive-officer';

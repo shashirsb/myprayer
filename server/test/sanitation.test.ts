@@ -7,16 +7,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sanitationWorld } from './sanitation-world.ts';
 
-test('checklist versions: drafted by the executive officer, self-approval refused, approved by another person; a new version supersedes; rounds keep their version', async () => {
+test('checklist versions: drafted by the sanitation administrator, self-approval refused, approved by another person; a new version supersedes; rounds keep their version', async () => {
   const x = await sanitationWorld();
   const { w, h } = x;
-  const draft = (await w.ok(h.request('/v1/sanitation/checklists', x.officer.a, { requestKey: w.next('chk'), code: 'sanctum', title: 'Sanctum surrounds', items: 'Floor swept; photo\nDrains clear; critical', reason: 'First version' }))).checklist;
+  const draft = (await w.ok(h.request('/v1/sanitation/checklists', x.selfDrafter.a, { requestKey: w.next('chk'), code: 'sanctum', title: 'Sanctum surrounds', items: 'Floor swept; photo\nDrains clear; critical', reason: 'First version' }))).checklist;
   assert.deepEqual([draft.code, draft.version, draft.status, draft.items.map((i: { ref: string; critical: boolean; photo: boolean }) => `${i.ref}:${i.critical}:${i.photo}`)], ['SANCTUM', 1, 'pending', ['i1:false:true', 'i2:true:false']]);
   // A second draft while one is pending is refused; invalid items are refused.
-  assert.equal((await h.request('/v1/sanitation/checklists', x.officer.a, { requestKey: w.next('chk'), code: 'SANCTUM', title: 'Again', items: 'One item', reason: 'Second draft' })).json().error, 'checklist_draft_already_open');
-  assert.equal((await h.request('/v1/sanitation/checklists', x.officer.a, { requestKey: w.next('chk'), code: 'DUP', title: 'Dup', items: 'Same\nsame', reason: 'Duplicates' })).json().error, 'duplicate_checklist_item');
+  assert.equal((await h.request('/v1/sanitation/checklists', x.selfDrafter.a, { requestKey: w.next('chk'), code: 'SANCTUM', title: 'Again', items: 'One item', reason: 'Second draft' })).json().error, 'checklist_draft_already_open');
+  assert.equal((await h.request('/v1/sanitation/checklists', x.selfDrafter.a, { requestKey: w.next('chk'), code: 'DUP', title: 'Dup', items: 'Same\nsame', reason: 'Duplicates' })).json().error, 'duplicate_checklist_item');
   // Only someone with policy approval power decides, and never the drafter.
-  const self = await h.request('/v1/sanitation/checklists/decide', x.selfApprover, { checklist: draft.id, decision: 'approve', note: 'Approving my own draft' });
+  const self = await h.request('/v1/sanitation/checklists/decide', x.selfDraftApprover, { checklist: draft.id, decision: 'approve', note: 'Approving my own draft' });
   assert.deepEqual([self.status, self.json().error], [403, 'self_review_refused']);
   assert.equal((await h.request('/v1/sanitation/checklists/decide', x.supervisor.a, { checklist: draft.id, decision: 'approve', note: 'Not my power' })).status, 403);
   // An area cannot take rounds until its checklist is approved.
@@ -27,7 +27,7 @@ test('checklist versions: drafted by the executive officer, self-approval refuse
   const r1 = await x.once(a.id);
   assert.deepEqual([r1.checklistCode, r1.checklistVersion, r1.checksum], ['SANCTUM', 1, draft.checksum]);
   // Version 2 approved: version 1 is superseded; the round already scheduled keeps version 1; new rounds take version 2.
-  const v2 = (await w.ok(h.request('/v1/sanitation/checklists', x.officer.a, { requestKey: w.next('chk'), code: 'SANCTUM', title: 'Sanctum surrounds v2', items: 'Floor swept; photo\nDrains clear; critical\nLamps wiped', reason: 'Add lamps' }))).checklist;
+  const v2 = (await w.ok(h.request('/v1/sanitation/checklists', x.drafter.a, { requestKey: w.next('chk'), code: 'SANCTUM', title: 'Sanctum surrounds v2', items: 'Floor swept; photo\nDrains clear; critical\nLamps wiped', reason: 'Add lamps' }))).checklist;
   await w.ok(h.request('/v1/sanitation/checklists/decide', x.approver.a, { checklist: v2.id, decision: 'approve', note: 'Adds lamps' }), 200);
   assert.equal((await h.hospitalityStore.get('sanitationChecklists', draft.id))!.status, 'superseded');
   assert.equal((await x.round(r1.id)).round.checklistVersion, 1);

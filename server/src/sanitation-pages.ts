@@ -203,7 +203,7 @@ function areaDrawer(d: AreaDetail, c: Choices, P: SanitationPeople = noPeople) {
 const checklistStatus = (s: string) => s === 'approved' ? chip('Approved: in use', 'ok') : s === 'pending' ? chip('Awaiting approval', 'warn') : s === 'rejected' ? chip('Rejected', 'danger') : chip('Superseded', 'neutral');
 function checklistsDrawer(v: Overview, P: SanitationPeople = noPeople) {
   const rows = v.checklists.map(c => [`<a href="${e(checklistUrl(c.id))}" data-checklist="${e(c.code)}:${c.version}">${e(c.code)} v${c.version}</a>`, e(c.title), String(c.items.length),
-    `<span data-checklist-status="${e(c.code)}:${c.version}:${c.status}">${checklistStatus(c.status)}</span>`, `${e(nameOf(P, c.draftedBy))}${c.decision ? '<br><small>' + e(c.decision.outcome) + ' by ' + e(nameOf(P, c.decision.by)) + '</small>' : ''}`]);
+    `<span data-checklist-status="${e(c.code)}:${c.version}:${c.status}">${checklistStatus(c.status)}</span>`, `${e(nameOf(P, c.draftedBy))}${c.decision ? '<br><small' + (c.decision.auto ? ' data-auto-approved' : '') + '>' + e(c.decision.outcome) + (c.decision.auto ? ' automatically' : '') + ' by ' + e(nameOf(P, c.decision.by)) + '</small>' : ''}`]);
   const approvers = holders(P, P.roles.approve);
   const draft = v.can.configure ? section('Draft a checklist version', form('/v1/sanitation/checklists', 'sanitation-checklist-draft', hidden('requestKey', key('chk')) +
     input('code', 'Short code (for example PRAKARA; the same code makes a new version)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24" placeholder="PRAKARA"') + input('title', 'Name (for example Prakara daily clean)', 'required minlength="3" maxlength="120" placeholder="Prakara daily clean"') +
@@ -231,7 +231,7 @@ function checklistDrawer(d: ChecklistDetail, P: SanitationPeople = noPeople) {
       wait: 'Add your cleaning areas. You can schedule rounds once the checklist is approved.' }) : '';
   return drawer({ id: 'sanitation-checklist-title', title: c.title, subtitle: `Checklist ${c.code}, version ${c.version} · ${checklistStatusText(c.status)}`, close: checklistsUrl, back: checklistsUrl, backLabel: 'Checklists',
     body: decide + `<dl data-checklist-detail="${e(c.code)}:${c.version}:${c.status}"><dt>Status</dt><dd>${checklistStatus(c.status)}</dd><dt>Written by</dt><dd>${e(nameOf(P, c.draftedBy))} (${e(roleLabel(c.draftedRole))}) · ${e(ist(c.draftedAt))} · ${e(c.reason)}</dd>` +
-      (c.decision ? `<dt>Decision</dt><dd>${e(c.decision.outcome)} · ${e(nameOf(P, c.decision.by))} (${e(roleLabel(c.decision.role))}) · ${e(ist(c.decision.at))} · ${e(c.decision.note)}${c.decision.authorityReference ? ' · instrument ' + e(c.decision.authorityReference) : ''}</dd>` : '') +
+      (c.decision ? `<dt>Decision</dt><dd${c.decision.auto ? ' data-auto-approved' : ''}>${e(c.decision.outcome)} · ${e(nameOf(P, c.decision.by))} (${e(roleLabel(c.decision.role))}) · ${e(ist(c.decision.at))} · ${e(c.decision.note)}${c.decision.authorityReference ? ' · instrument ' + e(c.decision.authorityReference) : ''}</dd>` : '') +
       `</dl>` +
       section('Items', items) +
       section('Versions', table({ caption: 'All versions', head: ['Version', 'Status'], rows: d.versions.map(x => [`<a href="${e(checklistUrl(x.id))}">v${x.version}</a>`, checklistStatus(x.status)]), empty: '' })) + moreDetails(`<p>Checksum (SHA-256) <code>${e(c.checksum)}</code></p>` + trail(d.events)) });
