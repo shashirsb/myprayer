@@ -62,7 +62,7 @@ function slipDocument(face: ReturnType<typeof slipFace>, job: { id: string; atte
 
 export function makeHospitalitySlips(store: HospitalityStore, access: FundAccess, options: SlipsOptions) {
   const core = hospitalityCore(store, access, options);
-  const { operation, event, refuse, require, guarded, can, placeOf, synthetic, policy } = core;
+  const { operation, event, refuse, require, guarded, can, placeOf, synthetic, policy, ownTemple } = core;
   const S = policy.permissions.slips;
   const printPermissions = (kind: SlipKind) => kind === 'booking' ? S.booking : S.coupon;
   const approvePermission = (kind: SlipKind) => kind === 'booking' ? S.approveBooking : S.approveCoupon;
@@ -145,6 +145,14 @@ export function makeHospitalitySlips(store: HospitalityStore, access: FundAccess
         can: { printOriginal: canPrint && !original, retry: canPrint && original?.status === 'failed_no_paper', requestReprint: canPrint && !!original && original.status !== 'sending' && original.status !== 'failed_no_paper' && !open,
           decide: !!open && open.status === 'pending' && open.requestedBy !== op.actor.personId && can(op, approvePermission(kind), place, { initiatorPersonId: open.requestedBy, amountMinor: 0 }),
           printReprint: canPrint && open?.status === 'approved' } };
+    },
+    // Reprint requests of this kind waiting for the reader's decision (for the approval bell): open, not their own, and within what they may decide.
+    async waiting(session: string, kind: SlipKind) {
+      const op = await operation(session, 'hospitality.slip.read');
+      const { temple, place } = await ownTemple(op, [approvePermission(kind)], true);
+      const open = await store.find('reprints', { institution: temple.id, kind, pending: true }, 100);
+      return { personId: op.actor.personId, reprints: open.filter(r => r.status === 'pending' && r.requestedBy !== op.actor.personId
+        && can(op, approvePermission(kind), place, { initiatorPersonId: r.requestedBy, amountMinor: 0 })) };
     },
     async printOriginal(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'hospitality.slip.print');
