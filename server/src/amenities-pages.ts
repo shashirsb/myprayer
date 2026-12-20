@@ -347,7 +347,7 @@ function unclaimedDrawer(d: View) {
     return [`<span data-unclaimed="${e(x.token)}">${e(x.token)}</span><br><small>${e(x.description)}</small>`, e(ist(x.unclaimedAt)), e(ist(due)), depositChip(x), propose + decide];
   });
   return drawer({ id: 'amenity-unclaimed-title', title: 'Unclaimed items', subtitle: `${p.code} · kept ${s.retentionDays} days`, close: close(p.id), back: close(p.id), backLabel: p.name,
-    body: `<p class="note">Items not collected within ${s.unclaimedAfterHours} hours move here. They can still be returned on token and code. After ${s.retentionDays} days a supervisor may propose disposal; a different person with policy approval power decides (AM-5).</p>` +
+    body: `<p class="note">Items not collected within ${s.unclaimedAfterHours} hours move here. They can still be returned on token and code. After ${s.retentionDays} days a supervisor may propose disposal; ${e(eoWords((d as unknown as Named).people ?? {}))} decides.</p>` +
       table({ caption: 'Unclaimed', head: ['Token', 'Unclaimed since', 'Disposal from', 'Status', ''], attrs: 'data-amenity-unclaimed-list', rows, empty: 'No unclaimed items.' }) });
 }
 function visitsDrawer(d: View) {
@@ -423,7 +423,7 @@ function feesDrawer(d: View) {
     `<p class="consequence">${s.independentFeeApproval ? e(eoWords((d as unknown as Named).people ?? {})) + ' approves it before it is charged.' : 'It applies at once (no approval required).'}</p>`, 'Propose fee')) : '';
   const decide = fp ? section('Awaiting approval', `<p data-fee-proposal="${e(fp.unit)}:${fp.amountMinor}">${e(unitLabel(fp.unit))}: ${rupees(fp.amountMinor)} proposed by ${e(who(d as unknown as Named, fp.proposedBy))} · ${e(fp.reason)}</p>` +
     (d.can.fee && fp.proposedBy !== d.personId ? form('/v1/amenities/fees/decide', 'amenity-fee-decide', hidden('point', p.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="300"') +
-      '<p class="consequence">Your current authority instrument is recorded with the decision.</p>', 'Record decision') : '<p class="note">A different person with tariff approval power decides.</p>')) : '';
+      '<p class="consequence">Your current authority instrument is recorded with the decision.</p>', 'Record decision') : `<p class="note">${e(eoWords((d as unknown as Named).people ?? {}))} decides.</p>`)) : '';
   return drawer({ id: 'amenity-fees-title', title: 'Fees', subtitle: p.code, close: close(p.id), back: close(p.id), backLabel: p.name, body: table({ caption: 'Approved fees', head: ['Version', 'Unit', 'Amount', 'Proposed → approved'], attrs: 'data-amenity-fee-list', rows, empty: 'No fee: the amenity is free.' }) + decide + propose });
 }
 function settingsDrawer(d: View) {
