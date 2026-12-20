@@ -1342,3 +1342,6 @@ main:has([data-am-page^="tenders"]) .eticket-path.works-card .works-rows{list-st
 [data-am-page^="sanitation"] .pa-job[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
 [data-am-page^="sanitation"] details.note{margin:8px 0}
 [data-am-page^="sanitation"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+
+/* Test printer: the tickets open as a page to print on this computer's printer. */
+.app .qp a.qp-primary{display:block;box-sizing:border-box;text-align:center;text-decoration:none;font-weight:700;border-radius:10px;background:var(--main);color:#fff;padding:13px;width:100%}

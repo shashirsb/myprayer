@@ -126,3 +126,33 @@ test('two-temple isolation: identical offering name and slot time; tenant-scoped
     for (const secret of [theirs.number, theirs.id, theirs.bookingId, theirs.orderId]) assert.ok(!pack.includes(secret), `temple ${mine} sees ${secret}`);
   }
 });
+
+// Cash: the cashier presses Received. Same conversion as a captured payment, once per order, only for a cash order of the cashier's own temple.
+test('cash Received: books a cash order once, refuses other tenders and other temples, shows Received instead of the simulator', async () => {
+  const w = await bookingWorld();
+  const { h } = w;
+  const cashHold = await w.hold('a', 1);
+  const cash = await h.request('/v1/ticketing/orders', w.cashier.a, { hold: cashHold.id, tender: 'cash' });
+  assert.equal(cash.status, 201, cash.text);
+  const cashOrder = cash.json().order as { id: string; amountMinor: number };
+  const page = (await h.request('/temple/counter/holds/' + cashHold.id, w.cashier.a)).text;
+  assert.match(page, /data-form="cash-received"/);
+  assert.match(page, />Received · /);
+  assert.doesNotMatch(page, /simulate-captured|simulate-failed|Simulate/);
+  assert.equal((await h.request('/v1/ticketing/orders/cash-received', w.cashier.b, { order: cashOrder.id })).status, 403, 'another temple');
+  const first = await h.request('/v1/ticketing/orders/cash-received', w.cashier.a, { order: cashOrder.id });
+  assert.equal(first.status, 200, first.text);
+  assert.equal(first.json().outcome, 'booked');
+  const again = await h.request('/v1/ticketing/orders/cash-received', w.cashier.a, { order: cashOrder.id });
+  assert.equal(again.status, 200, again.text); assert.equal(again.json().replayed, true, again.text);
+  assert.equal(w.receipts('a').length, 1, 'one receipt');
+  // A UPI order is not cash: Received is refused and the simulator stays on its page.
+  const upiHold = await w.hold('a', 1);
+  const upi = await h.request('/v1/ticketing/orders', w.cashier.a, { hold: upiHold.id, tender: 'upi' });
+  assert.equal(upi.status, 201, upi.text);
+  const refused = await h.request('/v1/ticketing/orders/cash-received', w.cashier.a, { order: upi.json().order.id });
+  assert.equal(refused.status, 409, refused.text);
+  const upiPage = (await h.request('/temple/counter/holds/' + upiHold.id, w.cashier.a)).text;
+  assert.doesNotMatch(upiPage, /data-form="cash-received"/);
+  assert.match(upiPage, /simulate-captured/);
+});

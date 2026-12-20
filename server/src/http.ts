@@ -3931,6 +3931,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           } catch (error) { if (error instanceof UpiRefusal) throw new AccessError(error.status, error.message); throw error; }
         }
         case '/v1/ticketing/orders':
+        case '/v1/ticketing/orders/cash-received':
         case '/v1/dev/payment-simulator': {
           if (!bookings) throw new AccessError(404, 'not_found');
           const body = await json(req);
@@ -3938,7 +3939,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const order = await bookings.createOrder(session, body);
             return respond(res, 201, { order, drawerUrl: holdUrl(order.holdId) });
           }
-          const result = await bookings.simulate(session, body);
+          const result = path === '/v1/ticketing/orders/cash-received' ? await bookings.cashReceived(session, body) : await bookings.simulate(session, body);
           const order = typeof body.order === 'string' ? await bookings.holdForOrder(session, body.order) : null;
           return respond(res, result.status, { ...result.body, ...(order ? { drawerUrl: holdUrl(order) } : {}) });
         }
