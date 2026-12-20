@@ -4,8 +4,8 @@
 //     delegation: proposed by the delegator (a subset of their own powers) ──► approved by an independent officer against an authority
 //                 instrument ──► in force between its dates ──► revoked by the delegator or the approver, or ended with the court order it rests on.
 //     shift:      draft ──► assigned to eligible workers (induction, rest, hours) ──► published ──► attendance ──► corrections within the window.
-//     payroll:    proposed by a finance officer for a past period ──► approved by another officer ──► issued (the period's attendance locks).
-//     budget:     proposed by the executive officer ──► (committee resolution above the threshold) ──► approved by another officer ──► revised.
+//     payroll:    proposed by a finance officer for a past period ──► approved by the executive officer (PB-1) ──► issued (the period's attendance locks).
+//     budget:     proposed by the appointed administrator ──► (committee resolution above the threshold) ──► approved by the executive officer (PB-1) ──► revised.
 import { reportingContact } from './reporting-contact.ts';
 import { randomUUID } from 'node:crypto';
 import type { Operation, Place } from './fund-core.ts';
@@ -27,9 +27,9 @@ export const staffingPermissions = {
   roster: 'module.tasks.assign',              // module supervisor: shifts, inductions, attendance
   rosterRead: 'module.tasks.read',
   payroll: 'finance.reconcile',               // accountant: payroll proposals and budget actuals
-  payrollApprove: 'policy.approve',           // appointed administrator: payroll periods, budgets (authority instrument)
-  budgetPropose: 'policy.propose',            // executive officer
-  read: ['temple.operations.read', 'module.tasks.read', 'module.tasks.assign', 'staff.roster.read', 'finance.reconcile', 'policy.approve', 'policy.propose'],
+  payrollApprove: 'staff.budget.approve',     // executive officer: payroll periods, staff budgets, contract-labour budgets (PB-1; authority instrument)
+  budgetPropose: 'staff.budget.propose',      // appointed administrator: staff budgets and contract-labour budgets (PB-1)
+  read: ['temple.operations.read', 'module.tasks.read', 'module.tasks.assign', 'staff.roster.read', 'finance.reconcile', 'staff.budget.approve', 'staff.budget.propose'],
 };
 const SP = staffingPermissions;
 const categories = new Map(workerCategoryLabels);
@@ -742,7 +742,7 @@ export function makeStaffing(ctx: GovernanceContext) {
     // ---- Contract labour (rule CL-1, owner's decision 2026-12-15) ----
     // Contract workers are engaged by the day at the approved daily rate of their trade, and the temple's contract-labour budget for the
     // period can never be passed: an engagement that would take the committed total over the budget is refused. Regular staff pay is the
-    // government's and is not shown here. The administrator proposes the budget and its rates and engages workers; the EO approves the budget.
+    // government's and is not shown here. The administrator proposes the budget and its rates; the EO approves it (PB-1).
     async proposeLabourBudget(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'contract-labour.budget.propose');
       const { temple, place } = await templeOp(op);

@@ -164,7 +164,7 @@ export function makeGovernanceAutomation(store: HospitalityStore, access: FundAc
     const op = await operation(session, 'governance-automation.mart.reconcile');
     const temple = await templeOf(op);
     const place = placeOfT(temple);
-    if (!['audit.read', 'policy.approve', SP.payroll].some(p => can(op, p, place, readExtra(op)))) return refuse(op, 'permission_denied', 403, place, temple.id);
+    if (!['audit.read', SP.payrollApprove, SP.payroll].some(p => can(op, p, place, readExtra(op)))) return refuse(op, 'permission_denied', 403, place, temple.id);
     const s = await gate(op, place, temple.id);
     if (!options.evidenceLog || !options.mart) return refuse(op, 'mart_unavailable', 503, place, temple.id);
     let rows: MartRowLike[];

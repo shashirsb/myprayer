@@ -79,8 +79,8 @@ const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   // estate.lease.approve: lease activation (module 9, pilot mapping LR-3); estate.rent.collect on the accountant records rent receipts (LR-5).
-  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve', 'verify.refunds'],
-  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve'],
+  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'staff.budget.propose', 'purchase.request.approve', 'estate.lease.approve', 'verify.refunds'],
+  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.budget.approve', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -170,7 +170,7 @@ const caseActions = new Set([
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
   'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'policy.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
-  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve', 'estate.lease.approve', 'contract.payment.approve',
+  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve', 'estate.lease.approve', 'contract.payment.approve', 'staff.budget.approve',
   'oversight.flag.close', 'oversight.export.approve',
 ]);
 const stationActions = new Set([
@@ -185,7 +185,7 @@ const assignedWorkRoles = new Set(['maintenance-worker', 'works-contractor']);
 // The requester still never decides (authority actions need a different initiator and a current authority instrument).
 const templeDecisions = new Set([
   'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve',
-  'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'staff.assignment.approve',
+  'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'staff.assignment.approve', 'staff.budget.approve',
 ]);
 // At an EO-final temple the EO decides these for every request (ED-1, Shashi 2026-12-19; was: supervisor, EO only when escalated).
 // Elsewhere the supervisor decides them. Same list as supervisorDecisions in src/escalation.ts.

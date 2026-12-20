@@ -152,8 +152,8 @@ test('attendance, audited corrections and a role-restricted payroll export with 
   assert.equal((await g.post('payroll', accountant, { from: w.today, to: w.today })).status, 409, 'the same period is not proposed twice');
   assert.equal((await g.post('payroll/decide', accountant, { payroll: proposed.id, decision: 'approve', note: 'Self approval' })).status, 403);
   assert.equal((await h.request('/v1/staffing/payroll/file?id=' + proposed.id, accountant)).status, 409, 'nothing to download before approval');
-  assert.match(JSON.stringify((await h.request('/v1/governance/notifications', admin)).json()), /awaits approval/, 'the approving office is told');
-  const issued = (await w.ok(g.post('payroll/decide', admin, { payroll: proposed.id, decision: 'approve', note: 'Totals checked against the roster' }), 200)).payroll;
+  assert.match(JSON.stringify((await h.request('/v1/governance/notifications', officerNow)).json()), /awaits approval/, 'the approving office is told');
+  const issued = (await w.ok(g.post('payroll/decide', officerNow, { payroll: proposed.id, decision: 'approve', note: 'Totals checked against the roster' }), 200)).payroll;
   assert.equal(issued.status, 'issued');
   const file = await h.request('/v1/staffing/payroll/file?id=' + proposed.id, accountant);
   assert.equal(file.status, 200);
@@ -163,37 +163,36 @@ test('attendance, audited corrections and a role-restricted payroll export with 
   assert.equal((await g.post('attendance/correct', supervisor, { attendance: rec1.id, status: 'present', minutes: 240, reason: 'Late correction after export' })).status, 409, 'locked after export');
   const view = await w.ok(h.request('/v1/staffing', supervisor), 200);
   assert.deepEqual(view.payroll, [], 'payroll is hidden from the roster office');
-  void officerNow;
 });
 
 test('budget: proposal, independent approval, revisions needing a committee resolution above the threshold, actuals from existing records', async () => {
   const g = await world(), { w, h } = g;
-  const propose = (fields: Record<string, unknown> = {}, who = g.officer.a) => g.post('budgets', who, { period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget',
+  const propose = (fields: Record<string, unknown> = {}, who = g.admin.a) => g.post('budgets', who, { period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget',
     lines: 'SAL|Salaries and wages|120000\nMNT|Maintenance|80000\nPRS|Prasada ingredients|60000', ...fields });
-  assert.equal((await propose({}, g.accountant.a)).status, 403, 'only the executive officer proposes');
+  assert.equal((await propose({}, g.accountant.a)).status, 403, 'only the administrator proposes');
   assert.equal((await propose({ lines: 'SAL|Salaries|-5' })).status, 400);
   const b = (await w.ok(propose())).budget;
   assert.equal((await h.request('/v1/staffing/budget?id=' + b.id, g.admin.a)).status, 200, 'independent reviewer can inspect the proposal');
   assert.equal(b.totalMinor, 26_000_000);
   assert.equal(b.needsCommittee, false);
   assert.equal((await propose({ requestKey: w.next('k') })).status, 409, 'one open proposal per period');
-  assert.equal((await g.post('budgets/decide', g.officer.a, { budget: b.id, decision: 'approve', note: 'Self approval' })).status, 403);
-  assert.equal((await g.post('budgets/decide', g.admin.b, { budget: b.id, decision: 'approve', note: 'Another temple' })).status, 404);
-  const approved = (await w.ok(g.post('budgets/decide', g.admin.a, { budget: b.id, decision: 'approve', note: 'Within the temple\'s own limit' }), 200)).budget;
+  assert.equal((await g.post('budgets/decide', g.admin.a, { budget: b.id, decision: 'approve', note: 'Self approval' })).status, 403);
+  assert.equal((await g.post('budgets/decide', g.officer.b, { budget: b.id, decision: 'approve', note: 'Another temple' })).status, 404);
+  const approved = (await w.ok(g.post('budgets/decide', g.officer.a, { budget: b.id, decision: 'approve', note: 'Within the temple\'s own limit' }), 200)).budget;
   assert.equal(approved.status, 'approved');
   assert.match(approved.decision.authorityReference, /^SYN-AUTH-/);
   // A revision of more than the stated share needs a passed and signed committee resolution; none exists, so it cannot be approved.
   const rev = (await w.ok(propose({ requestKey: w.next('k'), lines: 'SAL|Salaries and wages|200000\nMNT|Maintenance|80000\nPRS|Prasada ingredients|60000', reason: 'Synthetic mid-year revision' }))).budget;
   assert.equal(rev.revision, 2);
   assert.equal(rev.needsCommittee, true);
-  const refused = await g.post('budgets/decide', g.admin.a, { budget: rev.id, decision: 'approve', note: 'Trying without a resolution' });
+  const refused = await g.post('budgets/decide', g.officer.a, { budget: rev.id, decision: 'approve', note: 'Trying without a resolution' });
   assert.equal(refused.status, 409);
   assert.equal(refused.json().error, 'committee_resolution_required');
-  await w.ok(g.post('budgets/decide', g.admin.a, { budget: rev.id, decision: 'reject', note: 'Returned for committee approval' }), 200);
+  await w.ok(g.post('budgets/decide', g.officer.a, { budget: rev.id, decision: 'reject', note: 'Returned for committee approval' }), 200);
   // A small revision is approved by the same independent route and supersedes the earlier version.
   const small = (await w.ok(propose({ requestKey: w.next('k'), lines: 'SAL|Salaries and wages|125000\nMNT|Maintenance|80000\nPRS|Prasada ingredients|60000', reason: 'Synthetic small revision' }))).budget;
   assert.equal(small.needsCommittee, false);
-  await w.ok(g.post('budgets/decide', g.admin.a, { budget: small.id, decision: 'approve', note: 'Minor revision' }), 200);
+  await w.ok(g.post('budgets/decide', g.officer.a, { budget: small.id, decision: 'approve', note: 'Minor revision' }), 200);
   const view = await w.ok(h.request('/v1/staffing/budget?id=' + b.id, g.officer.a), 200);
   assert.equal(view.budget.status, 'superseded');
   // Actuals must cite a record that exists at this temple.
@@ -212,8 +211,8 @@ test('positive paths: a priest with a verified qualification joins the workforce
   const priest = (await w.ok(g.post('workers', g.officer.a, { code: 'PRI9', name: 'Synthetic priest', category: 'priest', person: demoSecondCleaner }))).worker;
   assert.equal(priest.basis.kind, 'qualification');
   assert.equal(priest.basis.verified, true);
-  const b = (await w.ok(g.post('budgets', g.officer.a, { period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget', lines: 'MNT|Maintenance|80000' }))).budget;
-  await w.ok(g.post('budgets/decide', g.admin.a, { budget: b.id, decision: 'approve', note: 'Within the temple limit' }), 200);
+  const b = (await w.ok(g.post('budgets', g.admin.a, { period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget', lines: 'MNT|Maintenance|80000' }))).budget;
+  await w.ok(g.post('budgets/decide', g.officer.a, { budget: b.id, decision: 'approve', note: 'Within the temple limit' }), 200);
   await store.transact(async tx => { await tx.insert('purchaseRequests', { id: 'pr-syn-1', institution: w.temple('a'), number: 'SYN/PR/000001', seq: 1, requestKey: 'pk1', fingerprint: 'f', ingredientId: 'i1', ingredientName: 'Ghee', unit: 'kg',
     quantity: 10, purpose: 'Synthetic', requiredBy: w.today, status: 'approved', requestedBy: 'x', requestedAt: new Date().toISOString(), receivedQty: 0, acceptedQty: 0, rejectedQty: 0, receiptIds: [], version: 1, history: [] } as never); });
   const actual = await w.ok(g.post('budgets/actuals', g.accountant.a, { budget: b.id, line: 'MNT', source: 'procurement', reference: 'SYN/PR/000001', amount: '1200' }), 200);
@@ -246,7 +245,7 @@ test('a blocked housekeeper sees the reporting contact only for the selected tem
 test('contract labour: budget with daily rates, independent approval, engagements by the day that can never pass the budget', async () => {
   const g = await world(), { w, h } = g;
   const post = (path: string, who: string, body: Record<string, unknown> = {}) => h.request('/v1/contract-labour/' + path, who, { requestKey: w.next('cl'), ...body });
-  const propose = (fields: Record<string, unknown> = {}) => post('budgets', g.officer.a, { period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '10000',
+  const propose = (fields: Record<string, unknown> = {}) => post('budgets', g.admin.a, { period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '10000',
     rates: 'CLEAN | Cleaner | 750\nMASON | Mason | 1100', reason: 'Synthetic contract labour budget', ...fields });
   assert.equal((await propose({ rates: 'CLEAN | Cleaner | 0' })).status, 400, 'a daily rate is needed for each trade');
   const b = (await w.ok(propose())).budget;
@@ -254,9 +253,9 @@ test('contract labour: budget with daily rates, independent approval, engagement
   assert.deepEqual(b.rates.map((r: { trade: string; dailyMinor: number }) => [r.trade, r.dailyMinor]), [['CLEAN', 75000], ['MASON', 110000]]);
   const engage = (fields: Record<string, unknown> = {}) => post('engage', g.officer.a, { firm: 'Synthetic Facility Services', worker: 'Synthetic cleaner', trade: 'CLEAN', from: '2027-01-11', to: '2027-01-14', ...fields });
   assert.equal((await engage()).status, 409, 'nothing can be engaged before the budget is approved');
-  assert.equal((await post('budgets/decide', g.officer.a, { budget: b.id, decision: 'approve', note: 'Self approval' })).status, 403, 'the proposer never approves');
-  assert.equal((await post('budgets/decide', g.admin.b, { budget: b.id, decision: 'approve', note: 'Another temple' })).status, 404);
-  await w.ok(post('budgets/decide', g.admin.a, { budget: b.id, decision: 'approve', note: 'Within the temple limit' }), 200);
+  assert.equal((await post('budgets/decide', g.admin.a, { budget: b.id, decision: 'approve', note: 'Self approval' })).status, 403, 'the proposer never approves');
+  assert.equal((await post('budgets/decide', g.officer.b, { budget: b.id, decision: 'approve', note: 'Another temple' })).status, 404);
+  await w.ok(post('budgets/decide', g.officer.a, { budget: b.id, decision: 'approve', note: 'Within the temple limit' }), 200);
   const four = (await w.ok(engage())).engagement;
   assert.equal(four.days, 4);
   assert.equal(four.totalMinor, 4 * 75000, 'days times the approved daily rate');
@@ -279,7 +278,7 @@ test('contract labour: budget with daily rates, independent approval, engagement
 
 test('staff and budgets: daily rates entered as rows, budget card and tabs on the page', async () => {
   const g = await world(), { w, h } = g;
-  const res = await w.ok(h.request('/v1/contract-labour/budgets', g.officer.a, { requestKey: w.next('cl'), period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '200000',
+  const res = await w.ok(h.request('/v1/contract-labour/budgets', g.admin.a, { requestKey: w.next('cl'), period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '200000',
     rate: { label: ['Cleaner', 'Mason', ''], daily: ['750', '1100', ''] }, reason: 'Synthetic rows budget' }));
   assert.deepEqual(res.budget.rates.map((r: { trade: string; dailyMinor: number }) => [r.trade, r.dailyMinor]), [['CLEANER', 75000], ['MASON', 110000]]);
   const page = (await h.request('/temple/staffing', g.officer.a)).text;

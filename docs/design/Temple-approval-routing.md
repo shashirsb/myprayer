@@ -319,6 +319,19 @@ Decided on the decision card "Who signs off a repair that Lakshmi gave to a work
 - Tests: `test/assets-eo-signoff.test.ts`; the assets role contract was re-recorded for this change (EO-final gains the sign-off form on a repaired work order).
 
 
+## PB-1 · The EO approves budgets, contract-labour budgets and payroll, at every temple (Shashi, 20 Dec 2026)
+
+Asked: "Should budget and payroll be approved by the EO, like assets?" Answer: **yes, everything** (10:33 and 10:56, the second time "Fix everything").
+
+- Two staffing-only permissions replace `policy.propose` / `policy.approve` for this module (`src/staffing.ts` `staffingPermissions`), so policies, ticket rules and receipt templates keep their approvers:
+  - `staff.budget.approve` (an authority action with an authority instrument): the EO approves the annual staff budget, the contract-labour budget and every payroll period, at EO-final temples and at the older two-level temples. The appointed administrator no longer approves them.
+  - `staff.budget.propose`: the appointed administrator proposes the annual and the contract-labour budget (at both kinds of temple, so the EO never approves their own proposal). The accountant still proposes payroll (`finance.reconcile`). The EO no longer proposes budgets.
+- Same-person rule unchanged: a proposer never approves their own proposal; the EO needs a current authority instrument for `staff.budget.approve`.
+- Pages: the EO gets "Needs your decision" cards (budget, contract-labour budget, payroll) and the decide forms; preparers see "Waiting for approval" naming the EO; the set-up path's last step names the administrator as proposer and the EO as approver.
+- Contract check (`test/fixtures/governance-ui-contract.json`, re-recorded once for this change): the EO gains the budget, payroll and payroll-file decisions and loses the "propose a budget" cards; the administrator loses those decisions and gains the proposal; no other role changes; no page changes status except the payroll item pages (the EO now opens them, the administrator no longer does).
+- Laptop: `dev/grant-eo-budget-approval.ts` (dry run by default) adds `staff.budget.approve` and its authority instrument (copied from the EO seat's `policy.approve` order) to live EO seats, and `staff.budget.propose` to live appointed-administrator seats of synthetic people. Seats granted before this change keep their stored permission list.
+- Tests: `test/staffing-eo-approval.test.ts` (EO-final temple), `test/staffing.test.ts` (two-level temple), `test/approvals-visible-C.test.ts`.
+
 ## E2-1 · Large works go to the EO; challenges, rate contracts, invoice exceptions; closing the temple to rituals (Shashi, 20 Dec 2026)
 
 Approved by the owner: "Should large works above 50,000 go to EO? Yes." and "Fix everything."

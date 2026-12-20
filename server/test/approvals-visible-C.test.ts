@@ -3,7 +3,8 @@
 // bell and the work list carry it, the counts agree, and the EO can really decide it. Amounts are above ₹50,000 where the item has one.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoAccessAdmin, demoApprover, demoAssetCustodian, demoSecondCounter, demoGovAuditor, demoCleaner, demoSanitationAccountant, demoSanitationSupervisor } from '../dev/demo.ts';
+import { assignmentFor } from '../dev/roster.ts';
+import { demoAccessAdmin, demoApprover, demoGrantApprover, demoAssetCustodian, demoSecondCounter, demoGovAuditor, demoCleaner, demoSanitationAccountant, demoSanitationSupervisor } from '../dev/demo.ts';
 import { assetsWorld, jpeg } from './assets-world.ts';
 import { eoWorld, withEo } from './eo-world.ts';
 
@@ -17,8 +18,13 @@ async function staffWorld() {
   w.minute();
   const accountant = await h.signIn(demoSanitationAccountant, 'accountant@temple-a');
   const supervisor = await h.signIn(demoSanitationSupervisor, 'module-supervisor@temple-a');
+  // PB-1: the administrator prepares budgets; the EO approves them.
+  w.minute();
+  const adminSeat = { ...assignmentFor('appointed-administrator', { institution: 'syn-temple-a', jurisdiction: 'syn-dist-1' }, h.clock().getTime()), id: 'appointed-administrator@proposer' };
+  h.accounts.get(demoGrantApprover)!.assignments.push(adminSeat);
+  const admin = await h.signIn(demoGrantApprover, adminSeat.id);
   const post = (path: string, who: string, body: Record<string, unknown> = {}) => h.request(path, who, { requestKey: w.next('k'), ...body });
-  return { w, h, accountant, supervisor, post };
+  return { w, h, accountant, supervisor, admin, post };
 }
 
 test('Staff: a delegation proposed by the officer waits for the EO in page, bell and item, and the EO approves it', async () => {
@@ -36,7 +42,7 @@ test('Staff: a delegation proposed by the officer waits for the EO in page, bell
 
 test('Staff: a budget proposed by the officer waits for the EO in page, bell and item, and the EO approves it', async () => {
   const g = await staffWorld(), { w, h } = g;
-  const b = (await w.ok(g.post('/v1/staffing/budgets', w.officer.a, { period: 'FY2026-27-Q4', from: '2027-01-01', to: '2027-03-31', reason: 'Synthetic quarterly budget', lines: 'MNT|Maintenance|80000' }))).budget;
+  const b = (await w.ok(g.post('/v1/staffing/budgets', g.admin, { period: 'FY2026-27-Q4', from: '2027-01-01', to: '2027-03-31', reason: 'Synthetic quarterly budget', lines: 'MNT|Maintenance|80000' }))).budget;
   assert.ok(b.totalMinor > 5_000_000);
   const item = await h.request('/temple/staffing/budgets/' + b.id, w.eo);
   decideForm(item.text, '/v1/staffing/budgets/decide');
@@ -70,7 +76,7 @@ test('Staff: a payroll run proposed by the accountant waits for the EO in page, 
 
 test('Staff: a contract-labour budget proposed by the officer waits for the EO in page, bell and item, and the EO approves it', async () => {
   const g = await staffWorld(), { w, h } = g;
-  const b = (await w.ok(g.post('/v1/contract-labour/budgets', w.officer.a, { period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '200000',
+  const b = (await w.ok(g.post('/v1/contract-labour/budgets', g.admin, { period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '200000',
     rates: 'CLEAN | Cleaner | 750', reason: 'Synthetic contract labour budget' }))).budget;
   const item = await h.request('/temple/staffing/labour/' + b.id, w.eo);
   decideForm(item.text, '/v1/contract-labour/budgets/decide');

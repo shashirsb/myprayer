@@ -104,8 +104,8 @@ export const caseNo = (n: string) => n.replace(/^[a-z][a-z0-9-]*\//, '');
 export function setupStops(v: SetupInput, viewer: SetupViewer, people: People = {}): Stop[] {
   const can = (p: string) => viewer.permissions.includes(p);
   const orgWho = rolesWith('staff.assignment.propose', people, viewer.eoFinal, ['access-administrator']);
-  const budgetWho = rolesWith('policy.propose', people, viewer.eoFinal, ['executive-officer']);
-  const approveWho = rolesWith('policy.approve', people, viewer.eoFinal, ['appointed-administrator']);
+  const budgetWho = rolesWith('staff.budget.propose', people, viewer.eoFinal, ['appointed-administrator']);
+  const approveWho = rolesWith('staff.budget.approve', people, viewer.eoFinal, ['executive-officer']);
   const governed = !!v.committee?.live || !!v.appointment;
   const open = v.cases.find(c => bodyCase(c) && c.status !== 'decided');
   const asked = governed || !!open;
@@ -131,13 +131,13 @@ export function setupStops(v: SetupInput, viewer: SetupViewer, people: People = 
     status: s ? (s.shiftsPublished ? `${s.shiftsPublished} published` : s.shiftsDraft ? `${s.shiftsDraft} draft, not published` : undefined) : undefined,
     action: officeDone && viewer.role === 'module-supervisor' ? { label: 'Create a shift', href: '/temple/staffing/shifts/new' } : undefined };
   const budget: Stop = { id: 'budget', n: 5, title: 'Get the first budget approved', who: s?.budgetProposed ? approveWho : budgetWho,
-    mine: s?.budgetProposed ? can('policy.approve') : can('policy.propose'), state: s?.budgetApproved ? 'done' : s?.budgetProposed && !can('policy.approve') ? 'waiting' : 'now',
+    mine: s?.budgetProposed ? can('staff.budget.approve') : can('staff.budget.propose'), state: s?.budgetApproved ? 'done' : s?.budgetProposed && !can('staff.budget.approve') ? 'waiting' : 'now',
     detail: s?.budgetProposed ? `The budget is proposed. ${approveWho.map(roleName).join(' or ')} approves it; a large budget also needs a committee resolution.`
       : `${budgetWho.map(roleName).join(' or ')} proposes the year’s budget, line by line. ${approveWho.map(roleName).join(' or ')} approves it.`,
     status: s?.budgetApproved ? 'Approved' : s?.budgetProposed ? 'Proposed, waiting for approval' : undefined,
-    action: !s?.budgetApproved && !s?.budgetProposed && can('policy.propose') ? { label: 'Propose a budget', href: '/temple/staffing/budgets/new' }
+    action: !s?.budgetApproved && !s?.budgetProposed && can('staff.budget.propose') ? { label: 'Propose a budget', href: '/temple/staffing/budgets/new' }
       : undefined,
-    wait: s?.budgetProposed && can('policy.approve') ? { text: 'It is waiting for you: open it from Your work today on Staff and budgets.' } : undefined };
+    wait: s?.budgetProposed && can('staff.budget.approve') ? { text: 'It is waiting for you: open it from Your work today on Staff and budgets.' } : undefined };
   return [ask, constitute, office, shift, budget];
 }
 export const currentStop = (stops: Stop[]) => stops.find(s => s.state === 'now' && s.mine) ?? stops.find(s => s.state === 'now' || s.state === 'waiting') ?? stops[stops.length - 1];
