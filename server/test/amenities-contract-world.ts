@@ -102,7 +102,7 @@ export async function amenitiesContractWorld() {
   w.minute();
 
   const sessions: Record<string, string> = {
-    administrator: admin, 'executive officer with final decisions': finalOfficer, officer: p.officer.a, approver: p.approver.a, self: p.self, attendant: p.attendant.a, attendantDesk2: p.attendantB2,
+    administrator: admin, finalOfficer, officer: p.officer.a, approver: p.approver.a, self: p.self, attendant: p.attendant.a, attendantDesk2: p.attendantB2,
     attendant2: p.attendant2.a, parking: p.parking.a, supervisor: p.supervisor.a, barber: p.barber.a, barber2: p.barber2.a, auditor: p.auditor, cashier: p.cashier,
     otherOfficer: p.officer.b, ministry1: p.ministry1, ministry2: p.ministry2, state: p.state, operator: p.operator, regApprover: p.regApprover, ruleDecider: p.ruleDecider,
   };

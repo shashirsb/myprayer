@@ -466,6 +466,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       heritage: !!hospitality?.heritage && has(...heritagePolicy.permissions.read, heritagePolicy.permissions.recipient),
       // Pilgrim amenities (mirrors src/amenities-ops.ts overview: readers, supervisors, counter attendants, barbers and priests).
       amenities: !!hospitality && has(...amenityPolicy.permissions.read, amenityPolicy.permissions.supervise, amenityPolicy.permissions.operate, amenityPolicy.permissions.perform),
+      // Its pages by job: the whole board (counters, prices, services, routes), the claims and counts, a counter, a chair.
+      amenitiesBoard: !!hospitality && has(...amenityPolicy.permissions.read, amenityPolicy.permissions.supervise),
+      amenitiesPrices: !!hospitality && has(amenityPolicy.permissions.configure, amenityPolicy.permissions.fee),
+      amenitiesClaims: !!hospitality && has(amenityPolicy.permissions.supervise, amenityPolicy.permissions.decide, amenityPolicy.permissions.approve),
+      amenitiesCounter: !!hospitality && has(amenityPolicy.permissions.operate),
+      amenitiesChair: !!hospitality && has(amenityPolicy.permissions.perform),
       // Institutional extensions (module 19; mirrors src/institutional.ts overview: readers of the temple's records).
       institutions: !!hospitality && has(...institutionalPolicy.permissions.read),
       // Reports & Analytics (mirrors src/reports.ts: operations, finance, approval and audit readers of the temple).
@@ -1993,7 +1999,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (hospitality && a === 'amenities' && caps.amenities && !d) {
           // The people the amenity screens name (supervisors, the officer, attendants and barbers), read-only from the roster.
-          const amenityPeople = await access.roleHolders(session, active.institution, ['module-supervisor', 'executive-officer', 'appointed-administrator', 'cashier', 'ritual-worker', 'access-administrator']).catch(() => ({}));
+          const amenityPeople = await access.roleHolders(session, active.institution, ['amenities-administrator', 'module-supervisor', 'executive-officer', 'appointed-administrator', 'cashier', 'ritual-worker', 'access-administrator']).catch(() => ({}));
           const routed = await amenityTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, amenityPeople);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);

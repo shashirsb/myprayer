@@ -61,7 +61,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Government oversight (module 18).
   oversight?: boolean;
   // Pilgrim amenities (module 14).
-  amenities?: boolean;
+  amenities?: boolean; amenitiesBoard?: boolean; amenitiesPrices?: boolean; amenitiesClaims?: boolean; amenitiesCounter?: boolean; amenitiesChair?: boolean;
   // Jewellery & Heritage (module 15).
   heritage?: boolean; tenders?: boolean; institutions?: boolean;
   // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
@@ -188,7 +188,15 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
   if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', href: '/temple/heritage', match: ['/temple/heritage'] });
   if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', href: '/temple/festivals', match: ['/temple/festivals'] });
-  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', href: '/temple/amenities', match: ['/temple/amenities'] });
+  // One menu, every job's pages: Today (or My counter, or People in my chair), then the short pages of the module.
+  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', match: ['/temple/amenities'], links: [
+    { label: caps.amenitiesBoard ? 'Today' : caps.amenitiesCounter ? 'My counter' : 'People in my chair', href: '/temple/amenities', match: [] },
+    ...(caps.amenitiesBoard ? [{ label: 'Counters', href: '/temple/amenities/counters', match: ['/temple/amenities/new'] }] : []),
+    ...(caps.amenitiesBoard && caps.amenitiesPrices ? [{ label: 'Prices', href: '/temple/amenities/prices' }] : []),
+    ...(caps.amenitiesBoard && caps.amenitiesClaims ? [{ label: 'Claims and counts', href: '/temple/amenities/claims' }] : []),
+    ...(caps.amenitiesBoard ? [{ label: 'Vehicle services', href: '/temple/amenities/services' }, { label: 'Routes and shuttles', href: '/temple/amenities/routes' }] : []),
+    ...(caps.amenitiesChair && (caps.amenitiesBoard || caps.amenitiesCounter) ? [{ label: 'People in my chair', href: '/temple/amenities/work' }] : []),
+  ] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'land', match: ['/temple/estate'], links: [
     { label: 'Property today', href: '/temple/estate', match: [] },

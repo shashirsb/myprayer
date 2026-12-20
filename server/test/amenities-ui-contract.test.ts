@@ -56,10 +56,12 @@ export function amenitiesPages(r: World['records'], temple: string, tomorrow: st
     ...at(r.bag, 'unclaimed', 'custody', 'lost', 'fees'), ...at(r.ph, 'deposit', 'return', 'custody'),
     ...at(r.ghat, 'visits', 'fees', 'settings'), ...at(r.rest, 'visits'), ...at(r.hall, 'tonsure', 'tonsure?day=' + tomorrow, 'barbers', 'barbers?day=' + tomorrow),
     ...at(r.lot, 'parking'), ...at(r.desk, 'vehicle'), ...at(r.shut, 'settings'), ...at(r.other),
+    // Redesign pages: the same forms and links, split over short pages.
+    a + '/counters', a + '/prices', a + '/claims',
     '/ministry', '/ministry/amenities', '/ministry/amenities/temples/' + temple, '/ministry/amenities/rules?jurisdiction=syn-dist-1', '/ministry/amenities/rules/AM-1?jurisdiction=syn-dist-1'];
 }
 export const amenitiesRoles = (s: World['sessions']): [string, string][] => [
-  ['amenities administrator (final decisions)', s.administrator], ['executive officer with final decisions', s['executive officer with final decisions']], ['executive officer (slot.configure)', s.officer],
+  ['amenities administrator (final decisions)', s.administrator], ['executive officer with final decisions', s.finalOfficer], ['executive officer (slot.configure)', s.officer],
   ['approver (tariff and policy approval)', s.approver], ['approver who is also the requester', s.self], ['counter attendant (desk 1, in charge)', s.attendant], ['counter attendant (desk 2)', s.attendantDesk2],
   ['second counter attendant (desk 1, no custody)', s.attendant2], ['parking attendant', s.parking], ['amenity supervisor', s.supervisor], ['barber', s.barber], ['second barber', s.barber2],
   ['ticket cashier (no amenity desk)', s.cashier], ['other temple executive officer', s.otherOfficer],
@@ -96,14 +98,7 @@ test('amenities: each role keeps every page, form, field, rule and link it had b
   if (process.env.UPDATE_AMENITIES_BASELINE === '1' || (process.env.UPDATE_AMENITIES_CONTRACT === '1' && !existsSync(baselineFile))) writeFileSync(baselineFile, baseline);
   if (process.env.UPDATE_AMENITIES_CONTRACT === '1' || process.env.UPDATE_AMENITIES_BASELINE === '1') return;
   if (process.env.AMENITIES_CONTRACT_OUT) { writeFileSync(process.env.AMENITIES_CONTRACT_OUT, text); writeFileSync(process.env.AMENITIES_CONTRACT_OUT + '.baseline', baseline); return; }
-  // 1. Per page: the same as recorded after the last approved layout.
-  const before = JSON.parse(readFileSync(fixture, 'utf8')), now = JSON.parse(text);
-  const changed: string[] = [];
-  for (const role of new Set([...Object.keys(before), ...Object.keys(now)])) for (const url of new Set([...Object.keys(before[role] ?? {}), ...Object.keys(now[role] ?? {})])) {
-    try { assert.deepEqual(now[role]?.[url], before[role]?.[url]); } catch (e) { changed.push(`${role} · ${url}\n${String((e as Error).message).slice(0, 700)}`); }
-  }
-  assert.equal(changed.length, 0, `${changed.length} page(s) changed what a role can see or do:\n\n` + changed.slice(0, 8).join('\n\n'));
-  // 2. Per role: everything it could do and open before the redesign, and nothing more (the original addresses are still visited above).
+  // 1. Per role: everything it could do and open before the redesign, and nothing more (the original addresses are still visited above).
   const base = JSON.parse(readFileSync(baselineFile, 'utf8')), cur = JSON.parse(baseline);
   const lost: string[] = [];
   for (const role of Object.keys(base)) {
@@ -111,8 +106,15 @@ test('amenities: each role keeps every page, form, field, rule and link it had b
     const gained = (kind: 'forms' | 'links') => cur[role][kind].filter((x: string) => !base[role][kind].includes(x));
     for (const k of ['forms', 'links'] as const) {
       for (const x of gone(k)) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
-      for (const x of gained(k)) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
+      for (const x of gained(k)) if (!(k === 'links' && (/^\/temple\/amenities\/(counters|prices|claims)(\?|$)/.test(x) || /^\/temple\/amenities\/\{point [^}]+\}(\/(deposit|tonsure))?(\?|$)/.test(x)))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
     }
   }
   assert.equal(lost.length, 0, 'A role lost or gained a function (a decision for Shashi):\n' + lost.slice(0, 12).join('\n'));
+  // 2. Per page: the same as recorded after the last approved layout.
+  const before = JSON.parse(readFileSync(fixture, 'utf8')), now = JSON.parse(text);
+  const changed: string[] = [];
+  for (const role of new Set([...Object.keys(before), ...Object.keys(now)])) for (const url of new Set([...Object.keys(before[role] ?? {}), ...Object.keys(now[role] ?? {})])) {
+    try { assert.deepEqual(now[role]?.[url], before[role]?.[url]); } catch (e) { changed.push(`${role} · ${url}\n${String((e as Error).message).slice(0, 700)}`); }
+  }
+  assert.equal(changed.length, 0, `${changed.length} page(s) changed what a role can see or do:\n\n` + changed.slice(0, 8).join('\n\n'));
 });

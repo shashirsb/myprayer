@@ -17,7 +17,7 @@ type Point = {
   id: string; code: string; kind: string; name: string; location: string; station: string; capacity: number; occupancy: number; status: string; openNow: boolean;
   opens: string; closes: string; classes: Record<string, number> | null; classOccupancy: Record<string, number> | null; custodian: { personId: string; since: string } | null;
   feeProposal: { unit: string; amountMinor: number; proposedBy: string; reason: string } | null; fees: { unit: string; amountMinor: number; version: number }[]; barbersToday: string[];
-  held?: number; unclaimed?: number; lostPending?: number; lostPassPending?: number; locked?: number; handover?: { id: string; number: string; status: string } | null; inside?: number; overstays?: number;
+  held?: number; unclaimed?: number; disposalPending?: number; lostPending?: number; lostPassPending?: number; locked?: number; handover?: { id: string; number: string; status: string } | null; inside?: number; overstays?: number;
   today?: { booked: number; checkedIn: number; completed: number; noShow: number }; parked?: number; services?: number; offered?: number;
 };
 type Service = { id: string; code: string; name: string; status: string; proposedBy: string; amountMinor: number };
@@ -62,7 +62,7 @@ export function needHelp(people: People, when: string) {
 }
 
 // A button that opens one of the existing drawers.
-const go = (href: string, text: string, attrs: string, primary = false) => `<a class="button${primary ? '' : ' btn-secondary'} amen-btn" data-opens-drawer href="${e(href)}" ${attrs}>${e(text)}</a>`;
+const go = (href: string, text: string, attrs: string, primary = false) => `<a class="button${primary ? '' : ' btn-secondary'} amen-btn" href="${e(href)}" ${attrs}>${e(text)}</a>`;
 const stat = (n: number | string, text: string) => `<span class="amen-stat"><strong>${e(String(n))}</strong> ${e(text)}</span>`;
 
 // The state of one counter for the person working it, in one line, with the buttons that fit that state. Pure: from the overview only.
@@ -165,7 +165,7 @@ export function waitingItems(v: AmenityView, people: People): WaitItem[] {
 export function waitingBlock(items: WaitItem[], heading = 'Waiting for you') {
   if (!items.length) return `<section class="amen-waiting" data-amenity-waiting="0"><h3>${e(heading)}</h3><p class="amen-line" data-tone="go">Nothing is waiting for you at the counters right now.</p></section>`;
   return `<section class="amen-waiting" data-amenity-waiting="${items.length}"><h3>${e(heading)} <span class="amen-count">${items.length}</span></h3><ol class="amen-list">${items.map(i =>
-    `<li data-wait="${e(i.kind)}"${i.urgent ? ' data-urgent' : ''}><div><b>${e(i.title)}</b><small>${e(i.detail)}</small></div><a class="button${i.urgent ? '' : ' btn-secondary'}" data-opens-drawer href="${e(i.href)}">${e(i.action)}</a></li>`).join('')}</ol></section>`;
+    `<li data-wait="${e(i.kind)}"${i.urgent ? ' data-urgent' : ''}><div><b>${e(i.title)}</b><small>${e(i.detail)}</small></div><a class="button${i.urgent ? '' : ' btn-secondary'}" href="${e(i.href)}">${e(i.action)}</a></li>`).join('')}</ol></section>`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
@@ -201,7 +201,7 @@ export function setupBlock(stops: SetupStop[], people: People) {
     return `<li class="path-now" data-stop="${e(s.id)}:now" aria-current="step"><span class="path-mark" data-mark="now" aria-hidden="true">${mark}</span><div class="path-open"><div class="path-head">` +
       `<span class="path-eyebrow">${who.some(p => p.you) ? 'Your turn' : 'Next step'}</span><h3>${e(s.title)}</h3><p>${e(s.detail)}</p></div>` +
       `<div class="path-who"><b>Who does it</b><div class="person-grid">${cards}</div></div><p class="ministry-facts">${e(s.status)}</p>` +
-      (s.href && s.action ? `<div class="path-act"><a class="button path-action"${s.href.startsWith(amenitiesHome) ? ' data-opens-drawer' : ''} href="${e(s.href)}">${e(s.action)} →</a></div>` : '') + '</div></li>';
+      (s.href && s.action ? `<div class="path-act"><a class="button path-action"${s.href.startsWith(amenitiesHome) ? '' : ''} href="${e(s.href)}">${e(s.action)} →</a></div>` : '') + '</div></li>';
   }).join('');
   return `<section class="eticket-path amen-setup" data-amenity-setup="${e(current.id)}"><header class="path-top"><div><span class="path-kicker">Get the counters ready</span>` +
     `<p class="path-lead">Step ${stops.indexOf(current) + 1} of ${stops.length}</p></div><span class="path-count"><strong>${done}</strong>/${stops.length} done</span></header>` +

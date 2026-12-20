@@ -705,7 +705,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     if (isDeposit(p.kind)) {
       const [held, unclaimed, open] = await Promise.all([store.find('amenityDeposits', { pointId: p.id, status: 'held' }, 20000), store.find('amenityDeposits', { pointId: p.id, status: 'unclaimed' }, 20000),
         store.find('amenityHandovers', { pointId: p.id, open: true }, 5)]);
-      return { ...base, held: held.length, unclaimed: unclaimed.length, lostPending: [...held, ...unclaimed].filter(d => d.lostClaim?.status === 'pending').length, locked: held.filter(d => d.locked).length,
+      return { ...base, held: held.length, unclaimed: unclaimed.length, lostPending: [...held, ...unclaimed].filter(d => d.lostClaim?.status === 'pending').length, disposalPending: unclaimed.filter(d => d.disposal?.status === 'proposed').length, locked: held.filter(d => d.locked).length,
         handover: open[0] ? { id: open[0].id, number: open[0].number, status: open[0].status } : null };
     }
     if (isVisit(p.kind)) {

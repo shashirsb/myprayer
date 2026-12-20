@@ -486,7 +486,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.mode === 'counter') add(v.points.filter(p => p.status === 'open').length, 'Your amenity counters open', 'due', 'Open my counter', '/temple/amenities');
     else add(v.points.filter(p => p.openNow).length, 'Service points open now', 'info');
     // Supervisor and approver: what waits for them at the counters (the same items as the board's "Waiting for you").
-    const pts = v.points as (typeof v.points[number] & { barbersToday: unknown[] })[];
+    const pts = v.points as (typeof v.points[number] & { barbersToday: unknown[]; disposalPending?: number })[];
     if (v.can.supervise) {
       add(pts.filter(p => p.kind === 'tonsure' && p.status === 'open' && !p.barbersToday.length).length, 'Tonsure halls with no barber on duty', 'due', 'Put barbers on duty', '/temple/amenities');
       add(pts.filter(p => p.status === 'closed').length, 'Amenity counters closed', 'due', 'Open counters', '/temple/amenities');
@@ -494,8 +494,14 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.can.fee) for (const p of pts) if (p.feeProposal && p.feeProposal.proposedBy !== v.personId)
       notify('Price for ' + p.name, '/temple/amenities/' + p.id + '/fees', 1, { status: 'Needs your decision', action: 'Approve or reject', detail: 'Nothing is charged until you approve. Check the amount and the reason.' });
     if (v.can.approve) for (const x of v.services) if (x.status === 'pending' && x.proposedBy !== v.personId)
-      notify('Vehicle service · ' + x.name, '/temple/amenities/services', 1, { status: 'Needs your decision', action: 'Approve or return', detail: 'It is offered at the counter only after you approve.' });
-  }, has('tariff.approve') || has('policy.approve'), 'Pilgrim amenities');
+      notify('Vehicle service · ' + x.name, '/temple/amenities/services', 1, { status: 'Needs your decision', action: 'Approve or send back', detail: 'It is offered at the counter only after you approve.' });
+    // Items nobody collected: the disposal a supervisor proposed waits for the approver (the EO at an EO-final temple).
+    if (v.can.approve) for (const p of pts) if (p.disposalPending)
+      notify('Items nobody collected at ' + p.name, '/temple/amenities/' + p.id + '/unclaimed', p.disposalPending, { status: 'Needs your decision', action: 'Approve or keep holding', detail: 'Check the method and the reason, then approve the disposal or keep holding the items.' });
+    // Routes drafted by someone else wait for the person who publishes.
+    if (v.can.publish) for (const r of v.routes) if (r.status === 'draft' && r.draftedBy !== v.personId)
+      notify('Route to publish · ' + r.name, '/temple/amenities/routes', 1, { status: 'Needs your decision', action: 'Publish or withdraw', detail: 'Pilgrims see it on the public page once you publish.' });
+  }, has('tariff.approve') || has('policy.approve') || has('temple.publish'), 'Pilgrim amenities');
   // Lost-token claims, lost-pass claims and disputed handover counts wait for the amenity supervisor, and for the EO of an EO-final one-line temple
   // (amenity.claim.decide). The person who recorded a claim, or took part in a handover, never decides it (the service refuses them).
   if (has('module.tasks.assign') || has('amenity.claim.decide')) read('/temple/amenities', async (add, notify) => {
