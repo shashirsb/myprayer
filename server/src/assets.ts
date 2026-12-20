@@ -35,6 +35,7 @@ type Purpose = AssetEvidence['purpose'];
 type Severity = WorkOrder['fault']['severity'];
 
 const P = assetsPolicy.permissions;
+const eoRole = 'executive-officer';
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
 const serialPattern = /^[A-Za-z0-9][A-Za-z0-9/._-]{1,39}$/;
 const personPattern = /^[A-Za-z0-9._:@-]{3,80}$/;
@@ -246,7 +247,9 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
       const evidence = (await store.find('assetEvidence', { workOrderId: w.id }, 5000)).concat((await store.find('assetEvidence', { assetId: w.assetId, purpose: 'fault' }, 5000)).filter(e => w.fault.evidenceIds.includes(e.id)));
       await store.record(event(op, 'allowed', place!, w.id, { ...woFacts(w), view: reader ? 'reader' : 'assignee' }));
       const signOffExtra = { initiatorPersonId: w.repair?.by, amountMinor: 0 };
-      const involved = [w.repair?.by, w.assignee?.personId].includes(me);
+      // RS-1 (Shashi 2026-12-20): whoever gave the repair out does not sign it off; the Executive Officer does.
+      const gaveItOut = w.assignee?.assignedBy === me && op.actor.assignment!.role !== eoRole;
+      const involved = [w.repair?.by, w.assignee?.personId].includes(me) || gaveItOut;
       return { workOrder: { ...w, overdue: overdue(w, today) }, view: reader ? 'reader' as const : 'assignee' as const, today, personId: me,
         asset: reader ? asset : { id: asset.id, number: asset.number, name: asset.name, category: asset.category, location: asset.location, condition: asset.condition },
         evidence: evidence.filter(e => e.status === 'linked' || e.uploadedBy === me).map(evidenceMeta),
@@ -255,7 +258,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
         can: { assign: reader && can(op, P.assign, place!) && (w.status === 'reported' || w.status === 'assigned'),
           repair: w.status === 'assigned' && isAssignee(op, w, P.repair),
           signOff: w.status === 'repaired' && !involved && can(op, P.signOff, place!, signOffExtra),
-          signOffHeld: reader && can(op, P.signOff, place!, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }) } };
+          signOffHeld: reader && can(op, P.signOff, place!, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }), gaveItOut } };
     },
 
     // ---- 1. Register a fixed asset (asset custodian / estate clerk), idempotent by request key. ----
@@ -477,6 +480,9 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
       if (doc && [doc.repair?.by, doc.assignee?.personId].includes(me) && can(op, P.signOff, place!, { ...extra, initiatorPersonId: me + ':other' })) {
         return refuse(op, 'self_review_refused', 403, place!, doc.id, woFacts(doc));
       }
+      if (doc && doc.assignee?.assignedBy === me && op.actor.assignment!.role !== eoRole && can(op, P.signOff, place!, extra)) {
+        return refuse(op, 'assigner_sign_off_goes_to_eo', 403, place!, doc.id, woFacts(doc));
+      }
       await require(op, [P.signOff], place, ref, extra);
       const w = doc!, authority = decide(op, P.signOff, place!, extra);
       const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
@@ -487,6 +493,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
         if (fresh.status === 'closed') throw new Refusal('work_order_already_closed', 409, woFacts(fresh));
         if (fresh.status !== 'repaired' || !fresh.repair) throw new Refusal('work_order_not_repaired', 409, { status: fresh.status });
         if (fresh.repair.by === me || fresh.assignee?.personId === me) throw new Refusal('self_review_refused', 403);
+        if (fresh.assignee?.assignedBy === me && op.actor.assignment!.role !== eoRole) throw new Refusal('assigner_sign_off_goes_to_eo', 403);
         const at = op.at.toISOString();
         const asset = (await tx.get('assets', fresh.assetId))!;
         let result: WorkOrder;

@@ -1701,6 +1701,7 @@ const formErrors = {
   invalid_deposit_date: 'Choose the deposit or settlement date (not in the future).',
   remittance_not_in_review: 'This remittance has already been decided.',
   self_review_refused: 'You prepared or raised this; a different authorized reviewer must decide it.',
+  assigner_sign_off_goes_to_eo: 'You gave this repair to the worker, so the Executive Officer signs it off.',
   box_code_taken: 'A box with this code already exists at this temple.',
   box_already_open: 'This box is already open for counting.',
   seal_number_required: 'Enter the seal number.',

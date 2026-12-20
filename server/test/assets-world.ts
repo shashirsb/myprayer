@@ -8,7 +8,7 @@ import { encodeJpeg } from '../src/receipt-image-process.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
 export type Names = Map<string, string>;
-const jpeg = (seed: number) => encodeJpeg({ width: 320, height: 240, rgb: Uint8Array.from({ length: 320 * 240 * 3 }, (_, i) => ((Math.floor(i / 3) % 320) * 255 / 320 + seed * 37) & 255) }, 85);
+export const jpeg = (seed: number) => encodeJpeg({ width: 320, height: 240, rgb: Uint8Array.from({ length: 320 * 240 * 3 }, (_, i) => ((Math.floor(i / 3) % 320) * 255 / 320 + seed * 37) & 255) }, 85);
 
 export async function assetsWorld() {
   const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [] } });
