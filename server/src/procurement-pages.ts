@@ -28,6 +28,8 @@ type Controls = Awaited<ReturnType<H['tenderControls']['view']>>;
 export const procurementBoardUrl = '/temple/procurement';
 export const tenderMarketBoardUrl = '/temple/tender-market';
 const money = (minor: number | null | undefined) => minor === null || minor === undefined ? '—' : rupees(minor);
+// Whole rupees without paise when there are none (Assets bills, mockup W5).
+const whole = (minor: number) => '₹' + (minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const textarea = (name: string, text: string, attrs = '', value = '') => `<label>${e(text)} <textarea name="${e(name)}" ${attrs}>${e(value)}</textarea></label>`;
 const reason = `<label>Reason (you can change it) <input name="reason" value="Checked the details against the budget and the request." required minlength="5" maxlength="300" autocomplete="off"></label>`;
 const decision = select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]);
@@ -169,7 +171,9 @@ function onboardingDrawer(v: Board) {
 }
 // Maintenance contractor bills (M08-03): its own page, so contractors reach it without the procurement board.
 // `o`: shown from Assets (back link to Assets today, forms refresh the page they are on).
-function maintenancePage(v: Maint, name: string, o: { home?: string; homeLabel?: string; stay?: boolean } = {}) {
+// From Assets: `orders` names each work order's asset and sign-off day, `checker` is who checks bills (by name), both for mockup W5's wording.
+type BillsOptions = { home?: string; homeLabel?: string; stay?: boolean; orders?: Record<string, { asset: string; signedOff?: string }>; checker?: string };
+function maintenancePage(v: Maint, name: string, o: BillsOptions = {}) {
   const module = v.moduleState === 'active' ? '' : `<p class="note" data-maintenance-module="${e(v.moduleState)}">Maintenance billing is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: bills cannot be submitted or paid until the Ministry activates it.</p>`;
   const bills = v.bills.map(b => [`<span data-maint-bill="${e(b.number)}:${b.status}${b.held ? ':held' : ''}">${e(b.number)}</span><br><small>${e(b.vendor)} · ${e(b.workOrderNumber)} · ${e(b.vendorInvoiceRef)}</small>`,
     money(b.netMinor), money(b.taxMinor), money(b.tdsMinor), money(b.payableMinor), statusChip(b.status) + (b.held ? ' ' + chip('Held for rework', 'warn') : '')]);
@@ -177,8 +181,8 @@ function maintenancePage(v: Maint, name: string, o: { home?: string; homeLabel?:
   const blocks: string[] = [];
   const billed = new Set(v.bills.filter(b => b.status !== 'rejected').map(b => b.workOrderId));
   const open = v.billable.filter(w => !billed.has(w.id));
-  if (v.can.submit && open.length) blocks.push(section('Bill a signed-off work order', form('/v1/maintenance/bills', 'maint-bill-submit', hidden('requestKey', key('mb')) + select('workOrder', 'Work order', open.map(w => [w.id, `${w.number} · ${w.assetNumber}`])) +
-    input('vendorInvoiceRef', 'Your invoice number', 'required maxlength="40"') + input('labour', 'Labour (₹)', 'required inputmode="decimal"') + input('materials', 'Materials (₹)', 'required inputmode="decimal" value="0"'), 'Submit bill')));
+  if (v.can.submit && open.length) blocks.push(section(o.stay ? 'Send a bill for a signed-off repair' : 'Bill a signed-off work order', form('/v1/maintenance/bills', 'maint-bill-submit', hidden('requestKey', key('mb')) + select('workOrder', o.stay ? 'Which repair' : 'Work order', open.map(w => [w.id, `${o.orders?.[w.number]?.asset ? o.orders[w.number]!.asset + ' · ' : ''}${w.number} · ${w.assetNumber}`])) +
+    input('vendorInvoiceRef', 'Your invoice number', 'required maxlength="40"') + input('labour', 'Labour (₹)', 'required inputmode="decimal"') + input('materials', 'Materials (₹)', 'required inputmode="decimal" value="0"'), o.stay ? 'Send the bill' : 'Submit bill')));
   const submitted = v.bills.filter(b => b.status === 'submitted');
   if (v.can.verify && submitted.length) blocks.push(section('Verify a bill against the repair', form('/v1/maintenance/bills/verify', 'maint-bill-verify', select('bill', 'Bill', submitted.map(b => [b.id, `${b.number} · ${money(b.payableMinor)}`])) +
     select('outcome', 'Outcome', [['accept', 'Verified'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record verification')));
@@ -195,16 +199,18 @@ function maintenancePage(v: Maint, name: string, o: { home?: string; homeLabel?:
   }
   if (o.stay) {
     // From Assets (mockup W5): one card with the bills in plain words, then each action as its own card. Same forms, refreshing this page.
-    const words: Record<string, string> = { submitted: 'Being checked against the repair', verified: 'Checked, waiting for approval', approved: 'Approved, waiting for payment', rejected: 'Sent back', paid: 'Paid', payout_failed: 'Payment failed, being retried' };
+    const words: Record<string, string> = { submitted: o.checker ? 'Being checked by ' + o.checker : 'Being checked against the repair', verified: 'Checked, waiting for approval', approved: 'Approved, waiting for payment', rejected: 'Sent back', paid: 'Paid', payout_failed: 'Payment failed, being retried' };
     const card = (title: string, body: string) => `<div class="pa-card"><h2>${e(title)}</h2>${body}</div>`;
-    const rows = v.bills.map(b => `<tr><td><b>${e(b.workOrderNumber)}</b><br><small>${e(b.assetNumber)} · ${e(b.vendor)}</small></td><td><span data-maint-bill="${e(b.number)}:${b.status}${b.held ? ':held' : ''}">${e(b.vendorInvoiceRef)}</span><br><small>${e(b.number)}</small></td><td>${money(b.payableMinor)}<br><small>net ${money(b.netMinor)} · GST ${money(b.taxMinor)} · TDS ${money(b.tdsMinor)}</small></td><td>${chip(words[b.status] ?? b.status, b.status === 'paid' ? 'neutral' : b.status === 'rejected' || b.status === 'payout_failed' ? 'danger' : 'warn')}${b.held ? ' ' + chip('Held for rework', 'warn') : ''}</td></tr>`).join('');
+    const orderOf = (b: Maint['bills'][number]) => o.orders?.[b.workOrderNumber];
+    const rows = v.bills.map(b => `<tr><td><b>${e(orderOf(b)?.asset ?? b.assetNumber)}</b><br><small>${e(b.workOrderNumber)}${orderOf(b)?.signedOff ? ' · signed off ' + e(orderOf(b)!.signedOff!) : ''}${v.mode === 'contractor' ? '' : ' · ' + e(b.vendor)}</small></td><td><span data-maint-bill="${e(b.number)}:${b.status}${b.held ? ':held' : ''}">${e(b.vendorInvoiceRef)}</span></td><td>${whole(b.payableMinor)}</td><td>${chip(words[b.status] ?? b.status, b.status === 'paid' ? 'neutral' : b.status === 'rejected' || b.status === 'payout_failed' ? 'danger' : 'warn')}${b.held ? ' ' + chip('Held for rework', 'warn') : ''}</td></tr>`).join('');
     const list = rows ? `<table class="am-plain" data-maint-bills><thead><tr><th>Repair</th><th>Bill</th><th>Amount</th><th>Where it stands</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="pa-none">No bills yet.</p>';
     const rw = v.reworks.length ? card('Warranty reworks', `<table class="am-plain" data-reworks><thead><tr><th>Rework</th><th>What failed</th><th>Now</th></tr></thead><tbody>${v.reworks.map(r => `<tr><td><span data-rework="${e(r.number)}:${r.status}">${e(r.number)}</span><br><small>${e(r.workOrderNumber)}</small></td><td>${e(r.description)}</td><td>${statusChip(r.status)}</td></tr>`).join('')}</tbody></table>`) : '';
     const acts = blocks.join('').replaceAll('<section class="section"', '<div class="pa-card"').replaceAll('</section>', '</div>').replaceAll('<form ', '<form data-stay-here ');
     const mine = v.mode === 'contractor';
+    const ceiling = typeof (v as { ceilingMinor?: number }).ceilingMinor === 'number' ? ` Above ${whole((v as { ceilingMinor: number }).ceilingMinor)} needs a works tender.` : '';
     return drawer({ id: 'page-title', title: mine ? 'My bills' : 'Contractor bills', subtitle: name, close: o.home ?? '/temple', back: o.home ?? '/temple', backLabel: o.homeLabel ?? 'Overview',
       body: `<p class="assets-lead">${mine ? 'Your bills for repairs you finished, and where each one is.' : 'Contractors bill signed-off repairs; the maintenance administrator checks each bill against the repair; it is then approved and paid.'}</p>` + module +
-        `<div class="pa-page" data-am-page="bills">${card(mine ? 'My bills' : 'Bills', `<p class="pa-lead">Bills are for repairs that are signed off.</p>` + list)}${rw}${acts}</div>` });
+        `<div class="pa-page" data-am-page="bills">${card(mine ? 'My bills' : 'Bills', `<p class="pa-lead">Bills are for repairs that are signed off.${e(ceiling)}</p>` + list)}${rw}${acts}</div>` });
   }
   const page = drawer({ id: 'page-title', title: 'Maintenance contractor bills', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: o.home ?? '/temple', back: o.home ?? '/temple', backLabel: o.homeLabel ?? 'Overview',
     body: `<p class="note">${v.mode === 'contractor' ? 'You see the work orders assigned to you that were signed off: bill them, and rectify any warranty rework.' : 'Contractors bill signed-off work orders; the maintenance supervisor verifies; finance approves within authority; the accountant releases a simulated payout. A warranty rework holds an unpaid bill. Rules PX-7 and PX-12 are provisional.'}</p>` + module +

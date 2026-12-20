@@ -14,6 +14,11 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/check",
+    "/temple/assets/check?asset={asset being repaired}",
+    "/temple/assets/check?asset={asset discrepancy}",
+    "/temple/assets/check?asset={asset fault reported}",
+    "/temple/assets/check?asset={asset no custodian}",
+    "/temple/assets/check?asset={asset not verified}",
     "/temple/assets/items/{asset no custodian}",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/planned",
@@ -197,10 +202,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -314,10 +319,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -469,10 +474,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -625,10 +630,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -780,10 +785,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -1023,19 +1028,8 @@
     "/temple/assets/bills",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -1200,19 +1194,8 @@
     "/temple/assets/bills",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -1369,19 +1352,8 @@
     "/temple/assets/bills",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -1400,19 +1372,8 @@
     "/temple/assets/bills",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -1431,19 +1392,8 @@
     "/temple/assets/bills",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -1462,19 +1412,8 @@
     "/temple/assets/bills",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -1502,19 +1441,8 @@
     "/temple/assets/bills",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -1533,19 +1461,8 @@
     "/temple/assets/bills",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -1815,10 +1732,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -1856,10 +1773,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -2205,10 +2122,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -2244,10 +2161,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -2283,10 +2200,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -2323,10 +2240,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -2362,10 +2279,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -2448,16 +2365,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -2475,16 +2382,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -2502,16 +2399,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -2529,16 +2416,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -2556,16 +2433,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -2583,16 +2450,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -2610,16 +2467,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -2637,16 +2484,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -2811,10 +2648,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -2849,10 +2686,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -3012,10 +2849,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -3051,10 +2888,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -3090,10 +2927,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -3130,10 +2967,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -3169,10 +3006,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -3288,16 +3125,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -3332,16 +3159,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -3376,16 +3193,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -3403,16 +3210,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -3463,16 +3260,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -3523,16 +3310,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -3550,16 +3327,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -3610,16 +3377,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -3784,10 +3541,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -3822,10 +3579,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -4125,10 +3882,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -4241,10 +3998,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -4357,10 +4114,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -4474,10 +4231,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -4590,10 +4347,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -4686,19 +4443,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -4806,19 +4552,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -4918,19 +4653,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -4948,19 +4672,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -4978,19 +4691,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -5008,19 +4710,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -5047,19 +4738,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -5077,19 +4757,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -5345,10 +5014,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -5385,10 +5054,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -5580,6 +5249,11 @@
    "links": [
     "/temple/assets",
     "/temple/assets/check",
+    "/temple/assets/check?asset={asset being repaired}",
+    "/temple/assets/check?asset={asset discrepancy}",
+    "/temple/assets/check?asset={asset fault reported}",
+    "/temple/assets/check?asset={asset no custodian}",
+    "/temple/assets/check?asset={asset not verified}",
     "/temple/assets/items/{asset no custodian}",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/planned",
@@ -5762,10 +5436,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -5878,10 +5552,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -6032,10 +5706,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -6187,10 +5861,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -6341,10 +6015,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -6475,19 +6149,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -6595,19 +6258,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -6707,19 +6359,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -6737,19 +6378,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -6767,19 +6397,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -6797,19 +6416,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -6836,19 +6444,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -6866,19 +6463,8 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
-    "/temple/assets/lifecycle/spares/{spare low}",
     "/temple/assets/lifecycle/tags",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -7134,10 +6720,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -7174,10 +6760,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -7410,6 +6996,11 @@
    "links": [
     "/temple/assets",
     "/temple/assets/check",
+    "/temple/assets/check?asset={asset being repaired}",
+    "/temple/assets/check?asset={asset discrepancy}",
+    "/temple/assets/check?asset={asset fault reported}",
+    "/temple/assets/check?asset={asset no custodian}",
+    "/temple/assets/check?asset={asset not verified}",
     "/temple/assets/lifecycle",
     "/temple/assets/register",
     "/temple/assets/register?show=check",
@@ -7708,16 +7299,6 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -7765,16 +7346,6 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -7822,16 +7393,6 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -7848,16 +7409,6 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -7874,16 +7425,6 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -7900,16 +7441,6 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -7926,16 +7457,6 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -7952,16 +7473,6 @@
     "/temple/assets",
     "/temple/assets/check",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -8308,10 +7819,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -8348,10 +7859,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -8388,10 +7899,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -8429,10 +7940,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -8469,10 +7980,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -8630,16 +8141,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
     "/temple/assets/lifecycle/transfers/{move in transit}",
@@ -8685,16 +8186,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
     "/temple/assets/lifecycle/transfers/{move in transit}",
@@ -8740,16 +8231,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
     "/temple/assets/lifecycle/transfers/{move in transit}",
@@ -8768,16 +8249,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
     "/temple/assets/lifecycle/transfers/{move in transit}",
@@ -8796,16 +8267,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
     "/temple/assets/lifecycle/transfers/{move in transit}",
@@ -8824,16 +8285,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
     "/temple/assets/lifecycle/transfers/{move in transit}",
@@ -8852,16 +8303,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
     "/temple/assets/lifecycle/transfers/{move in transit}",
@@ -8880,16 +8321,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/planned",
     "/temple/assets/lifecycle/transfers/{move in transit}",
@@ -9068,10 +8499,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -9107,10 +8538,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -9344,10 +8775,10 @@
        "maxlength": "400"
       },
       "conditionAfter": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "good",
+        "good (chosen)",
         "fair",
         "poor",
         "unserviceable"
@@ -9794,16 +9225,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -9820,16 +9241,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -9846,16 +9257,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -9872,16 +9273,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -9898,16 +9289,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -9924,16 +9305,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -9950,16 +9321,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -9976,16 +9337,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -10388,7 +9739,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10412,7 +9762,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10436,7 +9785,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10460,7 +9808,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10517,7 +9864,6 @@
     }
    ],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10574,7 +9920,6 @@
     }
    ],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10598,7 +9943,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10655,7 +9999,6 @@
     }
    ],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10679,7 +10022,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/spares/{spare low}"
@@ -10702,7 +10044,6 @@
     }
    ],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10751,7 +10092,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/spares/{spare low}"
@@ -10774,7 +10114,6 @@
     }
    ],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
     "/temple/assets/lifecycle/assets/{asset being moved}",
@@ -10794,7 +10133,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle"
    ]
@@ -10803,7 +10141,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle"
    ]
@@ -10864,7 +10201,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -10888,7 +10224,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -10912,7 +10247,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -10936,7 +10270,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -10960,7 +10293,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -10984,7 +10316,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -11008,7 +10339,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -11032,7 +10362,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -11056,7 +10385,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/depreciation",
     "/temple/assets/lifecycle/spares/{spare low}"
@@ -11079,7 +10407,6 @@
     }
    ],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -11128,7 +10455,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/depreciation",
     "/temple/assets/lifecycle/spares/{spare low}"
@@ -11151,7 +10477,6 @@
     }
    ],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/assets/{asset being moved}",
     "/temple/assets/lifecycle/assets/{asset being repaired}",
@@ -11176,15 +10501,18 @@
      "fixed": {},
      "fields": {
       "financialYear": {
-       "type": "text",
+       "type": "select",
        "required": true,
-       "pattern": "\\d{4}-\\d{2}"
+       "choices": [
+        "2025-26",
+        "2024-25",
+        "2023-24"
+       ]
       }
      }
     }
    ],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/depreciation"
    ]
@@ -11193,7 +10521,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle/depreciation"
    ]
@@ -11261,10 +10588,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -11299,10 +10626,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -11337,10 +10664,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -11376,10 +10703,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -11414,10 +10741,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -11494,16 +10821,6 @@
    "links": [
     "/temple/assets",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -11520,16 +10837,6 @@
    "links": [
     "/temple/assets",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -11546,16 +10853,6 @@
    "links": [
     "/temple/assets",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -11572,16 +10869,6 @@
    "links": [
     "/temple/assets",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -11598,16 +10885,6 @@
    "links": [
     "/temple/assets",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -11624,16 +10901,6 @@
    "links": [
     "/temple/assets",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -11650,16 +10917,6 @@
    "links": [
     "/temple/assets",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -11676,16 +10933,6 @@
    "links": [
     "/temple/assets",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -11843,10 +11090,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -11880,10 +11127,10 @@
        "maxlength": "300"
       },
       "severity": {
-       "type": "select",
+       "type": "radio",
        "required": true,
        "choices": [
-        "normal",
+        "normal (chosen)",
         "high",
         "urgent"
        ]
@@ -12130,16 +11377,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -12156,16 +11393,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -12182,16 +11409,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -12208,16 +11425,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -12234,16 +11441,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -12260,16 +11457,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -12286,16 +11473,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -12312,16 +11489,6 @@
     "/temple/assets",
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/disposals/{disposal proposed}",
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
@@ -12788,8 +11955,7 @@
     "/temple/assets/lifecycle",
     "/temple/assets/register",
     "/temple/assets/register?show=check",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
+    "/temple/assets/repairs"
    ]
   },
   "/temple/assets/new": {

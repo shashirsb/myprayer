@@ -68,7 +68,7 @@ export function ministryNav(a: MinistryAssignment, caps: { approvals?: boolean; 
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', href: '/ministry/grievances', match: ['/ministry/grievances'] });
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', match: ['/ministry/devotee'], links: [
     ...(caps.review ? [{ label: 'Offering revisions', href: '/ministry/devotee/revisions' }] : []), { label: 'Rules DS-1 to DS-12', href: '/ministry/devotee/rules' } ] });
-  if (caps.assets) nav.push({ id: 'assets', label: 'Temple assets and maintenance', icon: 'wrench', href: '/ministry/assets', match: ['/ministry/assets'] });
+  if (caps.assets) nav.push({ id: 'assets', label: 'Assets', icon: 'wrench', href: '/ministry/assets', match: ['/ministry/assets'] });
   const others = allowed.filter(m => ['inspections', 'finance', 'governance', 'performance'].includes(m.id));
   if (others.length) nav.push({ id: 'modules', label: 'Oversight modules', icon: 'modules', links: others.map(m => ({ label: m.title, href: m.href })) });
   if (allowed.some(m => m.id === 'audit')) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', href: '/audit', match: ['/audit'] });

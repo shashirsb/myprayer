@@ -144,7 +144,10 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
         && addDays((retiredAssets.get(e.assetId)!.disposedAt ?? today).slice(0, 10), st.evidenceRetentionYears * 365) < today);
       await store.record(event(op, 'allowed', place, temple.id, { assets: assets.length, pendingValuations: valuations.filter(v => v.pending).length, schedules: schedules.length, spares: spares.length }));
       const approveExtra = { initiatorPersonId: 'read-only:' + me, amountMinor: 0 };
-      return { temple, destinations, today, personId: me, financialYear: financialYear(today), settings: st, sources: s.sources, missing: s.missing, productionReady: s.productionReady,
+      // Temple names for transfers in and out (screens said "temple syn-temple-b"); names only, from the registry.
+      const otherTemples = [...new Set([...transfers.map(t => t.toInstitution), ...incoming.map(t => t.institution)].filter((x): x is string => !!x && x !== temple.id))];
+      const templeNames: Record<string, string> = Object.fromEntries((await Promise.all(otherTemples.map(async id => [id, (await options.registry.temple(id))?.name ?? id]))));
+      return { temple, destinations, templeNames, today, personId: me, financialYear: financialYear(today), settings: st, sources: s.sources, missing: s.missing, productionReady: s.productionReady,
         assets: assets.sort((a, b) => a.seq - b.seq).map(a => ({ id: a.id, number: a.number, name: a.name, category: a.category, location: a.location, status: a.status, custodian: a.custodian?.personId ?? null,
           verificationState: verificationState(a, today).state, valuation: a.valuation ?? null, bookValueMinor: a.valuation ? bookValue(a.valuation, today) : null, inTransitTo: a.inTransitTo ?? null,
           evidenceHold: a.evidenceHold ?? null, tag: tags.find(t => t.assetId === a.id && t.status === 'active')?.code ?? null, openWorkOrderId: a.openWorkOrderId ?? null })),

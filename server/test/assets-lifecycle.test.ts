@@ -169,7 +169,9 @@ test('M08-01 disposal and transfers: no disposal with open work, independent app
   // Screens: the lifecycle page and its drawers render for the custodian and the approver; another temple's drawer is not found.
   const pageA = await x.h.request('/temple/assets/lifecycle', x.clerk.a);
   assert.equal(pageA.status, 200);
-  assert.ok(pageA.text.includes('data-lifecycle-assets') && pageA.text.includes('data-transfer-status="' + t.number + ':received"'));
+  // Values and approvals lists the transfer; the lifecycle assets list moved to QR tags (and stays on Values for staff without the register).
+  assert.ok(pageA.text.includes('data-transfer-status="' + t.number + ':received"'));
+  assert.ok((await x.h.request('/temple/assets/lifecycle/tags', x.clerk.a)).text.includes('data-lifecycle-assets'));
   for (const url of ['/assets/' + fan.id, '/disposals/' + d.id, '/transfers/' + t.id, '/valuations/' + pv.id]) assert.equal((await x.h.request('/temple/assets/lifecycle' + url, x.finance.a)).status, 200, url);
   assert.equal((await x.h.request('/temple/assets/lifecycle/assets/' + fan.id, x.clerk2b)).status, 404);
   assert.ok((await x.h.request('/temple/assets', x.clerk.a)).text.includes('data-asset-lifecycle'));

@@ -104,7 +104,7 @@ import { storesPolicy } from './stores-policy.ts';
 import { assetsPolicy } from './assets-policy.ts';
 import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
 import { assetRoles } from './assets-path.ts';
-import { assetLifecyclePage, lifecycleWaiting } from './assets-lifecycle-pages.ts';
+import { assetLifecyclePage, lifecycleMine, lifecycleWaiting } from './assets-lifecycle-pages.ts';
 import { estatePolicy } from './estate-policy.ts';
 import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
 import { grievancePolicy } from './grievance-policy.ts';
@@ -1997,7 +1997,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Module 8 lifecycle pages name people (src/assets-path.ts); same page and checks as through extraTemplePage, with the roster lookup.
           if (a === 'assets' && b === 'lifecycle' && !(c === 'tags' && d?.endsWith('.svg'))) {
             const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));
-            const life = await assetLifecyclePage(hospitality.assetLifecycle, session, name, [c, d].map(x => x === undefined ? x : decodeURIComponent(x)), people);
+            const billsHere = c === 'depreciation' && !d && caps.assetsBills && !caps.assetsRegister;
+            const life = await assetLifecyclePage(hospitality.assetLifecycle, session, name, [c, d].map(x => x === undefined ? x : decodeURIComponent(x)), people, {
+              register: !!caps.assetsRegister, home: caps.assets ? '/temple/assets' : null,
+              bills: billsHere ? (await hospitality.maintenanceBills.view(session)).bills.map(b => ({ id: b.id, vendor: b.vendor, asset: b.assetNumber, order: b.workOrderNumber, payableMinor: b.payableMinor, status: b.status })) : undefined });
             if (!life) return notFound();
             return page(life.main, life.drawer);
           }
@@ -2019,11 +2022,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Contractor bills from Assets (same page, forms and checks as Procurement › Maintenance bills; forms refresh this page).
           if (b === 'bills' && !c) {
             if (!caps.assetsBills) return notFound();
-            return page(maintenanceBillsPage(await hospitality.maintenanceBills.view(session), name, { home: '/temple/assets', homeLabel: 'Assets today', stay: true }));
+            // Each bill's repair by asset name and sign-off day, and who checks bills by name (mockup W5); read-only lookups.
+            const ov = caps.assets ? await hospitality.assets.overview(session).catch(() => null) : null;
+            const orders = Object.fromEntries((ov?.workOrders ?? []).map(w => [w.number, { asset: w.assetName, signedOff: w.signOff ? new Date(w.signOff.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : undefined }]));
+            const checker = (people as Record<string, { name: string }[]>)['maintenance-administrator']?.[0]?.name.split(' ')[0];
+            return page(maintenanceBillsPage(await hospitality.maintenanceBills.view(session), name, { ...(caps.assets ? { home: '/temple/assets', homeLabel: 'Assets today' } : { home: '/temple', homeLabel: 'Today' }), stay: true, orders, checker }));
           }
           const life = hospitality.assetLifecycle;
           const routed = await assetsTemplePage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), people, query, {
-            waiting: caps.assetsLifecycle ? async () => lifecycleWaiting(await life.overview(session), people) : undefined, scan: !!caps.assetsTags && !!caps.assetsLifecycle, eoSigns: !!active.eoFinal, decider: active.role === 'executive-officer',
+            waiting: caps.assetsLifecycle ? async () => lifecycleWaiting(await life.overview(session), people) : undefined,
+            mine: caps.assetsLifecycle ? async () => lifecycleMine(await life.overview(session), people) : undefined,
+            assetLife: caps.assetsLifecycle ? async id => { const o = await life.overview(session); const x = o.assets.find(a => a.id === id); if (!x) return null;
+              return { value: x.valuation ? '₹' + ((x.bookValueMinor ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : null, tag: x.tag, planned: o.schedules.filter(sc => sc.assetNumber === x.number && sc.active).length }; } : undefined,
+            scan: !!caps.assetsTags && !!caps.assetsLifecycle, eoSigns: !!active.eoFinal, decider: active.role === 'executive-officer',
             bills: caps.assetsBills ? async () => { const bl = (await hospitality.maintenanceBills.view(session)).bills.filter(x => x.status === 'verified' || x.status === 'approved');
               return { count: bl.length, amountMinor: bl.reduce((n, x) => n + x.payableMinor, 0) }; } : undefined });
           if (!routed) return notFound();

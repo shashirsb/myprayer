@@ -1207,3 +1207,49 @@ form.am-pick-asset select{width:100%;max-width:100%}
 .am-half{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 @media (min-width:1000px){.am-half{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 main:has([data-am-page]) .person-grid .person-nophone{display:none}
+/* Assets and maintenance, second pass against the approved mockup (laptop comparison 20 Dec) */
+main:has([data-am-page]) .pa-card>h2{font-size:20px;font-weight:700}
+main:has([data-am-page]) .chip{border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;white-space:nowrap}
+main:has([data-am-page]) .chip::before{display:none}
+main:has([data-am-page]) .chip.chip-warn{background:#fff3c4;color:#1a1a1a;border:1px solid #f0d36a}
+main:has([data-am-page]) .chip.chip-danger{background:#fde8eb;color:#8f0b20;border:1px solid #f0b3bd}
+main:has([data-am-page]) .chip.chip-neutral,main:has([data-am-page]) .chip.chip-ok{background:#eee;color:#1a1a1a;border:0}
+main:has([data-am-page]) .chip.am-on{background:#1a1a1a;color:#fff;border:0}
+.am-people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.am-person{display:flex;gap:10px;align-items:center;border:1px solid #e3e3e3;border-radius:10px;padding:10px 12px;background:#fff}
+.am-person>span{width:34px;height:34px;flex:none;border-radius:50%;background:#1a1a1a;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.am-person b{display:block;font-size:14px}.am-person small{display:block;font-size:12px;color:#555}
+.am-bar .am-gap{flex:1}
+.am-find input{min-width:320px;min-height:44px;padding:10px 14px;border:1px solid #8c8c8c;border-radius:8px;font:inherit}
+a.am-name{color:#1a1a1a;text-decoration:none}a.am-name:hover,a.am-name:focus-visible{text-decoration:underline}
+.am-plain th{background:none;color:#555;font-size:12px;font-weight:700;text-transform:none}
+fieldset.am-choice{border:0;padding:0;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px}
+fieldset.am-choice legend{font-weight:700;margin-bottom:6px;padding:0}
+fieldset.am-choice label{position:relative;display:inline-flex}
+fieldset.am-choice input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+fieldset.am-choice span{padding:10px 16px;border-radius:8px;font-weight:700;font-size:14px;background:#fff;border:1px solid #bdbdbd;color:#1a1a1a}
+fieldset.am-choice input:checked+span{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+fieldset.am-choice input:focus-visible+span{outline:3px solid #ffcd00;outline-offset:2px}
+.am-hint,.am-small{display:block;font-size:13px;color:#555;font-weight:400}
+.am-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.am-two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+main:has([data-am-page]) .am-capture{border:0;padding:0;margin:0 0 10px;background:none}
+main:has([data-am-page]) .am-capture .image-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+main:has([data-am-page]) .am-capture [data-image-camera]{background:#1a1a1a;border-color:#1a1a1a;color:#fff}
+main:has([data-am-page]) .am-photos{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+main:has([data-am-page]) .am-photos .receipt-photo{width:120px}
+main:has([data-am-page]) .am-photos .receipt-photo img{width:120px;height:90px;object-fit:cover;border-radius:8px}
+.am-btns{display:flex;gap:8px;flex-wrap:wrap}
+.am-two-btn{display:flex;gap:8px;flex-wrap:nowrap}
+a.am-cancel{margin-left:10px}
+.am-short{display:none}
+@media (max-width:700px){.am-long{display:none}.am-short{display:inline}.am-people,.am-three,.am-two-col{grid-template-columns:1fr}.am-find input{min-width:0;width:100%}}
+.am-js .am-pick-asset button{display:none}
+.app fieldset.am-choice{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;width:auto}
+.app fieldset.am-choice>label{display:inline-flex;width:auto;flex:none;margin:0;grid-column:auto}
+.app fieldset.am-choice>legend{float:left;width:100%}
+html.am-js .am-pick-asset button[type=submit]{display:none!important}
+.am-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.am-actions a.am-cancel{margin:0}
+main:has([data-am-page]) .pa-job>div:last-child{max-width:45%}main:has([data-am-page]) .pa-job .chip{white-space:normal;text-align:center}
+.app fieldset.am-choice.yes-no{border:0;padding:0;gap:8px}.app fieldset.am-choice.yes-no>legend{padding:0;font-weight:700}
