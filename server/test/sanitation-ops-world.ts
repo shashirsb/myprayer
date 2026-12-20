@@ -24,7 +24,7 @@ export async function opsWorld() {
 
   // An engagement drafted by the officer and approved by the appointed administrator (a different person).
   const engagement = async (t: 'a' | 'b' = 'a', areas: string[], fields: Record<string, unknown> = {}) => {
-    const c = (await ok(h.request('/v1/sanitation/contracts', x.officer[t], { requestKey: w.next('ctr'), code: crewEngagementCode, vendorName: 'Synthetic Cleaning Services', vendorRef: crewVendorRef,
+    const c = (await ok(h.request('/v1/sanitation/contracts', x.drafter[t], { requestKey: w.next('ctr'), code: crewEngagementCode, vendorName: 'Synthetic Cleaning Services', vendorRef: crewVendorRef,
       areas, ratePerRoundMinor: 25000, validFrom: addDays(today, -1), validTo: addDays(today, 60), reason: 'Synthetic engagement for local verification', ...fields }), 201)).contract;
     return (await ok(h.request('/v1/sanitation/contracts/decide', x.approver[t], { contract: c.id, decision: 'approve', note: 'Synthetic approval' }), 200)).contract;
   };

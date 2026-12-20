@@ -18,7 +18,7 @@ test('M12-02: onboarding gates the engagement; invoice and payout post to the jo
   await x.checklist('a');
   const a1 = await x.area('a');
   // The engagement cannot be approved before the contractor is onboarded.
-  const draft = (await ok(h.request('/v1/sanitation/contracts', x.officer.a, { requestKey: w.next('ctr'), code: x.crewEngagementCode, vendorName: 'Synthetic Cleaning Services', vendorRef: crewVendorRef,
+  const draft = (await ok(h.request('/v1/sanitation/contracts', x.drafter.a, { requestKey: w.next('ctr'), code: x.crewEngagementCode, vendorName: 'Synthetic Cleaning Services', vendorRef: crewVendorRef,
     areas: [a1.id], ratePerRoundMinor: 25000, validFrom: addDays(x.today, -1), validTo: addDays(x.today, 60), reason: 'Synthetic engagement for local verification' }), 201)).contract;
   assert.equal((await h.request('/v1/sanitation/contracts/decide', x.approver.a, { contract: draft.id, decision: 'approve', note: 'Synthetic approval' })).json().error, 'contractor_onboarding_required');
   // Register and verify the contractor as a vendor, then onboard: a failing simulated bank check, then a clean record decided by another person.
