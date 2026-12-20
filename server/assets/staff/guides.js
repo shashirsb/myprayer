@@ -571,7 +571,7 @@ export const stageButtons = {
   "Reprint": {"Request": ["Request reprint"], "Decision": ["Approve reprint", "Reject", "Approve reprint (invalidates earlier QRs)"], "Print if approved": ["Print approved duplicate"]},
   "Reverse auction": {"Open": ["Start auction"], "Close": ["Close auction"], "Bid": ["Bid"]},
   "Ritual": {"Schedule or cancel": ["Schedule", "Move ritual", "Cancel ritual"], "Record service": ["Record as performed"], "Service profile": ["Save requirement"]},
-  "Ritual restrictions": {"Lift": ["Lift"], "Declare": ["Declare window", "Declare blackout"]},
+  "Ritual restrictions": {"Lift": ["Lift"], "Declare": ["Declare window", "Declare blackout"], "Decide": ["Decide the closure"]},
   "Ritual statement": {"Decision": ["Record decision"], "Prepare": ["Prepare statement"]},
   "Deity home visit": {"Book": ["Book the visit"], "Pay": ["Record payment received"], "Send out": ["Send out now"], "Bring back": ["Record the return", "Mark the problem settled"], "Cancel or refund": ["Cancel the visit", "Approve the refund", "Refuse the refund"]},
   "Deity day rate": {"Add or change": ["Add the deity", "Send to the EO for approval", "Save the new rate", "Send the new rate to the EO", "Pause bookings"], "EO decision": ["Approve", "Reject"]},
