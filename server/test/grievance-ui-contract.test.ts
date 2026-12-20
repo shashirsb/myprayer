@@ -56,6 +56,8 @@ export function grievancePages(r: World['records'], contacts: string[]) {
   const support = [r.bag, r.ring, r.phoneItem, r.watch, r.lostOpen, r.lostMatched, r.mAdultFound, r.mReunited, r.mClosed, r.mChild, r.mElder, r.callOpen, r.callClosed,
     r.exWaiting, r.exApproved, r.exRejected, r.blockWaiting, r.blockActive];
   return ['/temple', g, g + '?lang=kn', g + '/new', ...cases.map(c => g + '/cases/' + c.id), ...contacts.map(c => g + '/cases/' + c + '?contact=1'), g + '/support', g + '/support?lang=kn', ...support.map(s => g + '/support/' + s.id),
+    // Redesign pages: the same forms and links, split over short pages (they do not exist before the redesign).
+    g + '/cases', g + '/cases?lang=kn', g + '/work', g + '/decisions', g + '/missing', g + '/found', g + '/helpline', g + '/lists',
     '/ministry', m, ...cases.map(c => m + '/cases/' + c.id)];
 }
 export const grievanceRoles = (s: World['sessions']): [string, string][] => [
@@ -81,7 +83,8 @@ test('grievances: each role keeps every page, form, field, rule and link it had 
       if (r.status !== 200) { own[key] = { status: r.status }; continue; }
       const body = /<main\b[\s\S]*<\/main>/.exec(r.text)?.[0] ?? r.text;
       nav ??= linksOf(r.text.replace(body, ''), names);
-      const f = formsOf(r.text, names), l = linksOf(body, names);
+      // Links count wherever they stand on the page (the page body or a drawer beside it), except the navigation itself.
+      const f = formsOf(r.text, names), l = linksOf(r.text, names).filter(x => !nav!.includes(x));
       own[key] = { status: 200, forms: f, links: l };
       for (const x of f) forms.add(JSON.stringify(x));
       for (const x of l) links.add(x.replace(today, '{today}'));

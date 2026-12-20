@@ -48,21 +48,44 @@
    "{\"action\":\"/v1/grievances/support/recovery/verify\",\"method\":\"post\",\"fixed\":{\"case\":\"{cWithOfficer}\"},\"fields\":{\"code\":{\"type\":\"text\",\"required\":true,\"pattern\":\"\\\\d{4,8}\",\"inputmode\":\"numeric\"}}}"
   ],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{cAnswered}",
    "/temple/grievances/cases/{cAppealed}",
+   "/temple/grievances/cases/{cAppealed}?contact=1",
    "/temple/grievances/cases/{cClosed}",
+   "/temple/grievances/cases/{cClosed}?contact=1",
    "/temple/grievances/cases/{cEscalated}",
    "/temple/grievances/cases/{cLate}",
    "/temple/grievances/cases/{cNewPlain}",
    "/temple/grievances/cases/{cNew}",
+   "/temple/grievances/cases/{cNew}?contact=1",
    "/temple/grievances/cases/{cOther}",
    "/temple/grievances/cases/{cWithOfficer}",
+   "/temple/grievances/cases/{cWithOfficer}?contact=1",
    "/temple/grievances/new",
    "/temple/grievances/support",
+   "/temple/grievances/support/{bag}",
+   "/temple/grievances/support/{blockWaiting}",
+   "/temple/grievances/support/{callClosed}",
+   "/temple/grievances/support/{callOpen}",
+   "/temple/grievances/support/{exApproved}",
+   "/temple/grievances/support/{exRejected}",
+   "/temple/grievances/support/{exWaiting}",
+   "/temple/grievances/support/{lostMatched}",
+   "/temple/grievances/support/{lostOpen}",
+   "/temple/grievances/support/{mAdultFound}",
+   "/temple/grievances/support/{mChild}",
+   "/temple/grievances/support/{mClosed}",
+   "/temple/grievances/support/{mElder}",
+   "/temple/grievances/support/{mReunited}",
+   "/temple/grievances/support/{phoneItem}",
+   "/temple/grievances/support/{ring}",
+   "/temple/grievances/support/{watch}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
-   "/temples/{temple code}/grievances"
+   "/temples/{temple code}/grievances",
+   "/v1/grievances/support/attachment?id={id}",
+   "/v1/grievances/support/callback-number?id={callOpen}",
+   "/v1/grievances/support/export?id={exApproved}"
   ]
  },
  "second help-desk person": {
@@ -117,21 +140,44 @@
    "{\"action\":\"/v1/grievances/support/recovery/verify\",\"method\":\"post\",\"fixed\":{\"case\":\"{cWithOfficer}\"},\"fields\":{\"code\":{\"type\":\"text\",\"required\":true,\"pattern\":\"\\\\d{4,8}\",\"inputmode\":\"numeric\"}}}"
   ],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{cAnswered}",
    "/temple/grievances/cases/{cAppealed}",
+   "/temple/grievances/cases/{cAppealed}?contact=1",
    "/temple/grievances/cases/{cClosed}",
+   "/temple/grievances/cases/{cClosed}?contact=1",
    "/temple/grievances/cases/{cEscalated}",
    "/temple/grievances/cases/{cLate}",
    "/temple/grievances/cases/{cNewPlain}",
    "/temple/grievances/cases/{cNew}",
+   "/temple/grievances/cases/{cNew}?contact=1",
    "/temple/grievances/cases/{cOther}",
    "/temple/grievances/cases/{cWithOfficer}",
+   "/temple/grievances/cases/{cWithOfficer}?contact=1",
    "/temple/grievances/new",
    "/temple/grievances/support",
+   "/temple/grievances/support/{bag}",
+   "/temple/grievances/support/{blockWaiting}",
+   "/temple/grievances/support/{callClosed}",
+   "/temple/grievances/support/{callOpen}",
+   "/temple/grievances/support/{exApproved}",
+   "/temple/grievances/support/{exRejected}",
+   "/temple/grievances/support/{exWaiting}",
+   "/temple/grievances/support/{lostMatched}",
+   "/temple/grievances/support/{lostOpen}",
+   "/temple/grievances/support/{mAdultFound}",
+   "/temple/grievances/support/{mChild}",
+   "/temple/grievances/support/{mClosed}",
+   "/temple/grievances/support/{mElder}",
+   "/temple/grievances/support/{mReunited}",
+   "/temple/grievances/support/{phoneItem}",
+   "/temple/grievances/support/{ring}",
+   "/temple/grievances/support/{watch}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
-   "/temples/{temple code}/grievances"
+   "/temples/{temple code}/grievances",
+   "/v1/grievances/support/attachment?id={id}",
+   "/v1/grievances/support/callback-number?id={callOpen}",
+   "/v1/grievances/support/export?id={exApproved}"
   ]
  },
  "other temple help desk": {
@@ -144,10 +190,10 @@
    "{\"action\":\"/v1/grievances/support/missing\",\"method\":\"post\",\"fixed\":{\"requestKey\":\"msp-{key}\"},\"fields\":{\"name\":{\"type\":\"text\",\"required\":true,\"maxlength\":\"80\"},\"ageYears\":{\"type\":\"text\",\"pattern\":\"\\\\d{1,3}\",\"inputmode\":\"numeric\"},\"description\":{\"type\":\"textarea\",\"required\":true,\"minlength\":\"5\",\"maxlength\":\"400\"},\"lastSeenAt\":{\"type\":\"text\",\"required\":true,\"minlength\":\"3\",\"maxlength\":\"120\"},\"reporterName\":{\"type\":\"text\",\"required\":true,\"minlength\":\"2\",\"maxlength\":\"80\"},\"reporterPhone\":{\"type\":\"text\",\"required\":true,\"pattern\":\"[6-9]\\\\d{9}\",\"inputmode\":\"numeric\"},\"consent\":{\"type\":\"checkbox\",\"choices\":[\"yes\"]},\"kind\":{\"type\":\"select\",\"required\":true,\"choices\":[\"child\",\"elderly\",\"disabled\",\"adult\"]}}}"
   ],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{id}",
    "/temple/grievances/new",
    "/temple/grievances/support",
+   "/temple/grievances/support/{blockActive}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
    "/temples/TR-SYN-STATE-000002/grievances"
@@ -165,19 +211,33 @@
    "{\"action\":\"/v1/grievances/cases/respond\",\"method\":\"post\",\"fixed\":{\"case\":\"{cWithOfficer}\",\"version\":\"2\",\"requestKey\":\"grs-{key}\"},\"fields\":{\"text\":{\"type\":\"textarea\",\"required\":true,\"minlength\":\"10\",\"maxlength\":\"2000\"}}}"
   ],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{cAnswered}",
    "/temple/grievances/cases/{cAppealed}",
    "/temple/grievances/cases/{cClosed}",
+   "/temple/grievances/cases/{cClosed}?contact=1",
    "/temple/grievances/cases/{cEscalated}",
    "/temple/grievances/cases/{cLate}",
    "/temple/grievances/cases/{cNewPlain}",
    "/temple/grievances/cases/{cNew}",
    "/temple/grievances/cases/{cOther}",
    "/temple/grievances/cases/{cWithOfficer}",
+   "/temple/grievances/cases/{cWithOfficer}?contact=1",
+   "/temple/grievances/support/{bag}",
+   "/temple/grievances/support/{exApproved}",
+   "/temple/grievances/support/{exRejected}",
+   "/temple/grievances/support/{exWaiting}",
+   "/temple/grievances/support/{mAdultFound}",
+   "/temple/grievances/support/{mChild}",
+   "/temple/grievances/support/{mClosed}",
+   "/temple/grievances/support/{mElder}",
+   "/temple/grievances/support/{mReunited}",
+   "/temple/grievances/support/{phoneItem}",
+   "/temple/grievances/support/{ring}",
+   "/temple/grievances/support/{watch}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
-   "/temples/{temple code}/grievances"
+   "/temples/{temple code}/grievances",
+   "/v1/grievances/support/attachment?id={id}"
   ]
  },
  "second grievance officer": {
@@ -186,7 +246,6 @@
    "{\"action\":\"/v1/grievances/cases/respond\",\"method\":\"post\",\"fixed\":{\"case\":\"{cOther}\",\"version\":\"2\",\"requestKey\":\"grs-{key}\"},\"fields\":{\"text\":{\"type\":\"textarea\",\"required\":true,\"minlength\":\"10\",\"maxlength\":\"2000\"}}}"
   ],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{cAnswered}",
    "/temple/grievances/cases/{cAppealed}",
    "/temple/grievances/cases/{cClosed}",
@@ -196,6 +255,18 @@
    "/temple/grievances/cases/{cNew}",
    "/temple/grievances/cases/{cOther}",
    "/temple/grievances/cases/{cWithOfficer}",
+   "/temple/grievances/support/{bag}",
+   "/temple/grievances/support/{exApproved}",
+   "/temple/grievances/support/{exRejected}",
+   "/temple/grievances/support/{exWaiting}",
+   "/temple/grievances/support/{mAdultFound}",
+   "/temple/grievances/support/{mChild}",
+   "/temple/grievances/support/{mClosed}",
+   "/temple/grievances/support/{mElder}",
+   "/temple/grievances/support/{mReunited}",
+   "/temple/grievances/support/{phoneItem}",
+   "/temple/grievances/support/{ring}",
+   "/temple/grievances/support/{watch}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
    "/temples/{temple code}/grievances"
@@ -204,7 +275,6 @@
  "other temple grievance officer": {
   "forms": [],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{id}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
@@ -217,7 +287,6 @@
    "{\"action\":\"/v1/grievances/support/exports/decide\",\"method\":\"post\",\"fixed\":{\"export\":\"{exWaiting}\",\"decision\":\"reject\"},\"fields\":{\"reason\":{\"type\":\"text\",\"required\":true,\"minlength\":\"5\",\"maxlength\":\"250\"}}}"
   ],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{cAnswered}",
    "/temple/grievances/cases/{cAppealed}",
    "/temple/grievances/cases/{cClosed}",
@@ -228,17 +297,31 @@
    "/temple/grievances/cases/{cOther}",
    "/temple/grievances/cases/{cWithOfficer}",
    "/temple/grievances/support",
+   "/temple/grievances/support/{bag}",
+   "/temple/grievances/support/{blockWaiting}",
+   "/temple/grievances/support/{exApproved}",
+   "/temple/grievances/support/{exRejected}",
+   "/temple/grievances/support/{exWaiting}",
+   "/temple/grievances/support/{mAdultFound}",
+   "/temple/grievances/support/{mChild}",
+   "/temple/grievances/support/{mClosed}",
+   "/temple/grievances/support/{mElder}",
+   "/temple/grievances/support/{mReunited}",
+   "/temple/grievances/support/{phoneItem}",
+   "/temple/grievances/support/{ring}",
+   "/temple/grievances/support/{watch}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
-   "/temples/{temple code}/grievances"
+   "/temples/{temple code}/grievances",
+   "/v1/grievances/support/export?id={exApproved}"
   ]
  },
  "other temple executive officer": {
   "forms": [],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{id}",
    "/temple/grievances/support",
+   "/temple/grievances/support/{blockActive}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
    "/temples/TR-SYN-STATE-000002/grievances"
@@ -253,7 +336,6 @@
    "{\"action\":\"/v1/grievances/support/found-items/release\",\"method\":\"post\",\"fixed\":{\"item\":\"{ring}\"},\"fields\":{}}"
   ],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{cAnswered}",
    "/temple/grievances/cases/{cAppealed}",
    "/temple/grievances/cases/{cClosed}",
@@ -264,9 +346,23 @@
    "/temple/grievances/cases/{cOther}",
    "/temple/grievances/cases/{cWithOfficer}",
    "/temple/grievances/support",
+   "/temple/grievances/support/{bag}",
+   "/temple/grievances/support/{blockWaiting}",
+   "/temple/grievances/support/{exApproved}",
+   "/temple/grievances/support/{exRejected}",
+   "/temple/grievances/support/{exWaiting}",
+   "/temple/grievances/support/{mAdultFound}",
+   "/temple/grievances/support/{mChild}",
+   "/temple/grievances/support/{mClosed}",
+   "/temple/grievances/support/{mElder}",
+   "/temple/grievances/support/{mReunited}",
+   "/temple/grievances/support/{phoneItem}",
+   "/temple/grievances/support/{ring}",
+   "/temple/grievances/support/{watch}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
-   "/temples/{temple code}/grievances"
+   "/temples/{temple code}/grievances",
+   "/v1/grievances/support/export?id={exApproved}"
   ]
  },
  "grievance administrator": {
@@ -321,27 +417,49 @@
    "{\"action\":\"/v1/grievances/support/recovery/verify\",\"method\":\"post\",\"fixed\":{\"case\":\"{cWithOfficer}\"},\"fields\":{\"code\":{\"type\":\"text\",\"required\":true,\"pattern\":\"\\\\d{4,8}\",\"inputmode\":\"numeric\"}}}"
   ],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{cAnswered}",
    "/temple/grievances/cases/{cAppealed}",
+   "/temple/grievances/cases/{cAppealed}?contact=1",
    "/temple/grievances/cases/{cClosed}",
+   "/temple/grievances/cases/{cClosed}?contact=1",
    "/temple/grievances/cases/{cEscalated}",
    "/temple/grievances/cases/{cLate}",
    "/temple/grievances/cases/{cNewPlain}",
    "/temple/grievances/cases/{cNew}",
+   "/temple/grievances/cases/{cNew}?contact=1",
    "/temple/grievances/cases/{cOther}",
    "/temple/grievances/cases/{cWithOfficer}",
+   "/temple/grievances/cases/{cWithOfficer}?contact=1",
    "/temple/grievances/new",
    "/temple/grievances/support",
+   "/temple/grievances/support/{bag}",
+   "/temple/grievances/support/{blockWaiting}",
+   "/temple/grievances/support/{callClosed}",
+   "/temple/grievances/support/{callOpen}",
+   "/temple/grievances/support/{exApproved}",
+   "/temple/grievances/support/{exRejected}",
+   "/temple/grievances/support/{exWaiting}",
+   "/temple/grievances/support/{lostMatched}",
+   "/temple/grievances/support/{lostOpen}",
+   "/temple/grievances/support/{mAdultFound}",
+   "/temple/grievances/support/{mChild}",
+   "/temple/grievances/support/{mClosed}",
+   "/temple/grievances/support/{mElder}",
+   "/temple/grievances/support/{mReunited}",
+   "/temple/grievances/support/{phoneItem}",
+   "/temple/grievances/support/{ring}",
+   "/temple/grievances/support/{watch}",
    "/temple/grievances?lang=kn",
    "/temple/grievances?milestones=1",
-   "/temples/{temple code}/grievances"
+   "/temples/{temple code}/grievances",
+   "/v1/grievances/support/attachment?id={id}",
+   "/v1/grievances/support/callback-number?id={callOpen}",
+   "/v1/grievances/support/export?id={exApproved}"
   ]
  },
  "auditor (oversight)": {
   "forms": [],
   "links": [
-   "/temple/grievances",
    "/temple/grievances/cases/{cAnswered}",
    "/temple/grievances/cases/{cAppealed}",
    "/temple/grievances/cases/{cClosed}",
@@ -364,16 +482,13 @@
  "Ministry district reviewer": {
   "forms": [],
   "links": [
-   "/ministry/grievances",
    "/ministry/grievances/cases/{cEscalated}",
    "/ministry/grievances/cases/{cLate}"
   ]
  },
  "Ministry other district reviewer": {
   "forms": [],
-  "links": [
-   "/ministry/grievances"
-  ]
+  "links": []
  },
  "Ministry proposer": {
   "forms": [
@@ -382,7 +497,6 @@
    "{\"action\":\"/v1/hospitality/module/propose\",\"method\":\"post\",\"fixed\":{\"temple\":\"{temple a}\",\"module\":\"grievances\"},\"fields\":{\"reason\":{\"type\":\"text\",\"required\":true,\"minlength\":\"5\",\"maxlength\":\"250\"},\"state\":{\"type\":\"select\",\"required\":true,\"choices\":[\"suspended\",\"retired\"]}}}"
   ],
   "links": [
-   "/ministry/grievances",
    "/ministry/grievances/cases/{cEscalated}",
    "/ministry/grievances/cases/{cLate}"
   ]
@@ -390,7 +504,6 @@
  "Ministry approver": {
   "forms": [],
   "links": [
-   "/ministry/grievances",
    "/ministry/grievances/cases/{cEscalated}",
    "/ministry/grievances/cases/{cLate}"
   ]
