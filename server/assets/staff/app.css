@@ -182,7 +182,7 @@ video{width:100%;max-height:340px;transform:scaleX(-1);border-radius:var(--radiu
    sketch (never repeated on the page). ---- */
 .signin-caption{position:absolute;left:0;right:0;bottom:0;padding:120px 40px 36px;background:linear-gradient(180deg,#15151500,#151515b8);color:#fff}
 .signin-caption p{margin:0;color:#fff;font-size:var(--t-sm);letter-spacing:.08em;text-transform:uppercase;opacity:.85}
-.signin-caption p+p{margin-top:6px;font-size:45px;line-height:1.2;letter-spacing:0;text-transform:none;opacity:1;max-width:22ch}
+.signin-caption p+p{margin-top:6px;font-size:30px;line-height:1.2;letter-spacing:0;text-transform:none;opacity:1;max-width:22ch}
 .signin-panel{padding:48px var(--gutter) 40px}
 .signin-head{display:grid;gap:8px;margin-bottom:8px}
 .signin-head-art{display:none}
@@ -237,7 +237,7 @@ video{width:100%;max-height:340px;transform:scaleX(-1);border-radius:var(--radiu
 .role-selected{margin-right:auto;color:var(--ink-2);font-size:var(--t-sm)}
 .role-selected strong{color:var(--ink)}
 .signin-panel .role-bar button{width:auto;min-height:46px;padding:0 20px}
-@media (max-width:959px){.signin-caption{padding:40px 20px 16px}.signin-caption p+p{font-size:30px}}
+@media (max-width:959px){.signin-caption{padding:40px 20px 16px}.signin-caption p+p{font-size:20px}}
 @media (max-width:699px){
   .signin.choosing .signin-head{padding-top:132px}
   .signin.choosing .signin-head-art{width:100%;height:124px;-webkit-mask-image:linear-gradient(180deg,#000 55%,transparent);mask-image:linear-gradient(180deg,#000 55%,transparent)}
