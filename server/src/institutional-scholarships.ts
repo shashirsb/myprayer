@@ -106,7 +106,7 @@ export function makeScholarships(ctx: Ctx) {
         const x = await tx.get('instSchemes', x0.id);
         if (!x || x.status !== 'proposed') throw new Refusal('scheme_not_proposed', 409, schFacts(x0));
         const at = op.at.toISOString(), outcome = decision === 'approve' ? 'approved' as const : 'rejected' as const;
-        const set = { status: outcome, decision: { by: op.actor.personId, at, outcome, note: reason, authorityReference: authority.authorityReference }, version: x.version + 1, history: [...x.history, entry(op.actor.personId, at, outcome)] };
+        const set = { status: outcome, decision: { by: op.actor.personId, at, outcome, note: reason, authorityReference: authority.authorityReference }, version: x.version + 1, history: [...x.history, entry(op.actor.personId, at, outcome, authority.own ? { auto: true } : undefined)] };
         if (!await tx.update('instSchemes', x.id, { version: x.version }, set)) throw new Retry();
         await tx.append({ ...event(op, 'allowed', place, x.id, { ...schFacts(x), decision, proposedBy: x.proposedBy, budgetMinor: x.budgetMinor, authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) }), action: 'institutional.scheme.' + decision });
         return { scheme: { ...x, ...set } };

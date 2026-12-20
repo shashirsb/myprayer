@@ -40,12 +40,13 @@ export const services: Record<Capability, { name: string; does: string; steps: [
   affiliates: { name: 'Partner hospitals and charities', does: 'List the hospitals, schools and charities the temple supports, with links only.',
     steps: [['Add an institution', preparerRoles], ['Check its link', preparerRoles], ['Review it every few months', approverRoles]] },
 };
-export const serviceName = (c: string) => services[c as Capability]?.name ?? c;
+export const serviceName = (c: string) => c === 'cards' ? 'Public notices' : services[c as Capability]?.name ?? c;
 export const stateWords = (s: string) => s === 'active' ? 'Open' : s === 'suspended' ? 'Paused by the Ministry' : s === 'retired' ? 'Closed' : 'Not open yet';
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Work items: what is waiting for the viewer, and what the viewer started that waits for someone else.
-export type WorkItem = { cap: Capability | 'cards'; title: string; detail?: string; href: string; action: string; by?: string; waitingOn?: string[] };
+// `decide` marks an approval the viewer takes (the labels of its two buttons); `by` is the login of the person who asked.
+export type WorkItem = { cap: Capability | 'cards'; title: string; detail?: string; href: string; action: string; by?: string; waitingOn?: string[]; decide?: [string, string]; kind?: string };
 type Lists = {
   me: string;
   mantapa?: { halls: { id: string; name: string; status: string; proposedBy: string; pendingTariff?: { proposedBy: string; amountMinor: number } | null }[];
@@ -53,11 +54,12 @@ type Lists = {
     can: { propose: boolean; decide: boolean; book: boolean; account: boolean; operate: boolean }; today: string; moduleState: string };
   publications?: { publications: { id: string; title: string; status: string; createdBy: string; media?: unknown; rights?: { recordedBy?: string } | null }[]; can: { create: boolean; clear: boolean }; moduleState: string };
   education?: { courses: { id: string; title: string; status: string; teacherPersonId?: string; createdBy: string; enrolled: number }[]; can: { create: boolean; enrol: boolean; teach: boolean; certify: boolean }; moduleState: string };
-  goshala?: { animals: { id: string; tag: string; name?: string; pendingEvent: string | null; registeredBy: string }[]; can: { register: boolean; confirm: boolean; sponsor: boolean }; moduleState: string };
+  goshala?: { animals: { id: string; tag: string; name?: string; pendingEvent: string | null; registeredBy: string; events?: { status: string; type: string; by?: string }[] }[]; can: { register: boolean; confirm: boolean; sponsor: boolean }; moduleState: string };
   scholarships?: { schemes: { id: string; name: string; status: string; proposedBy: string; received: number; verified: number; budgetMinor: number }[];
     applications: { id: string; number: string; status: string; schemeId: string; recordedBy: string; applicant?: { name: string }; award?: { amountMinor: number } | null; disbursedMinor?: number }[];
     can: { propose: boolean; decide: boolean; apply: boolean; verify: boolean; award: boolean; disburse: boolean }; moduleState: string };
   affiliates?: { affiliates: { id: string; name: string; status: string; reviewDue?: string; createdBy?: string }[]; can: { create: boolean; review: boolean }; moduleState: string };
+  certificates?: { course: string; title: string; count: number; by?: string }[];
   cards?: { cards: { id: string; number: string; status: string; authoredBy: string; texts: { en?: { title: string } } }[]; can: { author: boolean; publish: boolean } };
 };
 const url = (b: string, c?: string) => '/temple/institutions/' + b + (c ? '/' + encodeURIComponent(c) : '');
@@ -71,7 +73,7 @@ export function workFor(l: Lists): { mine: WorkItem[]; waiting: WorkItem[] } {
       const open = h.status === 'proposed' || !!h.pendingTariff;
       if (!open) continue;
       const what = h.status === 'proposed' ? 'Approve the hall ' + h.name : 'Approve the new price for ' + h.name + ' (' + rupees(h.pendingTariff!.amountMinor) + ')';
-      if (m.can.decide && by !== me) mine.push({ cap: 'mantapa', title: what, href: url('hall', h.id), action: 'Open and approve', by });
+      if (m.can.decide && by !== me) mine.push({ cap: 'mantapa', title: what, href: url('hall', h.id), action: 'Open and approve', by, decide: ['Approve', 'Send back'], kind: 'hall' });
       else if (by === me) waiting.push({ cap: 'mantapa', title: (h.status === 'proposed' ? 'Hall ' : 'New price for ') + h.name, detail: 'Waiting for approval', href: url('hall', h.id), action: 'Open', waitingOn: approverRoles });
     }
     if (m.can.propose && !m.halls.length) mine.push({ cap: 'mantapa', title: 'Add your first hall', detail: 'Bookings open once the hall and its price are approved.', href: url('new-hall'), action: 'Add a hall' });
@@ -87,7 +89,7 @@ export function workFor(l: Lists): { mine: WorkItem[]; waiting: WorkItem[] } {
   const pb = l.publications;
   if (pb && pb.moduleState === 'active') for (const p of pb.publications.filter(x => x.status === 'draft')) {
     const mineToClear = p.createdBy !== me && p.rights?.recordedBy !== me;
-    if (pb.can.clear && mineToClear) mine.push({ cap: 'publications', title: 'Clear ' + p.title + ' for publishing', href: url('publication', p.id), action: 'Open and clear', by: p.createdBy });
+    if (pb.can.clear && mineToClear) mine.push({ cap: 'publications', title: 'Clear ' + p.title + ' for publishing', href: url('publication', p.id), action: 'Open and clear', by: p.createdBy, decide: ['Clear it', 'Send back'], kind: 'publication' });
     else if (p.createdBy === me) waiting.push({ cap: 'publications', title: p.title, detail: 'Waiting to be cleared', href: url('publication', p.id), action: 'Open', waitingOn: approverRoles });
   }
   const ed = l.education;
@@ -99,23 +101,29 @@ export function workFor(l: Lists): { mine: WorkItem[]; waiting: WorkItem[] } {
     if (ed.can.create && !ed.courses.length) mine.push({ cap: 'education', title: 'Create your first class', href: url('new-course'), action: 'New class' });
     if (ed.can.enrol && !ed.can.create && ed.courses.some(c => c.status === 'open')) mine.push({ cap: 'education', title: 'Enrol a student', detail: ed.courses.filter(c => c.status === 'open').map(c => c.title).join(', '), href: url('education'), action: 'Choose a class' });
   }
+  for (const c of l.certificates ?? []) {
+    if (c.by !== me && ed?.can.certify) mine.push({ cap: 'education', title: 'Approve ' + (c.count === 1 ? 'a certificate' : c.count + ' certificates') + ': ' + c.title, href: url('course', c.course), action: 'Open and approve', by: c.by, decide: ['Approve', 'Send back'], kind: 'certificate' });
+    else if (c.by === me) waiting.push({ cap: 'education', title: (c.count === 1 ? 'Certificate' : c.count + ' certificates') + ': ' + c.title, detail: 'Waiting for approval', href: url('course', c.course), action: 'Open', waitingOn: approverRoles });
+  }
   const g = l.goshala;
   if (g && g.moduleState === 'active') {
     for (const a of g.animals.filter(x => x.pendingEvent)) {
-      if (g.can.confirm) mine.push({ cap: 'goshala', title: 'Confirm what was recorded for ' + (a.name ? a.name + ' (' + a.tag + ')' : a.tag), href: url('animal', a.id), action: 'Open and confirm' });
+      const who = a.events?.find(ev => ev.status === 'recorded' && (ev.type === 'death' || ev.type === 'transfer-out'))?.by;
+      if (who === me) waiting.push({ cap: 'goshala', title: 'Confirm what you recorded for ' + (a.name ? a.name + ' (' + a.tag + ')' : a.tag), detail: 'Waiting for confirmation', href: url('animal', a.id), action: 'Open', waitingOn: approverRoles });
+      else if (g.can.confirm) mine.push({ cap: 'goshala', title: 'Confirm what was recorded for ' + (a.name ? a.name + ' (' + a.tag + ')' : a.tag), href: url('animal', a.id), action: 'Open and confirm', by: who, decide: ['Confirm', 'Send back'], kind: 'animal' });
     }
     if (g.can.register && !g.animals.length) mine.push({ cap: 'goshala', title: 'Register the first animal', href: url('new-animal'), action: 'Register' });
   }
   const s = l.scholarships;
   if (s && s.moduleState === 'active') {
     for (const x of s.schemes) {
-      if (x.status === 'proposed' && s.can.decide && x.proposedBy !== me) mine.push({ cap: 'scholarships', title: 'Approve the scheme ' + x.name, detail: 'Budget ' + rupees(x.budgetMinor), href: url('scheme', x.id), action: 'Open and approve', by: x.proposedBy });
+      if (x.status === 'proposed' && s.can.decide && x.proposedBy !== me) mine.push({ cap: 'scholarships', title: 'Approve the scheme ' + x.name, detail: 'Budget ' + rupees(x.budgetMinor), href: url('scheme', x.id), action: 'Open and approve', by: x.proposedBy, decide: ['Approve', 'Send back'], kind: 'scheme' });
       else if (x.status === 'proposed' && x.proposedBy === me) waiting.push({ cap: 'scholarships', title: 'Scheme ' + x.name, detail: 'Waiting for approval', href: url('scheme', x.id), action: 'Open', waitingOn: approverRoles });
       if (x.status === 'approved' && s.can.apply && !s.can.propose) mine.push({ cap: 'scholarships', title: 'Take an application for ' + x.name, href: url('scheme', x.id), action: 'New application' });
     }
     for (const a of s.applications) {
       if (a.status === 'received' && s.can.verify && a.recordedBy !== me) mine.push({ cap: 'scholarships', title: 'Check the documents of ' + (a.applicant?.name ?? a.number), href: url('application', a.id), action: 'Open and check' });
-      if ((a.status === 'verified' || a.status === 'awaiting_approval') && s.can.award && a.recordedBy !== me) mine.push({ cap: 'scholarships', title: 'Decide the award for ' + (a.applicant?.name ?? a.number), href: url('application', a.id), action: 'Open and decide' });
+      if ((a.status === 'verified' || a.status === 'awaiting_approval') && s.can.award && a.recordedBy !== me) mine.push({ cap: 'scholarships', title: 'Decide the award for ' + (a.applicant?.name ?? a.number), href: url('application', a.id), action: 'Open and decide', by: a.recordedBy, decide: ['Award', 'Decline'], kind: 'application' });
       if (a.status === 'awarded' && s.can.disburse && (a.award?.amountMinor ?? 0) > (a.disbursedMinor ?? 0)) mine.push({ cap: 'scholarships', title: 'Pay ' + rupees((a.award?.amountMinor ?? 0) - (a.disbursedMinor ?? 0)) + ' to ' + (a.applicant?.name ?? a.number), href: url('application', a.id), action: 'Record payment' });
       if (a.status === 'received' && a.recordedBy === me) waiting.push({ cap: 'scholarships', title: 'Application of ' + (a.applicant?.name ?? a.number), detail: 'Waiting for the document check', href: url('application', a.id), action: 'Open', waitingOn: preparerRoles });
     }
@@ -123,12 +131,12 @@ export function workFor(l: Lists): { mine: WorkItem[]; waiting: WorkItem[] } {
   }
   const af = l.affiliates;
   if (af && af.moduleState === 'active') {
-    for (const a of af.affiliates) if (a.status === 'active' && a.reviewDue && af.can.review && a.reviewDue <= todayOf(l)) mine.push({ cap: 'affiliates', title: 'Review ' + a.name, detail: 'Review was due on ' + a.reviewDue, href: url('affiliate', a.id), action: 'Open and review' });
+    for (const a of af.affiliates) if (a.status === 'active' && a.reviewDue && af.can.review && a.reviewDue <= todayOf(l)) mine.push({ cap: 'affiliates', title: 'Review ' + a.name, detail: 'Review was due on ' + a.reviewDue, href: url('affiliate', a.id), action: 'Open and review', decide: ['Approve', 'Send back'], kind: 'affiliate' });
     if (af.can.create && !af.affiliates.length) mine.push({ cap: 'affiliates', title: 'Add the first partner hospital or charity', href: url('new-affiliate'), action: 'Add' });
   }
   const cd = l.cards;
   if (cd) for (const c of cd.cards.filter(x => x.status === 'draft')) {
-    if (cd.can.publish && c.authoredBy !== me) mine.push({ cap: 'cards', title: 'Publish the public notice ' + (c.texts.en?.title ?? c.number), href: url('card', c.id), action: 'Open and publish', by: c.authoredBy });
+    if (cd.can.publish && c.authoredBy !== me) mine.push({ cap: 'cards', title: 'Publish the public notice ' + (c.texts.en?.title ?? c.number), href: url('card', c.id), action: 'Open and publish', by: c.authoredBy, decide: ['Publish', 'Leave as draft'], kind: 'card' });
     else if (c.authoredBy === me) waiting.push({ cap: 'cards', title: 'Public notice ' + (c.texts.en?.title ?? c.number), detail: 'Waiting to be published', href: url('card', c.id), action: 'Open', waitingOn: approverRoles });
   }
   return { mine, waiting };
@@ -138,7 +146,7 @@ const addDaysIso = (day: string, n: number) => new Date(Date.parse(day + 'T12:00
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Rendering
-const byLogin = (people: People, login?: string) => login ? Object.values(people).flat().find(p => p.login === login) : undefined;
+const byLogin = (people: People, login?: string) => login ? Object.values(people).flat().find(p => p.login === login || p.personId === login) : undefined;
 export const nameOf = (people: People, login?: string) => byLogin(people, login)?.name ?? login ?? '';
 const firstOther = (people: People, roles: string[]) => roles.flatMap(r => (people[r] ?? []).filter(p => !p.you).map(p => ({ p, r })))[0];
 // People for a set of roles as cards (nobody in a role says so); `skipYou` leaves the viewer out.

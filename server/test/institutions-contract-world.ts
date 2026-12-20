@@ -11,8 +11,8 @@ export type Names = Map<string, string>;
 const SHA = 'b'.repeat(64);
 const cardTexts = { title_kn: 'ಪ್ರಕಟಣೆ', summary_kn: 'ದೇವಾಲಯದ ಸಂಕ್ಷಿಪ್ತ ವಿವರ ಸಾರ್ವಜನಿಕರಿಗಾಗಿ', title_en: 'Temple notice', summary_en: 'A short public description for devotees' };
 
-export async function institutionsContractWorld() {
-  const f = await institutionalWorld({ activate: { mantapa: ['a', 'b'], publications: ['a', 'b'], education: ['a', 'b'], goshala: ['a', 'b'], scholarships: ['a', 'b'], affiliates: ['a', 'b'] } });
+export async function institutionsContractWorld(options: { env?: Record<string, string> } = {}) {
+  const f = await institutionalWorld({ ...(options.env ? { env: options.env } : {}), activate: { mantapa: ['a', 'b'], publications: ['a', 'b'], education: ['a', 'b'], goshala: ['a', 'b'], scholarships: ['a', 'b'], affiliates: ['a', 'b'] } });
   const { ok, req, p, w, h, day, key, hall } = f;
   const names: Names = new Map();
   const n = (id: string, label: string) => { names.set(id, '{' + label + '}'); return id; };

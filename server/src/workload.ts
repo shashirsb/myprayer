@@ -588,12 +588,13 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   read('/temple/institutions', async (add, notify) => {
     const v = await h.institutional.overview(session);
     // Named work for this person (the same list as the institutions home): approvals, payments, attendance, checks.
-    const work = await institutionalWork(h, session, v).catch(() => ({ mine: [] as { cap: string; title: string; detail?: string; href: string; action: string }[] }));
-    for (const i of work.mine.filter(i => !/first|^Enrol a student$|^Take an application/.test(i.title)).slice(0, 6))
-      notify((i.cap === 'cards' ? 'Public notices' : institutionName(i.cap)) + ' · ' + i.title, i.href, 1, { action: i.action, detail: i.detail });
+    const work = await institutionalWork(h, session, v).catch(() => ({ mine: [] as { cap: string; title: string; detail?: string; href: string; action: string; decide?: [string, string] }[] }));
+    // The same list as the module page (src/institutions-board.ts): decisions first, then the jobs (never "add the first ..." set-up hints).
+    for (const i of work.mine.filter(i => i.decide || !/first|^Enrol a student$|^Take an application/.test(i.title)).sort((a, b) => Number(!!b.decide) - Number(!!a.decide)).slice(0, 8))
+      notify((i.cap === 'cards' ? 'Public notices' : institutionName(i.cap)) + ' · ' + i.title, i.href, 1, { status: i.decide ? 'Needs your decision' : 'To do', action: i.decide?.[0] ?? i.action, detail: i.detail });
     // Plain counts (animals, schemes, courses) are left to the institutions page; the desk lists only named work and Ministry changes in progress.
     for (const c of v.capabilities) if (c.state !== 'active' && c.pending) add(1, institutionName(c.id) + ': the Ministry is deciding', 'info');
-  });
+  }, true);
 
   if (permissions.some(p => ['ticket.lookup','slot.configure','tariff.read'].includes(p))) {
     read('/temple/devotee', async add => {

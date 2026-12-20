@@ -161,7 +161,7 @@ test('the sweep withdraws cards whose permission lapsed or event passed, and era
   assert.ok((await f.events('institutional.programme.erase')).length >= 1 && (await f.events('institutional.enrolment.erase')).length >= 1);
 });
 
-test('a fully scoped walk: pages for each capability open in the right drawer and show the module state', async () => {
+test('a fully scoped walk: pages for each capability open as pages of their own and show the module state', async () => {
   const f = await institutionalWorld({ activate: { mantapa: ['a'], goshala: ['a'], education: ['a'], publications: ['a'], scholarships: ['a'], affiliates: ['a'] } });
   const { req, p } = f;
   for (const path of ['/temple/institutions', '/temple/institutions/mantapa', '/temple/institutions/publications', '/temple/institutions/education', '/temple/institutions/goshala', '/temple/institutions/scholarships', '/temple/institutions/affiliates', '/temple/institutions/cards']) {

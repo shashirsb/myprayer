@@ -491,6 +491,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       amenitiesChair: !!hospitality && has(amenityPolicy.permissions.perform),
       // Institutional extensions (module 19; mirrors src/institutional.ts overview: readers of the temple's records).
       institutions: !!hospitality && has(...institutionalPolicy.permissions.read),
+      institutionsBoard: !!hospitality && has(institutionalPolicy.permissions.configure, institutionalPolicy.permissions.approve, institutionalPolicy.permissions.operate),
       // Reports & Analytics (mirrors src/reports.ts: operations, finance, approval and audit readers of the temple).
       reports: !!hospitality && has(...reportReadPermissions),
     };
@@ -2465,7 +2466,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               case 'assets': return show((await assetsMinistryPage(h.assets,session,detail))?.drawer);
               case 'estate': return show((await estateMinistryPage(h.estate,session,detail))?.drawer);
               case 'rituals': { const r = await ritualsMinistryPage(h,session,detail,filter); return show(r?.drawer ?? r?.panel); }
-              case 'institutions': return show((await institutionalMinistryPage(h,session,detail,filter))?.drawer);
+              case 'institutions': { const r = await institutionalMinistryPage(h,session,detail,filter); return show(r?.panel ?? r?.drawer); }
               case 'tenders': { const r = await tendersMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'amenities': { const r = await amenityMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'heritage': { const r = await heritageMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }

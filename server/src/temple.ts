@@ -63,7 +63,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Pilgrim amenities (module 14).
   amenities?: boolean; amenitiesBoard?: boolean; amenitiesPrices?: boolean; amenitiesClaims?: boolean; amenitiesCounter?: boolean; amenitiesChair?: boolean;
   // Jewellery & Heritage (module 15).
-  heritage?: boolean; heritageRegister?: boolean; heritageBoard?: boolean; heritageIntake?: boolean; tenders?: boolean; tendersBoard?: boolean; tendersContractor?: boolean; institutions?: boolean;
+  heritage?: boolean; heritageRegister?: boolean; heritageBoard?: boolean; heritageIntake?: boolean; tenders?: boolean; tendersBoard?: boolean; tendersContractor?: boolean; institutions?: boolean; institutionsBoard?: boolean;
   // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
   devotee?: boolean;
   // Modules not open at the temple (registry module keys, 'funds', 'ticketing'; 'ticketing-setup' while e-ticketing is not even in setup).
@@ -183,7 +183,18 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     { label: 'Pay and attendance', href: '/temple/staffing/pay' },
     { label: 'History', href: '/temple/staffing/history' },
   ] });
-  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });
+  // One menu, every job's pages: Today (or My work for the people who teach, take money or take applications), then one page per service.
+  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', match: ['/temple/institutions', '/temple/notices/institutions'], links: [
+    { label: caps.institutionsBoard ? 'Today' : 'My work', href: '/temple/institutions', match: [] },
+    { label: 'Hall bookings', href: '/temple/institutions/mantapa', match: ['/temple/institutions/hall', '/temple/institutions/programme', '/temple/institutions/new-hall', '/temple/institutions/new-programme'] },
+    { label: 'Books and media', href: '/temple/institutions/publications', match: ['/temple/institutions/publication', '/temple/institutions/new-publication'] },
+    { label: 'Classes', href: '/temple/institutions/education', match: ['/temple/institutions/course', '/temple/institutions/new-course'] },
+    { label: 'Goshala', href: '/temple/institutions/goshala', match: ['/temple/institutions/animal', '/temple/institutions/new-animal', '/temple/institutions/feed', '/temple/institutions/sponsor'] },
+    { label: 'Scholarships', href: '/temple/institutions/scholarships', match: ['/temple/institutions/scheme', '/temple/institutions/application', '/temple/institutions/new-scheme'] },
+    { label: 'Partner institutions', href: '/temple/institutions/affiliates', match: ['/temple/institutions/affiliate', '/temple/institutions/new-affiliate'] },
+    { label: 'Public notices', href: '/temple/institutions/cards', match: ['/temple/institutions/card', '/temple/institutions/new-card'] },
+    { label: 'Messages sent', href: '/temple/notices/institutions' },
+  ] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
   // One menu, every job's pages: Today (or My contract, or My tender), then the short pages of the module.
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', match: ['/temple/tenders', '/temple/tender-market'], links: [

@@ -9,10 +9,10 @@ import { hospitalityWorld } from './hospitality-world.ts';
 import type { T } from './hospitality-world.ts';
 
 const all = ['mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
-export async function institutionalWorld(options: { activate?: Partial<Record<typeof all[number], T[]>> } = {}) {
+export async function institutionalWorld(options: { activate?: Partial<Record<typeof all[number], T[]>>; env?: Record<string, string> } = {}) {
   const activate: Record<string, T[]> = {};
   for (const m of all) activate[m] = options.activate?.[m] ?? ['a'];
-  const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [], ...activate } });
+  const w = await hospitalityWorld({ ...(options.env ? { env: options.env } : {}), activate: { accommodation: [], prasada: [], ...activate } });
   const h = w.h, ok = w.ok;
   type Both = { a: string; b: string };
   const p = {} as { officer: Both; approver: Both; supervisor: Both; teacher: Both; teacher2: Both; accountant: Both; helpdesk: Both; ministry1: string; ministry2: string; state: string; ruleDecider: string; operator: string; regApprover: string };

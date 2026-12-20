@@ -84,6 +84,7 @@ import { makeContent } from './institutional-content.ts';
 import { makeEducation } from './institutional-education.ts';
 import { makeGoshala } from './institutional-goshala.ts';
 import { makeScholarships } from './institutional-scholarships.ts';
+import { withEoOwn } from './institutional-eo-wrap.ts';
 import { makeInstitutionalNotices } from './institutional-notices.ts';
 import { makeInstitutionalMedia } from './institutional-media.ts';
 import { makeFundNotices } from './fund-notices.ts';
@@ -220,8 +221,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const institutionalMedia = makeInstitutionalMedia(institutionalContext, options.images);
   const fundNotices = options.heritageFunds ? makeFundNotices(store, access, { ...base, funds: options.heritageFunds, delivery: options.ritualDelivery, workforce: options.workforce }) : undefined;
   const institutional = makeInstitutional(institutionalContext);
-  const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
-  const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
+  const mantapa0 = makeMantapa(institutionalContext), content0 = makeContent(institutionalContext), education0 = makeEducation(institutionalContext);
+  const goshala0 = makeGoshala(institutionalContext), scholarships0 = makeScholarships(institutionalContext);
+  const mantapa = withEoOwn.mantapa(institutionalContext, mantapa0), content = withEoOwn.content(institutionalContext, content0), education = withEoOwn.education(institutionalContext, education0);
+  const goshala = withEoOwn.goshala(institutionalContext, goshala0), scholarships = withEoOwn.scholarships(institutionalContext, scholarships0);
   // Module 18: government oversight (red flags, escalation, remediation and follow-up visits, dashboards, controlled exports).
   const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery, heritageFunds: options.heritageFunds });
   const oversight = makeOversight(oversightCtx);
