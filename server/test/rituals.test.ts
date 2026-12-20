@@ -144,7 +144,7 @@ test('ritual journey: approved seva, dated occurrences and recurrences in IST, b
   const rows = await h.reporting.rows();
   for (const a of ['ritual.occurrence.schedule', 'ritual.priest.assign', 'ritual.occurrence.fulfil', 'ritual.occurrence.cancel', 'ritual.blackout.declare', 'ritual.blackout.lift']) assert.ok(rows.some(r => r.action === a), 'mart ' + a);
   // 12. Pages render with the right drawers.
-  const page = await h.request('/temple/rituals', x.lead.a);
+  const page = await h.request('/temple/rituals/calendar', x.lead.a);
   assert.equal(page.status, 200); assert.match(page.text, /data-ritual-calendar/); assert.match(page.text, /data-rituals-pending/); assert.match(page.text, /data-ritual-overdue/);
   assert.match((await h.request('/temple/rituals/new', x.lead.a)).text, /data-form="ritual-schedule"/);
   assert.match((await h.request('/temple/rituals/blackouts', x.officer.a)).text, /data-form="blackout-declare"/);

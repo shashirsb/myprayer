@@ -48,6 +48,8 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   stores?: boolean;
   // Temple asset register and maintenance (module 8).
   assets?: boolean; assetsRegister?: boolean; assetsReport?: boolean; assetsCheck?: boolean; assetsLifecycle?: boolean; assetsPlanned?: boolean; assetsTags?: boolean; assetsBooks?: boolean; assetsBills?: boolean;
+  // Calendar and rituals sub-pages (menu only; each page and action is still authorized by src/rituals.ts).
+  ritualsFull?: boolean; ritualsPlan?: boolean; ritualsSetup?: boolean; ritualsRefunds?: boolean;
   // Temple property and lease revenue (module 9).
   estate?: boolean; estateBank?: boolean;
   // Devotee support and grievances (module 10).
@@ -155,7 +157,14 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.assetsBills ? [{ label: caps.assetsRegister || caps.assetsLifecycle ? 'Contractor bills' : 'My bills', href: '/temple/assets/bills' }] : []),
   ] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/ritual-operations', '/temple/deity-visits'], links: [
-    { label: 'Ritual calendar', href: '/temple/rituals', match: ['/temple/rituals', '/temple/ritual-operations'] },
+    { label: caps.ritualsFull ? 'Ritual calendar today' : 'My rituals', href: '/temple/rituals', match: [] },
+    { label: 'Calendar', href: '/temple/rituals/calendar', match: ['/temple/rituals/occurrences', '/temple/rituals/series'] },
+    ...(caps.ritualsPlan ? [{ label: 'Plan a ritual', href: '/temple/rituals/new' }] : []),
+    ...(caps.ritualsFull ? [{ label: 'Closed days', href: '/temple/rituals/blackouts' }, { label: 'Festival dates', href: '/temple/rituals/sources' }] : []),
+    ...(caps.ritualsFull || caps.ritualsSetup ? [{ label: 'Priests', href: '/temple/rituals/qualifications' }] : []),
+    ...(caps.ritualsRefunds ? [{ label: 'Refunds after cancelling', href: '/temple/rituals/reconciliation' }] : []),
+    { label: 'Notifications', href: '/temple/rituals/notifications' },
+    { label: caps.ritualsFull ? 'Ritual operations' : 'My remuneration', href: '/temple/ritual-operations' },
     { label: 'Deity Home Booking', href: '/temple/deity-visits', match: ['/temple/deity-visits'] },
   ] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', href: '/temple/governance', match: ['/temple/governance'] });

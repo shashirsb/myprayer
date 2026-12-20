@@ -173,7 +173,7 @@ test('every module page names its guide, with or without a menu entry',()=>{
     }
   }
   assert.equal(guideFor(full,'/temple'),undefined);
-  assert.deepEqual(guideFor(full,'/temple/ritual-operations'),{id:'rituals',label:'Calendar & Rituals',page:'Ritual calendar'});
+  assert.deepEqual(guideFor(full,'/temple/ritual-operations'),{id:'rituals',label:'Calendar & Rituals',page:'Ritual operations'});
   assert.deepEqual(guideFor(full,'/temple/deity-visits/book?deity=x'),{id:'rituals',label:'Calendar & Rituals',page:'Deity Home Booking'});
   // Also for a role whose menu does not list the module.
   const caps={} as Parameters<typeof templeGuide>[0];
@@ -182,7 +182,7 @@ test('every module page names its guide, with or without a menu entry',()=>{
     assert.equal(templeGuide(caps,path)?.id,id,path);
   const html=shell({title:'Closed',nav:full.filter(g=>g.id!=='rituals'),guide:guideFor(full,'/temple/rituals'),current:'/temple/rituals',main:'',
     context:{workspace:'temple',workspaceLabel:'temple',place:'Test',role:'Reviewer'}});
-  assert.match(html,/<body[^>]*data-guide="rituals" data-guide-label="Calendar &amp; Rituals" data-guide-page="Ritual calendar"/);
+  assert.match(html,/<body[^>]*data-guide="rituals" data-guide-label="Calendar &amp; Rituals" data-guide-page="Ritual calendar today"/);
   assert.doesNotMatch(html,/data-how="rituals"/);
 });
 

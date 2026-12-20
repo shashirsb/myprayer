@@ -443,6 +443,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
       rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
+      ritualsFull: !!hospitality && has(...ritualsPolicy.permissions.read),
+      ritualsPlan: !!hospitality && has(ritualsPolicy.permissions.schedule),
+      ritualsSetup: !!hospitality && has(ritualsPolicy.permissions.configure, ritualsPolicy.permissions.qualifyRecord, ritualsPolicy.permissions.qualifyVerify),
+      ritualsRefunds: !!hospitality && has(...ritualsPolicy.permissions.read, ritualsPolicy.permissions.refundApprove, ritualsPolicy.permissions.refundCheck),
       // Staff & Governance (mirrors src/governance-bodies.ts and src/staffing.ts overviews).
       governance: !!hospitality && has(...governancePolicy.permissions.read),
       staffing: !!hospitality && has(...staffingPermissions.read),
@@ -2399,7 +2403,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                 return show((await governanceMinistryPage(h,session,[task.id+'s','new'],id))?.drawer);
               case 'assets': return show((await assetsMinistryPage(h.assets,session,detail))?.drawer);
               case 'estate': return show((await estateMinistryPage(h.estate,session,detail))?.drawer);
-              case 'rituals': return show((await ritualsMinistryPage(h,session,detail,filter))?.drawer);
+              case 'rituals': { const r = await ritualsMinistryPage(h,session,detail,filter); return show(r?.drawer ?? r?.panel); }
               case 'institutions': return show((await institutionalMinistryPage(h,session,detail,filter))?.drawer);
               case 'tenders': return show((await tendersMinistryPage(h,session,detail,filter))?.drawer);
               case 'amenities': return show((await amenityMinistryPage(h,session,detail,filter))?.drawer);
