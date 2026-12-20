@@ -19,6 +19,11 @@ test('festival: the EO sees every decision on the item page, the module page and
   assert.match(ext, /action="\/v1\/festival\/announcements\/decide"/, 'announcement decision on the extras page');
   assert.match(ext, /action="\/v1\/festival\/prices\/decide"/, 'price decision on the extras page');
   assert.match(await page(f + '/' + r.closed.id + '/review', s.finalOfficer), /action="\/v1\/festival\/reviews\/decide"/, 'review decision on the review page');
+  // The festival's own page leads with what waits for the EO on it.
+  const livePage = await page(f + '/' + r.live.id, s.finalOfficer);
+  assert.match(livePage, /data-pa="festival-work"/, 'live festival page lists its decisions');
+  assert.match(livePage, /data-wait="announcement"/);
+  assert.match(await page(f + '/' + r.live.id, s.officer), /Waiting for [^<]* to approve them/, 'the drafter of the prices sees who decides');
   // The bell lists each one for the EO.
   const bell = await h.bell(s.finalOfficer);
   const labels = bell.map(i => i.label).join(' | ');

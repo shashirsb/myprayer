@@ -21,7 +21,7 @@ import type { FestivalSettings } from './festival-policy.ts';
 import { approvedCard, closedCard, datesLabel, emptyDirectory, liveSummaryCard, myShiftCard, needsYouNowCard, pendingCard, planReadyCard } from './festival-ux.ts';
 import type { Directory } from './festival-ux.ts';
 import { roleLabel } from './module-milestones.ts';
-import { festivalWork, festivalsToday } from './festival-board.ts';
+import { festivalPageWork, festivalWork, festivalsToday } from './festival-board.ts';
 import { pageBody, stripDrawerLinks } from './rituals-board.ts';
 
 const e = escapeHtml;
@@ -148,7 +148,7 @@ const shiftRows = (list: FestivalShift[], me: string, dir: Directory, f: Festiva
   e(label(staffKindLabels, s.staffKind)), `<span data-shift="${e(s.number)}:${s.assignees.length}/${s.headcount}${s.status === 'cancelled' ? ':cancelled' : ''}">${s.assignees.length} of ${s.headcount}</span>`,
   s.assignees.map(a => `${e(who(dir, a.personId))}${a.checkedInAt ? ' ' + chip(a.checkedOutAt ? 'Out' : a.late ? 'In (late)' : 'In', a.checkedOutAt ? 'neutral' : 'ok') : a.noShow ? ' ' + chip('No show', 'danger') : ''}`).join('<br>') || '<span class="muted">Nobody</span>',
   s.assignees.some(a => a.personId === me) ? `<a data-opens-drawer href="${e(festivalPanelUrl(s.festivalId, 'shifts', { shift: s.id }))}" data-my-shift="${e(s.number)}">Check in or out</a>` : '']);
-function festivalPage(d: Detail, name: string, dir: Directory = emptyDirectory(), review: { status: string } | null = null, withCard = true) {
+function festivalPage(d: Detail, name: string, dir: Directory = emptyDirectory(), review: { status: string } | null = null, withCard = true, work = '') {
   const f = d.festival, full = d.mode === 'temple';
   const plan = full ? [
     section('Processions', table({ caption: 'Processions', head: ['Day', 'Procession', 'Time', 'Marshal', 'Status'], attrs: 'data-festival-processions', rows: f.processions.map(p => [e(p.day), `${e(p.name)}<br><small>${e(p.route.join(' → '))}</small>`, `${e(p.start)}–${e(p.end)}`, p.marshal ? e(who(dir, p.marshal)) : '—', `<span data-procession="${e(p.name)}:${p.status}">${e(p.status)}</span>`]), empty: 'None planned.' })),
@@ -170,7 +170,7 @@ function festivalPage(d: Detail, name: string, dir: Directory = emptyDirectory()
     section('Zones now', board(d)) + section(full ? 'Shifts' : 'Your shifts', table({ caption: 'Shifts', head: ['When', 'Post', 'Who', 'Filled', 'Assigned', ''], attrs: 'data-festival-shift-list', rows: shiftRows(d.shifts, d.personId, dir, f), empty: 'No shifts.' })) +
     section(full ? 'Incidents' : 'Problems you reported', incidents) + plan + trail(d.events) + `<h3>History</h3>${historyList(f.history)}`;
   return drawer({ id: 'page-title', title: f.name, subtitle: `${name} · ${datesLabel(f)} · ${statusLabels[f.status]}`, close: festivalsUrl, back: festivalsUrl, backLabel: 'Festival control', actions: stripDrawerLinks(tools.head),
-    body: stripDrawerLinks(card + `<details class="path-more fx-more"${withCard && !card ? ' open' : ''}><summary>More details</summary><div class="path-more-body">${more}</div></details>`) });
+    body: stripDrawerLinks(card + work + `<details class="path-more fx-more"${withCard && !card ? ' open' : ''}><summary>More details</summary><div class="path-more-body">${more}</div></details>`) });
 }
 function incidentChip(i: Pick<FestivalIncident, 'status' | 'escalation' | 'ack'>) {
   if (i.status === 'resolved') return chip('Resolved', 'ok');
@@ -351,7 +351,7 @@ export async function festivalTemplePage(h: H, session: string, name: string, [b
   const d = await optional(() => h.festivalOps.detail(session, b));
   if (!d) return null;
   const review = d.mode === 'temple' && d.festival.status === 'closed' ? (await optional(() => h.festivalReview.review(session, d.festival.id)))?.review ?? null : null;
-  if (!c) return { main: festivalPage(d, name, dir, review, true) };
+  if (!c) return { main: festivalPage(d, name, dir, review, true, d.mode === 'temple' ? festivalPageWork(await festivalWork(h, session, v, dir, d.festival.id), d.festival.id) : '') };
   const choices = () => h.festival.choices(session);
   const to = festivalUrl(d.festival.id), toLabel = d.festival.name;
   const sub = (panel: Panel, kind: string) => ({ main: asPage(panel, kind, to, toLabel) });

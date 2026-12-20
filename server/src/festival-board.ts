@@ -41,7 +41,7 @@ export function approverNames(dir: Directory, me: string) {
 const eoWords = (dir: Directory, me: string) => { const n = holders(dir, ['executive-officer']).find(({ p }) => p.personId !== me && !p.you)?.p.name; return n ? `${n} (EO)` : 'the Executive Officer'; };
 
 // Every decision and job of the viewer across the temple's festivals. One reader for the Today page and the bell.
-export async function festivalWork(h: FestivalWorkHost, session: string, v: Overview, dir: Directory): Promise<FestivalWork> {
+export async function festivalWork(h: FestivalWorkHost, session: string, v: Overview, dir: Directory, only?: string): Promise<FestivalWork> {
   const out: FestivalWork = { decisions: [], jobs: [], waiting: [] };
   const me = v.personId, who = (id: string) => dir.byId.get(id)?.name ?? 'a colleague';
   const approvers = approverNames(dir, me), eo = eoWords(dir, me);
@@ -51,7 +51,7 @@ export async function festivalWork(h: FestivalWorkHost, session: string, v: Over
     return out;
   }
   for (const f of v.festivals) {
-    if (f.status === 'cancelled') continue;
+    if (f.status === 'cancelled' || (only && f.id !== only)) continue;
     if (f.status === 'draft') { if (v.can.configure) out.jobs.push({ kind: 'draft', festival: f.id, title: `Get the plan ready: ${f.name}`, detail: 'Add zones and phone numbers, then send it for approval.', href: fUrl(f.id), action: 'Get the plan ready' }); continue; }
     const initiator = f.submittedBy ?? f.draftedBy;
     if (f.status === 'pending') {
@@ -145,8 +145,16 @@ export function festivalsToday(v: Overview, work: FestivalWork, dir: Directory, 
   const festivals = card('Festivals', listTable + buttons, 'data-pa="festivals" id="plans"');
   const lines = v.can.configure ? 'You plan the festival, draft notices and prices, and write the review. The EO approves what you send.'
     : v.can.control ? 'You roster shifts, go live, answer problems and take queue actions. The EO approves plans, notices and reviews.'
-      : v.can.approve || v.can.decide ? `${eoWords(dir, v.personId)} approves plans, notices, announcements, prices and reviews, and decides cancelled sales.` : '';
+      : v.can.approve || v.can.decide ? `${eoWords(dir, v.personId).replace(/^the /, 'The ')} approves plans, notices, announcements, prices and reviews, and decides cancelled sales.` : '';
   const who = full ? card('Who does what in festivals', (lines ? `<p class="pa-lead">${e(lines)}</p>` : '') + whoDoesWhat(dir, v.personId), 'data-pa="who"') : '';
   return `<div class="pa-page" data-am-page="festival-today" data-festival-board>${moduleNote}${first}${mine}${tiles}${festivals}${who}${rules}</div>`;
 }
 export { datesLabel, roleLabel, dayLabel };
+
+// On a festival's own page: what waits for this person on this festival, and what they asked for and wait on (the plan itself has its own card).
+export function festivalPageWork(work: FestivalWork, festival: string) {
+  const mine = work.decisions.filter(d => d.festival === festival && d.kind !== 'plan');
+  const waits = work.waiting.filter(([t]) => !/^Plan for /.test(t));
+  if (!mine.length && !waits.length) return '';
+  return card(mine.length ? 'Decisions for you on this festival' : 'Waiting for someone else', mine.map(todoRow).join('') + waits.map(([t, d]) => job(t, d, chip('Not yours to decide', 'neutral'))).join(''), 'data-pa="festival-work"');
+}
