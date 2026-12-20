@@ -701,6 +701,8 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
   // The amount an approval of this record is decided against (the same figure the decision itself checks).
   const decisionAmount = (r: EstateRecord) => r.type === 'renewal' || r.type === 'revision' ? Number(r.data.rentMinor) || 0
     : r.type === 'auction' ? (r.data.bids as { amountMinor: number }[]).reduce((m, b) => Math.max(m, b.amountMinor), 0) : 0;
+  const isDecidable = (r: EstateRecord) => (r.type === 'auction' && r.status === 'open') || ((r.type === 'renewal' || r.type === 'revision') && r.status === 'proposed') || (r.type === 'closure' && r.status === 'requested')
+    || (r.type === 'encroachment' && r.status !== 'resolved');
   // The renewals, rent revisions, auction awards, closures and encroachments waiting for the viewer's decision (somebody else's), for the bell and Property today.
   async function decisions(session: string) {
     const op = await operation(session, 'estate.record.read');
