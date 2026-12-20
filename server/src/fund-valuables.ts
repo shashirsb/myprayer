@@ -48,7 +48,11 @@ export function makeFundValuables(store: FundStore, access: FundAccess, options:
       const policy = await policyOrRefuse(op, place);
       const items = (await store.find('valuables', { institution: temple.id }, 5000)).sort((a, b) => (a.registerNumber ?? a.id).localeCompare(b.registerNumber ?? b.id));
       await store.record(event(op, 'allowed', place, temple.id, { items: items.length }));
-      return { temple, policy, items: items.map(v => ({ ...v, verificationDue: dueFor(v, policy, op.at) })), personId: op.actor.personId };
+      const me = op.actor.personId;
+      // The same rule as item().can.decideDisposal, for the approval bell.
+      const disposalToDecide = (v: Valuable) => v.status === 'disposal_pending' && ![v.pendingDisposal?.requestedBy, v.custodian, v.recordedBy].includes(me)
+        && can(op, policy.valuables.dispositionApproverPermission, place, { initiatorPersonId: v.pendingDisposal?.requestedBy ?? v.custodian ?? v.recordedBy, amountMinor: v.valuation?.valueMinor ?? 0 });
+      return { temple, policy, items: items.map(v => ({ ...v, verificationDue: dueFor(v, policy, op.at), disposalToDecide: disposalToDecide(v) })), personId: me };
     },
     async item(session: string, id: string) {
       const op = await operation(session, 'hundi.valuable.read');

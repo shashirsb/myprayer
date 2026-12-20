@@ -199,6 +199,9 @@ export const amenityPolicy = {
     // Amenity supervisor (module-supervisor): opens and closes points, barber roster, lost-token and lost-pass decisions, handover disputes,
     // custody takeover, overstay exits, no-shows, proposes disposal.
     supervise: 'module.tasks.assign',
+    // The lost-token, lost-pass and custody-dispute decisions (amenity.claim.decide): the supervisor as before, and the EO of an EO-final one-line
+    // temple, who gains no other supervisor power (rosters, opening and closing points, custody takeover, disposal proposals).
+    decide: 'amenity.claim.decide',
     // Counter attendant (cashier): the station-bound counter permission, only at the counter station of the point (deposits, returns, entries,
     // tonsure bookings and check-in, parking passes, vehicle service bookings).
     operate: 'ticket.issue',

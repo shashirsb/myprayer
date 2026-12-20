@@ -19,6 +19,7 @@ import { alertLabel } from './fund-extra-view.ts';
 import { copyNumber, custodians, deciders, facts, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, recorders, stageStrip, things, witnessesAt, work, workCols, workQueue } from './fund-ux.ts';
 import type { People, QueueItem } from './fund-ux.ts';
 import { roleLabel } from './module-milestones.ts';
+import { districtName } from './district-name.ts';
 
 export const donationsUrl = '/temple/donations';
 export const newDonationUrl = '/temple/donations/new';
@@ -373,7 +374,7 @@ function ministryTempleCard(r: MinistryView['rows'][number], view: MinistryView,
   const eo = peopleCards(people, ['executive-officer'], 'Temple contact', [], 1);
   const reason = (value: string) => `<label>Reason (you can change it) <textarea name="reason" minlength="5" maxlength="250" required>${e(value)}</textarea></label>`;
   const wrap = (eyebrow: string, title: string, body: string, kind: string) => `<section class="work fund-temple" data-work id="funds-${e(t.id)}" data-ministry-card="funds-${kind}"><span class="work-kicker">${e(eyebrow)}</span>` +
-    `<h2><span data-funds-temple="${e(t.id)}">${e(t.name)}</span>: ${title}</h2><p class="ministry-facts">${e(templeIdentifier(t))} · ${e(t.jurisdiction)} · Donations and hundi: <span data-funds-state="${e(r.module.state)}">${e(stateWords[r.module.state] ?? r.module.state)}</span></p>${body}</section>`;
+    `<h2><span data-funds-temple="${e(t.id)}">${e(t.name)}</span>: ${title}</h2><p class="ministry-facts">${e(templeIdentifier(t))} · ${e(districtName(t.jurisdiction))} · Donations and hundi: <span data-funds-state="${e(r.module.state)}">${e(stateWords[r.module.state] ?? r.module.state)}</span></p>${body}</section>`;
   const stat = (value: string, label: string) => `<div><strong>${value}</strong><span>${label}</span></div>`;
   const summary = r.module.state === 'not_requested' ? '' : `<div class="work-stats">${stat(money(r.donations.totalMinor), `${r.donations.count} donation${r.donations.count === 1 ? '' : 's'}`)}${stat(money(r.donations.unremittedMinor), 'Donations not banked')}` +
     `${stat(money(r.hundi.countedMinor), 'Hundi counted')}${stat(String(r.hundi.awaitingWitness), 'Counts need a witness')}${stat(String(r.remittancesInReview + r.hundi.openExceptions), 'Open problems')}</div>`;
@@ -404,7 +405,7 @@ function ministryTempleCard(r: MinistryView['rows'][number], view: MinistryView,
 export function ministryFundsPage(view: MinistryView, escalated: { temple: string; alerts: { id: string; source: { kind: string; ref: string }; amountMinor?: number; raisedAt: string; escalatedAt?: string; status: string }[] }[] = [], canAcknowledge = false, peopleFor: Record<string, People> = {}) {
   const rows = view.rows.map(r => {
     const change = r.pendingChange;
-    return [`<span data-funds-row="${e(r.temple.id)}">${e(r.temple.name)}</span><br><small>${e(templeIdentifier(r.temple))} · ${e(r.temple.jurisdiction)}</small>`,
+    return [`<span data-funds-row="${e(r.temple.id)}">${e(r.temple.name)}</span><br><small>${e(templeIdentifier(r.temple))} · ${e(districtName(r.temple.jurisdiction))}</small>`,
       `<span>${e(r.module.state.replace('_', ' '))}</span>${change ? ` · pending ${e(change.from)} → ${e(change.to)}` : ''}`,
       `${r.donations.count} · ${rupees(r.donations.totalMinor)}`, rupees(r.donations.reconciledMinor), rupees(r.donations.unremittedMinor), String(r.remittancesInReview),
       `${r.hundi.openings} · ${rupees(r.hundi.countedMinor)}`, rupees(r.hundi.remittedMinor), `${r.hundi.awaitingWitness} / ${r.hundi.openExceptions} / ${r.hundi.variances}`];

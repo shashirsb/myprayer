@@ -119,8 +119,8 @@ document.addEventListener('click', async event => {
         if (!response.ok) throw Object.assign(new Error(result.error ?? 'upload_failed'), { code: result.error });
         p.progress.textContent = result.replayed ? 'This photo is already attached.' : 'Photo attached.';
         reset(box);
-        // The hundi count photo sits inside the count form: refresh only its section, so pieces typed but not yet saved stay on screen.
-        const sectionSelector = /^\/v1\/(sanitation\/evidence|hundi\/openings\/image)\?/.test(box.dataset.uploadUrl) ? 'section.receipt-image' : '[data-repair-photos]';
+        // The hundi count photo and the assets fault, check and repair photos sit inside their forms: refresh only the photo section, so what was typed stays on screen.
+        const sectionSelector = /^\/v1\/(sanitation\/evidence|hundi\/openings\/image)\?/.test(box.dataset.uploadUrl) ? 'section.receipt-image' : '[data-repair-photos],[data-fault-photos],[data-verification-photos]';
         const photoSection = box.closest(sectionSelector);
         if (box.closest('[data-quick]')) {
           box.dispatchEvent(new CustomEvent('qp-result', { bubbles: true }));
@@ -169,3 +169,10 @@ new MutationObserver(() => {
     pending = null;
   }
 }).observe(document.body,{childList:true,subtree:true});
+
+// Report a fault (Assets): choosing the asset opens its form at once; the Choose button stays for pages without scripts.
+document.documentElement?.classList.add('am-js');
+document.addEventListener?.('change', event => {
+  const pick = event.target instanceof Element ? event.target.closest('[data-am-asset-pick]') : null;
+  if (pick && pick.form) pick.form.requestSubmit ? pick.form.requestSubmit() : pick.form.submit();
+});

@@ -3,6 +3,7 @@
 // accountant (journalled, masked, erased after retention). Veterinary and clinical details are NOT kept: only an external reference to the
 // veterinary record, and any clinical field in a request is refused (IN-11).
 //     animal: active ─► (death or transfer recorded ─► confirmed by another person) ─► deceased | transferred
+import { holdsEo } from './eo-own.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { maskName, maskPhone } from './fund-core.ts';
@@ -119,7 +120,7 @@ export function makeGoshala(ctx: Ctx) {
       const { doc: a0, place } = await loadOwn(op, 'instAnimals', body.animal, [P.approve]);
       const pend = pending(a0);
       if (!pend) return refuse(op, 'no_event_pending', 409, place, a0.id, aniFacts(a0));
-      if (pend.by === op.actor.personId) return refuse(op, 'confirmer_not_independent', 403, place, a0.id, aniFacts(a0));
+      if (pend.by === op.actor.personId && !holdsEo(op.actor, place.id)) return refuse(op, 'confirmer_not_independent', 403, place, a0.id, aniFacts(a0));
       await approver(op, place, { initiator: pend.by, amountMinor: 0, ref: a0.id, reasonSelf: 'confirmer_not_independent' });
       const decision = body.decision === 'confirm' || body.decision === 'reject' ? body.decision : null, note = text(body.reason ?? body.note, 5, 250);
       if (!decision || !note) return refuse(op, !decision ? 'invalid_decision' : 'reason_required', 400, place, a0.id, aniFacts(a0));

@@ -99,6 +99,19 @@ body.app .side-foot :focus-visible{outline-color:#fff}
   body.app:not(:has([data-focused])) .side-foot{position:static}
 }
 
+/* Compact red block on the laptop: two slim buttons in one row, search and Sign out in the next, so the menu list keeps the height */
+@media screen and (min-width:960px){
+  body.app .side-foot{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;padding:10px 20px 8px}
+  body.app .side-foot .side-help{grid-column:1/-1;gap:8px}
+  body.app .side-foot .side-help :is(button,a){min-height:34px;padding:4px 8px;font-size:14px}
+  body.app .side-foot .side-find>span{display:none}
+  body.app .side-foot .side-find .search-trigger{min-height:36px!important;padding:0 10px;gap:8px;font-size:14px!important}
+  body.app .side-foot .side-find .search-trigger svg{width:16px;height:16px;flex:none}
+  body.app .side-foot .side-out{padding:6px 0;font-size:14px;white-space:nowrap}
+  body.app.nav-collapsed:not(:has([data-focused])) .side-foot{grid-template-columns:1fr;padding:8px}
+  body.app.nav-collapsed .side-foot .side-help :is(button,a){min-height:34px}
+}
+
 /* Slim rail: Menu folds the panel down to icons. The role button, approvals and the red block stay. */
 @media screen and (min-width:960px){
   body.app.nav-collapsed:not(:has([data-focused])) .topbar{height:250px;grid-template-columns:1fr;justify-items:center;padding:16px 12px 0;gap:10px}
@@ -1133,3 +1146,354 @@ body.app #assignment-card .job-row small{font-size:12px;color:#555}
 .pa-tile small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#555}
 .pa-tile b{font-size:26px}
 .coupon-serve-first{background:#fff3c4;border:2px solid var(--yellow);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+/* Assets and maintenance (module 8): tiles as links, register filters and find, the repairs board, asset picks (approved mockup 20 Dec 2026). */
+a.pa-tile.am-tile{display:block;color:#1a1a1a;text-decoration:none}
+a.pa-tile.am-tile span{display:block;font-size:12px;color:#555}
+a.pa-tile.am-tile:hover,a.pa-tile.am-tile:focus-visible{border-color:#1a1a1a}
+.am-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.am-find{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.am-find input{min-width:min(340px,70vw)}
+.am-filters{display:flex;gap:8px;flex-wrap:wrap}
+.am-filters a{padding:9px 14px;border-radius:8px;border:1px solid #bdbdbd;background:#fff;color:#1a1a1a;font-weight:700;font-size:14px;text-decoration:none}
+.am-filters a[aria-current]{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.am-filters a b{font-weight:800}
+.am-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.am-col{background:#f6f6f6;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.am-col-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+a.am-rc{display:flex;flex-direction:column;gap:4px;background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:12px;color:#1a1a1a;text-decoration:none}
+a.am-rc span{font-size:13px;color:#555}
+a.am-rc:hover,a.am-rc:focus-visible{border-color:#1a1a1a}
+.am-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+a.pa-tile.am-pick{display:flex;flex-direction:column;gap:2px;color:#1a1a1a;text-decoration:none}
+a.pa-tile.am-pick b{font-size:16px}
+a.pa-tile.am-pick span{font-size:13px;color:#555}
+a.pa-tile.am-pick:hover,a.pa-tile.am-pick:focus-visible{border-color:#1a1a1a;background:#fff3c4}
+.pa-card .person-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+/* Assets: one asset and one repair as pages (mockup boards A3, A5). */
+.am-chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 4px}
+table.am-about{width:100%;border-collapse:collapse}
+table.am-about th,table.am-about td{text-align:left;padding:10px;border-top:1px solid #e3e3e3;font-size:15px;vertical-align:top}
+table.am-about th{font-weight:400;color:#1a1a1a;width:40%}
+.am-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.pa-card.am-can{display:flex;flex-direction:column;gap:8px}
+.pa-card.am-can h3{margin:0;font-size:20px}
+.pa-card.am-can p{margin:0;font-size:14px;color:#3a3a3a}
+details.am-do>summary{list-style:none;display:inline-block;cursor:pointer}
+details.am-do>summary::-webkit-details-marker{display:none}
+details.am-do[open]{grid-column:1/-1}
+.am-do-body{margin-top:12px}
+.pa-card.am-can:has(details.am-do[open]){grid-column:1/-1}
+.am-split{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:1100px){.am-split{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+ol.am-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+ol.am-steps li{display:flex;gap:14px;align-items:flex-start}
+ol.am-steps li b{display:block;font-size:16px}
+ol.am-steps li small{display:block;font-size:13px;color:#555}
+ol.am-steps li[data-stop$=":later"] b{color:#5a5a5a}
+ol.am-steps .path-mark{flex:none}
+.pa-card.am-now h2{margin-top:4px}
+.am-act{margin:10px 0}
+.am-fault{margin:10px 0 0;font-size:15px}
+.pa-card.am-form{max-width:900px}
+/* Assets pages in the mockup look: the cards say who acts next, so the generic route box, review pill and intro lines are not shown. */
+body.app main:has([data-am-page]) :is([data-journey],.journey,.task-intro,.approval-help,.tab-legend,.tab-total,.journey-help,.task-tip,.live-link,.approval-next,[data-live-progress]){display:none!important}
+@media (min-width:1100px){[data-am-page] .pa-two{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+details.am-do>summary.button{display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border:1px solid #bdbdbd;border-radius:8px;background:#fff;color:#1a1a1a;font-weight:700;font-size:14px}
+details.am-do>summary.button:hover,details.am-do>summary.button:focus-visible{border-color:#1a1a1a}
+details.am-do[open]>summary.button{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+ol.am-steps .path-mark{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;font-weight:800;font-size:14px;background:#fff;border:2px solid #bdbdbd;color:#5a5a5a}
+ol.am-steps .path-mark[data-mark=done]{background:#1a1a1a;border-color:#1a1a1a;color:#fff}
+ol.am-steps .path-mark[data-mark=now],ol.am-steps .path-mark[data-mark=waiting]{background:var(--yellow,#ffcd00);border-color:var(--yellow,#ffcd00);color:#1a1a1a;box-shadow:0 0 0 5px #fff3c4}
+.am-now .photo-row figure,.am-now figure.receipt-photo{max-width:160px}
+.am-now figure.receipt-photo img{width:100%;height:auto}
+.app a.button.am-dark:not(.btn-secondary){background:#1a1a1a;border-color:#1a1a1a;color:#fff}
+.app a.button.am-dark:not(.btn-secondary):hover,.app a.button.am-dark:not(.btn-secondary):focus-visible{background:#3a3a3a;border-color:#3a3a3a;color:#fff}
+.am-two-btn{display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+table.am-plain{width:100%;border-collapse:collapse}
+table.am-plain th{text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#555;padding:8px 10px;border-bottom:1px solid #e3e3e3}
+table.am-plain td{padding:10px;border-bottom:1px solid #e3e3e3;vertical-align:top}
+form.am-pick-asset{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:0 0 14px}
+form.am-pick-asset label{flex:1;min-width:260px;display:flex;flex-direction:column;gap:6px;font-weight:700}
+form.am-pick-asset small{flex-basis:100%;color:#555}
+form.am-pick-asset select{width:100%;max-width:100%}
+@media (max-width:700px){table.am-plain{display:block;overflow-x:auto}form.am-pick-asset label{min-width:0}.am-split,.pa-two{grid-template-columns:minmax(0,1fr)!important}}
+.am-half{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:1000px){.am-half{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+main:has([data-am-page]) .person-grid .person-nophone{display:none}
+/* Assets and maintenance, second pass against the approved mockup (laptop comparison 20 Dec) */
+main:has([data-am-page]) .pa-card>h2{font-size:20px;font-weight:700}
+main:has([data-am-page]) .chip{border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;white-space:nowrap}
+main:has([data-am-page]) .chip::before{display:none}
+main:has([data-am-page]) .chip.chip-warn{background:#fff3c4;color:#1a1a1a;border:1px solid #f0d36a}
+main:has([data-am-page]) .chip.chip-danger{background:#fde8eb;color:#8f0b20;border:1px solid #f0b3bd}
+main:has([data-am-page]) .chip.chip-neutral,main:has([data-am-page]) .chip.chip-ok{background:#eee;color:#1a1a1a;border:0}
+main:has([data-am-page]) .chip.am-on{background:#1a1a1a;color:#fff;border:0}
+.am-people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.am-person{display:flex;gap:10px;align-items:center;border:1px solid #e3e3e3;border-radius:10px;padding:10px 12px;background:#fff}
+.am-person>span{width:34px;height:34px;flex:none;border-radius:50%;background:#1a1a1a;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.am-person b{display:block;font-size:14px}.am-person small{display:block;font-size:12px;color:#555}
+.am-bar .am-gap{flex:1}
+.am-find input{min-width:320px;min-height:44px;padding:10px 14px;border:1px solid #8c8c8c;border-radius:8px;font:inherit}
+a.am-name{color:#1a1a1a;text-decoration:none}a.am-name:hover,a.am-name:focus-visible{text-decoration:underline}
+.am-plain th{background:none;color:#555;font-size:12px;font-weight:700;text-transform:none}
+fieldset.am-choice{border:0;padding:0;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px}
+fieldset.am-choice legend{font-weight:700;margin-bottom:6px;padding:0}
+fieldset.am-choice label{position:relative;display:inline-flex}
+fieldset.am-choice input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+fieldset.am-choice span{padding:10px 16px;border-radius:8px;font-weight:700;font-size:14px;background:#fff;border:1px solid #bdbdbd;color:#1a1a1a}
+fieldset.am-choice input:checked+span{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+fieldset.am-choice input:focus-visible+span{outline:3px solid #ffcd00;outline-offset:2px}
+.am-hint,.am-small{display:block;font-size:13px;color:#555;font-weight:400}
+.am-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.am-two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+main:has([data-am-page]) .am-capture{border:0;padding:0;margin:0 0 10px;background:none}
+main:has([data-am-page]) .am-capture .image-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+main:has([data-am-page]) .am-capture [data-image-camera]{background:#1a1a1a;border-color:#1a1a1a;color:#fff}
+main:has([data-am-page]) .am-photos{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+main:has([data-am-page]) .am-photos .receipt-photo{width:120px}
+main:has([data-am-page]) .am-photos .receipt-photo img{width:120px;height:90px;object-fit:cover;border-radius:8px}
+.am-btns{display:flex;gap:8px;flex-wrap:wrap}
+.am-two-btn{display:flex;gap:8px;flex-wrap:nowrap}
+a.am-cancel{margin-left:10px}
+.am-short{display:none}
+@media (max-width:700px){.am-long{display:none}.am-short{display:inline}.am-people,.am-three,.am-two-col{grid-template-columns:1fr}.am-find input{min-width:0;width:100%}}
+.am-js .am-pick-asset button{display:none}
+.app fieldset.am-choice{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;width:auto}
+.app fieldset.am-choice>label{display:inline-flex;width:auto;flex:none;margin:0;grid-column:auto}
+.app fieldset.am-choice>legend{float:left;width:100%}
+html.am-js .am-pick-asset button[type=submit]{display:none!important}
+.am-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.am-actions a.am-cancel{margin:0}
+main:has([data-am-page]) .pa-job>div:last-child{max-width:45%}main:has([data-am-page]) .pa-job .chip{white-space:normal;text-align:center}
+.app fieldset.am-choice.yes-no{border:0;padding:0;gap:8px}.app fieldset.am-choice.yes-no>legend{padding:0;font-weight:700}
+main:has([data-am-page]) .chip{overflow-wrap:normal;word-break:normal}
+/* Property and leases: wide tables scroll inside their card on a phone */
+[data-estate-view] .pa-card{overflow-x:auto}
+[data-estate-view] .pa-tiles{margin-bottom:12px}
+[data-ministry-estate-table]{font-size:.9rem}
+.table-wrap{overflow-x:auto;max-width:100%}
+[data-ministry-estate-table] th,[data-ministry-estate-table] td{padding:8px 6px}
+[data-ministry-estate-table] td{white-space:nowrap}
+.path-more > h3,.path-more > h2{margin-top:16px}
+[data-ministry-estate-table] .chip,[data-ministry-estate-table] [class*="chip"]{white-space:nowrap}
+[data-ministry-estate-table]{font-size:.85rem}
+[data-ministry-estate-table] thead th{white-space:normal;line-height:1.2}
+/* Third pass: button text inside job rows stays white, wider search and selects, red "Add a spare part" */
+.pa-job>div:first-child>span{font-size:13px;color:#555}
+.pa-job .button span,.pa-job .chip span{color:inherit;font-size:inherit}
+.app .pa-job a.button:not(.btn-secondary){color:#fff}
+.am-find{flex:1;max-width:460px}
+.am-find input{width:100%;min-width:0}
+.am-three>label,.am-two-col>label{min-width:0}
+.am-three select,.am-two-col select,.am-three input,.am-two-col input{width:100%;max-width:100%}
+.app details.am-do>summary.button:not(.btn-secondary){background:var(--main);border-color:var(--main);color:#fff}
+/* Fourth pass: one-line chips on job rows, search box wide enough for its hint, selects not cut off */
+main:has([data-am-page]) .pa-job>div:last-child{max-width:none;flex:none}
+main:has([data-am-page]) .pa-job .chip{white-space:nowrap}
+main:has([data-am-page]) [data-pa=values] .pa-job>div:last-child{max-width:46%;flex:0 1 auto}
+main:has([data-am-page]) [data-pa=values] .pa-job .chip{white-space:normal}
+.am-find{flex:0 0 min(460px,100%);max-width:none}
+.am-find input{min-width:0;width:100%;text-overflow:clip}
+.am-three select,.am-two-col select{padding-right:28px;text-overflow:ellipsis;font-size:15px}
+.am-three{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr)}
+
+/* Pilgrim amenities (module 14): the same cards as E-tickets and Assets. Colours: black, white, red, yellow and their shades only. */
+[data-am-page^="amenities"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+[data-am-page^="amenities"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
+[data-am-page^="amenities"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+[data-am-page^="amenities"] .pa-card form label.inline{display:flex;gap:8px;align-items:center;font-weight:400}
+[data-am-page^="amenities"] .pa-card form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;font-weight:400}
+[data-am-page^="amenities"] .pa-card table td form{margin:6px 0 0}
+[data-am-page^="amenities"] .pa-actions .button{margin:0}
+[data-am-page="amenities-point"] .amen-facts{margin:0}
+[data-am-page^="amenities"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+[data-am-page^="amenities"] .pa-job[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
+[data-am-page^="amenities"] details.note{margin:8px 0}
+
+/* Tenders, contracts and works (module 16): the same cards as E-tickets and Pilgrim amenities. Colours: black, white, red, yellow and their shades only. */
+[data-am-page^="tenders"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+[data-am-page^="tenders"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
+[data-am-page^="tenders"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+[data-am-page^="tenders"] .pa-card form label.inline{display:flex;gap:8px;align-items:center;font-weight:400}
+[data-am-page^="tenders"] .pa-card form fieldset{border:1px solid #e3e3e3;border-radius:10px;padding:10px 12px}
+[data-am-page^="tenders"] .pa-card form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;font-weight:400}
+[data-am-page^="tenders"] .pa-card table td form{margin:6px 0 0}
+[data-am-page^="tenders"] .pa-actions .button{margin:0}
+[data-am-page^="tenders"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+[data-am-page^="tenders"] .pa-job[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
+[data-am-page^="tenders"] details.note{margin:8px 0}
+[data-am-page^="tenders"] .pa-card table{width:100%;border-collapse:collapse}
+[data-am-page^="tenders"] .pa-card .path-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+[data-am-page^="tenders"] .pa-card .path-links>span{width:100%;color:#555;font-size:14px}
+[data-am-page^="tenders"] .pa-card .timeline{display:flex;gap:6px 14px;flex-wrap:wrap;list-style:none;padding:0;margin:10px 0}
+[data-am-page^="tenders"] .pa-card .tender-signpost .path-who{margin-top:10px}
+main:has([data-am-page^="tenders"]) .eticket-path{margin:0 0 16px}
+main:has([data-am-page^="tenders"]) .eticket-path.works-card .works-rows{list-style:none;padding:0;margin:12px 0}
+[data-am-page^="tenders"] .pa-job{box-sizing:border-box;max-width:100%}
+@media (max-width:520px){[data-am-page^="tenders"] .pa-job{flex-wrap:wrap}[data-am-page^="tenders"] .pa-job .am-two-btn{justify-content:flex-start}}
+/* Government oversight (module 18): the same cards as E-tickets and Tenders. Colours: black, white, red, yellow and their shades only. */
+[data-am-page^="oversight"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+[data-am-page^="oversight"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
+[data-am-page^="oversight"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+[data-am-page^="oversight"] .pa-card form label.inline{display:flex;gap:8px;align-items:center;font-weight:400}
+[data-am-page^="oversight"] .pa-card form fieldset{border:1px solid #e3e3e3;border-radius:10px;padding:10px 12px}
+[data-am-page^="oversight"] .pa-card form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;font-weight:400}
+[data-am-page^="oversight"] .pa-card table td form{margin:6px 0 0}
+[data-am-page^="oversight"] .pa-actions .button{margin:0}
+[data-am-page^="oversight"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+[data-am-page^="oversight"] .pa-job[data-urgent],[data-am-page^="oversight"] tr[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
+[data-am-page^="oversight"] details.note{margin:8px 0}
+[data-am-page^="oversight"] .pa-card table{width:100%;border-collapse:collapse}
+[data-am-page^="oversight"] .pa-job{box-sizing:border-box;max-width:100%}
+main:has([data-am-page^="oversight"]) .eticket-path{margin:0 0 16px}
+@media (max-width:640px){[data-am-page^="oversight"] .pa-card table{display:block;overflow-x:auto;max-width:100%}[data-am-page^="oversight"] .pa-job{flex-wrap:wrap}[data-am-page^="oversight"] .pa-job .am-two-btn{justify-content:flex-start}}
+/* Jewellery & Heritage (module 15): the same cards as E-tickets and Amenities. Colours: black, white, red, yellow and their shades only. */
+[data-am-page^="heritage"] .pa-two .am-people{grid-template-columns:minmax(0,1fr)}
+[data-am-page^="heritage"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
+[data-am-page^="heritage"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+[data-am-page^="heritage"] .pa-card form label.inline{display:flex;gap:8px;align-items:center;font-weight:400}
+[data-am-page^="heritage"] .pa-card form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;font-weight:400}
+[data-am-page^="heritage"] .pa-actions .button{margin:0}
+[data-am-page^="heritage"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+[data-am-page^="heritage"] .pa-job[data-urgent],[data-am-page^="heritage"] tr[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
+[data-am-page^="heritage"] .pa-inline{padding:0 0 10px}
+[data-am-page^="heritage"] details.note{margin:8px 0}
+@media (max-width:640px){[data-am-page^="heritage"] .pa-card table{display:block;overflow-x:auto;max-width:100%}}
+
+/* Pilgrim sanitation (module 14): the same cards as E-tickets and Assets. Colours: black, white, red, yellow and their shades only. */
+[data-am-page^="sanitation"] .pa-card form{display:grid;gap:12px;max-width:640px;margin:0 0 14px}
+[data-am-page^="sanitation"] .pa-card form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+[data-am-page^="sanitation"] .pa-card form label.inline{display:flex;gap:8px;align-items:center;font-weight:400}
+[data-am-page^="sanitation"] .pa-card form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;font-size:16px;font-weight:400}
+[data-am-page^="sanitation"] .pa-card table td form{margin:6px 0 0}
+[data-am-page^="sanitation"] .pa-actions .button{margin:0}
+[data-am-page^="sanitation"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+[data-am-page^="sanitation"] .pa-job[data-urgent]{background:#fff8da;border-left:4px solid #c8102e;padding-left:12px}
+[data-am-page^="sanitation"] details.note{margin:8px 0}
+[data-am-page^="sanitation"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+
+/* Test printer: the tickets open as a page to print on this computer's printer. */
+.app .qp a.qp-primary{display:block;box-sizing:border-box;text-align:center;text-decoration:none;font-weight:700;border-radius:10px;background:var(--main);color:#fff;padding:13px;width:100%}
+.app .qp [data-cash-pay] form{display:block}
+.app .qp [data-cash-pay] button[type=submit]{width:100%;padding:13px;font-size:16px;border-radius:10px}
+/* Reports and analytics: one block per ticket type on the Seva and darshan page */
+.report-type{border-top:1px solid #e3e3e3;padding:14px 0 4px;margin-top:6px}
+.report-type>h3{font-size:18px;margin:0 0 4px}
+.report-type .report-downloads{margin:6px 0 10px}
+.pa-card .table-wrap{overflow-x:auto;max-width:100%}
+@media (max-width:640px){.pa-card .report-table th[scope=row]{white-space:normal;min-width:140px}}
+.pa-card[data-pa=downloads] .pa-job{flex-wrap:wrap}
+.pa-card[data-pa=downloads] .pa-actions{margin:0;min-width:0}
+.pa-card[data-pa=downloads] .pa-job>div{max-width:100%}
+main:has([data-am-page]) .pa-card[data-pa=downloads] .pa-job>div:last-child{max-width:100%;flex:1 1 auto}
+
+/* Temple institutions (module 19): the same cards as E-tickets and Pilgrim amenities. Colours: black, white, red, yellow and their shades only. */
+[data-am-page="institutions-today"] .pa-actions{margin-top:18px}
+[data-am-page="institutions-today"] .pa-actions .button{margin:0}
+[data-am-page="institutions-today"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+[data-am-page="institutions-today"] .pa-job .am-two-btn{flex-wrap:wrap;justify-content:flex-end}
+
+/* ---- Sign-in without the header bar: the big mytemple logo fills the left panel (Shashi, 2026-12-20). Black, white, red, yellow only. ---- */
+body.signin .signin-frame{min-height:100vh}
+body.signin .signin-art{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:40px 32px 72px;background:var(--yellow);border-bottom:0}
+body.signin .signin-art::after{content:'';position:absolute;left:0;right:0;bottom:0;height:40px;background:var(--main)}
+body.signin .signin-logo-tile{display:grid;place-items:center;width:min(100%,560px);aspect-ratio:1;padding:28px;background:#fff;border-radius:28px;box-shadow:0 2px 0 #00000026}
+body.signin .signin-art img.login-logo{position:static;inset:auto;width:100%;height:100%;object-fit:contain;filter:none;opacity:1;mix-blend-mode:normal}
+body.signin .signin-caption{position:static;padding:0;background:none;color:var(--ink);text-align:center}
+body.signin .signin-caption p{color:var(--ink);opacity:1;font-weight:700}
+body.signin .signin-caption p+p{margin:6px auto 0;font-weight:600;font-size:26px}
+body.signin .signin-head-logo{display:none}
+body.signin.choosing .signin-head-logo{display:block;width:64px;height:64px;margin-bottom:4px;padding:6px;background:#fff;border-radius:12px}
+body.signin.choosing .signin-head{border-bottom:8px solid var(--main)}
+@media (max-width:959px){
+  body.signin .signin-frame{min-height:0}
+  body.signin .signin-art{height:auto;flex-direction:row;gap:18px;padding:20px var(--gutter) 36px;justify-content:flex-start}
+  body.signin .signin-logo-tile{width:112px;padding:8px;border-radius:16px;flex:none}
+  body.signin .signin-caption{text-align:left;padding:0}
+  body.signin .signin-caption p+p{font-size:18px;margin-left:0}
+  body.signin .signin-art::after{height:16px}
+}
+/* On a tall page (the development test login adds fields) the logo panel stays in view while the form scrolls. */
+@media (min-width:960px){body.signin .signin-art{position:sticky;top:0;align-self:start;height:100vh}}
+/* Black logo panel, fixed on the screen: the logo is always in the middle; only the form side scrolls (Shashi, 2026-12-20). */
+body.signin .signin-art{background:#000;gap:0;padding:0;justify-content:center}
+body.signin .signin-logo-tile{width:min(80%,72vh,620px);padding:0;background:none;border-radius:0;box-shadow:none}
+body.signin .signin-caption{position:absolute;left:0;right:0;bottom:40px;padding:0 32px;color:#fff}
+body.signin .signin-caption p{color:#fff}
+body.signin .signin-caption p+p{font-size:22px}
+@media (min-width:960px) and (max-height:900px){body.signin .signin-caption{display:none}}
+@media (max-width:959px){
+  body.signin .signin-art{padding:20px var(--gutter) 36px;justify-content:flex-start;gap:18px}
+  body.signin .signin-logo-tile{width:112px;flex:none}
+  body.signin .signin-caption{position:static;padding:0;color:#fff}
+}
+/* Brochure-cover look (Shashi, 2026-12-20): near-black panel, "mytemple" wordmark above the logo, tagline below; the logo stays in the exact middle. */
+body.signin .signin-art{background:#111;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;gap:0;padding:0 32px 40px}
+body.signin .signin-word{align-self:end;margin:0 0 3vh;color:#fff;font-weight:800;font-size:clamp(40px,6.2vw,92px);line-height:1;letter-spacing:-.03em;text-align:center}
+body.signin .signin-word b,body.signin .signin-tag b{color:var(--yellow)}
+body.signin .signin-logo-tile{width:min(100%,46vh,440px)}
+body.signin .signin-tag{align-self:start;margin:3vh 0 0;max-width:15ch;color:#fff;font-weight:800;font-size:clamp(22px,2.4vw,38px);line-height:1.15;text-align:center}
+@media (min-width:960px) and (max-height:560px){body.signin .signin-tag{display:none}}
+@media (max-width:959px){
+  body.signin .signin-art{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 16px;padding:18px var(--gutter) 34px}
+  body.signin .signin-logo-tile{order:-1;width:88px;flex:none}
+  body.signin .signin-word{order:0;margin:0;font-size:34px;text-align:left}
+  body.signin .signin-tag{order:1;flex-basis:100%;max-width:none;margin:0;font-size:17px;text-align:left}
+}
+/* No red band on the logo panel (Shashi, 2026-12-20). */
+body.signin .signin-art::after{display:none}
+body.signin .signin-art{padding-bottom:0}
+@media (max-width:959px){body.signin .signin-art{padding-bottom:20px}}
+/* Wordmark weight and spacing as in the brochure cover (Shashi's crop, 2026-12-20). */
+body.signin .signin-word{font-weight:700;letter-spacing:-.045em}
+body.signin .signin-tag{font-weight:700}
+/* Bigger logo (as before the wordmark was added), smaller wordmark and tagline (Shashi, 2026-12-20). */
+body.signin .signin-logo-tile{width:min(84%,68vh,640px)}
+body.signin .signin-word{font-size:clamp(28px,3.6vw,56px);margin-bottom:1.5vh}
+body.signin .signin-tag{font-size:clamp(16px,1.5vw,24px);margin-top:1.5vh;max-width:24ch}
+@media (max-width:959px){body.signin .signin-logo-tile{width:88px}body.signin .signin-word{font-size:30px}body.signin .signin-tag{font-size:15px}}
+/* Wordmark and tagline at half size, logo bigger (Shashi, 2026-12-20). */
+body.signin .signin-logo-tile{width:min(92%,80vh,720px)}
+body.signin .signin-word{font-size:clamp(16px,1.8vw,28px);margin-bottom:1vh}
+body.signin .signin-tag{font-size:clamp(11px,.75vw,14px);margin-top:1vh;max-width:none}
+@media (max-width:959px){body.signin .signin-logo-tile{width:104px}body.signin .signin-word{font-size:20px}body.signin .signin-tag{font-size:12px}}
+/* Wordmark as in Shashi's crop (2026-12-20): extra-bold, tight letters, "my" white, "temple" yellow. */
+body.signin .signin-word{font-weight:800;letter-spacing:-.05em}
+[data-am-page^="grievance"] .pa-two .am-people{grid-template-columns:minmax(0,1fr)}
+[data-am-page^="grievance"] .am-people{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+body.app a.grv-card{box-sizing:border-box;min-width:0;max-width:100%}
+body.app .grv-group{min-width:0}
+/* "mytemple" now sits below the logo, above the tagline (Shashi, 2026-12-20); the logo stays in the exact middle. */
+body.signin .signin-logo-tile{grid-row:2}
+body.signin .signin-below{grid-row:3;align-self:start;display:grid;justify-items:center;gap:1vh;padding-top:2vh}
+body.signin .signin-word{align-self:auto;margin:0;font-size:clamp(20px,2.2vw,34px)}
+body.signin .signin-tag{align-self:auto;margin:0}
+@media (max-width:959px){
+  body.signin .signin-below{display:contents}
+  body.signin .signin-word{font-size:24px}
+}
+/* Order top to bottom: tagline, logo, "mytemple" wordmark (Shashi, 2026-12-20). */
+@media (min-width:960px){
+  body.signin .signin-below{display:contents}
+  body.signin .signin-tag{grid-row:1;align-self:end;margin:0 0 2.5vh;text-align:center}
+  body.signin .signin-word{grid-row:3;align-self:start;margin:2.5vh 0 0}
+}
+/* Final order (Shashi, 2026-12-20): the logo in the exact middle, the tagline below it, "mytemple" last. */
+@media (min-width:960px){
+  body.signin .signin-below{display:grid;grid-row:3;align-self:start;justify-items:center;gap:1.4vh;padding-top:2.5vh}
+  body.signin .signin-tag{grid-row:auto;order:1;align-self:auto;margin:0}
+  body.signin .signin-word{grid-row:auto;order:2;align-self:auto;margin:0}
+}
+@media (max-width:959px){
+  body.signin .signin-tag{order:1}
+  body.signin .signin-word{order:2;flex-basis:100%;font-size:22px}
+}
+/* Tagline 50% bigger (Shashi, 2026-12-20). */
+body.signin .signin-tag{font-size:clamp(16.5px,1.125vw,21px)}
+@media (max-width:959px){body.signin .signin-tag{font-size:18px}}
+/* Bottom of the panel under the logo: "mytemple" at the left, the tagline at the right, on one line (Shashi, 2026-12-20). */
+@media (min-width:960px){
+  body.signin .signin-below{grid-row:3;align-self:end;width:100%;display:flex;flex-direction:row;justify-content:space-between;align-items:flex-end;gap:20px;padding:0 32px 28px}
+  body.signin .signin-word{order:1;margin:0;text-align:left;font-size:clamp(22px,2.3vw,36px);white-space:nowrap}
+  body.signin .signin-tag{order:2;margin:0;max-width:52%;text-align:right;font-size:clamp(18px,1.6vw,26px);line-height:1.2}
+}

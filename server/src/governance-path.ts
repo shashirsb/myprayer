@@ -99,22 +99,24 @@ export function rolesWith(permission: string, people: People, eoFinal: boolean, 
   const held = all.filter(r => (people[r] ?? []).length);
   return held.length ? held : all.length ? all : fallback;
 }
+// A case number without the institution id in front of it (syn-state/GC/000003 reads GC/000003).
+export const caseNo = (n: string) => n.replace(/^[a-z][a-z0-9-]*\//, '');
 export function setupStops(v: SetupInput, viewer: SetupViewer, people: People = {}): Stop[] {
   const can = (p: string) => viewer.permissions.includes(p);
   const orgWho = rolesWith('staff.assignment.propose', people, viewer.eoFinal, ['access-administrator']);
-  const budgetWho = rolesWith('policy.propose', people, viewer.eoFinal, ['executive-officer']);
-  const approveWho = rolesWith('policy.approve', people, viewer.eoFinal, ['appointed-administrator']);
+  const budgetWho = rolesWith('staff.budget.propose', people, viewer.eoFinal, ['appointed-administrator']);
+  const approveWho = rolesWith('staff.budget.approve', people, viewer.eoFinal, ['executive-officer']);
   const governed = !!v.committee?.live || !!v.appointment;
   const open = v.cases.find(c => bodyCase(c) && c.status !== 'decided');
   const asked = governed || !!open;
   const eo = viewer.role === 'executive-officer';
   const ask: Stop = { id: 'ask', n: 1, title: 'Ask the Ministry for a managing committee', who: ['executive-officer'], mine: eo, state: asked ? 'done' : 'now',
     detail: 'Your temple has no committee yet. The Ministry’s Department secretariat opens a case to set one up (or to appoint an administrator). Call them and say which temple you are calling about.',
-    status: governed ? 'Done' : open ? 'Case ' + open.number + ' opened' : undefined, person: 'department-secretariat',
+    status: governed ? 'Done' : open ? 'Case ' + caseNo(open.number) + ' opened' : undefined, person: 'department-secretariat',
     wait: asked ? undefined : { text: 'Set up the office meanwhile (step 3): it does not need the committee.', href: '/temple/staffing', label: 'Open staff and budgets' } };
   const constitute: Stop = { id: 'constitute', n: 2, title: 'Ministry sets up the committee', who: open ? caseHolders(open.status) : ['department-secretariat', 'jurisdiction-reviewer', 'deputy-commissioner'], mine: false,
     state: governed ? 'done' : open ? 'waiting' : 'later',
-    detail: open ? `Case ${open.number}: ${caseStage(open.status)}. The case goes from the secretariat to a reviewer${open.status === 'advice' ? ', to the parishat for advice,' : ''} and then to the deciding officer, who names the chairperson, members and trustees.`
+    detail: open ? `Case ${caseNo(open.number)}: ${caseStage(open.status)}. The case goes from the secretariat to a reviewer${open.status === 'advice' ? ', to the parishat for advice,' : ''} and then to the deciding officer, who names the chairperson, members and trustees.`
       : 'The secretariat drafts a case, a reviewer checks it, and a deciding officer names the chairperson, members and trustees.',
     status: governed ? (v.committee?.live ? 'Committee ' + (v.committee.number ?? '') + ' in force' : 'Administrator appointed') : open ? caseStage(open.status) : undefined,
     wait: open && eo ? { text: 'Nothing for you to do on the case. Set up the office and staff meanwhile.', href: '/temple/staffing', label: 'Open staff and budgets' } : undefined };
@@ -129,20 +131,24 @@ export function setupStops(v: SetupInput, viewer: SetupViewer, people: People = 
     status: s ? (s.shiftsPublished ? `${s.shiftsPublished} published` : s.shiftsDraft ? `${s.shiftsDraft} draft, not published` : undefined) : undefined,
     action: officeDone && viewer.role === 'module-supervisor' ? { label: 'Create a shift', href: '/temple/staffing/shifts/new' } : undefined };
   const budget: Stop = { id: 'budget', n: 5, title: 'Get the first budget approved', who: s?.budgetProposed ? approveWho : budgetWho,
-    mine: s?.budgetProposed ? can('policy.approve') : can('policy.propose'), state: s?.budgetApproved ? 'done' : s?.budgetProposed && !can('policy.approve') ? 'waiting' : 'now',
+    mine: s?.budgetProposed ? can('staff.budget.approve') : can('staff.budget.propose'), state: s?.budgetApproved ? 'done' : s?.budgetProposed && !can('staff.budget.approve') ? 'waiting' : 'now',
     detail: s?.budgetProposed ? `The budget is proposed. ${approveWho.map(roleName).join(' or ')} approves it; a large budget also needs a committee resolution.`
       : `${budgetWho.map(roleName).join(' or ')} proposes the year’s budget, line by line. ${approveWho.map(roleName).join(' or ')} approves it.`,
     status: s?.budgetApproved ? 'Approved' : s?.budgetProposed ? 'Proposed, waiting for approval' : undefined,
-    action: !s?.budgetApproved && !s?.budgetProposed && can('policy.propose') ? { label: 'Propose a budget', href: '/temple/staffing/budgets/new' }
+    action: !s?.budgetApproved && !s?.budgetProposed && can('staff.budget.propose') ? { label: 'Propose a budget', href: '/temple/staffing/budgets/new' }
       : undefined,
-    wait: s?.budgetProposed && can('policy.approve') ? { text: 'It is waiting for you: open it from Your work today on Staff and budgets.' } : undefined };
+    wait: s?.budgetProposed && can('staff.budget.approve') ? { text: 'It is waiting for you: open it from Your work today on Staff and budgets.' } : undefined };
   return [ask, constitute, office, shift, budget];
 }
 export const currentStop = (stops: Stop[]) => stops.find(s => s.state === 'now' && s.mine) ?? stops.find(s => s.state === 'now' || s.state === 'waiting') ?? stops[stops.length - 1];
 
 function holderCards(roles: string[], people: People, heading?: string) {
+  const shown = new Set<string>();   // one person who holds several of these jobs is shown once
   const cards = roles.flatMap(role => {
-    const holders = (people[role] ?? []).filter(p => !p.you);
+    const all = (people[role] ?? []).filter(p => !p.you);
+    const holders = all.filter(p => !shown.has(p.login ?? p.name));
+    for (const p of holders) shown.add(p.login ?? p.name);
+    if (!holders.length && all.length) return [];
     return holders.length ? holders.slice(0, 2).map(p => personCard(p, role).replace(e(baseRoleLabel(role)), e(roleName(role)))) : [roleEmptyCard(role).replace(e(baseRoleLabel(role)), e(roleName(role)))];
   }).join('');
   return `<div class="path-who">${heading ? `<b>${e(heading)}</b>` : ''}<div class="person-grid">${cards}</div></div>`;
@@ -191,9 +197,12 @@ export function taskCard(c: TaskCard) {
     (c.after ? `<p class="path-wait"><b>What happens next</b> ${c.after}</p>` : '') + (c.help ?? '') +
     (c.more ? `<details class="path-more gov-card-more"><summary>More details</summary><div class="path-more-body">${c.more}</div></details>` : '') + '</section>';
 }
-export function cardList(title: string, lead: string, cards: string[], empty?: string) {
+export function cardList(title: string, lead: string, cards: string[], empty?: string, cap = 4) {
   if (!cards.length && !empty) return '';
-  return `<section class="gov-cards" data-gov-cards="${e(title)}"><header><h2>${e(title)}</h2><p>${e(lead)}</p></header>${cards.length ? cards.join('') : `<p class="gov-empty">${e(empty!)}</p>`}</section>`;
+  // A long list shows the first few cards; the rest are one tap away on the same page (every card and form stays in the page).
+  const shown = cards.slice(0, cap), rest = cards.slice(cap);
+  const list = cards.length ? shown.join('') + (rest.length ? `<details class="gov-rest" data-gov-rest><summary>Show ${rest.length} more</summary>${rest.join('')}</details>` : '') : `<p class="gov-empty">${e(empty!)}</p>`;
+  return `<section class="gov-cards" data-gov-cards="${e(title)}"><header><h2>${e(title)}</h2><p>${e(lead)}</p></header>${list}</section>`;
 }
 // Person cards for ids (records carry person ids); unknown ids show as plain text.
 export function peopleCards(dir: Directory | undefined, ids: { id?: string; role?: string; heading?: string }[]) {

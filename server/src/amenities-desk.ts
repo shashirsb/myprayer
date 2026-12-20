@@ -17,7 +17,7 @@ type Point = {
   id: string; code: string; kind: string; name: string; location: string; station: string; capacity: number; occupancy: number; status: string; openNow: boolean;
   opens: string; closes: string; classes: Record<string, number> | null; classOccupancy: Record<string, number> | null; custodian: { personId: string; since: string } | null;
   feeProposal: { unit: string; amountMinor: number; proposedBy: string; reason: string } | null; fees: { unit: string; amountMinor: number; version: number }[]; barbersToday: string[];
-  held?: number; unclaimed?: number; lostPending?: number; locked?: number; handover?: { id: string; number: string; status: string } | null; inside?: number; overstays?: number;
+  held?: number; unclaimed?: number; disposalPending?: number; lostPending?: number; lostPassPending?: number; locked?: number; handover?: { id: string; number: string; status: string } | null; inside?: number; overstays?: number;
   today?: { booked: number; checkedIn: number; completed: number; noShow: number }; parked?: number; services?: number; offered?: number;
 };
 type Service = { id: string; code: string; name: string; status: string; proposedBy: string; amountMinor: number };
@@ -25,7 +25,7 @@ export type AmenityView = {
   mode: 'temple' | 'counter' | 'performer'; personId: string; today: string; points: Point[]; moduleState: string; productionReady: boolean;
   work: { tonsure: { id: string; number: string; start: string; persons: number; pointCode: string }[]; vehicle: { id: string; number: string; serviceName: string; vehicleClass: string; plate: string }[] } | null;
   services: Service[]; routes: { status: string; current?: boolean; draftedBy: string; code: string; name: string }[];
-  can: { configure: boolean; supervise: boolean; fee: boolean; approve: boolean; publish: boolean; perform: boolean; read: boolean };
+  can: { configure: boolean; supervise: boolean; decide?: boolean; fee: boolean; approve: boolean; publish: boolean; perform: boolean; read: boolean };
 };
 
 export const amenitiesHome = '/temple/amenities';
@@ -62,7 +62,7 @@ export function needHelp(people: People, when: string) {
 }
 
 // A button that opens one of the existing drawers.
-const go = (href: string, text: string, attrs: string, primary = false) => `<a class="button${primary ? '' : ' btn-secondary'} amen-btn" data-opens-drawer href="${e(href)}" ${attrs}>${e(text)}</a>`;
+const go = (href: string, text: string, attrs: string, primary = false) => `<a class="button${primary ? '' : ' btn-secondary'} amen-btn" href="${e(href)}" ${attrs}>${e(text)}</a>`;
 const stat = (n: number | string, text: string) => `<span class="amen-stat"><strong>${e(String(n))}</strong> ${e(text)}</span>`;
 
 // The state of one counter for the person working it, in one line, with the buttons that fit that state. Pure: from the overview only.
@@ -140,10 +140,13 @@ export function waitingItems(v: AmenityView, people: People): WaitItem[] {
   const out: WaitItem[] = [];
   const who = (id: string) => nameOf(people, id) ?? 'a colleague';
   for (const p of v.points) {
-    if (v.can.supervise) {
+    if (v.can.supervise || v.can.decide) {
       if (p.lostPending) out.push({ kind: 'lost', title: `${p.lostPending} lost-token claim${p.lostPending > 1 ? 's' : ''} at ${p.name}`, detail: 'A pilgrim is waiting at the counter. Check the description, then release the items or reject the claim.', href: pointUrl(p.id, 'lost'), action: 'Decide the claim', urgent: true });
-      if (p.locked) out.push({ kind: 'locked', title: `${p.locked} deposit${p.locked > 1 ? 's' : ''} locked at ${p.name}`, detail: 'Wrong check codes were tried too often. Only a lost-token claim can release them now.', href: pointUrl(p.id, 'lost'), action: 'Open lost tokens', urgent: true });
       if (p.handover?.status === 'disputed') out.push({ kind: 'dispute', title: `Handover counts do not match at ${p.name}`, detail: 'Recount the racks with both attendants, then record what you found.', href: pointUrl(p.id, 'custody'), action: 'Resolve the count', urgent: true });
+      if (p.kind === 'parking' && p.lostPassPending) out.push({ kind: 'lost-pass', title: `${p.lostPassPending} lost-pass claim${p.lostPassPending > 1 ? 's' : ''} at ${p.name}`, detail: 'A driver is waiting at the exit. Check what was seen, then release the vehicle or reject the claim.', href: pointUrl(p.id, 'parking'), action: 'Decide the claim', urgent: true });
+    }
+    if (v.can.supervise) {
+      if (p.locked) out.push({ kind: 'locked', title: `${p.locked} deposit${p.locked > 1 ? 's' : ''} locked at ${p.name}`, detail: 'Wrong check codes were tried too often. Only a lost-token claim can release them now.', href: pointUrl(p.id, 'lost'), action: 'Open lost tokens', urgent: true });
       if (isDeposit(p.kind) && p.status === 'open' && !p.custodian && (p.held ?? 0) > 0) out.push({ kind: 'nobody', title: `Nobody is in charge of ${p.name}`, detail: `${p.held} deposits are on the racks. Give the counter to an attendant on duty.`, href: pointUrl(p.id, 'custody'), action: 'Give custody' });
       if (p.kind === 'tonsure' && p.status === 'open' && !p.barbersToday.length) out.push({ kind: 'barbers', title: `No barber on duty today at ${p.name}`, detail: 'Walk-ins cannot be checked in until a barber is on duty.', href: pointUrl(p.id, 'barbers'), action: 'Put barbers on duty' });
       if (p.status === 'closed') out.push({ kind: 'closed', title: `${p.name} is closed`, detail: `Open it when an attendant is ready. Hours: ${hoursText(p)}.`, href: pointUrl(p.id, 'settings'), action: 'Open or close' });
@@ -162,7 +165,7 @@ export function waitingItems(v: AmenityView, people: People): WaitItem[] {
 export function waitingBlock(items: WaitItem[], heading = 'Waiting for you') {
   if (!items.length) return `<section class="amen-waiting" data-amenity-waiting="0"><h3>${e(heading)}</h3><p class="amen-line" data-tone="go">Nothing is waiting for you at the counters right now.</p></section>`;
   return `<section class="amen-waiting" data-amenity-waiting="${items.length}"><h3>${e(heading)} <span class="amen-count">${items.length}</span></h3><ol class="amen-list">${items.map(i =>
-    `<li data-wait="${e(i.kind)}"${i.urgent ? ' data-urgent' : ''}><div><b>${e(i.title)}</b><small>${e(i.detail)}</small></div><a class="button${i.urgent ? '' : ' btn-secondary'}" data-opens-drawer href="${e(i.href)}">${e(i.action)}</a></li>`).join('')}</ol></section>`;
+    `<li data-wait="${e(i.kind)}"${i.urgent ? ' data-urgent' : ''}><div><b>${e(i.title)}</b><small>${e(i.detail)}</small></div><a class="button${i.urgent ? '' : ' btn-secondary'}" href="${e(i.href)}">${e(i.action)}</a></li>`).join('')}</ol></section>`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
@@ -198,7 +201,7 @@ export function setupBlock(stops: SetupStop[], people: People) {
     return `<li class="path-now" data-stop="${e(s.id)}:now" aria-current="step"><span class="path-mark" data-mark="now" aria-hidden="true">${mark}</span><div class="path-open"><div class="path-head">` +
       `<span class="path-eyebrow">${who.some(p => p.you) ? 'Your turn' : 'Next step'}</span><h3>${e(s.title)}</h3><p>${e(s.detail)}</p></div>` +
       `<div class="path-who"><b>Who does it</b><div class="person-grid">${cards}</div></div><p class="ministry-facts">${e(s.status)}</p>` +
-      (s.href && s.action ? `<div class="path-act"><a class="button path-action"${s.href.startsWith(amenitiesHome) ? ' data-opens-drawer' : ''} href="${e(s.href)}">${e(s.action)} →</a></div>` : '') + '</div></li>';
+      (s.href && s.action ? `<div class="path-act"><a class="button path-action"${s.href.startsWith(amenitiesHome) ? '' : ''} href="${e(s.href)}">${e(s.action)} →</a></div>` : '') + '</div></li>';
   }).join('');
   return `<section class="eticket-path amen-setup" data-amenity-setup="${e(current.id)}"><header class="path-top"><div><span class="path-kicker">Get the counters ready</span>` +
     `<p class="path-lead">Step ${stops.indexOf(current) + 1} of ${stops.length}</p></div><span class="path-count"><strong>${done}</strong>/${stops.length} done</span></header>` +

@@ -34,6 +34,8 @@ export class Retry extends Error {}
 const explicit = new Set(['not_module_administrator', 'crew_not_engaged', 'not_round_assignee', 'inspector_not_independent', 'reinspector_not_independent', 'qc_by_receiver_refused', 'not_action_owner', 'round_not_assigned', 'self_witness_refused', 'self_review_refused', 'witness_not_eligible', 'witness_already_signed', 'fresh_verification_required', 'stale_verification',
   'donor_purpose_required', 'counter_assignment_required', 'self_custody_refused', 'not_current_custodian', 'self_transfer_refused', 'not_transfer_recipient',
   'self_valuation_refused', 'self_verification_refused', 'verifier_not_independent', 'self_assignment_refused',
+  // RS-1 (Shashi 2026-12-20): the person who gave a repair out does not sign it off; the EO does.
+  'assigner_sign_off_goes_to_eo',
   // Lease activation (module 9): the approver's authority instrument does not cover this rent.
   'authority_limit_exceeded',
   // Grievances (module 10): an officer of the same temple acting on a case assigned to someone else.

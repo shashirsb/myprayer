@@ -307,3 +307,36 @@ and `room.block.approve` are the Executive Officer's alone, for every request, e
 - Unchanged: the requester never decides their own request; the EO still needs a current authority instrument for each decision.
   A temple that is not EO-final keeps its supervisor deciding.
 
+
+## RS-1 · The person who gave a repair out does not sign it off (Shashi, 20 Dec 2026)
+
+Decided on the decision card "Who signs off a repair that Lakshmi gave to a worker?" in the thread "Redesign Assets and maintenance": **send sign-off to the EO**.
+
+- A maintenance repair (work order) is signed off by someone who neither did the repair nor gave it to the worker (`src/assets.ts` signOff refuses `assigner_sign_off_goes_to_eo`, 403, before and inside the transaction).
+- The Executive Officer is exempt from that refusal and, at EO-final temples, holds `work.order.certify` (`src/roles.ts`, EO template), so a small temple where the maintenance administrator is also the works certifier still closes its repairs: the EO signs off.
+- The repair page names who signs off: a works certifier who is neither the worker nor the giver, else the Executive Officer (`src/assets-path.ts` repairStops).
+- Seats granted before this change keep their stored permission list. `dev/grant-eo-repair-signoff.ts` (laptop only, dry run by default) adds the permission and an authority instrument copied from the department order already recorded on the EO seat; it never invents an order.
+- Tests: `test/assets-eo-signoff.test.ts`; the assets role contract was re-recorded for this change (EO-final gains the sign-off form on a repaired work order).
+
+
+## PB-1 · The EO approves budgets, contract-labour budgets and payroll, at every temple (Shashi, 20 Dec 2026)
+
+Asked: "Should budget and payroll be approved by the EO, like assets?" Answer: **yes, everything** (10:33 and 10:56, the second time "Fix everything").
+
+- Two staffing-only permissions replace `policy.propose` / `policy.approve` for this module (`src/staffing.ts` `staffingPermissions`), so policies, ticket rules and receipt templates keep their approvers:
+  - `staff.budget.approve` (an authority action with an authority instrument): the EO approves the annual staff budget, the contract-labour budget and every payroll period, at EO-final temples and at the older two-level temples. The appointed administrator no longer approves them.
+  - `staff.budget.propose`: the appointed administrator proposes the annual and the contract-labour budget (at both kinds of temple, so the EO never approves their own proposal). The accountant still proposes payroll (`finance.reconcile`). The EO no longer proposes budgets.
+- Same-person rule unchanged: a proposer never approves their own proposal; the EO needs a current authority instrument for `staff.budget.approve`.
+- Pages: the EO gets "Needs your decision" cards (budget, contract-labour budget, payroll) and the decide forms; preparers see "Waiting for approval" naming the EO; the set-up path's last step names the administrator as proposer and the EO as approver.
+- Contract check (`test/fixtures/governance-ui-contract.json`, re-recorded once for this change): the EO gains the budget, payroll and payroll-file decisions and loses the "propose a budget" cards; the administrator loses those decisions and gains the proposal; no other role changes; no page changes status except the payroll item pages (the EO now opens them, the administrator no longer does).
+- Laptop: `dev/grant-eo-budget-approval.ts` (dry run by default) adds `staff.budget.approve` and its authority instrument (copied from the EO seat's `policy.approve` order) to live EO seats, and `staff.budget.propose` to live appointed-administrator seats of synthetic people. Seats granted before this change keep their stored permission list.
+- Tests: `test/staffing-eo-approval.test.ts` (EO-final temple), `test/staffing.test.ts` (two-level temple), `test/approvals-visible-C.test.ts`.
+
+## E2-1 · Large works go to the EO; challenges, rate contracts, invoice exceptions; closing the temple to rituals (Shashi, 20 Dec 2026)
+
+Approved by the owner: "Should large works above 50,000 go to EO? Yes." and "Fix everything."
+
+- **Above the limit (all roles with the ₹50,000 limit).** A role whose limit is below an item's amount is no longer shown an Approve/Certify control for it. Its item page and module page say, in plain words, "This is above your approval limit. The Executive Officer decides it." (`src/above-limit.ts`), and it is left out of that role's bell. Covers works milestones, measurements, running bills, contract changes, the execution and completion of a contract, tender sanction and award, maintenance bills, procurement budgets, indents, orders and invoices, asset valuations, disposals and temple transfers, hospitality and ritual rates, priest statements, hall and scheme decisions. The service checks are unchanged; no limit is raised or removed and the requester never decides their own request. Assets still let the lower role send an item back (reject needs the power, not the amount).
+- **Award challenges and rate contracts** now have a decision page (`/temple/tender-market/challenge/<id>`, `/temple/tender-market/rate-contract/<id>`), are listed on the tender market page and in the EO's bell and work list. At a one-line temple (AL-1) the EO who sanctioned or signed the tender may decide a challenge on it (`challengeConflict`, `src/tenders-controls.ts`); whoever prepared the tender is always refused, and elsewhere independence is unchanged (`decider_not_independent`).
+- **Invoice exceptions** (a bill that does not match the order and the goods received) can be accepted (with a reason) or rejected through `POST /v1/procurement/invoices/exceptions/decide` and a form on the invoices page. The recorder never decides it; the amount limit applies; the decision records which exceptions were accepted; evidence `procurement.invoice.exception.approve|reject`. The ordinary decision still refuses an exception (`invoice_has_exceptions`).
+- **Closing the temple to rituals for part of a day** (the part-day closure windows of ritual operations) is proposed by anyone who holds the power to configure it (the module supervisor) and takes effect only when the Executive Officer approves it (`POST /v1/ritual-ops/windows/decide`, item page `/temple/ritual-operations/windows/<id>`, bell). The proposer never decides; scheduled rituals and hall programmes in the time are checked again at approval; the EO's own closure is in force at once. A direct cancel of a single booked ritual instance and whole-day blackouts are unchanged. (Closing ticketing, "Service closure" in the table above, was already the EO's to confirm.)

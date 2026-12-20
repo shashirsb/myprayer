@@ -300,7 +300,7 @@ function makePlan(ctx: FestivalCtx) {
       return { mode: isFull ? 'temple' as const : 'assigned' as const, temple, place, today: istDay(op.at), personId: me,
         festivals: shown.sort((a, b) => b.startDay.localeCompare(a.startDay)).map(f => ({ ...f, review: reviews.find(r => r.festivalId === f.id) ?? null })),
         settings: eff.settings, sources: eff.sources, productionReady: eff.productionReady, moduleState: module.state,
-        can: { configure: can(op, P.configure, place), approve: can(op, P.approve, place, readAs(op)), control: can(op, P.control, place), report: can(op, P.report, place), read: isFull } };
+        can: { configure: can(op, P.configure, place), decide: can(op, P.decide, place), approve: can(op, P.approve, place, readAs(op)), control: can(op, P.control, place), report: can(op, P.report, place), read: isFull } };
     },
     // Eligible people and choices for the drawers (those who may configure or run the festival only).
     async choices(session: string) {

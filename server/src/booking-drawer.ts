@@ -43,7 +43,7 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
     : order?.status === 'paid' ? guide('Payment received', 'Check the receipt status before taking any further payment.')
     : !active ? guide(expired ? 'Reservation expired' : 'Reservation closed', 'Check any outstanding payment before reserving places again.', [], 0, ['/temple/counter', 'Back to counter'])
     : !issue ? guide('Awaiting payment', 'A cashier can continue this sale using the sale reference.', stages, 1)
-    : order ? guide(order.status === 'failed' ? 'Payment failed' : 'Waiting for payment', simulator ? 'Use the simulator below to test a payment result.' : 'Check the payment result before collecting money again.', stages, 1)
+    : order ? guide(order.status === 'failed' ? 'Payment failed' : 'Waiting for payment', order.tender === 'cash' ? 'Count the cash, then select Received.' : simulator ? 'Use the simulator below to test a payment result.' : 'Check the payment result before collecting money again.', stages, 1)
     : guide('Choose how to pay', 'Confirm the quantity and amount, then continue to payment. ' +
         (cash?.blocker ? 'Cash is paused. Select Cash to see how to reopen it, or choose UPI or card if that is how the visitor will pay.' :
           cash?.till ? 'Your till is open for cash.' : cash === null ? 'Check your till before collecting cash. Its status is unavailable.' : 'Choose the payment method the visitor is using.'), stages, 1,
@@ -64,13 +64,19 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
         form('/v1/upi/check', 'upi-check', hidden('kind', 'ticketing') + hidden('order', order.id), 'Check payment') +
         (upi.simulator ? '<p class="note">Test gateway (development only): no real UPI app can pay this QR.</p>' + form('/v1/upi/simulate', 'upi-simulate', hidden('kind', 'ticketing') + hidden('order', order.id), 'Simulate: devotee pays by UPI') : '') + '</section>'
     : '';
-  const pay = active && order && simulator && issue && (order.status === 'pending' || order.status === 'failed')
+  // Cash is not a gateway payment: the cashier counts the money and presses Received. Only UPI, card and orders with no recorded method keep the
+  // development payment simulator.
+  const payable = !!order && active && issue && (order.status === 'pending' || order.status === 'failed');
+  const cashPay = payable && order!.tender === 'cash'
+    ? `<section class="cash-pay" data-cash-pay><h3>Cash payment</h3><p class="note">Count ${money(order!.amountMinor)} from the visitor, then select Received.</p>` +
+      form('/v1/ticketing/orders/cash-received', 'cash-received', hidden('order', order!.id), 'Received · ' + money(order!.amountMinor)) + '</section>' : '';
+  const pay = payable && simulator && order!.tender !== 'cash'
     ? '<h3>Local payment simulator (synthetic, development only)</h3>' +
-      form('/v1/dev/payment-simulator', 'simulate-captured', hidden('order', order.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +
-      form('/v1/dev/payment-simulator', 'simulate-failed', hidden('order', order.id) + hidden('outcome', 'failed'), 'Simulate failed payment') : '';
+      form('/v1/dev/payment-simulator', 'simulate-captured', hidden('order', order!.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +
+      form('/v1/dev/payment-simulator', 'simulate-failed', hidden('order', order!.id) + hidden('outcome', 'failed'), 'Simulate failed payment') : '';
   const log = events.length ? '<details><summary>Payment history</summary><ul class="payment-events">' +
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul></details>' : '';
   return drawer({ id: 'booking-title', title: 'Sale · ' + hold.offering.name, subtitle: hold.slot.date + ' · ' + slotTimeLabel(hold.slot) + (isWholeDay(hold.slot) ? '' : ' IST'), close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
     // Two columns on a wide page: the order and its payment on the left, the receipt and printing on the right.
-    body: guidance + `<div class="split" data-sale-name="${escapeHtml(hold.offering.name)}" data-sale-time="${hold.slot.date} · ${slotTimeLabel(hold.slot)}" data-quantity="${hold.quantity}" data-unit="${hold.unit.amountMinor}" data-total="${hold.totalMinor}"><div>${facts + create + upiPay + pay + refund}<details class="sale-reference"><summary>Sale reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
+    body: guidance + `<div class="split" data-sale-name="${escapeHtml(hold.offering.name)}" data-sale-time="${hold.slot.date} · ${slotTimeLabel(hold.slot)}" data-quantity="${hold.quantity}" data-unit="${hold.unit.amountMinor}" data-total="${hold.totalMinor}"><div>${facts + create + upiPay + cashPay + pay + refund}<details class="sale-reference"><summary>Sale reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
 }

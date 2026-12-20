@@ -1,4 +1,5 @@
 import { ministryCascade } from './ministry-line.ts';
+import { aboveLimitWords } from './above-limit.ts';
 import { templeIdentifier } from './temple-profile.ts';
 // Module 19 screens (Institutional Extensions). Temple: the institutions hub (six capabilities and their state), one page per capability
 // (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions) and the public cards, each
@@ -21,12 +22,15 @@ import { chip, section, table } from './layout.ts';
 import { callLink, instRoles, more, nameOf, needHelp, noPeople, otherAction, peopleCards, roleWords, serviceGuide, services, stateWords, turnBlock, workBlock, workFor } from './institutional-guide.ts';
 import type { People, Who } from './institutional-guide.ts';
 import { personCard } from './eticket-path.ts';
+import { eoOwnReason } from './eo-own.ts';
+import { institutionPageWork, institutionsToday, institutionsHome } from './institutions-board.ts';
+import { pageBody, stripDrawerLinks } from './rituals-board.ts';
 import { batch10Scripts, institutionalNoticesUrl, mediaSection } from './batch10-pages.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
 const e = escapeHtml;
-type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
+type Routed = { main: Panel; drawer?: Panel; panel?: Panel; scripts?: string[] } | null;
 type H = Pick<HospitalityServices, 'institutional' | 'mantapa' | 'content' | 'education' | 'goshala' | 'scholarships'>;
 type Ov = Awaited<ReturnType<H['institutional']['overview']>>;
 type RulesView = Awaited<ReturnType<PilotRules['overview']>>;
@@ -75,6 +79,10 @@ const whyBack = (label = 'Why it goes back') => input('reason', label, 'minlengt
 const dated = (attrs: string) => attrs + ` value="${todayIst()}"`;
 const amount = (minor: number) => (minor / 100).toFixed(minor % 100 ? 2 : 0);
 const nextHint = (text: string, roles: string[], people: People, heading = 'Goes to') => `<div class="inst-after" data-inst-after><p><b>After you send it:</b> ${e(text)}</p><div class="person-grid">${peopleCards(people, roles, heading)}</div></div>`;
+// The Executive Officer's own request, approved at once (src/institutional-eo.ts): said on the record's page.
+const autoMark = (auto: boolean) => auto ? `<p class="inst-note" data-auto-approved>${chip('Auto-approved: asked by the Executive Officer', 'warn')}</p>` : '';
+const autoNote = (note?: string) => !!note && note.startsWith(eoOwnReason);
+const autoHistory = (history: { detail?: Record<string, unknown> }[]) => history.some(x => x.detail?.auto === true);
 const facts = (body: string) => more('More details: history, records and changes', body);
 const approvers = ['executive-officer', 'appointed-administrator'];
 const page = (cap: Capability, v: { moduleState: string; personId?: string }, people: People, next: Parameters<typeof serviceGuide>[2], note: string) =>
@@ -98,13 +106,11 @@ function hubPage(v: Ov, templeName: string, work: ReturnType<typeof workFor> = {
       + `<p class="inst-state" data-state="${e(c.state)}">${e(stateWords(c.state))}${n ? ` · <strong data-needs-you="${n}">${n} need${n === 1 ? 's' : ''} you</strong>` : ''}</p>`
       + `${summary ? `<p><small>${summary}</small></p>` : ''}${c.pending ? `<p><small data-module-pending>The Ministry is deciding: ${e(stateWords(c.pending.from))} → ${e(stateWords(c.pending.to))}</small></p>` : ''}</article>`;
   }).join('');
-  const publicLink = `<a href="${e(publicInstitutionsUrl(v.temple.registryCode))}" data-public-page>Public page</a>`;
-  const who = `<section class="inst-who"><h3 class="inst-sub">Who runs this at ${e(templeName)}</h3><div class="person-grid">${instRoles.filter(r => people[r]?.length).map(r => people[r]!.slice(0, 1).map(p => personCard(p, r, roleWords[r])).join('')).join('') || '<p>Nobody on the roster yet.</p>'}</div></section>`;
-  return drawer({ id: 'page-title', title: 'Temple institutions', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: button(instUrl('cards'), 'Public notices', 'data-public-cards', true) + ' ' + `<a class="button btn-secondary" href="${e(institutionalNoticesUrl)}" data-institutional-notices-link>Messages sent</a>` + ' ' + publicLink,
-    body: workBlock(work, people) + `<h3 class="inst-sub">Services</h3><div class="cards inst-services" data-capabilities>${cards}</div>` + who + needHelp(people)
-      + more('More details: how switching on works and the rules', '<p class="note">Opt-in capabilities for this temple. Each is switched on by two Ministry people; until then it records nothing and shows nothing publicly. Clinical records of affiliated hospitals stay in their own health systems. Everything on the public page is a public card that a second person approved.</p>'
-      + rulesNote(v.sources, v.productionReady, ['IN-12', 'IN-13', 'IN-14'])) });
+  const publicLink = `<a class="button btn-secondary" href="${e(publicInstitutionsUrl(v.temple.registryCode))}" data-public-page>Public page</a>`;
+  const rules = more('More details: how switching on works and the rules', '<p class="note">Opt-in capabilities for this temple. Each is switched on by two Ministry people; until then it records nothing and shows nothing publicly. Clinical records of affiliated hospitals stay in their own health systems. Everything on the public page is a public card that a second person approved.</p>'
+    + rulesNote(v.sources, v.productionReady, ['IN-12', 'IN-13', 'IN-14']));
+  const board = institutionsToday(work, { personId: v.personId, capabilities: v.capabilities, can: {}, moduleNote: '', services: `<div class="cards inst-services" data-capabilities>${cards}</div>`, rules, people, publicLink, notices: '', teaches: false });
+  return drawer({ id: 'page-title', title: 'Temple institutions today', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview', body: stripDrawerLinks(board) + needHelp(people) });
 }
 export const pagePanels = { hubPage };
 
@@ -139,10 +145,10 @@ function hallDrawer(v: HV, people: People = {}) {
     : h.status === 'active' ? turnBlock({ mine: false, done: true, title: 'Open for bookings', detail: `${h.capacity} guests · ${rs(h.tariffMinor)} a booking.` }, people) : '';
   const decide = open ? (v.can.decide ? form('/v1/institutional/halls/decide', 'hall-approve', hidden('hall', h.id) + hidden('decision', 'approve') + why(`Checked and approved ${what}`), 'Approve')
       + otherAction('Send it back instead', form('/v1/institutional/halls/decide', 'hall-reject', hidden('hall', h.id) + hidden('decision', 'reject') + whyBack(), 'Send back', true))
-    : `<p data-hall-awaiting class="inst-note">${v.can.decideHeld ? 'You proposed this, or your authority does not cover the amount; a different approver decides.' : 'Awaiting a different administrator with authority.'}</p>`) : '';
+    : `<p data-hall-awaiting class="inst-note">${v.can.decideHeld ? ((h.pendingTariff?.proposedBy ?? h.proposedBy) === v.personId ? 'You proposed this; a different approver decides.' : `${aboveLimitWords} <span data-above-limit></span>`) : 'Awaiting a different administrator with authority.'}</p>`) : '';
   const tariff = v.can.tariff ? otherAction('Change the price', form('/v1/institutional/halls/tariff', 'hall-tariff', hidden('hall', h.id) + input('tariff', 'New price for one booking (₹)', 'required inputmode="decimal" pattern="\\d{1,9}(\\.\\d{1,2})?"') + input('reason', 'Why the price changes', 'minlength="5" maxlength="250" required'), 'Send the new price for approval', true)
     + nextHint('the Executive Officer approves the new price. The old price stays until then.', approvers, people)) : '';
-  return sideDrawer('hall-title', h.name, `${h.status === 'active' ? 'Open' : h.status === 'proposed' ? 'Waiting for approval' : statusWord(h.status)} · ${h.capacity} guests`, instUrl('mantapa'), turn + decide + tariff
+  return sideDrawer('hall-title', h.name, `${h.status === 'active' ? 'Open' : h.status === 'proposed' ? 'Waiting for approval' : statusWord(h.status)} · ${h.capacity} guests`, instUrl('mantapa'), turn + autoMark(autoHistory(h.history)) + decide + tariff
     + facts(`<dl><dt>Status</dt><dd>${statusChip(h.status)}</dd><dt>Capacity</dt><dd>${h.capacity}</dd><dt>Price per booking</dt><dd>${rs(h.tariffMinor)}</dd>${h.pendingTariff ? `<dt>New price asked</dt><dd data-pending-tariff>${rs(h.pendingTariff.amountMinor)} asked by ${e(nameOf(people, h.pendingTariff.proposedBy))}</dd>` : ''}<dt>Reference</dt><dd>${e(h.number)} · ${e(h.code)}</dd></dl>`
       + section('Price history', table({ caption: 'Tariff history', head: ['From', 'Price', 'Approved by'], attrs: 'data-tariff-history', rows: h.tariffHistory.map(t => [e(ist(t.from)), rs(t.amountMinor), e(nameOf(people, t.by))]), empty: 'Not approved yet.' }))
       + section('Recent programmes', table({ caption: 'Programmes', head: ['Programme', 'Day', 'Status'], rows: v.programmes.slice(0, 10).map(p => [e(p.number), e(p.day), statusChip(p.status)]), empty: 'None.' })) + trail(v.events, 'data-hall-events')));
@@ -215,7 +221,7 @@ function publicationDrawer(v: PubD, people: People = {}) {
     + otherAction('Send it back instead', form('/v1/institutional/publications/clear', 'publication-reject', hidden('publication', p.id) + hidden('decision', 'reject') + whyBack(), 'Send back', true))
     : `<p data-clear-awaiting class="inst-note">${c.clearHeld ? 'You catalogued this or recorded its permission; a different approver clears it.' : 'Awaiting a different administrator.'}</p>`) : '';
   const withdraw = c.withdraw ? otherAction('Withdraw it', form('/v1/institutional/publications/withdraw', 'publication-withdraw', hidden('publication', p.id) + input('reason', 'Why it is withdrawn', 'minlength="5" maxlength="250" required'), 'Withdraw', true)) : '';
-  return sideDrawer('publication-title', p.title, `${p.kind} · ${p.language} · ${p.author}`, instUrl('publications'), turn + rights + clear
+  return sideDrawer('publication-title', p.title, `${p.kind} · ${p.language} · ${p.author}`, instUrl('publications'), turn + autoMark(autoHistory(p.history)) + rights + clear
     + `<p>${e(p.summary)}</p>` + (p.rights ? `<p data-rights><small>Permission: ${e(p.rights.holder)} · ${e(label(rightsBasisLabels, p.rights.basis))} · until ${e(p.rights.expiresOn)}</small></p>` : '')
     + mediaSection(p, { upload: c.rights }, v.settings) + section('Public notice', cardsList(v.cards) + cardAction('publication', p.id, c.draftCard)) + withdraw
     + facts(`<dl><dt>Status</dt><dd>${statusChip(p.status)}</dd><dt>Reference</dt><dd>${e(p.number)}</dd>${p.media ? `<dt>File</dt><dd>${e(p.media.name)} · ${e(p.media.mime)} · ${p.media.sizeBytes} bytes<br><small>${e(p.media.sha256)}</small></dd>` : ''}</dl>` + trail(v.events, 'data-publication-events')));
@@ -262,7 +268,7 @@ function courseDrawer(v: CV, people: People = {}) {
     [r.status === 'enrolled' && !r.certificate && k.propose ? form('/v1/institutional/certificates', 'certificate-propose', hidden('enrolment', r.id), 'Propose certificate', true) : '',
       r.certificate?.status === 'proposed' && k.certify ? form('/v1/institutional/certificates/decide', 'certificate-approve', hidden('enrolment', r.id) + hidden('decision', 'approve') + why('Attendance and work checked'), 'Approve certificate')
         + otherAction('Send it back', form('/v1/institutional/certificates/decide', 'certificate-reject', hidden('enrolment', r.id) + hidden('decision', 'reject') + whyBack(), 'Send back', true)) : ''].join('')]), empty: 'Nobody enrolled yet.' });
-  return sideDrawer('course-title', c.title, `${c.teacherName ? 'Teacher ' + c.teacherName + ' · ' : ''}${c.startDay} to ${c.endDay}`, instUrl('education'), turn + openIt
+  return sideDrawer('course-title', c.title, `${c.teacherName ? 'Teacher ' + c.teacherName + ' · ' : ''}${c.startDay} to ${c.endDay}`, instUrl('education'), turn + autoMark(v.roster.some(r => autoNote(r.certificate?.note))) + openIt
     + (attendFirst ? attend + otherAction('Enrol a student', enrolForm) : enrolForm + (attend ? otherAction('Mark attendance for a day', attend) : ''))
     + section('Students', roster) + section('Public notice', cardsList(v.cards) + cardAction('course', c.id, k.draftCard)) + close
     + facts(`<dl><dt>Status</dt><dd>${statusChip(c.status)}</dd><dt>Places</dt><dd>${live.length} of ${c.capacity}</dd><dt>Reference</dt><dd>${e(c.number)} · ${e(c.code)}</dd></dl>`
@@ -317,7 +323,7 @@ function animalDrawer(v: AV, people: People = {}) {
   const confirm = pend ? (c.confirm ? form('/v1/institutional/animals/confirm', 'animal-confirm', hidden('animal', a.id) + hidden('decision', 'confirm') + why(`Checked the ${evWord(pend.type)}`), 'Confirm ' + pend.type)
     + otherAction('Send it back instead', form('/v1/institutional/animals/confirm', 'animal-reject', hidden('animal', a.id) + hidden('decision', 'reject') + whyBack(), 'Send back', true))
     : `<p data-confirm-awaiting class="inst-note">${e(pend.type)} recorded by ${e(nameOf(people, pend.by))}; a different person confirms it.</p>`) : '';
-  return sideDrawer('animal-title', `Tag ${a.tag}`, `${a.species} · shed ${a.shed}`, instUrl('goshala'), turn + confirm + ev
+  return sideDrawer('animal-title', `Tag ${a.tag}`, `${a.species} · shed ${a.shed}`, instUrl('goshala'), turn + autoMark(a.events.some(ev => autoNote(ev.note))) + confirm + ev
     + facts(`<dl><dt>Status</dt><dd>${statusChip(a.status)}</dd><dt>Shed</dt><dd>${e(a.shed)}</dd><dt>Came from</dt><dd>${e(label(sourceLabels, a.source))} on ${e(a.arrivedOn)}</dd>${a.vetRef ? `<dt>Veterinary record</dt><dd>${e(a.vetRef)} (external)</dd>` : ''}<dt>Reference</dt><dd>${e(a.number)}</dd></dl>`
       + section('Events', table({ caption: 'Events', head: ['Day', 'Event', 'Status', 'By'], attrs: 'data-animal-events', rows: a.events.map(x => [e(x.day), e(x.type) + (x.to ? ' → ' + e(x.to) : x.shed ? ' → ' + e(x.shed) : ''), statusChip(x.status), e(nameOf(people, x.by))]), empty: 'None.' }))
       + section('Sponsorships', table({ caption: 'Sponsorships', head: ['Receipt', 'Sponsor', 'Amount'], numeric: [2], rows: v.sponsorships.map(s => [e(s.number), e(s.sponsor.name), rs(s.amountMinor)]), empty: 'None.' })) + trail(v.events, 'data-animal-trail')));
@@ -354,13 +360,13 @@ function schemeDrawer(v: SD, people: People = {}) {
     : turnBlock({ mine: false, done: true, title: `${statusWord(x.status)} · ${rs(v.remainingMinor)} of ${rs(x.budgetMinor)} left`, detail: waitingApps ? `${waitingApps} application${waitingApps === 1 ? '' : 's'} in progress below.` : `Window ${x.windowFrom} to ${x.windowTo}.` }, people);
   const decide = x.status === 'proposed' ? (c.decide ? form('/v1/institutional/schemes/decide', 'scheme-approve', hidden('scheme', x.id) + hidden('decision', 'approve') + why('Checked the budget, window and rules'), 'Approve')
     + otherAction('Send it back instead', form('/v1/institutional/schemes/decide', 'scheme-reject', hidden('scheme', x.id) + hidden('decision', 'reject') + whyBack(), 'Send back', true))
-    : `<p data-scheme-awaiting class="inst-note">${c.decideHeld ? 'You proposed this, or your authority does not cover the budget; a different approver decides.' : 'Awaiting a different administrator.'}</p>`) : '';
+    : `<p data-scheme-awaiting class="inst-note">${c.decideHeld ? (x.proposedBy === v.personId ? 'You proposed this; a different approver decides.' : `${aboveLimitWords} <span data-above-limit></span>`) : 'Awaiting a different administrator.'}</p>`) : '';
   const apply = c.apply ? form('/v1/institutional/applications', 'application-create', hidden('requestKey', key('app')) + hidden('scheme', x.id) + input('applicantName', 'Student’s name', 'required minlength="3" maxlength="100"') + input('dob', 'Date of birth', 'type="date" required')
     + input('guardianName', 'Parent or guardian (for a minor)', 'maxlength="100"') + input('guardianPhone', 'Their mobile number', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + consentBox('guardian') + input('school', 'School or college', 'required minlength="3" maxlength="120"')
     + select('className', 'Class', x.classes.map(k => [k, k])) + input('income', 'Family income (₹ a year)', 'required inputmode="decimal"') + [1, 2, 3].map(n => select('docType' + n, 'Document ' + n, [['', n === 3 ? 'None' : 'Choose'], ...pairs(docTypes)]).replace(' required', '') + input('docRef' + n, 'Document ' + n + ' number', 'maxlength="64"')).join(''), 'Save the application')
     + nextHint('a different person checks the documents, then the Executive Officer decides the award.', ['module-supervisor', ...approvers], people) : '';
   const close = c.close ? otherAction('Close the scheme', form('/v1/institutional/schemes/close', 'scheme-close', hidden('scheme', x.id) + input('reason', 'Why it closes', 'minlength="5" maxlength="250" required'), 'Close scheme', true)) : '';
-  return sideDrawer('scheme-title', x.name, `Window ${x.windowFrom} to ${x.windowTo} · up to ${rs(x.maxAwardMinor)} each`, instUrl('scholarships'), turn + decide + apply
+  return sideDrawer('scheme-title', x.name, `Window ${x.windowFrom} to ${x.windowTo} · up to ${rs(x.maxAwardMinor)} each`, instUrl('scholarships'), turn + autoMark(autoHistory(x.history)) + decide + apply
     + `<div class="inst-money"><div><small>Budget</small><b>${rs(x.budgetMinor)}</b></div><div><small>Promised</small><b data-committed>${rs(x.committedMinor)}</b></div><div><small>Left</small><b data-remaining>${rs(v.remainingMinor)}</b></div><div><small>Paid out</small><b>${rs(x.disbursedMinor)}</b></div></div>`
     + section('Applications', table({ caption: 'Applications', head: ['Student', 'Status'], attrs: 'data-scheme-applications', rows: v.applications.map(a => [link(instUrl('application', a.id), a.applicant.name, `data-application="${e(a.number)}"`) + `<br><small>${e(a.number)}</small>`, statusChip(a.status)]), empty: 'None yet.' }))
     + section('Public notice', cardsList(v.cards) + cardAction('scheme', x.id, c.draftCard)) + close
@@ -425,7 +431,7 @@ function affiliateDrawer(v: AffD, all: AffV, people: People = {}) {
   const review = a.status !== 'withdrawn' ? (c.review ? form('/v1/institutional/affiliates/review', 'affiliate-review', hidden('affiliate', a.id) + hidden('decision', 'approve') + why('Checked the name, link and services'), 'Approve record')
     : `<p data-review-awaiting class="inst-note">${c.reviewHeld ? 'You added this; a different approver reviews it.' : 'Awaiting a different administrator.'}</p>`) : '';
   const withdraw = c.withdraw ? otherAction('Withdraw it', form('/v1/institutional/affiliates/withdraw', 'affiliate-withdraw', hidden('affiliate', a.id) + input('reason', 'Why it is withdrawn', 'minlength="5" maxlength="250" required'), 'Withdraw', true)) : '';
-  return sideDrawer('affiliate-title', a.name, `${a.operatedBy} · ${a.services.join(', ')}`, instUrl('affiliates'), turn + review + check
+  return sideDrawer('affiliate-title', a.name, `${a.operatedBy} · ${a.services.join(', ')}`, instUrl('affiliates'), turn + autoMark(autoHistory(a.history)) + review + check
     + `<dl><dt>Public link</dt><dd>${e(a.linkUrl)}</dd><dt>Services</dt><dd>${a.services.map(e).join(', ')}</dd><dt>Next review</dt><dd>${e(a.reviewDue ?? '—')}</dd>${a.linkCheck ? `<dt>Last link check</dt><dd>${e(a.linkCheck.result)} · ${e(a.linkCheck.note)}</dd>` : ''}</dl>`
     + (c.update && listed ? otherAction('Change the details', affiliateForm(all, listed)) : '') + section('Public notice', cardsList(v.cards) + cardAction('affiliate', a.id, c.draftCard)) + withdraw
     + facts(`<dl><dt>Status</dt><dd>${statusChip(a.status)}</dd><dt>Registration</dt><dd>${e(a.registrationRef ?? '—')}</dd><dt>Reference</dt><dd>${e(a.number)} · ${e(a.code)}</dd></dl>` + trail(v.events, 'data-affiliate-events')));
@@ -474,59 +480,72 @@ export async function homeWork(h: H, session: string, v: Ov) {
   const [mantapa, publications, education, goshala, scholarships, affiliates, cards] = await Promise.all([get('mantapa', () => h.mantapa.overview(session, {})), get('publications', () => h.content.publications(session)),
     get('education', () => h.education.overview(session)), get('goshala', () => h.goshala.overview(session)), get('scholarships', () => h.scholarships.overview(session)),
     get('affiliates', () => h.content.affiliates(session)), get(null, () => h.institutional.cards(session))]);
-  return workFor({ me: v.personId, mantapa, publications, education, goshala, scholarships, affiliates, cards } as Parameters<typeof workFor>[0]);
+  // Certificates waiting for approval: read from the open classes the viewer may approve for (or proposed themselves).
+  const certificates: NonNullable<Parameters<typeof workFor>[0]['certificates']> = [];
+  if (education && (education.can.certify || education.can.create)) for (const c of education.courses.filter(x => x.status === 'open' && x.enrolled)) {
+    const d = await h.education.course(session, c.id).catch(() => undefined);
+    const waiting = d?.roster.filter(r => r.certificate?.status === 'proposed') ?? [];
+    if (waiting.length) certificates.push({ course: c.id, title: c.title, count: waiting.length, by: waiting[0]?.certificate?.proposedBy });
+  }
+  return workFor({ me: v.personId, mantapa, publications, education, goshala, scholarships, affiliates, cards, certificates } as Parameters<typeof workFor>[0]);
 }
 export async function institutionalTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), who: Who = noPeople): Promise<Routed> {
   const people = await who([...instRoles]).catch(() => ({}));
   if (!b) { const v = await h.institutional.overview(session); return { main: hubPage(v, name, await homeWork(h, session, v), people) }; }
   const cap = capOfRoute[b];
   if (!cap) return null;
+  // Every screen of the module is a page of its own (menu: Today, then one page per service); the forms are the ones the drawers held.
+  const flat = (main: Panel) => drawer({ ...main.options, body: stripDrawerLinks(main.options.body), actions: main.options.actions ? stripDrawerLinks(main.options.actions) : undefined, backLabel: 'Temple institutions today' });
+  const label = cap === 'cards' ? 'Public notices' : cap === 'hub' ? 'Temple institutions' : services[cap].name;
+  let work = '';
+  const asPage = (d: Panel, kind: string, record?: string) => drawer({ ...d.options, back: d.options.close, backLabel: label, body: pageBody(work + d.options.body, kind) });
+  const withWork = async (href: string) => { const v = await h.institutional.overview(session); work = institutionPageWork(await homeWork(h, session, v), people, href); };
   if (cap === 'mantapa') {
-    const v = await h.mantapa.overview(session, { from: query.get('from'), to: query.get('to') }), main = mantapaPage(v, name, people);
+    const v = await h.mantapa.overview(session, { from: query.get('from'), to: query.get('to') }), main = flat(mantapaPage(v, name, people));
     if (b === 'mantapa') return { main };
-    if (b === 'new-hall') return { main, drawer: newHallDrawer(v, people) };
-    if (b === 'new-programme') return { main, drawer: newProgrammeDrawer(v, query.get('hall') ?? undefined, people) };
-    if (b === 'hall' && c) { const d = await optional(() => h.mantapa.hall(session, c)); return d ? { main, drawer: hallDrawer(d, people) } : null; }
-    if (b === 'programme' && c) { const d = await optional(() => h.mantapa.programme(session, c)); return d ? { main, drawer: programmeDrawer(d, people) } : null; }
+    if (b === 'new-hall') return { main: asPage(newHallDrawer(v, people), 'new-hall') };
+    if (b === 'new-programme') return { main: asPage(newProgrammeDrawer(v, query.get('hall') ?? undefined, people), 'new-programme') };
+    if (b === 'hall' && c) { const d = await optional(() => h.mantapa.hall(session, c)); if (!d) return null; await withWork(instUrl('hall', c)); return { main: asPage(hallDrawer(d, people), 'hall') }; }
+    if (b === 'programme' && c) { const d = await optional(() => h.mantapa.programme(session, c)); if (!d) return null; await withWork(instUrl('programme', c)); return { main: asPage(programmeDrawer(d, people), 'programme') }; }
   }
   if (cap === 'publications') {
-    const v = await h.content.publications(session), main = publicationsPage(v, name, people);
+    const v = await h.content.publications(session), main = flat(publicationsPage(v, name, people));
     if (b === 'publications') return { main };
-    if (b === 'new-publication') return { main, drawer: newPublicationDrawer(v, people) };
-    if (b === 'publication' && c) { const d = await optional(() => h.content.publication(session, c)); return d ? { main, drawer: publicationDrawer(d, people), scripts: batch10Scripts } : null; }
+    if (b === 'new-publication') return { main: asPage(newPublicationDrawer(v, people), 'new-publication') };
+    if (b === 'publication' && c) { const d = await optional(() => h.content.publication(session, c)); if (!d) return null; await withWork(instUrl('publication', c)); return { main: asPage(publicationDrawer(d, people), 'publication'), scripts: batch10Scripts }; }
   }
   if (cap === 'education') {
-    const v = await h.education.overview(session), main = educationPage(v, name, people);
+    const v = await h.education.overview(session), main = flat(educationPage(v, name, people));
     if (b === 'education') return { main };
-    if (b === 'new-course') return { main, drawer: newCourseDrawer(v, people) };
-    if (b === 'course' && c) { const d = await optional(() => h.education.course(session, c)); return d ? { main, drawer: courseDrawer(d, people) } : null; }
+    if (b === 'new-course') return { main: asPage(newCourseDrawer(v, people), 'new-course') };
+    if (b === 'course' && c) { const d = await optional(() => h.education.course(session, c)); if (!d) return null; await withWork(instUrl('course', c)); return { main: asPage(courseDrawer(d, people), 'course') }; }
   }
   if (cap === 'goshala') {
-    const v = await h.goshala.overview(session), main = goshalaPage(v, name, people);
+    const v = await h.goshala.overview(session), main = flat(goshalaPage(v, name, people));
     if (b === 'goshala') return { main };
-    if (b === 'new-animal') return { main, drawer: newAnimalDrawer(v, people) };
-    if (b === 'feed') return { main, drawer: feedDrawer(v, people) };
-    if (b === 'sponsor') return { main, drawer: sponsorDrawer(v, people) };
-    if (b === 'animal' && c) { const d = await optional(() => h.goshala.animal(session, c)); return d ? { main, drawer: animalDrawer(d, people) } : null; }
+    if (b === 'new-animal') return { main: asPage(newAnimalDrawer(v, people), 'new-animal') };
+    if (b === 'feed') return { main: asPage(feedDrawer(v, people), 'feed') };
+    if (b === 'sponsor') return { main: asPage(sponsorDrawer(v, people), 'sponsor') };
+    if (b === 'animal' && c) { const d = await optional(() => h.goshala.animal(session, c)); if (!d) return null; await withWork(instUrl('animal', c)); return { main: asPage(animalDrawer(d, people), 'animal') }; }
   }
   if (cap === 'scholarships') {
-    const v = await h.scholarships.overview(session), main = scholarshipsPage(v, name, people);
+    const v = await h.scholarships.overview(session), main = flat(scholarshipsPage(v, name, people));
     if (b === 'scholarships') return { main };
-    if (b === 'new-scheme') return { main, drawer: newSchemeDrawer(v, people) };
-    if (b === 'scheme' && c) { const d = await optional(() => h.scholarships.scheme(session, c)); return d ? { main, drawer: schemeDrawer(d, people) } : null; }
-    if (b === 'application' && c) { const d = await optional(() => h.scholarships.application(session, c)); return d ? { main, drawer: applicationDrawer(d, people) } : null; }
+    if (b === 'new-scheme') return { main: asPage(newSchemeDrawer(v, people), 'new-scheme') };
+    if (b === 'scheme' && c) { const d = await optional(() => h.scholarships.scheme(session, c)); if (!d) return null; await withWork(instUrl('scheme', c)); return { main: asPage(schemeDrawer(d, people), 'scheme') }; }
+    if (b === 'application' && c) { const d = await optional(() => h.scholarships.application(session, c)); if (!d) return null; await withWork(instUrl('application', c)); return { main: asPage(applicationDrawer(d, people), 'application') }; }
   }
   if (cap === 'affiliates') {
-    const v = await h.content.affiliates(session), main = affiliatesPage(v, name, people);
+    const v = await h.content.affiliates(session), main = flat(affiliatesPage(v, name, people));
     if (b === 'affiliates') return { main };
-    if (b === 'new-affiliate') return { main, drawer: newAffiliateDrawer(v, people) };
-    if (b === 'affiliate' && c) { const d = await optional(() => h.content.affiliate(session, c)); return d ? { main, drawer: affiliateDrawer(d, v, people) } : null; }
+    if (b === 'new-affiliate') return { main: asPage(newAffiliateDrawer(v, people), 'new-affiliate') };
+    if (b === 'affiliate' && c) { const d = await optional(() => h.content.affiliate(session, c)); if (!d) return null; await withWork(instUrl('affiliate', c)); return { main: asPage(affiliateDrawer(d, v, people), 'affiliate') }; }
   }
   if (cap === 'cards') {
-    const v = await h.institutional.cards(session), main = cardsPage(v, name, people);
+    const v = await h.institutional.cards(session), main = flat(cardsPage(v, name, people));
     if (b === 'cards') return { main };
-    if (b === 'new-card') return { main, drawer: newCardDrawer(v, query.get('kind') ?? '', query.get('source') ?? '', people) };
-    if (b === 'card' && c) { const d = cardDrawer(v, c, people); return d ? { main, drawer: d } : null; }
+    if (b === 'new-card') return { main: asPage(newCardDrawer(v, query.get('kind') ?? '', query.get('source') ?? '', people), 'new-card') };
+    if (b === 'card' && c) { const d = cardDrawer(v, c, people); if (!d) return null; await withWork(instUrl('card', c)); return { main: asPage(d, 'card') }; }
   }
   return null;
 }
@@ -563,7 +582,7 @@ function ministryPage(v: Ministry, people: People = {}) {
     })), empty: 'No temples in your scope.' })) : '';
   const missing = [...new Set(v.rows.flatMap(r => r.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   return drawer({ id: 'page-title', title: 'Temple institutions', subtitle: `Hall bookings, books, classes, goshala, scholarships, partner hospitals · ${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryInstitutionRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-institution-rules>Rules for these services</a>`,
+    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryInstitutionRulesUrl}${(v.scope.jurisdiction ?? v.rows[0]?.temple.jurisdiction) ? '?jurisdiction=' + encodeURIComponent((v.scope.jurisdiction ?? v.rows[0]?.temple.jurisdiction)!) : ''}" data-ministry-institution-rules>Rules for these services</a>`,
     body: ministryCards(v, people) + '<p class="note">Read only. Which capabilities are active at each temple in your scope, and aggregate counts and amounts. Names, contact details, student and applicant records, texts and clinical information never appear here.</p>'
       + `<p class="note" data-institutional-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>`
       + section('Temples', table({ caption: 'Services by temple', head: ['Temple', ...v.capabilities.map(c => services[c.id as Capability]?.name ?? c.label)], attrs: 'data-ministry-institutions', rows, empty: 'No temples in your scope.' })) + changes });
@@ -621,15 +640,18 @@ export async function institutionalMinistryPage(h: H & { rules: PilotRules }, se
   // Registry operators and approvers without an oversight permission reach the rules only.
   const v = await h.institutional.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
   const people = v ? await who(['registry-operator', 'registry-approver']).catch(() => ({})) : {};
-  const main = v ? ministryPage(v, people) : drawer({ id: 'page-title', title: 'Temple institutions', subtitle: 'Rules for these services', close: '/ministry',
+  const raw = v ? ministryPage(v, people) : drawer({ id: 'page-title', title: 'Temple institutions', subtitle: 'Rules for these services', close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryInstitutionRulesUrl}" data-ministry-institution-rules>Rules for these services</a>`, body: '<p class="note">Your assignment does not include oversight of temple institutions; you can work on the rules.</p>' });
+  // Every Ministry screen is a page of its own; `panel` keeps the drawer for the Ministry admin console (src/http.ts, task=institutions).
+  const main = drawer({ ...raw.options, body: stripDrawerLinks(raw.options.body), actions: raw.options.actions ? stripDrawerLinks(raw.options.actions) : raw.options.actions });
+  const asPage = (d: Panel, kind: string, to = ministryInstitutionsUrl, toLabel = 'Temple institutions') => drawer({ ...d.options, close: to, back: to, backLabel: toLabel, body: pageBody(d.options.body, kind) });
   if (!v && b === 'temples') return null;
-  if (!b) return { main };
-  if (b === 'temples' && c) return { main, drawer: ministryTempleDrawer(await h.institutional.ministryTemple(session, c)) };
+  if (!b) return { main, panel: raw };
+  if (b === 'temples' && c) { const d = ministryTempleDrawer(await h.institutional.ministryTemple(session, c)); return { main: asPage(d, 'ministry-temple'), panel: d }; }
   if (b === 'rules') {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'IN' });
-    if (!c) return { main, drawer: rulesDrawer(rv) };
-    if (rv.rules.some(r => r.id === c)) return { main, drawer: ruleDrawer(rv, c) };
+    if (!c) { const d = rulesDrawer(rv); return { main: asPage(d, 'ministry-rules'), panel: d }; }
+    if (rv.rules.some(r => r.id === c)) { const d = ruleDrawer(rv, c); return { main: asPage(d, 'ministry-rule', ministryInstitutionRulesUrl + '?jurisdiction=' + encodeURIComponent(rv.scope.jurisdiction)), panel: d }; }
   }
   return null;
 }

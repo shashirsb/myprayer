@@ -7,6 +7,7 @@ import { chip, section, table } from './layout.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { OfferingRevisions } from './offering-revisions.ts';
 import { devoteeDefaults, devoteeRules } from './devotee-services-policy.ts';
+import { districtName } from './district-name.ts';
 
 export const ministryDevoteeUrl = '/ministry/devotee';
 export const ministryRevisionsUrl = ministryDevoteeUrl + '/revisions';
@@ -36,7 +37,7 @@ export function devoteeRulesDrawer(v: RulesView): Panel {
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
   });
-  return drawer({ id: 'page-title', title: 'Devotee services rules DS-1 to DS-12', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: '/ministry',
+  return drawer({ id: 'page-title', title: 'Devotee services rules DS-1 to DS-12', subtitle: `${v.scope.stateScope} · ${districtName(v.scope.jurisdiction)}`, close: '/ministry',
     body: '<p class="note">Each value is a proposal until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department\'s decision with its order reference, date and issuing authority. Production use of the devotee services stays blocked until every rule is decided.</p>' +
       `<form class="filters filters-inline" method="get" action="${ministryDevoteeRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9\\-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
       table({ caption: 'Rules', head: ['Rule', 'Proposed value (in effect where not decided)', 'Rationale', 'Required approver', 'Status', 'Open version'], attrs: 'data-devotee-rules', rows, empty: '' }) });

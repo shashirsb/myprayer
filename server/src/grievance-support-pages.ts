@@ -11,6 +11,7 @@ import { chip, section, table } from './layout.ts';
 import { personCard, phoneText, roleEmptyCard } from './eticket-path.ts';
 import type { People } from './eticket-path.ts';
 import { personOf } from './grievance-path.ts';
+import { card, btn } from './amenities-board.ts';
 
 const e = escapeHtml;
 export const supportUrl = '/temple/grievances/support';
@@ -40,13 +41,13 @@ export const knNote = (lang: StaffLang) => lang === 'kn' ? '<p class="note" data
 const tone = (s: string) => /^(handed_over|reunited|approved|active|closed|given)$/.test(s) ? 'ok' as const : /^(rejected|disposed)$/.test(s) ? 'neutral' as const
   : /^(release_pending|open|requested|proposed|lodged)$/.test(s) ? 'warn' as const : 'neutral' as const;
 const status = (lang: StaffLang, s: string) => chip(label(lang, s).replace(/_/g, ' '), tone(s));
-const link = (r: Rec, attr: string) => `<a data-opens-drawer href="${e(supportRecordUrl(r.id))}" ${attr}="${e(r.number ?? r.id)}">${e(r.number ?? r.id.slice(0, 8))}</a>`;
+const link = (r: Rec, attr: string) => `<a href="${e(supportRecordUrl(r.id))}" ${attr}="${e(r.number ?? r.id)}">${e(r.number ?? r.id.slice(0, 8))}</a>`;
 const itemLabel = (k: string) => itemCategories.find(([x]) => x === k)?.[1] ?? k;
 const personLabel = (k: string) => personKinds.find(([x]) => x === k)?.[1] ?? k;
 const textarea = (name: string, text: string, attrs = '') => `<label>${e(text)} <textarea name="${e(name)}" ${attrs} rows="3"></textarea></label>`;
 const check = (name: string, text: string) => `<label><input type="checkbox" name="${e(name)}" value="yes"> ${e(text)}</label>`;
 
-export function supportDrawer(v: Overview, lang: StaffLang = 'en') {
+function supportParts(v: Overview, lang: StaffLang = 'en') {
   const found = table({ caption: 'Found items', head: ['Item', 'Category', 'Found', 'Status'], attrs: 'data-found-items',
     rows: (v.found as Rec[]).map(r => [link(r, 'data-found-item'), e(itemLabel(r.data.category)) + (r.data.valuable ? ' ' + chip('Valuable', 'warn') : ''), `${e(r.data.foundOn ?? '')}${r.data.foundAt ? '<br><small>' + e(r.data.foundAt) + '</small>' : ''}`,
       `<span data-found-status="${e(r.number ?? '')}:${e(r.status)}">${status(lang, r.status)}</span>`]), empty: 'No found items recorded.' });
@@ -83,12 +84,6 @@ export function supportDrawer(v: Overview, lang: StaffLang = 'en') {
       `<p class="consequence">Details of children, elderly and disabled people are seen by the help desk only. If not found in ${v.settings.missingEscalateMinutes} minutes, it goes to the control room.</p>`, 'Report the missing person now');
   const exportForm = form('/v1/grievances/support/exports', 'export-request', hidden('requestKey', key('exp')) + input('from', 'From', 'required type="date"') + input('to', 'To', 'required type="date"') +
       `<p class="consequence">${v.settings.exportApproval ? 'The EO or the auditor approves it before it can be downloaded.' : 'No approval needed.'} Complaint text and contacts are ${v.settings.exportIncludesText ? 'included' : 'never included'}.</p>`, 'Ask for the list', true);
-  const choice = (id: string, title: string, hint: string, body: string, open = false) => `<details class="grv-choice" name="support-new" data-choice="${id}"${open ? ' open' : ''}><summary><b>${e(title)}</b><small>${e(hint)}</small></summary><div class="path-act">${body}</div></details>`;
-  const choices = v.can.desk ? `<h3 class="grv-h">What happened?</h3><div class="grv-choices">` +
-    choice('missing', 'A person is missing', 'A child, an elderly person or anyone separated from their group. Do this first.', missingForm) +
-    choice('found', 'Someone handed in an item', 'Write down what it is and where you are keeping it.', foundForm) +
-    choice('lost', 'A devotee lost an item', 'Take their details so a found item can be matched later.', lostForm) +
-    choice('export', 'A list of complaints for the office', 'Dates, categories and status only, for a period.', exportForm) + '</div>' : '';
   // Open work, plain words, one card per record: what needs the help desk (or a second person) now.
   const words: Record<string, string> = { stored: 'Kept safely', release_pending: 'Needs a second person to hand over', open: 'Still open', matched: 'Matched to a found item', found: 'Found: waiting for family',
     reunited: 'Back with family', requested: 'Waiting', approved: 'Approved', proposed: 'Needs a second person', active: 'In force', handed_over: 'Handed over', disposed: 'Disposed', closed: 'Closed', rejected: 'Rejected', lifted: 'Lifted' };
@@ -103,17 +98,50 @@ export function supportDrawer(v: Overview, lang: StaffLang = 'en') {
     ...(v.blocks as Rec[]).filter(r => r.status === 'proposed').map(r => ({ r, title: 'Block a public source · ' + (r.data.caseNumber ?? ''), tone: 'new' as const, note: words.proposed })),
     ...(v.lost as Rec[]).filter(r => r.status === 'open').map(r => ({ r, title: 'Lost: ' + itemLabel(r.data.category), tone: 'ok' as const, note: `Lost ${r.data.lostOn ?? ''} at ${r.data.lostAt ?? ''}` })),
   ];
-  const work = cardsOf.length ? `<h3 class="grv-h">Still open</h3><div class="grv-cards">${cardsOf.map(x => `<a class="grv-card" data-opens-drawer data-grv-card="${e(x.r.number ?? x.r.id)}:${e(x.r.status)}:${x.tone}" href="${e(supportRecordUrl(x.r.id))}">` +
+  const work = cardsOf.length ? `<h3 class="grv-h">Still open</h3><div class="grv-cards">${cardsOf.map(x => `<a class="grv-card" data-grv-card="${e(x.r.number ?? x.r.id)}:${e(x.r.status)}:${x.tone}" href="${e(supportRecordUrl(x.r.id))}">` +
       `<span class="grv-card-main"><b>${e(x.title)}</b><small>${e(x.r.number ?? '')} · ${e(ist(x.r.at))}</small></span><span class="grv-card-who">${e(words[x.r.status] ?? x.r.status)}</span>` +
       `<span class="grv-card-due" data-tone="${x.tone}">${e(x.note)}</span><span class="grv-card-go" aria-hidden="true">›</span></a>`).join('')}</div>`
     : '<p class="grv-empty" data-grv-empty>Nothing open: no missing person, no item waiting to be handed over, no call to return.</p>';
-  const all = section(label(lang, 'Missing persons'), missing) + section(label(lang, 'Found items'), found) + (lost ? section(label(lang, 'Lost-item reports'), lost) : '') + (callbacks ? section(label(lang, 'Helpline callbacks'), callbacks) : '') +
-      section(label(lang, 'Exports'), exports) + section(label(lang, 'Blocked sources'), blocks) + section(label(lang, 'Feedback'), feedback);
-  return drawer({ id: 'support-title', title: lang === 'kn' ? label(lang, 'Lost property, persons and helpline') : 'Lost item or missing person', subtitle: `${v.temple.name} · ${ist(v.now)}`, close: '/temple/grievances',
-    body: knNote(lang) + `<p class="grv-lead">${v.can.desk ? 'Help a devotee who has lost someone or something. Start with what happened.' : 'Missing persons, found items and lists asked for at the help desk.'}</p>` +
-      choices + work +
-      `<details class="path-more grv-all"><summary>All records (tables), helpline calls, feedback</summary><div class="path-more-body">${all}</div></details>` +
-      `<details class="path-more grv-about"><summary>About these rules</summary><div class="path-more-body"><p class="note" data-support-rules="${v.productionReady ? 'ready' : 'provisional'}">Rules GR-9 to GR-18 are provisional engineering values (${Object.values(v.sources).filter(s => s.state === 'demo-default').length} demo defaults); none is departmental policy.</p></div></details>` });
+  return { found, lost, missing, callbacks, exports, blocks, feedback, foundForm, lostForm, missingForm, exportForm, work, cardsOf };
+}
+type Parts = ReturnType<typeof supportParts>;
+const rulesNote = (v: Overview) => `<details class="path-more grv-about"><summary>About these rules</summary><div class="path-more-body"><p class="note" data-support-rules="${v.productionReady ? 'ready' : 'provisional'}">Rules GR-9 to GR-18 are provisional engineering values (${Object.values(v.sources).filter(s => s.state === 'demo-default').length} demo defaults); none is departmental policy.</p></div></details>`;
+const page = (kind: string, body: string) => `<div class="pa-page" data-am-page="grievance-${kind}">${body}</div>`;
+const shell = (id: string, title: string, v: Overview, body: string, back = hubUrl, backLabel = 'Lost items and missing people') => drawer({ id, title, subtitle: `${v.temple.name} · ${ist(v.now)}`, close: '/temple', back, backLabel, body });
+const hubUrl = supportUrl;
+const pageLinks = (v: Overview) => `<p class="pa-actions">${v.can.desk ? btn('Report a missing person', missingPath + '#new', true, 'data-start="missing"') + btn('A found item', foundPath + '#new-found') + btn('A lost item', foundPath + '#new-lost') + btn('Complaint lists', listsPath) : ''}${btn('Missing people', missingPath)}${btn('Found and lost items', foundPath)}${v.can.desk ? btn('Helpline calls', helplinePath) : ''}</p>`;
+const missingPath = '/temple/grievances/missing', foundPath = '/temple/grievances/found', helplinePath = '/temple/grievances/helpline', listsPath = '/temple/grievances/lists';
+
+// The hub: what is still open, and the short pages for each job.
+export function supportHubPage(v: Overview, lang: StaffLang = 'en') {
+  const x = supportParts(v, lang);
+  const all = section(label(lang, 'Missing persons'), x.missing) + section(label(lang, 'Found items'), x.found) + (x.lost ? section(label(lang, 'Lost-item reports'), x.lost) : '') + (x.callbacks ? section(label(lang, 'Helpline callbacks'), x.callbacks) : '') +
+    section(label(lang, 'Exports'), x.exports) + section(label(lang, 'Blocked sources'), x.blocks) + section(label(lang, 'Feedback'), x.feedback);
+  return shell('support-title', lang === 'kn' ? label(lang, 'Lost property, persons and helpline') : 'Lost items and missing people', v, page('support',
+    knNote(lang) + `<p class="grv-lead" data-grv-lead>${v.can.desk ? 'Help a devotee who has lost someone or something. Start with what happened.' : 'Missing persons, found items and lists asked for at the help desk.'}</p>` +
+    card('Start something', pageLinks(v), 'data-pa="jobs"') + card('', x.work, 'data-pa="open"') +
+    `<details class="path-more grv-all"><summary>All records (tables), helpline calls, feedback</summary><div class="path-more-body">${all}</div></details>` + rulesNote(v)), '/temple/grievances', 'Today');
+}
+// A missing person is the first job: the report form, then every open report.
+export function missingPage(v: Overview, lang: StaffLang = 'en') {
+  const x = supportParts(v, lang);
+  return shell('missing-title', 'Missing people', v, page('missing', (v.can.desk ? card('Report a missing person', `<p class="pa-lead">Do this first, before anything else. Children, elderly and disabled people go to the control room if they are not found in ${v.settings.missingEscalateMinutes} minutes.</p>` + x.missingForm, 'data-pa="new" id="new"') : '') +
+    card('Reports', x.missing, 'data-pa="list"')));
+}
+export function foundPage(v: Overview, lang: StaffLang = 'en') {
+  const x = supportParts(v, lang);
+  return shell('found-title', 'Found and lost items', v, page('found', (v.can.desk ? card('Someone handed in an item', `<p class="pa-lead">Write down what it is and where you are keeping it.</p>` + x.foundForm, 'data-pa="new-found" id="new-found"') +
+    card('A devotee lost an item', `<p class="pa-lead">Take their details so a found item can be matched later.</p>` + x.lostForm, 'data-pa="new-lost" id="new-lost"') : '') +
+    card('Found items', x.found, 'data-pa="found"') + (x.lost ? card('Lost-item reports', x.lost, 'data-pa="lost"') : '')));
+}
+export function helplinePage(v: Overview, lang: StaffLang = 'en') {
+  const x = supportParts(v, lang);
+  return shell('helpline-title', 'Helpline calls', v, page('helpline', card('Calls to return', `<p class="pa-lead">Devotees who pressed the helpline asked for a call back. Open a call, show the number (it is noted in the record), call, then write what happened.</p>` + (x.callbacks || '<p class="pa-none">Only the help desk sees helpline calls.</p>'), 'data-pa="calls"')));
+}
+export function listsPage(v: Overview, lang: StaffLang = 'en') {
+  const x = supportParts(v, lang);
+  return shell('lists-title', 'Complaint lists and ratings', v, page('lists', (v.can.desk ? card('Ask for a list of complaints', `<p class="pa-lead">A list for the office: dates, categories and status only.</p>` + x.exportForm, 'data-pa="new" id="new"') : '') +
+    card('Lists asked for', x.exports, 'data-pa="exports"') + card('Blocked public sources', x.blocks, 'data-pa="blocks"') + card('How devotees rated the answers', x.feedback, 'data-pa="feedback"')));
 }
 
 // Field names to plain labels: "foundAt" → "Found at" (Kannada labels for staff stay on the main screens, GR-18 draft).
@@ -216,10 +244,10 @@ export function supportRecordDrawer(v: RecordView, people: People = {}) {
   const facts = Object.entries(d).filter(([, x]) => x !== null && x !== undefined && typeof x !== 'object').map(([k, x]) => `<dt>${e(factLabel(k))}</dt><dd>${e(typeof x === 'boolean' ? (x ? 'Yes' : 'No') : String(x))}</dd>`).join('');
   const desk = people['helpdesk-operator']?.filter(p => !p.you) ?? [], eo = people['executive-officer'] ?? [];
   const help = [...desk.slice(0, 1).map(p => `Call ${e(p.name)} (help desk) on ${e(phoneText(p.phone))}`), ...eo.slice(0, 1).map(p => `Call ${e(p.name)} (EO) on ${e(phoneText(p.phone))}`)].filter(x => !x.endsWith(' on '));
-  return drawer({ id: 'support-record-title', title: recordTitle(r), subtitle: `${r.number ?? ''} · ${recordWords[r.status] ?? r.status.replace(/_/g, ' ')}`, close: supportUrl, back: supportUrl, backLabel: 'Lost item or missing person',
+  return drawer({ id: 'support-record-title', title: recordTitle(r), subtitle: `${r.number ?? ''} · ${recordWords[r.status] ?? r.status.replace(/_/g, ' ')}`, close: '/temple', back: supportUrl, backLabel: 'Lost items and missing people',
     body: `<p class="grv-lead" data-grv-lead>${e(lead)}</p>` +
       (r.restricted && !c.desk ? '<p class="note" data-restricted>Details are restricted to the help desk.</p>' : '') +
-      (job ? `<div class="grv-job"><h3 class="grv-h">${e(jobTitle)}</h3><div class="path-act">${job}</div>${wait ? `<p class="path-wait"><b>While you wait</b> ${e(wait)}</p>` : ''}</div>` : '') +
+      (job ? `<div class="grv-job" id="approval-${e(id)}"><h3 class="grv-h">${e(jobTitle)}</h3><div class="path-act">${job}</div>${wait ? `<p class="path-wait"><b>While you wait</b> ${e(wait)}</p>` : ''}</div>` : '') +
       (help.length ? `<p class="path-help"><b>Need help?</b> ${help.join(' · ')}</p>` : '') + later.join('') +
       `<details class="path-more"><summary>More details: what was written, who did what</summary><div class="path-more-body">` +
       `<dl class="grv-facts" data-support-record="${e(r.number ?? r.id)}:${e(r.type)}:${e(r.status)}"><dt>Status</dt><dd>${status('en', r.status)}</dd><dt>Recorded</dt><dd>${e(named(r.by))} · ${e(ist(r.at))}</dd>${facts}</dl>` +

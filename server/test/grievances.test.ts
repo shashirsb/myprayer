@@ -139,7 +139,7 @@ test('grievance journey: Kannada and English public intake, help-desk intake, pr
   await x.renew();
   const eoPage = await w.ok(h.request('/v1/grievances', x.eo.a), 200);
   assert.ok(eoPage.overdue.find((c: { id: string }) => c.id === knCase.id).escalated, 'escalated to the executive officer');
-  assert.match((await h.request('/temple/grievances', x.eo.a)).text, /data-grievance-due="[^"]+:overdue:escalated"/);
+  assert.match((await h.request('/temple/grievances/cases', x.eo.a)).text, /data-grievance-due="[^"]+:overdue:escalated"/);
   // 8. Response (late) and resolution by the assigned officer; the devotee sees both, not the note.
   const v = (await x.detail(knCase.id, x.officer.a)).version;
   const answered = await w.ok(x.respond(knCase.id, v, { requestKey: 'grs-fixed-key-0001', text: 'ಕ್ಷಮಿಸಿ. ಬೆಳಿಗ್ಗೆ 7 ಗಂಟೆಗೆ ಹೆಚ್ಚುವರಿ ಕೌಂಟರ್ ತೆರೆಯಲಾಗಿದೆ ಮತ್ತು ಹಿರಿಯರಿಗೆ ಆಸನಗಳನ್ನು ಇಡಲಾಗಿದೆ.' }), 200);

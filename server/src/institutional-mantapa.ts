@@ -172,9 +172,9 @@ export function makeMantapa(ctx: Ctx) {
         const at = op.at.toISOString(), approved = decision === 'approve', outcome = approved ? 'approved' as const : 'rejected' as const;
         const set: Partial<InstHall> = tariffChange
           ? { version: h.version + 1, ...(approved ? { tariffMinor: amount, tariffHistory: [...h.tariffHistory, { amountMinor: amount, from: at, by: op.actor.personId, authorityReference: authority.authorityReference }] } : {}),
-            history: [...h.history, entry(op.actor.personId, at, 'tariff_' + outcome, { amountMinor: amount })] }
+            history: [...h.history, entry(op.actor.personId, at, 'tariff_' + outcome, { amountMinor: amount, ...(authority.own ? { auto: true } : {}) })] }
           : { version: h.version + 1, status: approved ? 'active' : 'rejected', decision: { by: op.actor.personId, at, outcome, note: reason, authorityReference: authority.authorityReference },
-            ...(approved ? { tariffHistory: [{ amountMinor: amount, from: at, by: op.actor.personId, authorityReference: authority.authorityReference }] } : {}), history: [...h.history, entry(op.actor.personId, at, outcome)] };
+            ...(approved ? { tariffHistory: [{ amountMinor: amount, from: at, by: op.actor.personId, authorityReference: authority.authorityReference }] } : {}), history: [...h.history, entry(op.actor.personId, at, outcome, authority.own ? { auto: true } : undefined)] };
         if (!await tx.update('instHalls', h.id, { version: h.version }, set, tariffChange ? ['pendingTariff'] : [])) throw new Retry();
         await tx.append({ ...event(op, 'allowed', place, h.id, { ...hallFacts(h), decision, proposedBy: initiator, tariffMinor: amount, authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) }),
           action: 'institutional.hall.' + (tariffChange ? 'tariff.' : '') + decision });

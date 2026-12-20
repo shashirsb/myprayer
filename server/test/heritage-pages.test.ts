@@ -21,14 +21,16 @@ test('temple and Ministry screens render for each role; every form posts to a kn
     for (const a of actionsOf(r.text)) { seen.add(a); assert.ok(Object.hasOwn(hospitalityRoutes, a) || a.startsWith('/v1/hundi/') || a.startsWith('/v1/hospitality/'), 'unknown form action ' + a + ' on ' + path); }
     return r.text;
   };
-  const register = await page('/temple/heritage', w.p.custodian2.a);
+  // The module's pages: Today (or My work), then one short page per job; each keeps the tables it had on the single register page.
+  const register = await page('/temple/heritage/register', w.p.custodian2.a);
   assert.match(register, new RegExp(`data-heritage-item="${v.registerNumber.replace(/[/]/g, '\\/')}"`));
   assert.match(register, /data-heritage-items/);
-  assert.ok(register.includes('src="/staff/section-tabs.js"'));
-  for (const id of ['register', 'issues', 'inspections', 'discrepancies', 'insurance-cover', 'loss-and-damage']) {
-    assert.ok(register.includes('id="' + id + '"'), id);
-  }
-  assert.match(register, /data-tab-attention="true" data-issue-status=/);
+  const jobs: [string, string, string][] = [['rituals', 'issues', 'data-heritage-issues'], ['inspections', 'inspections', 'data-heritage-inspections'], ['incidents', 'discrepancies', ''],
+    ['incidents', 'loss-and-damage', 'data-heritage-incidents'], ['insurance', 'insurance-cover', 'data-heritage-coverages']];
+  for (const [path, id, attr] of jobs) { const text = await page('/temple/heritage/' + path, w.p.custodian2.a); assert.ok(text.includes('id="' + id + '"') && text.includes(attr), path + ' ' + id); }
+  assert.match(await page('/temple/heritage/rituals', w.p.custodian2.a), /data-tab-attention="true" data-issue-status=/);
+  assert.match(await page('/temple/heritage', w.p.custodian2.a), /data-heritage-board/);
+  for (const path of ['valuation', 'history', 'work']) await page('/temple/heritage/' + path, w.p.valuer.a);
   assert.match(await page('/temple/heritage/new', w.p.clerk.a), /data-form="heritage-intake"/);
   assert.doesNotMatch(await page('/temple/heritage/new', w.p.valuer.a), /data-form="heritage-intake"/, 'a valuer does not record intake');
   const item = await page('/temple/heritage/items/' + v.id, w.p.valuer.a);

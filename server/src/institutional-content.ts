@@ -8,6 +8,7 @@
 // link and a non-clinical summary. Clinical records stay in the designated health system: any clinical field in a request is refused (IN-11).
 // A different person reviews each record (and again within the set number of months); the link is checked through a simulated checker.
 //     affiliate: draft ─► active (independent review, link ok) ─► card ─► overdue review ─► draft again
+import { holdsEo } from './eo-own.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { Refusal, Retry, keyPattern, refPattern, text, uuidPattern, validDay } from './hospitality-core.ts';
@@ -120,8 +121,8 @@ export function makeContent(ctx: Ctx) {
       const op = await operation(session, 'institutional.publication.clear');
       const { doc: p0, place, s } = await loadOwn(op, 'instPublications', body.publication, [P.approve]);
       const me = op.actor.personId;
-      if (p0.createdBy === me || p0.rights?.recordedBy === me) return refuse(op, 'approver_not_independent', 403, place, p0.id, pubFacts(p0));
-      await approver(op, place, { initiator: p0.createdBy, amountMinor: 0, ref: p0.id });
+      if ((p0.createdBy === me || p0.rights?.recordedBy === me) && !holdsEo(op.actor, place.id)) return refuse(op, 'approver_not_independent', 403, place, p0.id, pubFacts(p0));
+      const auth = await approver(op, place, { initiator: p0.createdBy, amountMinor: 0, ref: p0.id });
       const decision = body.decision === 'clear' || body.decision === 'reject' ? body.decision : null, reason = text(body.reason, 5, 250);
       const today = istDay(op.at);
       const invalid = !decision ? 'invalid_decision' : !reason ? 'reason_required' : p0.status !== 'draft' ? 'publication_not_draft' : decision === 'clear' && p0.media && s.mediaRightsRequired && !p0.rights ? 'media_permission_required'
@@ -132,7 +133,7 @@ export function makeContent(ctx: Ctx) {
         const p = await tx.get('instPublications', p0.id);
         if (!p || p.status !== 'draft') throw new Refusal('publication_not_draft', 409);
         const at = op.at.toISOString(), status = decision === 'clear' ? 'cleared' as const : 'withdrawn' as const;
-        if (!await tx.update('instPublications', p.id, { version: p.version }, { status, version: p.version + 1, history: [...p.history, entry(me, at, decision === 'clear' ? 'cleared' : 'rejected')] })) throw new Retry();
+        if (!await tx.update('instPublications', p.id, { version: p.version }, { status, version: p.version + 1, history: [...p.history, entry(me, at, decision === 'clear' ? 'cleared' : 'rejected', auth.own ? { auto: true } : undefined)] })) throw new Retry();
         await tx.append({ ...event(op, 'allowed', place, p.id, { ...pubFacts(p), decision: decision!, createdBy: p.createdBy, rightsRecordedBy: p.rights?.recordedBy ?? '', decisionReason: redactText(reason!) }), action: 'institutional.publication.' + decision });
         return { publication: { ...p, status } };
       });
@@ -253,7 +254,7 @@ export function makeContent(ctx: Ctx) {
     async reviewAffiliate(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'institutional.affiliate.review');
       const { doc: a0, place, s } = await loadOwn(op, 'instAffiliates', body.affiliate, [P.approve]);
-      await approver(op, place, { initiator: a0.createdBy, amountMinor: 0, ref: a0.id });
+      const auth = await approver(op, place, { initiator: a0.createdBy, amountMinor: 0, ref: a0.id });
       const decision = body.decision === 'approve' || body.decision === 'withdraw' ? body.decision : null, reason = text(body.reason, 5, 250);
       const invalid = !decision ? 'invalid_decision' : !reason ? 'reason_required' : a0.status === 'withdrawn' ? 'affiliate_withdrawn' : decision === 'approve' && a0.linkCheck?.result !== 'ok' ? 'link_check_required' : null;
       if (invalid) return refuse(op, invalid, invalid === 'invalid_decision' || invalid === 'reason_required' ? 400 : 409, place, a0.id, { ...affFacts(a0), field: invalid });
@@ -263,7 +264,7 @@ export function makeContent(ctx: Ctx) {
         if (!a || a.status === 'withdrawn') throw new Refusal('affiliate_withdrawn', 409);
         const at = op.at.toISOString(), today = istDay(op.at);
         const set: Partial<InstAffiliate> = decision === 'approve'
-          ? { status: 'active', lastReviewedOn: today, reviewDue: addMonthsToDay(today, s.reviewEveryMonths), reviewedBy: op.actor.personId, version: a.version + 1, history: [...a.history, entry(op.actor.personId, at, 'reviewed')] }
+          ? { status: 'active', lastReviewedOn: today, reviewDue: addMonthsToDay(today, s.reviewEveryMonths), reviewedBy: op.actor.personId, version: a.version + 1, history: [...a.history, entry(op.actor.personId, at, 'reviewed', auth.own ? { auto: true } : undefined)] }
           : { status: 'withdrawn', version: a.version + 1, history: [...a.history, entry(op.actor.personId, at, 'withdrawn')] };
         if (!await tx.update('instAffiliates', a.id, { version: a.version }, set)) throw new Retry();
         const stale = decision === 'withdraw' ? await withdrawCards(tx, a.id, 'affiliate_withdrawn', at, op.actor.personId) : 0;

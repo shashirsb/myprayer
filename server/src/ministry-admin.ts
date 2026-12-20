@@ -2,6 +2,7 @@ import { escapeHtml as e } from './drawer.ts';
 import { icon, table } from './layout.ts';
 import type { NavGroup } from './layout.ts';
 import type { MinistryAssignment } from './ministry.ts';
+import { districtName } from './district-name.ts';
 
 export type AdminTemple = { id: string; name: string; jurisdiction: string; registryCode?: string; temple_id?: string; status?: string; ticketing?: {state:string} };
 export type AdminTask = { id: string; label: string; icon: string };
@@ -39,8 +40,8 @@ export function templeTasks(a: MinistryAssignment, nav: NavGroup[], modules: boo
 
 export function administration(a: MinistryAssignment, places: AdminTemple[], tasks: AdminTask[], selected?: AdminTemple, current?: AdminTask, pending?: number, directoryView = false) {
   const sorted = [...places].sort((x,y)=>x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
-  const label = (t: AdminTemple) => [t.name,t.jurisdiction,t.temple_id || t.registryCode || t.id].join(' · ');
-  const scope = a.jurisdiction ? 'District · '+a.jurisdiction : 'All districts in your assignment';
+  const label = (t: AdminTemple) => [t.name,districtName(t.jurisdiction),t.temple_id || t.registryCode || t.id].join(' · ');
+  const scope = a.jurisdiction ? 'District · '+districtName(a.jurisdiction) : 'All districts in your assignment';
   const restricted = a.permissions.includes('catalogue.offering.review');
   const picker = sorted.length ? '<form method="get" action="/ministry" class="admin-picker">' +
     '<label>Choose a temple<select name="manage" required><option value="">Select a temple</option>' +
@@ -50,7 +51,7 @@ export function administration(a: MinistryAssignment, places: AdminTemple[], tas
   if (!selected) {
     const directory = sorted.length ? '<details class="admin-directory"><summary>Browse all temples in scope ('+sorted.length+')</summary>'+
       table({ caption:'Temple administration', head:['Temple','District','Identifier',...(pending===undefined?[]:['Registry status','E-ticketing']),''],
-        rows:sorted.map(t=>[e(t.name),e(t.jurisdiction),e(t.temple_id || t.registryCode || t.id),
+        rows:sorted.map(t=>[e(t.name),e(districtName(t.jurisdiction)),e(t.temple_id || t.registryCode || t.id),
           ...(pending===undefined?[]:[e(t.status || '—'),e((t.ticketing?.state || '—').replaceAll('_',' '))]),
           '<a href="'+e(adminUrl(t.id))+'" aria-label="Manage '+e(t.name)+'">Open temple →</a>']), empty:'No temples in scope.' })+'</details>' : '';
     return '<section class="ministry-scope" id="administration" aria-label="Global administration"><div class="admin-summary"><div>' +
@@ -62,7 +63,7 @@ export function administration(a: MinistryAssignment, places: AdminTemple[], tas
   return '<section class="ministry-scope" id="administration" aria-label="Temple administration">' +
     '<nav aria-label="Administration path"><a href="/ministry">All temples</a> › <a href="'+e(url)+'">'+e(selected.name)+'</a>' +
     (current?' › '+e(current.label):'')+'</nav><div class="admin-summary"><div><h1>'+e(selected.name)+'</h1><p>' +
-    e([selected.jurisdiction,selected.temple_id || selected.registryCode,selected.status].filter(Boolean).join(' · '))+'</p></div>'+picker+'</div>' +
+    e([districtName(selected.jurisdiction),selected.temple_id || selected.registryCode,selected.status].filter(Boolean).join(' · '))+'</p></div>'+picker+'</div>' +
     (current?'<a href="'+e(url)+'">← All actions for this temple</a>':'<p>Choose an action below. Use All temples to return to global administration.</p>')+'</section>' +
     (current || directoryView?'':'<nav class="ministry-directory admin-tasks" aria-label="Actions for this temple">'+tasks.map(task=>
       '<a href="'+e(adminUrl(selected.id,task.id))+'">'+icon(task.icon,20)+'<span>'+e(task.label)+'</span></a>').join('')+'</nav>');

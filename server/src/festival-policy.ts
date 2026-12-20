@@ -212,6 +212,9 @@ export const festivalPolicy = {
     // Festival control room (module-supervisor): live operations (go live and close, shift assignment, queue actions, counters, procession and
     // shuttle progress, incidents, notices, sanitation requests). The same permission lets a sanitation supervisor link a round (Module 12).
     control: 'module.tasks.assign',
+    // The review of a PA announcement, the independent publishing of a notice and the decision on a counter void (festival.decide): the control room as
+    // before, and the EO of an EO-final one-line temple, who gains no other control-room power (go live, shifts, incidents, counters).
+    decide: 'festival.decide',
     // Crowd marshals (crowd-worker): counts and incident reports.
     report: 'incident.report',
     // Volunteers and crowd marshals: their own shifts, check-in and check-out, notices, routes, shuttles and contacts.

@@ -71,6 +71,8 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
   const facts = (r: SupportRecord) => ({ record: r.id, type: r.type, ...(r.number ? { number: r.number } : {}), status: r.status });
   const caseFacts = (c: Pick<GrievanceCase, 'id' | 'number'>) => ({ case: c.id, caseNumber: c.number });
   const isRoute = (op: Operation, place: Place) => can(op, P.route, place);
+  // The decider of a lost property release or a block: the help desk, and whoever holds support.request.decide (the EO of an EO-final one-line temple).
+  const isDecider = (op: Operation, place: Place) => can(op, P.decide, place);
   const isOverseer = (op: Operation, place: Place) => P.oversight.some(p => can(op, p, place, readAs(op)));
   const isAssignee = (op: Operation, c: GrievanceCase) => !!c.assignee && c.assignee.personId === op.actor.personId && c.assignee.assignmentId === op.actor.assignment?.id
     && can(op, P.resolve, placeOf(c), { caseId: c.assignee.caseRef });
@@ -225,7 +227,7 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
   }
   async function releaseItem(session: string, body: Record<string, unknown>) {
     const op = await operation(session, 'grievance.found.release');
-    const item = await loadRecord(op, body.item, 'found-item', [P.route]);
+    const item = await loadRecord(op, body.item, 'found-item', [P.route, P.decide]);
     const place = placeOf(item);
     if (item.data.claim?.by === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, item.id, facts(item));
     return guarded(op, place, item.id, async tx => {
@@ -539,7 +541,7 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
   const hideSource = (r: SupportRecord) => { const { source: _s, ...data } = r.data; return { ...r, data }; };
   async function decideBlock(session: string, body: Record<string, unknown>) {
     const op = await operation(session, 'grievance.block.decide');
-    const b = await loadRecord(op, body.block, 'block', [P.route]);
+    const b = await loadRecord(op, body.block, 'block', [P.route, P.decide]);
     const place = placeOf(b), decision = body.decision === 'approve' || body.decision === 'reject' || body.decision === 'lift' ? body.decision : null, reason = prose(body.reason, 5, 250);
     if (!decision || !reason) return refuse(op, !decision ? 'invalid_decision' : 'reason_required', 400, place, b.id, facts(b));
     if (decision !== 'lift' && b.by === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, b.id, facts(b));
@@ -746,8 +748,8 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
     const a = op.actor.assignment;
     const temple = a ? await options.registry.temple(a.institution) : null;
     const place = temple ? { id: temple.id, jurisdiction: temple.jurisdiction } as Place : null;
-    if (!temple || !place || !(isRoute(op, place) || isOverseer(op, place) || can(op, P.resolve, place, { caseId: a?.caseId }))) return refuse(op, core.reasonFor(op, [P.route, ...P.oversight]), 403, place ?? undefined, temple?.id);
-    const route = isRoute(op, place), now = op.at, s = await settingsOf(temple.id);
+    if (!temple || !place || !(isRoute(op, place) || isDecider(op, place) || isOverseer(op, place) || can(op, P.resolve, place, { caseId: a?.caseId }))) return refuse(op, core.reasonFor(op, [P.route, ...P.oversight]), 403, place ?? undefined, temple?.id);
+    const route = isRoute(op, place), decider = isDecider(op, place), now = op.at, s = await settingsOf(temple.id);
     const all = await store.find('supportRecords', { institution: temple.id }, 20000);
     const of = (t: string) => all.filter(x => x.type === t).sort((x, y) => (y.seq ?? 0) - (x.seq ?? 0) || y.at.localeCompare(x.at));
     const missing = of('missing').map(r => ({ ...missingView(r, route), escalated: r.status === 'open' && now.getTime() - Date.parse(r.at) > minutes(s.settings.missingEscalateMinutes),
@@ -757,13 +759,13 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
     await store.record(event(op, 'allowed', place, temple.id, { found: of('found-item').length, missing: missing.length, escalated: missing.filter(m => m.escalated).length }));
     return { temple: { id: temple.id, name: temple.name, registryCode: temple.registryCode }, now: now.toISOString(), personId: op.actor.personId,
       settings: s.settings, sources: s.sources, productionReady: s.productionReady,
-      found: of('found-item').map(r => itemView(r, route)), lost: route ? of('lost-report') : [], missing,
+      found: of('found-item').map(r => itemView(r, route || (decider && r.status === 'release_pending'))), lost: route ? of('lost-report') : [], missing,
       callbacks: route ? of('callback').map(r => { const { callerPhone: _p, ...data } = r.data; return { ...r, data }; }) : [],
       exports: of('export'), blocks: route || isOverseer(op, place) ? of('block').map(r => { const { source: _s, ...data } = r.data; return { ...r, data }; }) : [],
       appeals: of('appeal').map(r => ({ id: r.id, number: r.number, caseId: r.caseId, status: r.status, at: r.at, channel: r.data.channel })),
       feedback: { count: ratings.length, average: ratings.length ? Math.round(ratings.reduce((t, x) => t + x, 0) / ratings.length * 10) / 10 : null, byRating: [1, 2, 3, 4, 5].map(n => ratings.filter(x => x === n).length),
         comments: route ? feedback.filter(f => f.data.comment).map(f => ({ caseNumber: f.data.caseNumber, rating: f.data.rating, comment: f.data.comment, at: f.at })) : [] },
-      can: { desk: route, oversee: isOverseer(op, place) } };
+      can: { desk: route, decide: route || decider, oversee: isOverseer(op, place) } };
   }
   const itemView = (r: SupportRecord, route: boolean) => route ? r : { ...r, data: { category: r.data.category, foundOn: r.data.foundOn, valuable: r.data.valuable, unclaimedAfter: r.data.unclaimedAfter } };
   // Restricted missing-person details (children, elderly, disabled): the help desk only; others see kind, status and times.
@@ -773,20 +775,20 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
     const r = typeof id === 'string' && uuidPattern.test(id) ? await store.get('supportRecords', id) : null;
     const visible = r && !['attachment', 'challenge', 'intake', 'feedback'].includes(r.type) ? r : null;
     const place = visible ? placeOf(visible) : null;
-    const route = !!place && isRoute(op, place), overseer = !!place && isOverseer(op, place);
-    if (!visible || !(route || (overseer && ['found-item', 'missing', 'export', 'block', 'appeal'].includes(visible.type)))) {
+    const route = !!place && isRoute(op, place), overseer = !!place && isOverseer(op, place), decider = !!place && isDecider(op, place);
+    if (!visible || !(route || (decider && ['found-item', 'block'].includes(visible.type)) || (overseer && ['found-item', 'missing', 'export', 'block', 'appeal'].includes(visible.type)))) {
       return refuse(op, place ? core.reasonFor(op, [P.route, ...P.oversight], place) : core.reasonFor(op, [P.route]), 403, place ?? undefined, r?.id ?? (typeof id === 'string' ? id.slice(0, 64) : undefined));
     }
     await store.record(event(op, 'allowed', place!, visible.id, facts(visible)));
-    const view = visible.type === 'missing' ? missingView(visible, route) : visible.type === 'found-item' ? itemView(visible, route) : visible.type === 'callback' ? (() => { const { callerPhone: _p, ...data } = visible.data; return { ...visible, data }; })()
+    const view = visible.type === 'missing' ? missingView(visible, route) : visible.type === 'found-item' ? itemView(visible, route || (decider && visible.status === 'release_pending')) : visible.type === 'callback' ? (() => { const { callerPhone: _p, ...data } = visible.data; return { ...visible, data }; })()
       : visible.type === 'block' ? (() => { const { source: _s, ...data } = visible.data; return { ...visible, data }; })() : visible;
     const me = op.actor.personId;
     // Audit trail of this record (allowed and refused), actions and outcomes only: evidence never holds names, numbers or descriptions.
     const events = options.evidenceLog ? (await options.evidenceLog.all()).filter(e => e.institution === visible.institution && e.record === visible.id)
       .map(e => ({ seq: e.seq, at: e.at, action: e.action, outcome: e.outcome, reason: e.reason ?? null, actor: e.actor, actorType: e.actorType, role: e.role ?? null })) : null;
     return { record: view, personId: me, events, can: { desk: route, oversee: overseer,
-      release: route && visible.status === 'release_pending' && visible.data.claim?.by !== me, reunite: route && visible.status === 'found' && !(visible.restricted && visible.data.found?.by === me),
-      decideExport: overseer && visible.type === 'export' && visible.status === 'requested' && visible.by !== me, decideBlock: route && visible.type === 'block' && visible.status === 'proposed' && visible.by !== me } };
+      release: (route || decider) && visible.status === 'release_pending' && visible.data.claim?.by !== me, reunite: route && visible.status === 'found' && !(visible.restricted && visible.data.found?.by === me),
+      decideExport: overseer && visible.type === 'export' && visible.status === 'requested' && visible.by !== me, decideBlock: (route || decider) && visible.type === 'block' && visible.status === 'proposed' && visible.by !== me } };
   }
   // Support facts of one case (attachments, appeals, feedback) for its readers; attachments listed only to those who may open them.
   async function forCase(session: string, id: string) {

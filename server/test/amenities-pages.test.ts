@@ -33,7 +33,9 @@ test('temple screens: board, point pages and every drawer render per role; every
   await ok(req('/v1/amenities/routes', p.officer.a, { requestKey: x.w.next('art'), code: 'PADA1', kind: 'walking', name: 'Padayatra route', from: 'River ghat', to: 'East gate' }));
 
   // The officer's board: all points, register, services and routes.
-  const board = await page('/temple/amenities', p.officer.a);
+  const today = await page('/temple/amenities', p.officer.a);
+  assert.match(today, /data-amenity-board/);
+  const board = await page('/temple/amenities/counters', p.officer.a);
   for (const m of [/data-point="FW1"/, /data-point="PK1"/, /data-point-status="FW1:open"/, /data-point-held="FW1:1"/, /data-amenity-pending/, /data-new-point/, /data-route="PADA1:1:draft"/]) assert.match(board, m);
   assert.match(await page('/temple/amenities/new', p.officer.a), /data-form="amenity-point-create"/);
   assert.doesNotMatch(await page('/temple/amenities/new', p.supervisor.a), /data-form="amenity-point-create"/);

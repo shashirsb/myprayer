@@ -228,9 +228,17 @@ export function makeMaintenanceBills(ctx: ProcurementCtx) {
       const ids = new Set(mine.map(w => w.id)), mineOnly = !reader;
       await store.record(event(op, 'allowed', place, temple.id, { mode: mineOnly ? 'contractor' : 'temple', bills: bills.length }));
       const moduleState = (await core.moduleOf(temple.id, 'maintenance')).state;
-      return { temple, today: istDay(op.at), personId: op.actor.personId, mode: mineOnly ? 'contractor' as const : 'temple' as const, moduleState,
+      // The bill ceiling (PX-12) for "Above ₹X needs a works tender" on the contractor's page; a read of the settings only.
+      const ceilingMinor = (await ctx.settingsOf(temple)).settings.maintenanceBillCeilingMinor;
+      return { temple, today: istDay(op.at), personId: op.actor.personId, mode: mineOnly ? 'contractor' as const : 'temple' as const, moduleState, ceilingMinor,
         bills: bills.filter(b => !mineOnly || ids.has(b.workOrderId)).sort((x, y) => y.seq - x.seq), reworks: reworks.filter(r => !mineOnly || ids.has(r.workOrderId)).sort((x, y) => y.seq - x.seq),
         billable: (mineOnly ? mine : orders.filter(w => w.assignee?.kind === 'contractor')).map(w => ({ id: w.id, number: w.number, assetNumber: w.assetNumber, vendor: w.assignee?.vendor ?? '', closedAt: w.closedAt ?? '' })),
+        // Verified, unheld bills this person may approve now (not the submitter or the verifier; within their limit), for the approval bell.
+        decidable: mineOnly ? [] : bills.filter(b => b.status === 'verified' && !b.held && ![b.submittedBy, b.verification?.by].includes(op.actor.personId)
+          && can(op, P.approve, place, { initiatorPersonId: b.verification?.by ?? b.submittedBy, amountMinor: b.payableMinor })).map(b => b.id),
+        // Verified bills above this person's limit: the Executive Officer decides them.
+        above: mineOnly ? [] : bills.filter(b => b.status === 'verified' && ![b.submittedBy, b.verification?.by].includes(op.actor.personId)
+          && can(op, P.approve, place, { initiatorPersonId: b.verification?.by ?? b.submittedBy, amountMinor: 0 }) && !can(op, P.approve, place, { initiatorPersonId: b.verification?.by ?? b.submittedBy, amountMinor: b.payableMinor })).map(b => b.id),
         can: { submit: mine.length > 0, verify: can(op, P.verify, place), approve: can(op, P.approve, place, readAs(op)), release: can(op, P.release, place), accept: can(op, P.accept, place, readAs(op)) } };
     },
   };

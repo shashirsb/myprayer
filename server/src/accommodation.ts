@@ -172,7 +172,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const today = istDay(op.at);
       const date = validDay(day) ? day : today;
       const [facilities, roomTypes, bookings, blocks, rates, module] = await Promise.all([store.find('facilities', { institution: temple.id }, 500), store.find('roomTypes', { institution: temple.id }, 1000),
-        store.find('bookings', { institution: temple.id }, 5000), store.find('blocks', { institution: temple.id }, 1000), core.ratesFor(temple.id, 'accommodation'), core.moduleOf(temple.id, 'accommodation')]);
+        store.find('bookings', { institution: temple.id }, 5000), store.find('blocks', { institution: temple.id }, 1000), core.ratesFor(temple.id, 'accommodation', op, place), core.moduleOf(temple.id, 'accommodation')]);
       const grid = await availability(temple.id, roomTypes.filter(t => t.status === 'active'), date, 7, today);
       const live = bookings.filter(b => b.status !== 'cancelled' && b.status !== 'expired');
       const current = await Promise.all(roomTypes.filter(t => t.charge === 'paid').map(async t => ({ roomType: t.id, rate: await core.rateOn(store, t.id, date) })));

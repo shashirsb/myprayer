@@ -337,6 +337,22 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       return this.callback(payload, signCallback(options.paymentSecret, payload));
     },
 
+    // Cash taken at the counter: the cashier presses Received for an order made as cash. No gateway is involved, so this works without the
+    // development simulator. It goes through the same conversion as any captured payment (receipt, ledger line, till), is idempotent per
+    // order (one fixed event id: a second press replays the first), and the evidence names the cashier who pressed it.
+    async cashReceived(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'payment.cash.received');
+      const orderId = typeof body.order === 'string' && idPattern.test(body.order) ? body.order : undefined;
+      const order = await own(op, 'ticket.issue', orderId ? await store.order(orderId) : null, orderId);
+      const place = { id: order.institution, jurisdiction: order.jurisdiction };
+      if (order.tender !== 'cash') return refuse(op, 'not_a_cash_order', 409, place, order.id, { tender: order.tender ?? 'none' });
+      const temple = await registry.temple(order.institution);
+      const payload = JSON.stringify({ eventId: 'cash_' + order.id.replaceAll('-', ''), orderId: order.id, temple: temple!.registryCode,
+        amountMinor: order.amountMinor, currency: 'INR', status: 'captured' });   // no timestamp: a second press has the same digest and replays
+      return this.applyVerified(payload, { eventId: 'cash_' + order.id.replaceAll('-', ''), orderId: order.id, temple: temple!.registryCode,
+        amountMinor: order.amountMinor, currency: 'INR', status: 'captured' }, 'cashier:' + op.actor.personId);
+    },
+
     // M03-01 (pre-GCP batch 6): the local simulator for an online booking's order (no staff session: the devotee's own page). Development only,
     // exactly as `simulate`: the payload is signed with the provider secret and goes through the same authenticated callback.
     async simulateOnline(orderId: string, outcome: 'captured' | 'failed') {

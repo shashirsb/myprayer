@@ -2,7 +2,7 @@
 
 Every money transaction of every module of a temple in one place, for a start and end date (IST days). Asked for by Shashi on 2026-12-15.
 
-Screens: `/temple/reports` (temple staff) and `/ministry/reports` (Ministry). Code: `server/src/reports.ts` (sources, rules, CSV),
+Screens (redesign, December 2026): `/temple/reports` is **Reports today** (the day in numbers, per-module lines, downloads); `/temple/reports/register`, `/tickets` (Seva and darshan apart), `/transactions` and `/payments` (money out) are full pages that run the same reports; the old addresses with a query still work. `/ministry/reports` lists the temples in the officer's area; `?temple=` opens one temple's summary. Code: `server/src/reports.ts` (sources, rules, CSV),
 `server/src/reports-pages.ts` (screen and downloads), `server/src/reports-pdf.ts` (dependency-free PDF writer), `server/assets/staff/reports.js`.
 
 ## Two reports
@@ -60,3 +60,10 @@ counts and booked-but-not-done appointments show as Pending.
 - At most 366 days per report and 50,000 records per source; beyond that the report says it is incomplete.
 - The PDF uses the standard Helvetica font: Kannada text prints as "?", and the registry code prefix is left off numbers (printed once in
   the header). Embedding a Kannada font is a follow-up.
+
+
+## Added by the redesign (gap hunt)
+
+- **Deity home visits** (money in): fee on the day it was paid, an approved refund on a cancelled visit nets against it; unpaid visits left out.
+- **E-ticket refunds paid back** (money out, `refunds-paid`): from the ticket ledger, on the day they were paid back. The collection reports already take the refund off the original sale, so the two are two views of one refund, never added together.
+- Not reported, decision for Shashi: tender earnest money and security deposits (held, not income); Kannada text in the PDF (needs a font file).

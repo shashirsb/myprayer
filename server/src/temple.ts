@@ -31,6 +31,7 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
     return { body: Buffer.from(await readFile(new URL('../assets/ministry/' + name.slice('ministry-'.length) + '.jpg.b64', import.meta.url), 'utf8'), 'base64'), type: 'image/jpeg' };
   }
   // The mytemple logo (Karnataka map, temple tower and ribbon) has a clear background, so it is a PNG.
+  if (name === 'mytemple-logo-large') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo-large.png', import.meta.url)), type: 'image/png' };
   if (name === 'mytemple-logo') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), type: 'image/png' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
@@ -47,21 +48,23 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Procurement and stores (module 7).
   stores?: boolean;
   // Temple asset register and maintenance (module 8).
-  assets?: boolean;
+  assets?: boolean; assetsRegister?: boolean; assetsReport?: boolean; assetsReporter?: boolean; assetsCheck?: boolean; assetsLifecycle?: boolean; assetsPlanned?: boolean; assetsTags?: boolean; assetsBooks?: boolean; assetsBills?: boolean;
+  // Calendar and rituals sub-pages (menu only; each page and action is still authorized by src/rituals.ts).
+  ritualsFull?: boolean; ritualsPlan?: boolean; ritualsSetup?: boolean; ritualsRefunds?: boolean;
   // Temple property and lease revenue (module 9).
-  estate?: boolean;
+  estate?: boolean; estateBank?: boolean;
   // Devotee support and grievances (module 10).
-  grievances?: boolean;
+  grievances?: boolean; grievancesBoard?: boolean; grievancesRecord?: boolean; grievancesSupport?: boolean;
   // Calendar and ritual fulfilment (module 11).
-  rituals?: boolean; sanitation?: boolean;
+  rituals?: boolean; sanitation?: boolean; sanitationBoard?: boolean; sanitationSchedule?: boolean; sanitationReport?: boolean; sanitationSetup?: boolean; sanitationDecisions?: boolean; sanitationContracts?: boolean; sanitationStock?: boolean;
   // Staff & Governance (module 17) and Festival control (module 13).
-  governance?: boolean; staffing?: boolean; festivals?: boolean;
+  governance?: boolean; staffing?: boolean; festivals?: boolean; festivalsFull?: boolean; festivalsPlan?: boolean;
   // Government oversight (module 18).
   oversight?: boolean;
   // Pilgrim amenities (module 14).
-  amenities?: boolean;
+  amenities?: boolean; amenitiesBoard?: boolean; amenitiesPrices?: boolean; amenitiesClaims?: boolean; amenitiesCounter?: boolean; amenitiesChair?: boolean;
   // Jewellery & Heritage (module 15).
-  heritage?: boolean; tenders?: boolean; institutions?: boolean;
+  heritage?: boolean; heritageRegister?: boolean; heritageBoard?: boolean; heritageIntake?: boolean; tenders?: boolean; tendersBoard?: boolean; tendersContractor?: boolean; institutions?: boolean; institutionsBoard?: boolean;
   // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
   devotee?: boolean;
   // Modules not open at the temple (registry module keys, 'funds', 'ticketing'; 'ticketing-setup' while e-ticketing is not even in setup).
@@ -141,26 +144,126 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.kitchen ? [{ label: 'Kitchen', href: '/temple/kitchen' }] : []),
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
-  if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
+  // Accountants and finance staff without the register still reach depreciation and contractor bills (laptop audit 20 Dec).
+  if (caps.assets || caps.assetsLifecycle || caps.assetsBills || caps.assetsReporter) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', match: ['/temple/assets'], links: [
+    ...(caps.assets ? [{ label: caps.assetsRegister ? 'Assets today' : 'My repairs', href: '/temple/assets', match: caps.assetsRegister ? [] : ['/temple/assets/work-orders'] }] : []),
+    ...(caps.assetsRegister ? [{ label: 'Asset register', href: '/temple/assets/register', match: ['/temple/assets/items', '/temple/assets/new'] },
+      { label: 'Repairs', href: '/temple/assets/repairs', match: ['/temple/assets/work-orders'] }] : []),
+    ...(caps.assetsReport && caps.assetsRegister ? [{ label: 'Report a fault', href: '/temple/assets/report' }] : []),
+    ...(caps.assetsReporter && !caps.assetsRegister ? [{ label: 'Report a fault', href: '/temple/assets/report' }, { label: 'Assets I look after', href: '/temple/assets/mine' }] : []),
+    ...(caps.assetsCheck && caps.assetsRegister ? [{ label: 'Check assets', href: '/temple/assets/check' }] : []),
+    ...(caps.assetsLifecycle && (caps.assetsRegister || !caps.assetsBooks) ? [{ label: 'Values and approvals', href: '/temple/assets/lifecycle', match: ['/temple/assets/lifecycle/assets', '/temple/assets/lifecycle/valuations', '/temple/assets/lifecycle/disposals', '/temple/assets/lifecycle/transfers'] }] : []),
+    ...(caps.assetsLifecycle && caps.assetsPlanned ? [{ label: 'Planned work and spares', href: '/temple/assets/lifecycle/planned', match: ['/temple/assets/lifecycle/spares'] }] : []),
+    ...(caps.assetsLifecycle && caps.assetsTags ? [{ label: 'QR tags', href: '/temple/assets/lifecycle/tags' }] : []),
+    ...(caps.assetsLifecycle && caps.assetsBooks ? [{ label: caps.assetsRegister ? 'Yearly depreciation' : 'Depreciation', href: '/temple/assets/lifecycle/depreciation' }] : []),
+    ...(caps.assetsBills ? [{ label: caps.assetsRegister || caps.assetsLifecycle ? 'Contractor bills' : 'My bills', href: '/temple/assets/bills' }] : []),
+  ] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/ritual-operations', '/temple/deity-visits'], links: [
-    { label: 'Ritual calendar', href: '/temple/rituals', match: ['/temple/rituals', '/temple/ritual-operations'] },
+    { label: caps.ritualsFull ? 'Ritual calendar today' : 'My rituals', href: '/temple/rituals', match: [] },
+    { label: 'Calendar', href: '/temple/rituals/calendar', match: ['/temple/rituals/occurrences', '/temple/rituals/series'] },
+    ...(caps.ritualsPlan ? [{ label: 'Plan a ritual', href: '/temple/rituals/new' }] : []),
+    ...(caps.ritualsFull ? [{ label: 'Closed days', href: '/temple/rituals/blackouts' }, { label: 'Festival dates', href: '/temple/rituals/sources' }] : []),
+    ...(caps.ritualsFull || caps.ritualsSetup ? [{ label: 'Priests', href: '/temple/rituals/qualifications' }] : []),
+    ...(caps.ritualsRefunds ? [{ label: 'Refunds after cancelling', href: '/temple/rituals/reconciliation' }] : []),
+    { label: 'Notifications', href: '/temple/rituals/notifications' },
+    { label: caps.ritualsFull ? 'Ritual operations' : 'My remuneration', href: '/temple/ritual-operations' },
     { label: 'Deity Home Booking', href: '/temple/deity-visits', match: ['/temple/deity-visits'] },
   ] });
-  if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', href: '/temple/governance', match: ['/temple/governance'] });
+  if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', match: ['/temple/governance'], links: [
+    { label: 'Governance', href: '/temple/governance', match: ['/temple/governance/cases', '/temple/governance/findings', '/temple/governance/directions'] },
+    { label: 'Committee and meetings', href: '/temple/governance/committee', match: ['/temple/governance/meetings', '/temple/governance/resolutions'] },
+    { label: 'Court orders and directions', href: '/temple/governance/orders' },
+    { label: 'Cases and objections', href: '/temple/governance/objections' },
+  ] });
   if (caps.verification) nav.push({id:'verification',label:'Verification queue',icon:'people',href:'/temple/verification'});
   if (caps.users) nav.push({ id: 'users', label: 'Users & Roles', icon: 'people', href: '/temple/users' });
-  if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'people', href: '/temple/staffing', match: ['/temple/staffing'] });
-  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });
-  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
-  if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
-  if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', href: '/temple/heritage', match: ['/temple/heritage'] });
-  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', href: '/temple/festivals', match: ['/temple/festivals'] });
-  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', href: '/temple/amenities', match: ['/temple/amenities'] });
-  if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
-  if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'land', href: '/temple/estate', match: ['/temple/estate'] });
-  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', href: '/temple/grievances', match: ['/temple/grievances'] });
+  if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'people', match: ['/temple/staffing'], links: [
+    { label: 'Staff and budgets', href: '/temple/staffing', match: ['/temple/staffing/delegations', '/temple/staffing/budgets', '/temple/staffing/payroll', '/temple/staffing/shifts', '/temple/staffing/workers', '/temple/staffing/org', '/temple/staffing/labour'] },
+    { label: 'Contract workers', href: '/temple/staffing/contract' },
+    { label: 'Temple staff', href: '/temple/staffing/team' },
+    { label: 'Pay and attendance', href: '/temple/staffing/pay' },
+    { label: 'History', href: '/temple/staffing/history' },
+  ] });
+  // One menu, every job's pages: Today (or My work for the people who teach, take money or take applications), then one page per service.
+  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', match: ['/temple/institutions', '/temple/notices/institutions'], links: [
+    { label: caps.institutionsBoard ? 'Today' : 'My work', href: '/temple/institutions', match: [] },
+    { label: 'Hall bookings', href: '/temple/institutions/mantapa', match: ['/temple/institutions/hall', '/temple/institutions/programme', '/temple/institutions/new-hall', '/temple/institutions/new-programme'] },
+    { label: 'Books and media', href: '/temple/institutions/publications', match: ['/temple/institutions/publication', '/temple/institutions/new-publication'] },
+    { label: 'Classes', href: '/temple/institutions/education', match: ['/temple/institutions/course', '/temple/institutions/new-course'] },
+    { label: 'Goshala', href: '/temple/institutions/goshala', match: ['/temple/institutions/animal', '/temple/institutions/new-animal', '/temple/institutions/feed', '/temple/institutions/sponsor'] },
+    { label: 'Scholarships', href: '/temple/institutions/scholarships', match: ['/temple/institutions/scheme', '/temple/institutions/application', '/temple/institutions/new-scheme'] },
+    { label: 'Partner institutions', href: '/temple/institutions/affiliates', match: ['/temple/institutions/affiliate', '/temple/institutions/new-affiliate'] },
+    { label: 'Public notices', href: '/temple/institutions/cards', match: ['/temple/institutions/card', '/temple/institutions/new-card'] },
+    { label: 'Messages sent', href: '/temple/notices/institutions' },
+  ] });
+  // One menu, every job's pages: Today (the flags that wait for the person), every red flag, then the notifications.
+  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', match: ['/temple/oversight'], links: [
+    { label: 'Today', href: '/temple/oversight', match: [] }, { label: 'Red flags', href: '/temple/oversight/flags' }, { label: 'Notifications', href: '/temple/oversight/inbox' },
+  ] });
+  // One menu, every job's pages: Today (or My contract, or My tender), then the short pages of the module.
+  if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', match: ['/temple/tenders', '/temple/tender-market'], links: [
+    { label: caps.tendersBoard ? 'Today' : caps.tendersContractor ? 'My contract' : 'My tender', href: '/temple/tenders', match: [] },
+    ...(caps.tendersBoard ? [{ label: 'Vendors', href: '/temple/tenders/vendors' }] : []),
+    { label: 'Market and controls', href: '/temple/tender-market' },
+  ] });
+  // One menu, every job's pages: Today (or My work, or the ornaments given to a priest), then the short pages of the module.
+  if (caps.heritage) nav.push(!caps.heritageRegister ? { id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', href: '/temple/heritage', match: ['/temple/heritage'] }
+    : { id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', match: ['/temple/heritage'], links: [
+      { label: caps.heritageBoard ? 'Today' : 'My work', href: '/temple/heritage', match: [] },
+      ...(caps.heritageIntake ? [{ label: 'Record a new ornament', href: '/temple/heritage/new' }] : []),
+      { label: 'Ornaments', href: '/temple/heritage/register' }, { label: 'Valuation', href: '/temple/heritage/valuation' }, { label: 'Rituals', href: '/temple/heritage/rituals' },
+      { label: 'Inspections', href: '/temple/heritage/inspections', match: ['/temple/heritage/inspections/new'] }, { label: 'Insurance', href: '/temple/heritage/insurance', match: ['/temple/heritage/coverages'] },
+      { label: 'Problems', href: '/temple/heritage/incidents' }, { label: 'History and records', href: '/temple/heritage/history', match: ['/temple/heritage-records'] },
+    ] });
+  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', match: ['/temple/festivals', '/temple/festival-extensions'], links: [
+    { label: caps.festivalsFull ? 'Festival control today' : 'My festival shifts', href: '/temple/festivals', match: [] },
+    ...(caps.festivalsPlan ? [{ label: 'New festival plan', href: '/temple/festivals/new' }] : []),
+    { label: 'Notifications', href: '/temple/festivals/notifications' },
+  ] });
+  // One menu, every job's pages: Today (or My counter, or People in my chair), then the short pages of the module.
+  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', match: ['/temple/amenities'], links: [
+    { label: caps.amenitiesBoard ? 'Today' : caps.amenitiesCounter ? 'My counter' : 'People in my chair', href: '/temple/amenities', match: [] },
+    ...(caps.amenitiesBoard ? [{ label: 'Counters', href: '/temple/amenities/counters', match: ['/temple/amenities/new'] }] : []),
+    ...(caps.amenitiesBoard && caps.amenitiesPrices ? [{ label: 'Prices', href: '/temple/amenities/prices' }] : []),
+    ...(caps.amenitiesBoard && caps.amenitiesClaims ? [{ label: 'Claims and counts', href: '/temple/amenities/claims' }] : []),
+    ...(caps.amenitiesBoard ? [{ label: 'Vehicle services', href: '/temple/amenities/services' }, { label: 'Routes and shuttles', href: '/temple/amenities/routes' }] : []),
+    ...(caps.amenitiesChair && (caps.amenitiesBoard || caps.amenitiesCounter) ? [{ label: 'People in my chair', href: '/temple/amenities/work' }] : []),
+  ] });
+  if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', match: ['/temple/sanitation'], links: [
+    { label: caps.sanitationBoard ? 'Today' : caps.sanitationContracts || caps.sanitationDecisions ? 'Payments and approvals' : caps.sanitationStock ? 'Supplies' : 'My cleaning work', href: '/temple/sanitation', match: [] },
+    ...(caps.sanitationDecisions && caps.sanitationBoard ? [{ label: 'Decisions', href: '/temple/sanitation/decisions' }] : []),
+    ...(caps.sanitationBoard ? [{ label: 'Rounds', href: '/temple/sanitation/rounds' }, { label: 'Fixes', href: '/temple/sanitation/actions' }, { label: 'Areas', href: '/temple/sanitation/areas', match: ['/temple/sanitation/areas/new'] }, { label: 'Checklists', href: '/temple/sanitation/checklists' }] : []),
+    ...(caps.sanitationSchedule ? [{ label: 'Schedule rounds', href: '/temple/sanitation/schedule' }] : []),
+    ...(caps.sanitationContracts && caps.sanitationBoard ? [{ label: 'Contractors and payments', href: '/temple/sanitation/contracts', match: ['/temple/sanitation/invoices'] }] : []),
+    ...(caps.sanitationStock && (caps.sanitationBoard || caps.sanitationContracts) ? [{ label: 'Supplies', href: '/temple/sanitation/stock' }] : []),
+    ...(caps.sanitationBoard ? [{ label: 'Messages', href: '/temple/sanitation/notifications' }] : []),
+    ...(caps.sanitationReport ? [{ label: 'Report', href: '/temple/sanitation/report' }] : []),
+  ] });
+  if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'land', match: ['/temple/estate'], links: [
+    { label: 'Property today', href: '/temple/estate', match: [] },
+    { label: 'Properties', href: '/temple/estate/properties', match: ['/temple/estate/new'] },
+    { label: 'Leases', href: '/temple/estate/leases' },
+    { label: 'Rent and payments', href: '/temple/estate/rent', match: ['/temple/estate/demands', '/temple/estate/receipts'] },
+    ...(caps.estateBank ? [{ label: 'Bank and exports', href: '/temple/estate/bank' }] : []),
+  ] });
+  // One menu, every job's pages: Today (or My work for an officer), then the short pages of the module.
+  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', match: ['/temple/grievances'], links: [
+    { label: caps.grievancesBoard ? 'Today' : 'My work', href: '/temple/grievances', match: [] },
+    { label: 'Complaints', href: '/temple/grievances/cases' },
+    ...(caps.grievancesRecord ? [{ label: 'Record a complaint', href: '/temple/grievances/new' }] : []),
+    ...(caps.grievancesBoard ? [{ label: 'Decisions', href: '/temple/grievances/decisions' }] : []),
+    ...(caps.grievancesSupport ? [{ label: 'Lost items and missing people', href: '/temple/grievances/support' }, { label: 'Missing people', href: '/temple/grievances/missing' },
+      { label: 'Found and lost items', href: '/temple/grievances/found' }, { label: 'Helpline calls', href: '/temple/grievances/helpline' }, { label: 'Complaint lists', href: '/temple/grievances/lists' }] : []),
+  ] });
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
-  if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/temple/reports', match: ['/temple/reports'] });
+  // One menu: Reports today, then the four short report pages (each runs the same reports as before).
+  if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', match: ['/temple/reports'], links: [
+    { label: 'Reports today', href: '/temple/reports', match: [] },
+    { label: 'Collection register', href: '/temple/reports/register' },
+    { label: 'Seva and darshan', href: '/temple/reports/tickets' },
+    { label: 'Every transaction', href: '/temple/reports/transactions' },
+    { label: 'Money out', href: '/temple/reports/payments' },
+  ] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   // Counters (MA-1) and ticket rules sit in the E-ticketing group above.
   if (caps.upi) nav.push({ id: 'upi-setup', label: 'UPI payments', icon: 'finance', href: '/temple/upi-setup' });
@@ -320,7 +423,8 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   }
   if (caps.assets) {
     cards.push({ id: 'assets', href: '/temple/assets', title: 'Assets and maintenance', description: 'Fixed asset register, custody, independent verification, faults, work orders and sign-off.', icon: 'devices' });
-    steps.push(['/temple/assets', 'Look after assets', 'Register an asset, assign its custodian, verify it, and report faults for repair and sign-off.']);
+    steps.push(caps.assetsRegister ? ['/temple/assets', 'Look after assets', caps.assetsCheck ? 'Register an asset, choose who looks after it, have someone else check it, and report faults for repair.' : 'See the temple assets and report a fault when something breaks.']
+      : ['/temple/assets', 'Do your repairs', 'Open a repair given to you, fix it, add a photo and say what you did.']);
   }
   if (caps.rituals) {
     cards.push({ id: 'rituals', href: '/temple/rituals', title: 'Ritual calendar', description: 'Seva occurrences and recurrences, temple blackout days, priest assignment without overlaps, fulfilment and cancellation.', icon: 'calendar' });

@@ -537,8 +537,8 @@ function makeDeposits(ctx: AmenityCtx) {
     async decideLost(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'amenity.deposit.lost.decide');
       const { d, ref } = await loadDeposit(op, body);
-      await core.require(op, [P.supervise], d ? placeOf(d) : null, ref);
-      const r = await pointFor(op, d!.pointId, [P.supervise]);
+      await core.require(op, [P.supervise, P.decide], d ? placeOf(d) : null, ref);
+      const r = await pointFor(op, d!.pointId, [P.supervise, P.decide]);
       const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null, note = text(body.note, 5, 250);
       if (d!.lostClaim?.status !== 'pending') return refuse(op, 'no_pending_claim', 409, r.place, d!.id);
       if (d!.lostClaim.by === op.actor.personId) return refuse(op, 'self_review_refused', 403, r.place, d!.id);
@@ -648,8 +648,8 @@ function makeDeposits(ctx: AmenityCtx) {
     async resolveHandover(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'amenity.custody.resolve');
       const ho0 = typeof body.handover === 'string' && uuidPattern.test(body.handover) ? await store.get('amenityHandovers', body.handover) : null;
-      await core.require(op, [P.supervise], ho0 ? placeOf(ho0) : null, typeof body.handover === 'string' ? body.handover.slice(0, 64) : undefined);
-      const { place } = await pointFor(op, ho0!.pointId, [P.supervise]);
+      await core.require(op, [P.supervise, P.decide], ho0 ? placeOf(ho0) : null, typeof body.handover === 'string' ? body.handover.slice(0, 64) : undefined);
+      const { place } = await pointFor(op, ho0!.pointId, [P.supervise, P.decide]);
       const note = text(body.note, 5, 300);
       if (ho0!.status !== 'disputed') return refuse(op, 'handover_not_disputed', 409, place, ho0!.id);
       if (ho0!.from.personId === op.actor.personId || ho0!.to?.personId === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, ho0!.id);

@@ -87,7 +87,7 @@ test('CR rules through the approval workflow change behaviour: buffer, steps, re
   for (const r of ['CR-1', 'CR-4', 'CR-8', 'CR-9', 'CR-10', 'CR-11', 'CR-12']) assert.equal(states[r], 'demo-default', r);
   assert.equal(after.productionReady, false);
   // Every occurrence records the policy it was created under.
-  const page = await h.request('/temple/rituals', x.lead.a);
+  const page = await h.request('/temple/rituals/calendar', x.lead.a);
   assert.match(page.text, /data-rule-state="CR-6:approved-synthetic-fixture"/);
   const events = (await h.events()).filter(e => e.action === 'hospitality.rules.approve');
   assert.ok(events.length >= 5 && events.every(e => String(e.detail?.orderReference).startsWith('SYNTHETIC-FIXTURE/')));

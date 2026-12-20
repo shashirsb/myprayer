@@ -79,8 +79,8 @@ const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   // estate.lease.approve: lease activation (module 9, pilot mapping LR-3); estate.rent.collect on the accountant records rent receipts (LR-5).
-  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve', 'verify.refunds'],
-  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve'],
+  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'staff.budget.propose', 'purchase.request.approve', 'estate.lease.approve', 'verify.refunds'],
+  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.budget.approve', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -170,7 +170,7 @@ const caseActions = new Set([
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
   'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'policy.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
-  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve', 'estate.lease.approve', 'contract.payment.approve',
+  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve', 'estate.lease.approve', 'contract.payment.approve', 'staff.budget.approve',
   'oversight.flag.close', 'oversight.export.approve',
 ]);
 const stationActions = new Set([
@@ -185,7 +185,7 @@ const assignedWorkRoles = new Set(['maintenance-worker', 'works-contractor']);
 // The requester still never decides (authority actions need a different initiator and a current authority instrument).
 const templeDecisions = new Set([
   'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve',
-  'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'staff.assignment.approve',
+  'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'staff.assignment.approve', 'staff.budget.approve',
 ]);
 // At an EO-final temple the EO decides these for every request (ED-1, Shashi 2026-12-19; was: supervisor, EO only when escalated).
 // Elsewhere the supervisor decides them. Same list as supervisorDecisions in src/escalation.ts.
@@ -213,19 +213,29 @@ for (const [role, a] of Object.entries(moduleAdministrators)) {
 // One approval line (AL-1): decisions that otherwise need a third person at a temple of two (the tender award signed by someone who
 // neither prepared nor evaluated, an audit finding closed by someone other than its recorder) are the EO's.
 const lineDecisions = ['tender.award', 'audit.finding.close'];
+// "The EO decides everything" (Shashi, 2026-12-20): at an EO-final, one-line temple the EO also holds the decisions that another role holds elsewhere.
+// None is an authority action (no instrument). room.charge.dispute only decides room deposit deductions; the other three are narrow permissions
+// that exist only for these decisions, so the EO does not also gain the help desk (support.request.route) or the module supervisor's
+// powers (module.tasks.assign: rosters, counters, tasks).
+//   support.request.decide  - lost property release, support restriction (block) decision (src/grievance-support.ts)
+//   amenity.claim.decide    - lost claim token, lost pass and custody handover dispute decisions (src/amenities*.ts)
+//   festival.decide         - festival announcement review and counter void decision (src/festival-*.ts)
+export const oneLineEoDecisions = ['room.charge.dispute', 'support.request.decide', 'amenity.claim.decide', 'festival.decide'];
 function template(role: string, eoFinal = false, singleLine = false): readonly string[] {
   // One Ministry officer (ML-1, the default): the District Commissioner holds every Ministry permission; other Ministry seats hold nothing.
   if (isSoleOfficer({ role })) return soleOfficerPermissions([...ministryRoles].map(r => roles[r] ?? []));
   if (ministrySeatOff(role, isMinistryRole(role))) return [];
   if (eoFinal && singleLine && Object.hasOwn(roles, role) && !isMinistryRole(role)) {
     const base = template(role, true);
-    return role === 'executive-officer' ? [...base, ...lineDecisions] : base.filter(p => !lineDecisions.includes(p));
+    return role === 'executive-officer' ? [...base, ...lineDecisions, ...oneLineEoDecisions] : base.filter(p => !lineDecisions.includes(p));
   }
   if (eoFinal && role==='workflow-verifier') return [...checks,tariffCheck,...counterChecks].map(rule=>rule.permission);
   if (eoFinal && Object.hasOwn(roles,role) && !isMinistryRole(role)) {
     // The supervisor decisions are the EO's only for requests escalated by the same-person rule (src/escalation.ts checks the record).
     if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','staff.invite','staff.account.create','oversight.flag.respond',
-      'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions, ...escalatedDecisions];
+      'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions, ...escalatedDecisions,
+      // RS-1 (Shashi 2026-12-20): the EO signs off a repair that its own giver may not (src/assets.ts signOff).
+      'work.order.certify'];
     // A set: an administrator (MA-1) can hold a preparation permission in its own template too; a duplicate makes a grant proposal fail.
     // ED-1 (Shashi 2026-12-19 "only EO can do this work"): ticket reprints, gate exceptions and room blocks are the EO's alone, whoever asks.
     return [...new Set([...roles[role].filter(p => !templeDecisions.has(p) && !escalatedDecisions.includes(p)), ...(preparation[role] ?? [])])];

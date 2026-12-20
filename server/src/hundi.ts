@@ -425,8 +425,12 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
       const policy = await policyOrRefuse(op, place);
       const [boxes, openings, valuables, module] = await Promise.all([store.find('boxes', { institution: temple.id }, 500), store.find('openings', { institution: temple.id }, 2000),
         store.find('valuables', { institution: temple.id }, 2000), store.get('modules', temple.id)]);
+      // Open problems this person may decide now (the same rule as review): for the approval bell and the page counts.
+      const me = op.actor.personId, reviewer = policy.hundi.reviewerPermission;
+      const toReview = openings.flatMap(o => o.exceptions.filter(x => x.status === 'open' && ![...preparers(o), x.raisedBy].includes(me)
+        && can(op, reviewer, placeOf(o), { initiatorPersonId: o.preparedBy, amountMinor: Math.abs(x.kind === 'remittance_variance' ? x.amountMinor ?? 0 : 0) })).map(x => ({ opening: o.id, number: o.number, exception: x.id, kind: x.kind })));
       return { temple, policy, boxes: boxes.sort((a, b) => a.code.localeCompare(b.code)), openings: openings.sort((a, b) => b.openedAt.localeCompare(a.openedAt)), valuables,
-        moduleState: module?.state ?? 'not_requested', canRecord: can(op, 'hundi.count.record', place), canCustody: can(op, 'asset.custody.record', place), personId: op.actor.personId };
+        moduleState: module?.state ?? 'not_requested', canRecord: can(op, 'hundi.count.record', place), canCustody: can(op, 'asset.custody.record', place), personId: me, toReview };
     },
     async opening(session: string, id: string) {
       const op = await operation(session, 'hundi.opening.read');

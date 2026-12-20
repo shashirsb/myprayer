@@ -225,7 +225,7 @@ test('SN rules: validated parameters, synthetic fixtures change behaviour locall
   assert.equal((await h.request('/v1/hospitality/rules/propose', w.operator, { rule: 'SN-6', jurisdiction: 'syn-dist-1', text: 'Synthetic fixture text for SN-6 (invalid).', parameters: { criticalHours: 999 }, reason: 'Synthetic' })).json().error, 'invalid_parameters');
   const v2 = await rule('SN-2', { checklistApproval: false, maxChecklistItems: 10 });
   assert.equal(v2.synthetic, true);
-  const c = (await w.ok(h.request('/v1/sanitation/checklists', x.officer.a, { requestKey: w.next('chk'), code: 'TOILET', title: 'Toilet', items: 'Floor\nSoap; critical', reason: 'Fixture rule' }))).checklist;
+  const c = (await w.ok(h.request('/v1/sanitation/checklists', x.drafter.a, { requestKey: w.next('chk'), code: 'TOILET', title: 'Toilet', items: 'Floor\nSoap; critical', reason: 'Fixture rule' }))).checklist;
   assert.deepEqual([c.status, c.decision.note], ['approved', 'SN-2: no independent approval required']);
   await rule('SN-6', { criticalHours: 2, majorHours: 12, minorHours: 48, maintenanceViaWorkOrder: true });
   const { round } = await x.recorded();
@@ -261,13 +261,13 @@ test('module enablement by two Ministry people, suspended module refuses new wor
   const back = await w.ok(h.request('/v1/hospitality/module/propose', w.operator, { temple: x.t('a'), module: 'sanitation', state: 'active', reason: 'Synthetic resume' }));
   await w.ok(h.request('/v1/hospitality/module/decide', w.approver, { change: back.change.id, decision: 'approve', reason: 'Synthetic approval' }), 200);
   const r = await x.once(a.id, { assignee: await x.pick('demo-cleaner') });
-  // Pages: the supervisor sees the board and drawers; the cleaner sees only assigned work; navigation shows the module to the right roles.
+  // Pages: the supervisor sees the board and full pages; the cleaner sees only assigned work; navigation shows the module to the right roles.
   const board = await h.request('/temple/sanitation', x.supervisor.a);
   assert.equal(board.status, 200); assert.match(board.text, /data-sanitation-rounds/); assert.match(board.text, /data-schedule-rounds/);
   for (const path of ['/temple/sanitation/schedule', '/temple/sanitation/checklists', '/temple/sanitation/notifications', '/temple/sanitation/rounds/' + r.id, '/temple/sanitation/areas/' + a.id]) {
     const p = await h.request(path, x.supervisor.a);
     assert.equal(p.status, 200, path);
-    assert.match(p.text, /class="drawer|data-drawer|role="dialog"/, path);
+    assert.match(p.text, /data-am-page="sanitation-/, path); assert.doesNotMatch(p.text, /data-opens-drawer/, path);
   }
   const officerPage = await h.request('/temple/sanitation/areas/new', x.officer.a);
   assert.match(officerPage.text, /sanitation-area-create/);
@@ -278,7 +278,7 @@ test('module enablement by two Ministry people, suspended module refuses new wor
   const nav = await h.request('/temple', w.cashier);
   assert.doesNotMatch(nav.text, /href="\/temple\/sanitation"/, 'cashiers do not see the module');
   // The executive officer's checklist drawer offers no decision on their own draft.
-  const draft = (await w.ok(h.request('/v1/sanitation/checklists', x.officer.a, { requestKey: w.next('chk'), code: 'TOILET', title: 'Version 2', items: 'Floor\nSoap; critical', reason: 'Second version' }))).checklist;
-  assert.doesNotMatch((await h.request('/temple/sanitation/checklists/' + draft.id, x.officer.a)).text, /sanitation-checklist-decide/);
+  const draft = (await w.ok(h.request('/v1/sanitation/checklists', x.drafter.a, { requestKey: w.next('chk'), code: 'TOILET', title: 'Version 2', items: 'Floor\nSoap; critical', reason: 'Second version' }))).checklist;
+  assert.doesNotMatch((await h.request('/temple/sanitation/checklists/' + draft.id, x.drafter.a)).text, /sanitation-checklist-decide/);
   assert.match((await h.request('/temple/sanitation/checklists/' + draft.id, x.approver.a)).text, /sanitation-checklist-decide/);
 });

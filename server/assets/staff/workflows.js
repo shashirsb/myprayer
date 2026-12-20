@@ -36,7 +36,7 @@ export function registerWorkflows(path) {
   path('Assisted review', 'Compare the suggestion with the original record. Choose the outcome yourself.',
     ['Check case or duplicates','assist-triage assist-duplicates'], ['Review suggestion','assist-accept assist-override assist-dismiss']);
   path('Ticket sale', 'Check the slot and quantity. Confirm the payment result before printing. Never collect twice.',
-    ['Reserve','hold-create'], ['Payment','order-create simulate-captured simulate-failed upi-qr-start upi-check upi-simulate'], ['Print paid tickets','ticket-print print-retry']);
+    ['Reserve','hold-create'], ['Payment','order-create cash-received simulate-captured simulate-failed upi-qr-start upi-check upi-simulate'], ['Print paid tickets','ticket-print print-retry']);
   path('Gate enrolment', 'Check the gate and device identity. Cancelling a code and revoking an enrolled device have different effects.',
     ['Unused code','gate-code-cancel'], ['Enrolled device','gate-device-revoke']);
   path('Device availability', 'Confirm the counter and affected printer before changing status.',
@@ -204,7 +204,7 @@ export function registerWorkflows(path) {
   path('Ritual statement', 'Compare services and amounts with the period covered. Release only after review.',
     ['Prepare','statement-prepare'], ['Decision','statement-decide'], ['Release','statement-release']);
   path('Ritual restrictions', 'Check affected services and bookings before applying or lifting a restriction.',
-    ['Declare','window-declare blackout-declare'], ['Lift','window-lift /v1/rituals/blackouts/lift']);
+    ['Declare','window-declare blackout-declare'], ['Decide','window-decide /v1/ritual-ops/windows/decide'], ['Lift','window-lift /v1/rituals/blackouts/lift']);
   path('Endowed service', 'Match the endowment to the promised service and dates before generating occurrences.',
     ['Record','endowment-record'], ['Link','endowment-link'], ['Generate','endowment-generate'], ['End','endowment-end']);
   path('Deity home visit', 'Check the deity, the dates and the devotee\'s address. The deity goes out only once the visit is paid.',

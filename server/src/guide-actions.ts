@@ -281,17 +281,17 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Payroll': [
     { label: 'Prepare', kind: 'Create', anyOf: ['finance.reconcile'] },
-    { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['staff.budget.approve'] },
     { label: 'Export', kind: 'View', anyOf: ['finance.reconcile'] },
   ],
   'Budget': [
-    { label: 'Propose', kind: 'Create', anyOf: ['policy.propose'] },
-    { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
+    { label: 'Propose', kind: 'Create', anyOf: ['staff.budget.propose'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['staff.budget.approve'] },
     { label: 'Actuals', kind: 'Modify', anyOf: ['finance.reconcile'] },
   ],
   'Contract labour': [
-    { label: 'Propose budget', kind: 'Create', anyOf: ['policy.propose'] },
-    { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
+    { label: 'Propose budget', kind: 'Create', anyOf: ['staff.budget.propose'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['staff.budget.approve'] },
     { label: 'Engage', kind: 'Modify', anyOf: ['staff.assignment.propose'] },
     { label: 'Close', kind: 'Modify', anyOf: ['staff.assignment.propose'] },
   ],
@@ -831,6 +831,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Ritual restrictions': [
     { label: 'Declare', kind: 'Create', anyOf: ['slot.configure'] },
+    { label: 'Decide', kind: 'Review', anyOf: ['adjustment.approve'] },
     { label: 'Lift', kind: 'Modify', anyOf: ['slot.configure'] },
   ],
   'Endowed service': [

@@ -144,7 +144,10 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
         && addDays((retiredAssets.get(e.assetId)!.disposedAt ?? today).slice(0, 10), st.evidenceRetentionYears * 365) < today);
       await store.record(event(op, 'allowed', place, temple.id, { assets: assets.length, pendingValuations: valuations.filter(v => v.pending).length, schedules: schedules.length, spares: spares.length }));
       const approveExtra = { initiatorPersonId: 'read-only:' + me, amountMinor: 0 };
-      return { temple, destinations, today, personId: me, financialYear: financialYear(today), settings: st, sources: s.sources, missing: s.missing, productionReady: s.productionReady,
+      // Temple names for transfers in and out (screens said "temple syn-temple-b"); names only, from the registry.
+      const otherTemples = [...new Set([...transfers.map(t => t.toInstitution), ...incoming.map(t => t.institution)].filter((x): x is string => !!x && x !== temple.id))];
+      const templeNames: Record<string, string> = Object.fromEntries((await Promise.all(otherTemples.map(async id => [id, (await options.registry.temple(id))?.name ?? id]))));
+      return { temple, destinations, templeNames, today, personId: me, financialYear: financialYear(today), settings: st, sources: s.sources, missing: s.missing, productionReady: s.productionReady,
         assets: assets.sort((a, b) => a.seq - b.seq).map(a => ({ id: a.id, number: a.number, name: a.name, category: a.category, location: a.location, status: a.status, custodian: a.custodian?.personId ?? null,
           verificationState: verificationState(a, today).state, valuation: a.valuation ?? null, bookValueMinor: a.valuation ? bookValue(a.valuation, today) : null, inTransitTo: a.inTransitTo ?? null,
           evidenceHold: a.evidenceHold ?? null, tag: tags.find(t => t.assetId === a.id && t.status === 'active')?.code ?? null, openWorkOrderId: a.openWorkOrderId ?? null })),
@@ -156,6 +159,12 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
         spares: spares.sort((a, b) => a.code.localeCompare(b.code)).map(x => ({ ...x, reorder: st.reorderAlerts && x.onHand <= x.reorderLevel })), spareMoves: moves.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200),
         tags: tags.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), runs: runs.sort((a, b) => b.financialYear.localeCompare(a.financialYear)),
         retention: { purgeable: purgeable.length, unlinked: evidence.filter(e => e.status === 'unlinked').length, purged: evidence.filter(e => e.status === 'purged').length, held: assets.filter(a => a.evidenceHold).length },
+        // Open values, removals and transfers above this person's limit (they hold the power, not at this amount): the Executive Officer decides them.
+        above: [
+          ...valuations.filter(x => x.status === 'pending' && x.by !== me && !can(op, APPROVE, place, { initiatorPersonId: x.by, amountMinor: x.amountMinor }) && can(op, APPROVE, place, { initiatorPersonId: x.by, amountMinor: 0 })).map(x => x.id),
+          ...disposals.filter(x => x.status === 'proposed' && x.proposedBy !== me && !can(op, APPROVE, place, { initiatorPersonId: x.proposedBy, amountMinor: x.bookValueMinor }) && can(op, APPROVE, place, { initiatorPersonId: x.proposedBy, amountMinor: 0 })).map(x => x.id),
+          ...transfers.filter(x => x.status === 'proposed' && x.type === 'temple' && x.proposedBy !== me && !can(op, APPROVE, place, { initiatorPersonId: x.proposedBy, amountMinor: x.bookValueMinor ?? 0 }) && can(op, APPROVE, place, { initiatorPersonId: x.proposedBy, amountMinor: 0 })).map(x => x.id),
+        ],
         can: { value: can(op, VALUE, place), approve: can(op, APPROVE, place, approveExtra), books: can(op, BOOKS, place), custody: can(op, CUSTODY, place), supervise: can(op, SUPERVISE, place),
           hold: can(op, HOLD, place, approveExtra) } };
     },

@@ -626,11 +626,12 @@ export function makeHeritageOps(ctx: HeritageContext) {
       const s = eff.settings;
       const mineIssues = issues.filter(i => i.recipient === me);
       const pendingDecisions = new Set<string>();
+      const eo = ctx.isEo(op);
       if (full && state === 'active') {
         const byId = new Map(items.map(item => [item.id,item]));
         for (const i of issues) {
           const item = byId.get(i.valuableId);
-          if (!item || i.status !== 'requested' || [i.requestedBy,i.recipient,item.custodian].includes(me)) continue;
+          if (!item || i.status !== 'requested' || (!eo && [i.requestedBy,i.recipient,item.custodian].includes(me))) continue;
           const value = valueOf(item);
           if (can(op,P.authorise,place,{initiatorPersonId:i.requestedBy,amountMinor:value >= s.issueValueLimitRupees * 100 ? value : 0})) pendingDecisions.add(i.id);
         }
@@ -638,11 +639,23 @@ export function makeHeritageOps(ctx: HeritageContext) {
           can(op,P.approve,place,{initiatorPersonId:c.proposedBy,amountMinor:c.sumInsuredMinor})) pendingDecisions.add(c.id);
         for (const d of discrepancies) if (d.status === 'responded' && ![d.owner,d.response?.by].includes(me) &&
           can(op,P.approve,place,{initiatorPersonId:d.response?.by ?? d.owner,amountMinor:d.valueMinor ?? 0})) pendingDecisions.add(d.id);
+        // The other approvals, so the pages and the bell show them to the named approver (read only; the services decide exactly as before): a new
+        // value that needs a second person (the item's id), an inspection waiting for its countersignature, and a loss, theft or damage report ready to close.
+        for (const item of items) {
+          const pending = item.pendingRevaluation ? item.valuations?.findLast(x => x.status === 'pending') : undefined;
+          if (pending && ![pending.by, item.custodian, item.recordedBy].includes(me) && can(op,P.approve,place,{initiatorPersonId:pending.by,amountMinor:pending.valueMinor})) pendingDecisions.add(item.id);
+        }
+        for (const i of inspections) if (i.status === 'submitted' && i.inspector !== me && can(op,P.authorise,place,{initiatorPersonId:i.inspector,amountMinor:0})) pendingDecisions.add(i.id);
+        for (const i of incidents) {
+          const item = byId.get(i.valuableId);
+          const ready = i.open && (['repaired','recovered'].includes(i.status) || (!!i.claim && i.claim.status !== 'lodged'));
+          if (ready && item && ![i.reportedBy,item.custodian].includes(me) && can(op,P.approve,place,{initiatorPersonId:i.reportedBy,amountMinor:s.writeOffApproval ? valueOf(item) : 0})) pendingDecisions.add(i.id);
+        }
       }
       const view = {
         pendingDecisions: [...pendingDecisions],
         temple, today, mode: full ? 'register' as const : 'recipient' as const, personId: me, moduleState: state, settings: s, sources: eff.sources, missing: eff.missing, policy: eff.policy, productionReady: eff.productionReady,
-        can: { intake: can(op, P.custody, place), inspect: P.inspect.some(p => can(op, p, place)), insure: can(op, P.insure, place), report: P.report.some(p => can(op, p, place)), requestIssue: P.requestIssue.some(p => can(op, p, place)) },
+        can: { eo: ctx.isEo(op), approve: can(op, P.approve, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }), authorise: can(op, P.authorise, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }), value: can(op, P.value, place), intake: can(op, P.custody, place), inspect: P.inspect.some(p => can(op, p, place)), insure: can(op, P.insure, place), report: P.report.some(p => can(op, p, place)), requestIssue: (ctx.isEo(op) || P.requestIssue.some(p => can(op, p, place))) },
         crew, kinds: { insurers: options.insurer?.insurers ?? [], simulated: !!options.insurer?.simulated },
       };
       if (!full) return { ...view, items: items.filter(v => v.issue?.recipient === me).map(v => ({ ...v, history: undefined, inspectionDue: false, revaluationDue: false })), issues: mineIssues, inspections: [], discrepancies: [], coverages: [], incidents: [], insurance: {} as Record<string, never>, underInsured: [] as string[] };
@@ -679,7 +692,7 @@ export function makeHeritageOps(ctx: HeritageContext) {
           receive: v.status === 'awaiting_custody' && can(op, P.custody, place) && v.recordedBy !== me,
           value: !unusableStatus(v.status) && !v.pendingRevaluation && v.custodian !== me && v.recordedBy !== me && can(op, P.value, place),
           decideRevaluation: !!v.pendingRevaluation && [v.valuations?.findLast(x => x.status === 'pending')?.by, v.custodian, v.recordedBy].every(p => p !== me) && can(op, P.approve, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }),
-          requestIssue: v.status === 'in_custody' && !v.openIncident && v.condition !== 'damaged' && P.requestIssue.some(p => can(op, p, place)),
+          requestIssue: v.status === 'in_custody' && !v.openIncident && v.condition !== 'damaged' && (ctx.isEo(op) || P.requestIssue.some(p => can(op, p, place))),
           report: live.includes(v.status) && !v.openIncident && (priest || P.report.filter(p => p !== P.recipient).some(p => can(op, p, place))),
           handOver: !!myIssue && myIssue.status === 'authorised' && v.custodian === me && can(op, P.custody, place),
           addFile: !priest && !!ctx.evidenceFiles.list && !['written_off', 'disposed'].includes(v.status) && [P.custody, P.value].some(p => can(op, p, place)),
@@ -707,7 +720,7 @@ export function makeHeritageOps(ctx: HeritageContext) {
       return { reports, kind, doc: d as never, item, temple, personId: me, settings: eff.settings, events, today: istDay(op.at), coverages: coverages.filter(c => ['bound', 'renewed'].includes(c.status) && item && c.items.includes(item.id)),
         can: {
           custody: can(op, P.custody, place), authorise: can(op, P.authorise, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }), approve: can(op, P.approve, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }),
-          insure: can(op, P.insure, place), recipient: can(op, P.recipient, place), inspect: P.inspect.some(p => can(op, p, place)),
+          insure: can(op, P.insure, place), recipient: can(op, P.recipient, place), inspect: P.inspect.some(p => can(op, p, place)), eo: ctx.isEo(op),
         } };
     },
     async choices(session: string) {

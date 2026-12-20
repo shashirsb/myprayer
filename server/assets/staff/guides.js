@@ -308,7 +308,7 @@ export const stories = {
     ['Check availability first. If full, explain that a waitlist entry does not guarantee a place.', 'Morning slot · Waiting'],
     ['When a place is available, confirm the visitor still wants it and check the new booking reference.', '1 place · Booking B-18']],
   'Collection report': [
-    ['Open Reports and analytics. Choose Collection summary or Every transaction, the module, the transaction types and the start and end dates.', 'E-tickets · Seva · 1 to 31 Dec'],
+    ['Open Reports and analytics. Reports today shows the day in numbers. Open Collection register, Seva and darshan, Every transaction or Money out, then choose the module, the transaction types and the start and end dates.', 'E-tickets · Seva · 1 to 31 Dec'],
     ['Check each line: first and last ticket number, number of tickets and the total. Subtotals are per type; the module total is at the bottom.', 'Kumkumarchane · 000101 to 000480 · ₹38,000'],
     ['Download the PDF to print and sign, or the CSV to open in Excel.', 'collection-summary.pdf']],
   'Hospitality accounts': [
@@ -571,7 +571,7 @@ export const stageButtons = {
   "Reprint": {"Request": ["Request reprint"], "Decision": ["Approve reprint", "Reject", "Approve reprint (invalidates earlier QRs)"], "Print if approved": ["Print approved duplicate"]},
   "Reverse auction": {"Open": ["Start auction"], "Close": ["Close auction"], "Bid": ["Bid"]},
   "Ritual": {"Schedule or cancel": ["Schedule", "Move ritual", "Cancel ritual"], "Record service": ["Record as performed"], "Service profile": ["Save requirement"]},
-  "Ritual restrictions": {"Lift": ["Lift"], "Declare": ["Declare window", "Declare blackout"]},
+  "Ritual restrictions": {"Lift": ["Lift"], "Declare": ["Declare window", "Declare blackout"], "Decide": ["Decide the closure"]},
   "Ritual statement": {"Decision": ["Record decision"], "Prepare": ["Prepare statement"]},
   "Deity home visit": {"Book": ["Book the visit"], "Pay": ["Record payment received"], "Send out": ["Send out now"], "Bring back": ["Record the return", "Mark the problem settled"], "Cancel or refund": ["Cancel the visit", "Approve the refund", "Refuse the refund"]},
   "Deity day rate": {"Add or change": ["Add the deity", "Send to the EO for approval", "Save the new rate", "Send the new rate to the EO", "Pause bookings"], "EO decision": ["Approve", "Reject"]},

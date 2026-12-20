@@ -174,7 +174,7 @@ export function flagCards(cards: FlagCard[], empty: string) {
   return `<ul class="flag-cards">${cards.map(c => `<li class="flag-card${c.overdue ? ' is-overdue' : ''}"${c.attrs ? ' ' + c.attrs : ''}>` +
     `<div class="flag-card-main"><span class="flag-card-tag" data-severity="${e(c.severity)}">${c.severity === 'high' ? 'Serious' : 'Needs attention'}</span><b>${e(c.title)}</b>` +
     `${c.temple ? `<small>${e(c.temple)}</small>` : ''}${c.summary ? `<small>${e(c.summary)}</small>` : ''}<small class="flag-card-status">${e(c.status)}${c.due ? ' · ' + e(c.due) : ''}</small>${c.who ? `<small class="flag-card-who">${c.who}</small>` : ''}</div>` +
-    `<a class="button flag-card-go" data-opens-drawer href="${e(c.href)}">${e(c.action)} →</a></li>`).join('')}</ul>`;
+    `<a class="button flag-card-go" href="${e(c.href)}">${e(c.action)} →</a></li>`).join('')}</ul>`;
 }
 // "Girish Bhat · Deputy commissioner · 90000 10007" for the first holder of the first role that has one.
 export function holderLine(roles: string[], people: People) {

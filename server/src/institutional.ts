@@ -14,6 +14,7 @@ import { itmsIdentity } from './temple-profile.ts';
 //   - Clinical records stay in the designated health system (IN-11): requests carrying clinical fields are refused and evidenced.
 //   - Defaults are provisional and synthetic; production writes are refused until every IN rule has a departmental decision.
 import { forLine } from './approval-line.ts';
+import { holdsEo, ownMark } from './eo-own.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { DevoteeNotices } from './devotee-notices.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
@@ -105,12 +106,15 @@ export function makeContext(store: HospitalityStore, access: FundAccess, options
   // An independent approver (policy approval with a current authority instrument covering `amountMinor`; never the person who initiated it). When the rule allows
   // non-independent approval (`independent` false) the executive officer may decide too.
   async function approver(op: Operation, place: Place, a: { initiator: string; amountMinor: number; ref: string; independent?: boolean; reasonSelf?: string }) {
-    const me = op.actor.personId, extra = { initiatorPersonId: a.initiator, amountMinor: a.amountMinor };
-    if (a.independent === false && can(op, P.configure, place)) return { authorityReference: undefined as string | undefined };
-    if (a.initiator === me && can(op, P.approve, place, { ...extra, initiatorPersonId: a.initiator + ':other' })) return refuse(op, a.reasonSelf ?? 'self_review_refused', 403, place, a.ref);
+    const me = op.actor.personId;
+    // The Executive Officer's own request (src/eo-own.ts): the EO may decide it, and it is marked; the approval still needs the EO's current authority (limit, instrument).
+    const own = a.initiator === me && holdsEo(op.actor, place.id);
+    const extra = { initiatorPersonId: own ? ownMark(op) : a.initiator, amountMinor: a.amountMinor };
+    if (a.independent === false && can(op, P.configure, place)) return { authorityReference: undefined as string | undefined, own: false };
+    if (!own && a.initiator === me && can(op, P.approve, place, { ...extra, initiatorPersonId: a.initiator + ':other' })) return refuse(op, a.reasonSelf ?? 'self_review_refused', 403, place, a.ref);
     if (!can(op, P.approve, place, extra) && can(op, P.approve, place, { ...extra, amountMinor: 0 })) return refuse(op, 'authority_limit_exceeded', 403, place, a.ref, { amountMinor: a.amountMinor });
     await require(op, [P.approve], place, a.ref, extra);
-    return decide(op, P.approve, place, extra)!;
+    return { ...decide(op, P.approve, place, extra)!, own };
   }
   // Clinical boundary (IN-11): any clinical field is refused and evidenced (the field names only, never the values).
   async function screen(op: Operation, place: Place, body: Record<string, unknown>, record?: string) {
@@ -278,7 +282,7 @@ export function makeInstitutional(ctx: Ctx) {
       const { doc: c0, place, eff } = await loadOwn(op, 'instCards', body.card, [P.approve, P.configure]);
       const s = eff.settings;
       const independent = s.publishIndependent;
-      if (independent && c0.authoredBy === op.actor.personId) return refuse(op, 'publisher_not_independent', 403, place, c0.id, cardFacts(c0));
+      if (independent && c0.authoredBy === op.actor.personId && !holdsEo(op.actor, place.id)) return refuse(op, 'publisher_not_independent', 403, place, c0.id, cardFacts(c0));
       if (independent) await approver(op, place, { initiator: c0.authoredBy, amountMinor: 0, ref: c0.id, reasonSelf: 'publisher_not_independent' });
       const src = await sourceOf(c0.sourceKind, c0.sourceId);
       return guarded(op, place, c0.id, async tx => {
