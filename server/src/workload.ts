@@ -13,6 +13,7 @@ import { rupees } from './fund-policy.ts';
 import { refundModuleLabel } from './refund-approvals.ts';
 import { qualificationLabels } from './rituals-policy.ts';
 import { festivalWork } from './festival-board.ts';
+import { grievanceWork } from './grievance-board.ts';
 import { emptyDirectory } from './festival-ux.ts';
 import { homeWork as institutionalWork } from './institutional-pages.ts';
 import { serviceName as institutionName } from './institutional-guide.ts';
@@ -308,33 +309,30 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.demands.filter(d => d.overdue).length, 'Tenants late with rent', 'urgent', 'See who owes rent', '/temple/estate');
     add(v.demands.filter(d => !d.overdue && d.outstandingMinor > 0).length, 'Rent due, not yet paid', 'due', 'See who owes rent', '/temple/estate');
   }, has('estate.lease.approve'));
-  // Plain words per role (src/grievance-path.ts): the officer sees their own complaints to answer or close, the help desk those that need
-  // an officer, everyone the late ones. Same counts as before, read from the same overview.
-  // Lost property that a second person must hand over, and a public source that a second person must block: the help desk, and the EO
-  // of an EO-final one-line temple (support.request.decide). The person who checked the owner or proposed the block never decides it.
-  if (has('support.request.decide')) read('/temple/grievances', async (add, notify) => {
-    const v = await h.support.overview(session);
-    const me = v.personId;
-    const items = (v.found as { id: string; number?: string; status: string; data: { category?: string; claim?: { by: string } } }[]).filter(r => r.status === 'release_pending' && r.data.claim?.by !== me);
-    const blocks = (v.blocks as { id: string; number?: string; status: string; by: string; data: { caseNumber?: string } }[]).filter(r => r.status === 'proposed' && r.by !== me);
-    for (const r of items) notify('Lost property to hand over · ' + (r.number ?? ''), approvalLink('/temple/grievances/support/' + encodeURIComponent(r.id), r.id), 1,
-      { status: 'Needs your decision', action: 'Hand it over', detail: 'A valuable found item was checked against its owner by a colleague. You are the second person.' });
-    for (const r of blocks) notify('Block a public source · ' + (r.data.caseNumber ?? r.number ?? ''), approvalLink('/temple/grievances/support/' + encodeURIComponent(r.id), r.id), 1,
-      { status: 'Needs your decision', action: 'Approve or reject the block', detail: 'The help desk asks to stop one public source from sending more complaints. Approve only if it is abuse.' });
-    add(items.length + blocks.length, 'Lost property and blocks to decide', 'urgent', 'Review', '/temple/grievances/support');
-  }, true);
-  read('/temple/grievances', async add => {
-    const { counts, cases, can } = await h.grievances.overview(session);
-    const mine = cases.filter(c => c.mine);
+  // Devotee support and grievances: the same list as the module page (src/grievance-board.ts), so the bell, the page and the item never disagree.
+  // Decisions first: a valuable that a second person hands over, a public source that a second person blocks (the help desk, and the EO of an EO-final
+  // one-line temple, support.request.decide), and a list of complaints that the EO or the auditor approves. Whoever checked the owner, proposed the block
+  // or asked for the list never decides it. Then the officer's own complaints, and for the help desk the complaints that need an officer, the late
+  // ones, missing people and calls to return.
+  read('/temple/grievances', async (add, notify) => {
+    const v = await h.grievances.overview(session);
+    const s = (v.can.route || v.can.oversee) && (has('support.request.route') || has('support.request.decide') || has('temple.operations.read')) ? await h.support.overview(session).catch(() => null) : null;
+    const work = grievanceWork(v, s, {});
+    for (const d of work.decisions) notify(d.title, d.id ? approvalLink(d.href, d.id) : d.href, 1, { status: 'Needs your decision', action: d.decide?.[0] ?? d.action, detail: d.detail });
+    for (const j of work.jobs) notify(j.title, j.href, j.count, { status: j.urgent ? 'Needs you now' : 'To do', action: j.action, detail: j.detail });
+    const handover = work.decisions.filter(d => d.kind === 'release' || d.kind === 'block').length, lists = work.decisions.filter(d => d.kind === 'list').length;
+    add(handover, 'Lost property and blocks to decide', 'urgent', 'Review', '/temple/grievances/decisions');
+    add(lists, 'Complaint lists to approve', 'urgent', 'Review', '/temple/grievances/decisions');
+    const { counts, cases, can } = v, mine = cases.filter(c => c.mine);
     if (can.officer) {
-      add(mine.filter(c => c.status === 'assigned' && c.overdue).length, 'Late complaints for you to answer', 'urgent', 'Answer now', '/temple/grievances#grv-to-answer');
-      add(mine.filter(c => c.status === 'assigned' && !c.overdue).length, 'Complaints for you to answer', 'due', 'Answer now', '/temple/grievances#grv-to-answer');
-      add(mine.filter(c => c.status === 'responded').length, 'Answered complaints for you to close', 'due', 'Close them', '/temple/grievances#grv-to-close');
+      add(mine.filter(c => c.status === 'assigned' && c.overdue).length, 'Late complaints for you to answer', 'urgent', 'Answer now', '/temple/grievances');
+      add(mine.filter(c => c.status === 'assigned' && !c.overdue).length, 'Complaints for you to answer', 'due', 'Answer now', '/temple/grievances');
+      add(mine.filter(c => c.status === 'responded').length, 'Answered complaints for you to close', 'due', 'Close them', '/temple/grievances');
     }
-    if (can.route || can.oversee) add(counts.overdue, 'Late complaints', 'urgent', 'See who has them', '/temple/grievances#grv-late');
-    if (can.route) add(counts.new, 'Complaints that need an officer', 'due', 'Send to an officer', '/temple/grievances#grv-needs-officer');
-    add(counts.open, 'Open complaints', 'info', 'Open the list', '/temple/grievances#grv-work');
-  });
+    if (can.route || can.oversee) add(counts.overdue, 'Late complaints', 'urgent', 'See who has them', '/temple/grievances/cases#grv-late');
+    if (can.route) add(counts.new, 'Complaints that need an officer', 'due', 'Send to an officer', '/temple/grievances/cases#grv-needs-officer');
+    add(counts.open, 'Open complaints', 'info', 'Open the list', '/temple/grievances/cases#grv-work');
+  }, true);
   read('/temple/rituals', async add => {
     const v = await h.rituals.overview(session);
     add(v.overdue.length, 'Overdue rituals', 'urgent', 'Review rituals', '/temple/rituals#overdue');

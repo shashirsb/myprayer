@@ -303,9 +303,9 @@ test('M10 screens: support drawer and record drawers by role, case support secti
   const { w, h } = x;
   const item = (await w.ok(x.post('found-items', x.desk.a, { description: 'Gold chain in a red pouch', category: 'jewellery', foundAt: 'Main shrine steps', storage: 'Strong room tray 1', estimatedRupees: '30000' }))).item;
   const child = (await w.ok(x.post('missing', x.desk.a, { kind: 'child', name: 'Synthetic Child Ravi', description: 'Green shirt', lastSeenAt: 'Tank steps', reporterName: 'Synthetic Mother Lata', reporterPhone: phone, consent: 'yes' }))).report;
-  const desk = (await h.request('/temple/grievances/support', x.desk.a)).text;
+  const desk = (await h.request('/temple/grievances/found', x.desk.a)).text + (await h.request('/temple/grievances/missing', x.desk.a)).text;
   assert.match(desk, /data-form="found-record"/); assert.match(desk, /data-form="missing-record"/); assert.match(desk, /data-missing-status="[^"]+:open"/);
-  const eo = (await h.request('/temple/grievances/support', x.eo.a)).text;
+  const eo = (await h.request('/temple/grievances/missing', x.eo.a)).text + (await h.request('/temple/grievances/found', x.eo.a)).text;
   assert.doesNotMatch(eo, /data-form="found-record"/); assert.doesNotMatch(eo, /Ravi|Lata/); assert.match(eo, /data-missing-report/);
   assert.match((await h.request('/temple/grievances/support/' + child.id, x.desk.a)).text, /Synthetic Child Ravi/);
   const eoChild = (await h.request('/temple/grievances/support/' + child.id, x.eo.a)).text;
@@ -326,9 +326,9 @@ test('M10 screens: support drawer and record drawers by role, case support secti
   const eoCase = (await h.request('/temple/grievances/cases/' + c.id, x.eo.a)).text;
   assert.match(eoCase, /data-case-attachment-count="1"/); assert.doesNotMatch(eoCase, /data-form="case-recovery"/);
   // Kannada labels on request, flagged as a draft.
-  const kn = (await h.request('/temple/grievances?lang=kn', x.desk.a)).text;
+  const kn = (await h.request('/temple/grievances/cases?lang=kn', x.desk.a)).text;
   assert.match(kn, /ಭಕ್ತರ ಸಹಾಯ ಮತ್ತು ದೂರುಗಳು/); assert.match(kn, /data-staff-kannada/); assert.match(kn, /ತೆರೆದ ದೂರುಗಳು/); assert.match(kn, /data-staff-lang="en"/);
-  assert.doesNotMatch((await h.request('/temple/grievances', x.desk.a)).text, /ತೆರೆದ ದೂರುಗಳು/);
+  assert.doesNotMatch((await h.request('/temple/grievances/cases', x.desk.a)).text, /ತೆರೆದ ದೂರುಗಳು/);
 });
 
 test('M10-04 public page accessibility markup: announced and focusable results, errors with ids, labelled code, recovery and case forms in both languages', async () => {

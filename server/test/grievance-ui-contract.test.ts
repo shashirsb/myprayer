@@ -90,6 +90,7 @@ test('grievances: each role keeps every page, form, field, rule and link it had 
       for (const x of l) links.add(x.replace(today, '{today}'));
     }
     own.navigation = nav ?? [];
+    for (const x of nav ?? []) links.add(x);   // a link the menu offers is a link the role has, wherever the page repeats it
     all.forms = [...forms].sort(); all.links = [...links].sort();
   }
   const text = JSON.stringify(seen, null, 1) + '\n', baseline = JSON.stringify(union, null, 1) + '\n';
@@ -101,12 +102,15 @@ test('grievances: each role keeps every page, form, field, rule and link it had 
   const base = JSON.parse(readFileSync(baselineFile, 'utf8')), cur = JSON.parse(baseline);
   const lost: string[] = [];
   const moved = (x: string) => x;
-  const newOk = /^\/temple\/grievances(\/[^?]*)?(\?.*)?$/;
+  // Dead link removed (gap hunt): the auditor was offered the Lost items and missing people button, and the page refused them (403). Reported to Shashi.
+  const deadOk = (role: string, x: string) => role.startsWith('auditor') && x === '/temple/grievances/support';
+  // New pages of the redesign (a dead link is caught by the crawl in grievance-approvals.test.ts); the Ministry menu entry was always in the menu, only not counted before.
+  const newOk = /^(\/temple\/grievances(\/[^?]*)?(\?.*)?|\/ministry\/grievances)$/;
   for (const role of Object.keys(base)) {
     const gone = (kind: 'forms' | 'links') => base[role][kind].map((x: string) => kind === 'links' ? moved(x) : x).filter((x: string) => !cur[role][kind].map((y: string) => kind === 'links' ? moved(y) : y).includes(x));
     const gained = (kind: 'forms' | 'links') => cur[role][kind].map((y: string) => kind === 'links' ? moved(y) : y).filter((x: string) => !base[role][kind].map((y: string) => kind === 'links' ? moved(y) : y).includes(x));
     for (const k of ['forms', 'links'] as const) {
-      for (const x of gone(k)) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
+      for (const x of gone(k)) if (!(k === 'links' && deadOk(role, x))) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
       for (const x of gained(k)) if (!(k === 'links' && newOk.test(x))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
     }
   }
