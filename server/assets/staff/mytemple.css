@@ -1254,3 +1254,14 @@ html.am-js .am-pick-asset button[type=submit]{display:none!important}
 main:has([data-am-page]) .pa-job>div:last-child{max-width:45%}main:has([data-am-page]) .pa-job .chip{white-space:normal;text-align:center}
 .app fieldset.am-choice.yes-no{border:0;padding:0;gap:8px}.app fieldset.am-choice.yes-no>legend{padding:0;font-weight:700}
 main:has([data-am-page]) .chip{overflow-wrap:normal;word-break:normal}
+/* Property and leases: wide tables scroll inside their card on a phone */
+[data-estate-view] .pa-card{overflow-x:auto}
+[data-estate-view] .pa-tiles{margin-bottom:12px}
+[data-ministry-estate-table]{font-size:.9rem}
+.table-wrap{overflow-x:auto;max-width:100%}
+[data-ministry-estate-table] th,[data-ministry-estate-table] td{padding:8px 6px}
+[data-ministry-estate-table] td{white-space:nowrap}
+.path-more > h3,.path-more > h2{margin-top:16px}
+[data-ministry-estate-table] .chip,[data-ministry-estate-table] [class*="chip"]{white-space:nowrap}
+[data-ministry-estate-table]{font-size:.85rem}
+[data-ministry-estate-table] thead th{white-space:normal;line-height:1.2}

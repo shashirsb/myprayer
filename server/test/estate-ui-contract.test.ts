@@ -52,7 +52,9 @@ export function estatePages(r: Awaited<ReturnType<typeof estateUiWorld>>['record
     ...[r.dOld, r.dNov, r.dDec, r.dJan].map(x => e + '/demands/' + x.id),
     ...records.map(x => e + '/records/' + x.id),
     ...[r.rOld, r.rPart].map(x => e + '/receipts/' + x.id), e + '/bank', e + '/bank/' + statementId,
-    '/ministry/estate', '/ministry/estate/temples/' + temple];
+    '/ministry/estate', '/ministry/estate/temples/' + temple,
+    // Redesign pages (Dec 2026): the register, leases and rent moved out of the Today page into their own menu pages.
+    e + '/properties', e + '/leases', e + '/rent'];
 }
 
 test('property and leases: each role keeps every page, form, field, rule and link it had before the redesign', async () => {
