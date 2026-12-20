@@ -465,6 +465,23 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       notify('Receipt template · ' + t.label, '/temple/devotee/templates/' + encodeURIComponent(t.id));
     add(v.templates.filter(t => t.open && t.draftedBy !== v.personId).length, 'Receipt templates for review', 'due', 'View templates', '/temple/devotee/templates');
   }, true);
+  // A closure of ticketing (and a reopening) waits for a second person, tariff.approve: the EO of an EO-final temple, whoever proposed it.
+  if (permissions.includes('tariff.approve')) read('/temple/devotee', async (add, notify) => {
+    const v = await h.ticketClosures.templeView(session);
+    if (!v.canConfirm) return;
+    const mine = (by: string | undefined) => by === v.personId && v.settings.closureSecondPerson;
+    const waiting = v.closures.filter(c => (c.status === 'proposed' && !mine(c.proposedBy)) || (c.status === 'reopening' && !mine(c.reopenProposedBy)));
+    for (const c of waiting) notify((c.status === 'reopening' ? 'Reopen ticketing · ' : 'Close ticketing · ') + c.from + (c.to !== c.from ? ' to ' + c.to : ''), approvalLink('/temple/devotee/closures', c.id));
+    add(waiting.length, 'Closures to confirm', 'urgent', 'Review closures', '/temple/devotee/closures');
+  }, true);
+  // An endowment recorded by one person is accepted by a second (policy.approve): the EO of an EO-final temple.
+  if (permissions.includes('policy.approve')) read('/temple/devotee', async (add, notify) => {
+    const v = await h.onlineGiving.templeView(session);
+    if (!v.canAccept) return;
+    const waiting = v.endowments.filter(x => x.status === 'proposed' && x.proposedBy !== v.personId);
+    for (const x of waiting) notify('Endowment · ' + x.number, approvalLink('/temple/devotee/giving', x.id));
+    add(waiting.length, 'Endowments to accept', 'due', 'Review', '/temple/devotee/giving');
+  }, true);
   if (permissions.includes('meal.shift.read')) read('/temple/devotee', async add => {
     const v = await h.stayOperations.mealBoard(session, {});
     add(v.dispatches.filter(d => !d.ack).length, 'Meal dispatches awaiting acknowledgement', 'due', 'View dispatches', '/temple/devotee/meal-demand');
