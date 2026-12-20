@@ -16,6 +16,7 @@ import { rupees } from './fund-policy.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
 import type { Lease, RentDemand } from './hospitality-store.ts';
 import { chip, section, table } from './layout.ts';
+import type { RecordDecision } from './estate-desk.ts';
 import { dayLabel, longDay, actionWords, alwaysShown, decisionCard, demandSummary, estateDesk, estateRoles, leaseWaiting, monthLabel, nameOf, peopleCards } from './estate-desk.ts';
 import type { People } from './eticket-path.ts';
 
@@ -75,7 +76,7 @@ type View = 'today' | 'properties' | 'leases' | 'rent';
 const viewUrl: Record<View, string> = { today: estateUrl, properties: estateUrl + '/properties', leases: estateUrl + '/leases', rent: estateUrl + '/rent' };
 const viewTitle: Record<View, string> = { today: 'Property today', properties: 'Properties', leases: 'Leases', rent: 'Rent and payments' };
 const tile = (label: string, value: string, note: string, href: string) => `<a class="pa-tile am-tile" href="${e(href)}"><small>${e(label)}</small><b>${e(value)}</b><span>${e(note)}</span></a>`;
-function templePage(v: Overview, templeName: string, people: People, view: View = 'today') {
+function templePage(v: Overview, templeName: string, people: People, view: View = 'today', decisions: RecordDecision[] = []) {
   const today = longDay(v.today);
   // The full register, in plain words: names first, months as "October 2026", the permanent numbers kept small beside them.
   const properties = table({ caption: 'Every property', head: ['Property', 'Kind', 'Where', 'Now'], attrs: 'data-properties',
@@ -96,7 +97,7 @@ function templePage(v: Overview, templeName: string, people: People, view: View 
     v.reconciliation.reconciled ? 'rent, payments, accounts' : `${v.reconciliation.exceptions.length} exception(s)`, viewUrl.rent + '#books')}</div>`;
   const nav = `<nav class="pa-actions" aria-label="Property and leases pages">${(Object.keys(viewUrl) as View[]).map(k => `<a class="button${k === view ? '' : ' btn-secondary'}" href="${e(viewUrl[k])}">${e(viewTitle[k])}</a>`).join('')}</nav>`;
   const body = view === 'today'
-    ? tiles + estateDesk(v, people, { personId: v.personId }, { lease: leaseUrl, demand: demandUrl, property: propertyUrl }, '')
+    ? tiles + estateDesk(v, people, { personId: v.personId }, { lease: leaseUrl, demand: demandUrl, property: propertyUrl }, '', decisions)
     : view === 'properties' ? nav + `<div class="pa-card">${v.properties.length ? sec('Properties', properties) : empty('No property is registered yet. Start with the shop, hall or land the temple lets.', registerBtn)}</div>`
     : view === 'leases' ? nav + `<div class="pa-card">${v.leases.length ? sec('Leases', leases) : empty('No lease yet. Open a property and propose a lease to a tenant.', `<a class="button" href="${viewUrl.properties}">Properties</a>`)}</div>`
     : nav + `<div class="pa-card">${v.demands.length ? sec('Rent', demands, { id: 'demands' }) : empty('No rent has been raised yet. Rent is raised from an approved lease, one month at a time.', `<a class="button" href="${viewUrl.leases}">Leases</a>`)}</div>` +
@@ -204,7 +205,8 @@ export async function estateTemplePage(h: EstateServices, session: string, name:
   const v = await estate.overview(session);
   const viewOf = (): View => b === 'properties' ? 'properties' : b === 'leases' ? 'leases' : b === 'rent' || b === 'demands' || b === 'receipts' || b === 'bank' ? 'rent' : b === 'new' ? 'properties' : 'today';
   const view = viewOf();
-  const main = templePage(v, name, people, view);
+  const decisions = view === 'today' ? await h.estateLifecycle.decisions(session).catch(() => []) : [];
+  const main = templePage(v, name, people, view, decisions);
   const back = viewUrl[view];
   if (!b || (!c && (b === 'properties' || b === 'leases' || b === 'rent'))) return { main };
   if (b === 'new' && !c) return { main, drawer: withClose(back, () => newPropertyDrawer(v)) };
