@@ -38,7 +38,7 @@ export async function seedHeritage(store: HospitalityStore, options: Hospitality
     const place = { institution: t.id, jurisdiction: t.jurisdiction };
     actors['approver@' + t.jurisdiction] = { personId: people.approver, assignment: { ...as('registry-approver', { institution: state, jurisdiction: t.jurisdiction }), id: 'registry-approver@' + t.jurisdiction }, synthetic: true };
     for (const [k, person, role] of [['clerk', people.clerk, 'asset-custodian'], ['custodian', people.custodian, 'asset-custodian'], ['valuer', people.valuer, 'asset-valuer'], ['finance', people.finance, 'finance-approver'],
-      ['admin', people.admin, 'appointed-administrator'], ['officer', people.officer, 'executive-officer'], ['priest', people.priest, 'ritual-worker'], ['accountant', people.accountant, 'accountant']] as const)
+      ['admin', people.admin, 'appointed-administrator'], ['officer', people.officer, 'executive-officer'], ['lead', people.officer, 'ritual-lead'], ['priest', people.priest, 'ritual-worker'], ['accountant', people.accountant, 'accountant']] as const)
       actors[k + '@' + t.id] = { personId: person, assignment: as(role, place), synthetic: true };
   }
   const access: FundAccess = { activeActor: async (session: string) => actors[session] as never };
@@ -84,9 +84,9 @@ export async function seedHeritage(store: HospitalityStore, options: Hospitality
   const coin = await item(a, { kind: 'coin', material: 'gold', description: 'Synthetic heritage gold coin (demo)', weight: '8.000' }, '12000');
   const kavacha = await item(a, { kind: 'crown-kavacha', material: 'silver', description: 'Synthetic silver kavacha (demo)', weight: '980.000' }, '30000');
   await item(b, { kind: 'artefact', material: 'bronze', description: 'Synthetic bronze processional vessel at B (demo)', weight: '2100.000' }, '9000');
-  // 4. A ritual issue of the kiritam: requested by the officer, authorised by the administrator, handed over and acknowledged yesterday... due back later today.
+  // 4. A ritual issue of the kiritam: requested by the ritual lead (the EO's own request would be authorised at once), authorised by the administrator, handed over and acknowledged yesterday... due back later today.
   const day1 = at(past(0.2));
-  await day1.heritage!.requestIssue('officer@' + a.id, { requestKey: k('jis'), valuable: kiritam.id, recipient: people.priest, occasion: 'Synthetic Rathotsava (demo)', purpose: 'Adorn the utsava murti for the procession',
+  await day1.heritage!.requestIssue('lead@' + a.id, { requestKey: k('jis'), valuable: kiritam.id, recipient: people.priest, occasion: 'Synthetic Rathotsava (demo)', purpose: 'Adorn the utsava murti for the procession',
     outAt: ist(1), dueBack: ist(8) });
   // 5. Insurance over the coin and the kavacha (simulated insurer), and a damage incident on the kavacha.
   const cover = at(past(4));

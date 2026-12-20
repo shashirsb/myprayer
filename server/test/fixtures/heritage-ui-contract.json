@@ -2532,7 +2532,51 @@
   },
   "/temple/heritage/items/{item not valued}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/heritage/issues",
+     "method": "post",
+     "fixed": {
+      "valuable": "{item not valued}",
+      "requestKey": "jis-{key}"
+     },
+     "fields": {
+      "purpose": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "occasion": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "outAt": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "dueBack": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "recipient": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/heritage/history",
     "/temple/heritage/incidents",
@@ -2588,6 +2632,49 @@
    "status": 200,
    "forms": [
     {
+     "action": "/v1/heritage/issues",
+     "method": "post",
+     "fixed": {
+      "valuable": "{item revaluation waiting}",
+      "requestKey": "jis-{key}"
+     },
+     "fields": {
+      "purpose": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "occasion": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "outAt": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "dueBack": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "recipient": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/heritage/revaluation/decide",
      "method": "post",
      "fixed": {
@@ -2627,7 +2714,51 @@
   },
   "/temple/heritage/items/{item issue requested}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/heritage/issues",
+     "method": "post",
+     "fixed": {
+      "valuable": "{item issue requested}",
+      "requestKey": "jis-{key}"
+     },
+     "fields": {
+      "purpose": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "occasion": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "outAt": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "dueBack": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "recipient": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/heritage/history",
     "/temple/heritage/incidents",
@@ -2645,7 +2776,51 @@
   },
   "/temple/heritage/items/{item issue authorised}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/heritage/issues",
+     "method": "post",
+     "fixed": {
+      "valuable": "{item issue authorised}",
+      "requestKey": "jis-{key}"
+     },
+     "fields": {
+      "purpose": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "occasion": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "outAt": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "dueBack": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "recipient": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/heritage/history",
     "/temple/heritage/incidents",
@@ -2719,7 +2894,51 @@
   },
   "/temple/heritage/items/{item issue returned}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/heritage/issues",
+     "method": "post",
+     "fixed": {
+      "valuable": "{item issue returned}",
+      "requestKey": "jis-{key}"
+     },
+     "fields": {
+      "purpose": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "occasion": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "outAt": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "dueBack": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "recipient": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/heritage/discrepancies/{discrepancy open}",
     "/temple/heritage/history",
@@ -2738,7 +2957,51 @@
   },
   "/temple/heritage/items/{item issue refused}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/heritage/issues",
+     "method": "post",
+     "fixed": {
+      "valuable": "{item issue refused}",
+      "requestKey": "jis-{key}"
+     },
+     "fields": {
+      "purpose": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "occasion": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "outAt": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "dueBack": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "recipient": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/heritage/history",
     "/temple/heritage/incidents",
@@ -2756,7 +3019,51 @@
   },
   "/temple/heritage/items/{item issue cancelled}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/heritage/issues",
+     "method": "post",
+     "fixed": {
+      "valuable": "{item issue cancelled}",
+      "requestKey": "jis-{key}"
+     },
+     "fields": {
+      "purpose": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "occasion": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "outAt": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "dueBack": {
+       "type": "datetime-local",
+       "required": true
+      },
+      "recipient": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/heritage/history",
     "/temple/heritage/incidents",
@@ -3593,6 +3900,13 @@
     "/temple/heritage/issues/{issue requested}",
     "/temple/heritage/issues/{issue returned}",
     "/temple/heritage/issues/{issue with the priest}",
+    "/temple/heritage/items/{item issue authorised}",
+    "/temple/heritage/items/{item issue cancelled}",
+    "/temple/heritage/items/{item issue refused}",
+    "/temple/heritage/items/{item issue requested}",
+    "/temple/heritage/items/{item issue returned}",
+    "/temple/heritage/items/{item not valued}",
+    "/temple/heritage/items/{item revaluation waiting}",
     "/temple/heritage/register",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",

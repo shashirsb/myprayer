@@ -26,6 +26,8 @@ The module key is `heritage` on the hospitality module gate (two-person Ministry
 | In-app notifications (JH-10) | `module: 'heritage'` in the shared notification store |
 | Pages and drawers (temple and Ministry), nav, drawer error texts | `src/heritage-pages.ts`, `temple.ts`, `ministry.ts`, `assets/staff/drawer.js` |
 
+**EO's own request (decided 2026-12-20).** When the executive officer asks for a ritual issue (the only heritage request the EO's seat can make), it is authorised on the spot, no second person is needed, and the decision is marked: the reason starts "Auto-approved: own request of the executive officer.", the evidence event carries `autoApproved: true`, and the issue page shows an "Auto-approved" chip. It works in both EO seats (ordinary and final-decision). Everyone else keeps the same-person rule: the requester, the recipient and the custodian never authorise it. Tests: `test/heritage-eo-auto-approve.test.ts`.
+
 Reused: Fund Collection valuables, store and Mongo transactions; Roles and authority instruments; Calendar and Rituals (recipient eligibility from the
 current assignment, optional ritual link); the evidence chain (every allowed and refused action) and lineage. No new roles or permissions.
 

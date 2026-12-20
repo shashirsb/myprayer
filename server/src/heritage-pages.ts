@@ -9,7 +9,7 @@ import { drawer as basicDrawer, escapeHtml } from './drawer.ts';
 import type { Panel, PanelOptions } from './drawer.ts';
 import { rupees } from './fund-policy.ts';
 import type { HeritageCoverage, HeritageDiscrepancy, HeritageIncident, HeritageInspection, HeritageIssue, Valuable } from './funds-store.ts';
-import { grams } from './heritage.ts';
+import { grams, isAuto } from './heritage.ts';
 import { conditionLabels, heritageDefaults, heritageKindLabels, heritageRules, incidentKindLabels, intakeSourceLabels, materialLabels, notifyEventLabels } from './heritage-policy.ts';
 import type { HeritageSettings } from './heritage-policy.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
@@ -28,6 +28,8 @@ import type { RuleSource } from './rituals-policy.ts';
 import { districtName } from './district-name.ts';
 
 const e = escapeHtml;
+// The executive officer's own requests are approved on the spot; every such decision carries this mark (src/heritage.ts autoPrefix).
+const autoChip = (reason?: string) => isAuto(reason) ? ' ' + chip('Auto-approved: own request of the EO', 'warn') : '';
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
 // Every page of this module is a full page of white cards (the E-tickets and Donations look): a titled block is a card, never a tab or a drawer.
 const drawer = (o: PanelOptions) => basicDrawer({ ...o, ...(o.back === undefined && o.close === '/temple/heritage' ? { back: '/temple/heritage', backLabel: 'Today' } : {}),
@@ -306,7 +308,7 @@ function issueDrawer(d: DetailView, dir?: Directory) {
   const weightHint = (mg?: number) => mg !== undefined ? ` (register: ${grams(mg)})` : '';
   // The same forms, fields and conditions as before; each is shown on the path stop of the person who acts.
   const forms: IssueForms = {
-    authorise: i.status === 'requested' && k.authorise && ![i.requestedBy, i.recipient, custodian].includes(me)
+    authorise: i.status === 'requested' && k.authorise && (k.eo || ![i.requestedBy, i.recipient, custodian].includes(me))
       ? sign('/v1/heritage/issues/authorise', 'heritage-issue-authorise', select('decision', 'Decision', [['authorise', 'Authorise'], ['reject', 'Refuse']], 'authorise') +
         `<label>Reason (you can change it) <input name="reason" required minlength="5" maxlength="300" autocomplete="off" value="${e(AUTHORISE_REASON)}"></label>`, 'Record decision') : undefined,
     handover: i.status === 'authorised' && k.custody && custodian === me && i.recipient !== me ? sign('/v1/heritage/issues/handover', 'heritage-issue-handover',
@@ -319,7 +321,7 @@ function issueDrawer(d: DetailView, dir?: Directory) {
   const cancel = ['requested', 'authorised'].includes(i.status) && (i.requestedBy === me || k.authorise) ? sign('/v1/heritage/issues/cancel', 'heritage-issue-cancel', input('reason', 'Why it is cancelled', 'required minlength="5" maxlength="300"'), 'Cancel issue', true) : undefined;
   const facts = kv([['Ornament', i.recipient === me && k.recipient && !(k.custody || k.approve || k.authorise || k.insure || k.inspect) ? e(item?.description ?? i.registerNumber) : `<a href="${e(heritageItemUrl(i.valuableId))}">${e(item?.description ?? i.registerNumber)}</a>`], ['Register number', e(i.registerNumber)], ['Issue number', e(i.number)], ['Status', `<span data-issue-state="${i.status}">${statusChip(i.status)}</span> ${e(issueWords[i.status] ?? '')}`],
     ['Purpose', e(i.purpose)], ['Occasion', e(i.occasion)], ['Priest', e(nameOf(dir, i.recipient))], ['Asked by', e(nameOf(dir, i.requestedBy))], ['Out from', e(ist(i.outAt))], ['Back by', e(ist(i.dueBack))], ['Overdue since', i.overdueAt ? e(ist(i.overdueAt)) : ''],
-    ['Authorised by', i.authorisation ? e(nameOf(dir, i.authorisation.by)) + (i.authorisation.authorityReference ? ' · ' + e(i.authorisation.authorityReference) : '') : ''], ['Handed over', i.handover ? `${e(nameOf(dir, i.handover.by))} · ${e(grams(i.handover.weightMilligrams))} · ${e(i.handover.condition)}` : ''],
+    ['Authorised by', i.authorisation ? e(nameOf(dir, i.authorisation.by)) + autoChip(i.authorisation.reason) + (i.authorisation.authorityReference ? ' · ' + e(i.authorisation.authorityReference) : '') : ''], ['Handed over', i.handover ? `${e(nameOf(dir, i.handover.by))} · ${e(grams(i.handover.weightMilligrams))} · ${e(i.handover.condition)}` : ''],
     ['Acknowledged', i.acknowledgement ? e(nameOf(dir, i.acknowledgement.by)) + ' · ' + e(ist(i.acknowledgement.at)) : ''], ['Received back', i.receipt ? `${e(nameOf(dir, i.receipt.by))} · ${e(grams(i.receipt.weightMilligrams))} · ${e(i.receipt.condition)}` : '']]);
   const stops = issueStops(i, item, dir, forms, d.settings.weightTolerancePermille);
   const path = issuePath(i, item, stops, dir, { cancel, more: facts + section('History', historyList(i.history)) + trail(d.events) });
