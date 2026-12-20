@@ -495,7 +495,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       notify('Price for ' + p.name, '/temple/amenities/' + p.id + '/fees', 1, { status: 'Needs your decision', action: 'Approve or reject', detail: 'Nothing is charged until you approve. Check the amount and the reason.' });
     if (v.can.approve) for (const x of v.services) if (x.status === 'pending' && x.proposedBy !== v.personId)
       notify('Vehicle service · ' + x.name, '/temple/amenities/services', 1, { status: 'Needs your decision', action: 'Approve or return', detail: 'It is offered at the counter only after you approve.' });
-  });
+  }, true, 'Pilgrim amenities');
   // Lost-token claims, lost-pass claims and disputed handover counts wait for the amenity supervisor, and for the EO of an EO-final one-line temple
   // (amenity.claim.decide). The person who recorded a claim, or took part in a handover, never decides it (the service refuses them).
   if (has('module.tasks.assign') || has('amenity.claim.decide')) read('/temple/amenities', async (add, notify) => {

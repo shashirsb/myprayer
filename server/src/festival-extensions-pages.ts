@@ -2,6 +2,7 @@
 // address, counter sales (price lists, sales, voids, closes, journal), attendance feeds, calendar-version reviews, the demand forecast and
 // agency referrals; /ministry/festival-extensions with counts per temple and the FV-1 … FV-7 rules. The services authorize every read and
 // action (src/festival-extensions.ts, src/festival-planning.ts); these pages only decide what to show.
+import { districtName } from './district-name.ts';
 import { AccessError } from './access.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
@@ -147,13 +148,13 @@ export async function festivalExtensionsPage(h: H, session: string, id: string):
 export async function festivalExtensionsMinistryPage(h: H, session: string, query: URLSearchParams): Promise<{ main: Panel }> {
   const view = await h.festivalOps.ministryView(session);
   const figures = await Promise.all(view.rows.map(async r => ({ temple: r.temple, ...(await ministryExtensionFigures(h.festival.ctx.store, r.temple.id)) })));
-  const rows = figures.map(r => [e(r.temple.name), e(r.temple.jurisdiction ?? ''), `<span data-ministry-ext="${e(r.temple.registryCode ?? r.temple.id)}:${r.broadcasts}:${r.sales}:${r.openCalendarReviews}:${Object.values(r.referrals).reduce((n, x) => n + x, 0)}">${r.broadcasts} (${r.devoteeMessages} SMS)</span>`,
+  const rows = figures.map(r => [e(r.temple.name), e(districtName(r.temple.jurisdiction ?? '')), `<span data-ministry-ext="${e(r.temple.registryCode ?? r.temple.id)}:${r.broadcasts}:${r.sales}:${r.openCalendarReviews}:${Object.values(r.referrals).reduce((n, x) => n + x, 0)}">${r.broadcasts} (${r.devoteeMessages} SMS)</span>`,
     `${Object.entries(r.announcements).map(([k, n]) => `${n} ${e(k)}`).join(', ') || '0'} (${r.emergencyAnnouncements} emergency)`, `${r.sales} · ${rupees(r.salesMinor)} · ${r.voids} void(s) · ${r.variances} variance(s)`,
     `${r.feeds} feed(s), ${r.feedGaps} gap(s)`, String(r.openCalendarReviews), Object.entries(r.referrals).map(([k, n]) => `${n} ${e(label(agencyLabels, k))}`).join(', ') || '0', String(r.referralsUnacknowledged)]);
   let rules = '';
   try {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'FV' as never });
-    rules = section(`Rules FV-1 to FV-7 · ${e(rv.scope.jurisdiction)}`, `<p class="note">Each value is an engineering proposal until the department decides it. A Ministry operator proposes a version, a different reviewer recommends, and a third person records the department's decision with its order reference. This system never decides on the department's behalf.</p>` +
+    rules = section(`Rules FV-1 to FV-7 · ${e(districtName(rv.scope.jurisdiction))}`, `<p class="note">Each value is an engineering proposal until the department decides it. A Ministry operator proposes a version, a different reviewer recommends, and a third person records the department's decision with its order reference. This system never decides on the department's behalf.</p>` +
       table({ caption: 'FV rules', head: ['Rule', 'Status', 'Open version', ''], attrs: 'data-fv-rule-status', rows: rv.rules.map(r => [`<strong>${e(r.id)}</strong> ${e(festivalExtensionRules.find(x => x.id === r.id)?.title ?? '')}`,
         `<span data-fv-rule="${e(r.id)}:${r.approved ? 'approved' : 'pending'}">${r.approved ? chip(`Approved v${r.approved.version}${r.approved.synthetic ? ' (synthetic fixture)' : ''}`, 'ok') : chip('Pending departmental decision', 'warn')}</span>`,
         r.open ? `v${r.open.version} ${e(r.open.status)}` : '—',
@@ -162,7 +163,7 @@ export async function festivalExtensionsMinistryPage(h: H, session: string, quer
         : r.open?.status === 'reviewed' && rv.can.decide && r.open.proposedBy !== rv.personId && r.open.review?.by !== rv.personId ? form('/v1/hospitality/rules/decide', 'fv-rule-decide', hidden('version', r.open.id) + select('outcome', 'Department decided', [['approved', 'Approved'], ['rejected', 'Rejected']]) +
           input('orderReference', 'Order reference', 'required minlength="3" maxlength="80"') + input('orderDate', 'Order date', 'type="date" required') + input('authority', 'Issuing authority', 'required minlength="3" maxlength="120"') + input('note', 'Note', 'required minlength="5" maxlength="500"'), 'Record decision', true) : '']), empty: '' }));
   } catch (error) { if (!(error instanceof AccessError)) throw error; }
-  return { main: drawer({ id: 'page-title', title: 'Festival operations oversight', subtitle: `${view.scope.stateScope}${view.scope.jurisdiction ? ' · ' + view.scope.jurisdiction : ''} · ${view.today}`, close: '/ministry/festivals', back: '/ministry/festivals', backLabel: 'Festivals',
+  return { main: drawer({ id: 'page-title', title: 'Festival operations oversight', subtitle: `${view.scope.stateScope}${view.scope.jurisdiction ? ' · ' + districtName(view.scope.jurisdiction) : ''} · ${view.today}`, close: '/ministry/festivals', back: '/ministry/festivals', backLabel: 'Festivals',
     body: '<p class="note">Counts only: no notice text, phone numbers, names or referral summaries.</p>' + section('Temples in scope', table({ caption: 'Festival operations by temple', head: ['Temple', 'District', 'Devotee broadcasts', 'Announcements', 'Counter sales', 'Feeds', 'Open calendar reviews', 'Referrals', 'Unacknowledged'],
       attrs: 'data-ministry-extensions', rows, empty: 'No temples in scope.' })) + rules }) };
 }
