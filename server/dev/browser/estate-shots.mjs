@@ -15,7 +15,7 @@ const fake = 'no-such-record';
 const temple = 'syn-sri-vishnu-sagara';
 const pagesFor = kind => kind === 'ministry'
   ? [['home', '/ministry'], ['estate', '/ministry/estate'], ['estate-temple', '/ministry/estate/temples/' + temple], ['estate-temple-unknown', '/ministry/estate/temples/' + fake]]
-  : [['home', '/temple'], ['estate', '/temple/estate'], ['estate-milestones', '/temple/estate?milestones=1'], ['new', '/temple/estate/new'], ['bank', '/temple/estate/bank'],
+  : [['home', '/temple'], ['estate', '/temple/estate'], ['estate-milestones', '/temple/estate?milestones=1'], ['properties', '/temple/estate/properties'], ['leases', '/temple/estate/leases'], ['rent', '/temple/estate/rent'], ['new', '/temple/estate/new'], ['bank', '/temple/estate/bank'],
      ['property-unknown', '/temple/estate/properties/' + fake], ['lease-unknown', '/temple/estate/leases/' + fake], ['demand-unknown', '/temple/estate/demands/' + fake],
      ['record-unknown', '/temple/estate/records/' + fake], ['receipt-unknown', '/temple/estate/receipts/' + fake]];
 mkdirSync(out + '/text', { recursive: true });
