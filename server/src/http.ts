@@ -102,7 +102,7 @@ import { storesRoles } from './stores-path.ts';
 import { procurementRoles } from './procurement-path.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { assetsPolicy } from './assets-policy.ts';
-import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
+import { assetsMinistryPage, assetsReporterPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
 import { assetRoles } from './assets-path.ts';
 import { assetLifecyclePage, lifecycleMine, lifecycleWaiting } from './assets-lifecycle-pages.ts';
 import { estatePolicy } from './estate-policy.ts';
@@ -430,6 +430,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Assets sub-pages (menu only; each page and action is still authorized by src/assets.ts and src/assets-lifecycle.ts).
       assetsRegister: !!hospitality && has(...assetsPolicy.permissions.read),
       assetsReport: !!hospitality && has(...assetsPolicy.permissions.report),
+      // MA-4: any temple worker (not a contractor) reports a fault and sees the assets they look after (src/assets.ts reportView).
+      assetsReporter: !!hospitality && active.role !== 'works-contractor' && !identity?.contracted,
       assetsCheck: !!hospitality && has(...assetsPolicy.permissions.verify),
       assetsLifecycle: !!hospitality && has(...assetsPolicy.permissions.read, 'adjustment.approve', 'finance.reconcile', 'policy.approve'),
       assetsPlanned: !!hospitality && has('work.order.assign', 'asset.custody.record'),
@@ -443,6 +445,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
       rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
+      ritualsFull: !!hospitality && has(...ritualsPolicy.permissions.read),
+      ritualsPlan: !!hospitality && has(ritualsPolicy.permissions.schedule),
+      ritualsSetup: !!hospitality && has(ritualsPolicy.permissions.configure, ritualsPolicy.permissions.qualifyRecord, ritualsPolicy.permissions.qualifyVerify),
+      ritualsRefunds: !!hospitality && has(...ritualsPolicy.permissions.read, ritualsPolicy.permissions.refundApprove, ritualsPolicy.permissions.refundCheck),
       // Staff & Governance (mirrors src/governance-bodies.ts and src/staffing.ts overviews).
       governance: !!hospitality && has(...governancePolicy.permissions.read),
       staffing: !!hospitality && has(...staffingPermissions.read),
@@ -2022,6 +2028,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             a === 'identity-lifecycle' && !b ? await staffPeople(session, active.institution) : undefined);
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
         }
+        if (hospitality && a === 'assets' && caps.assetsReporter && (b === 'mine' ? !c : b === 'report' && !caps.assetsRegister) && !d) {
+          const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));
+          const routed = await assetsReporterPage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), people, new URLSearchParams(req.url?.split('?')[1]));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer, routed.scripts);
+        }
         if (hospitality && a === 'assets' && (caps.assets || (b === 'bills' && caps.assetsBills)) && !d) {
           const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));
           const query = new URLSearchParams(req.url?.split('?')[1]);
@@ -2399,7 +2411,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                 return show((await governanceMinistryPage(h,session,[task.id+'s','new'],id))?.drawer);
               case 'assets': return show((await assetsMinistryPage(h.assets,session,detail))?.drawer);
               case 'estate': return show((await estateMinistryPage(h.estate,session,detail))?.drawer);
-              case 'rituals': return show((await ritualsMinistryPage(h,session,detail,filter))?.drawer);
+              case 'rituals': { const r = await ritualsMinistryPage(h,session,detail,filter); return show(r?.drawer ?? r?.panel); }
               case 'institutions': return show((await institutionalMinistryPage(h,session,detail,filter))?.drawer);
               case 'tenders': return show((await tendersMinistryPage(h,session,detail,filter))?.drawer);
               case 'amenities': return show((await amenityMinistryPage(h,session,detail,filter))?.drawer);

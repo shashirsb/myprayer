@@ -158,8 +158,10 @@ function leaseDrawer(d: LeaseDetail, records: EstateRecord[] = [], people: Peopl
     ? `<section class="estate-decision" data-estate-decision>${decisionCard(l, people, { lease: leaseUrl, demand: demandUrl, property: propertyUrl }).replace(/<p class="estate-more-link">.*?<\/p><\/div>$/, '</div>')}</section>`
     : '') : '';
   // Everyone else sees who sent it and who decides; the proposer who also holds approval sees why they cannot (data-decide-blocked).
-  const waiting = l.status === 'proposed' && !d.can.decide ? leaseWaiting(l, people, { personId: d.personId })
-    .replace('data-estate-summary="waiting"', 'data-estate-summary="waiting"' + (d.can.decideHeld ? ' data-decide-blocked' : '')) : '';
+  const limitNote = d.can.overLimit ? `<section class="estate-summary" data-estate-summary="waiting" data-over-limit><p class="estate-summary-head">This rent is above your approval limit</p>` +
+    `<p>The rent is ${r(l.rentMinor)} a month${d.can.limitMinor ? ` and your lease approval order allows up to ${r(d.can.limitMinor)} a month` : ''}. You cannot approve it until your authority order covers this amount. Ask whoever records authority orders to raise it, or ask the department.</p></section>` : '';
+  const waiting = limitNote + (l.status === 'proposed' && !d.can.decide ? leaseWaiting(l, people, { personId: d.personId })
+    .replace('data-estate-summary="waiting"', 'data-estate-summary="waiting"' + (d.can.decideHeld ? ' data-decide-blocked' : '')) : '');
   const receipts = table({ caption: 'Payments on this lease', head: ['Receipt', 'For', 'Amount', 'How', 'Paid on'], numeric: [2], attrs: 'data-lease-receipts',
     rows: d.receipts.map(x => [`<a data-opens-drawer href="${e(receiptUrl(x.id))}" data-receipt="${e(x.number)}">${e(x.number)}</a>`, e(x.demandNumber), r(x.amountMinor), e(modeLabel(x.mode)), e(x.receivedOn)]), empty: 'No receipts yet.' });
   return drawer({ id: 'lease-title', title: `${l.lessee.name} at ${l.propertyName}`, subtitle: `Lease ${l.number} · ${l.propertyNumber}`, close: closeUrl,

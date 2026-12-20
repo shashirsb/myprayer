@@ -109,6 +109,10 @@ export function estateDesk(v: Overview, people: People, viewer: Viewer, links: L
         `<div class="person-grid">${peopleCards(people, estateRoles.approvers, 'Waiting for', l.proposedBy)}</div>` +
         `<p class="path-wait"><b>While you wait</b> Collect the tenant's documents for the deed. <a data-opens-drawer href="${e(links.lease(l.id))}">Open the lease</a></p></div>`).join('')));
   }
+  const over = v.leases.filter(l => v.overLimit.includes(l.id));
+  if (over.length) groups.unshift(group('over-limit', 'Above your approval limit', `You hold lease approval, but ${over.length === 1 ? 'this rent is' : 'these rents are'} more than your authority order allows${v.approvalLimitMinor ? ` (${rupees(v.approvalLimitMinor)} a month)` : ''}. A higher limit is needed before you can approve.`,
+    `<ul class="estate-rows">${over.map(l => row(`data-estate-over-limit="${e(l.number)}"`, e(l.lessee.name), e(l.propertyName), e(rupees(l.rentMinor)), 'a month', true,
+      `<a class="button secondary" data-opens-drawer href="${e(links.lease(l.id))}">See why</a>`)).join('')}</ul>`));
   if (!groups.length) groups.push(group('read', late.length ? 'Tenants who are late' : 'Rent this month', late.length ? 'The accountant records payments; the estate clerk sends reminders.' : 'Nothing is late.',
     late.length ? `<ul class="estate-rows">${late.map(d => row(`data-estate-late="${e(d.number)}"`, e(tenant(d)), `${e(placeOf(d))} · rent for ${e(monthLabel(d.period))}`, e(rupees(d.outstandingMinor)), e(lateWords(d)), true,
       `<a class="button secondary" data-opens-drawer href="${e(links.demand(d.id))}">See the month</a>`)).join('')}</ul>` : ''));

@@ -7007,7 +7007,33 @@
   },
   "/temple/assets/items/{asset no custodian}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/check",
@@ -7020,6 +7046,31 @@
   "/temple/assets/items/{asset not verified}": {
    "status": 200,
    "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset not verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    },
     {
      "action": "/v1/assets/verify",
      "method": "post",
@@ -7071,6 +7122,31 @@
   "/temple/assets/items/{asset verified}": {
    "status": 200,
    "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    },
     {
      "action": "/v1/assets/verify",
      "method": "post",
@@ -7124,6 +7200,31 @@
    "status": 200,
    "forms": [
     {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset discrepancy}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/assets/verify",
      "method": "post",
      "fixed": {
@@ -7174,6 +7275,31 @@
   "/temple/assets/items/{asset repair closed}": {
    "status": 200,
    "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset repair closed}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    },
     {
      "action": "/v1/assets/verify",
      "method": "post",
@@ -7589,6 +7715,7 @@
     "/temple/assets/lifecycle",
     "/temple/assets/register",
     "/temple/assets/repairs",
+    "/temple/assets/report",
     "/temple/assets/work-orders/{order assigned}",
     "/temple/assets/work-orders/{order closed}",
     "/temple/assets/work-orders/{order repaired}",
@@ -7596,10 +7723,78 @@
    ]
   },
   "/temple/assets/report": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/check",
+    "/temple/assets/lifecycle",
+    "/temple/assets/register",
+    "/temple/assets/repairs"
+   ]
   },
   "/temple/assets/report/{asset verified}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/check",
+    "/temple/assets/lifecycle",
+    "/temple/assets/register",
+    "/temple/assets/repairs"
+   ]
   },
   "/temple/assets/lifecycle/planned": {
    "status": 200,
@@ -9056,7 +9251,33 @@
   },
   "/temple/assets/items/{asset no custodian}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -9068,7 +9289,33 @@
   },
   "/temple/assets/items/{asset not verified}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset not verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -9080,7 +9327,33 @@
   },
   "/temple/assets/items/{asset verified}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -9093,7 +9366,33 @@
   },
   "/temple/assets/items/{asset discrepancy}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset discrepancy}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -9105,7 +9404,33 @@
   },
   "/temple/assets/items/{asset repair closed}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset repair closed}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -9455,6 +9780,7 @@
     "/temple/assets/lifecycle",
     "/temple/assets/register",
     "/temple/assets/repairs",
+    "/temple/assets/report",
     "/temple/assets/work-orders/{order assigned}",
     "/temple/assets/work-orders/{order closed}",
     "/temple/assets/work-orders/{order repaired}",
@@ -9462,10 +9788,78 @@
    ]
   },
   "/temple/assets/report": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/bills",
+    "/temple/assets/lifecycle",
+    "/temple/assets/register",
+    "/temple/assets/repairs"
+   ]
   },
   "/temple/assets/report/{asset verified}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/bills",
+    "/temple/assets/lifecycle",
+    "/temple/assets/register",
+    "/temple/assets/repairs"
+   ]
   },
   "/temple/assets/lifecycle/planned": {
    "status": 200,
@@ -9562,14 +9956,18 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets"
+    "/temple/assets",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/new": {
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets"
+    "/temple/assets",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/items/{asset no custodian}": {
@@ -9651,10 +10049,74 @@
    "status": 404
   },
   "/temple/assets/report": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/report/{asset verified}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/lifecycle/planned": {
    "status": 403
@@ -9675,7 +10137,9 @@
    "status": 404
   },
   "navigation": [
-   "/temple/assets"
+   "/temple/assets",
+   "/temple/assets/mine",
+   "/temple/assets/report"
   ]
  },
  "finance approver": {
@@ -9683,7 +10147,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets/lifecycle"
+    "/temple/assets/report"
    ]
   },
   "/temple/assets": {
@@ -9739,7 +10203,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/assets/{asset verified}": {
@@ -9762,7 +10228,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/assets/{asset no custodian}": {
@@ -9785,7 +10253,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/valuations/{valuation approved}": {
@@ -9808,7 +10278,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/valuations/{valuation pending}": {
@@ -9864,7 +10336,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/disposals/{disposal proposed}": {
@@ -9920,7 +10394,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/transfers/{move in transit}": {
@@ -9943,7 +10419,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/transfers/{transfer proposed}": {
@@ -9999,7 +10477,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/spares/{spare low}": {
@@ -10008,7 +10488,9 @@
    "links": [
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/spares/{spare low}"
+    "/temple/assets/lifecycle/spares/{spare low}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/tags/{tag}": {
@@ -10040,7 +10522,9 @@
     "/temple/assets/lifecycle/assets/{asset repaired}",
     "/temple/assets/lifecycle/assets/{asset to send away}",
     "/temple/assets/lifecycle/assets/{asset verified}",
-    "/temple/assets/lifecycle/tags/{tag}"
+    "/temple/assets/lifecycle/tags/{tag}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/scan": {
@@ -10067,10 +10551,78 @@
    "status": 404
   },
   "/temple/assets/report": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/bills",
+    "/temple/assets/lifecycle",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/report/{asset verified}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/bills",
+    "/temple/assets/lifecycle",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/lifecycle/planned": {
    "status": 200,
@@ -10078,7 +10630,9 @@
    "links": [
     "/temple/assets/bills",
     "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/spares/{spare low}"
+    "/temple/assets/lifecycle/spares/{spare low}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/tags": {
@@ -10110,7 +10664,9 @@
     "/temple/assets/lifecycle/assets/{asset repaired}",
     "/temple/assets/lifecycle/assets/{asset to send away}",
     "/temple/assets/lifecycle/assets/{asset verified}",
-    "/temple/assets/lifecycle/tags/{tag}"
+    "/temple/assets/lifecycle/tags/{tag}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/depreciation": {
@@ -10118,7 +10674,9 @@
    "forms": [],
    "links": [
     "/temple/assets/bills",
-    "/temple/assets/lifecycle"
+    "/temple/assets/lifecycle",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/bills": {
@@ -10126,7 +10684,9 @@
    "forms": [],
    "links": [
     "/temple/assets/bills",
-    "/temple/assets/lifecycle"
+    "/temple/assets/lifecycle",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/check": {
@@ -10137,7 +10697,9 @@
   },
   "navigation": [
    "/temple/assets/bills",
-   "/temple/assets/lifecycle"
+   "/temple/assets/lifecycle",
+   "/temple/assets/mine",
+   "/temple/assets/report"
   ]
  },
  "accountant": {
@@ -10145,7 +10707,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets/lifecycle/depreciation"
+    "/temple/assets/report"
    ]
   },
   "/temple/assets": {
@@ -10201,7 +10763,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/assets/{asset verified}": {
@@ -10224,7 +10788,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/assets/{asset no custodian}": {
@@ -10247,7 +10813,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/valuations/{valuation approved}": {
@@ -10270,7 +10838,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/valuations/{valuation pending}": {
@@ -10293,7 +10863,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/disposals/{disposal proposed}": {
@@ -10316,7 +10888,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/transfers/{move in transit}": {
@@ -10339,7 +10913,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/transfers/{transfer proposed}": {
@@ -10362,7 +10938,9 @@
     "/temple/assets/lifecycle/transfers/{move in transit}",
     "/temple/assets/lifecycle/transfers/{transfer proposed}",
     "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}"
+    "/temple/assets/lifecycle/valuations/{valuation pending}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/spares/{spare low}": {
@@ -10371,7 +10949,9 @@
    "links": [
     "/temple/assets/bills",
     "/temple/assets/lifecycle/depreciation",
-    "/temple/assets/lifecycle/spares/{spare low}"
+    "/temple/assets/lifecycle/spares/{spare low}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/tags/{tag}": {
@@ -10403,7 +10983,9 @@
     "/temple/assets/lifecycle/assets/{asset to send away}",
     "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/depreciation",
-    "/temple/assets/lifecycle/tags/{tag}"
+    "/temple/assets/lifecycle/tags/{tag}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/scan": {
@@ -10430,10 +11012,78 @@
    "status": 404
   },
   "/temple/assets/report": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/bills",
+    "/temple/assets/lifecycle/depreciation",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/report/{asset verified}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/bills",
+    "/temple/assets/lifecycle/depreciation",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/lifecycle/planned": {
    "status": 200,
@@ -10441,7 +11091,9 @@
    "links": [
     "/temple/assets/bills",
     "/temple/assets/lifecycle/depreciation",
-    "/temple/assets/lifecycle/spares/{spare low}"
+    "/temple/assets/lifecycle/spares/{spare low}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/tags": {
@@ -10473,7 +11125,9 @@
     "/temple/assets/lifecycle/assets/{asset to send away}",
     "/temple/assets/lifecycle/assets/{asset verified}",
     "/temple/assets/lifecycle/depreciation",
-    "/temple/assets/lifecycle/tags/{tag}"
+    "/temple/assets/lifecycle/tags/{tag}",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/depreciation": {
@@ -10498,7 +11152,9 @@
    ],
    "links": [
     "/temple/assets/bills",
-    "/temple/assets/lifecycle/depreciation"
+    "/temple/assets/lifecycle/depreciation",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/bills": {
@@ -10506,7 +11162,9 @@
    "forms": [],
    "links": [
     "/temple/assets/bills",
-    "/temple/assets/lifecycle/depreciation"
+    "/temple/assets/lifecycle/depreciation",
+    "/temple/assets/mine",
+    "/temple/assets/report"
    ]
   },
   "/temple/assets/check": {
@@ -10517,7 +11175,9 @@
   },
   "navigation": [
    "/temple/assets/bills",
-   "/temple/assets/lifecycle/depreciation"
+   "/temple/assets/lifecycle/depreciation",
+   "/temple/assets/mine",
+   "/temple/assets/report"
   ]
  },
  "kitchen lead (reports faults)": {
@@ -10525,457 +11185,74 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/assets"
+    "/temple/assets/report"
    ]
   },
   "/temple/assets": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/register?show=check",
-    "/temple/assets/repairs",
-    "/temple/assets/report",
-    "/temple/assets/work-orders/{order assigned}",
-    "/temple/assets/work-orders/{order repaired}",
-    "/temple/assets/work-orders/{order reported}"
-   ]
+   "status": 404
   },
   "/temple/assets/new": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/items/{asset no custodian}": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/assets/faults",
-     "method": "post",
-     "fixed": {
-      "asset": "{asset no custodian}",
-      "requestKey": "wo-{key}"
-     },
-     "fields": {
-      "description": {
-       "type": "textarea",
-       "required": true,
-       "minlength": "10",
-       "maxlength": "300"
-      },
-      "severity": {
-       "type": "radio",
-       "required": true,
-       "choices": [
-        "normal (chosen)",
-        "high",
-        "urgent"
-       ]
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/items/{asset not verified}": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/assets/faults",
-     "method": "post",
-     "fixed": {
-      "asset": "{asset not verified}",
-      "requestKey": "wo-{key}"
-     },
-     "fields": {
-      "description": {
-       "type": "textarea",
-       "required": true,
-       "minlength": "10",
-       "maxlength": "300"
-      },
-      "severity": {
-       "type": "radio",
-       "required": true,
-       "choices": [
-        "normal (chosen)",
-        "high",
-        "urgent"
-       ]
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/items/{asset verified}": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/assets/faults",
-     "method": "post",
-     "fixed": {
-      "asset": "{asset verified}",
-      "requestKey": "wo-{key}"
-     },
-     "fields": {
-      "description": {
-       "type": "textarea",
-       "required": true,
-       "minlength": "10",
-       "maxlength": "300"
-      },
-      "severity": {
-       "type": "radio",
-       "required": true,
-       "choices": [
-        "normal (chosen)",
-        "high",
-        "urgent"
-       ]
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/evidence/{id}",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset verified}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/items/{asset discrepancy}": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/assets/faults",
-     "method": "post",
-     "fixed": {
-      "asset": "{asset discrepancy}",
-      "requestKey": "wo-{key}"
-     },
-     "fields": {
-      "description": {
-       "type": "textarea",
-       "required": true,
-       "minlength": "10",
-       "maxlength": "300"
-      },
-      "severity": {
-       "type": "radio",
-       "required": true,
-       "choices": [
-        "normal (chosen)",
-        "high",
-        "urgent"
-       ]
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/items/{asset repair closed}": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/assets/faults",
-     "method": "post",
-     "fixed": {
-      "asset": "{asset repair closed}",
-      "requestKey": "wo-{key}"
-     },
-     "fields": {
-      "description": {
-       "type": "textarea",
-       "required": true,
-       "minlength": "10",
-       "maxlength": "300"
-      },
-      "severity": {
-       "type": "radio",
-       "required": true,
-       "choices": [
-        "normal (chosen)",
-        "high",
-        "urgent"
-       ]
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/evidence/{id}",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report",
-    "/temple/assets/work-orders/{order closed}"
-   ]
+   "status": 404
   },
   "/temple/assets/work-orders/{order reported}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/evidence/{id}",
-    "/temple/assets/items/{asset fault reported}",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/work-orders/{order assigned}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/evidence/{id}",
-    "/temple/assets/items/{asset being repaired}",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/work-orders/{order repaired}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/evidence/{id}",
-    "/temple/assets/items/{asset repaired}",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/work-orders/{order closed}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/evidence/{id}",
-    "/temple/assets/items/{asset repair closed}",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 404
   },
   "/temple/assets/lifecycle": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/disposals/{disposal proposed}",
-    "/temple/assets/lifecycle/transfers/{move in transit}",
-    "/temple/assets/lifecycle/transfers/{transfer proposed}",
-    "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/assets/{asset verified}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/disposals/{disposal proposed}",
-    "/temple/assets/lifecycle/transfers/{move in transit}",
-    "/temple/assets/lifecycle/transfers/{transfer proposed}",
-    "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/assets/{asset no custodian}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/disposals/{disposal proposed}",
-    "/temple/assets/lifecycle/transfers/{move in transit}",
-    "/temple/assets/lifecycle/transfers/{transfer proposed}",
-    "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/valuations/{valuation approved}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/disposals/{disposal proposed}",
-    "/temple/assets/lifecycle/transfers/{move in transit}",
-    "/temple/assets/lifecycle/transfers/{transfer proposed}",
-    "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/valuations/{valuation pending}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/disposals/{disposal proposed}",
-    "/temple/assets/lifecycle/transfers/{move in transit}",
-    "/temple/assets/lifecycle/transfers/{transfer proposed}",
-    "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/disposals/{disposal proposed}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/disposals/{disposal proposed}",
-    "/temple/assets/lifecycle/transfers/{move in transit}",
-    "/temple/assets/lifecycle/transfers/{transfer proposed}",
-    "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/transfers/{move in transit}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/disposals/{disposal proposed}",
-    "/temple/assets/lifecycle/transfers/{move in transit}",
-    "/temple/assets/lifecycle/transfers/{transfer proposed}",
-    "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/transfers/{transfer proposed}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/disposals/{disposal proposed}",
-    "/temple/assets/lifecycle/transfers/{move in transit}",
-    "/temple/assets/lifecycle/transfers/{transfer proposed}",
-    "/temple/assets/lifecycle/valuations/{valuation approved}",
-    "/temple/assets/lifecycle/valuations/{valuation pending}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/spares/{spare low}": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/spares/{spare low}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/tags/{tag}": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/assets/tags/scan",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "maxlength": "20"
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
-    "/temple/assets/lifecycle/tags/{tag}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/scan": {
-   "status": 404
+   "status": 403
   },
   "/temple/procurement/maintenance": {
    "status": 403
@@ -10987,74 +11264,13 @@
    "status": 403
   },
   "/temple/assets/register": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/items/{asset being moved}",
-    "/temple/assets/items/{asset being repaired}",
-    "/temple/assets/items/{asset discrepancy}",
-    "/temple/assets/items/{asset fault reported}",
-    "/temple/assets/items/{asset no custodian}",
-    "/temple/assets/items/{asset not verified}",
-    "/temple/assets/items/{asset repair closed}",
-    "/temple/assets/items/{asset repaired}",
-    "/temple/assets/items/{asset to send away}",
-    "/temple/assets/items/{asset verified}",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/register?show=check",
-    "/temple/assets/register?show=nobody",
-    "/temple/assets/register?show=problem",
-    "/temple/assets/register?show=repair",
-    "/temple/assets/repairs",
-    "/temple/assets/report",
-    "/temple/assets/work-orders/{order assigned}",
-    "/temple/assets/work-orders/{order repaired}",
-    "/temple/assets/work-orders/{order reported}"
-   ]
+   "status": 404
   },
   "/temple/assets/register?show=check": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/items/{asset being moved}",
-    "/temple/assets/items/{asset being repaired}",
-    "/temple/assets/items/{asset discrepancy}",
-    "/temple/assets/items/{asset fault reported}",
-    "/temple/assets/items/{asset no custodian}",
-    "/temple/assets/items/{asset not verified}",
-    "/temple/assets/items/{asset repair closed}",
-    "/temple/assets/items/{asset repaired}",
-    "/temple/assets/items/{asset to send away}",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/register?show=check",
-    "/temple/assets/register?show=nobody",
-    "/temple/assets/register?show=problem",
-    "/temple/assets/register?show=repair",
-    "/temple/assets/repairs",
-    "/temple/assets/report",
-    "/temple/assets/work-orders/{order assigned}",
-    "/temple/assets/work-orders/{order repaired}",
-    "/temple/assets/work-orders/{order reported}"
-   ]
+   "status": 404
   },
   "/temple/assets/repairs": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report",
-    "/temple/assets/work-orders/{order assigned}",
-    "/temple/assets/work-orders/{order closed}",
-    "/temple/assets/work-orders/{order repaired}",
-    "/temple/assets/work-orders/{order reported}"
-   ]
+   "status": 404
   },
   "/temple/assets/report": {
    "status": 200,
@@ -11087,9 +11303,7 @@
    ],
    "links": [
     "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
+    "/temple/assets/mine",
     "/temple/assets/report"
    ]
   },
@@ -11124,69 +11338,18 @@
    ],
    "links": [
     "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
+    "/temple/assets/mine",
     "/temple/assets/report"
    ]
   },
   "/temple/assets/lifecycle/planned": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/spares/{spare low}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/tags": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/assets/tags/scan",
-     "method": "post",
-     "fixed": {},
-     "fields": {
-      "code": {
-       "type": "text",
-       "required": true,
-       "maxlength": "20"
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/lifecycle/assets/{asset being moved}",
-    "/temple/assets/lifecycle/assets/{asset being repaired}",
-    "/temple/assets/lifecycle/assets/{asset discrepancy}",
-    "/temple/assets/lifecycle/assets/{asset fault reported}",
-    "/temple/assets/lifecycle/assets/{asset no custodian}",
-    "/temple/assets/lifecycle/assets/{asset not verified}",
-    "/temple/assets/lifecycle/assets/{asset repair closed}",
-    "/temple/assets/lifecycle/assets/{asset repaired}",
-    "/temple/assets/lifecycle/assets/{asset to send away}",
-    "/temple/assets/lifecycle/assets/{asset verified}",
-    "/temple/assets/lifecycle/tags/{tag}",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/lifecycle/depreciation": {
-   "status": 200,
-   "forms": [],
-   "links": [
-    "/temple/assets",
-    "/temple/assets/lifecycle",
-    "/temple/assets/register",
-    "/temple/assets/repairs",
-    "/temple/assets/report"
-   ]
+   "status": 403
   },
   "/temple/assets/bills": {
    "status": 404
@@ -11198,10 +11361,7 @@
    "status": 404
   },
   "navigation": [
-   "/temple/assets",
-   "/temple/assets/lifecycle",
-   "/temple/assets/register",
-   "/temple/assets/repairs",
+   "/temple/assets/mine",
    "/temple/assets/report"
   ]
  },
@@ -11241,7 +11401,33 @@
   },
   "/temple/assets/items/{asset no custodian}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -11253,7 +11439,33 @@
   },
   "/temple/assets/items/{asset not verified}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset not verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -11265,7 +11477,33 @@
   },
   "/temple/assets/items/{asset verified}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -11278,7 +11516,33 @@
   },
   "/temple/assets/items/{asset discrepancy}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset discrepancy}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -11290,7 +11554,33 @@
   },
   "/temple/assets/items/{asset repair closed}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset repair closed}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/assets",
     "/temple/assets/bills",
@@ -11605,6 +11895,7 @@
     "/temple/assets/lifecycle",
     "/temple/assets/register",
     "/temple/assets/repairs",
+    "/temple/assets/report",
     "/temple/assets/work-orders/{order assigned}",
     "/temple/assets/work-orders/{order closed}",
     "/temple/assets/work-orders/{order repaired}",
@@ -11612,10 +11903,78 @@
    ]
   },
   "/temple/assets/report": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/bills",
+    "/temple/assets/lifecycle",
+    "/temple/assets/register",
+    "/temple/assets/repairs"
+   ]
   },
   "/temple/assets/report/{asset verified}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/bills",
+    "/temple/assets/lifecycle",
+    "/temple/assets/register",
+    "/temple/assets/repairs"
+   ]
   },
   "/temple/assets/lifecycle/planned": {
    "status": 200,
@@ -11696,7 +12055,9 @@
   "/temple": {
    "status": 200,
    "forms": [],
-   "links": []
+   "links": [
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets": {
    "status": 404
@@ -11783,10 +12144,74 @@
    "status": 404
   },
   "/temple/assets/report": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/report/{asset verified}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/lifecycle/planned": {
    "status": 403
@@ -11806,13 +12231,18 @@
   "/temple/assets/check?asset={asset not verified}": {
    "status": 404
   },
-  "navigation": []
+  "navigation": [
+   "/temple/assets/mine",
+   "/temple/assets/report"
+  ]
  },
  "gate verifier (no access)": {
   "/temple": {
    "status": 200,
    "forms": [],
-   "links": []
+   "links": [
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets": {
    "status": 404
@@ -11899,10 +12329,74 @@
    "status": 404
   },
   "/temple/assets/report": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset no custodian}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/report/{asset verified}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/assets/faults",
+     "method": "post",
+     "fixed": {
+      "asset": "{asset verified}",
+      "requestKey": "wo-{key}"
+     },
+     "fields": {
+      "description": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "severity": {
+       "type": "radio",
+       "required": true,
+       "choices": [
+        "normal (chosen)",
+        "high",
+        "urgent"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/assets",
+    "/temple/assets/mine",
+    "/temple/assets/report"
+   ]
   },
   "/temple/assets/lifecycle/planned": {
    "status": 403
@@ -11922,7 +12416,10 @@
   "/temple/assets/check?asset={asset not verified}": {
    "status": 404
   },
-  "navigation": []
+  "navigation": [
+   "/temple/assets/mine",
+   "/temple/assets/report"
+  ]
  },
  "other temple asset custodian": {
   "/temple": {

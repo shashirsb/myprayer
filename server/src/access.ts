@@ -126,6 +126,8 @@ export interface Store {
   firstHires?(jurisdiction: string): Promise<RosterRequest[]>;
   audit(event: Audit): Promise<void>;
 }
+// Roles whose holders a contractor may be shown by name: whoever gives them a repair, signs it off or pays the bill.
+const contractorContacts = new Set(['maintenance-administrator', 'maintenance-supervisor', 'works-certifier', 'executive-officer', 'accountant']);
 export class AccessError extends Error {
   readonly status: number;
   constructor(status: number, message: string) {
@@ -1167,7 +1169,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     async roleHolders(raw: string, institution: string, roles: string[], jurisdiction?: string): Promise<Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string; title?: string }[]>> {
       const { account, assignment: a } = await context(raw);
       const out: Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string; title?: string }[]> = {};
-      if (!a || !store.staffAt || a.contract || !roles.length) return out;
+      if (!a || !store.staffAt || !roles.length) return out;
+      // A contractor sees only the people who give out, check and sign off their work (names and work mobiles), never the wider roster (Shashi 2026-12-20).
+      if (a.contract) { roles = roles.filter(r => contractorContacts.has(r)); out.limited = []; }
+      if (!roles.length) return out;
       const ownWorkspace = assignmentWorkspace(a.role);
       const now = clock();
       const people = (await store.staffAt(institution).catch(() => [])).filter(p => p.enabled && !p.developmentTester);
