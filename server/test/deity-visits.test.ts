@@ -218,7 +218,7 @@ test('where the Executive Officer decides rates (EO-final temples), the bell lis
   const items = async (role: string) => {
     const nav = [{ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: [], links: [{ label: 'Deity Home Booking', href: '/temple/deity-visits' }] }] as unknown as Parameters<typeof workload>[0];
     const board = workload(nav, new Map(), role, true);
-    templeWork(board.read, { deityVisits: { overview: async () => overview }, ritualOps: { overview: async () => ({ can: {} }) }, accounts: { overview: async () => ({ can: { decideRefund: false }, gateApprovals: [], refundApprovals: [], maps: [], exceptions: [], unsettled: [], unexported: 0 }) } } as unknown as Parameters<typeof templeWork>[1], 'session', roleTemplate(role, true).filter(p => role !== 'executive-officer' || ['tariff.approve', 'refund.approve'].includes(p)));
+    templeWork(board.read, { deityVisits: { overview: async () => overview }, ritualOps: { overview: async () => ({ can: {} }) }, amenityOps: { overview: async () => ({ points: [], services: [], can: {}, personId: 'eo', mode: 'office' }) }, accounts: { overview: async () => ({ can: { decideRefund: false }, gateApprovals: [], refundApprovals: [], maps: [], exceptions: [], unsettled: [], unexported: 0 }) } } as unknown as Parameters<typeof templeWork>[1], 'session', roleTemplate(role, true).filter(p => role !== 'executive-officer' || ['tariff.approve', 'refund.approve'].includes(p)));
     const v = await board.collect();
     assert.equal(v.incomplete, false);
     return v.approvals.map(a => a.href);
