@@ -1364,3 +1364,9 @@ main:has([data-am-page^="tenders"]) .eticket-path.works-card .works-rows{list-st
 .report-type{border-top:1px solid #e3e3e3;padding:14px 0 4px;margin-top:6px}
 .report-type>h3{font-size:18px;margin:0 0 4px}
 .report-type .report-downloads{margin:6px 0 10px}
+.pa-card .table-wrap{overflow-x:auto;max-width:100%}
+@media (max-width:640px){.pa-card .report-table th[scope=row]{white-space:normal;min-width:140px}}
+.pa-card[data-pa=downloads] .pa-job{flex-wrap:wrap}
+.pa-card[data-pa=downloads] .pa-actions{margin:0;min-width:0}
+.pa-card[data-pa=downloads] .pa-job>div{max-width:100%}
+main:has([data-am-page]) .pa-card[data-pa=downloads] .pa-job>div:last-child{max-width:100%;flex:1 1 auto}
