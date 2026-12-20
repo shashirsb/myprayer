@@ -8,5 +8,5 @@ const port = Number(process.env.PORT ?? 8093);
 const world = await oversightContractWorld();
 const out = process.argv[2] ?? '/tmp/oversight-sessions.json';
 const ids = Object.fromEntries(Object.entries(world.records).map(([k, v]) => [k, (v as { id?: string })?.id ?? null]));
-writeFileSync(out, JSON.stringify({ port, code: world.code, temple: world.temple, today: world.today, sessions: world.sessions, ids }, null, 1));
+writeFileSync(out, JSON.stringify({ port, temple: world.temple, today: world.today, sessions: world.sessions, ids }, null, 1));
 (world.h as unknown as { server: import('node:http').Server }).server.listen(port, () => console.log('Oversight preview on http://localhost:' + port));
