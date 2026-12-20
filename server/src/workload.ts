@@ -193,8 +193,6 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.can.decideRefund) {
       for (const o of v.refundApprovals) if (o.approval && o.approval.check && o.approval.requestedBy !== v.personId && o.approval.check.by !== v.personId)
         notify('Refund · ' + rupees(o.approval.amountMinor), approvalLink('/temple/hospitality-accounts', o.id));
-      for (const a of v.gateApprovals) if (a.status === 'awaiting_eo' && a.requestedBy !== v.personId && a.check?.by !== v.personId)
-        notify('Refund · ' + rupees(a.amountMinor), approvalLink('/temple/hospitality-accounts', a.id));
     }
     add(v.exceptions.length, 'Account exceptions', 'urgent');
     add(v.unsettled.length, 'Unsettled entries');
