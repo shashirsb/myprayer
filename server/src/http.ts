@@ -464,6 +464,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       tenders: !!hospitality && has(...tendersPolicy.permissions.read, tendersPolicy.permissions.evaluate, tendersPolicy.permissions.award, tendersPolicy.permissions.contractor),
       // Jewellery and heritage (module 15): register readers and ritual recipients.
       heritage: !!hospitality?.heritage && has(...heritagePolicy.permissions.read, heritagePolicy.permissions.recipient),
+      // Its pages by job: the whole register (everyone but a priest), the decisions board (administrator, EO, approvers), recording new ornaments.
+      heritageRegister: !!hospitality?.heritage && has(...heritagePolicy.permissions.read),
+      heritageBoard: !!hospitality?.heritage && has(heritagePolicy.permissions.approve, heritagePolicy.permissions.authorise, 'registry.module.request'),
+      heritageIntake: !!hospitality?.heritage && has(heritagePolicy.permissions.custody),
       // Pilgrim amenities (mirrors src/amenities-ops.ts overview: readers, supervisors, counter attendants, barbers and priests).
       amenities: !!hospitality && has(...amenityPolicy.permissions.read, amenityPolicy.permissions.supervise, amenityPolicy.permissions.operate, amenityPolicy.permissions.perform),
       // Its pages by job: the whole board (counters, prices, services, routes), the claims and counts, a counter, a chair.

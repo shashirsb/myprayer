@@ -10,7 +10,7 @@ import { roleLabel } from './module-milestones.ts';
 
 const e = escapeHtml;
 // The temple roles whose holders appear on heritage screens (who records, holds, values, approves, asks, receives and insures).
-export const heritageRoles = ['access-administrator', 'asset-custodian', 'asset-valuer', 'executive-officer', 'appointed-administrator', 'finance-approver', 'ritual-lead', 'ritual-worker', 'module-supervisor', 'accountant'];
+export const heritageRoles = ['heritage-administrator', 'access-administrator', 'asset-custodian', 'asset-valuer', 'executive-officer', 'appointed-administrator', 'finance-approver', 'ritual-lead', 'ritual-worker', 'module-supervisor', 'accountant'];
 // Who authorises a ritual issue (policy.approve) and who approves money decisions (adjustment.approve): at an EO-final temple the Executive
 // Officer holds both; elsewhere the appointed administrator authorises and the finance approver approves (src/roles.ts templates).
 export const authoriserRoles = (eoFinal?: boolean) => eoFinal ? ['executive-officer'] : ['appointed-administrator', 'executive-officer'];
