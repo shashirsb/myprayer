@@ -66,7 +66,7 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
   const leaseFacts = (l: Lease) => ({ lease: l.id, leaseNumber: l.number, property: l.propertyId });
   // An approval by a different authorised approver with a current authority instrument (LR-3 style); self-review refused explicitly.
   async function approverFor(op: Operation, place: Place, proposedBy: string, amountMinor: number, record: string, facts: Record<string, string | number | boolean>) {
-    const extra = { initiatorPersonId: proposedBy, amountMinor };
+    const extra = { initiatorPersonId: proposedBy, amountMinor: estatePolicy.permissions.approvalAmountLimit ? amountMinor : 0 };
     if (proposedBy === op.actor.personId && can(op, P.approve, place, { ...extra, initiatorPersonId: proposedBy + ':other' })) return refuse(op, 'self_review_refused', 403, place, record, facts);
     if (!can(op, P.approve, place, extra) && can(op, P.approve, place, { ...extra, amountMinor: 0 })) return refuse(op, 'authority_limit_exceeded', 403, place, record, facts);
     await require(op, [P.approve], place, record, extra);

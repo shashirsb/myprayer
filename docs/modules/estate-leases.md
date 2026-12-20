@@ -42,8 +42,7 @@ property (partial unique index on `open`); one demand per `(leaseId, period)`; o
 
 - **Temple scope.** Every read and write is checked with the role policy on the record's own temple. Another temple's record is refused like a
   missing one and the refusal is evidenced in the actor's own temple without the foreign record reference.
-- **Independent activation.** `estate.lease.approve` is an authority action: a current authority instrument whose amount limit covers the
-  monthly rent (`authority_limit_exceeded` otherwise), and never the proposer (`self_review_refused`), even when that person holds both roles.
+- **Independent activation.** `estate.lease.approve` is an authority action: a current authority instrument and never the proposer. **No rent or term limit applies** (Shashi, 2026-12-20: "There is no limit"); the amount limit on an instrument is not applied to lease, renewal, revision or auction decisions (`approvalAmountLimit: false` in `src/estate-policy.ts`) (`self_review_refused`), even when that person holds both roles.
   A rejection frees the property for a new proposal.
 - **Demands exactly once.** Only on an active lease (`lease_not_active`), for a month inside the term (`period_outside_term`) that has begun
   (`period_not_started`). The same request replays; any other request for that month is refused (`demand_already_raised`), including racing ones.
@@ -77,7 +76,7 @@ phone numbers, and no receipt references.
 |---|---|---|
 | LR-1 | Estate clerk registers property in 7 demo kinds; permanent `{code}/PRP/n`; temple reference unique per temple | Kinds, reference scheme (survey/khata), what is registered |
 | LR-2 | Estate clerk proposes; monthly rent; 1–60 month term from the first of a month (up to 12 months back); due day 1–28; one open lease per property | Lease terms, auction/tender rules, deposits, escalation, deed |
-| LR-3 | Appointed administrator with `estate.lease.approve` and an instrument covering the rent; never the proposer | Sanctioning authority and value limits (e.g. Commissioner for long leases) |
+| LR-3 | Appointed administrator with `estate.lease.approve` and an instrument covering the rent; never the proposer | Sanctioning authority. Value limits: none, by decision of 2026-12-20 |
 | LR-4 | One demand per lease and month, for the agreed rent, once the month has begun | Demand calendar, GST, late fee |
 | LR-5 | Accountant records manual or synthetic receipts; part payments; never above the outstanding amount | Collection channels, counter receipts, live payments |
 | LR-6 | Overdue from the day after the due date; ageing 1–30, 31–90, over 90 days | Grace period, interest, notices |

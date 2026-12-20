@@ -149,7 +149,7 @@ test('lease journey: property, lease proposal, independent activation, one deman
   assert.match((await h.request('/temple/estate/properties/' + prop.id, x.clerk.a)).text, /data-property-detail="[^"]+:leased"/);
 });
 
-test('rejection and authority limits: a rejected lease frees the property; rent above the approver\'s instrument is refused', async () => {
+test('rejection and no rent limit: a rejected lease frees the property; any rent is approved by an approver with an instrument', async () => {
   const x = await estateWorld();
   const { w } = x;
   const prop = (await w.ok(x.property())).property;
@@ -157,11 +157,10 @@ test('rejection and authority limits: a rejected lease frees the property; rent 
   const rejected = await w.ok(x.decide(first.id, 'reject'), 200);
   assert.equal(rejected.lease.status, 'rejected'); assert.equal(rejected.lease.open, undefined);
   assert.equal((await x.demand(first.id, '2026-11')).json().error, 'lease_not_active');
-  // The property is still vacant and can be proposed again; a monthly rent above the synthetic ₹50,000 instrument cannot be approved by it.
+  // The property is still vacant and can be proposed again. There is no rent limit on lease approval (Shashi, 2026-12-20): ₹60,000 and ₹1,00,000 a month are approved.
   const big = (await w.ok(x.propose(prop.id, { rent: '60000' }))).lease;
-  const limited = await x.decide(big.id);
-  assert.equal(limited.status, 403); assert.equal(limited.json().error, 'authority_limit_exceeded');
-  assert.equal((await x.events()).filter(e => e.action === 'estate.lease.decide' && e.reason === 'authority_limit_exceeded').length, 1);
+  assert.equal((await x.decide(big.id)).status, 200);
+  assert.equal((await x.events()).filter(e => e.reason === 'authority_limit_exceeded').length, 0);
 });
 
 test('temple isolation and Ministry scope: own records only; jurisdiction-scoped arrears without lessee details', async () => {
@@ -265,7 +264,7 @@ test('rent demand with a missing or unrelated lease remains readable without a r
 
 // Regression (Shashi, 2026-12-20): the card named the approver, but the approver saw no button and the bell said nothing, because the rent was above the
 // limit on their authority order. The named approver must always either have the decision on the lease page and in the bell, or be told exactly why not.
-test('the named lease approver sees the decision and the bell count, or is told the rent is above their limit', async () => {
+test('the named lease approver sees the decision and the bell count for any rent', async () => {
   const x = await estateWorld();
   const { w, h } = x;
   const bell = async (who: string) => {
@@ -288,14 +287,11 @@ test('the named lease approver sees the decision and the bell count, or is told 
   assert.doesNotMatch(JSON.stringify(await bell(x.clerk.a)), new RegExp(normal.id));
   assert.doesNotMatch((await h.request('/temple/estate/leases/' + normal.id, x.clerk.a)).text, /name="decision" value="approve"/);
   await w.ok(x.decide(normal.id), 200);
-  // 3. Above the limit: no approve form (the service would refuse), but the lease page, Property today and the bell all say so.
+  // 3. No rent limit: ₹1,00,000 a month shows the approve form and the bell count to the approver, and is approved (Shashi, 2026-12-20).
   const prop2 = (await w.ok(x.property())).property;
-  const big = (await w.ok(x.propose(prop2.id, { rent: '60000' }))).lease;
+  const big = (await w.ok(x.propose(prop2.id, { rent: '100000' }))).lease;
   const bigPage = await h.request('/temple/estate/leases/' + big.id, x.approver.a);
-  assert.match(bigPage.text, /data-over-limit/); assert.match(bigPage.text, /above your approval limit/i); assert.doesNotMatch(bigPage.text, /name="decision" value="approve"/);
-  assert.match(bigPage.text, /₹50,000\.00 a month/);
-  assert.match((await h.request('/temple/estate', x.approver.a)).text, new RegExp(`data-estate-over-limit="${big.number.replace(/[/]/g, '\\/')}"`));
-  const items = await bell(x.approver.a);
-  assert.ok(items.some(i => i.href.includes(big.id)), 'the bell lists the lease above the limit');
-  assert.equal((await x.decide(big.id)).json().error, 'authority_limit_exceeded');
+  assert.match(bigPage.text, /name="decision" value="approve"/); assert.doesNotMatch(bigPage.text, /data-over-limit/);
+  assert.match(JSON.stringify(await bell(x.approver.a)), new RegExp(big.id));
+  assert.equal((await x.decide(big.id)).status, 200);
 });
