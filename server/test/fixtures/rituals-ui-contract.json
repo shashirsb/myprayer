@@ -1,0 +1,5581 @@
+{
+ "ritual lead": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals?from={day}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/blackouts": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/sources": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/qualifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/notifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/assign",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual no priest}",
+      "requestKey": "asg-{key}"
+     },
+     "fields": {
+      "priest": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/cancel",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual no priest}",
+      "requestKey": "cnl-VwE9J8VXJTKE6331"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "priest-unavailable",
+        "temple-closure",
+        "scheduled-in-error",
+        "devotee-request",
+        "festival-change",
+        "other"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/reschedule",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual no priest}",
+      "requestKey": "rsc-qaBmLDuix_gZ-HWc"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/assign",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual with priest}",
+      "requestKey": "asg-{key}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "priest": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/cancel",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual with priest}",
+      "requestKey": "cnl-0KfPkHZtkmvMuzM0"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "priest-unavailable",
+        "temple-closure",
+        "scheduled-in-error",
+        "devotee-request",
+        "festival-change",
+        "other"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/reschedule",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual with priest}",
+      "requestKey": "rsc-tTI1yb8G4H-Mi9kx"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/ritual-operations": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ritual-ops/endowments/record",
+     "method": "post",
+     "fixed": {},
+     "fields": {}
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations/report",
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/deity-visits": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/book",
+    "/temple/deity-visits/book?deity={deity}&from={day}",
+    "/temple/deity-visits/deities",
+    "/temple/deity-visits/visits/{visit}",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/book": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits",
+     "method": "post",
+     "fixed": {
+      "requestKey": "dhb-{key}"
+     },
+     "fields": {
+      "from": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "to": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "(\\+91|0)?[6-9][0-9 \\-]{9,12}",
+       "maxlength": "16",
+       "inputmode": "tel"
+      },
+      "address": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "8",
+       "maxlength": "300"
+      },
+      "occasion": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "payment.mode": {
+       "type": "radio",
+       "choices": [
+        "cash (chosen)",
+        "upi",
+        "later"
+       ]
+      },
+      "payment.reference": {
+       "type": "text",
+       "maxlength": "64"
+      },
+      "deity": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{deity}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/deities": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits/cancel",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/deity-visits/send",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "carriedBy": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "vehicle": {
+       "type": "text",
+       "maxlength": "30"
+      },
+      "items": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      },
+      "condition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/visits/{visit}/receipt",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits/visits/{visit}"
+   ]
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/deity-visits",
+   "/temple/rituals"
+  ]
+ },
+ "ritual lead at the other temple": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals?from={day}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/blackouts": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/sources": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/qualifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/notifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ritual-ops/endowments/record",
+     "method": "post",
+     "fixed": {},
+     "fields": {}
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations/report",
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/deity-visits": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/deities",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/book": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/deities",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/deities": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 404
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 404
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/deity-visits",
+   "/temple/rituals"
+  ]
+ },
+ "priest (assigned)": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals?from={day}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/blackouts": {
+   "status": 404
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 404
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/deity-visits": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/book",
+    "/temple/deity-visits/book?deity={deity}&from={day}",
+    "/temple/deity-visits/deities",
+    "/temple/deity-visits/visits/{visit}",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/book": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits",
+     "method": "post",
+     "fixed": {
+      "requestKey": "dhb-{key}"
+     },
+     "fields": {
+      "from": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "to": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "(\\+91|0)?[6-9][0-9 \\-]{9,12}",
+       "maxlength": "16",
+       "inputmode": "tel"
+      },
+      "address": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "8",
+       "maxlength": "300"
+      },
+      "occasion": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "payment.mode": {
+       "type": "radio",
+       "choices": [
+        "cash (chosen)",
+        "upi",
+        "later"
+       ]
+      },
+      "payment.reference": {
+       "type": "text",
+       "maxlength": "64"
+      },
+      "deity": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{deity}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/deities": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits/send",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "carriedBy": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "vehicle": {
+       "type": "text",
+       "maxlength": "30"
+      },
+      "items": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      },
+      "condition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/visits/{visit}/receipt",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits/visits/{visit}"
+   ]
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/deity-visits",
+   "/temple/rituals"
+  ]
+ },
+ "second priest": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals?from={day}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/blackouts": {
+   "status": 404
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 404
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/deity-visits": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/book",
+    "/temple/deity-visits/book?deity={deity}&from={day}",
+    "/temple/deity-visits/deities",
+    "/temple/deity-visits/visits/{visit}",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/book": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits",
+     "method": "post",
+     "fixed": {
+      "requestKey": "dhb-{key}"
+     },
+     "fields": {
+      "from": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "to": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "(\\+91|0)?[6-9][0-9 \\-]{9,12}",
+       "maxlength": "16",
+       "inputmode": "tel"
+      },
+      "address": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "8",
+       "maxlength": "300"
+      },
+      "occasion": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "payment.mode": {
+       "type": "radio",
+       "choices": [
+        "cash (chosen)",
+        "upi",
+        "later"
+       ]
+      },
+      "payment.reference": {
+       "type": "text",
+       "maxlength": "64"
+      },
+      "deity": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{deity}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/deities": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits/send",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "carriedBy": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "vehicle": {
+       "type": "text",
+       "maxlength": "30"
+      },
+      "items": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      },
+      "condition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/visits/{visit}/receipt",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits/visits/{visit}"
+   ]
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/deity-visits",
+   "/temple/rituals"
+  ]
+ },
+ "visiting priest": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals?from={day}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/blackouts": {
+   "status": 404
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/notifications",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 404
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/deity-visits": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/book",
+    "/temple/deity-visits/book?deity={deity}&from={day}",
+    "/temple/deity-visits/deities",
+    "/temple/deity-visits/visits/{visit}",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/book": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits",
+     "method": "post",
+     "fixed": {
+      "requestKey": "dhb-{key}"
+     },
+     "fields": {
+      "from": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "to": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "(\\+91|0)?[6-9][0-9 \\-]{9,12}",
+       "maxlength": "16",
+       "inputmode": "tel"
+      },
+      "address": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "8",
+       "maxlength": "300"
+      },
+      "occasion": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "payment.mode": {
+       "type": "radio",
+       "choices": [
+        "cash (chosen)",
+        "upi",
+        "later"
+       ]
+      },
+      "payment.reference": {
+       "type": "text",
+       "maxlength": "64"
+      },
+      "deity": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{deity}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/deities": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits/send",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "carriedBy": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "vehicle": {
+       "type": "text",
+       "maxlength": "30"
+      },
+      "items": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      },
+      "condition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/visits/{visit}/receipt",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits/visits/{visit}"
+   ]
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/deity-visits",
+   "/temple/rituals"
+  ]
+ },
+ "executive officer": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals?from={day}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/blackouts": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/blackouts",
+     "method": "post",
+     "fixed": {
+      "requestKey": "blk-{key}"
+     },
+     "fields": {
+      "day": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "grahana",
+        "shuddhi",
+        "festival-closure",
+        "repairs",
+        "administrative",
+        "other"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/blackouts/lift",
+     "method": "post",
+     "fixed": {
+      "day": "{day}",
+      "requestKey": "lft-2jiyAbfl9C0V-7E-"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/sources": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/sources",
+     "method": "post",
+     "fixed": {
+      "requestKey": "src-{key}"
+     },
+     "fields": {
+      "title": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "120"
+      },
+      "publisher": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "edition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "60"
+      },
+      "validFrom": {
+       "type": "date",
+       "required": true
+      },
+      "validTo": {
+       "type": "date",
+       "required": true
+      },
+      "entries": {
+       "type": "textarea",
+       "required": true
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/qualifications": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/qualifications",
+     "method": "post",
+     "fixed": {
+      "requestKey": "qal-AsLLkypXYcO4sG0B"
+     },
+     "fields": {
+      "evidence": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "validUntil": {
+       "type": "date"
+      },
+      "person": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      },
+      "code": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "agama-shaiva",
+        "agama-pancharatra",
+        "agama-vaikhanasa",
+        "veda-rudram",
+        "archane-sahasranama",
+        "homa",
+        "utsava-procession"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/seva-profiles",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "required[]": {
+       "type": "checkbox",
+       "choices": [
+        "agama-shaiva",
+        "agama-pancharatra",
+        "agama-vaikhanasa",
+        "veda-rudram",
+        "archane-sahasranama",
+        "homa",
+        "utsava-procession"
+       ]
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}",
+        "{id}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/notifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/ritual-operations": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ritual-ops/rates",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rrt-Tzpos3exWQvFhQzX"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]+(\\.[0-9]{1,2})?",
+       "max": "5000",
+       "inputmode": "decimal"
+      },
+      "effectiveFrom": {
+       "type": "date",
+       "required": true
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}",
+        "{id}"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/ritual-ops/windows",
+     "method": "post",
+     "fixed": {
+      "requestKey": "win-FXw1zcm3snbfa_85"
+     },
+     "fields": {
+      "day": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "from": {
+       "type": "time",
+       "required": true
+      },
+      "to": {
+       "type": "time",
+       "required": true
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "grahana",
+        "shuddhi",
+        "festival-closure",
+        "repairs",
+        "administrative",
+        "other"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations/report",
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/deity-visits": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/book",
+    "/temple/deity-visits/book?deity={deity}&from={day}",
+    "/temple/deity-visits/deities",
+    "/temple/deity-visits/visits/{visit}",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/book": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits",
+     "method": "post",
+     "fixed": {
+      "requestKey": "dhb-{key}"
+     },
+     "fields": {
+      "from": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "to": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "(\\+91|0)?[6-9][0-9 \\-]{9,12}",
+       "maxlength": "16",
+       "inputmode": "tel"
+      },
+      "address": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "8",
+       "maxlength": "300"
+      },
+      "occasion": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "payment.mode": {
+       "type": "radio",
+       "choices": [
+        "cash (chosen)",
+        "upi",
+        "later"
+       ]
+      },
+      "payment.reference": {
+       "type": "text",
+       "maxlength": "64"
+      },
+      "deity": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{deity}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/deities": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits/deities",
+     "method": "post",
+     "fixed": {
+      "requestKey": "dhd-{key}"
+     },
+     "fields": {
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      },
+      "rate": {
+       "type": "text",
+       "required": true,
+       "inputmode": "decimal"
+      },
+      "maxDays": {
+       "type": "number",
+       "required": true,
+       "min": "1",
+       "max": "30"
+      },
+      "note": {
+       "type": "text",
+       "maxlength": "200"
+      }
+     }
+    },
+    {
+     "action": "/v1/deity-visits/deities/rate",
+     "method": "post",
+     "fixed": {
+      "deity": "{deity}"
+     },
+     "fields": {
+      "rate": {
+       "type": "text",
+       "required": true,
+       "inputmode": "decimal"
+      },
+      "maxDays": {
+       "type": "number",
+       "required": true,
+       "min": "1",
+       "max": "30"
+      }
+     }
+    },
+    {
+     "action": "/v1/deity-visits/deities/status",
+     "method": "post",
+     "fixed": {
+      "deity": "{deity}",
+      "status": "paused"
+     },
+     "fields": {}
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits/cancel",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/deity-visits/send",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "carriedBy": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "vehicle": {
+       "type": "text",
+       "maxlength": "30"
+      },
+      "items": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      },
+      "condition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/visits/{visit}/receipt",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits/visits/{visit}"
+   ]
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/deity-visits",
+   "/temple/rituals"
+  ]
+ },
+ "rituals administrator": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals?from={day}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/occurrences",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rit-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "location": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly",
+        "festival",
+        "tithi"
+       ]
+      },
+      "tithi": {
+       "type": "select",
+       "choices": [
+        "",
+        "prathama",
+        "dwitiya",
+        "tritiya",
+        "chaturthi",
+        "panchami",
+        "shashthi",
+        "saptami",
+        "ashtami",
+        "navami",
+        "dashami",
+        "ekadashi",
+        "dwadashi",
+        "trayodashi",
+        "chaturdashi",
+        "purnima",
+        "amavasya"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/blackouts": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/blackouts",
+     "method": "post",
+     "fixed": {
+      "requestKey": "blk-{key}"
+     },
+     "fields": {
+      "day": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "grahana",
+        "shuddhi",
+        "festival-closure",
+        "repairs",
+        "administrative",
+        "other"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/blackouts/lift",
+     "method": "post",
+     "fixed": {
+      "day": "{day}",
+      "requestKey": "lft-2wDzomsaUmto__GB"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/sources": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/sources",
+     "method": "post",
+     "fixed": {
+      "requestKey": "src-{key}"
+     },
+     "fields": {
+      "title": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "120"
+      },
+      "publisher": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "edition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "60"
+      },
+      "validFrom": {
+       "type": "date",
+       "required": true
+      },
+      "validTo": {
+       "type": "date",
+       "required": true
+      },
+      "entries": {
+       "type": "textarea",
+       "required": true
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/qualifications": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/seva-profiles",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "required[]": {
+       "type": "checkbox",
+       "choices": [
+        "agama-shaiva",
+        "agama-pancharatra",
+        "agama-vaikhanasa",
+        "veda-rudram",
+        "archane-sahasranama",
+        "homa",
+        "utsava-procession"
+       ]
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}",
+        "{id}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/notifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/assign",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual no priest}",
+      "requestKey": "asg-{key}"
+     },
+     "fields": {
+      "priest": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/cancel",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual no priest}",
+      "requestKey": "cnl-juLR-OAhH4mi0xaO"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "priest-unavailable",
+        "temple-closure",
+        "scheduled-in-error",
+        "devotee-request",
+        "festival-change",
+        "other"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/reschedule",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual no priest}",
+      "requestKey": "rsc-n4MBjb3ioia900iz"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/assign",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual with priest}",
+      "requestKey": "asg-{key}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "priest": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-barber",
+        "demo-module-admin",
+        "demo-operator",
+        "demo-priest",
+        "demo-second-barber",
+        "demo-second-priest",
+        "demo-visiting-priest"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/cancel",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual with priest}",
+      "requestKey": "cnl-lIFMF0jpGfuAENQx"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "priest-unavailable",
+        "temple-closure",
+        "scheduled-in-error",
+        "devotee-request",
+        "festival-change",
+        "other"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/rituals/reschedule",
+     "method": "post",
+     "fixed": {
+      "occurrence": "{ritual with priest}",
+      "requestKey": "rsc-0ozm5X8ulYzOmTi9"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "start": {
+       "type": "time",
+       "required": true
+      },
+      "durationMinutes": {
+       "type": "text",
+       "pattern": "\\d{1,3}",
+       "inputmode": "numeric"
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/new",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/ritual-operations": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/ritual-ops/endowments/record",
+     "method": "post",
+     "fixed": {},
+     "fields": {}
+    },
+    {
+     "action": "/v1/ritual-ops/rates",
+     "method": "post",
+     "fixed": {
+      "requestKey": "rrt-Q3ru3QKwGiz6e0JG"
+     },
+     "fields": {
+      "amount": {
+       "type": "text",
+       "required": true,
+       "pattern": "[0-9]+(\\.[0-9]{1,2})?",
+       "max": "5000",
+       "inputmode": "decimal"
+      },
+      "effectiveFrom": {
+       "type": "date",
+       "required": true
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "seva": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{id}",
+        "{id}",
+        "{id}"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/ritual-ops/windows",
+     "method": "post",
+     "fixed": {
+      "requestKey": "win-rFXkvVo0f4QbWI7Z"
+     },
+     "fields": {
+      "day": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "from": {
+       "type": "time",
+       "required": true
+      },
+      "to": {
+       "type": "time",
+       "required": true
+      },
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "grahana",
+        "shuddhi",
+        "festival-closure",
+        "repairs",
+        "administrative",
+        "other"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations/report",
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/deity-visits": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/book",
+    "/temple/deity-visits/book?deity={deity}&from={day}",
+    "/temple/deity-visits/deities",
+    "/temple/deity-visits/visits/{visit}",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/book": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits",
+     "method": "post",
+     "fixed": {
+      "requestKey": "dhb-{key}"
+     },
+     "fields": {
+      "from": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "to": {
+       "type": "date",
+       "required": true,
+       "min": "{day}"
+      },
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "phone": {
+       "type": "text",
+       "required": true,
+       "pattern": "(\\+91|0)?[6-9][0-9 \\-]{9,12}",
+       "maxlength": "16",
+       "inputmode": "tel"
+      },
+      "address": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "8",
+       "maxlength": "300"
+      },
+      "occasion": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "payment.mode": {
+       "type": "radio",
+       "choices": [
+        "cash (chosen)",
+        "upi",
+        "later"
+       ]
+      },
+      "payment.reference": {
+       "type": "text",
+       "maxlength": "64"
+      },
+      "deity": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{deity}"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/deities": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits/deities",
+     "method": "post",
+     "fixed": {
+      "requestKey": "dhd-{key}"
+     },
+     "fields": {
+      "name": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      },
+      "rate": {
+       "type": "text",
+       "required": true,
+       "inputmode": "decimal"
+      },
+      "maxDays": {
+       "type": "number",
+       "required": true,
+       "min": "1",
+       "max": "30"
+      },
+      "note": {
+       "type": "text",
+       "maxlength": "200"
+      }
+     }
+    },
+    {
+     "action": "/v1/deity-visits/deities/rate",
+     "method": "post",
+     "fixed": {
+      "deity": "{deity}"
+     },
+     "fields": {
+      "rate": {
+       "type": "text",
+       "required": true,
+       "inputmode": "decimal"
+      },
+      "maxDays": {
+       "type": "number",
+       "required": true,
+       "min": "1",
+       "max": "30"
+      }
+     }
+    },
+    {
+     "action": "/v1/deity-visits/deities/status",
+     "method": "post",
+     "fixed": {
+      "deity": "{deity}",
+      "status": "paused"
+     },
+     "fields": {}
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/deity-visits/cancel",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/deity-visits/send",
+     "method": "post",
+     "fixed": {
+      "visit": "{visit}"
+     },
+     "fields": {
+      "carriedBy": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "80"
+      },
+      "vehicle": {
+       "type": "text",
+       "maxlength": "30"
+      },
+      "items": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      },
+      "condition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "200"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/visits/{visit}/receipt",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits/visits/{visit}"
+   ]
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/deity-visits",
+   "/temple/rituals"
+  ]
+ },
+ "appointed administrator": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals?from={day}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/blackouts": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/sources": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/qualifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/notifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations",
+    "/temple/rituals",
+    "/temple/rituals/blackouts",
+    "/temple/rituals/notifications",
+    "/temple/rituals/occurrences/{id}",
+    "/temple/rituals/occurrences/{ritual cancelled}",
+    "/temple/rituals/occurrences/{ritual no priest}",
+    "/temple/rituals/occurrences/{ritual with priest}",
+    "/temple/rituals/qualifications",
+    "/temple/rituals/reconciliation",
+    "/temple/rituals/sources",
+    "/temple/rituals?from={day}",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/ritual-operations": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/ritual-operations/report",
+    "/temple/rituals",
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/deity-visits": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/deities",
+    "/temple/deity-visits/visits/{visit}",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/book": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/deities": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits",
+    "/temple/deity-visits/visits/{visit}/receipt",
+    "/temple/rituals"
+   ]
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/deity-visits/visits/{visit}"
+   ]
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": [
+   "/temple/deity-visits",
+   "/temple/rituals"
+  ]
+ },
+ "grant approver": {
+  "/temple": {
+   "status": 200,
+   "forms": [],
+   "links": []
+  },
+  "/temple/rituals": {
+   "status": 404
+  },
+  "/temple/rituals?from={day}": {
+   "status": 404
+  },
+  "/temple/rituals/new": {
+   "status": 404
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 404
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 404
+  },
+  "/temple/rituals/blackouts": {
+   "status": 404
+  },
+  "/temple/rituals/sources": {
+   "status": 404
+  },
+  "/temple/rituals/qualifications": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/rituals?milestones=1"
+   ]
+  },
+  "/temple/rituals/notifications": {
+   "status": 404
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 404
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 404
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 404
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 404
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 404
+  },
+  "/temple/ritual-operations": {
+   "status": 403
+  },
+  "/temple/deity-visits": {
+   "status": 404
+  },
+  "/temple/deity-visits/book": {
+   "status": 404
+  },
+  "/temple/deity-visits/deities": {
+   "status": 404
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 404
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 404
+  },
+  "/ministry/rituals": {
+   "status": 403
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 403
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 404
+  },
+  "/temple/rituals/festivals": {
+   "status": 404
+  },
+  "/temple/rituals/priests": {
+   "status": 404
+  },
+  "navigation": []
+ },
+ "Ministry jurisdiction reviewer": {
+  "/temple": {
+   "status": 403
+  },
+  "/temple/rituals": {
+   "status": 403
+  },
+  "/temple/rituals?from={day}": {
+   "status": 403
+  },
+  "/temple/rituals/new": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 403
+  },
+  "/temple/rituals/blackouts": {
+   "status": 403
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 403
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 403
+  },
+  "/temple/deity-visits": {
+   "status": 403
+  },
+  "/temple/deity-visits/book": {
+   "status": 403
+  },
+  "/temple/deity-visits/deities": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 403
+  },
+  "/ministry/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/ministry/rituals/sources": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-1",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/temple/rituals/calendar": {
+   "status": 403
+  },
+  "/temple/rituals/festivals": {
+   "status": 403
+  },
+  "/temple/rituals/priests": {
+   "status": 403
+  },
+  "navigation": [
+   "/ministry/rituals"
+  ]
+ },
+ "Ministry reviewer of another district": {
+  "/temple": {
+   "status": 403
+  },
+  "/temple/rituals": {
+   "status": 403
+  },
+  "/temple/rituals?from={day}": {
+   "status": 403
+  },
+  "/temple/rituals/new": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 403
+  },
+  "/temple/rituals/blackouts": {
+   "status": 403
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 403
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 403
+  },
+  "/temple/deity-visits": {
+   "status": 403
+  },
+  "/temple/deity-visits/book": {
+   "status": 403
+  },
+  "/temple/deity-visits/deities": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 403
+  },
+  "/ministry/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-2",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-c"
+   ]
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 403
+  },
+  "/ministry/rituals/sources": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-2",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-c"
+   ]
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-2",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-c"
+   ]
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules?jurisdiction=syn-dist-2",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-c"
+   ]
+  },
+  "/temple/rituals/calendar": {
+   "status": 403
+  },
+  "/temple/rituals/festivals": {
+   "status": 403
+  },
+  "/temple/rituals/priests": {
+   "status": 403
+  },
+  "navigation": [
+   "/ministry/rituals"
+  ]
+ },
+ "state oversight reader": {
+  "/temple": {
+   "status": 403
+  },
+  "/temple/rituals": {
+   "status": 403
+  },
+  "/temple/rituals?from={day}": {
+   "status": 403
+  },
+  "/temple/rituals/new": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 403
+  },
+  "/temple/rituals/blackouts": {
+   "status": 403
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 403
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 403
+  },
+  "/temple/deity-visits": {
+   "status": 403
+  },
+  "/temple/deity-visits/book": {
+   "status": 403
+  },
+  "/temple/deity-visits/deities": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 403
+  },
+  "/ministry/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/syn-temple-c",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/syn-temple-c",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/ministry/rituals/sources": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/syn-temple-c",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/syn-temple-c",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources",
+    "/ministry/rituals/temples/syn-temple-b",
+    "/ministry/rituals/temples/syn-temple-c",
+    "/ministry/rituals/temples/{temple a}"
+   ]
+  },
+  "/temple/rituals/calendar": {
+   "status": 403
+  },
+  "/temple/rituals/festivals": {
+   "status": 403
+  },
+  "/temple/rituals/priests": {
+   "status": 403
+  },
+  "navigation": [
+   "/ministry/rituals"
+  ]
+ },
+ "Ministry registry operator": {
+  "/temple": {
+   "status": 403
+  },
+  "/temple/rituals": {
+   "status": 403
+  },
+  "/temple/rituals?from={day}": {
+   "status": 403
+  },
+  "/temple/rituals/new": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 403
+  },
+  "/temple/rituals/blackouts": {
+   "status": 403
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 403
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 403
+  },
+  "/temple/deity-visits": {
+   "status": 403
+  },
+  "/temple/deity-visits/book": {
+   "status": 403
+  },
+  "/temple/deity-visits/deities": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 403
+  },
+  "/ministry/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 404
+  },
+  "/ministry/rituals/sources": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/rituals/sources",
+     "method": "post",
+     "fixed": {
+      "requestKey": "src-{key}"
+     },
+     "fields": {
+      "title": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "120"
+      },
+      "publisher": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "120"
+      },
+      "edition": {
+       "type": "text",
+       "required": true,
+       "minlength": "2",
+       "maxlength": "60"
+      },
+      "validFrom": {
+       "type": "date",
+       "required": true
+      },
+      "validTo": {
+       "type": "date",
+       "required": true
+      },
+      "entries": {
+       "type": "textarea",
+       "required": true
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    }
+   ],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/hospitality/rules/propose",
+     "method": "post",
+     "fixed": {
+      "rule": "CR-1",
+      "jurisdiction": "syn-dist-1"
+     },
+     "fields": {
+      "text": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "20",
+       "maxlength": "1200"
+      },
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "parameters.requireCatalogueApproval": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "true",
+        "false"
+       ]
+      },
+      "parameters.allowStatewideAdopted": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "true",
+        "false"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/temple/rituals/calendar": {
+   "status": 403
+  },
+  "/temple/rituals/festivals": {
+   "status": 403
+  },
+  "/temple/rituals/priests": {
+   "status": 403
+  },
+  "navigation": [
+   "/ministry/rituals"
+  ]
+ },
+ "Ministry registry approver": {
+  "/temple": {
+   "status": 403
+  },
+  "/temple/rituals": {
+   "status": 403
+  },
+  "/temple/rituals?from={day}": {
+   "status": 403
+  },
+  "/temple/rituals/new": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 403
+  },
+  "/temple/rituals/blackouts": {
+   "status": 403
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 403
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 403
+  },
+  "/temple/deity-visits": {
+   "status": 403
+  },
+  "/temple/deity-visits/book": {
+   "status": 403
+  },
+  "/temple/deity-visits/deities": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 403
+  },
+  "/ministry/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 404
+  },
+  "/ministry/rituals/sources": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/temple/rituals/calendar": {
+   "status": 403
+  },
+  "/temple/rituals/festivals": {
+   "status": 403
+  },
+  "/temple/rituals/priests": {
+   "status": 403
+  },
+  "navigation": [
+   "/ministry/rituals"
+  ]
+ },
+ "catalogue reviewer": {
+  "/temple": {
+   "status": 403
+  },
+  "/temple/rituals": {
+   "status": 403
+  },
+  "/temple/rituals?from={day}": {
+   "status": 403
+  },
+  "/temple/rituals/new": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=weekly": {
+   "status": 403
+  },
+  "/temple/rituals/new?repeat=festival": {
+   "status": 403
+  },
+  "/temple/rituals/blackouts": {
+   "status": 403
+  },
+  "/temple/rituals/sources": {
+   "status": 403
+  },
+  "/temple/rituals/qualifications": {
+   "status": 403
+  },
+  "/temple/rituals/notifications": {
+   "status": 403
+  },
+  "/temple/rituals/reconciliation": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual no priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual with priest}": {
+   "status": 403
+  },
+  "/temple/rituals/occurrences/{ritual cancelled}": {
+   "status": 403
+  },
+  "/temple/rituals/series/{series}": {
+   "status": 403
+  },
+  "/temple/ritual-operations": {
+   "status": 403
+  },
+  "/temple/deity-visits": {
+   "status": 403
+  },
+  "/temple/deity-visits/book": {
+   "status": 403
+  },
+  "/temple/deity-visits/deities": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}": {
+   "status": 403
+  },
+  "/temple/deity-visits/visits/{visit}/receipt": {
+   "status": 403
+  },
+  "/ministry/rituals": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/ministry/rituals/temples/{temple a}": {
+   "status": 404
+  },
+  "/ministry/rituals/sources": {
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/rituals",
+    "/ministry/rituals/rules",
+    "/ministry/rituals/sources"
+   ]
+  },
+  "/ministry/rituals/rules?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1": {
+   "status": 403
+  },
+  "/temple/rituals/calendar": {
+   "status": 403
+  },
+  "/temple/rituals/festivals": {
+   "status": 403
+  },
+  "/temple/rituals/priests": {
+   "status": 403
+  },
+  "navigation": [
+   "/ministry/rituals"
+  ]
+ }
+}
