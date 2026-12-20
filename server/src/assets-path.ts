@@ -27,7 +27,8 @@ export function who(people: AssetPeople | undefined, personId: string | undefine
 }
 // Name for a person id in lists and sentences; the id itself only when the roster does not know the person.
 // A worker or contractor without the roster (an empty lookup) sees "temple staff" instead of a sign-in id (laptop audit 20 Dec).
-export const nameOf = (people: AssetPeople | undefined, personId: string | undefined | null) => personId ? who(people, personId)?.name ?? (people && !Object.keys(people).length ? 'temple staff' : personId) : '';
+// `limited` marks a contractor's lookup: only the people who give out and sign off repairs are named; everyone else is "temple staff".
+export const nameOf = (people: AssetPeople | undefined, personId: string | undefined | null) => personId ? who(people, personId)?.name ?? (people && (!Object.keys(people).length || 'limited' in people) ? 'temple staff' : personId) : '';
 export function personOrId(people: AssetPeople | undefined, personId: string, role: string, heading?: string) {
   const p = who(people, personId);
   return p ? personCard(p, role, heading) : `<div class="person-card person-empty" data-person-role="${e(role)}">${heading ? `<b class="person-heading">${e(heading)}</b>` : ''}` +

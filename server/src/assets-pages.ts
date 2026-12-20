@@ -162,7 +162,7 @@ function checkPage(v: Overview, templeName: string, people: AssetPeople | undefi
     body: `<p class="assets-lead">Go to each asset, look at it, take a photo and record what you found.</p><div class="pa-page" data-am-page="check"><div class="pa-card"><h2>Assets to check</h2>${table_}</div>${form_}${movesCard}</div>` });
 }
 const checkUrl = assetsUrl + '/check';
-function reportPage(v: Overview, templeName: string, people: AssetPeople | undefined, chosen: AssetDetail | null) {
+function reportPage(v: Overview, templeName: string, people: AssetPeople | undefined, chosen: ReportDetail | null) {
   const giver = (people?.[heldRoles(people, giverRoles)[0]] ?? []).find(p => !p.you);
   return drawer({ id: 'page-title', title: 'Report a fault', subtitle: templeName, close: assetsUrl, back: assetsUrl, backLabel: 'Assets and maintenance',
     body: `<p class="assets-lead">Something broken? Tell the maintenance administrator${giver ? ', ' + e(giver.name) : ''}.</p>` + reportBoard(v, people, chosen && chosen.can.report ? { id: chosen.asset.id, form: reportFormFor(chosen) } : null) });
@@ -200,7 +200,8 @@ function verifyFormFor(d: AssetDetail) {
     : '';
 }
 // The fault report for one asset (same form on the asset drawer and on "Report a fault").
-function reportFormFor(d: AssetDetail) {
+type ReportDetail = { asset: { id: string }; myFaultPhotos: AssetDetail['myFaultPhotos']; can: { report: boolean } };
+function reportFormFor(d: ReportDetail) {
   // Mockup W1: what is wrong, how urgent (three buttons), the optional photo, one button. Same fields and endpoint.
   return d.can.report ? form('/v1/assets/faults', 'fault-report', hidden('asset', d.asset.id) + hidden('requestKey', key('wo')) + textarea('description', 'What is wrong', 'required minlength="10" maxlength="300" placeholder="For example: motor stops after 2 minutes"') +
       choiceButtons('severity', 'How urgent', [['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']], 'normal') +
@@ -354,6 +355,24 @@ async function optional<T>(run: () => Promise<T>): Promise<T | null> {
 }
 // `people`: who holds module 8's roles at this temple, by name and work mobile (read-only roster lookup); without it pages show person ids.
 // `extra`: what waits on the lifecycle side for "Assets today", whether the viewer may scan tags, and whether the EO signs off what they gave out.
+// Report a fault and "Assets I look after" for every temple worker (MA-4): the same page, form and endpoint, fed by the report view that shows
+// only asset names and places and the faults this person reported.
+export async function assetsReporterPage(assets: Assets, session: string, name: string, [b, c]: (string | undefined)[], people?: AssetPeople, query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
+  const r = await assets.reportView(session);
+  const v = { ...r, assets: r.assets, workOrders: r.workOrders } as unknown as Overview;
+  if (b === 'mine') {
+    const mine = r.assets.filter(a => a.looksAfter);
+    const rows = mine.map(a => `<tr><td><b>${e(a.name)}</b><br><small>${e(a.number)} · ${e(categoryLabel(a.category))}</small></td><td>${e(a.location)}</td><td>${a.openWorkOrderId ? chip('Under repair', 'warn') : chip('In use', 'neutral')}</td>` +
+      `<td>${a.openWorkOrderId ? '' : `<a class="button btn-secondary" href="${e(reportUrl + '/' + encodeURIComponent(a.id))}">Report a fault</a>`}</td></tr>`).join('');
+    return { main: drawer({ id: 'page-title', title: 'Assets I look after', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview',
+      body: `<p class="assets-lead">The assets you are named to look after. Something wrong with one? Report it.</p><div class="pa-page" data-am-page="mine"><div class="pa-card">${rows
+        ? `<table class="am-plain" data-am-mine><thead><tr><th>Asset</th><th>Where</th><th>Now</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="pa-none">No asset is assigned to you yet. The maintenance administrator chooses who looks after each asset.</p>'}</div></div>` }) };
+  }
+  const id = c ?? query.get('asset') ?? r.assets.find(a => !a.openWorkOrderId)?.id;
+  const chosen = id ? await optional(() => assets.reportAsset(session, id.slice(0, 64))) : null;
+  if (c && !chosen) return null;
+  return { main: reportPage(v, name, people, chosen), scripts };
+}
 export async function assetsTemplePage(assets: Assets, session: string, name: string, [b, c]: (string | undefined)[], people?: AssetPeople,
   query: URLSearchParams = new URLSearchParams(), extra: { waiting?: () => Promise<Waiting[]>; mine?: () => Promise<Mine[]>; scan?: boolean; eoSigns?: boolean; decider?: boolean; bills?: () => Promise<Bills | undefined>;
     assetLife?: (id: string) => Promise<AssetExtra | null> } = {}): Promise<Routed> {

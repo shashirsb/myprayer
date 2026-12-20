@@ -102,7 +102,7 @@ import { storesRoles } from './stores-path.ts';
 import { procurementRoles } from './procurement-path.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { assetsPolicy } from './assets-policy.ts';
-import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
+import { assetsMinistryPage, assetsReporterPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
 import { assetRoles } from './assets-path.ts';
 import { assetLifecyclePage, lifecycleMine, lifecycleWaiting } from './assets-lifecycle-pages.ts';
 import { estatePolicy } from './estate-policy.ts';
@@ -425,6 +425,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Assets sub-pages (menu only; each page and action is still authorized by src/assets.ts and src/assets-lifecycle.ts).
       assetsRegister: !!hospitality && has(...assetsPolicy.permissions.read),
       assetsReport: !!hospitality && has(...assetsPolicy.permissions.report),
+      // MA-4: any temple worker (not a contractor) reports a fault and sees the assets they look after (src/assets.ts reportView).
+      assetsReporter: !!hospitality && active.role !== 'works-contractor' && !identity?.contracted,
       assetsCheck: !!hospitality && has(...assetsPolicy.permissions.verify),
       assetsLifecycle: !!hospitality && has(...assetsPolicy.permissions.read, 'adjustment.approve', 'finance.reconcile', 'policy.approve'),
       assetsPlanned: !!hospitality && has('work.order.assign', 'asset.custody.record'),
@@ -2015,6 +2017,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, extraPeople,
             a === 'identity-lifecycle' && !b ? await staffPeople(session, active.institution) : undefined);
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
+        }
+        if (hospitality && a === 'assets' && caps.assetsReporter && (b === 'mine' ? !c : b === 'report' && !caps.assetsRegister) && !d) {
+          const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));
+          const routed = await assetsReporterPage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), people, new URLSearchParams(req.url?.split('?')[1]));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer, routed.scripts);
         }
         if (hospitality && a === 'assets' && (caps.assets || (b === 'bills' && caps.assetsBills)) && !d) {
           const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));
