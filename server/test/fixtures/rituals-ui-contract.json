@@ -54,7 +54,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -163,7 +163,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -272,7 +272,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -487,7 +487,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual no priest}",
-      "requestKey": "asg-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "priest": {
@@ -510,7 +510,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual no priest}",
-      "requestKey": "cnl-VwE9J8VXJTKE6331"
+      "requestKey": "{key}"
      },
      "fields": {
       "reason": {
@@ -538,7 +538,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual no priest}",
-      "requestKey": "rsc-qaBmLDuix_gZ-HWc"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -590,7 +590,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual with priest}",
-      "requestKey": "asg-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "reason": {
@@ -619,7 +619,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual with priest}",
-      "requestKey": "cnl-0KfPkHZtkmvMuzM0"
+      "requestKey": "{key}"
      },
      "fields": {
       "reason": {
@@ -647,7 +647,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual with priest}",
-      "requestKey": "rsc-tTI1yb8G4H-Mi9kx"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -769,7 +769,7 @@
      "action": "/v1/deity-visits",
      "method": "post",
      "fixed": {
-      "requestKey": "dhb-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "from": {
@@ -982,7 +982,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -1086,7 +1086,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -1190,7 +1190,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -1619,7 +1619,7 @@
      "action": "/v1/deity-visits",
      "method": "post",
      "fixed": {
-      "requestKey": "dhb-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "from": {
@@ -1900,7 +1900,7 @@
      "action": "/v1/deity-visits",
      "method": "post",
      "fixed": {
-      "requestKey": "dhb-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "from": {
@@ -2181,7 +2181,7 @@
      "action": "/v1/deity-visits",
      "method": "post",
      "fixed": {
-      "requestKey": "dhb-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "from": {
@@ -2442,7 +2442,7 @@
      "action": "/v1/rituals/blackouts",
      "method": "post",
      "fixed": {
-      "requestKey": "blk-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "day": {
@@ -2476,7 +2476,7 @@
      "method": "post",
      "fixed": {
       "day": "{day}",
-      "requestKey": "lft-2jiyAbfl9C0V-7E-"
+      "requestKey": "{key}"
      },
      "fields": {
       "reason": {
@@ -2512,7 +2512,7 @@
      "action": "/v1/rituals/sources",
      "method": "post",
      "fixed": {
-      "requestKey": "src-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "title": {
@@ -2578,7 +2578,7 @@
      "action": "/v1/rituals/qualifications",
      "method": "post",
      "fixed": {
-      "requestKey": "qal-AsLLkypXYcO4sG0B"
+      "requestKey": "{key}"
      },
      "fields": {
       "evidence": {
@@ -2791,7 +2791,7 @@
      "action": "/v1/ritual-ops/rates",
      "method": "post",
      "fixed": {
-      "requestKey": "rrt-Tzpos3exWQvFhQzX"
+      "requestKey": "{key}"
      },
      "fields": {
       "amount": {
@@ -2826,7 +2826,7 @@
      "action": "/v1/ritual-ops/windows",
      "method": "post",
      "fixed": {
-      "requestKey": "win-FXw1zcm3snbfa_85"
+      "requestKey": "{key}"
      },
      "fields": {
       "day": {
@@ -2889,7 +2889,7 @@
      "action": "/v1/deity-visits",
      "method": "post",
      "fixed": {
-      "requestKey": "dhb-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "from": {
@@ -2959,7 +2959,7 @@
      "action": "/v1/deity-visits/deities",
      "method": "post",
      "fixed": {
-      "requestKey": "dhd-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "name": {
@@ -3167,7 +3167,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -3276,7 +3276,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -3385,7 +3385,7 @@
      "action": "/v1/rituals/occurrences",
      "method": "post",
      "fixed": {
-      "requestKey": "rit-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -3494,7 +3494,7 @@
      "action": "/v1/rituals/blackouts",
      "method": "post",
      "fixed": {
-      "requestKey": "blk-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "day": {
@@ -3528,7 +3528,7 @@
      "method": "post",
      "fixed": {
       "day": "{day}",
-      "requestKey": "lft-2wDzomsaUmto__GB"
+      "requestKey": "{key}"
      },
      "fields": {
       "reason": {
@@ -3565,7 +3565,7 @@
      "action": "/v1/rituals/sources",
      "method": "post",
      "fixed": {
-      "requestKey": "src-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "title": {
@@ -3725,7 +3725,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual no priest}",
-      "requestKey": "asg-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "priest": {
@@ -3748,7 +3748,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual no priest}",
-      "requestKey": "cnl-juLR-OAhH4mi0xaO"
+      "requestKey": "{key}"
      },
      "fields": {
       "reason": {
@@ -3776,7 +3776,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual no priest}",
-      "requestKey": "rsc-n4MBjb3ioia900iz"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -3828,7 +3828,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual with priest}",
-      "requestKey": "asg-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "reason": {
@@ -3857,7 +3857,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual with priest}",
-      "requestKey": "cnl-lIFMF0jpGfuAENQx"
+      "requestKey": "{key}"
      },
      "fields": {
       "reason": {
@@ -3885,7 +3885,7 @@
      "method": "post",
      "fixed": {
       "occurrence": "{ritual with priest}",
-      "requestKey": "rsc-0ozm5X8ulYzOmTi9"
+      "requestKey": "{key}"
      },
      "fields": {
       "date": {
@@ -3984,7 +3984,7 @@
      "action": "/v1/ritual-ops/rates",
      "method": "post",
      "fixed": {
-      "requestKey": "rrt-Q3ru3QKwGiz6e0JG"
+      "requestKey": "{key}"
      },
      "fields": {
       "amount": {
@@ -4019,7 +4019,7 @@
      "action": "/v1/ritual-ops/windows",
      "method": "post",
      "fixed": {
-      "requestKey": "win-rFXkvVo0f4QbWI7Z"
+      "requestKey": "{key}"
      },
      "fields": {
       "day": {
@@ -4082,7 +4082,7 @@
      "action": "/v1/deity-visits",
      "method": "post",
      "fixed": {
-      "requestKey": "dhb-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "from": {
@@ -4152,7 +4152,7 @@
      "action": "/v1/deity-visits/deities",
      "method": "post",
      "fixed": {
-      "requestKey": "dhd-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "name": {
@@ -5240,7 +5240,7 @@
      "action": "/v1/rituals/sources",
      "method": "post",
      "fixed": {
-      "requestKey": "src-{key}"
+      "requestKey": "{key}"
      },
      "fields": {
       "title": {

@@ -29,7 +29,7 @@ function formsOf(html: string, names: Names) {
     for (const [tag] of f.matchAll(/<(?:input|textarea)\b[^>]*>/g)) {
       const name = attr(tag, 'name'), type = tag.startsWith('<textarea') ? 'textarea' : attr(tag, 'type') ?? 'text';
       if (!name) continue;
-      if (type === 'hidden') { fixed[name] = plain(attr(tag, 'value') ?? '', names); continue; }
+      if (type === 'hidden') { fixed[name] = name === 'requestKey' ? '{key}' : plain(attr(tag, 'value') ?? '', names); continue; }
       const field = fields[name] ??= { type, ...(has(tag, 'required') ? { required: true } : {}), ...Object.fromEntries(limits.filter(l => attr(tag, l) !== undefined).map(l => [l, plain(attr(tag, l)!, names)])) };
       if (type === 'radio' || type === 'checkbox') (field.choices ??= [] as string[], field.choices as string[]).push(plain(attr(tag, 'value') ?? 'on', names) + (has(tag, 'checked') ? ' (chosen)' : ''));
     }
