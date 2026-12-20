@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 const puppeteer = createRequire(process.env.PUPPETEER_FROM ?? '/Users/shashi/claude/myprayer-approvals/server/package.json')('puppeteer-core');
 const o = 'https://localhost:9443', out = process.env.OUT ?? '/tmp/reports-laptop';
 mkdirSync(out, { recursive: true });
-const mine = /^\/(temple|ministry)\/reports(\/|$|\?|#)/;
+const mine = /^\/(temple|ministry)\/reports(?!\/report\.)(\/|$|\?|#)/;
 async function login(who, assignment) {
   const r = await fetch(o + '/v1/dev/sign-in', { method: 'POST', headers: { origin: o, 'content-type': 'application/json' }, body: JSON.stringify({ login: who }) });
   if (r.status !== 200) return null;
