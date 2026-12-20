@@ -1469,3 +1469,9 @@ body.signin .signin-tag{align-self:auto;margin:0}
 /* Tagline 50% bigger (Shashi, 2026-12-20). */
 body.signin .signin-tag{font-size:clamp(16.5px,1.125vw,21px)}
 @media (max-width:959px){body.signin .signin-tag{font-size:18px}}
+/* Bottom of the panel under the logo: "mytemple" at the left, the tagline at the right, on one line (Shashi, 2026-12-20). */
+@media (min-width:960px){
+  body.signin .signin-below{grid-row:3;align-self:end;width:100%;display:flex;flex-direction:row;justify-content:space-between;align-items:flex-end;gap:20px;padding:0 32px 28px}
+  body.signin .signin-word{order:1;margin:0;text-align:left;font-size:clamp(22px,2.3vw,36px);white-space:nowrap}
+  body.signin .signin-tag{order:2;margin:0;max-width:52%;text-align:right;font-size:clamp(18px,1.6vw,26px);line-height:1.2}
+}
