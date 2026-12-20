@@ -699,11 +699,22 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
       can: { decide: decidable && r.by !== me && can(op, P.approve, place, { initiatorPersonId: r.by, amountMinor: 0 }), decideHeld: decidable && r.by === me,
         bid: r.type === 'auction' && r.status === 'open' && can(op, P.propose, place), clerk: can(op, P.propose, place), accountant: can(op, P.receipt, place) } };
   }
+  // The renewals, rent revisions, auction awards, closures and encroachments waiting for the viewer's decision (somebody else's), for the bell and Property today.
+  async function decisions(session: string) {
+    const op = await operation(session, 'estate.record.read');
+    const institution = op.actor.assignment?.institution;
+    if (!institution) return [];
+    const me = op.actor.personId;
+    const rows = await store.find('estateRecords', { institution }, 2000);
+    return rows.filter(r => ((r.type === 'auction' && r.status === 'open') || ((r.type === 'renewal' || r.type === 'revision') && r.status === 'proposed') || (r.type === 'closure' && r.status === 'requested')
+      || (r.type === 'encroachment' && r.status !== 'resolved')) && r.by !== me && can(op, P.approve, placeOf(r), { initiatorPersonId: r.by, amountMinor: 0 }))
+      .map(r => ({ id: r.id, type: r.type, number: r.number ?? '', leaseId: r.leaseId ?? null, propertyId: r.propertyId ?? null, status: r.status }));
+  }
   async function forLease(institution: string, leaseId: string) { return (await store.find('estateRecords', { institution, leaseId }, 2000)).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)); }
   async function forProperty(institution: string, propertyId: string) { return (await store.find('estateRecords', { institution, propertyId }, 2000)).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)); }
 
   return {
-    settingsOf, record, forLease, forProperty,
+    settingsOf, record, decisions, forLease, forProperty,
     openAuction, recordBid, closeAuction, recordDeed, demandDeposit, receiveDeposit, refundDeposit,
     proposeRenewal: (s: string, b: Record<string, unknown>) => proposeChange(s, b, 'renewal'), decideRenewal: (s: string, b: Record<string, unknown>) => decideChange(s, b, 'renewal'),
     proposeRevision: (s: string, b: Record<string, unknown>) => proposeChange(s, b, 'revision'), decideRevision: (s: string, b: Record<string, unknown>) => decideChange(s, b, 'revision'),
