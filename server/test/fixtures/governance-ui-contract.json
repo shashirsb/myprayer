@@ -258,6 +258,7 @@
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
     "/temple/staffing/labour/{engagement}",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
     "/temple/staffing/team"
    ]
@@ -294,7 +295,6 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/budgets/{budget rejected}",
@@ -302,6 +302,8 @@
     "/temple/staffing/contract",
     "/temple/staffing/history",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll issued}",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
@@ -964,7 +966,23 @@
   },
   "/temple/governance-automation": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/governance-automation/payroll/resolve",
+     "method": "post",
+     "fixed": {
+      "transmission": "{id}"
+     },
+     "fields": {
+      "note": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "500"
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/governance",
     "/temple/governance?milestones=1"
@@ -5881,18 +5899,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -5980,18 +6022,42 @@
        ]
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6019,18 +6085,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6071,18 +6161,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6123,18 +6237,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6226,18 +6364,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6280,18 +6442,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6342,18 +6528,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6396,18 +6606,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6435,18 +6669,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6472,6 +6730,28 @@
       "person": {
        "type": "text",
        "maxlength": "64"
+      }
+     }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
       }
      }
     },
@@ -6519,13 +6799,15 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6555,6 +6837,28 @@
      }
     },
     {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/staffing/workers/status",
      "method": "post",
      "fixed": {
@@ -6567,13 +6871,15 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6603,6 +6909,28 @@
      }
     },
     {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/staffing/workers/status",
      "method": "post",
      "fixed": {
@@ -6615,13 +6943,15 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6651,6 +6981,28 @@
      }
     },
     {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/staffing/workers/status",
      "method": "post",
      "fixed": {
@@ -6663,13 +7015,15 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6699,6 +7053,28 @@
      }
     },
     {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/staffing/workers/status",
      "method": "post",
      "fixed": {
@@ -6711,13 +7087,15 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6743,6 +7121,28 @@
       "person": {
        "type": "text",
        "maxlength": "64"
+      }
+     }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
       }
      }
     },
@@ -6787,13 +7187,15 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6821,18 +7223,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6860,18 +7286,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6899,18 +7349,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6938,18 +7412,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -6994,27 +7492,193 @@
        "required": true
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
   },
   "/temple/staffing/payroll/{payroll proposed}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/staffing/delegations/activate",
+     "method": "post",
+     "fixed": {
+      "delegation": "{delegation approved}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/staffing/org/hold",
+     "method": "post",
+     "fixed": {
+      "position": "{position boss}"
+     },
+     "fields": {
+      "person": {
+       "type": "text",
+       "maxlength": "64"
+      }
+     }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/governance?milestones=1",
+    "/temple/staffing",
+    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/contract",
+    "/temple/staffing/delegations/new",
+    "/temple/staffing/history",
+    "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
+    "/temple/staffing/org/new",
+    "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
+    "/temple/staffing/team",
+    "/temple/staffing/workers/new"
+   ]
   },
   "/temple/staffing/payroll/{payroll issued}": {
-   "status": 404
+   "status": 200,
+   "forms": [
+    {
+     "action": "/v1/staffing/delegations/activate",
+     "method": "post",
+     "fixed": {
+      "delegation": "{delegation approved}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/staffing/org/hold",
+     "method": "post",
+     "fixed": {
+      "position": "{position boss}"
+     },
+     "fields": {
+      "person": {
+       "type": "text",
+       "maxlength": "64"
+      }
+     }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    }
+   ],
+   "links": [
+    "/temple/governance?milestones=1",
+    "/temple/staffing",
+    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/contract",
+    "/temple/staffing/delegations/new",
+    "/temple/staffing/history",
+    "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
+    "/temple/staffing/org/new",
+    "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
+    "/temple/staffing/team",
+    "/temple/staffing/workers/new"
+   ]
   },
   "/temple/staffing/budgets/new": {
    "status": 200,
@@ -7070,18 +7734,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7109,18 +7797,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7148,18 +7860,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7187,18 +7923,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7206,6 +7966,31 @@
   "/temple/staffing/budgets/{budget proposed}": {
    "status": 200,
    "forms": [
+    {
+     "action": "/v1/staffing/budgets/decide",
+     "method": "post",
+     "fixed": {
+      "budget": "{budget proposed}"
+     },
+     "fields": {
+      "resolution": {
+       "type": "text"
+      },
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    },
     {
      "action": "/v1/staffing/delegations/activate",
      "method": "post",
@@ -7226,18 +8011,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7307,18 +8116,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7385,18 +8218,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7424,18 +8281,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7443,6 +8324,28 @@
   "/temple/staffing/labour/{labour budget proposed}": {
    "status": 200,
    "forms": [
+    {
+     "action": "/v1/contract-labour/budgets/decide",
+     "method": "post",
+     "fixed": {
+      "budget": "{labour budget proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
+    },
     {
      "action": "/v1/staffing/delegations/activate",
      "method": "post",
@@ -7463,18 +8366,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7524,18 +8451,42 @@
        "maxlength": "64"
       }
      }
+    },
+    {
+     "action": "/v1/staffing/payroll/decide",
+     "method": "post",
+     "fixed": {
+      "payroll": "{payroll proposed}"
+     },
+     "fields": {
+      "note": {
+       "type": "text",
+       "required": true,
+       "minlength": "5"
+      },
+      "decision": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "approve",
+        "reject"
+       ]
+      }
+     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
+    "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
     "/temple/staffing/labour/engage",
+    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
+    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team",
     "/temple/staffing/workers/new"
    ]
@@ -7678,7 +8629,6 @@
     "/temple/staffing",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/pay",
     "/temple/staffing/team"
    ]
@@ -7704,7 +8654,6 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
     "/temple/staffing/pay",
@@ -7994,11 +8943,9 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
     "/temple/staffing/team",
@@ -8067,11 +9014,9 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
     "/temple/staffing/team",
@@ -8158,11 +9103,9 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
     "/temple/staffing/team",
@@ -8226,11 +9169,9 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
     "/temple/staffing/team",
@@ -8293,11 +9234,9 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
     "/temple/staffing/team",
@@ -8340,11 +9279,9 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
     "/temple/staffing/team",
@@ -8395,11 +9332,9 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
     "/temple/staffing/team",
@@ -8467,11 +9402,9 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/delegations/new",
     "/temple/staffing/history",
-    "/temple/staffing/labour/budget-new",
     "/temple/staffing/org/new",
     "/temple/staffing/pay",
     "/temple/staffing/team",
@@ -26514,7 +27447,6 @@
     "/temple/staffing/contract",
     "/temple/staffing/history",
     "/temple/staffing/labour/{engagement}",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
     "/temple/staffing/team"
    ]
@@ -26544,6 +27476,7 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/budgets/{budget rejected}",
@@ -26551,8 +27484,6 @@
     "/temple/staffing/contract",
     "/temple/staffing/history",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll issued}",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
@@ -27011,21 +27942,6 @@
      "method": "post",
      "fixed": {},
      "fields": {}
-    },
-    {
-     "action": "/v1/governance-automation/payroll/resolve",
-     "method": "post",
-     "fixed": {
-      "transmission": "{id}"
-     },
-     "fields": {
-      "note": {
-       "type": "textarea",
-       "required": true,
-       "minlength": "10",
-       "maxlength": "500"
-      }
-     }
     }
    ],
    "links": [
@@ -29922,39 +30838,14 @@
   },
   "/temple/staffing": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -30020,153 +30911,54 @@
        ]
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/org/{unit}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/org/{position boss}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/org/{position clerk}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -30234,39 +31026,15 @@
        ]
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -30287,39 +31055,15 @@
        "maxlength": "500"
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -30340,39 +31084,15 @@
        "maxlength": "500"
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -30393,105 +31113,34 @@
        "maxlength": "500"
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/delegations/{delegation revoked}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/workers/new": {
    "status": 200,
    "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    },
     {
      "action": "/v1/staffing/workers",
      "method": "post",
@@ -30536,12 +31185,10 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -30560,28 +31207,6 @@
   "/temple/staffing/shifts/new": {
    "status": 200,
    "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    },
     {
      "action": "/v1/staffing/shifts",
      "method": "post",
@@ -30623,164 +31248,62 @@
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/shifts/{shift draft}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/shifts/{shift published}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/shifts/{shift open}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/shifts/{shift tomorrow}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -30803,139 +31326,23 @@
        "required": true
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/payroll/{payroll proposed}": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/governance?milestones=1",
-    "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
-    "/temple/staffing/contract",
-    "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
-    "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
-    "/temple/staffing/team"
-   ]
+   "status": 404
   },
   "/temple/staffing/payroll/{payroll issued}": {
-   "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
-   "links": [
-    "/temple/governance?milestones=1",
-    "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
-    "/temple/staffing/contract",
-    "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
-    "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
-    "/temple/staffing/team"
-   ]
+   "status": 404
   },
   "/temple/staffing/budgets/new": {
    "status": 200,
@@ -30970,216 +31377,67 @@
        "minlength": "5"
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/budgets/{budget superseded}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/budgets/{budget rejected}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/budgets/{budget approved}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/budgets/{budget proposed}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/budgets/decide",
-     "method": "post",
-     "fixed": {
-      "budget": "{budget proposed}"
-     },
-     "fields": {
-      "resolution": {
-       "type": "text"
-      },
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -31227,39 +31485,15 @@
        "minlength": "5"
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
@@ -31304,175 +31538,54 @@
        ]
       }
      }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
     }
    ],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/labour/{labour budget}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/labour/{labour budget proposed}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/contract-labour/budgets/decide",
-     "method": "post",
-     "fixed": {
-      "budget": "{labour budget proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    },
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },
   "/temple/staffing/labour/{engagement}": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/v1/staffing/payroll/decide",
-     "method": "post",
-     "fixed": {
-      "payroll": "{payroll proposed}"
-     },
-     "fields": {
-      "note": {
-       "type": "text",
-       "required": true,
-       "minlength": "5"
-      },
-      "decision": {
-       "type": "select",
-       "required": true,
-       "choices": [
-        "approve",
-        "reject"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/new",
     "/temple/staffing/contract",
     "/temple/staffing/history",
-    "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/pay",
-    "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/team"
    ]
   },

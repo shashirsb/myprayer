@@ -209,7 +209,7 @@ await check('attendance: racing records leave one per worker and shift; correcti
   assert.equal(pr.errors.length, 0, pr.errors.join());
   assert.equal(await db.collection(C.staffPayroll).countDocuments({ institution: A.institution }), 1);
   await refused(st.decidePayroll('accountantA', { payroll: pr.ok[0].payroll.id, decision: 'approve', note: 'Self approval' }), 'permission_denied');
-  const issued = await st.decidePayroll('adminA', { payroll: pr.ok[0].payroll.id, decision: 'approve', note: 'Totals checked' });
+  const issued = await st.decidePayroll('officerA', { payroll: pr.ok[0].payroll.id, decision: 'approve', note: 'Totals checked' });
   assert.equal(issued.payroll.status, 'issued');
   await refused(st.correctAttendance('supervisorA', { attendance: att.id, status: 'present', minutes: '60', reason: 'Correction after the export' }), 'period_exported');
   offset = 0;
@@ -228,13 +228,13 @@ await check('delegations: racing overlapping proposals leave one; approval is in
 });
 await check('budgets: racing proposals for a period leave one pending; approval by another person; revision supersedes', async () => {
   const body = { period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget', lines: 'SAL | Salaries | 120000\nMNT | Maintenance | 80000' };
-  const r = settle(await Promise.allSettled(Array.from({ length: 4 }, () => st.proposeBudget('officerA', { ...body, requestKey: key('bud') }))));
+  const r = settle(await Promise.allSettled(Array.from({ length: 4 }, () => st.proposeBudget('adminA', { ...body, requestKey: key('bud') }))));
   assert.equal(r.ok.length, 1, r.errors.join());
   assert.equal(await db.collection(C.staffBudgets).countDocuments({ institution: A.institution, status: 'proposed' }), 1);
-  await refused(st.decideBudget('officerA', { budget: r.ok[0].budget.id, decision: 'approve', note: 'Self approval' }), 'permission_denied');
-  await st.decideBudget('adminA', { budget: r.ok[0].budget.id, decision: 'approve', note: 'Within the temple own limit' });
-  const rev = await st.proposeBudget('officerA', { ...body, requestKey: key('bud'), lines: 'SAL | Salaries | 125000\nMNT | Maintenance | 80000', reason: 'Synthetic small revision' });
-  await st.decideBudget('adminA', { budget: rev.budget.id, decision: 'approve', note: 'Minor revision' });
+  await refused(st.decideBudget('adminA', { budget: r.ok[0].budget.id, decision: 'approve', note: 'Self approval' }), 'permission_denied');
+  await st.decideBudget('officerA', { budget: r.ok[0].budget.id, decision: 'approve', note: 'Within the temple own limit' });
+  const rev = await st.proposeBudget('adminA', { ...body, requestKey: key('bud'), lines: 'SAL | Salaries | 125000\nMNT | Maintenance | 80000', reason: 'Synthetic small revision' });
+  await st.decideBudget('officerA', { budget: rev.budget.id, decision: 'approve', note: 'Minor revision' });
   assert.equal(await db.collection(C.staffBudgets).countDocuments({ institution: A.institution, status: 'approved' }), 1);
   assert.equal(await db.collection(C.staffBudgets).countDocuments({ institution: A.institution, status: 'superseded' }), 1);
 });

@@ -428,7 +428,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     if (v.can.payrollApprove) for (const p of v.payroll) if (p.status === 'proposed' && p.generatedBy !== v.personId && decisionReady(p,v.personId))
       notify('Payroll · ' + p.number, '/temple/staffing/payroll/' + encodeURIComponent(p.id));
     add(v.payroll.filter(p => p.status === 'proposed').length, 'Payroll proposals awaiting review', v.can.payrollApprove ? 'due' : 'info');
-    // The contract-labour budget is decided on this module's page by the same approver (policy.approve), so the bell carries it too.
+    // The contract-labour budget is decided on this module's page by the same approver (staff.budget.approve), so the bell carries it too.
     if (v.can.budgetApprove) {
       const labour = await h.staffing.labourView(session).catch(() => null);
       if (labour?.can.approve) for (const b of labour.budgets) if (b.status === 'proposed' && b.proposedBy !== labour.personId && decisionReady(b, labour.personId))
@@ -440,7 +440,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       if (money?.can.resolve) for (const t of money.transmissions) if (t.status === 'exception' && t.sentBy !== money.me)
         notify('Payroll file to settle · ' + t.payrollNumber, approvalLink('/temple/governance-automation', t.id));
     }
-  }, has('staff.assignment.approve') || has('policy.approve'));
+  }, has('staff.assignment.approve') || has('staff.budget.approve'));
   read('/temple/festivals', async (add, notify) => {
     const v = await h.festival.overview(session);
     add(v.festivals.filter(f => f.status === 'live').length, 'Live festivals', 'due', 'Open festival plans', '/temple/festivals#plans');

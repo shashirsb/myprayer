@@ -480,7 +480,7 @@ export function staffCards(v: StaffView, ui: Ui = {}, skip: string[] = []) {
   const cards: string[] = [], waiting: string[] = [];
   const workerName = (id: string) => { const w = v.workers.find(x => x.id === id); return w ? w.name : id; };
   const help = (roles: string[], what: string) => needHelp(roles, people, what);
-  const approver = rolesWith('policy.approve', people, !!ui.eoFinal, ['appointed-administrator'])[0];
+  const approver = rolesWith('staff.budget.approve', people, !!ui.eoFinal, ['executive-officer'])[0];
   const grantApprover = rolesWith('staff.assignment.approve', people, !!ui.eoFinal, ['grant-approver'])[0];
   const supervisorLead = rolesWith('staff.assignment.propose', people, !!ui.eoFinal, ['executive-officer'])[0];
   // Shift and attendance work (staff and shift supervisor).

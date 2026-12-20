@@ -190,19 +190,19 @@ export async function governanceWorld() {
   const dProposed = (await ok(delegate({ delegate: demoSecondCleaner, from: w.day(40), to: w.day(60) }))).delegation; n(dProposed.id, 'delegation proposed');
   const dRevoked = (await ok(delegate({ delegate: demoCrewOne, from: w.day(70), to: w.day(80) }))).delegation; n(dRevoked.id, 'delegation revoked');
   await ok(post('delegations/revoke', s.officer, { delegation: dRevoked.id, reason: 'Officer returned early' }), 200);
-  const budget = (fields: Record<string, unknown> = {}) => post('budgets', s.officer, { period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget',
+  const budget = (fields: Record<string, unknown> = {}) => post('budgets', s.admin, { period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget',
     lines: 'SAL|Salaries and wages|120000\nMNT|Maintenance|80000\nPRS|Prasada ingredients|60000', ...fields });
   const bSuperseded = (await ok(budget())).budget; n(bSuperseded.id, 'budget superseded');
-  await ok(post('budgets/decide', s.admin, { budget: bSuperseded.id, decision: 'approve', note: 'Within the temple limit' }), 200);
+  await ok(post('budgets/decide', s.officer, { budget: bSuperseded.id, decision: 'approve', note: 'Within the temple limit' }), 200);
   const bRejected = (await ok(budget({ requestKey: w.next('k'), lines: 'SAL|Salaries and wages|200000\nMNT|Maintenance|80000\nPRS|Prasada ingredients|60000', reason: 'Synthetic mid-year revision' }))).budget; n(bRejected.id, 'budget rejected');
-  await ok(post('budgets/decide', s.admin, { budget: bRejected.id, decision: 'reject', note: 'Returned for committee approval' }), 200);
+  await ok(post('budgets/decide', s.officer, { budget: bRejected.id, decision: 'reject', note: 'Returned for committee approval' }), 200);
   const bApproved = (await ok(budget({ requestKey: w.next('k'), lines: 'SAL|Salaries and wages|125000\nMNT|Maintenance|80000\nPRS|Prasada ingredients|60000', reason: 'Synthetic small revision' }))).budget; n(bApproved.id, 'budget approved');
-  await ok(post('budgets/decide', s.admin, { budget: bApproved.id, decision: 'approve', note: 'Minor revision' }), 200);
+  await ok(post('budgets/decide', s.officer, { budget: bApproved.id, decision: 'approve', note: 'Minor revision' }), 200);
   const bProposed = (await ok(budget({ requestKey: w.next('k'), period: 'FY2027-28', from: '2028-04-01', to: '2029-03-31', reason: 'Synthetic next-year budget' }))).budget; n(bProposed.id, 'budget proposed');
   const cl = (path: string, who: string, body: Record<string, unknown> = {}) => req('/v1/contract-labour/' + path, who, { requestKey: w.next('cl'), ...body });
-  const labour = (await ok(cl('budgets', s.officer, { period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '10000', rates: 'CLEAN | Cleaner | 750\nMASON | Mason | 1100', reason: 'Synthetic contract labour budget' }))).budget; n(labour.id, 'labour budget');
-  await ok(cl('budgets/decide', s.admin, { budget: labour.id, decision: 'approve', note: 'Within the temple limit' }), 200);
-  const labourNext = (await ok(cl('budgets', s.officer, { period: 'FY2027-28', from: '2027-04-01', to: '2027-06-30', amount: '20000', rates: 'CLEAN | Cleaner | 800', reason: 'Synthetic next contract labour budget' }))).budget; n(labourNext.id, 'labour budget proposed');
+  const labour = (await ok(cl('budgets', s.admin, { period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '10000', rates: 'CLEAN | Cleaner | 750\nMASON | Mason | 1100', reason: 'Synthetic contract labour budget' }))).budget; n(labour.id, 'labour budget');
+  await ok(cl('budgets/decide', s.officer, { budget: labour.id, decision: 'approve', note: 'Within the temple limit' }), 200);
+  const labourNext = (await ok(cl('budgets', s.admin, { period: 'FY2027-28', from: '2027-04-01', to: '2027-06-30', amount: '20000', rates: 'CLEAN | Cleaner | 800', reason: 'Synthetic next contract labour budget' }))).budget; n(labourNext.id, 'labour budget proposed');
   await req('/v1/governance-automation/actuals/map', s.accountant, { requestKey: w.next('ga'), budget: bApproved.id, map: 'MNT=5010,5020' });
   const engagement = (await ok(cl('engage', s.officer, { firm: 'Synthetic Facility Services', worker: 'Synthetic cleaner', trade: 'CLEAN', from: '2027-01-11', to: '2027-01-14' }))).engagement; n(engagement.id, 'engagement');
 
@@ -213,7 +213,7 @@ export async function governanceWorld() {
   s = await sign();
   await ok(post('attendance', s.supervisor, { shift: shNext.id, worker: wStaff.id, status: 'present' }));
   const pIssued = (await ok(post('payroll', s.accountant, { from: w.today, to: w.today }))).payroll; n(pIssued.id, 'payroll issued');
-  await ok(post('payroll/decide', s.admin, { payroll: pIssued.id, decision: 'approve', note: 'Totals checked against the roster' }), 200);
+  await ok(post('payroll/decide', s.officer, { payroll: pIssued.id, decision: 'approve', note: 'Totals checked against the roster' }), 200);
   const sim = h.hospitality.payrollReceiverSim!;
   sim.script('fail', 'next', 'reject:STF1', 'drop:VOL1', 'totals', 'next');
   const ga = (path: string, who: string, body: Record<string, unknown> = {}) => req('/v1/governance-automation/' + path, who, body);

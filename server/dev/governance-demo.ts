@@ -119,8 +119,8 @@ export async function seedGovernance(store: HospitalityStore, options: Hospitali
     await st.recordAttendance('supervisor@' + t.id, { requestKey: k('att'), shift: sh.id, worker: staff.id, status: 'present' });
     await st.recordAttendance('supervisor@' + t.id, { requestKey: k('att'), shift: sh.id, worker: crew.id, status: 'late', minutes: '40' });
     await st.recordAttendance('supervisor@' + t.id, { requestKey: k('att'), shift: sh.id, worker: v1.id, status: 'absent' });
-    const bud = (await st.proposeBudget('officer@' + t.id, { requestKey: k('bud'), period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget', lines: 'SAL | Salaries and wages | 120000\nMNT | Maintenance | 80000\nPRS | Prasada ingredients | 60000' })).budget;
-    if (t === a) await st.decideBudget('admin@' + t.id, { budget: bud.id, decision: 'approve', note: 'Within the temple\'s own limit (synthetic)' });
+    const bud = (await st.proposeBudget('admin@' + t.id, { requestKey: k('bud'), period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget', lines: 'SAL | Salaries and wages | 120000\nMNT | Maintenance | 80000\nPRS | Prasada ingredients | 60000' })).budget;
+    if (t === a) await st.decideBudget('officer@' + t.id, { budget: bud.id, decision: 'approve', note: 'Within the temple\'s own limit (synthetic)' });
   }
   const del = (await st.proposeDelegation('officer@' + a.id, { requestKey: k('del'), delegate: p.staff, actions: 'slot.configure', from: today, to: addDays(today, 30), instrumentKind: 'order', instrumentReference: 'SYN-ORD-1', instrumentDate: today, reason: 'Synthetic acting arrangement during leave' })).delegation;
   await st.decideDelegation('grant@' + a.id, { delegation: del.id, decision: 'approve', note: 'Instrument checked (synthetic)' });

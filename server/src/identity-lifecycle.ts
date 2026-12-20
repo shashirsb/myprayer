@@ -36,7 +36,7 @@ const conflictPairs: [string, string[], string[]][] = [
   ['cash-and-approval', ['cash.collect', 'counter.sell', 'ticket.sell'], ['adjustment.approve', 'refund.approve']],
   ['custody-and-valuation', ['asset.custody.record'], ['asset.valuation.record']],
   ['propose-and-approve-rules', ['registry.propose', 'policy.propose'], ['registry.approve', 'policy.approve']],
-  ['payroll-propose-and-approve', ['finance.reconcile'], ['policy.approve']],
+  ['payroll-propose-and-approve', ['finance.reconcile'], ['staff.budget.approve']],
 ];
 
 export function makeIdentityLifecycle(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & { workforce?: (institution: string) => Promise<Staff[]>; heritageFunds?: FundStore }) {

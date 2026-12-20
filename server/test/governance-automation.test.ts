@@ -33,9 +33,9 @@ async function world() {
 
 test('M17-01: approved budget lines collect actuals from posted journals once, by account mapping, within the period and temple', async () => {
   const g = await world(), { w, h } = g;
-  const b = (await w.ok(g.staff('budgets', w.officer.a, { period: 'FY2026-27-Q4', from: '2027-01-01', to: '2027-03-31', reason: 'Synthetic quarterly budget', lines: 'MNT|Maintenance|80000\nUTL|Utilities|20000' }))).budget;
+  const b = (await w.ok(g.staff('budgets', g.admin.a, { period: 'FY2026-27-Q4', from: '2027-01-01', to: '2027-03-31', reason: 'Synthetic quarterly budget', lines: 'MNT|Maintenance|80000\nUTL|Utilities|20000' }))).budget;
   assert.equal((await g.ga('actuals/map', g.accountant.a, { budget: b.id, map: 'MNT=5110-DEMO' })).status, 409, 'only an approved budget');
-  await w.ok(g.staff('budgets/decide', g.admin.a, { budget: b.id, decision: 'approve', note: 'Within the temple limit' }), 200);
+  await w.ok(g.staff('budgets/decide', w.officer.a, { budget: b.id, decision: 'approve', note: 'Within the temple limit' }), 200);
   await g.journal('journal', 'syn-temple-a', '2027-01-05', [['5110-DEMO', 1_200_000, 0], ['1105-DEMO', 0, 1_200_000]]);
   await g.journal('journal', 'syn-temple-a', '2027-01-06', [['5120-DEMO', 350_000, 0], ['5110-DEMO', 0, 200_000], ['1105-DEMO', 0, 150_000]]);
   await g.journal('heritageJournal', 'syn-temple-a', '2027-01-07', [['5910-DEMO', 500_000, 0], ['1510-DEMO', 0, 500_000]]);
@@ -92,7 +92,7 @@ test('M17-03: payroll receiver: failure, partial acceptance and totals mismatch 
   h.advance(86_400_000 + 60_000);
   h.resetSessions();
   w.minute();
-  const accountant = await h.signIn(demoSanitationAccountant, 'accountant@temple-a'), admin = await h.signIn(demoApprover, 'appointed-administrator@temple-a');
+  const accountant = await h.signIn(demoSanitationAccountant, 'accountant@temple-a'), admin = await h.signIn('demo', 'executive-officer@temple-a');
   const p = (await w.ok(g.staff('payroll', accountant, { from: w.today, to: w.today }))).payroll;
   assert.equal((await g.ga('payroll/send', accountant, { payroll: p.id })).status, 409, 'not issued yet');
   await w.ok(g.staff('payroll/decide', admin, { payroll: p.id, decision: 'approve', note: 'Totals checked against the roster' }), 200);
