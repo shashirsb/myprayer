@@ -9751,7 +9751,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -9782,8 +9781,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/new": {
@@ -9889,7 +9887,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -9920,8 +9917,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/new": {
@@ -10015,7 +10011,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -10046,8 +10041,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/new": {
@@ -10177,7 +10171,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -10208,8 +10201,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance-automation": {
@@ -10283,7 +10275,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -10314,8 +10305,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution passed}": {
@@ -10394,7 +10384,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -10425,8 +10414,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution voting}": {
@@ -10520,7 +10508,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -10551,8 +10538,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution proposed}": {
@@ -10646,7 +10632,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -10677,8 +10662,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting no quorum}": {
@@ -10749,7 +10733,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -10780,8 +10763,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting signed}": {
@@ -10868,7 +10850,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -10899,8 +10880,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting held unsigned}": {
@@ -10979,7 +10959,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11010,8 +10989,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting today}": {
@@ -11082,7 +11060,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11113,8 +11090,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting scheduled}": {
@@ -11185,7 +11161,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11216,8 +11191,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding open}": {
@@ -11288,7 +11262,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11319,8 +11292,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding answered}": {
@@ -11391,7 +11363,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11422,8 +11393,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding closed}": {
@@ -11494,7 +11464,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11525,8 +11494,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding overdue}": {
@@ -11597,7 +11565,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11628,8 +11595,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction verified}": {
@@ -11700,7 +11666,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11731,8 +11696,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction reported}": {
@@ -11803,7 +11767,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11834,8 +11797,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction open}": {
@@ -11906,7 +11868,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -11937,8 +11898,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction paused}": {
@@ -12009,7 +11969,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12040,8 +11999,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case draft}": {
@@ -12112,7 +12070,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12143,8 +12100,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case routed}": {
@@ -12215,7 +12171,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12246,8 +12201,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case reviewed}": {
@@ -12318,7 +12272,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12349,8 +12302,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case decided}": {
@@ -12421,7 +12373,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12452,8 +12403,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case withdrawn}": {
@@ -12524,7 +12474,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12555,8 +12504,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case advice}": {
@@ -12630,7 +12578,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12661,8 +12608,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order reported}": {
@@ -12733,7 +12679,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12764,8 +12709,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order in force}": {
@@ -12836,7 +12780,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12867,8 +12810,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order stayed}": {
@@ -12939,7 +12881,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -12970,8 +12911,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order vacated}": {
@@ -13042,7 +12982,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13073,8 +13012,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/staffing": {
@@ -13278,7 +13216,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13309,8 +13246,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/new": {
@@ -13377,7 +13313,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13408,8 +13343,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/new": {
@@ -13464,7 +13398,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13495,8 +13428,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/new": {
@@ -13587,7 +13519,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13618,8 +13549,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance-automation": {
@@ -13654,7 +13584,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13685,8 +13614,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution passed}": {
@@ -13718,7 +13646,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13749,8 +13676,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution voting}": {
@@ -13782,7 +13708,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13813,8 +13738,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution proposed}": {
@@ -13869,7 +13793,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13900,8 +13823,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting no quorum}": {
@@ -13933,7 +13855,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -13964,8 +13885,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting signed}": {
@@ -14013,7 +13933,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14044,8 +13963,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting held unsigned}": {
@@ -14077,7 +13995,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14108,8 +14025,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting today}": {
@@ -14141,7 +14057,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14172,8 +14087,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting scheduled}": {
@@ -14205,7 +14119,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14236,8 +14149,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding open}": {
@@ -14269,7 +14181,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14300,8 +14211,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding answered}": {
@@ -14333,7 +14243,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14364,8 +14273,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding closed}": {
@@ -14397,7 +14305,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14428,8 +14335,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding overdue}": {
@@ -14461,7 +14367,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14492,8 +14397,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction verified}": {
@@ -14525,7 +14429,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14556,8 +14459,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction reported}": {
@@ -14589,7 +14491,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14620,8 +14521,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction open}": {
@@ -14653,7 +14553,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14684,8 +14583,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction paused}": {
@@ -14717,7 +14615,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14748,8 +14645,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case draft}": {
@@ -14781,7 +14677,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14812,8 +14707,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case routed}": {
@@ -14845,7 +14739,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14876,8 +14769,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case reviewed}": {
@@ -14909,7 +14801,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -14940,8 +14831,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case decided}": {
@@ -14973,7 +14863,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15004,8 +14893,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case withdrawn}": {
@@ -15037,7 +14925,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15068,8 +14955,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case advice}": {
@@ -15104,7 +14990,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15135,8 +15020,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order reported}": {
@@ -15168,7 +15052,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15199,8 +15082,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order in force}": {
@@ -15232,7 +15114,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15263,8 +15144,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order stayed}": {
@@ -15296,7 +15176,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15327,8 +15206,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order vacated}": {
@@ -15360,7 +15238,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15391,8 +15268,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/staffing": {
@@ -15619,7 +15495,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15650,8 +15525,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/new": {
@@ -15741,7 +15615,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15772,8 +15645,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/new": {
@@ -15851,7 +15723,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -15882,8 +15753,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/new": {
@@ -15997,7 +15867,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16028,8 +15897,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance-automation": {
@@ -16087,7 +15955,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16118,8 +15985,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution passed}": {
@@ -16174,7 +16040,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16205,8 +16070,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution voting}": {
@@ -16284,7 +16148,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16315,8 +16178,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution proposed}": {
@@ -16394,7 +16256,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16425,8 +16286,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting no quorum}": {
@@ -16481,7 +16341,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16512,8 +16371,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting signed}": {
@@ -16584,7 +16442,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16615,8 +16472,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting held unsigned}": {
@@ -16671,7 +16527,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16702,8 +16557,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting today}": {
@@ -16758,7 +16612,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16789,8 +16642,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting scheduled}": {
@@ -16845,7 +16697,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16876,8 +16727,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding open}": {
@@ -16932,7 +16782,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -16963,8 +16812,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding answered}": {
@@ -17019,7 +16867,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17050,8 +16897,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding closed}": {
@@ -17106,7 +16952,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17137,8 +16982,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding overdue}": {
@@ -17193,7 +17037,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17224,8 +17067,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction verified}": {
@@ -17280,7 +17122,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17311,8 +17152,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction reported}": {
@@ -17367,7 +17207,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17398,8 +17237,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction open}": {
@@ -17454,7 +17292,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17485,8 +17322,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction paused}": {
@@ -17541,7 +17377,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17572,8 +17407,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case draft}": {
@@ -17628,7 +17462,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17659,8 +17492,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case routed}": {
@@ -17715,7 +17547,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17746,8 +17577,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case reviewed}": {
@@ -17802,7 +17632,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17833,8 +17662,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case decided}": {
@@ -17889,7 +17717,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -17920,8 +17747,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case withdrawn}": {
@@ -17976,7 +17802,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -18007,8 +17832,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case advice}": {
@@ -18066,7 +17890,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -18097,8 +17920,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order reported}": {
@@ -18153,7 +17975,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -18184,8 +18005,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order in force}": {
@@ -18240,7 +18060,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -18271,8 +18090,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order stayed}": {
@@ -18327,7 +18145,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -18358,8 +18175,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order vacated}": {
@@ -18414,7 +18230,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -18445,8 +18260,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/staffing": {
@@ -18705,7 +18519,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -18736,8 +18549,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/new": {
@@ -18859,7 +18671,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -18890,8 +18701,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/new": {
@@ -19001,7 +18811,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -19032,8 +18841,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/new": {
@@ -19179,7 +18987,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -19210,8 +19017,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance-automation": {
@@ -19301,7 +19107,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -19332,8 +19137,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution passed}": {
@@ -19428,7 +19232,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -19459,8 +19262,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution voting}": {
@@ -19570,7 +19372,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -19601,8 +19402,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution proposed}": {
@@ -19712,7 +19512,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -19743,8 +19542,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting no quorum}": {
@@ -19831,7 +19629,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -19862,8 +19659,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting signed}": {
@@ -19966,7 +19762,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -19997,8 +19792,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting held unsigned}": {
@@ -20093,7 +19887,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -20124,8 +19917,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting today}": {
@@ -20212,7 +20004,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -20243,8 +20034,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting scheduled}": {
@@ -20331,7 +20121,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -20362,8 +20151,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding open}": {
@@ -20450,7 +20238,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -20481,8 +20268,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding answered}": {
@@ -20569,7 +20355,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -20600,8 +20385,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding closed}": {
@@ -20688,7 +20472,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -20719,8 +20502,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding overdue}": {
@@ -20807,7 +20589,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -20838,8 +20619,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction verified}": {
@@ -20926,7 +20706,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -20957,8 +20736,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction reported}": {
@@ -21045,7 +20823,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -21076,8 +20853,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction open}": {
@@ -21164,7 +20940,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -21195,8 +20970,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction paused}": {
@@ -21283,7 +21057,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -21314,8 +21087,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case draft}": {
@@ -21402,7 +21174,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -21433,8 +21204,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case routed}": {
@@ -21521,7 +21291,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -21552,8 +21321,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case reviewed}": {
@@ -21640,7 +21408,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -21671,8 +21438,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case decided}": {
@@ -21759,7 +21525,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -21790,8 +21555,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case withdrawn}": {
@@ -21878,7 +21642,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -21909,8 +21672,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case advice}": {
@@ -22000,7 +21762,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -22031,8 +21792,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order reported}": {
@@ -22119,7 +21879,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -22150,8 +21909,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order in force}": {
@@ -22238,7 +21996,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -22269,8 +22026,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order stayed}": {
@@ -22357,7 +22113,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -22388,8 +22143,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order vacated}": {
@@ -22476,7 +22230,6 @@
    ],
    "links": [
     "/temple/governance",
-    "/temple/governance-automation",
     "/temple/governance/cases/{case advice}",
     "/temple/governance/cases/{case decided}",
     "/temple/governance/cases/{case draft}",
@@ -22507,8 +22260,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/staffing": {
@@ -22720,8 +22472,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/new": {
@@ -22797,8 +22548,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/new": {
@@ -22862,8 +22612,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/new": {
@@ -22963,8 +22712,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance-automation": {
@@ -23019,8 +22767,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution passed}": {
@@ -23060,8 +22807,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution voting}": {
@@ -23101,8 +22847,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution proposed}": {
@@ -23142,8 +22887,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting no quorum}": {
@@ -23183,8 +22927,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting signed}": {
@@ -23241,8 +22984,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting held unsigned}": {
@@ -23282,8 +23024,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting today}": {
@@ -23323,8 +23064,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting scheduled}": {
@@ -23364,8 +23104,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding open}": {
@@ -23405,8 +23144,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding answered}": {
@@ -23446,8 +23184,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding closed}": {
@@ -23487,8 +23224,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding overdue}": {
@@ -23528,8 +23264,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction verified}": {
@@ -23569,8 +23304,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction reported}": {
@@ -23610,8 +23344,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction open}": {
@@ -23651,8 +23384,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction paused}": {
@@ -23692,8 +23424,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case draft}": {
@@ -23733,8 +23464,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case routed}": {
@@ -23774,8 +23504,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case reviewed}": {
@@ -23815,8 +23544,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case decided}": {
@@ -23856,8 +23584,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case withdrawn}": {
@@ -23897,8 +23624,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case advice}": {
@@ -23941,8 +23667,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order reported}": {
@@ -23982,8 +23707,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order in force}": {
@@ -24023,8 +23747,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order stayed}": {
@@ -24064,8 +23787,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order vacated}": {
@@ -24105,8 +23827,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/staffing": {
@@ -24342,8 +24063,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/new": {
@@ -24442,8 +24162,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/new": {
@@ -24530,8 +24249,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/new": {
@@ -24654,8 +24372,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance-automation": {
@@ -24734,8 +24451,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution passed}": {
@@ -24799,8 +24515,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution voting}": {
@@ -24864,8 +24579,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution proposed}": {
@@ -24929,8 +24643,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting no quorum}": {
@@ -24994,8 +24707,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting signed}": {
@@ -25075,8 +24787,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting held unsigned}": {
@@ -25140,8 +24851,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting today}": {
@@ -25205,8 +24915,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/meetings/{meeting scheduled}": {
@@ -25270,8 +24979,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding open}": {
@@ -25335,8 +25043,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding answered}": {
@@ -25423,8 +25130,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding closed}": {
@@ -25488,8 +25194,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/findings/{finding overdue}": {
@@ -25553,8 +25258,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction verified}": {
@@ -25618,8 +25322,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction reported}": {
@@ -25683,8 +25386,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction open}": {
@@ -25748,8 +25450,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/directions/{direction paused}": {
@@ -25813,8 +25514,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case draft}": {
@@ -25878,8 +25578,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case routed}": {
@@ -25943,8 +25642,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case reviewed}": {
@@ -26008,8 +25706,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case decided}": {
@@ -26073,8 +25770,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case withdrawn}": {
@@ -26138,8 +25834,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/cases/{case advice}": {
@@ -26206,8 +25901,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order reported}": {
@@ -26271,8 +25965,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order in force}": {
@@ -26336,8 +26029,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order stayed}": {
@@ -26401,8 +26093,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/governance/orders/{order vacated}": {
@@ -26466,8 +26157,7 @@
     "/temple/governance/resolutions/{resolution passed}",
     "/temple/governance/resolutions/{resolution proposed}",
     "/temple/governance/resolutions/{resolution voting}",
-    "/temple/governance?milestones=1",
-    "/temple/staffing"
+    "/temple/governance?milestones=1"
    ]
   },
   "/temple/staffing": {
@@ -26658,8 +26348,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance",
-    "/temple/governance?milestones=1"
+    "/temple/governance-automation?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution effective}": {
@@ -26774,7 +26463,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -26786,7 +26474,8 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
-    "/temple/staffing/shifts/{shift tomorrow}"
+    "/temple/staffing/shifts/{shift tomorrow}",
+    "/temple/staffing?milestones=1"
    ]
   },
   "/temple/staffing/org/new": {
@@ -26877,12 +26566,12 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
+    "/temple/staffing/org/new?milestones=1",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
@@ -26920,7 +26609,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -26929,6 +26617,7 @@
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
+    "/temple/staffing/org/{unit}?milestones=1",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
@@ -26963,13 +26652,13 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/org/{position boss}",
+    "/temple/staffing/org/{position boss}?milestones=1",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/shifts/{shift draft}",
@@ -27006,7 +26695,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -27014,6 +26702,7 @@
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
+    "/temple/staffing/org/{position clerk}?milestones=1",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
@@ -27101,8 +26790,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/delegations/new?milestones=1",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
@@ -27159,9 +26848,9 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
+    "/temple/staffing/delegations/{delegation active}?milestones=1",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
@@ -27217,10 +26906,10 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
+    "/temple/staffing/delegations/{delegation approved}?milestones=1",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/org/{position boss}",
@@ -27298,11 +26987,11 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
+    "/temple/staffing/delegations/{delegation proposed}?milestones=1",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
@@ -27341,12 +27030,12 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
+    "/temple/staffing/delegations/{delegation revoked}?milestones=1",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
@@ -27424,7 +27113,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -27436,7 +27124,8 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
-    "/temple/staffing/shifts/{shift tomorrow}"
+    "/temple/staffing/shifts/{shift tomorrow}",
+    "/temple/staffing/workers/new?milestones=1"
    ]
   },
   "/temple/staffing/workers/{worker staff}": {
@@ -27516,7 +27205,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -27525,6 +27213,7 @@
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
+    "/temple/staffing/shifts/new?milestones=1",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
@@ -27559,7 +27248,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -27569,6 +27257,7 @@
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/shifts/{shift draft}",
+    "/temple/staffing/shifts/{shift draft}?milestones=1",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}"
@@ -27602,7 +27291,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -27614,6 +27302,7 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
+    "/temple/staffing/shifts/{shift published}?milestones=1",
     "/temple/staffing/shifts/{shift tomorrow}"
    ]
   },
@@ -27645,7 +27334,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -27656,6 +27344,7 @@
     "/temple/staffing/org/{unit}",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
+    "/temple/staffing/shifts/{shift open}?milestones=1",
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}"
    ]
@@ -27688,7 +27377,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -27700,7 +27388,8 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
-    "/temple/staffing/shifts/{shift tomorrow}"
+    "/temple/staffing/shifts/{shift tomorrow}",
+    "/temple/staffing/shifts/{shift tomorrow}?milestones=1"
    ]
   },
   "/temple/staffing/payroll/new": {
@@ -27748,7 +27437,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -27757,6 +27445,7 @@
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
+    "/temple/staffing/payroll/new?milestones=1",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
@@ -27828,8 +27517,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/budgets/new?milestones=1",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
@@ -27959,8 +27648,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance",
-    "/temple/governance?milestones=1"
+    "/temple/governance-automation?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution effective}": {
@@ -28114,7 +27802,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -28131,7 +27818,8 @@
     "/temple/staffing/workers/{worker contractor}",
     "/temple/staffing/workers/{worker inactive}",
     "/temple/staffing/workers/{worker staff}",
-    "/temple/staffing/workers/{worker volunteer}"
+    "/temple/staffing/workers/{worker volunteer}",
+    "/temple/staffing?milestones=1"
    ]
   },
   "/temple/staffing/org/new": {
@@ -28261,12 +27949,12 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
+    "/temple/staffing/org/new?milestones=1",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
@@ -28348,7 +28036,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -28357,6 +28044,7 @@
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
+    "/temple/staffing/org/{unit}?milestones=1",
     "/temple/staffing/shifts/new",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
@@ -28435,13 +28123,13 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/org/{position boss}",
+    "/temple/staffing/org/{position boss}?milestones=1",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/shifts/new",
@@ -28522,7 +28210,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -28530,6 +28217,7 @@
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
+    "/temple/staffing/org/{position clerk}?milestones=1",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/shifts/new",
     "/temple/staffing/shifts/{shift draft}",
@@ -28664,8 +28352,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/delegations/new?milestones=1",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
@@ -28766,9 +28454,9 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
+    "/temple/staffing/delegations/{delegation active}?milestones=1",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
@@ -28868,10 +28556,10 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
+    "/temple/staffing/delegations/{delegation approved}?milestones=1",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/org/{position boss}",
@@ -28970,11 +28658,11 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
+    "/temple/staffing/delegations/{delegation proposed}?milestones=1",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
@@ -29057,12 +28745,12 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
+    "/temple/staffing/delegations/{delegation revoked}?milestones=1",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
@@ -29184,7 +28872,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -29198,6 +28885,7 @@
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}",
+    "/temple/staffing/workers/new?milestones=1",
     "/temple/staffing/workers/{worker contractor}",
     "/temple/staffing/workers/{worker inactive}",
     "/temple/staffing/workers/{worker staff}",
@@ -29271,7 +28959,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -29288,6 +28975,7 @@
     "/temple/staffing/workers/{worker contractor}",
     "/temple/staffing/workers/{worker inactive}",
     "/temple/staffing/workers/{worker staff}",
+    "/temple/staffing/workers/{worker staff}?milestones=1",
     "/temple/staffing/workers/{worker volunteer}"
    ]
   },
@@ -29358,7 +29046,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -29373,6 +29060,7 @@
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}",
     "/temple/staffing/workers/{worker contractor}",
+    "/temple/staffing/workers/{worker contractor}?milestones=1",
     "/temple/staffing/workers/{worker inactive}",
     "/temple/staffing/workers/{worker staff}",
     "/temple/staffing/workers/{worker volunteer}"
@@ -29462,7 +29150,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -29479,7 +29166,8 @@
     "/temple/staffing/workers/{worker contractor}",
     "/temple/staffing/workers/{worker inactive}",
     "/temple/staffing/workers/{worker staff}",
-    "/temple/staffing/workers/{worker volunteer}"
+    "/temple/staffing/workers/{worker volunteer}",
+    "/temple/staffing/workers/{worker volunteer}?milestones=1"
    ]
   },
   "/temple/staffing/workers/{worker inactive}": {
@@ -29549,7 +29237,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -29565,6 +29252,7 @@
     "/temple/staffing/shifts/{shift tomorrow}",
     "/temple/staffing/workers/{worker contractor}",
     "/temple/staffing/workers/{worker inactive}",
+    "/temple/staffing/workers/{worker inactive}?milestones=1",
     "/temple/staffing/workers/{worker staff}",
     "/temple/staffing/workers/{worker volunteer}"
    ]
@@ -29673,7 +29361,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -29683,6 +29370,7 @@
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/shifts/new",
+    "/temple/staffing/shifts/new?milestones=1",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
@@ -29786,7 +29474,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -29797,6 +29484,7 @@
     "/temple/staffing/org/{unit}",
     "/temple/staffing/shifts/new",
     "/temple/staffing/shifts/{shift draft}",
+    "/temple/staffing/shifts/{shift draft}?milestones=1",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}",
@@ -29873,7 +29561,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -29886,6 +29573,7 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
+    "/temple/staffing/shifts/{shift published}?milestones=1",
     "/temple/staffing/shifts/{shift tomorrow}",
     "/temple/staffing/workers/{worker contractor}",
     "/temple/staffing/workers/{worker inactive}",
@@ -30002,7 +29690,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -30014,6 +29701,7 @@
     "/temple/staffing/shifts/new",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
+    "/temple/staffing/shifts/{shift open}?milestones=1",
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}",
     "/temple/staffing/workers/{worker contractor}",
@@ -30134,7 +29822,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -30148,6 +29835,7 @@
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}",
+    "/temple/staffing/shifts/{shift tomorrow}?milestones=1",
     "/temple/staffing/workers/{worker contractor}",
     "/temple/staffing/workers/{worker inactive}",
     "/temple/staffing/workers/{worker staff}",
@@ -30238,7 +29926,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -30247,6 +29934,7 @@
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
+    "/temple/staffing/payroll/new?milestones=1",
     "/temple/staffing/shifts/new",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
@@ -30362,8 +30050,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/budgets/new?milestones=1",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
@@ -30498,8 +30186,7 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance",
-    "/temple/governance?milestones=1"
+    "/temple/governance-automation?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution effective}": {
@@ -30628,9 +30315,9 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/shifts/new"
+    "/temple/staffing/shifts/new",
+    "/temple/staffing?milestones=1"
    ]
   },
   "/temple/staffing/org/new": {
@@ -30730,8 +30417,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/org/new?milestones=1",
     "/temple/staffing/shifts/new"
    ]
   },
@@ -30841,8 +30528,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/delegations/new?milestones=1",
     "/temple/staffing/shifts/new"
    ]
   },
@@ -30938,9 +30625,9 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/shifts/new"
+    "/temple/staffing/shifts/new",
+    "/temple/staffing/workers/new?milestones=1"
    ]
   },
   "/temple/staffing/workers/{worker staff}": {
@@ -31034,9 +30721,9 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
-    "/temple/staffing/shifts/new"
+    "/temple/staffing/shifts/new",
+    "/temple/staffing/shifts/new?milestones=1"
    ]
   },
   "/temple/staffing/shifts/{shift draft}": {
@@ -31110,8 +30797,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/payroll/new?milestones=1",
     "/temple/staffing/shifts/new"
    ]
   },
@@ -31194,8 +30881,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/budgets/new?milestones=1",
     "/temple/staffing/shifts/new"
    ]
   },
@@ -31344,8 +31031,7 @@
     }
    ],
    "links": [
-    "/temple/governance",
-    "/temple/governance?milestones=1"
+    "/temple/governance-automation?milestones=1"
    ]
   },
   "/temple/governance/resolutions/{resolution effective}": {
@@ -31436,7 +31122,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31458,7 +31143,8 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
-    "/temple/staffing/shifts/{shift tomorrow}"
+    "/temple/staffing/shifts/{shift tomorrow}",
+    "/temple/staffing?milestones=1"
    ]
   },
   "/temple/staffing/org/new": {
@@ -31526,7 +31212,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31539,6 +31224,7 @@
     "/temple/staffing/labour/{engagement}",
     "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/labour/{labour budget}",
+    "/temple/staffing/org/new?milestones=1",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
@@ -31555,7 +31241,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31571,6 +31256,7 @@
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
+    "/temple/staffing/org/{unit}?milestones=1",
     "/temple/staffing/payroll/new",
     "/temple/staffing/payroll/{payroll issued}",
     "/temple/staffing/payroll/{payroll proposed}",
@@ -31584,7 +31270,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31598,6 +31283,7 @@
     "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/labour/{labour budget}",
     "/temple/staffing/org/{position boss}",
+    "/temple/staffing/org/{position boss}?milestones=1",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/payroll/new",
@@ -31613,7 +31299,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31628,6 +31313,7 @@
     "/temple/staffing/labour/{labour budget}",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
+    "/temple/staffing/org/{position clerk}?milestones=1",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/payroll/new",
     "/temple/staffing/payroll/{payroll issued}",
@@ -31702,12 +31388,12 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/budgets/{budget rejected}",
     "/temple/staffing/budgets/{budget superseded}",
+    "/temple/staffing/delegations/new?milestones=1",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
@@ -31747,13 +31433,13 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/budgets/{budget rejected}",
     "/temple/staffing/budgets/{budget superseded}",
     "/temple/staffing/delegations/{delegation active}",
+    "/temple/staffing/delegations/{delegation active}?milestones=1",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
@@ -31792,7 +31478,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31800,6 +31485,7 @@
     "/temple/staffing/budgets/{budget superseded}",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
+    "/temple/staffing/delegations/{delegation approved}?milestones=1",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/labour/{engagement}",
@@ -31837,7 +31523,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31846,6 +31531,7 @@
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
+    "/temple/staffing/delegations/{delegation proposed}?milestones=1",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/labour/{engagement}",
     "/temple/staffing/labour/{labour budget proposed}",
@@ -31866,7 +31552,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31876,6 +31561,7 @@
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
+    "/temple/staffing/delegations/{delegation revoked}?milestones=1",
     "/temple/staffing/labour/{engagement}",
     "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/labour/{labour budget}",
@@ -31936,7 +31622,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -31958,7 +31643,8 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
-    "/temple/staffing/shifts/{shift tomorrow}"
+    "/temple/staffing/shifts/{shift tomorrow}",
+    "/temple/staffing/workers/new?milestones=1"
    ]
   },
   "/temple/staffing/workers/{worker staff}": {
@@ -32015,7 +31701,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32034,6 +31719,7 @@
     "/temple/staffing/payroll/new",
     "/temple/staffing/payroll/{payroll issued}",
     "/temple/staffing/payroll/{payroll proposed}",
+    "/temple/staffing/shifts/new?milestones=1",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
@@ -32044,7 +31730,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32064,6 +31749,7 @@
     "/temple/staffing/payroll/{payroll issued}",
     "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/shifts/{shift draft}",
+    "/temple/staffing/shifts/{shift draft}?milestones=1",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}"
@@ -32073,7 +31759,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32095,6 +31780,7 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
+    "/temple/staffing/shifts/{shift published}?milestones=1",
     "/temple/staffing/shifts/{shift tomorrow}"
    ]
   },
@@ -32102,7 +31788,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32123,6 +31808,7 @@
     "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
+    "/temple/staffing/shifts/{shift open}?milestones=1",
     "/temple/staffing/shifts/{shift published}",
     "/temple/staffing/shifts/{shift tomorrow}"
    ]
@@ -32131,7 +31817,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32153,7 +31838,8 @@
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
-    "/temple/staffing/shifts/{shift tomorrow}"
+    "/temple/staffing/shifts/{shift tomorrow}",
+    "/temple/staffing/shifts/{shift tomorrow}?milestones=1"
    ]
   },
   "/temple/staffing/payroll/new": {
@@ -32178,7 +31864,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32195,6 +31880,7 @@
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
     "/temple/staffing/payroll/new",
+    "/temple/staffing/payroll/new?milestones=1",
     "/temple/staffing/payroll/{payroll issued}",
     "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/shifts/{shift draft}",
@@ -32207,7 +31893,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32226,6 +31911,7 @@
     "/temple/staffing/payroll/new",
     "/temple/staffing/payroll/{payroll issued}",
     "/temple/staffing/payroll/{payroll proposed}",
+    "/temple/staffing/payroll/{payroll proposed}?milestones=1",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
     "/temple/staffing/shifts/{shift published}",
@@ -32236,7 +31922,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32254,6 +31939,7 @@
     "/temple/staffing/org/{unit}",
     "/temple/staffing/payroll/new",
     "/temple/staffing/payroll/{payroll issued}",
+    "/temple/staffing/payroll/{payroll issued}?milestones=1",
     "/temple/staffing/payroll/{payroll proposed}",
     "/temple/staffing/shifts/{shift draft}",
     "/temple/staffing/shifts/{shift open}",
@@ -32297,8 +31983,8 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
+    "/temple/staffing/budgets/new?milestones=1",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/budgets/{budget rejected}",
@@ -32326,12 +32012,12 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/budgets/{budget rejected}",
     "/temple/staffing/budgets/{budget superseded}",
+    "/temple/staffing/budgets/{budget superseded}?milestones=1",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
@@ -32355,11 +32041,11 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/budgets/{budget rejected}",
+    "/temple/staffing/budgets/{budget rejected}?milestones=1",
     "/temple/staffing/budgets/{budget superseded}",
     "/temple/staffing/delegations/{delegation active}",
     "/temple/staffing/delegations/{delegation approved}",
@@ -32420,9 +32106,9 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
+    "/temple/staffing/budgets/{budget approved}?milestones=1",
     "/temple/staffing/budgets/{budget proposed}",
     "/temple/staffing/budgets/{budget rejected}",
     "/temple/staffing/budgets/{budget superseded}",
@@ -32449,10 +32135,10 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
+    "/temple/staffing/budgets/{budget proposed}?milestones=1",
     "/temple/staffing/budgets/{budget rejected}",
     "/temple/staffing/budgets/{budget superseded}",
     "/temple/staffing/delegations/{delegation active}",
@@ -32521,7 +32207,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32531,6 +32216,7 @@
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
+    "/temple/staffing/labour/budget-new?milestones=1",
     "/temple/staffing/labour/{engagement}",
     "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/labour/{labour budget}",
@@ -32590,7 +32276,6 @@
     }
    ],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32600,6 +32285,7 @@
     "/temple/staffing/delegations/{delegation approved}",
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
+    "/temple/staffing/labour/engage?milestones=1",
     "/temple/staffing/labour/{engagement}",
     "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/labour/{labour budget}",
@@ -32619,7 +32305,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32632,6 +32317,7 @@
     "/temple/staffing/labour/{engagement}",
     "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/labour/{labour budget}",
+    "/temple/staffing/labour/{labour budget}?milestones=1",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
     "/temple/staffing/org/{unit}",
@@ -32648,7 +32334,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32660,6 +32345,7 @@
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/labour/{engagement}",
     "/temple/staffing/labour/{labour budget proposed}",
+    "/temple/staffing/labour/{labour budget proposed}?milestones=1",
     "/temple/staffing/labour/{labour budget}",
     "/temple/staffing/org/{position boss}",
     "/temple/staffing/org/{position clerk}",
@@ -32677,7 +32363,6 @@
    "status": 200,
    "forms": [],
    "links": [
-    "/temple/governance?milestones=1",
     "/temple/staffing",
     "/temple/staffing/budgets/{budget approved}",
     "/temple/staffing/budgets/{budget proposed}",
@@ -32688,6 +32373,7 @@
     "/temple/staffing/delegations/{delegation proposed}",
     "/temple/staffing/delegations/{delegation revoked}",
     "/temple/staffing/labour/{engagement}",
+    "/temple/staffing/labour/{engagement}?milestones=1",
     "/temple/staffing/labour/{labour budget proposed}",
     "/temple/staffing/labour/{labour budget}",
     "/temple/staffing/org/{position boss}",

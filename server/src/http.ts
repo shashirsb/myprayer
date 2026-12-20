@@ -1472,8 +1472,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             // The hundi counter cannot open the donations page, so the hundi pages lead to their own.
             // A viewer whose menu lacks the module's first page (the gate keeper, for e-tickets) sees the milestones on this page instead.
             const first = path.startsWith('/temple/hundi') ? '/temple/hundi' : moduleHome[readiness.module] ?? path;
-            // E-tickets only for now; Donations keeps its recorded links (its role contract) until Shashi approves the same fix there.
-            const home = readiness.module !== 'ticketing' || first === path || navReach().has(first) ? first : path;
+            // E-tickets and Staff & Governance; Donations keeps its recorded links (its role contract) until Shashi approves the same fix there.
+            const home = !['ticketing', 'governance'].includes(readiness.module) || first === path || navReach().has(first) ? first : path;
             // Choosing which tickets each counter sells is setup work done before switch-on (the setup guides link straight to it), so that page
             // is never replaced by the milestone list.
             const setupPage = path === '/temple/counter/tickets';

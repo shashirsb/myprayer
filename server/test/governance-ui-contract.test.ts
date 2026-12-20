@@ -98,3 +98,13 @@ test('staff and governance: each role keeps every page, form, field, rule and li
   }
   assert.equal(changed.length, 0, `${changed.length} page(s) changed what a role can see or do:\n\n` + changed.slice(0, 8).join('\n\n'));
 });
+
+test('a person who opens a module-17 page that is not theirs in a browser gets the plain refusal page, not raw JSON', async () => {
+  const { h, sessions } = await governanceWorld();
+  for (const [url, session] of [['/temple/governance', sessions.cashier], ['/temple/staffing', sessions.gate], ['/temple/governance-automation', sessions.cashier], ['/ministry/governance', sessions.officer]] as const) {
+    const r = await h.once(url, session, undefined, { 'sec-fetch-mode': 'navigate', accept: 'text/html' });
+    assert.ok(r.status === 403 || r.status === 404, url + ' ' + r.status);
+    assert.match(r.text, /<html/);
+    assert.doesNotMatch(r.text, /^\{"error"/);
+  }
+});

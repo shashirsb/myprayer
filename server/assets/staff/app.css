@@ -3101,7 +3101,7 @@ body.app .gov-more>summary{cursor:pointer;color:var(--green,#1a1a1a);font-weight
 .gov-att-row:first-child{border-top:0}
 body.app.app .gov-card .gov-att-row form[data-drawer-form]{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
 .gp-check{display:flex;gap:8px;align-items:center;font-weight:400}
-.gp-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 16px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.gp-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 18px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 @media (max-width:640px){.gov-att-row{grid-template-columns:1fr}}
 /* Inside a card the heading and text already say what the form does, so the generic form tip is left out. */
 body.app :is(.gov-card,.gov-path) .task-tip{display:none}
@@ -3869,3 +3869,5 @@ body.app .topbar:has(.job-pill) .search-trigger{flex:0 1 200px}
 
 /* ---- Page details in the top bar (Shashi 2026-12-18): date and module status beside the job in use. Below 1300px, and in focused views, the page keeps them under its title. ---- */
 .topbar-details{display:none}
+
+.gp-actions-note{grid-column:1/-1;margin:0;color:#444;font-size:.92em}.gp-group{display:grid;gap:4px;align-content:start}.gp-group>b{border-bottom:2px solid #ffcc00;padding-bottom:2px;margin-bottom:2px}
