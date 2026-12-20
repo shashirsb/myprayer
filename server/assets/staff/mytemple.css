@@ -1265,3 +1265,12 @@ main:has([data-am-page]) .chip{overflow-wrap:normal;word-break:normal}
 [data-ministry-estate-table] .chip,[data-ministry-estate-table] [class*="chip"]{white-space:nowrap}
 [data-ministry-estate-table]{font-size:.85rem}
 [data-ministry-estate-table] thead th{white-space:normal;line-height:1.2}
+/* Third pass: button text inside job rows stays white, wider search and selects, red "Add a spare part" */
+.pa-job>div:first-child>span{font-size:13px;color:#555}
+.pa-job .button span,.pa-job .chip span{color:inherit;font-size:inherit}
+.app .pa-job a.button:not(.btn-secondary){color:#fff}
+.am-find{flex:1;max-width:460px}
+.am-find input{width:100%;min-width:0}
+.am-three>label,.am-two-col>label{min-width:0}
+.am-three select,.am-two-col select,.am-three input,.am-two-col input{width:100%;max-width:100%}
+.app details.am-do>summary.button:not(.btn-secondary){background:var(--main);border-color:var(--main);color:#fff}

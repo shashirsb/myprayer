@@ -143,7 +143,7 @@ export function todayBoard(v: Overview, people: AssetPeople | undefined, waiting
     : '<p class="pa-none">No repairs are open.</p>';
   const repairsCard = card('Repairs now', repairs + `<p class="pa-actions">${btn('All repairs', repairsUrl)}</p>`, 'data-pa="repairs"');
   const lines = [...waiting.filter(x => x[3] === 'Decide').map(([t, d]) => job(t, d, chip('Your decision', 'warn'))), ...mine.map(([t, d, , c]) => job(t, d, c))].slice(0, 4);
-  const valuesCard = card('Values and approvals', (lines.length ? lines.join('') : '<p class="pa-none">No value, removal or move is open.</p>') +
+  const valuesCard = card('Values and approvals', (lines.length ? lines.join('') : '<p class="pa-none">Nothing you asked for is open.</p>') +
     `<p class="pa-actions"><a class="button btn-secondary" href="${lifecycle}" data-asset-lifecycle>Values and approvals</a></p>`, 'data-pa="values"');
   const lead = v.can.assign ? `You add assets and give repairs to a worker. ${eoSigns ? 'The EO signs off repairs you gave out.' : 'Someone who did not give a repair out signs it off.'} Staff who look after kitchens, rooms or assets can report a fault.`
     : v.can.signOff ? 'You check finished repairs and sign them off.' : v.can.register ? 'You add assets and choose who looks after them.' : v.can.report ? 'Staff who look after kitchens, rooms or assets can report a fault.' : '';
