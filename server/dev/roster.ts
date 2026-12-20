@@ -8,6 +8,10 @@ import type { TempleSummary } from '../src/oversight.ts';
 export const fixtureId = 'myprayer-synthetic-v1';
 export const superAccountId = 'development-tester';
 export const state = 'syn-state';
+// What one decision may be worth under a synthetic authority instrument. 2026-12-20: the EO of an EO-final temple is the last approver, with nobody
+// above to take what is over the limit; at ₹50,000 the laptop EO could not even see a ₹1,00,000 monthly rent, a ₹90,000 purchase or a ₹60,000 refund.
+// Every other synthetic seat keeps ₹50,000 so the "above your limit" refusals stay testable.
+export const synthetic = { decisionLimitMinor: 5_000_000, eoFinalDecisionLimitMinor: 1_000_000_000 };
 export const districts = ['syn-dist-1', 'syn-dist-2'] as const;
 export const temples = [
   { institution: 'syn-temple-a', jurisdiction: 'syn-dist-1', name: 'Synthetic Temple A' },
@@ -47,7 +51,8 @@ export function assignmentFor(role: string, place: Place, now = Date.now(), eoFi
     ...(permissions.some(needsCase) ? { caseId: 'syn-case-1' } : {}),
     // Synthetic authority instruments for approval permissions (fictitious references, bounded amounts).
     ...(permissions.some(isAuthorityPermission) ? { authority: permissions.filter(isAuthorityPermission).map(permission => ({
-      reference: 'SYN-AUTH-' + role + '-' + permission, permission, validFrom: new Date(now - 86_400_000), validUntil: new Date(now + 5 * 365 * 86_400_000), maximumAmountMinor: 5_000_000,
+      reference: 'SYN-AUTH-' + role + '-' + permission, permission, validFrom: new Date(now - 86_400_000), validUntil: new Date(now + 5 * 365 * 86_400_000),
+      maximumAmountMinor: role === 'executive-officer' && eoFinal ? synthetic.eoFinalDecisionLimitMinor : synthetic.decisionLimitMinor,
       // Rule SA-1 (proposed, awaiting the department): a district officer's synthetic instrument for first hires covers its own district.
       ...(permission === 'staff.assignment.approve' && isMinistryRole(role) && place.jurisdiction ? { jurisdictions: [place.jurisdiction] } : {}),
     })) } : {}),
