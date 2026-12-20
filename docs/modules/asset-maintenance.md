@@ -85,7 +85,7 @@ or repair notes.
 | MA-1 | Asset clerk (`asset-custodian`) registers; 9 categories, 4 conditions; permanent number `{code}/AST/n`; serial number unique per temple | Categories, numbering, what counts as a fixed asset, value threshold |
 | MA-2 | Custody to any current non-contract staff assignment at the temple; not to oneself | Who may hold custody, handover acknowledgement |
 | MA-3 | Verifier is an asset clerk or valuer who is not the custodian, registrar or custody assigner; photo or reason; due every 180 days | Interval, who verifies, whether a photo is mandatory |
-| MA-4 | Temple staff with asset, kitchen, room or operations permissions report faults; one open order per asset; due in 1/3/7 days by severity | Reporters, severities, response times |
+| MA-4 | Every temple worker (not contractors) reports a fault on an asset of their own temple and sees only the assets they look after and the faults they reported; one open order per asset; due in 1/3/7 days by severity. Contractors see the names and work phones of the maintenance administrator, works certifier, EO and accountant, and no other staff (Shashi, 2026-12-20) | Reporters, severities, response times |
 | MA-5 | Maintenance supervisor assigns staff or a contractor whose contract binds the work reference; only the assignee repairs, with at least 1 photo (max 4 per step) | Contractor onboarding, evidence standard |
 | MA-6 | Works certifier signs off with an authority instrument; not the repairer or assignee; reject sends it back | Certifying officer, value limits |
 | MA-7 | Ministry sees counts only (verification status and overdue work) by state and jurisdiction | Oversight fields and escalation |
