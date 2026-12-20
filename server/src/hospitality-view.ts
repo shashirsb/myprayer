@@ -1,4 +1,5 @@
 import { ministryCascade } from './ministry-line.ts';
+import { aboveLimitNote } from './above-limit.ts';
 import { guide } from './workflow.ts';
 // Accommodation and food/prasada screens: the accommodation front-desk page (availability, arrivals, in-house, departures, rates and blocks)
 // with setup, new-booking and booking drawers; the prasada counter page (slots, coupons, counter fulfilment) with setup, issue and coupon
@@ -64,7 +65,7 @@ function ratesSection(rates: RateRevision[], canDecide: boolean, personId: strin
     r.status === 'pending' ? chip('Pending', 'warn') : r.status === 'approved' ? chip('Approved', 'ok') : chip('Rejected', 'neutral'),
     e(r.proposedBy) + (r.decidedBy ? ' → ' + e(r.decidedBy) : ''),
     r.status === 'pending' && canDecide ? (r.proposedBy === personId ? '<span data-own-rate>You proposed this; a different approver decides.</span>'
-      : form('/v1/hospitality/rates/decide', 'rate-approve', hidden('rate', r.id) + hidden('decision', 'approve') + reason('Approval reason'), 'Approve rate')
+      : r.aboveLimit ? aboveLimitNote : form('/v1/hospitality/rates/decide', 'rate-approve', hidden('rate', r.id) + hidden('decision', 'approve') + reason('Approval reason'), 'Approve rate')
         + form('/v1/hospitality/rates/decide', 'rate-reject', hidden('rate', r.id) + hidden('decision', 'reject') + reason(), 'Reject', true)) : '']);
   return section('Rates (tariff approval)', `<p class="note">Paid rooms and offerings are priced only by an approved rate: proposed by the assigned maker, approved by a different authorized person, effective from one IST date.</p>` +
     table({ caption: 'Rate revisions', head: ['Item', 'Rate', 'From (IST)', 'Status', 'Proposed → decided', 'Decision'], rows, numeric: [1], empty: 'No rate revisions yet.', attrs: 'data-rates' }));
@@ -72,7 +73,7 @@ function ratesSection(rates: RateRevision[], canDecide: boolean, personId: strin
 
 // The approve and send-back forms of a price or a room hold, as they stand on the decision card (same endpoints and fields as the tables).
 const okReason = (text: string) => `<label>Reason (you can change it) <input name="reason" minlength="5" maxlength="250" required value="${e(text)}"></label>`;
-export const rateDecisionForms = (r: RateRevision) => `<div class="work-decide">${form('/v1/hospitality/rates/decide', 'rate-approve', hidden('rate', r.id) + hidden('decision', 'approve') + okReason('Checked the price. Approved.'), 'Approve price')}` +
+export const rateDecisionForms = (r: RateRevision) => r.aboveLimit ? aboveLimitNote : `<div class="work-decide">${form('/v1/hospitality/rates/decide', 'rate-approve', hidden('rate', r.id) + hidden('decision', 'approve') + okReason('Checked the price. Approved.'), 'Approve price')}` +
   `<details class="decide-back"><summary>Send it back</summary>${form('/v1/hospitality/rates/decide', 'rate-reject', hidden('rate', r.id) + hidden('decision', 'reject') + '<label>What should change <input name="reason" minlength="5" maxlength="250" required></label>', 'Send back', true)}</details></div>`;
 export const blockDecisionForms = (b: RoomBlock) => `<div class="work-decide">${form('/v1/accommodation/blocks/decide', 'block-approve', hidden('block', b.id) + hidden('decision', 'approve') + okReason('Checked the dates and the reason. Approved.'), 'Approve hold')}` +
   `<details class="decide-back"><summary>Send it back</summary>${form('/v1/accommodation/blocks/decide', 'block-reject', hidden('block', b.id) + hidden('decision', 'reject') + '<label>Why not <input name="reason" minlength="5" maxlength="250" required></label>', 'Send back', true)}</details></div>`;

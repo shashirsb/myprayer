@@ -151,7 +151,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.departures.filter(b => b.status === 'checked_in').length, 'Departures today', 'due', v.can.checkOut ? 'Check out' : 'View departures', desk + '#departures');
     add(nights.reduce((n, x) => n + (x?.notReady ?? 0), 0), 'Rooms not ready tonight', 'due', 'View availability', desk + '#availability');
     if (v.can.decideRate) for (const r of v.rates.slice(0,30))
-      if (r.status === 'pending' && r.proposedBy !== v.personId && decisionReady(r,v.personId))
+      if (r.status === 'pending' && r.proposedBy !== v.personId && !r.aboveLimit && decisionReady(r,v.personId))
         notify('Room rate · ' + r.targetName, approvalLink(desk,r.id));
     if (v.can.approveBlock) for (const b of v.blocks)
       if (b.status === 'pending' && b.requestedBy !== v.personId && v.decidesBlock?.[b.id] !== false && decisionReady(b,v.personId)) notify('Room block', approvalLink(desk, b.id));
@@ -170,7 +170,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   read('/temple/prasada', async (add, notify) => {
     const v = await h.prasada.overview(session);
     if (v.can.decideRate) for (const r of v.rates.slice(0,30))
-      if (r.status === 'pending' && r.proposedBy !== v.personId && decisionReady(r,v.personId))
+      if (r.status === 'pending' && r.proposedBy !== v.personId && !r.aboveLimit && decisionReady(r,v.personId))
         notify('Meal rate · ' + r.targetName, approvalLink('/temple/prasada',r.id));
     // Reprints of printed meal coupons (ticket.reprint.approve) waiting for this person.
     for (const r of (await h.slips.waiting(session, 'coupon').catch(() => ({ reprints: [] }))).reprints) notify('Meal coupon reprint · ' + r.number, approvalLink(couponUrl(r.targetId), r.id));
@@ -279,15 +279,15 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const life = await h.assetLifecycle.overview(session).catch(() => null);
     if (life?.can.approve) {
       const me = life.personId;
-      for (const x of life.valuations) if (x.status === 'pending' && x.by !== me && decisionReady(x, me))
+      for (const x of life.valuations) if (x.status === 'pending' && x.by !== me && !life.above.includes(x.id) && decisionReady(x, me))
         notify('Asset value · ' + x.number, '/temple/assets/lifecycle/valuations/' + encodeURIComponent(x.id));
-      for (const d of life.disposals) if (d.status === 'proposed' && d.proposedBy !== me && decisionReady(d, me))
+      for (const d of life.disposals) if (d.status === 'proposed' && d.proposedBy !== me && !life.above.includes(d.id) && decisionReady(d, me))
         notify('Asset removal · ' + d.number, '/temple/assets/lifecycle/disposals/' + encodeURIComponent(d.id));
-      for (const t of life.transfers) if (t.status === 'proposed' && t.type === 'temple' && t.proposedBy !== me && decisionReady(t, me))
+      for (const t of life.transfers) if (t.status === 'proposed' && t.type === 'temple' && t.proposedBy !== me && !life.above.includes(t.id) && decisionReady(t, me))
         notify('Asset transfer · ' + t.number, '/temple/assets/lifecycle/transfers/' + encodeURIComponent(t.id));
     }
     const bills = await h.maintenanceBills.view(session).catch(() => null);
-    if (bills?.can.approve) for (const b of bills.bills) if (b.status === 'verified' && b.submittedBy !== bills.personId && b.verification?.by !== bills.personId && decisionReady(b, bills.personId))
+    if (bills?.can.approve) for (const b of bills.bills) if (b.status === 'verified' && b.submittedBy !== bills.personId && b.verification?.by !== bills.personId && !bills.above.includes(b.id) && decisionReady(b, bills.personId))
       notify('Contractor bill · ' + b.number, approvalLink('/temple/assets/bills', b.id));
   }, has('adjustment.approve') || has('contract.payment.approve'));
   read('/temple/estate', async (add, notify) => {
@@ -343,9 +343,12 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   if (has('adjustment.approve')) read('/temple/rituals', async (_add, notify) => {
     const v = await h.ritualOps.overview(session);
     if (!v.can.rateApprove) return;
-    for (const x of v.rates) if (x.status === 'pending' && x.proposedBy !== v.me && decisionReady(x,v.me))
+    for (const x of v.rates) if (x.status === 'pending' && x.proposedBy !== v.me && !v.above.includes(x.id) && decisionReady(x,v.me))
       notify('Seva rate · ' + rupees(x.amountMinor), approvalLink('/temple/ritual-operations', x.id));
-    for (const x of v.statements) if (x.status === 'prepared' && x.preparedBy !== v.me && x.priestId !== v.me && decisionReady(x,v.me))
+    for (const d of v.windows) for (const w of d.windows) if (w.status === 'proposed' && !w.lifted && w.by !== v.me)
+      notify('Closure to rituals · ' + d.day + ' ' + w.from + ' to ' + w.to, approvalLink('/temple/ritual-operations/windows/' + encodeURIComponent(w.id), w.id), 1,
+        { status: 'Needs your decision', action: 'Decide the closure', detail: 'Proposed by someone else. No ritual is stopped for that time until you approve it.' });
+    for (const x of v.statements) if (x.status === 'prepared' && x.preparedBy !== v.me && x.priestId !== v.me && !v.above.includes(x.id) && decisionReady(x,v.me))
       notify('Priest pay statement · ' + x.number, '/temple/ritual-operations/statements/' + encodeURIComponent(x.id));
   }, true, 'Calendar & Rituals');
   // Priest qualifications recorded by another person wait for a staff-assignment approver (the EO at an EO-final temple) to verify.
@@ -523,6 +526,16 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     for (const t of v.tenders) if (signable.has(t.id))
       notify('Sign the award for ' + t.title, '/temple/tenders/' + encodeURIComponent(t.id) + '/award', 1,
         { status: 'Needs your decision', action: 'Sign the award', detail: 'The panel has finished checking the bids. Read the report, then approve the award or reject it.' });
+    // Award challenges and draft rate contracts (the tender market page) wait for a sanctioner who did not prepare, sanction or sign the tender (the EO at an EO-final temple).
+    const market = v.mode === 'temple' ? await h.tenderMarket.view(session).catch(() => null) : null;
+    if (market) {
+      for (const c of market.challenges) if (c.canDecide)
+        notify('Award challenge · ' + c.number, approvalLink('/temple/tender-market/challenge/' + encodeURIComponent(c.id), c.id), 1,
+          { status: 'Needs your decision', action: 'Decide the challenge', detail: c.vendorName + ' challenges the award of ' + c.tenderNumber + '. No contract can be drafted until it is decided.' });
+      for (const r of market.rateContracts) if (r.canExecute)
+        notify('Rate contract · ' + r.number, approvalLink('/temple/tender-market/rate-contract/' + encodeURIComponent(r.id), r.id), 1,
+          { status: 'Needs your decision', action: 'Execute the rate contract', detail: 'Drafted for ' + r.vendorName + ', up to ' + rupees(r.valueMinor) + '. Check the rates, then execute it.' });
+    }
     // A vendor registered by someone else waits for a person with sanction power to check the papers.
     if (v.can.sanction) for (const x of v.vendors) if (x.status === 'pending' && x.registeredBy !== v.personId)
       notify('Vendor check · ' + x.name, '/temple/tenders/vendors/' + encodeURIComponent(x.id), 1,

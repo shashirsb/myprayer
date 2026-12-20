@@ -236,6 +236,9 @@ export function makeMaintenanceBills(ctx: ProcurementCtx) {
         // Verified, unheld bills this person may approve now (not the submitter or the verifier; within their limit), for the approval bell.
         decidable: mineOnly ? [] : bills.filter(b => b.status === 'verified' && !b.held && ![b.submittedBy, b.verification?.by].includes(op.actor.personId)
           && can(op, P.approve, place, { initiatorPersonId: b.verification?.by ?? b.submittedBy, amountMinor: b.payableMinor })).map(b => b.id),
+        // Verified bills above this person's limit: the Executive Officer decides them.
+        above: mineOnly ? [] : bills.filter(b => b.status === 'verified' && ![b.submittedBy, b.verification?.by].includes(op.actor.personId)
+          && can(op, P.approve, place, { initiatorPersonId: b.verification?.by ?? b.submittedBy, amountMinor: 0 }) && !can(op, P.approve, place, { initiatorPersonId: b.verification?.by ?? b.submittedBy, amountMinor: b.payableMinor })).map(b => b.id),
         can: { submit: mine.length > 0, verify: can(op, P.verify, place), approve: can(op, P.approve, place, readAs(op)), release: can(op, P.release, place), accept: can(op, P.accept, place, readAs(op)) } };
     },
   };

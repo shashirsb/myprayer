@@ -28,7 +28,7 @@ import type { RitualCatalogue, RitualWorkforce } from './rituals.ts';
 import { ritualAccounts, ritualMapVersion, ritualOpsFamily, ritualOpsPermissions } from './ritual-ops-policy.ts';
 import type { RitualOpsSettings } from './ritual-ops-policy.ts';
 import type { RitualEndowmentLink, RitualMaterialIssue, RitualMaterialProfile, RitualRate, RitualStatement, RitualStatementLine, RitualWindow } from './ritual-ops-store.ts';
-import { activeWindows, windowClash } from './ritual-windows.ts';
+import { activeWindows, heldWindows, windowClash } from './ritual-windows.ts';
 import type { PayoutSeam } from './sanitation-simulators.ts';
 import { balancesOf, mainLocation } from './stores.ts';
 import { istDay } from './settlement.ts';
@@ -144,7 +144,7 @@ export function makeRitualOps(store: HospitalityStore, access: FundAccess, optio
       }
       await activeIn(tx, temple.id, 'rituals');
       if (doc?.blackout) throw new Refusal('already_blacked_out', 409, { day: day!, category: doc.blackout.category });
-      const live = activeWindows(doc);
+      const live = heldWindows(doc);
       if (live.length >= S.windowsPerDay) throw new Refusal('too_many_windows', 409, { day: day!, windows: live.length });
       const end = to === '24:00' ? '24:00' : to!;
       const other = live.find(w => minutesOf(from!) < minutesOf(w.to) && minutesOf(w.from) < minutesOf(end));
@@ -156,17 +156,61 @@ export function makeRitualOps(store: HospitalityStore, access: FundAccess, optio
       const booked = (await tx.find('instHallDays', { institution: temple.id, day: day! })).flatMap(d => d.entries).filter(x => minutesOf(x.start) < minutesOf(end) && minutesOf(from!) < minutesOf(x.end));
       if (booked.length && S.refuseWindowWhenScheduled) throw new Refusal('hall_programmes_in_window', 409, { day: day!, programmes: booked.length });
       const iso = at.toISOString();
-      const window: RitualWindow = { id: randomUUID(), from: from!, to: end, category: category!, reason: reason!, by: me, role: op.actor.assignment!.role, at: iso, requestKey: requestKey! };
+      // Closing the temple to rituals is the Executive Officer's to order. Anyone else with the power (the ritual lead or the administrator) proposes it, and it closes the time only after the Executive Officer approves.
+      const proposed = op.actor.assignment!.role !== 'executive-officer';
+      const window: RitualWindow = { id: randomUUID(), from: from!, to: end, category: category!, reason: reason!, by: me, role: op.actor.assignment!.role, at: iso, requestKey: requestKey!, ...(proposed ? { status: 'proposed' as const } : {}) };
       const windows = [...(doc?.windows ?? []), window];
-      const history = [...(doc?.history ?? []), entry(me, iso, 'window_declared', { from: from!, to: end, category: category! })];
+      const history = [...(doc?.history ?? []), entry(me, iso, proposed ? 'window_proposed' : 'window_declared', { from: from!, to: end, category: category! })];
       // The calendar day's version fence: a concurrent schedule, blackout or window on the same day retries and re-checks.
       if (!doc) {
         const fresh: RitualDay = { key: dayKey(temple.id, day!), institution: temple.id, jurisdiction: temple.jurisdiction, day: day!, version: 1, windows, history, ...synthetic(op) };
         if (await tx.insert('ritualDays', fresh) === 'duplicate') throw new Retry();
       } else if (!await tx.update('ritualDays', doc.key, { version: doc.version }, { windows, history, version: doc.version + 1 })) throw new Retry();
-      await tx.append(event(op, 'allowed', place, dayKey(temple.id, day!), { day: day!, window: window.id, from: from!, to: end, category: category!, reason: redactText(reason!, 250), overlapping: scheduled.length }));
+      await tx.append(event(op, 'allowed', place, dayKey(temple.id, day!), { day: day!, window: window.id, from: from!, to: end, category: category!, reason: redactText(reason!, 250), overlapping: scheduled.length, ...(proposed ? { status: 'proposed' } : {}) }));
       return { day: { ...(doc ?? { key: dayKey(temple.id, day!), institution: temple.id, jurisdiction: temple.jurisdiction, day: day!, version: 0, history: [] }), windows, history, version: (doc?.version ?? 0) + 1 } as RitualDay,
         window, replayed: false };
+    });
+  }
+  // The Executive Officer approves or rejects a closure someone else proposed (the proposer never decides). Approving closes the time from now on: the checks of a new closure are made again.
+  async function decideWindow(session: string, body: Record<string, unknown>) {
+    const op = await operation(session, 'ritual.window.decide');
+    const { temple, place } = await core.ownTemple(op, [P.rateApprove], true);
+    await gate(op, temple, place);
+    const me = op.actor.personId;
+    const day = validDay(body.day) ? body.day : null;
+    const id = typeof body.window === 'string' && uuidPattern.test(body.window) ? body.window : null;
+    const outcome = body.outcome === 'approved' || body.outcome === 'rejected' ? body.outcome as 'approved' | 'rejected' : null;
+    const note = text(body.note, 5, 250);
+    const invalid = !day || !id ? 'window_required' : !outcome ? 'invalid_outcome' : !note ? 'note_required' : null;
+    if (invalid) return refuse(op, invalid, 400, place, temple.id, { field: invalid });
+    const doc0 = await store.get('ritualDays', dayKey(temple.id, day!));
+    const w0 = doc0?.windows?.find(x => x.id === id);
+    if (!doc0 || !w0) return refuse(op, 'window_not_found', 404, place, temple.id, { day: day! });
+    if (w0.by === me) return refuse(op, 'second_person_required', 409, place, doc0.key, { day: day!, window: w0.id });
+    await require(op, [P.rateApprove], place, doc0.key, { initiatorPersonId: w0.by, amountMinor: 0 });
+    return guarded(op, place, dayKey(temple.id, day!), async tx => {
+      const doc = (await tx.get('ritualDays', dayKey(temple.id, day!)))!;
+      const w = doc.windows?.find(x => x.id === id);
+      if (!w) throw new Refusal('window_not_found', 404, { day: day! });
+      if (w.status !== 'proposed' || w.lifted) throw new Refusal('window_already_decided', 409, { day: day!, status: w.lifted ? 'lifted' : w.status ?? 'in force' });
+      await activeIn(tx, temple.id, 'rituals');
+      if (outcome === 'approved') {
+        if (doc.blackout) throw new Refusal('already_blacked_out', 409, { day: day!, category: doc.blackout.category });
+        const other = activeWindows(doc).find(x => minutesOf(w.from) < minutesOf(x.to) && minutesOf(x.from) < minutesOf(w.to));
+        if (other) throw new Refusal('window_overlaps_window', 409, { day: day!, otherFrom: other.from, otherTo: other.to });
+        const S = (await settingsOf(temple)).settings;
+        const scheduled = (await tx.find('ritualOccurrences', { institution: temple.id, day: day!, status: 'scheduled' })).filter(o => minutesOf(o.start) < minutesOf(w.to) && minutesOf(w.from) < minutesOf(o.end));
+        if (scheduled.length && S.refuseWindowWhenScheduled) throw new Refusal('rituals_scheduled_in_window', 409, { day: day!, scheduled: scheduled.length, numbers: scheduled.slice(0, 5).map(o => o.number).join(',') });
+        const booked = (await tx.find('instHallDays', { institution: temple.id, day: day! })).flatMap(d => d.entries).filter(x => minutesOf(x.start) < minutesOf(w.to) && minutesOf(w.from) < minutesOf(x.end));
+        if (booked.length && S.refuseWindowWhenScheduled) throw new Refusal('hall_programmes_in_window', 409, { day: day!, programmes: booked.length });
+      }
+      const iso = op.at.toISOString();
+      const decided: RitualWindow = { ...w, status: outcome!, decision: { by: me, role: op.actor.assignment!.role, at: iso, outcome: outcome!, note: note! } };
+      const windows = doc.windows!.map(x => x.id === id ? decided : x);
+      const history = [...doc.history, entry(me, iso, outcome === 'approved' ? 'window_approved' : 'window_rejected', { from: w.from, to: w.to })];
+      if (!await tx.update('ritualDays', doc.key, { version: doc.version }, { windows, history, version: doc.version + 1 })) throw new Retry();
+      await tx.append(event(op, 'allowed', place, doc.key, { day: day!, window: w.id, from: w.from, to: w.to, category: w.category, outcome: outcome!, proposedBy: w.by, note: redactText(note!, 250) }));
+      return { day: { ...doc, windows, history, version: doc.version + 1 }, window: decided };
     });
   }
   async function liftWindow(session: string, body: Record<string, unknown>) {
@@ -748,7 +792,7 @@ export function makeRitualOps(store: HospitalityStore, access: FundAccess, optio
     const can2 = { windows: can(op, P.windows, place), rateDraft: can(op, P.rateDraft, place), rateApprove: can(op, P.rateApprove, place, readAs(op)), prepare: can(op, P.statementPrepare, place),
       release: can(op, P.payoutRelease, place), endowment: can(op, P.endowment, place), materials: can(op, P.materialsProfile, place), issue: can(op, P.issue, place) };
     await store.record(event(op, 'allowed', place, temple.id, { scope: full ? 'temple' : 'own-statements', statements: statements.length }));
-    if (!full) return { temple, today, me, full, settings: S, rules: eff.sources, missing: eff.missing, productionReady: eff.productionReady, statements, can: can2,
+    if (!full) return { temple, today, me, full, settings: S, rules: eff.sources, missing: eff.missing, productionReady: eff.productionReady, statements, can: can2, above: [] as string[],
       windows: [], rates: [], links: [], profiles: [], issues: [], upcoming: [], forecast: [], sevas: [], priests: [], endowments: [], ingredients: [], lots: [], payoutAvailable: !!options.payout, journal: [] };
     const [days, rates, links, profiles, issues, upcomingOcc, endowments, ingredients, lots, journal] = await Promise.all([
       store.find('ritualDays', { institution: temple.id, day: { $gte: today, $lte: addDays(today, CR.blackoutHorizonDays) } }, 2000),
@@ -768,7 +812,11 @@ export function makeRitualOps(store: HospitalityStore, access: FundAccess, optio
         need.set(m.ingredientId, row);
       }
     }
-    return { temple, today, me, full, settings: S, rules: eff.sources, missing: eff.missing, productionReady: eff.productionReady, can: can2, payoutAvailable: !!options.payout,
+    // Pending rates and prepared statements above this person's limit (they hold the power, not at this amount): the Executive Officer decides them.
+    const over = (permission: string, by: string, amountMinor: number) => by !== me && can(op, permission, place, { initiatorPersonId: by, amountMinor: 0 }) && !can(op, permission, place, { initiatorPersonId: by, amountMinor });
+    const above = [...rates.filter(r => r.status === 'pending' && over(P.rateApprove, r.proposedBy, r.amountMinor)).map(r => r.id),
+      ...statements.filter(x => x.status === 'prepared' && x.priestId !== me && over(P.statementApprove, x.preparedBy, x.amountMinor)).map(x => x.id)];
+    return { temple, today, me, full, settings: S, rules: eff.sources, missing: eff.missing, productionReady: eff.productionReady, can: can2, above, payoutAvailable: !!options.payout,
       windows: days.filter(d => (d.windows ?? []).length).sort((a, b) => a.day.localeCompare(b.day)).map(d => ({ day: d.day, blackout: !!d.blackout, windows: d.windows! })),
       rates: rates.sort((a, b) => b.proposedAt.localeCompare(a.proposedAt)), statements, links: links.sort((a, b) => a.number.localeCompare(b.number)), profiles, upcoming,
       issues: issues.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)).slice(0, 50), forecast: [...need.values()].map(r => ({ ...r, short: Math.max(0, r.required - r.issued - r.onHand) })),
@@ -786,7 +834,7 @@ export function makeRitualOps(store: HospitalityStore, access: FundAccess, optio
   }
 
   return {
-    family: ritualOpsFamily, declareWindow, liftWindow, proposeRate, decideRate, prepareStatement, decideStatement, releasePayout, attempt, linkEndowment, generate, endLink,
+    family: ritualOpsFamily, declareWindow, decideWindow, liftWindow, proposeRate, decideRate, prepareStatement, decideStatement, releasePayout, attempt, linkEndowment, generate, endLink,
     async recordNow(session: string) {
       const op = await operation(session, 'ritual.endowment.record');
       const { temple, place } = await core.ownTemple(op, [P.endowment]);

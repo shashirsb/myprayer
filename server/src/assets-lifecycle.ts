@@ -159,6 +159,12 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
         spares: spares.sort((a, b) => a.code.localeCompare(b.code)).map(x => ({ ...x, reorder: st.reorderAlerts && x.onHand <= x.reorderLevel })), spareMoves: moves.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200),
         tags: tags.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), runs: runs.sort((a, b) => b.financialYear.localeCompare(a.financialYear)),
         retention: { purgeable: purgeable.length, unlinked: evidence.filter(e => e.status === 'unlinked').length, purged: evidence.filter(e => e.status === 'purged').length, held: assets.filter(a => a.evidenceHold).length },
+        // Open values, removals and transfers above this person's limit (they hold the power, not at this amount): the Executive Officer decides them.
+        above: [
+          ...valuations.filter(x => x.status === 'pending' && x.by !== me && !can(op, APPROVE, place, { initiatorPersonId: x.by, amountMinor: x.amountMinor }) && can(op, APPROVE, place, { initiatorPersonId: x.by, amountMinor: 0 })).map(x => x.id),
+          ...disposals.filter(x => x.status === 'proposed' && x.proposedBy !== me && !can(op, APPROVE, place, { initiatorPersonId: x.proposedBy, amountMinor: x.bookValueMinor }) && can(op, APPROVE, place, { initiatorPersonId: x.proposedBy, amountMinor: 0 })).map(x => x.id),
+          ...transfers.filter(x => x.status === 'proposed' && x.type === 'temple' && x.proposedBy !== me && !can(op, APPROVE, place, { initiatorPersonId: x.proposedBy, amountMinor: x.bookValueMinor ?? 0 }) && can(op, APPROVE, place, { initiatorPersonId: x.proposedBy, amountMinor: 0 })).map(x => x.id),
+        ],
         can: { value: can(op, VALUE, place), approve: can(op, APPROVE, place, approveExtra), books: can(op, BOOKS, place), custody: can(op, CUSTODY, place), supervise: can(op, SUPERVISE, place),
           hold: can(op, HOLD, place, approveExtra) } };
     },

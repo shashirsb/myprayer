@@ -1,6 +1,7 @@
 // Asset lifecycle screens (M08-01, M08-02, M08-04; pre-GCP batch 7): /temple/assets/lifecycle with right drawers for an asset's lifecycle
 // actions (valuation, disposal, transfer, preventive schedule, QR tag, legal hold), valuation, disposal and transfer decisions, spare part
 // movements, a printable QR label, and the tag scan. src/assets-lifecycle.ts authorizes every read and action; these pages decide what to show.
+import { aboveLimitNote } from './above-limit.ts';
 import { AccessError } from './access.ts';
 import type { AssetLifecycle } from './assets-lifecycle.ts';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -62,9 +63,9 @@ export function lifecycleWaiting(v: Overview, people?: AssetPeople) {
   const me = v.personId;
   const rows: [string, string, string, string][] = [];
   if (v.can.approve) {
-    for (const x of v.valuations.filter(x => x.status === 'pending' && x.by !== me)) rows.push([`Value of the ${lower(assetWord(v, x.assetNumber))}: ${rupees(x.amountMinor)}`, `Recorded by ${nameOf(people, x.by)} · ${x.basis}`, lifecycleValuationUrl(x.id), 'Decide']);
-    for (const d of v.disposals.filter(d => d.status === 'proposed' && d.proposedBy !== me)) rows.push([`${disposalWord(d.method)} the ${lower(assetWord(v, d.assetNumber))} (book value ${rupees(d.bookValueMinor)})`, `Asked by ${nameOf(people, d.proposedBy)} · “${d.reason}”`, lifecycleDisposalUrl(d.id), 'Decide']);
-    for (const t of v.transfers.filter(t => t.status === 'proposed' && t.type === 'temple' && t.proposedBy !== me)) rows.push([`Send the ${lower(assetWord(v, t.assetNumber))} to ${templeOf(v, t.toInstitution) || 'another temple'}`, `Asked by ${nameOf(people, t.proposedBy)} · ${t.reason}`, lifecycleTransferUrl(t.id), 'Decide']);
+    for (const x of v.valuations.filter(x => x.status === 'pending' && x.by !== me && !v.above.includes(x.id))) rows.push([`Value of the ${lower(assetWord(v, x.assetNumber))}: ${rupees(x.amountMinor)}`, `Recorded by ${nameOf(people, x.by)} · ${x.basis}`, lifecycleValuationUrl(x.id), 'Decide']);
+    for (const d of v.disposals.filter(d => d.status === 'proposed' && d.proposedBy !== me && !v.above.includes(d.id))) rows.push([`${disposalWord(d.method)} the ${lower(assetWord(v, d.assetNumber))} (book value ${rupees(d.bookValueMinor)})`, `Asked by ${nameOf(people, d.proposedBy)} · “${d.reason}”`, lifecycleDisposalUrl(d.id), 'Decide']);
+    for (const t of v.transfers.filter(t => t.status === 'proposed' && t.type === 'temple' && t.proposedBy !== me && !v.above.includes(t.id))) rows.push([`Send the ${lower(assetWord(v, t.assetNumber))} to ${templeOf(v, t.toInstitution) || 'another temple'}`, `Asked by ${nameOf(people, t.proposedBy)} · ${t.reason}`, lifecycleTransferUrl(t.id), 'Decide']);
   }
   if (v.can.custody) {
     for (const t of v.incoming) rows.push([`${t.assetName} is coming from ${templeOf(v, t.fromInstitution) || 'another temple'}`, `Accept it by ${t.expiresOn ?? 'the deadline'}.`, lifecycleTransferUrl(t.id), 'Receive']);
@@ -208,7 +209,9 @@ function decisionDrawer(kind: 'valuation' | 'disposal' | 'transfer', v: Overview
   const field = kind === 'valuation' ? 'valuation' : kind === 'disposal' ? 'disposal' : 'transfer';
   const open = (kind === 'valuation' && r.status === 'pending') || (kind === 'disposal' && r.status === 'proposed') || (kind === 'transfer' && r.status === 'proposed');
   const endpoint = `/v1/assets/${kind === 'valuation' ? 'valuations' : kind === 'disposal' ? 'disposals' : 'transfers'}/decide`;
-  const decide = open && v.can.approve ? `<div class="assets-path"><div class="path-act">` + form(endpoint, kind + '-decide', hidden(field, r.id) + hidden('decision', 'approve') +
+  const tooBig = open && v.can.approve && v.above.includes(r.id);
+  const decide = tooBig ? `<div class="assets-path"><div class="path-act">${aboveLimitNote}<details class="decide-back"><summary>Not right? Send it back instead</summary>${form(endpoint, kind + '-decide', hidden(field, r.id) + hidden('decision', 'reject') + input('note', 'Why it goes back', 'required minlength="5" maxlength="250"'), 'Send back', true)}</details></div></div>`
+    : open && v.can.approve ? `<div class="assets-path"><div class="path-act">` + form(endpoint, kind + '-decide', hidden(field, r.id) + hidden('decision', 'approve') +
     input('note', 'What you checked', 'required minlength="5" maxlength="250"') + '<p class="consequence">You cannot decide what you asked for; your authority must cover the amount.</p>', 'Approve') +
     `<details class="decide-back"><summary>Not right? Send it back instead</summary>${form(endpoint, kind + '-decide', hidden(field, r.id) + hidden('decision', 'reject') + input('note', 'Why it goes back', 'required minlength="5" maxlength="250"'), 'Send back', true)}</details></div></div>` : '';
   const receive = kind === 'transfer' && (r.status === 'in_transit' || (r.status === 'approved' && v.incoming.some(x => x.id === r.id))) && v.can.custody
