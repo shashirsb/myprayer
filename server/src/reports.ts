@@ -66,6 +66,7 @@ export const reportModules: ReportModule[] = [
     types: [{ id: 'works-bill', label: 'Works bills paid' }, { id: 'maintenance-bill', label: 'Maintenance bills paid' }] },
   { id: 'sanitation-paid', label: 'Cleanliness: contractor payments', numbering: 'Invoice number', direction: 'out', types: [{ id: 'cleaning-invoice', label: 'Cleaning invoices paid' }] },
   { id: 'scholarships-paid', label: 'Temple institutions: scholarship payouts', numbering: 'Payout number', direction: 'out', types: [{ id: 'scholarship', label: 'Scholarship payouts' }] },
+  { id: 'refunds-paid', label: 'E-tickets: refunds paid back to devotees', numbering: 'Receipt number', direction: 'out', types: [{ id: 'ticket-refund', label: 'E-ticket refunds paid' }] },
 ];
 export const directionOf = (m: ReportModule): Direction => m.direction ?? 'in';
 export const allModules = 'all';
@@ -336,9 +337,18 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     return { rows, truncated: list.length >= sourceLimit };
   }
 
+  // E-ticket refunds are money out on the day they were paid back (the collection reports already take them off the original sale).
+  async function ticketRefundsPaid(institution: string, p: Parsed) {
+    const ledger = options.ticketLedger ? await options.ticketLedger(institution, p.from, p.to).catch(() => []) : [];
+    const rows = ledger.filter(l => l.kind === 'refund' && paidIn(p, l.at)).map(l => row({ module: 'refunds-paid', type: 'ticket-refund', typeLabel: 'E-ticket refunds paid', item: l.service || 'E-ticket',
+      number: l.receiptNumber ?? l.refundId ?? l.id, at: l.at, amountMinor: l.amountMinor, netMinor: l.amountMinor, mode: 'Back to the payer', counter: l.counter && l.counter !== 'unassigned' ? l.counter : '', by: l.cashier,
+      note: l.fulfilment === 'unfulfilled' ? 'Ticket never issued' : 'Ticket cancelled' }));
+    return { rows, truncated: false };
+  }
+
   const sources: Record<string, (institution: string, p: Parsed) => Promise<{ rows: ReportRow[]; truncated: boolean }>> = {
     eticket, donations, accommodation, prasada, amenities, estate, festivals, institutions, 'deity-visits': deityVisits,
-    'procurement-paid': procurementPaid, 'works-paid': worksPaid, 'sanitation-paid': sanitationPaid, 'scholarships-paid': scholarshipsPaid };
+    'procurement-paid': procurementPaid, 'works-paid': worksPaid, 'sanitation-paid': sanitationPaid, 'scholarships-paid': scholarshipsPaid, 'refunds-paid': ticketRefundsPaid };
 
   async function collect(institution: string, p: Parsed) {
     const parts = await Promise.all(p.modules.map(async m => {

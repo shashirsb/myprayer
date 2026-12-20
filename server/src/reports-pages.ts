@@ -159,8 +159,8 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
     const numbering = s.module === allModules || s.module === allOut ? 'Number' : (moduleById(s.module)?.numbering ?? 'Number');
     // Seva and darshan are kept apart on their own page: one card per type, each with its own downloads.
     const split = view === 'tickets' && s.module === 'eticket' && s.groups[0]?.types.length > 1;
-    const content = split ? s.groups[0].types.map(t => `<div class="pa-card" data-ticket-type="${e(t.type)}"><h2>${e(t.typeLabel)}</h2>${totalsStrip(t, dir, false)}` +
-      downloads(base, queryString(kind, { module: s.module, types: [t.type], from: s.from, to: s.to }, false, temple)) +
+    const content = split ? s.groups[0].types.map(t => `<div class="report-type" data-ticket-type="${e(t.type)}"><h3>${e(t.typeLabel)}: ${t.quantity.toLocaleString('en-IN')} tickets, ${rupees(t.netMinor)}</h3>` +
+      downloads(base, queryString(kind, { module: s.module, types: [t.type], from: s.from, to: s.to }, false, temple)).replace('Download PDF (print)', `${t.typeLabel} PDF (print)`).replace('Download CSV (Excel)', `${t.typeLabel} CSV (Excel)`) +
       summaryTable([{ ...t, label: t.typeLabel, types: [t] } as unknown as SummaryModule], numbering, null, dir, false) + '</div>').join('') : summaryTable(s.groups, numbering, s.totals, dir);
     body = intro + form + section(heading, totalsStrip(s.totals, dir) + downloads(base, qs) + cut + content, { id: 'report-result' });
   } else {

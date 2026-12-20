@@ -38,8 +38,7 @@ export function todayPage(v: Today) {
     tile('Seva tickets today', v.tickets.seva.quantity, `${rupees(v.tickets.seva.netMinor)} from ${count(v.tickets.seva.receipts, 'receipt')}`, `${viewUrl('tickets')}?report=summary&module=eticket&type=seva&${dayQuery(v.today)}`) +
     tile('Darshan tickets today', v.tickets.darshan.quantity, `${rupees(v.tickets.darshan.netMinor)} from ${count(v.tickets.darshan.receipts, 'receipt')}`, `${viewUrl('tickets')}?report=summary&module=eticket&type=darshan&${dayQuery(v.today)}`) +
     tile('Paid out today', money(outT), count(outT.receipts, 'bill or payout', 'bills and payouts'), `${viewUrl('payments')}?report=summary&module=all-out&${dayQuery(v.today)}`) +
-    tile('Collected this month', money(v.incoming.month), `${count(v.incoming.month.receipts, 'receipt')} since ${v.from}`, `${viewUrl('register')}?report=summary&module=all&${dayQuery(v.from, v.today)}`) +
-    tile('Paid out this month', money(v.outgoing.month), `${count(v.outgoing.month.receipts, 'bill or payout', 'bills and payouts')} since ${v.from}`, `${viewUrl('payments')}?report=summary&module=all-out&${dayQuery(v.from, v.today)}`) + '</div>';
+    '</div>';
   const quiet = !inT.receipts && !outT.receipts ? '<p class="pa-lead" data-reports-quiet>Nothing has been collected or paid yet today. The numbers above fill in as counters and desks record money.</p>' : '';
   const jobs = card('Run a report', [
     job('Collection register', viewInfo.register.lead, btn('Open the register', viewUrl('register'), true, 'data-open-view="register"')),
@@ -52,20 +51,21 @@ export function todayPage(v: Today) {
     return `<tr data-today-module="${e(m.module)}:${m.today.receipts}:${m.today.netMinor}"><th scope="row">${e(m.label)}</th><td class="num">${m.today.receipts}</td><td class="num">${rupees(m.today.netMinor)}</td>` +
       `<td class="num">${m.month.receipts}</td><td class="num">${rupees(m.month.netMinor)}</td><td>${btn('Open', `${viewUrl(view)}?report=summary&module=${encodeURIComponent(m.module)}&${dayQuery(v.from, v.today)}`, false, `data-open-module="${e(m.module)}"`)}</td></tr>`;
   }).join('');
-  const modules = (title: string, list: Today['incoming']['modules'], none: string, attr: string) => card(title, rows(list)
-    ? `<div class="table-wrap"><table class="report-table" ${attr}><caption class="sr-only">${e(title)}</caption><thead><tr><th scope="col">Module</th><th scope="col" class="num">Today</th><th scope="col" class="num">Net today</th><th scope="col" class="num">This month</th><th scope="col" class="num">Net this month</th><th scope="col"></th></tr></thead><tbody>${rows(list)}</tbody></table></div>`
+  const modules = (title: string, list: Today['incoming']['modules'], total: { today: Totals; month: Totals }, none: string, attr: string) => card(title, rows(list)
+    ? `<div class="table-wrap"><table class="report-table" ${attr}><caption class="sr-only">${e(title)}</caption><thead><tr><th scope="col">Module</th><th scope="col" class="num">Today</th><th scope="col" class="num">Net today</th><th scope="col" class="num">This month</th><th scope="col" class="num">Net this month</th><th scope="col"></th></tr></thead><tbody>${rows(list)}` +
+      `<tr class="report-total" data-today-total="${total.today.receipts}:${total.today.netMinor}:${total.month.receipts}:${total.month.netMinor}"><th scope="row">Total</th><td class="num">${total.today.receipts}</td><td class="num">${rupees(total.today.netMinor)}</td><td class="num">${total.month.receipts}</td><td class="num">${rupees(total.month.netMinor)}</td><td></td></tr></tbody></table></div>`
     : `<p class="pa-none">${e(none)}</p>`, `data-pa="${e(attr.replace(/^data-/, ''))}"`);
   const q = (module: string, from = v.today) => `module=${module}&${dayQuery(from, v.today)}`;
   const file = (label: string, kind: 'summary' | 'transactions', module: string, from: string) => ['pdf', 'csv'].map(f =>
-    `<a class="button btn-secondary" href="${e(reportsHome)}/report.${f}?report=${kind}&${q(module, from)}" data-today-${f}="${e(kind)}:${e(module)}:${from === v.today ? 'today' : 'month'}">${e(label)} (${f.toUpperCase()})</a>`).join(' ');
+    `<a class="button btn-secondary" href="${e(`${reportsHome}/report.${f}?report=${kind}&${q(module, from)}`)}" data-today-${f}="${e(kind)}:${e(module)}:${from === v.today ? 'today' : 'month'}">${e(label)} (${f.toUpperCase()})</a>`).join(' ');
   const downloads = card('Download', `<p class="pa-lead">The PDF is ready to print with lines for the preparer, the accountant and the Executive Officer. The CSV opens in Excel.</p>` +
     `<div class="pa-job"><div><b>Today</b><span>Collection register and money out for ${e(longDay(v.today))}</span></div><div class="pa-actions">${file('Register', 'summary', 'all', v.today)} ${file('Money out', 'summary', 'all-out', v.today)}</div></div>` +
     `<div class="pa-job"><div><b>This month so far</b><span>From ${e(v.from)} to ${e(v.today)}</span></div><div class="pa-actions">${file('Register', 'summary', 'all', v.from)} ${file('Money out', 'summary', 'all-out', v.from)}</div></div>`, 'data-pa="downloads"');
   const cut = v.truncated ? '<p class="note" data-report-truncated>This month has more records than one report reads, so the month figures are incomplete. Choose a shorter period in the report pages.</p>' : '';
   const note = card('Who reads this', '<p class="pa-lead">The Executive Officer, the appointed administrator, the accountant and the finance approver read their own temple here. Reports only read: nothing on these pages changes a receipt, a ticket or a payment. Each read is kept in the audit trail with counts and totals only.</p>', 'data-pa="who"');
   return `<div class="pa-page" data-am-page="reports-today" data-reports-board>${tiles}${quiet}${cut}<div class="pa-two">${jobs}${note}</div>` +
-    modules('Money in by module', v.incoming.modules, 'No collection in any module yet this month.', 'data-today-in') +
-    modules('Money out by module', v.outgoing.modules, 'No payment made yet this month.', 'data-today-out') + downloads + '</div>';
+    modules('Money in by module', v.incoming.modules, v.incoming, 'No collection in any module yet this month.', 'data-today-in') +
+    modules('Money out by module', v.outgoing.modules, v.outgoing, 'No payment made yet this month.', 'data-today-out') + downloads + '</div>';
 }
 
 // Ministry: the temples in the officer's area. Each opens its collection summary (never its individual transactions).

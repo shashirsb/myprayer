@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import test from 'node:test';
-import { reportsContractWorld } from './reports-contract-world.ts';
+import { reportsContractWorld, reportsRoles } from './reports-contract-world.ts';
 
 const fixture = new URL('./fixtures/reports-ui-contract.json', import.meta.url);
 const baselineFile = new URL('./fixtures/reports-ui-baseline.json', import.meta.url);
@@ -23,9 +23,9 @@ const limits = ['pattern', 'minlength', 'maxlength', 'min', 'max', 'inputmode', 
 const home = (v: string) => v.replace(/^(\/(?:temple|ministry)\/reports)\/(?:register|transactions|payments|tickets)(?=[?#]|$)/, '$1').replaceAll('&amp;', '&');
 function plain(value: string, today: string) { return home(value).replaceAll(today, '{today}').replaceAll(today.slice(0, 8) + '01', '{month}'); }
 const mine = /^\/(temple|ministry)\/reports/;
-// Money the redesign adds to the reports on purpose (gap hunt, listed as a decision): deity home visit fees. The baseline stays as recorded; these two choices
+// Money the redesign adds to the reports on purpose (gap hunt, listed as a decision): deity home visit fees, and e-ticket refunds paid back to devotees (money out). The baseline stays as recorded; these four choices
 // are left out of the comparison and are tested in test/reports-pages.test.ts.
-const added = new Set(['deity-visits', 'deity-visit']);
+const added = new Set(['deity-visits', 'deity-visit', 'refunds-paid', 'ticket-refund']);
 const unadded = (choice: string) => !added.has(choice.replace(' (chosen)', ''));
 function formsOf(html: string, today: string) {
   return [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map(([f]) => {
@@ -68,12 +68,6 @@ export function reportsPages(today: string, ownTemple?: string) {
 }
 // Pages the redesign adds (appended when it adds them): each reaches the same report form and the same downloads.
 function redesignPages(_today: string): string[] { return []; }
-export const reportsRoles = (s: Awaited<ReturnType<typeof reportsContractWorld>>['sessions']): [string, string][] => [
-  ['executive officer', s.executiveOfficer], ['executive officer of another temple', s.executiveOfficerB], ['appointed administrator', s.administrator], ['accountant', s.accountant], ['accountant of another temple', s.accountantB],
-  ['finance approver', s.financeApprover], ['ticket cashier (no reports)', s.cashier], ['ticketing supervisor', s.supervisor], ['auditor', s.auditor],
-  ['Ministry finance reviewer', s.ministryFinance], ['Ministry district reviewer (district 1)', s.ministryDistrict1], ['Ministry district reviewer (district 2)', s.ministryDistrict2],
-];
-
 test('reports: each role keeps every page, form, field, choice and link it had before the redesign', async () => {
   const world = await reportsContractWorld();
   const { h, sessions, today } = world;

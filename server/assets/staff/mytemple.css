@@ -1360,3 +1360,7 @@ main:has([data-am-page^="tenders"]) .eticket-path.works-card .works-rows{list-st
 .app .qp a.qp-primary{display:block;box-sizing:border-box;text-align:center;text-decoration:none;font-weight:700;border-radius:10px;background:var(--main);color:#fff;padding:13px;width:100%}
 .app .qp [data-cash-pay] form{display:block}
 .app .qp [data-cash-pay] button[type=submit]{width:100%;padding:13px;font-size:16px;border-radius:10px}
+/* Reports and analytics: one block per ticket type on the Seva and darshan page */
+.report-type{border-top:1px solid #e3e3e3;padding:14px 0 4px;margin-top:6px}
+.report-type>h3{font-size:18px;margin:0 0 4px}
+.report-type .report-downloads{margin:6px 0 10px}

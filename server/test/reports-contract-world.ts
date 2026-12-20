@@ -56,3 +56,10 @@ export async function reportsContractWorld() {
   return { ...w, today, sessions, code, records: { institution } };
 }
 export type ReportsWorld = Awaited<ReturnType<typeof reportsContractWorld>>;
+
+export const reportsRoles = (s: ReportsWorld['sessions']): [string, string][] => [
+  ['executive officer', s.executiveOfficer], ['executive officer of another temple', s.executiveOfficerB], ['appointed administrator', s.administrator], ['accountant', s.accountant], ['accountant of another temple', s.accountantB],
+  ['finance approver', s.financeApprover], ['ticket cashier (no reports)', s.cashier], ['ticketing supervisor', s.supervisor], ['auditor', s.auditor],
+  ['Ministry finance reviewer', s.ministryFinance], ['Ministry district reviewer (district 1)', s.ministryDistrict1], ['Ministry district reviewer (district 2)', s.ministryDistrict2],
+];
+
