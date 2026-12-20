@@ -55,6 +55,8 @@ const tasks: Record<string, string> = {
   '/temple/institutions': 'hall marriage goshala education',
   '/temple/oversight': 'inspection visits red flag remediation',
   '/temple/tenders': 'bid award contract works',
+  '/temple/tenders/vendors': 'vendors register verify debar contractors bidders',
+  '/temple/tender-market': 'clarifications challenge rate contract concession auction earnest money security defect retender',
   '/temple/heritage': 'jewellery custody valuables',
   '/temple/festivals': 'festival events crowd control',
   '/temple/amenities': 'pilgrim services deposits claim tokens',

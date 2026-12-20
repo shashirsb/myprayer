@@ -46,11 +46,12 @@ function formsOf(html: string, names: Names) {
 const ourLink = /^\/(temple\/(tenders|tender-market|procurement)|ministry\/tenders)/;
 const linksOf = (html: string, names: Names) => [...new Set([...html.matchAll(/<(?:a|img)\b[^>]*\s(?:href|src)="([^"]+)"/g)].map(m => plain(m[1], names)).filter(h => ourLink.test(h)))].sort();
 
+type Any = Record<string, any>;
 type World = Awaited<ReturnType<typeof tendersContractWorld>>;
 // The pages a role can open before the redesign (the original addresses stay valid after it).
 export function tendersPages(r: World['records'], temple: string) {
-  const t = '/temple/tenders', m = '/temple/tender-market', tender = (x: { id: string }) => ['', '/lifecycle', '/bids', '/evaluation', '/award'].map(p => t + '/' + x.id + p);
-  const contract = (x: { id: string }) => ['', '/lifecycle', '/amendments', '/milestones', '/measurements', '/bills'].map(p => t + '/contracts/' + x.id + p);
+  const t = '/temple/tenders', m = '/temple/tender-market', tender = (x: Any) => ['', '/lifecycle', '/bids', '/evaluation', '/award'].map(p => t + '/' + x.id + p);
+  const contract = (x: Any) => ['', '/lifecycle', '/amendments', '/milestones', '/measurements', '/bills'].map(p => t + '/contracts/' + x.id + p);
   const tenders = [r.draft, r.routed, r.sanctioned, r.open1, r.cancelled, r.cancelled2, r.retender, r.tender1, r.tender2, r.tender3, r.tender4, r.tender5, r.tender6, r.tender7, r.tender8, r.tender9, r.tender10, r.tender11, r.tender12];
   return ['/temple', t, t + '/new', t + '/vendors/new', ...[r.v1, r.v2, r.v3, r.vPending, r.vDebarred, r.vRejected].map(v => t + '/vendors/' + v.id), ...tenders.flatMap(tender),
     ...[r.cDraft, r.cAccepted, r.c3, r.c4, r.c10].flatMap(contract),
@@ -60,7 +61,7 @@ export function tendersPages(r: World['records'], temple: string) {
     ...redesignPages(r),
     '/ministry', '/ministry/tenders', '/ministry/tenders/temples/' + temple, '/ministry/tenders/rules?jurisdiction=syn-dist-1', '/ministry/tenders/rules/TW-1?jurisdiction=syn-dist-1', '/ministry/tenders/rules/TW-12?jurisdiction=syn-dist-1', '/ministry/tenders/rules/TW-3?jurisdiction=syn-dist-1', '/ministry/tenders/rules/TW-5?jurisdiction=syn-dist-1'];
 }
-function redesignPages(_r: World['records']): string[] { return []; }
+function redesignPages(_r: World['records']): string[] { return ['/temple/tenders/vendors']; }
 export const tendersRoles = (s: World['sessions']): [string, string][] => [
   ['tenders administrator', s.administrator], ['executive officer with final decisions', s.finalOfficer], ['executive officer (ordinary seat)', s.executiveOfficer], ['appointed administrator (sanction, vendor checks)', s.sanction],
   ['procurement officer', s.officer], ['procurement officer of another temple', s.officerB], ['panel member (tender 1)', s.panel], ['second panel member (tender 1)', s.panelSecond], ['panel member bound to another tender', s.panelOther],
@@ -85,8 +86,10 @@ test('tenders: each role keeps every page, form, field, rule and link it had bef
       const r = await h.request(url, session);
       const key = plain(url, names).replace(today, '{today}').replace(tomorrow, '{tomorrow}');
       if (r.status !== 200) { own[key] = { status: r.status }; continue; }
-      const body = /<main\b[\s\S]*<\/main>/.exec(r.text)?.[0] ?? r.text;
-      nav ??= linksOf(r.text.replace(body, ''), names);
+      // The page body is the main area and, before the redesign, the right drawer that sat beside it.
+      const main = /<main\b[\s\S]*<\/main>/.exec(r.text)?.[0] ?? r.text, drawer = /<aside data-drawer[\s\S]*?<\/aside>/.exec(r.text)?.[0] ?? '';
+      const body = main + drawer;
+      nav ??= linksOf(r.text.replace(main, '').replace(drawer, ''), names);
       const f = formsOf(r.text, names), l = linksOf(body, names);
       own[key] = { status: 200, forms: f, links: l };
       for (const x of f) forms.add(JSON.stringify(x));
@@ -102,13 +105,16 @@ test('tenders: each role keeps every page, form, field, rule and link it had bef
   if (process.env.TENDERS_CONTRACT_OUT) { writeFileSync(process.env.TENDERS_CONTRACT_OUT, text); writeFileSync(process.env.TENDERS_CONTRACT_OUT + '.baseline', baseline); return; }
   // 1. Per role: everything it could do and open before the redesign, and nothing more (the original addresses are still visited above).
   const base = JSON.parse(readFileSync(baselineFile, 'utf8')), cur = JSON.parse(baseline);
+  // Links the redesign adds on purpose: the vendor register page and the two anchors of the Today board.
+  const newLinks = /^\/temple\/tenders(\/vendors(\?.*)?|#(tenders|contracts))?$/;
   const lost: string[] = [];
   for (const role of Object.keys(base)) {
     const gone = (kind: 'forms' | 'links') => base[role][kind].filter((x: string) => !cur[role][kind].includes(x));
     const gained = (kind: 'forms' | 'links') => cur[role][kind].filter((x: string) => !base[role][kind].includes(x));
     for (const k of ['forms', 'links'] as const) {
-      for (const x of gone(k)) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
-      for (const x of gained(k)) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
+      // Decision flagged: a contractor's back link goes to "My contract", because contractors cannot open the tender page (it was a 403).
+      for (const x of gone(k)) if (!(k === 'links' && /^contractor/.test(role) && /^\/temple\/tenders\/\{tender TND-\d+\}$/.test(x))) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
+      for (const x of gained(k)) if (!(k === 'links' && newLinks.test(x))) lost.push(`${role} gained a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
     }
   }
   assert.equal(lost.length, 0, 'A role lost or gained a function (a decision for Shashi):\n' + lost.slice(0, 12).join('\n'));

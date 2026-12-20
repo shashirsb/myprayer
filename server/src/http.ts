@@ -462,6 +462,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       oversight: !!hospitality && has(...oversightPolicy.permissions.templeRead),
       // Tenders, contracts and works (mirrors src/tenders.ts overview: board readers, bound panel and sanctioners, contractor staff).
       tenders: !!hospitality && has(...tendersPolicy.permissions.read, tendersPolicy.permissions.evaluate, tendersPolicy.permissions.award, tendersPolicy.permissions.contractor),
+      // Its pages by job: the whole board with the vendor register (readers), the tender or contract of a bound person.
+      tendersBoard: !!hospitality && has(...tendersPolicy.permissions.read),
+      tendersContractor: !!hospitality && has(tendersPolicy.permissions.contractor) && !has(...tendersPolicy.permissions.read),
       // Jewellery and heritage (module 15): register readers and ritual recipients.
       heritage: !!hospitality?.heritage && has(...heritagePolicy.permissions.read, heritagePolicy.permissions.recipient),
       // Pilgrim amenities (mirrors src/amenities-ops.ts overview: readers, supervisors, counter attendants, barbers and priests).
@@ -2445,7 +2448,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               case 'estate': return show((await estateMinistryPage(h.estate,session,detail))?.drawer);
               case 'rituals': { const r = await ritualsMinistryPage(h,session,detail,filter); return show(r?.drawer ?? r?.panel); }
               case 'institutions': return show((await institutionalMinistryPage(h,session,detail,filter))?.drawer);
-              case 'tenders': return show((await tendersMinistryPage(h,session,detail,filter))?.drawer);
+              case 'tenders': { const r = await tendersMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'amenities': { const r = await amenityMinistryPage(h,session,detail,filter); return show(r?.drawer ?? (detail?.length ? r?.main : undefined)); }
               case 'heritage': return show((await heritageMinistryPage(h,session,detail,filter))?.drawer);
               case 'festivals': return show((await festivalMinistryPage(h,session,detail,filter))?.drawer);

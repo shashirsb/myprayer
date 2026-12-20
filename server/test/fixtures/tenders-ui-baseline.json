@@ -1884,7 +1884,20 @@
   ],
   "links": [
    "/ministry/tenders",
-   "/ministry/tenders/rules"
+   "/ministry/tenders/rules",
+   "/ministry/tenders/rules/TW-10?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-11?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-12?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-1?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-2?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-3?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-4?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-5?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-6?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-7?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-8?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-9?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules?jurisdiction=syn-dist-1"
   ]
  },
  "Ministry approver": {
@@ -1893,7 +1906,20 @@
   ],
   "links": [
    "/ministry/tenders",
-   "/ministry/tenders/rules"
+   "/ministry/tenders/rules",
+   "/ministry/tenders/rules/TW-10?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-11?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-12?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-1?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-2?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-3?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-4?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-5?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-6?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-7?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-8?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-9?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules?jurisdiction=syn-dist-1"
   ]
  },
  "Ministry rule decider": {
@@ -1903,13 +1929,38 @@
   ],
   "links": [
    "/ministry/tenders",
-   "/ministry/tenders/rules"
+   "/ministry/tenders/rules",
+   "/ministry/tenders/rules/TW-10?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-11?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-12?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-1?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-2?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-3?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-4?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-5?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-6?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-7?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-8?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-9?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules?jurisdiction=syn-dist-1"
   ]
  },
  "Ministry district reviewer": {
   "forms": [],
   "links": [
    "/ministry/tenders",
+   "/ministry/tenders/rules/TW-10?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-11?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-12?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-1?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-2?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-3?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-4?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-5?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-6?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-7?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-8?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-9?jurisdiction=syn-dist-1",
    "/ministry/tenders/rules?jurisdiction=syn-dist-1",
    "/ministry/tenders/temples/syn-temple-b",
    "/ministry/tenders/temples/{temple a}"
@@ -1919,6 +1970,18 @@
   "forms": [],
   "links": [
    "/ministry/tenders",
+   "/ministry/tenders/rules/TW-10?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-11?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-12?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-1?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-2?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-3?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-4?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-5?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-6?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-7?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-8?jurisdiction=syn-dist-2",
+   "/ministry/tenders/rules/TW-9?jurisdiction=syn-dist-2",
    "/ministry/tenders/rules?jurisdiction=syn-dist-2",
    "/ministry/tenders/temples/syn-temple-c"
   ]
@@ -1928,6 +1991,19 @@
   "links": [
    "/ministry/tenders",
    "/ministry/tenders/rules",
+   "/ministry/tenders/rules/TW-10?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-11?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-12?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-1?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-2?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-3?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-4?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-5?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-6?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-7?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-8?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules/TW-9?jurisdiction=syn-dist-1",
+   "/ministry/tenders/rules?jurisdiction=syn-dist-1",
    "/ministry/tenders/temples/syn-temple-b",
    "/ministry/tenders/temples/syn-temple-c",
    "/ministry/tenders/temples/{temple a}"

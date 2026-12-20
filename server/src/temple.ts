@@ -63,7 +63,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Pilgrim amenities (module 14).
   amenities?: boolean; amenitiesBoard?: boolean; amenitiesPrices?: boolean; amenitiesClaims?: boolean; amenitiesCounter?: boolean; amenitiesChair?: boolean;
   // Jewellery & Heritage (module 15).
-  heritage?: boolean; tenders?: boolean; institutions?: boolean;
+  heritage?: boolean; tenders?: boolean; tendersBoard?: boolean; tendersContractor?: boolean; institutions?: boolean;
   // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
   devotee?: boolean;
   // Modules not open at the temple (registry module keys, 'funds', 'ticketing'; 'ticketing-setup' while e-ticketing is not even in setup).
@@ -185,7 +185,12 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   ] });
   if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
-  if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
+  // One menu, every job's pages: Today (or My contract, or My tender), then the short pages of the module.
+  if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', match: ['/temple/tenders', '/temple/tender-market'], links: [
+    { label: caps.tendersBoard ? 'Today' : caps.tendersContractor ? 'My contract' : 'My tender', href: '/temple/tenders', match: [] },
+    ...(caps.tendersBoard ? [{ label: 'Vendors', href: '/temple/tenders/vendors' }] : []),
+    { label: 'Market and controls', href: '/temple/tender-market' },
+  ] });
   if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', href: '/temple/heritage', match: ['/temple/heritage'] });
   if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', href: '/temple/festivals', match: ['/temple/festivals'] });
   // One menu, every job's pages: Today (or My counter, or People in my chair), then the short pages of the module.
