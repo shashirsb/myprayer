@@ -249,7 +249,7 @@ test('M08-04 QR tags and evidence retention: one active tag, reissue with a reas
   const code = re.tag.code;
   // Scans: a reader of temple A gets the asset; temple B staff, a retired or an unknown code get the same answer.
   const scan = (c: string, who: string) => req('/v1/assets/tags/scan', who, { code: c });
-  const seen = await w.ok(scan(code.toLowerCase(), w.kitchen), 200);
+  const seen = await w.ok(scan(code.toLowerCase(), x.supervisor), 200);
   assert.equal(seen.view, 'reader');
   assert.equal(seen.asset.number, asset.number);
   const refusals = [await scan(code, x.clerk.b), await scan(tag.code, x.clerk.a), await scan('MPT-AAAA-AAAA-AAAA', x.clerk.a)];

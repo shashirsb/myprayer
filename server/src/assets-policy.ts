@@ -31,7 +31,8 @@ export const assetsPolicy = {
     // Sign-off by an authorised engineer with a current authority instrument, never the person who did the repair (MA-6).
     signOff: 'work.order.certify',
     // Temple-side readers of the full register (approval powers are checked as "could decide someone else's work").
-    read: ['asset.read', 'asset.custody.record', 'asset.valuation.record', 'work.order.assign', 'work.order.certify', 'meal.stock.record', 'room.task.assign',
+    // The kitchen lead (meal.stock.record) is no longer a register reader: like every temple worker they report faults and see the assets they look after (Shashi 2026-12-20).
+    read: ['asset.read', 'asset.custody.record', 'asset.valuation.record', 'work.order.assign', 'work.order.certify', 'room.task.assign',
       'temple.operations.read', 'audit.read'],
     // Assigned-work readers: see only the work orders assigned to them, never the register.
     assigned: ['work.order.read', 'work.order.complete', 'work.order.submit'],
@@ -46,7 +47,7 @@ export const assetsPending: { id: string; rule: string }[] = [
   { id: 'MA-1', rule: 'Register: fixed assets only, in nine demo categories with four condition grades (good, fair, poor, unserviceable); the asset number {registry code}/AST/000001 is permanent and never reused; a serial number, when given, is unique within the temple.' },
   { id: 'MA-2', rule: 'Custody: the asset custodian / estate clerk (asset.custody.record) registers assets and assigns the custodian, who must hold a current temple assignment and may not be the clerk assigning it; contractors cannot hold custody.' },
   { id: 'MA-3', rule: 'Verification: by a second custodian or the independent valuer, never the current custodian, nor the person who registered the asset or assigned the current custody; a photo or a written reason is required (a discrepancy always needs a reason); due again after 180 days.' },
-  { id: 'MA-4', rule: 'Faults: reported by temple staff who use or look after the asset (kitchen lead, housekeeping, custodian, maintenance supervisor, operations); one open work order per asset; due in 1 (urgent), 3 (high) or 7 (normal) days.' },
+  { id: 'MA-4', rule: 'Faults: reported by any temple worker (not contractors) on an asset of their own temple, who then see only the assets they look after and the faults they reported; one open work order per asset; due in 1 (urgent), 3 (high) or 7 (normal) days.' },
   { id: 'MA-5', rule: 'Work: the maintenance supervisor assigns an order to a maintenance worker or a works contractor whose assignment is bound to work orders (and, for a contractor, an active contract and roster entry); only the current assignee can see the order and record the repair, with at least one photo.' },
   { id: 'MA-6', rule: 'Sign-off: an authorised engineer (works certifier) with a current authority instrument, never the person who did the repair or the assignee, approves to close the order or sends it back for rework; no value limits apply in this slice.' },
   { id: 'MA-7', rule: 'Oversight: Ministry readers with state or jurisdiction oversight see verification status and overdue work per temple in their scope only; evidence photos stay with the temple and are not shown to the Ministry.' },

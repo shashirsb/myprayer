@@ -47,7 +47,7 @@ export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: 
   // Procurement and stores (module 7).
   stores?: boolean;
   // Temple asset register and maintenance (module 8).
-  assets?: boolean; assetsRegister?: boolean; assetsReport?: boolean; assetsCheck?: boolean; assetsLifecycle?: boolean; assetsPlanned?: boolean; assetsTags?: boolean; assetsBooks?: boolean; assetsBills?: boolean;
+  assets?: boolean; assetsRegister?: boolean; assetsReport?: boolean; assetsReporter?: boolean; assetsCheck?: boolean; assetsLifecycle?: boolean; assetsPlanned?: boolean; assetsTags?: boolean; assetsBooks?: boolean; assetsBills?: boolean;
   // Calendar and rituals sub-pages (menu only; each page and action is still authorized by src/rituals.ts).
   ritualsFull?: boolean; ritualsPlan?: boolean; ritualsSetup?: boolean; ritualsRefunds?: boolean;
   // Temple property and lease revenue (module 9).
@@ -144,11 +144,12 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
   // Accountants and finance staff without the register still reach depreciation and contractor bills (laptop audit 20 Dec).
-  if (caps.assets || caps.assetsLifecycle || caps.assetsBills) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', match: ['/temple/assets'], links: [
+  if (caps.assets || caps.assetsLifecycle || caps.assetsBills || caps.assetsReporter) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', match: ['/temple/assets'], links: [
     ...(caps.assets ? [{ label: caps.assetsRegister ? 'Assets today' : 'My repairs', href: '/temple/assets', match: caps.assetsRegister ? [] : ['/temple/assets/work-orders'] }] : []),
     ...(caps.assetsRegister ? [{ label: 'Asset register', href: '/temple/assets/register', match: ['/temple/assets/items', '/temple/assets/new'] },
       { label: 'Repairs', href: '/temple/assets/repairs', match: ['/temple/assets/work-orders'] }] : []),
     ...(caps.assetsReport && caps.assetsRegister ? [{ label: 'Report a fault', href: '/temple/assets/report' }] : []),
+    ...(caps.assetsReporter && !caps.assetsRegister ? [{ label: 'Report a fault', href: '/temple/assets/report' }, { label: 'Assets I look after', href: '/temple/assets/mine' }] : []),
     ...(caps.assetsCheck && caps.assetsRegister ? [{ label: 'Check assets', href: '/temple/assets/check' }] : []),
     ...(caps.assetsLifecycle && (caps.assetsRegister || !caps.assetsBooks) ? [{ label: 'Values and approvals', href: '/temple/assets/lifecycle', match: ['/temple/assets/lifecycle/assets', '/temple/assets/lifecycle/valuations', '/temple/assets/lifecycle/disposals', '/temple/assets/lifecycle/transfers'] }] : []),
     ...(caps.assetsLifecycle && caps.assetsPlanned ? [{ label: 'Planned work and spares', href: '/temple/assets/lifecycle/planned', match: ['/temple/assets/lifecycle/spares'] }] : []),

@@ -97,6 +97,9 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
   };
   const readExtra = (op: Operation) => ({ ...readAs(op), ...ownCase(op.actor.assignment) });
   const isReader = (op: Operation, place: Place) => P.read.some(p => can(op, p, place, readExtra(op)));
+  // MA-4 (Shashi 2026-12-20): every temple worker reports a fault on an asset of their own temple; a contractor works only the repairs given to them.
+  const isStaffReporter = (op: Operation, place: Place) => { const a = op.actor.assignment; return !!a && a.institution === place.id && assignmentWorkspace(a.role) === 'temple' && a.role !== 'works-contractor' && !a.contract; };
+  const canReport = (op: Operation, place: Place) => P.report.some(p => can(op, p, place)) || isStaffReporter(op, place);
   // The current assignee of an order, acting under the very assignment the order was assigned to and within its work binding.
   const isAssignee = (op: Operation, w: WorkOrder, permissions: string[] = P.assigned) => !!w.assignee && w.assignee.personId === op.actor.personId
     && w.assignee.assignmentId === op.actor.assignment?.id && permissions.some(p => can(op, p, placeOf(w), { workOrderId: w.assignee!.workOrderRef }));
@@ -187,7 +190,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
         return { mode: 'register' as const, temple, place, today, personId: me, assignmentId: op.actor.assignment!.id,
           assets: assets.sort((a, b) => a.seq - b.seq).map(a => ({ ...a, verificationState: verificationState(a, today) })),
           workOrders: orders.sort((a, b) => b.seq - a.seq).map(w => ({ ...w, overdue: overdue(w, today) })),
-          can: { register: can(op, P.register, place), custody: can(op, P.custody, place), verify: P.verify.some(p => can(op, p, place)), report: P.report.some(p => can(op, p, place)),
+          can: { register: can(op, P.register, place), custody: can(op, P.custody, place), verify: P.verify.some(p => can(op, p, place)), report: canReport(op, place),
             assign: can(op, P.assign, place), signOff: can(op, P.signOff, place, signOff) },
           pending: assetsPending };
       }
@@ -198,6 +201,28 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
       return { mode: 'assigned' as const, temple, place, today, personId: me, assignmentId: op.actor.assignment!.id, assets: [],
         workOrders: mine.sort((a, b) => b.seq - a.seq).map(w => ({ ...w, overdue: overdue(w, today) })),
         can: { register: false, custody: false, verify: false, report: false, assign: false, signOff: false }, pending: assetsPending };
+    },
+    // ---- Report a fault, for every temple worker: the temple's assets by name and place (no custodians, values or checks) and the faults this person reported. ----
+    async reportView(session: string) {
+      const op = await operation(session, 'assets.report.read');
+      const { temple, place } = await myTemple(op);
+      if (!canReport(op, place)) return refuse(op, reasonFor(op, P.report, place), 403, place, temple.id);
+      const me = op.actor.personId, today = istDay(op.at);
+      const [assets, orders] = await Promise.all([store.find('assets', { institution: temple.id }, 20000), store.find('workOrders', { institution: temple.id, 'fault.reportedBy': me }, 5000)]);
+      await store.record(event(op, 'allowed', place, temple.id, { mode: 'report', assets: assets.length }));
+      return { temple, today, personId: me,
+        assets: assets.filter(a => a.status === 'in_service' || a.status === 'under_maintenance').sort((a, b) => a.seq - b.seq).map(a => ({ id: a.id, number: a.number, name: a.name, category: a.category, location: a.location, condition: a.condition,
+          openWorkOrderId: a.openWorkOrderId ?? null, looksAfter: a.custodian?.personId === me })),
+        workOrders: orders.sort((a, b) => b.seq - a.seq).map(w => ({ id: w.id, number: w.number, assetName: w.assetName, location: w.location, status: w.status, dueBy: w.dueBy, overdue: overdue(w, today), fault: w.fault })) };
+    },
+    async reportAsset(session: string, id: string) {
+      const op = await operation(session, 'assets.report.asset');
+      const { doc, ref } = await load(op, 'assets', id);
+      if (!doc || !canReport(op, placeOf(doc))) await require(op, P.report, doc ? placeOf(doc) : null, ref);
+      const a = doc!, me = op.actor.personId;
+      await store.record(event(op, 'allowed', placeOf(a), a.id, { ...factsOf(a), view: 'report' }));
+      return { asset: { id: a.id, number: a.number, name: a.name, location: a.location }, personId: me,
+        myFaultPhotos: (await unlinked(store, me, 'fault', { assetId: a.id })).map(evidenceMeta), can: { report: !a.openWorkOrderId } };
     },
     // Eligible custodians and assignees for the drawers (readers with the power to choose only).
     async choices(session: string) {
@@ -226,7 +251,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
         myFaultPhotos: (await unlinked(store, me, 'fault', { assetId: a.id })).map(evidenceMeta),
         events: await lineageEvents(a.institution, ids),
         can: { custody: can(op, P.custody, place), verify: P.verify.some(p => can(op, p, place)) && independent, verifyHeld: P.verify.some(p => can(op, p, place)),
-          report: P.report.some(p => can(op, p, place)) && !a.openWorkOrderId } };
+          report: canReport(op, place) && !a.openWorkOrderId } };
     },
     // ---- Work order drawer: readers see everything; the assignee sees their own order (and the asset's name and location) only. ----
     async workOrder(session: string, id: string) {
@@ -384,7 +409,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
     async reportFault(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'assets.fault.report');
       const { doc, ref } = await load(op, 'assets', body.asset);
-      await require(op, P.report, doc ? placeOf(doc) : null, ref);
+      if (!doc || !canReport(op, placeOf(doc))) await require(op, P.report, doc ? placeOf(doc) : null, ref);
       const a = doc!, place = placeOf(a), me = op.actor.personId;
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       const description = text(body.description, 10, 300);
@@ -535,7 +560,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
         target = { assetId: doc!.assetId, workOrderId: doc!.id, place: placeOf(doc!), record: doc!.id, facts: woFacts(doc!) };
       } else {
         const { doc, ref } = await load(op, 'assets', query.asset);
-        await require(op, purpose === 'verification' ? P.verify : P.report, doc ? placeOf(doc) : null, ref);
+        if (purpose === 'verification' || !doc || !canReport(op, placeOf(doc))) await require(op, purpose === 'verification' ? P.verify : P.report, doc ? placeOf(doc) : null, ref);
         if (purpose === 'verification' && doc!.custodian?.personId === me) return refuse(op, 'self_verification_refused', 403, placeOf(doc!), doc!.id, factsOf(doc!));
         target = { assetId: doc!.id, place: placeOf(doc!), record: doc!.id, facts: factsOf(doc!) };
       }
