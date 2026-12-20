@@ -8,7 +8,10 @@ import { hospitalityWorld } from './hospitality-world.ts';
 
 type Options = Parameters<typeof hospitalityWorld>[0];
 export async function eoWorld(options?: Options) {
-  const w = await hospitalityWorld(options);
+  return withEo(await hospitalityWorld(options));
+}
+// The same EO for any world built on the hospitality world (assets, institutional, ...).
+export async function withEo<W extends Awaited<ReturnType<typeof hospitalityWorld>>>(w: W) {
   const account = (w.h as unknown as { accounts: Map<string, { assignments: unknown[] }> }).accounts.get(demoApprover);
   assert.ok(account, 'the second approver account exists');
   const seat = { ...assignmentFor('executive-officer', { institution: 'syn-temple-a', jurisdiction: 'syn-dist-1' }, w.h.clock().getTime(), true, true), id: 'executive-officer-final@temple-a' };
