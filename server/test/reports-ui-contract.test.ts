@@ -21,8 +21,12 @@ const has = (tag: string, name: string) => new RegExp(`\\s${name}(?=[\\s=>/])`).
 const limits = ['pattern', 'minlength', 'maxlength', 'min', 'max', 'inputmode', 'accept'];
 // The addresses of the redesign's own pages count as the original report address: the same form, posted from another page.
 const home = (v: string) => v.replace(/^(\/(?:temple|ministry)\/reports)\/(?:register|transactions|payments|tickets)(?=[?#]|$)/, '$1').replaceAll('&amp;', '&');
-function plain(value: string, today: string) { return home(value).replaceAll(today, '{today}'); }
+function plain(value: string, today: string) { return home(value).replaceAll(today, '{today}').replaceAll(today.slice(0, 8) + '01', '{month}'); }
 const mine = /^\/(temple|ministry)\/reports/;
+// Money the redesign adds to the reports on purpose (gap hunt, listed as a decision): deity home visit fees. The baseline stays as recorded; these two choices
+// are left out of the comparison and are tested in test/reports-pages.test.ts.
+const added = new Set(['deity-visits', 'deity-visit']);
+const unadded = (choice: string) => !added.has(choice.replace(' (chosen)', ''));
 function formsOf(html: string, today: string) {
   return [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map(([f]) => {
     const open = /<form\b[^>]*>/.exec(f)![0];
@@ -32,10 +36,10 @@ function formsOf(html: string, today: string) {
       if (!name) continue;
       if (type === 'hidden') { fixed[name] = plain(attr(tag, 'value') ?? '', today); continue; }
       const field = fields[name] ??= { type, ...(has(tag, 'required') ? { required: true } : {}), ...Object.fromEntries(limits.filter(l => attr(tag, l) !== undefined).map(l => [l, plain(attr(tag, l)!, today)])) };
-      if (type === 'radio' || type === 'checkbox') (field.choices ??= [] as string[], field.choices as string[]).push(plain(attr(tag, 'value') ?? 'on', today) + (has(tag, 'checked') ? ' (chosen)' : ''));
+      if (type === 'radio' || type === 'checkbox') { const c = plain(attr(tag, 'value') ?? 'on', today) + (has(tag, 'checked') ? ' (chosen)' : ''); if (unadded(c)) (field.choices ??= [] as string[], field.choices as string[]).push(c); }
     }
     for (const [, tag, body] of f.matchAll(/(<select\b[^>]*>)([\s\S]*?)<\/select>/g)) {
-      fields[attr(tag, 'name')!] = { type: 'select', ...(has(tag, 'required') ? { required: true } : {}), choices: [...body.matchAll(/<option\b[^>]*>/g)].map(([x]) => plain(attr(x, 'value') ?? '', today) + (has(x, 'selected') ? ' (chosen)' : '')) };
+      fields[attr(tag, 'name')!] = { type: 'select', ...(has(tag, 'required') ? { required: true } : {}), choices: [...body.matchAll(/<option\b[^>]*>/g)].map(([x]) => plain(attr(x, 'value') ?? '', today) + (has(x, 'selected') ? ' (chosen)' : '')).filter(unadded) };
     }
     return { action: plain(attr(open, 'action') ?? '', today), method: attr(open, 'method') ?? 'get', fixed, fields };
   }).filter(f => mine.test(f.action)).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
@@ -44,7 +48,8 @@ const linksOf = (html: string, today: string) => [...new Set([...html.matchAll(/
 
 // The pages a role can open before the redesign (the original addresses stay valid after it): the report screen with every module, type and report kind,
 // both downloads, the Ministry screen, and the refusals.
-export function reportsPages(today: string) {
+// `ownTemple`: a Ministry officer's own temple (their district), where the redesign's list of temples sends them; before it, the bare address showed it at once.
+export function reportsPages(today: string, ownTemple?: string) {
   const period = `from=${today}&to=${today}`;
   const t = '/temple/reports', m = '/ministry/reports';
   const q = (s: string) => `${t}?${s}&${period}`;
@@ -57,8 +62,8 @@ export function reportsPages(today: string) {
     q('report=transactions&module=nope'), `${t}?report=summary&module=all&from=${today}&to=2020-01-01`, `${t}?report=summary&module=all&from=2024-01-01&to=${today}`,
     `${t}/report.csv?report=summary&module=all&${period}`, `${t}/report.pdf?report=summary&module=all&${period}`, `${t}/report.csv?report=transactions&module=eticket&${period}`, `${t}/report.pdf?report=transactions&module=all-out&${period}`,
     ...redesignPages(today),
-    '/ministry', m, `${m}?temple=syn-temple-a&${period}`, `${m}?temple=syn-temple-a&module=eticket&${period}`, `${m}?temple=syn-temple-a&module=all-out&${period}`, `${m}?temple=syn-temple-a&report=transactions&module=eticket&${period}`,
-    `${m}?temple=syn-temple-b&${period}`, `${m}?temple=syn-temple-zz&${period}`,
+    '/ministry', m, `${m}?temple=syn-temple-a`, `${m}?temple=syn-temple-a&${period}`, `${m}?temple=syn-temple-a&module=eticket&${period}`, `${m}?temple=syn-temple-a&module=all-out&${period}`, `${m}?temple=syn-temple-a&report=transactions&module=eticket&${period}`,
+    ...(ownTemple ? [`${m}?temple=${ownTemple}`] : []), `${m}?temple=syn-temple-b&${period}`, `${m}?temple=syn-temple-zz&${period}`,
     `${m}/report.csv?temple=syn-temple-a&module=all&${period}`, `${m}/report.pdf?temple=syn-temple-a&module=all&${period}`];
 }
 // Pages the redesign adds (appended when it adds them): each reaches the same report form and the same downloads.
@@ -72,9 +77,9 @@ export const reportsRoles = (s: Awaited<ReturnType<typeof reportsContractWorld>>
 test('reports: each role keeps every page, form, field, choice and link it had before the redesign', async () => {
   const world = await reportsContractWorld();
   const { h, sessions, today } = world;
-  const pages = reportsPages(today);
   const seen: Record<string, Record<string, unknown>> = {}, union: Record<string, { forms: string[]; links: string[] }> = {};
   for (const [role, session] of reportsRoles(sessions)) {
+    const pages = reportsPages(today, /district 2/.test(role) ? 'syn-temple-c' : undefined);
     const own: Record<string, unknown> = seen[role] = {}, all = union[role] = { forms: [], links: [] } as { forms: string[]; links: string[] };
     const forms = new Set<string>(), links = new Set<string>();
     for (const url of pages) {
@@ -97,7 +102,7 @@ test('reports: each role keeps every page, form, field, choice and link it had b
   // 1. Per role: everything it could do and open before the redesign, and nothing more.
   const base = JSON.parse(readFileSync(baselineFile, 'utf8')), cur = JSON.parse(baseline);
   // Links the redesign adds on purpose: the menu entries and cards of its own pages (same report, same form, same downloads).
-  const newLinks = /^\/(temple|ministry)\/reports(\/(register|transactions|payments|tickets))?(\?[^#]*)?$/;
+  const newLinks = /^\/(temple|ministry)\/reports(\/(register|transactions|payments|tickets|report\.(csv|pdf)))?(\?[^#]*)?$/;
   const lost: string[] = [];
   for (const role of Object.keys(base)) {
     const gone = (kind: 'forms' | 'links') => base[role][kind].filter((x: string) => !cur[role][kind].includes(x));

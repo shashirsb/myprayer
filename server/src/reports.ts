@@ -59,6 +59,7 @@ export const reportModules: ReportModule[] = [
   { id: 'estate', label: 'Property and leases', numbering: 'Rent receipt number', types: [{ id: 'rent', label: 'Rent receipts' }] },
   { id: 'festivals', label: 'Festival control', numbering: 'Sale number', types: [{ id: 'festival-sale', label: 'Festival counter sales' }] },
   { id: 'institutions', label: 'Temple institutions', numbering: 'Payment number', types: [{ id: 'hall', label: 'Hall (mantapa) payments' }, { id: 'goshala', label: 'Goshala sponsorships' }] },
+  { id: 'deity-visits', label: 'Deity home visits', numbering: 'Visit number', types: [{ id: 'deity-visit', label: 'Deity home visit fees' }] },
   // Money out: bills and payouts on the day they were paid.
   { id: 'procurement-paid', label: 'Procurement: supplier payments', numbering: 'Invoice number', direction: 'out', types: [{ id: 'supplier-invoice', label: 'Supplier invoices paid' }] },
   { id: 'works-paid', label: 'Works and maintenance: contractor payments', numbering: 'Bill number', direction: 'out',
@@ -278,6 +279,18 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     return { rows, truncated };
   }
 
+  // Deity home visits: the fee is money in on the day it was paid; an approved refund on a cancelled visit nets against it.
+  async function deityVisits(institution: string, p: Parsed) {
+    const list = await store.find('deityHomeVisits', { institution }, sourceLimit);
+    const rows = list.filter(v => v.payment && v.payment.at >= istStart(p.from) && v.payment.at <= istEnd(p.to)).map(v => {
+      const refund = v.cancel?.refund?.status === 'approved' ? v.cancel.refund.amountMinor : 0;
+      return row({ module: 'deity-visits', type: 'deity-visit', typeLabel: 'Deity home visit fees', item: v.deityName, number: v.number, at: v.payment!.at, quantity: v.days.length, amountMinor: v.amountMinor,
+        refundMinor: refund, status: refund ? 'refunded' : v.status === 'cancelled' ? 'cancelled' : 'completed', netMinor: v.status === 'cancelled' ? v.amountMinor - refund : undefined,
+        mode: modeLabel(v.payment!.mode), by: v.payment!.by, note: `${v.from} to ${v.to} · ${v.status}${v.cancel?.refund?.status === 'pending' ? ' · refund waiting for approval' : ''}` });
+    });
+    return { rows, truncated: list.length >= sourceLimit };
+  }
+
   // ---- Money out: amount = the bill, refund column = deductions kept back (TDS, retention), net = what was paid. Dated by the payment. ----
   const paidIn = (p: Parsed, at?: string) => !!at && at >= istStart(p.from) && at <= istEnd(p.to);
   async function procurementPaid(institution: string, p: Parsed) {
@@ -324,7 +337,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
   }
 
   const sources: Record<string, (institution: string, p: Parsed) => Promise<{ rows: ReportRow[]; truncated: boolean }>> = {
-    eticket, donations, accommodation, prasada, amenities, estate, festivals, institutions,
+    eticket, donations, accommodation, prasada, amenities, estate, festivals, institutions, 'deity-visits': deityVisits,
     'procurement-paid': procurementPaid, 'works-paid': worksPaid, 'sanitation-paid': sanitationPaid, 'scholarships-paid': scholarshipsPaid };
 
   async function collect(institution: string, p: Parsed) {
@@ -380,6 +393,29 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, lines: groups.lines.length, netMinor: totals.netMinor, truncated, ministry }));
       return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
+    },
+    // Reports today: what came in and went out today and so far this month, per module, with the seva and darshan tickets of the day. Temple staff only (a
+    // Ministry officer reads the summary of one temple at a time, never the day's lines). One evidenced read with counts and totals.
+    async today(session: string) {
+      const op = await operation(session, 'reports.today.read');
+      const a = op.actor.assignment;
+      if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      const today = istDay(op.at), from = firstOfMonth(today);
+      const side = async (dir: Direction) => {
+        const modules = reportModules.filter(m => directionOf(m) === dir);
+        const { rows, truncated } = await collect(t.id, { module: dir === 'out' ? allOut : allModules, modules, types: modules.flatMap(m => m.types.map(x => x.id)), from, to: today });
+        const day = rows.filter(r => r.day === today);
+        return { rows: day, truncated, totals: totalsOf(day), month: totalsOf(rows),
+          modules: modules.map(m => ({ module: m.id, label: m.label, direction: dir, today: totalsOf(day.filter(r => r.module === m.id)), month: totalsOf(rows.filter(r => r.module === m.id)) })) };
+      };
+      const [incoming, outgoing] = await Promise.all([side('in'), side('out')]);
+      const tickets = (type: string) => totalsOf(incoming.rows.filter(r => r.module === 'eticket' && r.type === type));
+      const truncated = incoming.truncated || outgoing.truncated;
+      await store.record(core.event(op, 'allowed', place, t.id, { today, from, inReceipts: incoming.totals.receipts, inNetMinor: incoming.totals.netMinor, outReceipts: outgoing.totals.receipts, outNetMinor: outgoing.totals.netMinor, truncated }));
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, today, from, generatedAt: op.at.toISOString(), by: op.actor.personId, truncated,
+        incoming: { today: incoming.totals, month: incoming.month, modules: incoming.modules }, outgoing: { today: outgoing.totals, month: outgoing.month, modules: outgoing.modules },
+        tickets: { seva: tickets('seva'), darshan: tickets('darshan') } };
     },
     // What the page needs before a report runs: the viewer's temple or the Ministry temple list, and the defaults.
     async start(session: string) {

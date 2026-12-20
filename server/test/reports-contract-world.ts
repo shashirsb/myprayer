@@ -12,7 +12,7 @@ export async function reportsContractWorld() {
   // E-tickets: two darshan sales (2 and 3 tickets), so the register has a first and a last ticket number.
   for (const quantity of [2, 3]) {
     const hold = await w.hold('a', quantity), order = await w.order('a', hold.id), paid = await w.capture('a', order);
-    if (paid.status !== 200) throw new Error('sale failed: ' + paid.text);
+    if (paid.status !== 200) throw new Error('sale failed: ' + JSON.stringify(paid.json()));
   }
   const data = h.hospitalityStore.data as unknown as Record<string, Map<string, Rec>>;
   const institution = 'syn-temple-a', today = w.day(0), at = h.clock().toISOString(), code = w.code('a');

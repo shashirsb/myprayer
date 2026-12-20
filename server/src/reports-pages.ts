@@ -9,6 +9,8 @@ import type { ReportQuery, Reports, ReportRow, SummaryModule, Totals } from './r
 import { reportPdf } from './reports-pdf.ts';
 import type { PdfRow } from './reports-pdf.ts';
 import { section } from './layout.ts';
+import { longDay as weekdayLong, ministryLanding, reportsHome, todayPage, viewInfo, viewUrl } from './reports-board.ts';
+import type { View } from './reports-board.ts';
 
 export const reportsUrl = '/temple/reports';
 export const ministryReportsUrl = '/ministry/reports';
@@ -37,9 +39,14 @@ export const words = (d: Direction) => d === 'out'
   ? { collected: 'Bill amount', refunded: 'Deductions', net: 'Paid', netLong: 'paid out', item: 'Payee', number: 'Bill number', by: 'Released by', summary: 'Payments summary', list: 'Payments', unit: 'bills or payouts', qty: 'Quantity' }
   : { collected: 'Collected', refunded: 'Refunded', net: 'Net collection', netLong: 'net collection', item: 'Item', number: 'Receipt number', by: 'Recorded by', summary: 'Collection summary', list: 'Transactions', unit: 'transactions', qty: 'Tickets or items' };
 
-export function queryOf(q: URLSearchParams): ReportQuery & { report: Kind } {
-  return { report: q.get('report') === 'transactions' ? 'transactions' : 'summary', module: q.get('module'), types: q.getAll('type'), from: q.get('from'), to: q.get('to'), temple: q.get('temple') };
+// A short page (register, tickets, transactions, money out) only changes what a query that says nothing opens with.
+export function queryOf(q: URLSearchParams, view?: View): ReportQuery & { report: Kind } {
+  const d = view ? viewInfo[view] : undefined;
+  const report = q.get('report') ?? d?.report;
+  return { report: report === 'transactions' ? 'transactions' : 'summary', module: q.get('module') ?? d?.module ?? null, types: q.getAll('type'), from: q.get('from'), to: q.get('to'), temple: q.get('temple') };
 }
+// The bare address of the screen is "Reports today"; any report, module, type or period in the address runs that report.
+export const asksForReport = (q: URLSearchParams) => ['report', 'module', 'type', 'from', 'to'].some(k => q.has(k));
 const queryString = (k: Kind, r: { module: string; types: string[]; from: string; to: string }, allTypes: boolean, temple?: string) => {
   const p = new URLSearchParams({ report: k, module: r.module, from: r.from, to: r.to });
   if (!allTypes) for (const t of r.types) p.append('type', t);
@@ -47,9 +54,9 @@ const queryString = (k: Kind, r: { module: string; types: string[]; from: string
   return p.toString();
 };
 
-function totalsStrip(t: Totals, d: Direction) {
+function totalsStrip(t: Totals, d: Direction, tag = true) {
   const w = words(d);
-  return `<div class="count-links report-totals" data-report-totals="${t.receipts}:${t.netMinor}"><div><strong>${t.receipts.toLocaleString('en-IN')}</strong> ${e(w.unit)}</div>` +
+  return `<div class="count-links report-totals"${tag ? ` data-report-totals="${t.receipts}:${t.netMinor}"` : ''}><div><strong>${t.receipts.toLocaleString('en-IN')}</strong> ${e(w.unit)}</div>` +
     `<div><strong>${t.quantity.toLocaleString('en-IN')}</strong> ${e(w.qty.toLowerCase())}</div><div><strong>${rupees(t.grossMinor)}</strong> ${e(w.collected.toLowerCase())}</div>` +
     `<div><strong>${rupees(t.refundMinor)}</strong> ${e(w.refunded.toLowerCase())}</div><div><strong>${rupees(t.netMinor)}</strong> ${e(w.netLong)}</div></div>`;
 }
@@ -80,7 +87,7 @@ function filters(action: string, v: { report: Kind; module: string; types: strin
     `<button type="submit">Show report</button></form>`;
 }
 
-function summaryTable(groups: SummaryModule[], numbering: string, all: Totals | null, d: Direction) {
+function summaryTable(groups: SummaryModule[], numbering: string, all: Totals | null, d: Direction, moduleTotal = true) {
   const w = words(d);
   const head = ['Transaction type', w.item, 'First ' + numbering.toLowerCase(), 'Last ' + numbering.toLowerCase(), 'Transactions', w.qty, w.collected, w.refunded, w.net];
   const num = new Set([4, 5, 6, 7, 8]);
@@ -94,7 +101,7 @@ function summaryTable(groups: SummaryModule[], numbering: string, all: Totals | 
         `<span data-last="${e(l.lastNumber)}">${e(l.lastNumber)}</span>`, String(l.receipts), String(l.quantity), rupees(l.grossMinor), rupees(l.refundMinor), rupees(l.netMinor)])}</tr>`);
       if (t.lines.length > 1) body.push(`<tr class="report-subtotal" data-summary-type="${e(t.type)}:${t.netMinor}">${td([e(t.typeLabel) + ' subtotal', '', '', '', String(t.receipts), String(t.quantity), rupees(t.grossMinor), rupees(t.refundMinor), rupees(t.netMinor)])}</tr>`);
     }
-    body.push(`<tr class="report-total" data-summary-module="${e(m.module)}:${m.netMinor}">${td([e(m.label) + ' total', '', '', '', String(m.receipts), String(m.quantity), rupees(m.grossMinor), rupees(m.refundMinor), rupees(m.netMinor)])}</tr>`);
+    if (moduleTotal) body.push(`<tr class="report-total" data-summary-module="${e(m.module)}:${m.netMinor}">${td([e(m.label) + ' total', '', '', '', String(m.receipts), String(m.quantity), rupees(m.grossMinor), rupees(m.refundMinor), rupees(m.netMinor)])}</tr>`);
   }
   if (all && groups.length > 1) body.push(`<tr class="report-total report-grand" data-summary-all="${all.netMinor}">${td([d === 'out' ? 'All money out total' : 'All money in total', '', '', '', String(all.receipts), String(all.quantity), rupees(all.grossMinor), rupees(all.refundMinor), rupees(all.netMinor)])}</tr>`);
   return `<div class="table-wrap"><table class="report-table" data-report-summary><caption class="sr-only">${e(w.summary)}</caption><thead><tr>${head.map((h, i) => `<th scope="col"${num.has(i) ? ' class="num"' : ''}>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table></div>`;
@@ -117,16 +124,24 @@ function transactionTable(rows: ReportRow[], showModule: boolean, d: Direction) 
 
 const downloads = (base: string, qs: string) => `<p class="report-downloads"><a class="btn" href="${e(base)}/report.pdf?${e(qs)}" data-report-pdf>Download PDF (print)</a> <a class="btn btn-secondary" href="${e(base)}/report.csv?${e(qs)}" data-report-csv>Download CSV (Excel)</a></p>`;
 
-export async function reportsPage(svc: Reports, session: string, q: URLSearchParams, ministry = false): Promise<{ main: Panel; scripts: string[] }> {
+export async function reportsPage(svc: Reports, session: string, q: URLSearchParams, ministry = false, view?: View): Promise<{ main: Panel; scripts: string[] }> {
   const start = await svc.start(session);
-  const query = queryOf(q);
+  // The bare address is "Reports today" (temple) or the list of temples in the area (Ministry); anything that names a report runs it.
+  if (!view && !asksForReport(q) && (!ministry || !q.has('temple'))) {
+    if (ministry) return { main: drawer({ id: 'page-title', title: 'Reports and analytics', subtitle: `Collection summaries · ${weekdayLong(start.today)}`, close: '/ministry', back: '/ministry', backLabel: 'Ministry', body: ministryLanding(start.temples, start.today) }), scripts: [] };
+    const v = await svc.today(session);
+    return { main: drawer({ id: 'page-title', title: 'Reports today', subtitle: `${v.temple.name} · ${weekdayLong(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Overview', body: todayPage(v) }), scripts: [] };
+  }
+  const query = queryOf(q, view);
   const base = ministry ? ministryReportsUrl : reportsUrl;
+  const action = view ? viewUrl(view) : base;
   const temple = ministry ? (query.temple ?? start.temples[0]?.id) : undefined;
   const kind: Kind = ministry ? 'summary' : query.report;
   let body = '';
   const intro = ministry
     ? '<p class="note">Collection summary of a temple in your area: one line per transaction type with the first and last receipt or ticket number, the count and the total. Individual transactions stay with the temple.</p>'
-    : '<p class="note">Every money transaction of the temple in one place. Choose <strong>Collection summary</strong> for the register (first and last ticket number, count and total for each seva, darshan and other type), or <strong>Every transaction</strong> for each receipt on its own line. Both download as a PDF for printing and as CSV for Excel.</p>';
+    : `<p class="note">${view ? viewInfo[view].lead : 'Every money transaction of the temple in one place. Choose <strong>Collection summary</strong> for the register (first and last ticket number, count and total for each seva, darshan and other type), or <strong>Every transaction</strong> for each receipt on its own line. Both download as a PDF for printing and as CSV for Excel.'}</p>`;
+  const back = ministry ? { back: ministryReportsUrl, backLabel: 'Temples in my area' } : { back: reportsHome, backLabel: 'Reports today' };
   if (ministry && !temple) {
     body = intro + '<p class="empty">No temple is in your area yet.</p>';
     return { main: drawer({ id: 'page-title', title: 'Reports and analytics', subtitle: 'Collection summaries', close: '/ministry', back: '/ministry', backLabel: 'Ministry', body }), scripts: ['/staff/reports.js'] };
@@ -134,7 +149,7 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
   const result = kind === 'summary' ? await svc.summary(session, { ...query, temple }) : await svc.transactions(session, query);
   const allTypes = !query.types?.length;
   const qs = queryString(kind, result, allTypes, temple);
-  const form = filters(base, { report: kind, module: result.module, types: allTypes ? [] : result.types, from: result.from, to: result.to, today: start.today }, ministry ? start.temples : undefined, temple, ministry);
+  const form = filters(action, { report: kind, module: result.module, types: allTypes ? [] : result.types, from: result.from, to: result.to, today: start.today }, ministry ? start.temples : undefined, temple, ministry);
   const label = moduleName(result.module);
   const dir = directionOfQuery(result.module), w = words(dir);
   const heading = `${kind === 'summary' ? w.summary : w.list}: ${label}, ${period(result.from, result.to)}`;
@@ -142,14 +157,19 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
   if (kind === 'summary') {
     const s = result as Summary;
     const numbering = s.module === allModules || s.module === allOut ? 'Number' : (moduleById(s.module)?.numbering ?? 'Number');
-    body = intro + form + section(heading, totalsStrip(s.totals, dir) + downloads(base, qs) + cut + summaryTable(s.groups, numbering, s.totals, dir), { id: 'report-result' });
+    // Seva and darshan are kept apart on their own page: one card per type, each with its own downloads.
+    const split = view === 'tickets' && s.module === 'eticket' && s.groups[0]?.types.length > 1;
+    const content = split ? s.groups[0].types.map(t => `<div class="pa-card" data-ticket-type="${e(t.type)}"><h2>${e(t.typeLabel)}</h2>${totalsStrip(t, dir, false)}` +
+      downloads(base, queryString(kind, { module: s.module, types: [t.type], from: s.from, to: s.to }, false, temple)) +
+      summaryTable([{ ...t, label: t.typeLabel, types: [t] } as unknown as SummaryModule], numbering, null, dir, false) + '</div>').join('') : summaryTable(s.groups, numbering, s.totals, dir);
+    body = intro + form + section(heading, totalsStrip(s.totals, dir) + downloads(base, qs) + cut + content, { id: 'report-result' });
   } else {
     const t = result as Transactions;
     body = intro + form + section(heading, totalsStrip(t.totals, dir) + downloads(base, qs) + cut +
       (t.rows.length ? transactionTable(t.rows, t.module === allModules || t.module === allOut, dir) : '<p class="empty">No transaction in this period for the types chosen.</p>'), { id: 'report-result' });
   }
-  return { main: drawer({ id: 'page-title', title: 'Reports and analytics', subtitle: `${result.temple.name} · ${period(result.from, result.to)}`, close: ministry ? '/ministry' : '/temple', back: ministry ? '/ministry' : '/temple',
-    backLabel: ministry ? 'Ministry' : 'Temple', body }), scripts: ['/staff/reports.js'] };
+  const title = view ? viewInfo[view].title : kind === 'transactions' ? (dir === 'out' ? 'Payments, one by one' : 'Every transaction') : dir === 'out' ? 'Money out' : ministry ? 'Collection summary' : 'Collection register';
+  return { main: drawer({ id: 'page-title', title, subtitle: `${result.temple.name} · ${period(result.from, result.to)}`, close: ministry ? '/ministry' : '/temple', ...back, body }), scripts: ['/staff/reports.js'] };
 }
 
 // ---- Downloads: the same report as CSV or a print-ready PDF. ----

@@ -233,7 +233,14 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   ] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', href: '/temple/grievances', match: ['/temple/grievances'] });
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
-  if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/temple/reports', match: ['/temple/reports'] });
+  // One menu: Reports today, then the four short report pages (each runs the same reports as before).
+  if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', match: ['/temple/reports'], links: [
+    { label: 'Reports today', href: '/temple/reports', match: [] },
+    { label: 'Collection register', href: '/temple/reports/register' },
+    { label: 'Seva and darshan', href: '/temple/reports/tickets' },
+    { label: 'Every transaction', href: '/temple/reports/transactions' },
+    { label: 'Money out', href: '/temple/reports/payments' },
+  ] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   // Counters (MA-1) and ticket rules sit in the E-ticketing group above.
   if (caps.upi) nav.push({ id: 'upi-setup', label: 'UPI payments', icon: 'finance', href: '/temple/upi-setup' });

@@ -9,85 +9,33 @@
   },
   "/temple/reports": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/reports",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "report": {
-       "type": "radio",
-       "choices": [
-        "summary (chosen)",
-        "transactions"
-       ]
-      },
-      "type": {
-       "type": "checkbox",
-       "choices": [
-        "seva",
-        "darshan",
-        "donation",
-        "hundi",
-        "room",
-        "caution",
-        "prasada",
-        "meal",
-        "footwear",
-        "baggage",
-        "phone",
-        "bathing",
-        "rest",
-        "tonsure",
-        "parking",
-        "vehicle",
-        "rent",
-        "festival-sale",
-        "hall",
-        "goshala",
-        "supplier-invoice",
-        "works-bill",
-        "maintenance-bill",
-        "cleaning-invoice",
-        "scholarship"
-       ]
-      },
-      "from": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "to": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "module": {
-       "type": "select",
-       "choices": [
-        "all (chosen)",
-        "eticket",
-        "donations",
-        "accommodation",
-        "prasada",
-        "amenities",
-        "estate",
-        "festivals",
-        "institutions",
-        "all-out",
-        "procurement-paid",
-        "works-paid",
-        "sanitation-paid",
-        "scholarships-paid"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/reports",
-    "/temple/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}",
-    "/temple/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}"
+    "/temple/reports/report.csv?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=accommodation&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=amenities&from={month}&to={today}",
+    "/temple/reports?report=summary&module=estate&from={month}&to={today}",
+    "/temple/reports?report=summary&module=eticket&from={month}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=darshan&from={today}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=seva&from={today}&to={today}",
+    "/temple/reports?report=summary&module=festivals&from={month}&to={today}",
+    "/temple/reports?report=summary&module=institutions&from={month}&to={today}",
+    "/temple/reports?report=summary&module=prasada&from={month}&to={today}",
+    "/temple/reports?report=summary&module=procurement-paid&from={month}&to={today}",
+    "/temple/reports?report=summary&module=sanitation-paid&from={month}&to={today}",
+    "/temple/reports?report=summary&module=works-paid&from={month}&to={today}"
    ]
   },
   "/temple/reports?from={today}&to={today}": {
@@ -1779,6 +1727,9 @@
    "status": 403
   },
   "/ministry/reports": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a": {
    "status": 403
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -1816,85 +1767,23 @@
   },
   "/temple/reports": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/reports",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "report": {
-       "type": "radio",
-       "choices": [
-        "summary (chosen)",
-        "transactions"
-       ]
-      },
-      "type": {
-       "type": "checkbox",
-       "choices": [
-        "seva",
-        "darshan",
-        "donation",
-        "hundi",
-        "room",
-        "caution",
-        "prasada",
-        "meal",
-        "footwear",
-        "baggage",
-        "phone",
-        "bathing",
-        "rest",
-        "tonsure",
-        "parking",
-        "vehicle",
-        "rent",
-        "festival-sale",
-        "hall",
-        "goshala",
-        "supplier-invoice",
-        "works-bill",
-        "maintenance-bill",
-        "cleaning-invoice",
-        "scholarship"
-       ]
-      },
-      "from": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "to": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "module": {
-       "type": "select",
-       "choices": [
-        "all (chosen)",
-        "eticket",
-        "donations",
-        "accommodation",
-        "prasada",
-        "amenities",
-        "estate",
-        "festivals",
-        "institutions",
-        "all-out",
-        "procurement-paid",
-        "works-paid",
-        "sanitation-paid",
-        "scholarships-paid"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/reports",
-    "/temple/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}",
-    "/temple/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}"
+    "/temple/reports/report.csv?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=darshan&from={today}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=seva&from={today}&to={today}"
    ]
   },
   "/temple/reports?from={today}&to={today}": {
@@ -3586,6 +3475,9 @@
    "status": 403
   },
   "/ministry/reports": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a": {
    "status": 403
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -3623,85 +3515,33 @@
   },
   "/temple/reports": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/reports",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "report": {
-       "type": "radio",
-       "choices": [
-        "summary (chosen)",
-        "transactions"
-       ]
-      },
-      "type": {
-       "type": "checkbox",
-       "choices": [
-        "seva",
-        "darshan",
-        "donation",
-        "hundi",
-        "room",
-        "caution",
-        "prasada",
-        "meal",
-        "footwear",
-        "baggage",
-        "phone",
-        "bathing",
-        "rest",
-        "tonsure",
-        "parking",
-        "vehicle",
-        "rent",
-        "festival-sale",
-        "hall",
-        "goshala",
-        "supplier-invoice",
-        "works-bill",
-        "maintenance-bill",
-        "cleaning-invoice",
-        "scholarship"
-       ]
-      },
-      "from": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "to": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "module": {
-       "type": "select",
-       "choices": [
-        "all (chosen)",
-        "eticket",
-        "donations",
-        "accommodation",
-        "prasada",
-        "amenities",
-        "estate",
-        "festivals",
-        "institutions",
-        "all-out",
-        "procurement-paid",
-        "works-paid",
-        "sanitation-paid",
-        "scholarships-paid"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/reports",
-    "/temple/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}",
-    "/temple/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}"
+    "/temple/reports/report.csv?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=accommodation&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=amenities&from={month}&to={today}",
+    "/temple/reports?report=summary&module=estate&from={month}&to={today}",
+    "/temple/reports?report=summary&module=eticket&from={month}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=darshan&from={today}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=seva&from={today}&to={today}",
+    "/temple/reports?report=summary&module=festivals&from={month}&to={today}",
+    "/temple/reports?report=summary&module=institutions&from={month}&to={today}",
+    "/temple/reports?report=summary&module=prasada&from={month}&to={today}",
+    "/temple/reports?report=summary&module=procurement-paid&from={month}&to={today}",
+    "/temple/reports?report=summary&module=sanitation-paid&from={month}&to={today}",
+    "/temple/reports?report=summary&module=works-paid&from={month}&to={today}"
    ]
   },
   "/temple/reports?from={today}&to={today}": {
@@ -5393,6 +5233,9 @@
    "status": 403
   },
   "/ministry/reports": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a": {
    "status": 403
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -5430,85 +5273,33 @@
   },
   "/temple/reports": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/reports",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "report": {
-       "type": "radio",
-       "choices": [
-        "summary (chosen)",
-        "transactions"
-       ]
-      },
-      "type": {
-       "type": "checkbox",
-       "choices": [
-        "seva",
-        "darshan",
-        "donation",
-        "hundi",
-        "room",
-        "caution",
-        "prasada",
-        "meal",
-        "footwear",
-        "baggage",
-        "phone",
-        "bathing",
-        "rest",
-        "tonsure",
-        "parking",
-        "vehicle",
-        "rent",
-        "festival-sale",
-        "hall",
-        "goshala",
-        "supplier-invoice",
-        "works-bill",
-        "maintenance-bill",
-        "cleaning-invoice",
-        "scholarship"
-       ]
-      },
-      "from": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "to": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "module": {
-       "type": "select",
-       "choices": [
-        "all (chosen)",
-        "eticket",
-        "donations",
-        "accommodation",
-        "prasada",
-        "amenities",
-        "estate",
-        "festivals",
-        "institutions",
-        "all-out",
-        "procurement-paid",
-        "works-paid",
-        "sanitation-paid",
-        "scholarships-paid"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/reports",
-    "/temple/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}",
-    "/temple/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}"
+    "/temple/reports/report.csv?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=accommodation&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=amenities&from={month}&to={today}",
+    "/temple/reports?report=summary&module=estate&from={month}&to={today}",
+    "/temple/reports?report=summary&module=eticket&from={month}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=darshan&from={today}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=seva&from={today}&to={today}",
+    "/temple/reports?report=summary&module=festivals&from={month}&to={today}",
+    "/temple/reports?report=summary&module=institutions&from={month}&to={today}",
+    "/temple/reports?report=summary&module=prasada&from={month}&to={today}",
+    "/temple/reports?report=summary&module=procurement-paid&from={month}&to={today}",
+    "/temple/reports?report=summary&module=sanitation-paid&from={month}&to={today}",
+    "/temple/reports?report=summary&module=works-paid&from={month}&to={today}"
    ]
   },
   "/temple/reports?from={today}&to={today}": {
@@ -7200,6 +6991,9 @@
    "status": 403
   },
   "/ministry/reports": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a": {
    "status": 403
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -7237,85 +7031,23 @@
   },
   "/temple/reports": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/reports",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "report": {
-       "type": "radio",
-       "choices": [
-        "summary (chosen)",
-        "transactions"
-       ]
-      },
-      "type": {
-       "type": "checkbox",
-       "choices": [
-        "seva",
-        "darshan",
-        "donation",
-        "hundi",
-        "room",
-        "caution",
-        "prasada",
-        "meal",
-        "footwear",
-        "baggage",
-        "phone",
-        "bathing",
-        "rest",
-        "tonsure",
-        "parking",
-        "vehicle",
-        "rent",
-        "festival-sale",
-        "hall",
-        "goshala",
-        "supplier-invoice",
-        "works-bill",
-        "maintenance-bill",
-        "cleaning-invoice",
-        "scholarship"
-       ]
-      },
-      "from": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "to": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "module": {
-       "type": "select",
-       "choices": [
-        "all (chosen)",
-        "eticket",
-        "donations",
-        "accommodation",
-        "prasada",
-        "amenities",
-        "estate",
-        "festivals",
-        "institutions",
-        "all-out",
-        "procurement-paid",
-        "works-paid",
-        "sanitation-paid",
-        "scholarships-paid"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/reports",
-    "/temple/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}",
-    "/temple/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}"
+    "/temple/reports/report.csv?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=darshan&from={today}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=seva&from={today}&to={today}"
    ]
   },
   "/temple/reports?from={today}&to={today}": {
@@ -9007,6 +8739,9 @@
    "status": 403
   },
   "/ministry/reports": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a": {
    "status": 403
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -9044,85 +8779,33 @@
   },
   "/temple/reports": {
    "status": 200,
-   "forms": [
-    {
-     "action": "/temple/reports",
-     "method": "get",
-     "fixed": {},
-     "fields": {
-      "report": {
-       "type": "radio",
-       "choices": [
-        "summary (chosen)",
-        "transactions"
-       ]
-      },
-      "type": {
-       "type": "checkbox",
-       "choices": [
-        "seva",
-        "darshan",
-        "donation",
-        "hundi",
-        "room",
-        "caution",
-        "prasada",
-        "meal",
-        "footwear",
-        "baggage",
-        "phone",
-        "bathing",
-        "rest",
-        "tonsure",
-        "parking",
-        "vehicle",
-        "rent",
-        "festival-sale",
-        "hall",
-        "goshala",
-        "supplier-invoice",
-        "works-bill",
-        "maintenance-bill",
-        "cleaning-invoice",
-        "scholarship"
-       ]
-      },
-      "from": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "to": {
-       "type": "date",
-       "required": true,
-       "max": "{today}"
-      },
-      "module": {
-       "type": "select",
-       "choices": [
-        "all (chosen)",
-        "eticket",
-        "donations",
-        "accommodation",
-        "prasada",
-        "amenities",
-        "estate",
-        "festivals",
-        "institutions",
-        "all-out",
-        "procurement-paid",
-        "works-paid",
-        "sanitation-paid",
-        "scholarships-paid"
-       ]
-      }
-     }
-    }
-   ],
+   "forms": [],
    "links": [
     "/temple/reports",
-    "/temple/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}",
-    "/temple/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}"
+    "/temple/reports/report.csv?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.csv?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports/report.pdf?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=accommodation&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all&from={today}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={month}&to={today}",
+    "/temple/reports?report=summary&module=all-out&from={today}&to={today}",
+    "/temple/reports?report=summary&module=amenities&from={month}&to={today}",
+    "/temple/reports?report=summary&module=estate&from={month}&to={today}",
+    "/temple/reports?report=summary&module=eticket&from={month}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=darshan&from={today}&to={today}",
+    "/temple/reports?report=summary&module=eticket&type=seva&from={today}&to={today}",
+    "/temple/reports?report=summary&module=festivals&from={month}&to={today}",
+    "/temple/reports?report=summary&module=institutions&from={month}&to={today}",
+    "/temple/reports?report=summary&module=prasada&from={month}&to={today}",
+    "/temple/reports?report=summary&module=procurement-paid&from={month}&to={today}",
+    "/temple/reports?report=summary&module=sanitation-paid&from={month}&to={today}",
+    "/temple/reports?report=summary&module=works-paid&from={month}&to={today}"
    ]
   },
   "/temple/reports?from={today}&to={today}": {
@@ -10814,6 +10497,9 @@
    "status": 403
   },
   "/ministry/reports": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a": {
    "status": 403
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -10937,6 +10623,9 @@
   "/ministry/reports": {
    "status": 403
   },
+  "/ministry/reports?temple=syn-temple-a": {
+   "status": 403
+  },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
    "status": 403
   },
@@ -11058,6 +10747,9 @@
   "/ministry/reports": {
    "status": 403
   },
+  "/ministry/reports?temple=syn-temple-a": {
+   "status": 403
+  },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
    "status": 403
   },
@@ -11177,6 +10869,9 @@
    "status": 403
   },
   "/ministry/reports": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a": {
    "status": 403
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -11301,6 +10996,16 @@
   },
   "/ministry/reports": {
    "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/reports",
+    "/ministry/reports?temple=syn-temple-a",
+    "/ministry/reports?temple=syn-temple-b",
+    "/ministry/reports?temple=syn-temple-c"
+   ]
+  },
+  "/ministry/reports?temple=syn-temple-a": {
+   "status": 200,
    "forms": [
     {
      "action": "/ministry/reports",
@@ -11382,8 +11087,8 @@
    ],
    "links": [
     "/ministry/reports",
-    "/ministry/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}&temple=syn-temple-a",
-    "/ministry/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}&temple=syn-temple-a"
+    "/ministry/reports/report.csv?report=summary&module=all&from={month}&to={today}&temple=syn-temple-a",
+    "/ministry/reports/report.pdf?report=summary&module=all&from={month}&to={today}&temple=syn-temple-a"
    ]
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -11930,6 +11635,15 @@
   },
   "/ministry/reports": {
    "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/reports",
+    "/ministry/reports?temple=syn-temple-a",
+    "/ministry/reports?temple=syn-temple-b"
+   ]
+  },
+  "/ministry/reports?temple=syn-temple-a": {
+   "status": 200,
    "forms": [
     {
      "action": "/ministry/reports",
@@ -12010,8 +11724,8 @@
    ],
    "links": [
     "/ministry/reports",
-    "/ministry/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}&temple=syn-temple-a",
-    "/ministry/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}&temple=syn-temple-a"
+    "/ministry/reports/report.csv?report=summary&module=all&from={month}&to={today}&temple=syn-temple-a",
+    "/ministry/reports/report.pdf?report=summary&module=all&from={month}&to={today}&temple=syn-temple-a"
    ]
   },
   "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
@@ -12553,6 +12267,29 @@
   },
   "/ministry/reports": {
    "status": 200,
+   "forms": [],
+   "links": [
+    "/ministry/reports",
+    "/ministry/reports?temple=syn-temple-c"
+   ]
+  },
+  "/ministry/reports?temple=syn-temple-a": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a&module=eticket&from={today}&to={today}": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a&module=all-out&from={today}&to={today}": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-a&report=transactions&module=eticket&from={today}&to={today}": {
+   "status": 403
+  },
+  "/ministry/reports?temple=syn-temple-c": {
+   "status": 200,
    "forms": [
     {
      "action": "/ministry/reports",
@@ -12632,21 +12369,9 @@
    ],
    "links": [
     "/ministry/reports",
-    "/ministry/reports/report.csv?report=summary&module=all&from=2026-12-01&to={today}&temple=syn-temple-c",
-    "/ministry/reports/report.pdf?report=summary&module=all&from=2026-12-01&to={today}&temple=syn-temple-c"
+    "/ministry/reports/report.csv?report=summary&module=all&from={month}&to={today}&temple=syn-temple-c",
+    "/ministry/reports/report.pdf?report=summary&module=all&from={month}&to={today}&temple=syn-temple-c"
    ]
-  },
-  "/ministry/reports?temple=syn-temple-a&from={today}&to={today}": {
-   "status": 403
-  },
-  "/ministry/reports?temple=syn-temple-a&module=eticket&from={today}&to={today}": {
-   "status": 403
-  },
-  "/ministry/reports?temple=syn-temple-a&module=all-out&from={today}&to={today}": {
-   "status": 403
-  },
-  "/ministry/reports?temple=syn-temple-a&report=transactions&module=eticket&from={today}&to={today}": {
-   "status": 403
   },
   "/ministry/reports?temple=syn-temple-b&from={today}&to={today}": {
    "status": 403
