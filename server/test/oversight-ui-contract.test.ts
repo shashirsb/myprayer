@@ -63,7 +63,7 @@ export function oversightPages(r: World['records'], temple: string) {
     // Redesign pages: the same forms and links, split over short pages (appended when the redesign adds them).
     ...redesignPages(r)];
 }
-function redesignPages(_r: World['records']): string[] { return []; }
+function redesignPages(_r: World['records']): string[] { return ['/temple/oversight/flags']; }
 export const oversightRoles = (s: World['sessions']): [string, string][] => [
   ['executive officer (ordinary seat)', s.executiveOfficer], ['executive officer with final decisions', s.finalOfficer], ['appointed administrator (reads the temple board)', s.administrator], ['executive officer of another temple', s.executiveOfficerB], ['ticket cashier (no oversight job)', s.cashier],
   ['district commissioner (district 1)', s.deputy], ['second district commissioner (district 1)', s.secondDeputy], ['district commissioner of another district', s.deputyOtherDistrict], ['assistant commissioner', s.assistant], ['Ministry auditor (requests exports)', s.auditor],
@@ -105,8 +105,8 @@ test('oversight: each role keeps every page, form, field, rule and link it had b
   if (process.env.OVERSIGHT_CONTRACT_OUT) { writeFileSync(process.env.OVERSIGHT_CONTRACT_OUT, text); writeFileSync(process.env.OVERSIGHT_CONTRACT_OUT + '.baseline', baseline); return; }
   // 1. Per role: everything it could do and open before the redesign, and nothing more (the original addresses are still visited above).
   const base = JSON.parse(readFileSync(baselineFile, 'utf8')), cur = JSON.parse(baseline);
-  // Links the redesign adds on purpose (none yet).
-  const newLinks = /^$/;
+  // Links the redesign adds on purpose: the temple's page of every red flag (the old "More details" of the board) and its anchors.
+  const newLinks = /^\/temple\/oversight\/flags(#red-flags|#remediation)?$/;
   const lost: string[] = [];
   for (const role of Object.keys(base)) {
     const gone = (kind: 'forms' | 'links') => base[role][kind].filter((x: string) => !cur[role][kind].includes(x));

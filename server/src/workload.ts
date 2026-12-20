@@ -13,6 +13,7 @@ import { rupees } from './fund-policy.ts';
 import { refundModuleLabel } from './refund-approvals.ts';
 import { qualificationLabels } from './rituals-policy.ts';
 import { festivalWork } from './festival-board.ts';
+import { ministryOversightWork, permsOf, templeOversightWork } from './oversight-board.ts';
 import { emptyDirectory } from './festival-ux.ts';
 import { homeWork as institutionalWork } from './institutional-pages.ts';
 import { serviceName as institutionName } from './institutional-guide.ts';
@@ -578,13 +579,18 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.issues.filter(i => i.recipient === me && i.status === 'handed_over').length, 'Ornaments to confirm you have received', 'urgent', 'Confirm', '/temple/heritage');
     add(v.issues.filter(i => i.recipient === me && i.status === 'issued').length, 'Ornaments with you to hand back after the ritual', 'info', 'Hand back', '/temple/heritage');
   }, false, 'Jewellery and heritage');
-  read('/temple/oversight', async add => {
+  // Government oversight: the same list as the module's Today page (src/oversight-board.ts), so the bell, the page and the flag never disagree. The Executive Officer
+  // answers each flag and reports each corrective step; readers of the board have nothing to decide.
+  read('/temple/oversight', async (add, notify) => {
     const v = await h.oversightViews.board(session);
-    add(v.counts.overdueResponse, 'Overdue flag responses', 'urgent', 'Review flags', '/temple/oversight#red-flags');
-    add(v.remediation.overdue, 'Overdue corrective steps', 'urgent', 'Review corrective steps', '/temple/oversight#remediation');
-    add(v.counts.open, 'Open flags', 'due', 'Review flags', '/temple/oversight#red-flags');
+    const work = templeOversightWork(v, {});
+    for (const d of work.decisions) notify(d.title, d.href, 1, { status: d.urgent ? 'Needs you now' : 'Needs your answer', action: d.action, detail: d.detail });
+    for (const j of work.jobs) notify(j.title, j.href, 1, { status: j.urgent ? 'Needs you now' : 'To do', action: j.action, detail: j.detail });
+    add(v.counts.overdueResponse, 'Overdue flag responses', 'urgent', 'Review flags', '/temple/oversight/flags#red-flags');
+    add(v.remediation.overdue, 'Overdue corrective steps', 'urgent', 'Review corrective steps', '/temple/oversight/flags#remediation');
+    add(v.counts.open, 'Open flags', 'due', 'Review flags', '/temple/oversight/flags#red-flags');
     add(v.visits.length, 'Scheduled visits', 'info');
-  });
+  }, true);
   read('/temple/institutions', async (add, notify) => {
     const v = await h.institutional.overview(session);
     // Named work for this person (the same list as the institutions home): approvals, payments, attendance, checks.
@@ -811,6 +817,16 @@ export function ministryWork(read: Read, h: HospitalityServices, session: string
     add(totals.overdueResponses, 'Overdue flag responses', 'urgent', 'Review flags', '/ministry/oversight/flags?status=live&overdue=yes');
     add(totals.open, 'Open flags');
   });
+  // The decisions of the Ministry officer: the same list as the Today page (src/oversight-board.ts): answers to check, flags ready to close, evidence exports,
+  // monthly packs and disclosures, access reviews, rule reviews and decisions, and module changes asked for by another Ministry person.
+  if (oversight || has('oversight.export.approve') || has('oversight.export.request') || has('oversight.flag.act') || has('inspection.record') || registry) read('/ministry/oversight', async (_add, notify) => {
+    const perm = permsOf(active.permissions);
+    const dash = oversight ? await signals().catch(() => null) : null;
+    const mods = await h.oversightViews.modules(session).catch(() => null);
+    const work = await ministryOversightWork(h, session, perm, {}, dash, mods);
+    for (const d of work.decisions) notify(d.title, d.href, 1, { status: 'Needs your decision', action: d.decide?.[0] ?? d.action, detail: d.detail });
+    for (const j of work.jobs.filter(x => x.kind === 'record-visit' || x.urgent)) notify(j.title, j.href, 1, { status: j.urgent ? 'Needs you now' : 'To do', action: j.action, detail: j.detail });
+  }, true);
   if (has('inspection.record')) {
     let visits: ReturnType<typeof h.oversightViews.myVisits> | undefined;
     const assigned = () => visits ??= h.oversightViews.myVisits(session);
@@ -826,9 +842,8 @@ export function ministryWork(read: Read, h: HospitalityServices, session: string
   if (has('oversight.export.request') || has('oversight.export.approve')) {
     let exports: ReturnType<typeof h.oversightExports.list> | undefined;
     const requests = () => exports ??= h.oversightExports.list(session);
-    read('/ministry/oversight/exports', async (add, notify) => {
+    read('/ministry/oversight/exports', async add => {
       const v = await requests();
-      if (has('oversight.export.approve')) for (const x of v.awaiting) notify('Evidence export', '/ministry/oversight/exports/' + encodeURIComponent(x.id));
       add(v.awaiting.length, 'Evidence exports awaiting review', 'due', 'Review exports');
       add(v.mine.length, 'Your export requests', 'info', 'Track requests');
     }, has('oversight.export.approve'));

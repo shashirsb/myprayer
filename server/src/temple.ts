@@ -184,7 +184,10 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     { label: 'History', href: '/temple/staffing/history' },
   ] });
   if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });
-  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
+  // One menu, every job's pages: Today (the flags that wait for the person), every red flag, then the notifications.
+  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', match: ['/temple/oversight'], links: [
+    { label: 'Today', href: '/temple/oversight', match: [] }, { label: 'Red flags', href: '/temple/oversight/flags' }, { label: 'Notifications', href: '/temple/oversight/inbox' },
+  ] });
   // One menu, every job's pages: Today (or My contract, or My tender), then the short pages of the module.
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', match: ['/temple/tenders', '/temple/tender-market'], links: [
     { label: caps.tendersBoard ? 'Today' : caps.tendersContractor ? 'My contract' : 'My tender', href: '/temple/tenders', match: [] },

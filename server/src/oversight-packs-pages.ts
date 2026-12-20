@@ -1,10 +1,11 @@
 // Ministry screens for monthly oversight packs, public disclosures and the privileged-access review (M18-02; pre-GCP batch 7):
 // /ministry/oversight/packs[/<id>], /ministry/oversight/disclosures/<id>, and the public page /oversight-disclosures/<id>.
 // src/oversight-packs.ts authorizes every read and action; these pages decide only what to show.
-import { drawer, escapeHtml } from './drawer.ts';
+import { escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { form, hidden, input, key, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, table } from './layout.ts';
+import { drawer, section } from './oversight-board.ts';
 import type { OversightPacks } from './oversight-packs.ts';
 import { districtName } from './district-name.ts';
 
@@ -47,7 +48,7 @@ function overviewBody(v: Overview) {
 
 export async function oversightPacksPage(svc: OversightPacks, session: string, [b, c]: (string | undefined)[]): Promise<{ main: Panel; drawer?: Panel } | null> {
   const v = await svc.overview(session);
-  const main = drawer({ id: 'page-title', title: 'Oversight packs and disclosures', subtitle: `${v.scope.jurisdiction ? districtName(v.scope.jurisdiction) : 'Whole state'} · ${v.today} (IST)`, close: '/ministry/oversight', back: '/ministry/oversight', backLabel: 'Oversight', body: overviewBody(v) });
+  const main = drawer({ id: 'page-title', title: 'Oversight packs and disclosures', subtitle: `${v.scope.jurisdiction ? districtName(v.scope.jurisdiction) : 'Whole state'} · ${v.today} (IST)`, close: '/ministry/oversight', body: overviewBody(v) });
   if (b === 'packs' && c) {
     const p = await svc.pack(session, c);
     const decide = p.can.decide ? form('/v1/oversight/packs/decide', 'pack-decide', hidden('pack', p.pack.id) + select('outcome', 'Decision', [['approved', 'Release'], ['rejected', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="500"'), 'Record decision', true) : '';
@@ -55,7 +56,7 @@ export async function oversightPacksPage(svc: OversightPacks, session: string, [
     const supersede = p.can.supersede ? form('/v1/oversight/packs', 'pack-supersede', hidden('pack', p.pack.id) + hidden('supersedes', p.pack.id) + hidden('month', p.pack.month) + hidden('jurisdiction', p.pack.scopeJurisdiction) + hidden('requestKey', key('pck')) +
       input('reason', 'Why a corrected pack is needed', 'required minlength="10" maxlength="500"'), 'Prepare corrected pack', true) : '';
     const integrity = `<p data-pack-integrity="${p.integrity.sealed ? 'sealed' : 'broken'}:${p.integrity.drift.length}">${p.integrity.sealed ? chip('Checksum verified', 'ok') : chip('Checksum mismatch', 'danger')} ${p.integrity.drift.length ? chip(`${p.integrity.drift.length} figure(s) differ from the records now`, 'warn') + ' <small>' + e(p.integrity.drift.join(', ')) + '</small>' : 'Records still give the same figures.'}</p>`;
-    return { main, drawer: drawer({ id: 'pack', title: `Pack ${p.pack.number}`, subtitle: `${districtName(p.pack.scopeJurisdiction)} · ${p.pack.month} · ${p.pack.status}`, close: packsUrl,
+    return { main: drawer({ id: 'pack', title: `Pack ${p.pack.number}`, subtitle: `${districtName(p.pack.scopeJurisdiction)} · ${p.pack.month} · ${p.pack.status}`, close: packsUrl,
       body: integrity + `<p>SHA-256 <code data-pack-sha>${e(p.pack.sha256)}</code></p>` + (p.pack.supersedes ? `<p>Supersedes ${e(p.pack.supersedes.number)}: ${e(p.pack.supersedes.reason)}</p>` : '') + figuresHtml(p.pack.figures) + decide + disclose + supersede }) };
   }
   if (b === 'disclosures' && c) {
@@ -63,7 +64,7 @@ export async function oversightPacksPage(svc: OversightPacks, session: string, [
     const decide = d.can.decide ? form('/v1/oversight/disclosures/decide', 'disclosure-decide', hidden('disclosure', d.disclosure.id) + select('outcome', 'Decision', [['approved', 'Publish'], ['rejected', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="500"'), 'Record decision', true) : '';
     const withdraw = d.can.withdraw ? form('/v1/oversight/disclosures/withdraw', 'disclosure-withdraw', hidden('disclosure', d.disclosure.id) + input('note', 'Why it is withdrawn', 'required minlength="10" maxlength="500"'), 'Withdraw', true) : '';
     const link = d.disclosure.status === 'published' ? `<p>Public page: <a data-public-disclosure href="${e(publicDisclosureUrl(d.disclosure.id))}">${e(publicDisclosureUrl(d.disclosure.id))}</a></p>` : '';
-    return { main, drawer: drawer({ id: 'disclosure', title: `Disclosure ${d.disclosure.number}`, subtitle: `${districtName(d.disclosure.scopeJurisdiction)} · ${d.disclosure.month} · ${d.disclosure.status}`, close: packsUrl,
+    return { main: drawer({ id: 'disclosure', title: `Disclosure ${d.disclosure.number}`, subtitle: `${districtName(d.disclosure.scopeJurisdiction)} · ${d.disclosure.month} · ${d.disclosure.status}`, close: packsUrl,
       body: link + `<p>From pack ${e(d.disclosure.packNumber)} · ${d.disclosure.suppressed} count(s) suppressed below ${d.disclosure.suppressBelow}</p>` + figuresHtml(d.disclosure.figures) + decide + withdraw }) };
   }
   return b === 'packs' ? { main } : null;

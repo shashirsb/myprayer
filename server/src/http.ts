@@ -877,7 +877,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   }
 
   // The people the oversight screens name (src/oversight-pages.ts): read-only roster lookups; a failure leaves role titles instead of names.
-  const oversightPeople = (session: string, stateScope?: string): OversightPeople => ({ stateScope,
+  const oversightPeople = (session: string, stateScope?: string, permissions?: string[]): OversightPeople => ({ stateScope, permissions,
     holders: (institution, roles, jurisdiction) => roles.length ? access.roleHolders(session, institution, roles, jurisdiction).catch(() => ({})) : Promise.resolve({}) });
   // The people the Staff and roster page names (src/access-path.ts): everyone holding a role at the temple and the district's Deputy
   // Commissioners, by name and work mobile. Read-only lookups of the roster; an unavailable directory leaves the page with sign-in names.
@@ -2629,7 +2629,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'oversight' && !d) {
           if (!hospitality || !caps.oversight) return notFound();
-          const routed = await oversightMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, oversightPeople(session, active.institution));
+          const routed = await oversightMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, oversightPeople(session, active.institution, active.permissions));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

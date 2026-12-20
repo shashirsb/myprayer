@@ -3,19 +3,23 @@ import { templeIdentifier } from './temple-profile.ts';
 // Module 18 screens (Government oversight). Temple: /temple/oversight (the temple's red flags with responses due, remediation steps, scheduled
 // visits, the inbox). Ministry: /ministry/oversight (the jurisdiction-scoped dashboard with drill-down lists, one flag with its evidence and the
 // officer's actions, follow-up visits for inspectors, controlled exports, rules OV-1 to OV-10). Every action goes through the services, which
-// authorize, scope and audit it; these pages only decide what to show. Forms and details open in the right drawer.
+// authorize, scope and audit it; these pages only decide what to show. Every screen is a full page of white cards (the E-tickets and Donations look): the
+// Today board first (src/oversight-board.ts), then one short page for each job. The old drawer addresses are the same pages now.
 import { AccessError } from './access.ts';
-import { drawer, escapeHtml } from './drawer.ts';
+import { escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { form, hidden, input, ist, key, select } from './hospitality-view.ts';
-import { chip, countLinks, section, table } from './layout.ts';
+import { chip, countLinks, table } from './layout.ts';
 import { exportKindLabels, flagKindLabels, flagStatusLabels, levelLabels, oversightDefaults, oversightRules } from './oversight-policy.ts';
 import type { OversightSettings } from './oversight-policy.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import { flagQueryKeys } from './oversight-views.ts';
 import { oversightPacksPage, packsUrl } from './oversight-packs-pages.ts';
-import { callLine, closerRoles, currentFlagStop, exportApproverRoles, exportRequesterRoles, factRows, flagCards, flagPathCard, flagStops, flagSummary, flagTitle, helpBox, holderLine, inspectorRoles, moreDetails, niceDay, officerRoles,
+import { btn, card, drawer, ministryToday, ministryOversightWork, permsOf, section, templeToday } from './oversight-board.ts';
+import type { MinistryDash } from './oversight-board.ts';
+import { flagUrl, ministryExportUrl, ministryExportsUrl, ministryFlagUrl, ministryFlagsUrl, ministryOversightRuleUrl, ministryOversightRulesUrl, ministryOversightUrl, ministryVisitUrl, ministryVisitsUrl, oversightInboxUrl, oversightUrl, templeFlagsUrl } from './oversight-urls.ts';
+import { callLine, currentFlagStop, exportApproverRoles, exportRequesterRoles, factRows, flagCards, flagPathCard, flagStops, flagSummary, flagTitle, helpBox, holderLine, moreDetails, niceDay, officerRoles,
   oversightMinistryRoles, peopleCards, screenLead, statusWords, whoGrid } from './oversight-path.ts';
 import type { FlagStop, FlagView, People } from './oversight-path.ts';
 import { personCard, phoneText, roleEmptyCard } from './eticket-path.ts';
@@ -25,21 +29,7 @@ import { districtName } from './district-name.ts';
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
 type H = HospitalityServices;
-export const oversightUrl = '/temple/oversight';
-export const oversightInboxUrl = oversightUrl + '/inbox';
-export const flagUrl = (id: string) => oversightUrl + '/flags/' + encodeURIComponent(id);
-export const ministryOversightUrl = '/ministry/oversight';
-export const ministryFlagsUrl = (query: Record<string, string | undefined> = {}) => {
-  const q = Object.entries(query).filter(([, v]) => v).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v!)).join('&');
-  return ministryOversightUrl + '/flags' + (q ? '?' + q : '');
-};
-export const ministryFlagUrl = (id: string) => ministryOversightUrl + '/flags/' + encodeURIComponent(id);
-export const ministryVisitsUrl = ministryOversightUrl + '/visits';
-export const ministryVisitUrl = (id: string) => ministryVisitsUrl + '/' + encodeURIComponent(id);
-export const ministryExportsUrl = ministryOversightUrl + '/exports';
-export const ministryExportUrl = (id: string) => ministryExportsUrl + '/' + encodeURIComponent(id);
-export const ministryOversightRulesUrl = ministryOversightUrl + '/rules';
-export const ministryOversightRuleUrl = (id: string, jurisdiction?: string) => ministryOversightRulesUrl + '/' + encodeURIComponent(id) + (jurisdiction ? '?jurisdiction=' + encodeURIComponent(jurisdiction) : '');
+export { flagUrl, ministryExportUrl, ministryExportsUrl, ministryFlagUrl, ministryFlagsUrl, ministryOversightRuleUrl, ministryOversightRulesUrl, ministryOversightUrl, ministryVisitUrl, ministryVisitsUrl, oversightInboxUrl, oversightUrl };
 const k = (p: string) => hidden('requestKey', key(p));
 const area = (name: string, label: string, hint = '', required = true) => `<label>${e(label)} <textarea name="${e(name)}" ${['members', 'directions', 'lines', 'findings', 'steps', 'results'].includes(name) ? 'data-rows="' + (name === 'lines' ? 'budget' : name) + '"' : ''} rows="3" ${required ? 'required ' : ''}placeholder="${e(hint)}"></textarea></label>`;
 const kvs = (rows: [string, string][]) => `<dl>${rows.map(([a, b]) => `<dt>${e(a)}</dt><dd>${b}</dd>`).join('')}</dl>`;
@@ -47,8 +37,8 @@ const optional = async <T>(run: () => Promise<T>): Promise<T | null> => run().ca
 const sev = (s: string) => chip(s, s === 'high' ? 'danger' : 'warn');
 const stat = (s: string) => chip(s.replaceAll('_', ' '), s === 'closed' || s === 'verified' || s === 'done' ? 'ok' : s === 'dismissed' || s === 'missed' ? 'neutral' : s === 'open' ? 'warn' : 'neutral');
 const history = (rows: { at: string; by: string; action: string }[]) => table({ caption: 'History', head: ['When', 'By', 'What'], rows: rows.map(h => [e(ist(h.at)), e(h.by), e(h.action.replaceAll('_', ' '))]), empty: '' });
-const link = (href: string, label: string, attr = '') => `<a data-opens-drawer href="${e(href)}" ${attr}>${e(label)}</a>`;
-const button = (href: string, label: string, attr = '', secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}" ${attr}>${e(label)}</a> `;
+const link = (href: string, label: string, attr = '') => `<a href="${e(href)}" ${attr}>${e(label)}</a>`;
+const button = (href: string, label: string, attr = '', secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" href="${e(href)}" ${attr}>${e(label)}</a> `;
 const countLink = (n: number, href: string, attr = '') => `<a data-count ${attr} href="${e(href)}">${n}</a>`;
 type Row = Awaited<ReturnType<H['oversightViews']['list']>>['flags'][number];
 const flagTable = (rows: Row[], base: (id: string) => string, withTemple: boolean) => table({ caption: 'Red flags', attrs: 'data-oversight-flags', head: ['Flag', ...(withTemple ? ['Temple'] : []), 'Signal', 'Severity', 'Status', 'Level', 'Detected', 'Response due', 'Steps'],
@@ -59,7 +49,7 @@ const flagTable = (rows: Row[], base: (id: string) => string, withTemple: boolea
 // ======================== Temple ========================
 // Names and work mobiles for the guided screens (src/oversight-path.ts): a read-only roster lookup the route passes in. Without it the
 // screens show role titles instead of people, and every action works as before.
-export type OversightPeople = { holders: (institution: string, roles: string[], jurisdiction?: string) => Promise<People>; stateScope?: string };
+export type OversightPeople = { holders: (institution: string, roles: string[], jurisdiction?: string) => Promise<People>; stateScope?: string; permissions?: string[] };
 async function peopleFor(lookup: OversightPeople | undefined, place: { institution: string; jurisdiction: string; stateScope?: string }) {
   if (!lookup) return {} as People;
   const state = place.stateScope ?? lookup.stateScope;
@@ -70,40 +60,33 @@ async function peopleFor(lookup: OversightPeople | undefined, place: { instituti
 export async function oversightTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], lookup?: OversightPeople): Promise<Routed> {
   const v = await h.oversightViews.board(session);
   const people = await peopleFor(lookup, { institution: v.temple.id, jurisdiction: v.temple.jurisdiction });
-  const alert = v.module === 'active' ? '' : `<p class="note" data-oversight-module="${e(v.module)}">Government oversight is <strong>${e(v.module.replace('_', ' '))}</strong> for this temple; flags are not raised until the Ministry activates it.</p>`;
+  if (!b) {
+    const inbox = await optional(() => h.oversight.inbox(session));
+    return { main: drawer({ id: 'page-title', title: 'Government oversight', subtitle: name, close: '/temple', back: undefined, body: templeToday(v, name, people, inbox?.unread ?? 0) }) };
+  }
+  if (b === 'flags' && !c) return { main: templeFlagsPage(v, name, people) };
+  if (b === 'inbox') {
+    const n = await h.oversight.inbox(session);
+    return { main: drawer({ id: 'page-title', title: 'Oversight notifications', subtitle: `${n.unread} unread`, close: oversightUrl, body: table({ caption: 'Notifications', attrs: 'data-oversight-notifications',
+      head: ['When', 'Notice', ''], rows: n.notifications.map(x => [e(ist(x.createdAt)), `<strong>${e(x.title)}</strong><br><small>${e(x.body)}</small>`, x.readAt ? 'Read' : form('/v1/oversight/notifications/read', 'oversight-notification-read', hidden('notification', x.id), 'Mark read', true)]), empty: 'No notifications.' }) }) };
+  }
+  if (b === 'flags' && c) { const d = await optional(() => h.oversightViews.detail(session, c)); return d ? { main: flagDrawer(d, name, oversightUrl, await peopleFor(lookup, d.flag)) } : null; }
+  return null;
+}
+// Every flag of the temple, the steps and the visits: the old "More details" of the board, on a page of its own.
+function templeFlagsPage(v: Awaited<ReturnType<H['oversightViews']['board']>>, name: string, people: People) {
   const counts = '<div data-oversight-counts>' + countLinks('Flag status', [
     [v.counts.live, 'Live flags', 'red-flags'], [v.counts.open, 'Awaiting your response', 'red-flags'],
     [v.counts.overdueResponse, 'Overdue responses', 'red-flags'], [v.counts.closed, 'Closed flags', 'red-flags']]) + '</div>';
-  // Your turn: flags to answer (nearest due first), then answered flags with corrective steps still to report.
-  const toAnswer = v.flags.filter(r => r.status === 'open').sort((x, y) => x.responseDueOn.localeCompare(y.responseDueOn));
-  const toReport = v.flags.filter(r => r.status === 'responded' && r.steps.open > 0);
-  const withMinistry = v.flags.filter(r => r.status === 'responded' && r.steps.open === 0);
-  const officersOf = (r: Row) => holderLine(officerRoles(r.level ?? 0), people);
-  const mine = flagCards([
-    ...toAnswer.map(r => ({ href: flagUrl(r.id), title: flagTitle(r.kind), summary: r.subject?.number ? 'Record ' + r.subject.number : undefined, severity: r.severity, overdue: r.overdueResponse,
-      status: r.overdueResponse ? 'Answer overdue' : 'Waiting for your answer', due: (r.overdueResponse ? 'was due ' : 'due by ') + niceDay(r.responseDueOn), action: 'Answer this flag', attrs: `data-your-turn="${e(r.number)}"` })),
-    ...toReport.map(r => ({ href: flagUrl(r.id), title: flagTitle(r.kind), summary: `${r.steps.open} corrective step${r.steps.open === 1 ? '' : 's'} to report`, severity: r.severity, overdue: r.steps.overdue > 0,
-      status: 'Answered · steps to report', due: r.steps.overdue ? `${r.steps.overdue} overdue` : undefined, action: 'Report steps', attrs: `data-your-turn="${e(r.number)}"` }))], 'Nothing to answer right now.');
-  const waiting = flagCards(withMinistry.map(r => ({ href: flagUrl(r.id), title: flagTitle(r.kind), severity: r.severity, status: r.steps.total ? `Answered · ${r.steps.verified} of ${r.steps.total} steps verified` : 'Answered · the officer is checking',
-    who: 'With ' + officersOf(r), action: 'See where it is', attrs: `data-with-ministry="${e(r.number)}"` })), 'Nothing is waiting on the Ministry.');
-  const next = toAnswer.length ? `<b>Next:</b> answer ${toAnswer.length === 1 ? 'the flag' : 'the ' + toAnswer.length + ' flags'} below, nearest due day first.`
-    : toReport.length ? '<b>Next:</b> report the corrective steps you have done.' : v.counts.live ? '<b>Nothing for you to do now.</b> The officers are checking your answers.' : '<b>No red flags.</b> Nothing to do.';
-  const help = helpBox(callLine(officerRoles(0), people, 'if a due day cannot be met, or a flag looks wrong.'));
-  const more = moreDetails('More details: every flag, steps and visits', section('Red flags', flagTable(v.flags, flagUrl, false), { id: 'red-flags' }) +
+  const officers = holderLine(officerRoles(0), people);
+  const cards = flagCards(v.flags.map(r => ({ href: flagUrl(r.id), title: flagTitle(r.kind), summary: r.subject?.number ? 'Record ' + r.subject.number : undefined, severity: r.severity, overdue: r.overdueResponse,
+    status: statusWords[r.status] ?? r.status, due: r.status === 'open' ? (r.overdueResponse ? 'was due ' : 'due by ') + niceDay(r.responseDueOn) : r.steps.total ? `${r.steps.verified} of ${r.steps.total} steps verified` : undefined,
+    who: r.status === 'responded' ? 'With ' + officers : undefined, action: r.status === 'open' ? 'Open the flag' : 'See where it is', attrs: `data-flag-card="${e(r.number)}"` })), 'No red flags.');
+  return drawer({ id: 'page-title', title: 'Red flags', subtitle: name, close: oversightUrl, back: oversightUrl, backLabel: 'Government oversight', actions: button(oversightInboxUrl, 'Notifications', 'data-oversight-inbox'), body:
+    screenLead('Every red flag the Ministry raised about the temple, newest first. Open one to see whose turn it is and what to do.') + counts + cards +
+    section('Red flags', flagTable(v.flags, flagUrl, false), { id: 'red-flags' }) +
     section('Remediation steps', `<p data-remediation-counts>Open <strong>${v.remediation.open}</strong> · reported, awaiting verification <strong>${v.remediation.reported}</strong> · overdue <strong>${v.remediation.overdue}</strong> · verified <strong>${v.remediation.verified}</strong></p>`, { id: 'remediation' }) +
-    section('Follow-up visits scheduled', table({ caption: 'Visits', attrs: 'data-oversight-visits', head: ['Visit', 'Flag', 'On'], rows: v.visits.map(x => [e(x.number), e(x.flagNumber), e(x.scheduledOn)]), empty: 'No follow-up visit is scheduled.' })));
-  const body = alert + screenLead(`Red flags the Ministry raised about ${name}. Answer each one by its due day. An unanswered flag goes up to the district officers, then the state officers.`, next) + counts +
-    `<div class="oversight-group" data-oversight-your-turn><h3>Your turn</h3>${mine}</div>` +
-    `<div class="oversight-group" data-oversight-with-ministry><h3>With the Ministry</h3>${waiting}</div>` + help + more;
-  const main = drawer({ id: 'page-title', title: 'Government oversight', subtitle: name, close: '/temple', actions: button(oversightInboxUrl, 'Notifications', 'data-oversight-inbox'), body });
-  if (!b) return { main };
-  if (b === 'inbox') {
-    const n = await h.oversight.inbox(session);
-    return { main, drawer: drawer({ id: 'drawer-title', title: 'Oversight notifications', subtitle: `${n.unread} unread`, close: oversightUrl, body: table({ caption: 'Notifications', attrs: 'data-oversight-notifications',
-      head: ['When', 'Notice', ''], rows: n.notifications.map(x => [e(ist(x.createdAt)), `<strong>${e(x.title)}</strong><br><small>${e(x.body)}</small>`, x.readAt ? 'Read' : form('/v1/oversight/notifications/read', 'oversight-notification-read', hidden('notification', x.id), 'Mark read', true)]), empty: 'No notifications.' }) }) };
-  }
-  if (b === 'flags' && c) { const d = await optional(() => h.oversightViews.detail(session, c)); return d ? { main, drawer: flagDrawer(d, name, oversightUrl, await peopleFor(lookup, d.flag)) } : null; }
-  return null;
+    section('Follow-up visits scheduled', table({ caption: 'Visits', attrs: 'data-oversight-visits', head: ['Visit', 'Flag', 'On'], rows: v.visits.map(x => [e(x.number), e(x.flagNumber), e(x.scheduledOn)]), empty: 'No follow-up visit is scheduled.' })) });
 }
 
 type Detail = Awaited<ReturnType<H['oversightViews']['detail']>>;
@@ -168,25 +151,16 @@ function flagDrawer(d: Detail, name: string, closeTo: string, people: People = {
 
 // ======================== Ministry ========================
 type Dash = Awaited<ReturnType<H['oversightViews']['dashboard']>>;
-// "Needs you" as count cards: each names what the officer does next and opens exactly the flags it counts.
-function needsCards(rows: [number, string, string, string, string, string][]) {
-  const live = rows.filter(([n]) => n > 0);
-  if (!live.length) return '<p class="empty flag-empty" data-needs-none>Nothing needs an officer right now.</p>';
-  return `<ul class="flag-cards">${live.map(([n, title, why, href, action, id]) => `<li class="flag-card" data-needs="${e(id)}"><div class="flag-card-main"><span class="flag-card-count">${n}</span><b>${e(title)}</b><small>${e(why)}</small></div>` +
-    `<a class="button flag-card-go" href="${e(href)}">${e(action)} →</a></li>`).join('')}</ul>`;
-}
-function dashboardBody(v: Dash, can: { scan: boolean }) {
+// The figures behind the Today board: totals as links, the scan, and the tables by signal, level, age, district, temple and week (all in "More details").
+function dashboardParts(v: Dash, can: { scan: boolean }) {
   const d = v.totals, drill = (q: Record<string, string | undefined>) => ministryFlagsUrl(q);
   const tiles = `<div class="tiles" data-oversight-totals>` + ([['Live flags', d.live, { status: 'live' }, 'live'], ['High severity', d.high, { status: 'live', severity: 'high' }, 'high'], ['Awaiting response', d.open, { status: 'open' }, 'open'],
     ['Responded', d.responded, { status: 'responded' }, 'responded'], ['Escalated', d.escalated, { status: 'live', escalated: 'yes' }, 'escalated'], ['Response overdue', d.overdueResponses, { status: 'live', overdue: 'yes' }, 'overdue']] as [string, number, Record<string, string | undefined>, string][])
     .map(([label, n, q, id]) => `<div class="tile"><span>${e(label)}</span> ${countLink(n, drill(q), `data-total="${id}"`)}</div>`).join('') + '</div>';
-  const scanForm = can.scan ? `<details class="decide-back oversight-tool" data-oversight-scan><summary>Scan temples now</summary><p class="field-hint">Checks the records every temple in your area keeps and raises a flag for each new problem. Flags already raised are not repeated.</p>${form('/v1/oversight/scan', 'oversight-scan', '', 'Scan temples now', true)}</details>` : '';
-  const where = v.scope.jurisdiction ? 'your district' : 'the whole state';
-  const needs = needsCards([
-    [d.responded, 'Answered by the temple', 'Read each answer. Accept it or send it back, book a visit for reported steps, and close the flag once the work is verified.', drill({ status: 'responded' }), 'Open the answered flags', 'responded'],
-    [d.overdueResponses, 'Answers overdue', 'The temple has not answered by its due day. Call the Executive Officer, or raise the flag.', drill({ status: 'live', overdue: 'yes' }), 'See the late ones', 'overdue'],
-    [d.escalated, 'Raised above the temple', 'These flags went up because the temple did not answer in time.', drill({ status: 'live', escalated: 'yes' }), 'See the raised flags', 'escalated'],
-    [v.remediation.reported, 'Steps reported, not yet verified', `The temple says the work is done. ${v.visits.scheduled ? v.visits.scheduled + ' inspector visit' + (v.visits.scheduled === 1 ? ' is' : 's are') + ' booked.' : 'Book an inspector to check it on site.'}`, drill({ status: 'responded' }), 'Open them', 'reported']]);
+  const scanButton = form('/v1/oversight/scan', 'oversight-scan', '', 'Scan temples now', true);
+  // Officers who act on flags run the scan; a reader sees the same card with the button off and says why.
+  const scanForm = card('Scan temples now', `<p class="field-hint">Checks the records every temple in your area keeps and raises a flag for each new problem. Flags already raised are not repeated.</p>` +
+    (can.scan ? scanButton : scanButton.replace('<button type="submit"', '<button type="submit" disabled') + '<p class="field-hint" data-scan-off>Your role can read the red flags but cannot run a scan.</p>'), 'data-oversight-scan data-pa="scan"');
   const tables = section('By signal', table({ caption: 'Flags by signal', attrs: 'data-oversight-by-kind', head: ['Signal', 'Live', 'High', 'All time'], numeric: [1, 2, 3], rows: v.byKind.filter(x => x.total).map(x => [e(x.label), countLink(x.live, drill({ kind: x.kind, status: 'live' }), `data-kind="${e(x.kind)}"`), countLink(x.high, drill({ kind: x.kind, status: 'live', severity: 'high' }), `data-kind-high="${e(x.kind)}"`), String(x.total)]), empty: 'No flags yet.' })) +
     section('By level', table({ caption: 'Flags by level', attrs: 'data-oversight-by-level', head: ['Level', 'Live'], numeric: [1], rows: v.byLevel.map(x => [e(x.label), countLink(x.live, drill({ status: 'live', level: String(x.level) }), `data-level="${x.level}"`)]), empty: '' })) +
     section('Age of live flags', table({ caption: 'Aging', head: ['Days open', 'Live'], numeric: [1], attrs: 'data-oversight-aging', rows: v.aging.map(x => [e(x.bucket), countLink(x.live, drill({ status: 'live', age: x.bucket }), `data-age="${e(x.bucket)}"`)]), empty: '' })) +
@@ -196,18 +170,22 @@ function dashboardBody(v: Dash, can: { scan: boolean }) {
       rows: v.byTemple.map(x => [e(x.name), e(districtName(x.jurisdiction)), x.watched ? 'Yes' : 'No', countLink(x.live, drill({ temple: x.id, status: 'live' }), `data-temple="${e(x.id)}"`), countLink(x.high, drill({ temple: x.id, status: 'live', severity: 'high' })), String(x.topLevel), countLink(x.live - x.responded, drill({ temple: x.id, status: 'open' })), countLink(x.overdueResponses, drill({ temple: x.id, status: 'live', overdue: 'yes' })), String(x.remediationOpen), String(x.visitsScheduled)]), empty: 'No temples in scope.' })) +
     section('Remediation and visits', `<p data-oversight-remediation>Steps open ${v.remediation.open} · reported ${v.remediation.reported} · overdue ${v.remediation.overdue} · verified ${v.remediation.verified}. Visits scheduled ${v.visits.scheduled} · done ${v.visits.done} · missed ${v.visits.missed}.</p>`) +
     section(`Raised in the last ${v.windowDays} days`, table({ caption: 'Trend', head: ['Week starting', 'Raised'], numeric: [1], attrs: 'data-oversight-trend', rows: v.trend.map(x => [e(x.week), countLink(x.raised, drill({ week: x.week }), `data-week="${e(x.week)}"`)]), empty: 'Nothing raised in the window.' }));
-  return screenLead(`Red flags about temples in ${where}. A flag is raised when a temple's own records show a problem, such as rent unpaid or a repair overdue.`, '<b>Start here:</b> the cards below, top first.') +
-    `<div class="oversight-group" data-oversight-needs><h3>Needs an officer</h3>${needs}</div>` +
-    `<p data-oversight-scope class="oversight-scope">${v.totals.temples} temple${v.totals.temples === 1 ? '' : 's'} in ${e(v.scope.jurisdiction ? districtName(v.scope.jurisdiction) : 'the whole state')}, ${v.totals.watched} with oversight on · ${d.flags} flags so far (${d.closed} closed, ${d.dismissed} dismissed)</p>` + tiles + scanForm +
-    moreDetails('More details: flags by signal, level, age, temple and week', tables);
+  const where = v.scope.jurisdiction ? 'your district' : 'the whole state';
+  const scope = `<p data-oversight-scope class="oversight-scope">${v.totals.temples} temple${v.totals.temples === 1 ? '' : 's'} in ${e(v.scope.jurisdiction ? districtName(v.scope.jurisdiction) : 'the whole state')}, ${v.totals.watched} with oversight on · ${d.flags} flags so far (${d.closed} closed, ${d.dismissed} dismissed)</p>`;
+  return { scanForm, more: card('More details: flags by signal, level, age, temple and week', `<p class="pa-lead">${e(`Red flags about temples in ${where}. A flag is raised when a temple's own records show a problem, such as rent unpaid or a repair overdue.`)}</p>` + scope + tiles, 'data-pa="figures"') + tables };
 }
 export async function oversightMinistryPage(h: H, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), lookup?: OversightPeople): Promise<Routed> {
   const v = await optional(() => h.oversightViews.dashboard(session));
-  const mods = await optional(() => h.oversightViews.modules(session));
-  const actions = `${button(ministryFlagsUrl(), 'All flags', 'data-oversight-all')}${button(ministryVisitsUrl, 'Follow-up visits', 'data-oversight-visits-link')}${button(ministryExportsUrl, 'Evidence exports', 'data-oversight-exports')}${button(packsUrl, 'Monthly packs and disclosures', 'data-oversight-packs')}${button(ministryOversightRulesUrl, 'Rules OV-1 to OV-10', 'data-oversight-rules')}`;
-  const main = v ? drawer({ id: 'page-title', title: 'Government oversight', subtitle: 'Red flags, escalation and follow-up in your scope', close: '/ministry', actions, body: dashboardBody(v, { scan: true }) + (mods ? modulesSection(mods) : '') })
-    : drawer({ id: 'page-title', title: 'Government oversight', subtitle: 'Follow-up, exports and rules', close: '/ministry', actions, body: screenLead('The red-flag dashboard is for district and state officers. Use the buttons above for the parts of oversight your role has: follow-up visits, evidence exports, monthly packs or rules.') + '<p class="note">Your assignment does not include the oversight dashboard; you can use the actions above that your role allows.</p>' + (mods ? modulesSection(mods) : '') });
-  if (!b) return { main };
+  if (!b) {
+    const mods = await optional(() => h.oversightViews.modules(session));
+    const perm = permsOf(lookup?.permissions ?? []);
+    const people = lookup?.stateScope ? await lookup.holders(lookup.stateScope, oversightMinistryRoles(), v?.scope.jurisdiction).catch(() => ({} as People)) : {} as People;
+    const work = await ministryOversightWork(h, session, perm, people, v, mods);
+    const parts = v ? dashboardParts(v, { scan: perm.act || !lookup?.permissions }) : { scanForm: '', more: '' };
+    const body = v ? ministryToday(v, mods, work, people, perm, parts.scanForm, mods ? modulesSection(mods) : '', parts.more)
+      : ministryToday(null, mods, work, people, perm, '', mods ? modulesSection(mods) : '', '<p class="note">Your assignment does not include the oversight dashboard; you can use the buttons above that your role allows.</p>');
+    return { main: drawer({ id: 'page-title', title: 'Government oversight', subtitle: v ? 'Red flags, escalation and follow-up in your scope' : 'Follow-up, exports and rules', close: '/ministry', back: undefined, body }) };
+  }
   if (b === 'flags' && !c) {
     const q = Object.fromEntries(flagQueryKeys.map(x => [x, query.get(x) ?? undefined]));
     const l = await h.oversightViews.list(session, q);
@@ -221,13 +199,13 @@ export async function oversightMinistryPage(h: H, session: string, [b, c]: (stri
     return { main: drawer({ id: 'page-title', title: 'Red flags', subtitle: `${l.total} match${l.total === 1 ? '' : 'es'}${l.truncated ? `, first ${l.limit} shown` : ''}`, close: ministryOversightUrl,
       body: screenLead('Each card is one red flag. Open it to see whose turn it is and what to do.') + cards + moreDetails('Filter, or see them as a table', filters + flagTable(l.flags, ministryFlagUrl, true), (q.status || q.kind || q.severity) ? 'data-flags-table open' : 'data-flags-table') }) };
   }
-  if (b === 'flags' && c) { const d = await optional(() => h.oversightViews.detail(session, c)); return d ? { main, drawer: flagDrawer(d, d.temple.name, ministryOversightUrl, await peopleFor(lookup, d.flag)) } : null; }
-  if (b === 'visits') return visitsRoute(h, session, main, c, query, lookup);
+  if (b === 'flags' && c) { const d = await optional(() => h.oversightViews.detail(session, c)); return d ? { main: flagDrawer(d, d.temple.name, ministryOversightUrl, await peopleFor(lookup, d.flag)) } : null; }
+  if (b === 'visits') return visitsRoute(h, session, c, query, lookup);
   if (b === 'packs' || b === 'disclosures') return oversightPacksPage(h.oversightPacks, session, [b, c]);
-  if (b === 'exports') return exportsRoute(h, session, main, c, v, lookup);
+  if (b === 'exports') return exportsRoute(h, session, c, v, lookup);
   if (b === 'rules') {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'OV' });
-    return !c ? { main, drawer: rulesDrawer(rv) } : rv.rules.some(r => r.id === c) ? { main, drawer: ruleDrawer(rv, c) } : null;
+    return !c ? { main: rulesDrawer(rv) } : rv.rules.some(r => r.id === c) ? { main: ruleDrawer(rv, c) } : null;
   }
   return null;
 }
@@ -248,7 +226,7 @@ function modulesSection(v: Mods) {
 // A person by login among the people already looked up (logins never shown when a name is known).
 const byLogin = (people: People, login: string) => { for (const [role, list] of Object.entries(people)) { const p = list.find(x => x.login === login); if (p) return { p, role }; } return null; };
 const nameOf = (people: People, login: string) => byLogin(people, login)?.p.name ?? login;
-async function visitsRoute(h: H, session: string, main: Panel, c: string | undefined, query: URLSearchParams, lookup?: OversightPeople): Promise<Routed> {
+async function visitsRoute(h: H, session: string, c: string | undefined, query: URLSearchParams, lookup?: OversightPeople): Promise<Routed> {
   if (c === 'new') {
     const flag = query.get('flag') ?? '';
     const ch = await optional(() => h.oversightViews.choices(session, flag));
@@ -259,7 +237,7 @@ async function visitsRoute(h: H, session: string, main: Panel, c: string | undef
     const soon = new Date(Date.parse(today + 'T12:00:00Z') + 2 * 86_400_000).toISOString().slice(0, 10);
     const label = (login: string) => { const f = byLogin(people, login); return f ? `${f.p.name} · ${roleLabel(f.role)}${f.p.phone ? ' · ' + phoneText(f.p.phone) : ''}` : login; };
     const stepText = new Map((d?.remediations ?? []).map(r => [r.id, r.text]));
-    return { main, drawer: drawer({ id: 'drawer-title', title: 'Book an inspector’s visit', subtitle: d ? `${flagTitle(d.flag.kind)} · ${d.temple.name}` : 'An inspector of the district visits and verifies', close: ministryFlagUrl(flag), body: ch.inspectors.length
+    return { main: drawer({ id: 'drawer-title', title: 'Book an inspector’s visit', subtitle: d ? `${flagTitle(d.flag.kind)} · ${d.temple.name}` : 'An inspector of the district visits and verifies', close: ministryFlagUrl(flag), body: ch.inspectors.length
       ? screenLead('An inspector goes to the temple and checks each corrective step on site. Pick the day and the inspector; both the inspector and the temple’s Executive Officer are told.') +
         form('/v1/oversight/visits', 'oversight-visit-new', hidden('flag', flag) + k('ovv') + input('scheduledOn', 'Visit day', `type="date" required min="${e(today)}" value="${e(soon)}" pattern="\\d{4}-\\d{2}-\\d{2}"`) +
         select('inspector', 'Inspector', ch.inspectors.map(i => [i, label(i)] as [string, string])) + `<fieldset><legend>Steps to check (leave all unticked to check every step not yet verified)</legend>${ch.steps.map(s => `<label class="inline"><input type="checkbox" name="remediations[]" value="${e(s.id)}"> ${e(stepText.get(s.id) ?? s.number)} · ${e(s.status === 'reported' ? 'reported done' : s.status)}</label>`).join(' ')}</fieldset>`, 'Book the visit')
@@ -283,15 +261,15 @@ async function visitsRoute(h: H, session: string, main: Panel, c: string | undef
         area('note', 'What you found', 'Findings on the ground') + results, 'Record the visit')) : `<p class="note">Status: ${e(v.status)}${v.outcome ? ' · ' + e(v.outcome) : ''}.</p>`) +
       moreDetails('More details', kvs([['Flag', link(ministryFlagUrl(v.flagId), v.flagNumber)], ['Scheduled', e(v.scheduledOn)], ['Inspector', e(inspector?.p.name ?? v.inspector)], ['Status', stat(v.status)], ['Outcome', e(v.outcome ?? '—')]]) +
         table({ caption: 'Steps', head: ['Step', 'What', 'Status', 'Due'], rows: d.remediations.map(r => [e(r.number), e(r.text), stat(r.status), e(r.dueOn)]), empty: 'No steps are tied to this visit.' }) + history(v.history));
-    return { main, drawer: drawer({ id: 'drawer-title', title: `Visit on ${niceDay(v.scheduledOn)}`, subtitle: `Red flag ${v.flagNumber.split('/').slice(-2).join('/')}`, close: ministryVisitsUrl, body }) };
+    return { main: drawer({ id: 'drawer-title', title: `Visit on ${niceDay(v.scheduledOn)}`, subtitle: `Red flag ${v.flagNumber.split('/').slice(-2).join('/')}`, close: ministryVisitsUrl, body }) };
   }
   const l = await optional(() => h.oversightViews.myVisits(session));
-  return { main, drawer: drawer({ id: 'drawer-title', title: 'Your follow-up visits', subtitle: 'Nearest day first', close: ministryOversightUrl, body: l ? screenLead('Visits an officer booked for you. Open one on the day, check each step at the temple, and record what you found.') +
+  return { main: drawer({ id: 'drawer-title', title: 'Your follow-up visits', subtitle: 'Nearest day first', close: ministryOversightUrl, body: l ? screenLead('Visits an officer booked for you. Open one on the day, check each step at the temple, and record what you found.') +
     table({ caption: 'Visits', attrs: 'data-oversight-my-visits', head: ['Temple', 'Day', 'Status', ''],
     rows: l.visits.map(x => [`<b>${e(x.templeName)}</b><br><small>${x.steps} step${x.steps === 1 ? '' : 's'} to check</small>`, e(niceDay(x.scheduledOn)) + (x.due ? ' ' + chip('Due', 'warn') : ''), stat(x.status), link(ministryVisitUrl(x.id), x.status === 'scheduled' ? 'Open and record' : 'Open', `data-visit="${e(x.number)}"`)]), empty: 'No visits are booked for you.' })
     : '<p class="note">Your assignment has no follow-up visits.</p>' }) };
 }
-async function exportsRoute(h: H, session: string, main: Panel, c: string | undefined, view: Awaited<ReturnType<H['oversightViews']['dashboard']>> | null, lookup?: OversightPeople): Promise<Routed> {
+async function exportsRoute(h: H, session: string, c: string | undefined, view: Awaited<ReturnType<H['oversightViews']['dashboard']>> | null, lookup?: OversightPeople): Promise<Routed> {
   const people = lookup?.stateScope ? await lookup.holders(lookup.stateScope, [...exportApproverRoles(), ...exportRequesterRoles()], view?.scope.jurisdiction).catch(() => ({} as People)) : {} as People;
   const districts = view?.scope.jurisdiction ? [view.scope.jurisdiction] : view?.byDistrict.map(d => d.jurisdiction) ?? [];
   const districtField = districts.length ? select('jurisdiction', 'District', [
@@ -301,7 +279,7 @@ async function exportsRoute(h: H, session: string, main: Panel, c: string | unde
   const templeField = view ? '<label>Temple (optional)<select name="filters.temple"><option value="">All temples in this district</option>' +
     view.byTemple.map(t => `<option data-district="${e(t.jurisdiction)}" value="${e(t.id)}">${e(t.name)} · ${e(templeIdentifier(t))}</option>`).join('') +
     '</select></label>' : input('filters.temple', 'Temple reference (optional)', 'pattern="[a-z0-9\\-]{3,64}"');
-  if (c === 'new') return { main, drawer: drawer({ id: 'drawer-title', title: 'Request an evidence export', subtitle: 'Needs approval by a different officer', close: ministryExportsUrl, body:
+  if (c === 'new') return { main: drawer({ id: 'drawer-title', title: 'Request an evidence export', subtitle: 'Needs approval by a different officer', close: ministryExportsUrl, body:
     screenLead('Ask for a file of oversight records for one district. A different officer approves it first; then only you can download it, for a limited time.') +
     whoGrid('Goes to one of', peopleCards(exportApproverRoles(), people)) +
     '<p class="note">An export names one district and carries record numbers, dates and role titles only. It is generated when you first download it and expires.</p>' + form('/v1/oversight/exports', 'oversight-export-new', k('ovx') +
@@ -322,11 +300,11 @@ async function exportsRoute(h: H, session: string, main: Panel, c: string | unde
     const lead = d.can.decide ? screenLead(`${asker?.p.name ?? 'An officer'} asked for this file. Read the purpose, then approve or reject. You cannot download it yourself.`)
       : d.can.download ? screenLead('Approved. Download the file before it expires.') : x.status === 'requested' ? screenLead('Waiting for a different officer to approve it.') : '';
     const people2 = (asker ? personCard(asker.p, asker.role, 'Asked by') : '') + (x.status === 'requested' ? peopleCards(exportApproverRoles().filter(r => !asker || r !== asker.role || (people[r] ?? []).length > 1), people, 'Decides') : '');
-    return { main, drawer: drawer({ id: 'drawer-title', title: `Evidence export ${x.number.split('/').slice(-2).join('/')}`, subtitle: `${exportKindLabels.find(([a]) => a === x.exportKind)?.[1] ?? x.exportKind} · ${districtName(x.scopeJurisdiction)}`, close: ministryExportsUrl, body: lead + (people2 ? whoGrid('People', people2) : '') + body }) };
+    return { main: drawer({ id: 'drawer-title', title: `Evidence export ${x.number.split('/').slice(-2).join('/')}`, subtitle: `${exportKindLabels.find(([a]) => a === x.exportKind)?.[1] ?? x.exportKind} · ${districtName(x.scopeJurisdiction)}`, close: ministryExportsUrl, body: lead + (people2 ? whoGrid('People', people2) : '') + body }) };
   }
   const l = await optional(() => h.oversightExports.list(session));
   const rows = (list: NonNullable<typeof l>['mine']) => list.map(x => [link(ministryExportUrl(x.id), x.number, `data-export="${e(x.number)}"`), e(x.exportKind), e(districtName(x.scopeJurisdiction)), stat(x.status), e(ist(x.requestedAt))]);
-  return { main, drawer: drawer({ id: 'drawer-title', title: 'Evidence exports', subtitle: 'Controlled, approved, expiring', close: ministryOversightUrl, actions: l?.can.request ? button(ministryExportsUrl + '/new', 'Request an export', 'data-export-new', false) : '',
+  return { main: drawer({ id: 'drawer-title', title: 'Evidence exports', subtitle: 'Controlled, approved, expiring', close: ministryOversightUrl, actions: l?.can.request ? button(ministryExportsUrl + '/new', 'Request an export', 'data-export-new', false) : '',
     body: l ? screenLead('Files of oversight records, each for one district. One officer asks, a different officer approves, and only the one who asked can download it.') + section('Awaiting your decision', table({ caption: 'Requests to decide', attrs: 'data-exports-awaiting', head: ['Export', 'Kind', 'District', 'Status', 'Requested'], rows: rows(l.awaiting), empty: 'Nothing awaits your decision.' })) +
       section('Your exports', table({ caption: 'Your exports', attrs: 'data-exports-mine', head: ['Export', 'Kind', 'District', 'Status', 'Requested'], rows: rows(l.mine), empty: 'You have not requested an export.' })) : '<p class="note">Your assignment cannot use evidence exports.</p>' }) };
 }
@@ -350,7 +328,7 @@ function rulesDrawer(v: RulesView) {
   const rows = v.rules.map(r => {
     const def = oversightRules.find(x => x.id === r.id)!;
     const proposed = Object.keys(def.parameters).map(x => `${x}: ${JSON.stringify((oversightDefaults as unknown as Record<string, unknown>)[x])}`).join('; ');
-    return [`<a data-opens-drawer href="${e(ministryOversightRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
+    return [`<a href="${e(ministryOversightRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
   });

@@ -59,8 +59,8 @@ export function ministryNav(a: MinistryAssignment, caps: { approvals?: boolean; 
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance and cases', icon: 'gavel', href: '/ministry/governance', match: ['/ministry/governance'] });
   if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/ministry/institutions', match: ['/ministry/institutions'] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', match: ['/ministry/oversight'], links: [
-    { label: 'Dashboard', href: '/ministry/oversight', match: [] }, { label: 'Red flags', href: '/ministry/oversight/flags' }, { label: 'Follow-up visits', href: '/ministry/oversight/visits' },
-    { label: 'Evidence exports', href: '/ministry/oversight/exports' }, { label: 'Rules OV-1 to OV-10', href: '/ministry/oversight/rules' } ] });
+    { label: 'Today', href: '/ministry/oversight', match: [] }, { label: 'Red flags', href: '/ministry/oversight/flags' }, { label: 'Follow-up visits', href: '/ministry/oversight/visits' },
+    { label: 'Evidence exports', href: '/ministry/oversight/exports' }, { label: 'Packs and disclosures', href: '/ministry/oversight/packs', match: ['/ministry/oversight/disclosures'] }, { label: 'Rules OV-1 to OV-10', href: '/ministry/oversight/rules' } ] });
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Temple tenders', icon: 'clipboard', href: '/ministry/tenders', match: ['/ministry/tenders'] });
   if (caps.heritage) nav.push({ id: 'heritage', label: 'Temple jewellery and heritage', icon: 'gem', href: '/ministry/heritage', match: ['/ministry/heritage'] });
   if (caps.festivals) nav.push({ id: 'festivals', label: 'Temple festivals', icon: 'lamp', href: '/ministry/festivals', match: ['/ministry/festivals'] });
@@ -84,6 +84,7 @@ export function ministryNav(a: MinistryAssignment, caps: { approvals?: boolean; 
     const links = g.links.filter(l => {
       if (l.href.endsWith('/rules')) return rules;
       if (l.href === '/ministry/oversight/flags') return readable || permits('oversight.flag.act','oversight.flag.close');
+      if (l.href === '/ministry/oversight/packs') return readable;
       return true;
     });
     return links.length ? [{ ...g, links }] : [];
