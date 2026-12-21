@@ -1,4 +1,4 @@
-import type { TempleRecord } from './registry.ts';
+import type { RegistryChange, TempleRecord } from './registry.ts';
 import { counterOpening } from './day-plan.ts';
 import { taskWords, matchesTask } from './workflow.ts';
 import { administration, templeTasks, templeNavigation, adminUrl } from './ministry-admin.ts';
@@ -164,6 +164,8 @@ import type { EvidenceLog } from './evidence.ts';
 import { eoFirstDay } from './eo-first-day.ts';
 import { acknowledgementFacts, appointmentFacts, renderDocument } from './temple-documents.ts';
 import { templeProfileDrawer, templeProfileUrl, ministryProfileUrl } from './temple-profile-view.ts';
+import type { ProfileExtras } from './temple-profile-view.ts';
+import { identitySection } from './module-catalogue-pages.ts';
 import { districtsPanel, firstTempleWelcome, ministryImage, ministryNav, ministryOverview, ministryShell, modulePanel, scopeOf, templeDrawer } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -288,6 +290,26 @@ async function readJson(req: IncomingMessage, limit: number) {
 function field(value: unknown, max: number) {
   if (typeof value !== 'string' || value.length < 1 || value.length > max) throw new AccessError(400, 'invalid_field');
   return value;
+}
+
+// What the Temple details page shows besides the registry record: the temple identity (a tab of that page), who holds the office line, and the
+// results of an ITMS code lookup or a document-reference check (?itms=, ?verify=). Every read is authorised by its own service.
+async function profileExtras(deps: { registry: ReturnType<typeof makeRegistry>; access: ReturnType<typeof makeAccess>; hospitality?: HospitalityServices }, session: string,
+  temple: TempleRecord, changes: RegistryChange[], query: URLSearchParams, mode: 'temple' | 'ministry'): Promise<ProfileExtras> {
+  const { registry, access, hospitality } = deps;
+  const extras: ProfileExtras = {};
+  const identity = hospitality ? await hospitality.templeIdentity.versions(session, mode === 'ministry' ? temple.id : undefined).catch(() => null) : null;
+  if (identity) { extras.identityHtml = identitySection(identity, mode === 'temple' ? templeProfileUrl : ministryProfileUrl(temple.id)); extras.identityNames = identity.current?.content.names ?? null; }
+  const dc = await access.soleOfficer(session, temple.stateScope, temple.jurisdiction).catch(() => null);
+  const holders = await access.roleHolders(session, temple.id, ['executive-officer'], temple.jurisdiction).catch(() => ({} as Record<string, { name: string; login?: string }[]>));
+  const eo = holders['executive-officer']?.[0];
+  const appointment = changes.find(c => c.kind === 'officer' && c.status === 'approved');
+  extras.organisation = { dc: dc?.name, ...(eo ? { eo: { name: eo.name, login: eo.login } } : {}), ...(appointment?.decision ? { eoAppointedOn: appointment.decision.at } : {}),
+    ...(appointment?.decision?.order ? { order: { reference: appointment.decision.order.reference, validUntil: appointment.decision.order.validUntil } } : {}) };
+  const verify = query.get('verify'), itms = query.get('itms');
+  if (verify) extras.verify = { asked: verify.trim().toUpperCase().slice(0, 40), result: await registry.verifyDocument(session, verify) };
+  if (itms) extras.itms = { asked: itms.trim().slice(0, 12), result: await registry.itmsLookup(session, itms) };
+  return extras;
 }
 
 // Stable paths for the query URLs used before the sidebar layout (docs/design/LAYOUT.md §4.1). Pure mapping: no authorization here.
@@ -1702,7 +1724,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const found = await registry.temple(session, active.institution).catch(() => null);
           if (!found) return notFound();
           const { temple, changes } = found;
-          return page(templeProfileDrawer({ temple, changes, mode: 'temple', canRequest: active.permissions.includes('registry.module.request'), canDecide: false, personId: (await access.activeActor(session)).personId }));
+          const extras = await profileExtras({ registry, access, hospitality }, session, temple, changes, new URLSearchParams(req.url?.split('?')[1]), 'temple');
+          return page(templeProfileDrawer({ temple, changes, mode: 'temple', canRequest: active.permissions.includes('registry.module.request'), canDecide: false, personId: (await access.activeActor(session)).personId, extras }), undefined, ['/staff/media-upload.js']);
         }
         if (a === 'settings' && !b) {
           if (!registry) return notFound();
@@ -2562,7 +2585,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!registry || !caps.registry) return notFound();
           const { temple, changes } = await registry.temple(session, decodeURIComponent(c));
           return page(templeProfileDrawer({ temple, changes, mode: 'ministry', canRequest: active.permissions.includes('registry.propose'), canDecide: active.permissions.includes('registry.approve'),
-            personId: (await access.activeActor(session)).personId }));
+            personId: (await access.activeActor(session)).personId,
+            extras: await profileExtras({ registry, access, hospitality }, session, temple, changes, new URLSearchParams(req.url?.split('?')[1]), 'ministry') }));
         }
         if (a === 'registry' && !d) {
           if (!registry || !caps.registry) return notFound();
@@ -3046,6 +3070,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       // Generated temple records (src/temple-documents.ts): the registration acknowledgement and the Executive Officer appointment record, as PDF.
       // Readable by the temple's own people and by the Ministry scope that covers the temple (the registry read check); every download is audited.
+      // Verification of a reference printed on a document: signed-in readers only; unknown and unauthorised answers are identical.
+      if (req.method === 'GET' && path === '/v1/registry/documents/verify') {
+        if (!registry) return respond(res, 503, { error: 'registry_unavailable' });
+        return respond(res, 200, await registry.verifyDocument(session, new URL(req.url ?? '/', 'http://localhost').searchParams.get('ref')));
+      }
+      // Who holds, or once held, an ITMS code (the temple's stable internal ID never changes when the code is corrected).
+      if (req.method === 'GET' && path === '/v1/registry/itms') {
+        if (!registry) return respond(res, 503, { error: 'registry_unavailable' });
+        return respond(res, 200, await registry.itmsLookup(session, new URL(req.url ?? '/', 'http://localhost').searchParams.get('code')));
+      }
       if (req.method === 'GET' && path?.startsWith('/v1/registry/documents/')) {
         if (!registry) return respond(res, 503, { error: 'registry_unavailable' });
         const kind = path!.slice('/v1/registry/documents/'.length);
@@ -3059,7 +3093,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const approverId = change.decision?.by ?? '';
         const people = { approver: dc && dc.personId === approverId ? dc.name : approverId || '—', eo: eoHolder?.name };
         const facts = kind === 'acknowledgement' ? acknowledgementFacts(temple, change, people, new Date()) : appointmentFacts(temple, change, people, new Date());
-        await registry.documentIssued(session, temple.id, kind, facts.reference);
+        await registry.documentIssued(session, temple.id, { kind, reference: facts.reference, changeId: change.id, title: facts.title, sections: facts.sections });
         const pdf = await renderDocument(facts, kind === 'acknowledgement' ? temple.names?.official_kn : temple.names?.official_kn);
         res.writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
           'Content-Disposition': `attachment; filename="${encodeURIComponent(temple.id)}-${kind}.pdf"` });

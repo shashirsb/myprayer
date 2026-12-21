@@ -88,6 +88,9 @@ Open note: the Ministry audit page counts sign-in and page-read events as "visib
 Sri Vishnu Saraswathy Temple and its first Executive Officer, created by the Golden DC through the application only. Report, research and capability classification, journey report and screenshots are in `red-team/phase1/` (`REPORT.md`, `research-and-capabilities.md`, `journey-report.json`, `shots/`).
 ```sh
 node dev/red-team/phase1/journey.mjs          # from a fresh reset: 17 steps + 9 negative scenarios, writes journey-report.json and shots/
+node dev/red-team/phase1/journey2.mjs         # documents, amendment workflow, identity, logo, object store (part B)
+node dev/red-team/phase1/journey3.mjs         # DISPOSABLE scenario: two extra temples, ITMS rules, lookup, concurrency, document verification (part C)
+node dev/red-team/discard-disposable.mjs --confirm-red-team-local   # removes the part C temples again (Red Team database only)
 node dev/red-team/verify-clean.mjs --phase1   # 1 temple, 1 DC, 1 EO, 0 administrators and workers, 0 modules enabled
 node dev/red-team/restart-check.mjs snapshot  # then stop.sh, start.sh, restart-check.mjs compare, dev/red-team/phase1/after-restart.mjs
 ```

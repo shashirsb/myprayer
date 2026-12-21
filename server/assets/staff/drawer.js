@@ -1870,6 +1870,8 @@ const formErrors = {
   case_reference_required: 'This role works only on an assigned case. Enter the case or assignment reference it covers.',
   invalid_work_reference: 'Use 3 to 40 letters, digits, / . _ or - for the reference.',
   external_id_taken: 'That government code is already recorded for another temple.',
+  itms_code_taken: 'That ITMS code is already used, or was used before, by a temple. A code is never given to a second temple, even after a correction. Check the code, or look it up on Temple details.',
+  identity_name_differs_from_registry: 'The public name must be the registered name of the temple, in English and in Kannada. Use the registered name, or ask the District Commissioner to correct the registry first (Temple details, Temple particulars).',
   not_the_proposer: 'Only the person who proposed this change can withdraw it.',
   ticketing_not_configured: 'E-ticketing has been requested but not set up for this temple yet.',
   ticketing_retired: 'E-ticketing is retired for this temple.',

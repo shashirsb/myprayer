@@ -68,7 +68,7 @@ await check('J04 DC approves it with a reason; the temple, its registry code and
   await submit(dc, 'form[action="/v1/registry/changes/approve"]'); await wait(2500); const t = await text(dc);
   must(/TR-KARNATAKA-000001/.test(t) && /KAR-TM999001/.test(t), 'registry code / id missing'); must((await counts()).temples === 1, 'temple count'); await shot(dc, 'j04-temple-approved'); });
 await check('N06 A second temple with the same identifier is refused', async () => {
-  const r = await post(dc, '/v1/registry/temples', { ...golden, state: 'KAR', reason: 'duplicate attempt' }); must(r.status === 409 && /temple_id_taken/.test(r.body), r.status + ' ' + r.body); must((await counts()).temples === 1, 'count changed'); });
+  const r = await post(dc, '/v1/registry/temples', { ...golden, state: 'KAR', reason: 'duplicate attempt' }); must(r.status === 409 && /itms_code_taken/.test(r.body), r.status + ' ' + r.body); must((await counts()).temples === 1, 'count changed'); });
 await check('J05 DC adds Meera Rao (name, sign-in, temporary password, enrolment, mobile, e-mail) through the form', async () => {
   await dc.goto(base + '/ministry/registry/temples/kar-tm999001', { waitUntil: 'load' }); await wait(800);
   const f = 'form[action="/v1/staff/accounts"]'; for (const k of ['name', 'login', 'password', 'enrollment', 'mobile', 'email']) await fill(dc, `${f} [name=${k}]`, eo[k]);

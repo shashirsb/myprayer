@@ -36,7 +36,12 @@ export type TempleRecord = Partial<TempleProfile> & {
   synthetic?: boolean; fixtureId?: string;
   // Every approved amendment of the temple's particulars, oldest first, with the values it replaced (the previous versions).
   amendments?: AmendmentRecord[];
+  // Every ITMS code the temple has ever held (current and superseded). A code is never reused by another temple; the stores keep this unique.
+  itmsCodes?: string[];
 };
+// A document the registry issued (the facts it covered at that moment): what verification checks a reference against. Never edited after issue.
+export type IssuedDocument = { reference: string; kind: 'acknowledgement' | 'eo-appointment'; templeId: string; version: number; changeId: string; title: string;
+  sections: { heading: string; rows: [string, string][] }[]; issuedAt: string; issuedBy: string; stateScope: string; jurisdiction: string };
 export type ChangeKind = 'onboard' | 'ticketing' | 'activation' | 'officer' | 'administrator' | 'amendment';
 export type ChangeStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'returned';
 // Temple particulars an amendment may change (rule RG-3, provisional: every change is the District Commissioner's decision).
@@ -85,6 +90,11 @@ export interface RegistryStore {
   byCode(code: string): Promise<TempleRecord | null>;
   jurisdictions(stateScope: string): Promise<string[]>;
   externalIdTaken(id: ExternalId): Promise<boolean>;
+  // The temple that holds or once held this ITMS code (current or superseded), if any.
+  // Issued documents, keyed by their verification reference; the first issue wins (re-downloading never rewrites it).
+  issueDocument(doc: IssuedDocument): Promise<void>;
+  document(reference: string): Promise<IssuedDocument | null>;
+  byItms(code: string): Promise<TempleRecord | null>;
   change(id: string): Promise<RegistryChange | null>;
   changes(templeId: string): Promise<RegistryChange[]>;
   pending(scope: RegistryScope): Promise<RegistryChange[]>;
@@ -187,7 +197,10 @@ export function readAmendment(body: Record<string, unknown>, temple: TempleRecor
   if (!Object.keys(changes).length) return { error: 'no_change' };
   return { changes };
 }
+const kindIsOfficer = (kind: string) => kind === 'eo-appointment';
 const ITMS_SCHEME = 'Karnataka_HRCE_ITMS';
+// All ITMS codes in a set of external IDs: the current scheme and the superseded one.
+export const itmsCodesOf = (externalIds: ExternalId[] | undefined) => [...new Set((externalIds ?? []).filter(e => e.scheme === ITMS_SCHEME || e.scheme === ITMS_SCHEME + '_superseded').map(e => e.value))];
 // The record after an approved amendment: previous values are kept in `amendments`; the ITMS code's old value stays as a superseded external ID.
 export function applyAmendment(t: TempleRecord, change: RegistryChange, decision: Decision, at: string): TempleRecord {
   const a = change.proposed.amendment ?? {}, keys = Object.keys(a) as (keyof AmendmentFields)[];
@@ -203,6 +216,7 @@ export function applyAmendment(t: TempleRecord, change: RegistryChange, decision
     const old = t.itms!;
     next.itms = a.itms; next.temple_id = next.state + '-' + a.itms;
     if (next.source_system) next.source_system.itms_code = a.itms;
+    next.itmsCodes = [...new Set([...(t.itmsCodes ?? itmsCodesOf(t.externalIds)), old, a.itms])];
     next.externalIds = [...next.externalIds.filter(e => !(e.scheme === ITMS_SCHEME && e.value === old)), { scheme: ITMS_SCHEME, value: a.itms }, { scheme: ITMS_SCHEME + '_superseded', value: old }];
   }
   next.version = t.version + 1; next.updatedAt = at; next.lastChangeId = change.id;
@@ -364,11 +378,45 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       return { temple, changes };
     },
 
-    // Audit entry for a generated document (the reference identifies exactly what was issued).
-    async documentIssued(session: string, id: unknown, kind: string, reference: string) {
+    // Records a generated document (what it covered, who issued it) and audits the download. The reference identifies exactly what was issued.
+    async documentIssued(session: string, id: unknown, doc: { kind: IssuedDocument['kind']; reference: string; changeId: string; title: string; sections: IssuedDocument['sections'] }) {
       const op = await operation(session, 'registry.document.download');
       const temple = await visibleTemple(op, id);
-      await store.record(event(op, 'allowed', temple, temple.id, { documentKind: kind, reference, version: temple.version }));
+      await store.issueDocument({ ...doc, templeId: temple.id, version: temple.version, issuedAt: op.at.toISOString(), issuedBy: op.actor.personId, stateScope: temple.stateScope, jurisdiction: temple.jurisdiction });
+      await store.record(event(op, 'allowed', temple, temple.id, { documentKind: doc.kind, reference: doc.reference, version: temple.version }));
+    },
+
+    // Document verification for signed-in people only. Whoever may read the temple sees the document's facts and whether it is the current
+    // version; everyone else (and an unknown reference) gets the same "no matching authorised record" answer, so nothing is disclosed.
+    async verifyDocument(session: string, reference: unknown) {
+      const op = await operation(session, 'registry.document.verify');
+      const ref = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+      const found = /^MT-(RA|EO)(-[0-9A-F]{5}){4}$/.test(ref) ? await store.document(ref) : null;
+      const temple = found ? await store.temple(found.templeId) : null;
+      const { assignment } = op.actor;
+      const allowed = !!found && !!temple && (covers(ministryScope(assignment), temple) || !!templeReader(assignment, temple.id));
+      const place = temple && allowed ? temple : undefined;
+      await store.record(event(op, allowed ? 'allowed' : 'denied', place, found && allowed ? found.templeId : undefined,
+        { reference: redactText(ref.slice(0, 40)), matched: allowed }));
+      if (!found || !temple || !allowed) return { status: 'unknown' as const };
+      const latestOfficer = kindIsOfficer(found.kind) ? (await store.changes(temple.id)).find(c => c.kind === 'officer' && c.status === 'approved') : undefined;
+      const current = found.kind === 'acknowledgement' ? found.version === temple.version : latestOfficer?.id === found.changeId;
+      return { status: current ? 'current' as const : 'previous' as const, document: found, currentVersion: temple.version, templeName: temple.name };
+    },
+
+    // Who holds, or once held, an ITMS code (current or superseded). Ministry scope or the temple's own people only.
+    async itmsLookup(session: string, code: unknown) {
+      const op = await operation(session, 'registry.itms.lookup');
+      const wanted = typeof code === 'string' ? code.trim() : '';
+      const temple = wanted ? await store.byItms(wanted) : null;
+      const { assignment } = op.actor;
+      const allowed = !!temple && (covers(ministryScope(assignment), temple) || !!templeReader(assignment, temple.id));
+      await store.record(event(op, allowed ? 'allowed' : 'denied', allowed ? temple! : undefined, allowed ? temple!.id : undefined, { matched: allowed }));
+      if (!allowed || !temple) return { found: false as const };
+      const current = temple.itms === wanted;
+      return { found: true as const, current, templeId: temple.id, name: temple.name, registryCode: temple.registryCode, templeIdDerived: temple.temple_id, currentItms: temple.itms,
+        // When the code was superseded, the version that replaced it.
+        supersededAtVersion: current ? undefined : (temple.amendments ?? []).find(a => a.previous.itms === wanted)?.version };
     },
 
     async pendingOnboarding(session: string, changeId: unknown) {
@@ -403,6 +451,7 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
         return refuse(op, 'invalid_onboarding', 400, place, id, { knownJurisdiction: known.includes(jurisdiction), validGovernmentCode: !governmentCode || externalValuePattern.test(governmentCode) });
       }
       const onboardPlace = { ...place, id };
+      if (profile && await store.byItms(profile.itms)) return refuse(op, 'itms_code_taken', 409, onboardPlace, id);
       if (await store.temple(id)) return refuse(op, 'temple_id_taken', 409, onboardPlace, id);
       if ((await Promise.all(externalIds.map(external => store.externalIdTaken(external)))).some(Boolean)) return refuse(op, 'external_id_taken', 409, onboardPlace, id);
       const change: NewChange = {
@@ -488,8 +537,7 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       const reason = clean(body.reason, 250);
       const read = readAmendment(body, temple);
       if ('error' in read || !reason) return refuse(op, 'error' in read ? read.error : 'invalid_decision_reason', 400, temple, temple.id, { field: 'error' in read ? read.field ?? '' : 'reason' });
-      if (read.changes.itms && await store.externalIdTaken({ scheme: ITMS_SCHEME, value: read.changes.itms })) return refuse(op, 'itms_code_taken', 409, temple, temple.id);
-      if (read.changes.itms && await store.externalIdTaken({ scheme: ITMS_SCHEME + '_superseded', value: read.changes.itms })) return refuse(op, 'itms_code_taken', 409, temple, temple.id);
+      if (read.changes.itms && await store.byItms(read.changes.itms)) return refuse(op, 'itms_code_taken', 409, temple, temple.id);
       const keys = Object.keys(read.changes) as (keyof AmendmentFields)[];
       const change: NewChange = {
         id: randomUUID(), templeId: temple.id, stateScope: temple.stateScope, jurisdiction: temple.jurisdiction, kind: 'amendment',
@@ -559,7 +607,7 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
         authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) }), approvals };
       const result = await persist(audit, () => outcome === 'approved' ? store.approve(change, decision, audit, at) : store.close(change, decision, audit, at));
       if (result === 'conflict') return refuse(op, 'change_already_decided', 409, place, change.id, detail, approvals);
-      if (result === 'taken') return refuse(op, change.kind === 'amendment' ? 'itms_code_taken' : 'temple_id_taken', 409, place, change.id, detail, approvals);
+      if (result === 'taken') return refuse(op, change.kind === 'amendment' || change.proposed.profile ? 'itms_code_taken' : 'temple_id_taken', 409, place, change.id, detail, approvals);
       if (result === 'stale') return refuse(op, 'registry_changed_since_proposal', 409, place, change.id, detail, approvals);
       return { change: change.id, templeId: change.templeId };
     },

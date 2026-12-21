@@ -201,7 +201,7 @@ test('temple logo: the Executive Officer uploads it on the Modules page; it show
   const w = await world(), { h, sessions, today } = w;
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('synthetic-logo-bytes')]);
   const eo = sessions.executiveOfficer;
-  const page = (await h.raw('/temple/modules', eo)).text;
+  const page = (await h.raw('/temple/profile', eo)).text;
   assert.match(page, /data-logo-upload/);
   assert.match(page, /data-temple-logo="none"/);
   assert.match(page, /\/staff\/media-upload\.js/);
@@ -217,7 +217,7 @@ test('temple logo: the Executive Officer uploads it on the Modules page; it show
   const got = await h.raw('/temple/logo', sessions.accountant);
   assert.equal(got.status, 200);
   assert.ok(got.body.equals(png), 'the stored logo is served to the temple\'s own staff');
-  assert.match((await h.raw('/temple/modules', eo)).text, /data-temple-logo="1"/);
+  assert.match((await h.raw('/temple/profile', eo)).text, /data-temple-logo="1"/);
   const sheetPage = (await h.raw(`/temple/reports/transactions?from=${today}&to=${today}`, eo)).text;
   const link = /href="([^"]+&amp;txn=accommodation[^"]+)"/.exec(sheetPage)![1].replaceAll('&amp;', '&');
   const drawer = (await h.raw(link, eo)).text;

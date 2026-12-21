@@ -149,6 +149,8 @@ function identityFields(langs: string[], c?: IdentityContent) {
     `<p class="hint">Each shrine needs a short code and its name and deity in every language. Leave unused shrine rows empty.</p>${shrines}`;
 }
 
+// Exported for the Temple details page (src/temple-profile-view.ts), where the temple's identity lives.
+export const identitySection = (v: Versions, back: string) => identityBody(v, back);
 function identityBody(v: Versions, back: string) {
   const langs = v.languages;
   const current = v.current ? `<div data-identity-current="${v.current.version}">${langs.map(l => `<p lang="${e(l)}" data-identity-name="${e(l)}"><strong>${e(v.current!.content.names[l] ?? '')}</strong> · ${e(v.current!.content.deity[l] ?? '')}</p>`).join('')}` +
@@ -164,9 +166,8 @@ function identityBody(v: Versions, back: string) {
 
 export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, people: Record<string, Holder[]> = {}, reach?: Set<string>): Promise<{ main: Panel; scripts: string[] }> {
   const v = await cat.catalogue(session);
-  const i = await id.versions(session).catch(() => null);
   const more = `<details class="path-more" data-module-tables><summary>More details: dependencies, setup, rules and every request as a table</summary><div class="path-more-body">${catalogueBody(v)}</div></details>`;
-  return { main: drawer({ id: 'page-title', title: 'Modules', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: templeModulesBody(v, people, reach) + more + (i ? identityBody(i, templeModulesUrl) : '') }), scripts: ['/staff/media-upload.js'] };
+  return { main: drawer({ id: 'page-title', title: 'Modules', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: templeModulesBody(v, people, reach) + more }), scripts: ['/staff/media-upload.js'] };
 }
 // `ticketing`: temples that asked to open e-ticketing (the registry path, src/registry.ts), listed with the other requests so the Ministry
 // operator finds them where the desk sends them. Each row links to the temple's registry page, where the forward form is.
@@ -190,8 +191,7 @@ export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdenti
   const temple = query.get('temple');
   if (!temple) return { main };
   const v = await cat.catalogue(session, temple);
-  const i = await id.versions(session, temple).catch(() => null);
-  return { main, drawer: drawer({ id: 'temple-modules', title: v.temple.name, subtitle: `${templeIdentifier(v.temple)} · ${districtName(v.temple.jurisdiction)}`, close: ministryModulesUrl, body: catalogueBody(v) + (i ? identityBody(i, ministryModulesUrl) : '') }) };
+  return { main, drawer: drawer({ id: 'temple-modules', title: v.temple.name, subtitle: `${templeIdentifier(v.temple)} · ${districtName(v.temple.jurisdiction)}`, close: ministryModulesUrl, body: catalogueBody(v) }) };
 }
 
 // Public page of a temple's published identity, in the language asked for (first required language otherwise).

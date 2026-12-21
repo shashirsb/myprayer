@@ -16,4 +16,8 @@ const vers = await dc.$$eval('[data-amend-version]', es => es.length); say('RS7 
 const logo = await dc.$eval('[data-profile-logo]', i => ({ ok: i.complete && i.naturalWidth === 512 })); say('RS8 the logo is still shown to the Ministry', logo.ok);
 const docs = await eo.evaluate(async () => { const r = await fetch('/v1/registry/documents/acknowledgement?temple=kar-tm999001'); return [r.status, r.headers.get('content-type')]; }); say('RS9 the acknowledgement still downloads', docs[0] === 200 && /pdf/.test(docs[1]), docs.join(' '));
 await eo.goto(base + '/temple-identity/kar-tm999001', { waitUntil: 'load' }); say('RS10 the published identity (both deities) is still public', /Sri Vishnu and Sri Saraswathy/.test(await eo.evaluate(() => document.body.innerText)));
+const { MongoClient } = await import('mongodb'); const cl = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true'); const dbx = cl.db('myprayer_local_redteam');
+const idx = (await dbx.collection('temple_registry').indexes()).map(i => i.name); const issued = await dbx.collection('registry_documents').find().toArray(); await cl.close();
+say('RS11 the ITMS history index and the issued-document records survived the restart', idx.includes('itms_codes') && issued.length >= 2, idx.join(','));
+const ref = issued.find(d => d.kind === 'acknowledgement')?.reference; await eo.goto(base + '/temple/profile?verify=' + encodeURIComponent(ref), { waitUntil: 'load' }); await wait(800); say('RS12 a document printed before the restart still verifies', /data-verify-result/.test(await eo.content()) && /Previous version|Current/.test(await eo.evaluate(() => document.body.textContent)));
 await b.close(); process.exitCode = ok ? 0 : 1;

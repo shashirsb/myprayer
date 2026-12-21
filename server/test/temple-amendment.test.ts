@@ -124,3 +124,53 @@ test('amendment pure functions keep the previous values and leave identifiers al
   assert.deepEqual([next.version, next.source_system!.muzrai_grade, next.amendments![0].previous.muzrai_grade, t.source_system!.muzrai_grade], [4, 'B', 'A', 'A']);
   assert.equal(next.registryCode, 'TR-1');
 });
+
+test('a former ITMS code stays reserved: onboarding and amendments of other temples are refused, lookup finds it, concurrent corrections allow one', async () => {
+  const { h, id, other, operator } = await setup();
+  const approver = await h.signIn(demoRegistryApprover, 'registry-approver@syn-state@syn-dist-1');
+  const correct = async (temple: string, itms: string) => (await h.request('/v1/registry/amendments', operator, { temple, itms, reason: 'Corrected from the ITMS page' })).json().change as string;
+  assert.equal((await h.request('/v1/registry/changes/approve', approver, { change: await correct(id, 'TM900099'), reason: 'Checked' })).status, 200);
+  // TM900031 is now a former code of `id`: onboarding another temple with it is refused, and so is correcting a different temple to it.
+  const reuse = await h.request('/v1/registry/temples', operator, profile('TM900031'));
+  assert.equal(reuse.status, 409, reuse.text);
+  assert.equal(reuse.json().error, 'itms_code_taken');
+  assert.equal((await h.request('/v1/registry/amendments', operator, { temple: other, itms: 'TM900031', reason: 'Reuse' })).json().error, 'itms_code_taken');
+  // Historical lookup says whose it was; the stable platform id did not change.
+  const former = (await h.request('/v1/registry/itms?code=TM900031', operator)).json();
+  assert.deepEqual([former.found, former.current, former.templeId, former.currentItms], [true, false, id, 'TM900099']);
+  const now = (await h.request('/v1/registry/itms?code=TM900099', operator)).json();
+  assert.deepEqual([now.found, now.current, now.templeId], [true, true, id]);
+  assert.equal((await h.request('/v1/registry/itms?code=TM123456', operator)).json().found, false);
+  // Two temples proposing the same new code: both proposals can exist, but only one can be approved.
+  const a = await correct(id, 'TM900150'), second = await h.request('/v1/registry/amendments', operator, { temple: other, itms: 'TM900150', reason: 'Corrected from the ITMS page' });
+  assert.equal(second.status, 201, second.text);
+  const first = await h.request('/v1/registry/changes/approve', approver, { change: a, reason: 'Checked' });
+  const clash = await h.request('/v1/registry/changes/approve', approver, { change: second.json().change, reason: 'Checked' });
+  assert.deepEqual([first.status, clash.status], [200, 409]);
+  assert.equal(clash.json().error, 'itms_code_taken');
+  assert.notEqual(h.registryStore.temples.get(other)!.itms, 'TM900150');
+});
+
+test('document verification: current, previous version, unknown and unauthorised', async () => {
+  const { h, id, other, operator, eo } = await setup();
+  const approver = await h.signIn(demoRegistryApprover, 'registry-approver@syn-state@syn-dist-1');
+  const pdf = await h.raw('/v1/registry/documents/acknowledgement?temple=' + id, eo);
+  assert.equal(pdf.status, 200);
+  const ref = [...h.registryStore.documents.keys()].find(k => k.startsWith('MT-RA-'));
+  const verify = (token: string, ref: string) => h.request('/v1/registry/documents/verify?ref=' + encodeURIComponent(ref), token).then(r => r.json());
+  assert.ok(ref, 'issuing a document records its reference');
+  assert.equal((await verify(eo, ref!)).status, 'current');
+  assert.equal((await verify(operator, ref!)).status, 'current', 'the Ministry may read it');
+  assert.equal((await verify(eo, 'MT-RA-AAAAA-BBBBB-CCCCC-DDDDD')).status, 'unknown');
+  assert.deepEqual(await verify(eo, 'not a reference'), { status: 'unknown' });
+  // Another temple's officer learns nothing: the answer is the same as for an unknown reference.
+  const otherEo = await h.signIn(demoLogin, 'executive-officer@temple-b');
+  assert.deepEqual(await verify(otherEo, ref!), { status: 'unknown' });
+  // After an amendment the old document is a previous version and still verifies against the original facts.
+  assert.equal((await h.request('/v1/registry/changes/approve', approver, { change: (await h.request('/v1/registry/amendments', eo, { pincode: '560004', reason: 'Board corrected' })).json().change, reason: 'Checked' })).status, 200);
+  const old = await verify(eo, ref!);
+  assert.equal(old.status, 'previous');
+  assert.equal(old.document.version, h.registryStore.temples.get(id)!.version - 1);
+  assert.ok(JSON.stringify(old.document.sections).includes('560003'));
+  assert.ok(other);
+});

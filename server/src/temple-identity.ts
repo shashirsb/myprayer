@@ -104,6 +104,9 @@ export function makeTempleIdentity(store: HospitalityStore, access: FundAccess, 
       if (!requestKey && !body.profile) return refuse(op, 'request_key_required', 400, own(t), t.id);
       if ('error' in checked) return refuse(op, checked.error, 400, own(t), t.id, { field: checked.field ?? '' });
       const content = checked.content, digest = sha(canonical(content));
+      // The published name is the registered name (no second spelling in dashboards, documents or public pages): a mismatch is refused, naming the field.
+      const registered = registeredNameMismatch(t, content);
+      if (registered) return refuse(op, 'identity_name_differs_from_registry', 400, own(t), t.id, { field: registered });
       return guarded(op, own(t), t.id, async tx => {
         const at = tx.now().toISOString();
         if (body.profile) {
@@ -277,3 +280,11 @@ export function makeTempleIdentity(store: HospitalityStore, access: FundAccess, 
   };
 }
 export type TempleIdentity = ReturnType<typeof makeTempleIdentity>;
+
+// The registered English and Kannada names (registry record) against the identity content: returns the form field that differs, if any.
+// Temples without a profiled registry record (older fixtures) have no registered names to compare.
+export function registeredNameMismatch(t: { names?: { official_en?: string; official_kn?: string } }, content: { names: Record<string, string> }) {
+  if (t.names?.official_en && content.names.en !== undefined && content.names.en.trim() !== t.names.official_en.trim()) return 'name_en';
+  if (t.names?.official_kn && content.names.kn !== undefined && content.names.kn.trim() !== t.names.official_kn.trim()) return 'name_kn';
+  return null;
+}

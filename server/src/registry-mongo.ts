@@ -4,8 +4,8 @@ import { MongoServerError } from 'mongodb';
 import type { ClientSession, Db } from 'mongodb';
 import { EvidenceContention, retryContended, transactionGate } from './evidence-mongo.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
-import { applyAmendment, backfillEvent, backfillRecord, codeSequence, legacyStates, migrationEvent, registryCodeFor } from './registry.ts';
-import type { BackfillSource, ExternalId, RegistryChange, RegistryStore, TempleRecord } from './registry.ts';
+import { applyAmendment, itmsCodesOf, backfillEvent, backfillRecord, codeSequence, legacyStates, migrationEvent, registryCodeFor } from './registry.ts';
+import type { BackfillSource, ExternalId, IssuedDocument, RegistryChange, RegistryStore, TempleRecord } from './registry.ts';
 
 const hidden = { projection: { _id: 0, writeFence: 0 } };
 const scoped = (scope: { stateScope: string; jurisdiction?: string }) => ({ stateScope: scope.stateScope, ...(scope.jurisdiction ? { jurisdiction: scope.jurisdiction } : {}) });
@@ -23,8 +23,15 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
   const changes = db.collection<RegistryChange>('temple_registry_changes');
   const accounts = db.collection<Account>('staff_accounts');
   const incumbent = (institution: string, role = 'executive-officer') => ({ enabled: true, assignments: { $elemMatch: { institution, role, revoked: { $ne: true } } } });
+  const documents = db.collection<IssuedDocument>('registry_documents');
   const counters = db.collection<{ _id: string; seq: number }>('temple_registry_counters');
+  // Records written before itmsCodes existed: derive it from their external IDs so the unique index covers them.
+  for (const t of await temples.find({ itmsCodes: { $exists: false }, 'externalIds.scheme': { $regex: '^Karnataka_HRCE_ITMS' } }).toArray()) {
+    await temples.updateOne({ id: t.id }, { $set: { itmsCodes: itmsCodesOf(t.externalIds) } });
+  }
   await Promise.all([
+    documents.createIndex({ reference: 1 }, { unique: true, name: 'document_reference' }),
+    temples.createIndex({ itmsCodes: 1 }, { unique: true, name: 'itms_codes', partialFilterExpression: { itmsCodes: { $type: 'string' } } }),
     temples.createIndex({ id: 1 }, { unique: true, name: 'stable_temple_id' }),
     temples.createIndex({ registryCode: 1 }, { unique: true, name: 'public_registry_code', partialFilterExpression: { registryCode: { $type: 'string' } } }),
     temples.createIndex({ 'externalIds.scheme': 1, 'externalIds.value': 1 }, { unique: true, name: 'external_ids', partialFilterExpression: { 'externalIds.value': { $exists: true } } }),
@@ -64,6 +71,9 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
     byCode: code => temples.findOne({ registryCode: code }, hidden),
     list: scope => temples.find(scoped(scope), hidden).sort({ name: 1, id: 1 }).limit(500).toArray(),
     jurisdictions: async stateScope => (await temples.distinct('jurisdiction', { stateScope })).sort(),
+    async issueDocument(doc) { await documents.updateOne({ reference: doc.reference }, { $setOnInsert: doc }, { upsert: true }); },
+    document: reference => documents.findOne({ reference }, { projection: { _id: 0 } }),
+    byItms: code => temples.findOne({ itmsCodes: code }, hidden),
     externalIdTaken: async (id: ExternalId) => !!await temples.countDocuments({ externalIds: { $elemMatch: id } }, { limit: 1 }),
     change: id => changes.findOne({ id }, { projection: { _id: 0 } }),
     // Newest first; the insertion-ordered _id breaks ties between changes proposed in the same millisecond.
@@ -91,6 +101,7 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
           if (change.kind === 'onboard') {
             const record: TempleRecord = {
               id: change.templeId, registryCode: await allocate(change.stateScope, session), externalIds: change.proposed.externalIds ?? [],
+              ...(itmsCodesOf(change.proposed.externalIds).length ? { itmsCodes: itmsCodesOf(change.proposed.externalIds) } : {}),
               ...change.proposed.profile, name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
               ticketing: change.proposed.ticketing, version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id,
             };
@@ -120,7 +131,7 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
           return 'saved' as const;
         });
       } catch (error) {
-        if (duplicate(error, 'stable_temple_id') || duplicate(error, 'external_ids')) return 'taken';
+        if (duplicate(error, 'stable_temple_id') || duplicate(error, 'external_ids') || duplicate(error, 'itms_codes')) return 'taken';
         throw error;
       }
     },

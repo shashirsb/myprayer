@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-21T13:09:39.770Z",
+  "at": "2026-12-21T14:38:35.989Z",
   "passed": 26,
   "total": 26,
   "results": [
@@ -117,7 +117,7 @@
     {
       "name": "J15 Audit lineage: propose, approve, person added, nominate, approve, each with actor and time",
       "ok": true,
-      "detail": "137 registry events"
+      "detail": "136 registry events"
     },
     {
       "name": "J16 Acceptance counts: 1 temple, 1 DC, 1 EO, 0 administrators, 0 workers, 0 modules enabled",
@@ -208,8 +208,8 @@
         "registry.temple.onboard.approve:allowed",
         "registry.temple.list:allowed",
         "registry.temple.read:allowed",
-        "registry.temple.list:allowed",
         "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
         "registry.temple.list:allowed",
         "registry.temple.onboard.propose:denied",
         "registry.temple.list:allowed",
@@ -282,13 +282,12 @@
         "registry.modules.read:allowed",
         "registry.temple.onboard.propose:denied",
         "registry.modules.read:allowed",
-        "registry.identity.read:allowed",
         "registry.modules.read:allowed",
         "registry.modules.read:allowed",
         "registry.modules.read:allowed",
-        "registry.temple.list:allowed",
         "registry.temple.list:allowed",
         "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
         "registry.temple.list:allowed",
         "registry.temple.list:allowed",
         "registry.temple.read:allowed",

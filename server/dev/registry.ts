@@ -2,21 +2,22 @@
 import type { Account } from '../src/access.ts';
 import { officerAssignment } from '../src/registry.ts';
 import type { EvidenceLog } from '../src/evidence.ts';
-import { applyAmendment, registryCodeFor, serviceKinds } from '../src/registry.ts';
-import type { ApplyResult, ModuleState, RegistryChange, RegistryStore, TempleRecord } from '../src/registry.ts';
+import { applyAmendment, itmsCodesOf, registryCodeFor, serviceKinds } from '../src/registry.ts';
+import type { ApplyResult, IssuedDocument, ModuleState, RegistryChange, RegistryStore, TempleRecord } from '../src/registry.ts';
 import { temples as syntheticTemples, state as syntheticState, fixtureId } from './roster.ts';
 
 const inScope = (scope: { stateScope: string; jurisdiction?: string }, item: { stateScope: string; jurisdiction: string }) =>
   item.stateScope === scope.stateScope && (!scope.jurisdiction || item.jurisdiction === scope.jurisdiction);
 
 // `serial` is the store's write queue; the in-memory ticketing store shares it so catalogue writes and registry transitions are linearized.
-export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] = [], accounts: Map<string, Account> = new Map()): RegistryStore & { temples: Map<string, TempleRecord>; serial: <T>(run: () => Promise<T>) => Promise<T> } {
+export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] = [], accounts: Map<string, Account> = new Map()): RegistryStore & { temples: Map<string, TempleRecord>; documents: Map<string, IssuedDocument>; serial: <T>(run: () => Promise<T>) => Promise<T> } {
   const temples = new Map<string, TempleRecord>(fixtures.map(t => [t.id, structuredClone(t)]));
   const changes = new Map<string, RegistryChange>();
   const counters = new Map<string, number>();
   for (const t of fixtures) counters.set(t.stateScope, Math.max(counters.get(t.stateScope) ?? 0, Number(t.registryCode.slice(-6))));
   let tail: Promise<unknown> = Promise.resolve();
   const write = <T>(run: () => Promise<T>) => { const result = tail.then(run); tail = result.catch(() => undefined); return result; };
+  const documents = new Map<string, IssuedDocument>();
   const copy = <T>(value: T) => structuredClone(value);
   const hasPending = (templeId: string) => [...changes.values()].some(c => c.templeId === templeId && c.status === 'pending');
   const candidate = (person: string, institution: string, role = 'executive-officer') => {
@@ -27,11 +28,15 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
   return {
     eligibleOfficer: async (person, institution, role) => !!candidate(person, institution, role),
     temples,
+    documents,
     serial: write,
     async temple(id) { const t = temples.get(id); return t ? copy(t) : null; },
     async byCode(code) { const t = [...temples.values()].find(x => x.registryCode === code); return t ? copy(t) : null; },
     async list(scope) { return [...temples.values()].filter(t => inScope(scope, t)).sort((a, b) => a.name.localeCompare(b.name)).map(copy); },
     async jurisdictions(stateScope) { return [...new Set([...temples.values()].filter(t => t.stateScope === stateScope).map(t => t.jurisdiction))].sort(); },
+    async issueDocument(doc) { if (!documents.has(doc.reference)) documents.set(doc.reference, copy(doc)); },
+    async document(reference) { const d = documents.get(reference); return d ? copy(d) : null; },
+    async byItms(code) { const t = [...temples.values()].find(x => (x.itmsCodes ?? itmsCodesOf(x.externalIds)).includes(code)); return t ? copy(t) : null; },
     async externalIdTaken(id) { return [...temples.values()].some(t => t.externalIds.some(e => e.scheme === id.scheme && e.value === id.value)); },
     async change(id) { const c = changes.get(id); return c ? copy(c) : null; },
     // Newest first; insertion order breaks ties between changes proposed in the same millisecond.
@@ -52,7 +57,9 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
         if (temples.has(change.templeId)) return 'taken';
         const ext = change.proposed.externalIds ?? [];
         if ([...temples.values()].some(t => t.externalIds.some(e => ext.some(x => x.scheme === e.scheme && x.value === e.value)))) return 'taken';
-      } else if (temple?.version !== change.baseVersion || (change.kind === 'activation' && temple.ticketing.state !== 'awaiting_approval')) return 'stale';
+        if (itmsCodesOf(ext).some(code => [...temples.values()].some(t => (t.itmsCodes ?? itmsCodesOf(t.externalIds)).includes(code)))) return 'taken';
+      } else if (change.kind === 'amendment' && change.proposed.amendment?.itms && [...temples.values()].some(t => t.id !== change.templeId && (t.itmsCodes ?? itmsCodesOf(t.externalIds)).includes(change.proposed.amendment!.itms!))) return 'taken';
+      else if (temple?.version !== change.baseVersion || (change.kind === 'activation' && temple.ticketing.state !== 'awaiting_approval')) return 'stale';
       const appointment = change.kind === 'officer' || change.kind === 'administrator';
       const field = change.kind === 'administrator' ? 'tariffAdministrator' : 'firstOfficer';
       const officer = appointment && candidate(change.proposed.nominee!, change.templeId, change.kind === 'administrator' ? 'appointed-administrator' : 'executive-officer');
@@ -63,7 +70,7 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
       if (change.kind === 'onboard') {
         const seq = (counters.get(change.stateScope) ?? 0) + 1;
         counters.set(change.stateScope, seq);
-        temples.set(change.templeId, { id: change.templeId, registryCode: registryCodeFor(change.stateScope, seq), externalIds: copy(change.proposed.externalIds ?? []),
+        temples.set(change.templeId, { id: change.templeId, registryCode: registryCodeFor(change.stateScope, seq), externalIds: copy(change.proposed.externalIds ?? []), ...(itmsCodesOf(change.proposed.externalIds).length ? { itmsCodes: itmsCodesOf(change.proposed.externalIds) } : {}),
           ...change.proposed.profile, name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
           ticketing: copy(change.proposed.ticketing), version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id });
       } else if (change.kind === 'amendment') {
