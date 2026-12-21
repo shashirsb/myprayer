@@ -112,7 +112,8 @@ export async function ensureMart(url: string, user: string, password: string, fe
   if (!response.ok) throw new Error('mart_ddl_failed_' + response.status);
 }
 
-export async function startLocalStack(env: Env = process.env) {
+// `seed` lets a caller (the Red Team stack, dev/red-team/stack.ts) replace the demo fixtures with its own, smaller seed.
+export async function startLocalStack(env: Env = process.env, seed: (db: Db, env: Env, password: string) => Promise<unknown> = seedLocalStack) {
   const refusals = stackRefusals(env, existsSync('/.dockerenv'));
   if (refusals.length) throw new Error('Local stack refused: ' + refusals.join('; '));
   const port = Number(env.PORT ?? 8090);
@@ -121,7 +122,7 @@ export async function startLocalStack(env: Env = process.env) {
   const client = new MongoClient(env.MONGODB_URI!, { serverSelectionTimeoutMS: 15000, retryWrites: true, writeConcern: { w: 'majority' } });
   await client.connect();
   const db = client.db(env.MONGODB_DB!);
-  const seeded = await seedLocalStack(db, env, password);
+  const seeded = await seed(db, env, password);
   const chUrl = env.CLICKHOUSE_URL!, chUser = env.CLICKHOUSE_USER!, chPassword = env.CLICKHOUSE_PASSWORD ?? '';
   await ensureMart(chUrl, chUser, chPassword);
 

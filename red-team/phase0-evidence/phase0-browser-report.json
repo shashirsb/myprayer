@@ -1,0 +1,207 @@
+{
+ "base": "http://localhost:8231",
+ "results": [
+  {
+   "name": "DC signs in through the UI and lands on the Ministry desk",
+   "ok": true
+  },
+  {
+   "name": "Shell names the role and the district",
+   "ok": true
+  },
+  {
+   "name": "Home reports 0 temples",
+   "ok": true
+  },
+  {
+   "name": "Ministry navigation holds the DC modules",
+   "ok": true
+  },
+  {
+   "name": "Profile: the person name is shown somewhere in the shell",
+   "ok": false,
+   "error": "name not shown"
+  },
+  {
+   "name": "Temple registry is empty with a clear message",
+   "ok": true
+  },
+  {
+   "name": "Onboard a temple is reachable and offers the DC district with an empty registry",
+   "ok": true,
+   "detail": "district options: mysuru"
+  },
+  {
+   "name": "Every Ministry page opens as the DC without an error banner",
+   "ok": true
+  },
+  {
+   "name": "Ministry home shows its counts without an error banner (empty environment)",
+   "ok": false,
+   "error": "Could not load counts for Waiting for my approval. Try Refresh."
+  },
+  {
+   "name": "Sign out and sign back in",
+   "ok": true
+  }
+ ],
+ "pageNotes": [
+  {
+   "path": "/ministry/approvals",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/first-hires",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/districts",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/reports",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/catalogue",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/funds",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/hospitality",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/stores",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/rituals",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/governance",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/institutions",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/oversight",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/oversight/flags",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/oversight/exports",
+   "status": 200,
+   "empty": true,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/tenders",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/festivals",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/amenities",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/sanitation",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/estate",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/grievances",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/assets",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/access",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  },
+  {
+   "path": "/audit",
+   "status": 200,
+   "empty": false,
+   "bannerError": null
+  }
+ ],
+ "defects": [
+  {
+   "id": "RT0-D1",
+   "severity": "low",
+   "area": "profile",
+   "finding": "The signed-in person's name (Girish Bhat) never appears; the shell shows only the role initials \"DC\" and \"District Commissioner\". No profile image or avatar is shown.",
+   "proposal": "Show the person's name and an avatar (photo or initials) in the user menu."
+  },
+  {
+   "id": "RT0-D2",
+   "severity": "medium",
+   "area": "empty state",
+   "finding": "On an empty environment the Ministry home shows \"Could not load counts for Waiting for my approval. Try Refresh.\" and its \"Start here\" card tells the DC to review an approvals list that has nothing in it. The failing count source has not been isolated yet.",
+   "proposal": "Return zero counts for an empty scope instead of an error, and replace \"Start here\" with \"Onboard your first temple\" while the registry is empty."
+  }
+ ],
+ "consoleAndNetworkErrors": [
+  "401 http://localhost:8231/ministry"
+ ]
+}
