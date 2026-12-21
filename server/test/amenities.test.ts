@@ -57,7 +57,8 @@ test('deposit and reclaim: claim token and check code, rack and capacity, replay
   assert.ok(v.events.some((e: { action: string; outcome: string }) => e.action === 'amenity.deposit.return' && e.outcome === 'allowed'));
   // Evidence never names the check code.
   const evidence = JSON.stringify(await x.events());
-  assert.ok(!evidence.includes(first.checkCode + '"'), 'check code must not appear in evidence');
+  // Match the code as a whole JSON string value. A bare suffix match also hit hex digests and ids that happened to end in the same four digits.
+  assert.ok(!evidence.includes('"' + first.checkCode + '"'), 'check code must not appear in evidence');
   assert.ok(!evidence.toLowerCase().includes('checkcode'));
   void req;
 });
