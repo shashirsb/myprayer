@@ -18,7 +18,9 @@ check('R03', 'The recovery-code section is not shown to the Executive Officer', 
 const inputs = await dc.$$('#recovery input'); if (inputs.length) await inputs[0].type(dcPassword);
 await dc.click('#make-codes'); await wait(2500);
 const codes = await dc.$$eval('#codes li', l => l.map(x => x.textContent.trim())); check('R04', 'DC makes eight recovery codes (shown once), confirming with her own password', codes.length === 8, JSON.stringify(codes).slice(0, 120));
-await dc.screenshot({ path: OUT + 'r04-recovery-codes.png' });
+// Evidence hygiene: the codes are masked before the screenshot is taken (they are credentials, even synthetic ones).
+await dc.$$eval('#codes li', l => l.forEach(x => { x.textContent = '•••• •••• •••• ••••'; }));
+await dc.screenshot({ path: OUT + 'r04-recovery-codes-masked.png' });
 // use a code on the recovery page (not signed in)
 const rp = await newPage(); await rp.goto(base + '/staff/recover', { waitUntil: 'load' }); await wait(600);
 await rp.type('[name=login]', 'syn-girish-bhat'); await rp.type('[name=code]', 'WRONG-CODE-0000'); await rp.type('[name=next]', pwDcNew); await rp.click('button[type=submit]'); await wait(1800);

@@ -16,7 +16,7 @@ const recoveryAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export type Credential = { accountId: string; login: string; passwordHash?: string; demoOtpPhone?: string; phone?: string; phoneDigest?: string;
   temporaryUntil?: Date; passwordChangedAt?: Date; recoveryDigests?: string[] };
 // Sign-in failure state per login (known or not, so the answer never says whether an account exists).
-export type AuthState = { count: number; windowStart: Date; lockedUntil?: Date; lockouts: number; lastLockout?: Date };
+export type AuthState = { count: number; windowStart: Date; lockedUntil?: Date; lockouts: number; lastLockout?: Date; v?: number };
 type Otp = { id: string; accountId: string; digest: string; expiresAt: Date; entry?: Entry };
 // SMS/voice delivery belongs to Identity & Access. No provider is integrated yet: without one, real OTP requests fail closed.
 export interface OtpDelivery { send(phone: string, code: string): Promise<void> }
@@ -30,8 +30,12 @@ export interface CredentialStore {
   create?(credential: Credential): Promise<boolean>;
   // IA-G2/G3: persistent lockout state and credential changes. Optional so simple stores (tests, fixtures) keep working; the service then keeps state in memory.
   authState?(key: string): Promise<AuthState | null>;
-  saveAuthState?(key: string, state: AuthState | null): Promise<void>;
-  update?(accountId: string, patch: Partial<Credential>): Promise<boolean>;
+  // saveAuthState is a compare-and-set: `expected` is the version read with the state (undefined when there was none). False when another request got there first.
+  saveAuthState?(key: string, state: AuthState | null, expected?: number): Promise<boolean>;
+  // `ifMatch` makes the change conditional on the stored values still being what the caller read (a concurrent change makes it return false).
+  update?(accountId: string, patch: Partial<Credential>, ifMatch?: Partial<Credential>): Promise<boolean>;
+  // Uses one recovery code and sets the new password in ONE atomic step; false when the code was already used.
+  redeemRecovery?(accountId: string, digest: string, patch: Partial<Credential>): Promise<boolean>;
 }
 // Sign-in policy (provisional, red-team/DEPARTMENTAL-DECISIONS.md SE-1): 5 failures within 15 minutes lock the login for 15 minutes; each repeat
 // lockout (within a day of the last) doubles the lock, up to 4 hours. A temporary password lasts 24 hours.
@@ -58,27 +62,43 @@ export function credentialService(store: CredentialStore, key: string, developme
   }
   const memoryState = new Map<string, AuthState>();
   const getState = async (k: string) => store.authState ? store.authState(k) : memoryState.get(k) ?? null;
-  const putState = async (k: string, st: AuthState | null) => { if (store.saveAuthState) return store.saveAuthState(k, st); if (st) memoryState.set(k, st); else memoryState.delete(k); };
+  const putState = async (k: string, st: AuthState | null, expected?: number): Promise<boolean> => {
+    if (store.saveAuthState) return store.saveAuthState(k, st, expected);
+    const current = memoryState.get(k);
+    if ((current?.v ?? undefined) !== expected) return false;
+    if (st) memoryState.set(k, { ...st, v: (expected ?? 0) + 1 }); else memoryState.delete(k);
+    return true;
+  };
   const stateKey = (login: string) => 'signin:' + hmac('login:' + login);
   // Lock check first, failure recording after: both run for unknown logins too, so a locked login and an unknown one answer alike.
   async function assertNotLocked(login: string) {
     const st = await getState(stateKey(login));
     if (st?.lockedUntil && st.lockedUntil > clock()) throw new AccessError(429, 'retry_later');
   }
+  // Failures are counted with compare-and-set and a retry, so concurrent wrong passwords (several browsers, several server processes) cannot overwrite
+  // each other's counter: five concurrent failures always reach the threshold.
   async function recordFailure(login: string) {
-    const now = clock(), k = stateKey(login);
-    let st = await getState(k) ?? { count: 0, windowStart: now, lockouts: 0 };
-    if (now.getTime() - st.windowStart.getTime() > lockPolicy.windowMs) st = { ...st, count: 0, windowStart: now };
-    if (st.lastLockout && now.getTime() - st.lastLockout.getTime() > lockPolicy.memoryMs) st = { ...st, lockouts: 0 };
-    st.count += 1;
-    if (st.count >= lockPolicy.threshold) {
-      const ms = Math.min(lockPolicy.maxLockMs, lockPolicy.baseLockMs * 2 ** st.lockouts);
-      st = { count: 0, windowStart: now, lockouts: st.lockouts + 1, lastLockout: now, lockedUntil: new Date(now.getTime() + ms) };
+    const k = stateKey(login);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const now = clock();
+      const read = await getState(k);
+      let st: AuthState = read ? { ...read } : { count: 0, windowStart: now, lockouts: 0 };
+      if (now.getTime() - st.windowStart.getTime() > lockPolicy.windowMs) st = { ...st, count: 0, windowStart: now };
+      if (st.lastLockout && now.getTime() - st.lastLockout.getTime() > lockPolicy.memoryMs) st = { ...st, lockouts: 0 };
+      st.count += 1;
+      if (st.count >= lockPolicy.threshold) {
+        const ms = Math.min(lockPolicy.maxLockMs, lockPolicy.baseLockMs * 2 ** st.lockouts);
+        st = { count: 0, windowStart: now, lockouts: st.lockouts + 1, lastLockout: now, lockedUntil: new Date(now.getTime() + ms) };
+      }
+      delete st.v;
+      if (await putState(k, st, read?.v)) return st;
     }
-    await putState(k, st);
-    return st;
+    // Could not win the race 12 times in a row: fail closed by locking the login for the base period.
+    const now = clock();
+    await putState(k, { count: 0, windowStart: now, lockouts: 1, lastLockout: now, lockedUntil: new Date(now.getTime() + lockPolicy.baseLockMs) }, (await getState(k))?.v);
+    return null;
   }
-  const clearFailures = (login: string) => putState(stateKey(login), null);
+  const clearFailures = async (login: string) => { const k = stateKey(login); await putState(k, null, (await getState(k))?.v); };
   function proof(accountId: string, method: PrimaryProof['method']): PrimaryProof {
     return {accountId, method, receipt: 'myp-' + randomBytes(32).toString('base64url'), authenticatedAt: clock()};
   }
@@ -102,10 +122,12 @@ export function credentialService(store: CredentialStore, key: string, developme
       login = login.trim().toLowerCase();
       await assertNotLocked(login);
       const staff = await store.find('login', login);
-      if (!staff || staff.accountId !== accountId || !await passwordMatches(current, staff.passwordHash)) { await recordFailure(login); return 'password_incorrect'; }
+      const lapsed = !!staff?.temporaryUntil && new Date(staff.temporaryUntil) <= clock();
+      if (!staff || staff.accountId !== accountId || lapsed || !await passwordMatches(current, staff.passwordHash)) { await recordFailure(login); return 'password_incorrect'; }
       const refusal = checkPassword(next, { login, name, previous: [current] });
       if (refusal) return refusal;
-      await store.update(accountId, { passwordHash: await hashStaffPassword(next), temporaryUntil: undefined, passwordChangedAt: clock() });
+      // Conditional on the password still being the one just checked: of two concurrent changes (two browsers using the same temporary password) only one wins.
+      if (!await store.update(accountId, { passwordHash: await hashStaffPassword(next), temporaryUntil: undefined, passwordChangedAt: clock() }, { passwordHash: staff.passwordHash })) return 'password_incorrect';
       await clearFailures(login);
       return null;
     },
@@ -136,7 +158,11 @@ export function credentialService(store: CredentialStore, key: string, developme
       if (!valid) { await recordFailure(login); throw new AccessError(401, 'first_factor_rejected'); }
       const refusal = checkPassword(next, { login, name });
       if (refusal) return { refusal };
-      await store.update!(staff!.accountId, { passwordHash: await hashStaffPassword(next), temporaryUntil: undefined, passwordChangedAt: clock(), recoveryDigests: staff!.recoveryDigests!.filter(d => d !== digest) });
+      const patch = { passwordHash: await hashStaffPassword(next), temporaryUntil: undefined, passwordChangedAt: clock() };
+      // Using the code and setting the password are one atomic step: two requests with the same code cannot both succeed.
+      const done = store.redeemRecovery ? await store.redeemRecovery(staff!.accountId, digest, patch)
+        : await store.update!(staff!.accountId, { ...patch, recoveryDigests: staff!.recoveryDigests!.filter(d => d !== digest) }, { passwordHash: staff!.passwordHash });
+      if (!done) { await recordFailure(login); throw new AccessError(401, 'first_factor_rejected'); }
       await clearFailures(login);
       return { accountId: staff!.accountId };
     },
@@ -234,15 +260,27 @@ export async function mongoCredentials(db: Db): Promise<CredentialStore> {
       }
       return false;
     },
-    async authState(key) { const d = await limits.findOne({ _id: key }) as unknown as { state?: AuthState } | null; return d?.state ?? null; },
-    async saveAuthState(key, state) {
-      if (!state) { await limits.deleteOne({ _id: key }); return; }
-      await (limits as unknown as { replaceOne(f: object, d: object, o: object): Promise<unknown> }).replaceOne({ _id: key }, { _id: key, count: 0, state, expiresAt: new Date(Date.now() + 48 * 3600000) }, { upsert: true });
+    async authState(key) { const d = await limits.findOne({ _id: key }) as unknown as { state?: AuthState; v?: number } | null; return d?.state ? { ...d.state, v: d.v ?? 0 } : null; },
+    async saveAuthState(key, state, expected) {
+      const col = limits as unknown as { deleteOne(f: object): Promise<{ deletedCount: number }>; insertOne(d: object): Promise<unknown>; updateOne(f: object, u: object): Promise<{ matchedCount: number }> };
+      if (!state) { await col.deleteOne(expected === undefined ? { _id: key } : { _id: key, v: expected }); return true; }
+      const expiresAt = new Date(Date.now() + 48 * 3600000);
+      if (expected === undefined) {
+        try { await col.insertOne({ _id: key, count: 0, v: 1, state, expiresAt }); return true; }
+        catch (error) { if (error instanceof MongoServerError && error.code === 11000) return false; throw error; }
+      }
+      return (await col.updateOne({ _id: key, v: expected }, { $set: { state, v: expected + 1, expiresAt } })).matchedCount === 1;
     },
-    async update(accountId, patch) {
+    async update(accountId, patch, ifMatch) {
       const $set: Record<string, unknown> = {}, $unset: Record<string, ''> = {};
       for (const [k, v] of Object.entries(patch)) { if (v === undefined) $unset[k] = ''; else $set[k] = v; }
-      const r = await credentials.updateOne({ accountId }, { ...(Object.keys($set).length ? { $set } : {}), ...(Object.keys($unset).length ? { $unset } : {}) } as never);
+      const r = await credentials.updateOne({ accountId, ...(ifMatch ?? {}) } as never, { ...(Object.keys($set).length ? { $set } : {}), ...(Object.keys($unset).length ? { $unset } : {}) } as never);
+      return r.matchedCount === 1;
+    },
+    async redeemRecovery(accountId, digest, patch) {
+      const $set: Record<string, unknown> = {}, $unset: Record<string, ''> = {};
+      for (const [k, v] of Object.entries(patch)) { if (v === undefined) $unset[k] = ''; else $set[k] = v; }
+      const r = await credentials.updateOne({ accountId, recoveryDigests: digest } as never, { $pull: { recoveryDigests: digest }, ...(Object.keys($set).length ? { $set } : {}), ...(Object.keys($unset).length ? { $unset } : {}) } as never);
       return r.matchedCount === 1;
     },
     async issue(otp) { await codes.insertOne(otp); },

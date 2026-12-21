@@ -3,6 +3,7 @@
 //   - 15 to 256 characters, no composition rules, passphrases and paste allowed;
 //   - refuse passwords that are common, on the local blocklist, built from the person's own sign-in name or name, or trivially repetitive/sequential;
 //   - the check is local: no password or hash ever leaves this process.
+import { readFileSync } from 'node:fs';
 export const passwordMin = 15, passwordMax = 256;
 export type PasswordRefusal = 'password_length' | 'password_common' | 'password_contains_identity' | 'password_repetitive' | 'password_unchanged';
 
@@ -16,14 +17,18 @@ const common = [
   'mytemple', 'myprayer', 'temple', 'templeadmin', 'executiveofficer', 'commissioner', 'deputycommissioner', 'cashier', 'staffpassword', 'staffmember',
   'hundi', 'darshan', 'prasada', 'prasadam',
 ];
-const squash = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+// Unicode aware: letters and digits of any script are kept (a Kannada passphrase must not collapse to nothing), case and width folded.
+const squash = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const blocked = common.map(squash);
+// The 10,000 most common passwords (SecLists, MIT), compared whole, after folding, and with digits and punctuation removed.
+const top10k = new Set(readFileSync(new URL('../data/common-passwords.txt', import.meta.url), 'utf8').split(/\r?\n/).map(squash).filter(Boolean));
 
 export function checkPassword(password: string, context: { login?: string; name?: string; previous?: string[] } = {}): PasswordRefusal | null {
   if (typeof password !== 'string' || password.length < passwordMin || password.length > passwordMax) return 'password_length';
   const flat = squash(password);
   // Whole-password match or a blocklisted word padded with digits/punctuation only (e.g. "Password!!!!!!!!!!!!" or "mytemple20262026").
-  const stripped = flat.replace(/[0-9]+/g, '');
+  const stripped = flat.replace(/\p{N}+/gu, '');
+  if (top10k.has(flat) || (stripped.length >= 4 && top10k.has(stripped))) return 'password_common';
   for (const word of blocked) if (flat === word || stripped === word || (stripped.length > 0 && word.length >= 6 && stripped.replace(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '') === '')) return 'password_common';
   // Repetition (one character, or one short block repeated) and runs (abcdef..., 123456...).
   if (/^(.{1,4}?)\1+$/.test(flat) || new Set(flat).size <= 4) return 'password_repetitive';

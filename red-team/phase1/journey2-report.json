@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-21T18:45:23.015Z",
+  "at": "2026-12-21T14:40:34.673Z",
   "passed": 38,
   "total": 38,
   "results": [
@@ -14,12 +14,12 @@
     {
       "name": "B03 Registration acknowledgement downloads as a PDF with the right content, Kannada name, logo header, footer and verification reference",
       "ok": true,
-      "detail": "57897 bytes"
+      "detail": "57895 bytes"
     },
     {
       "name": "B04 EO appointment record downloads as a PDF: EO, temple, date, approving officer, department order, validity, limits, approval history",
       "ok": true,
-      "detail": "51274 bytes"
+      "detail": "51273 bytes"
     },
     {
       "name": "B05 The Ministry downloads the same two documents; an anonymous request is refused",
@@ -79,7 +79,7 @@
     {
       "name": "A12 The acknowledgement now shows the amended address and PIN with a different verification reference",
       "ok": true,
-      "detail": "MT-RA-1E90F-35725-300B6-75CA1"
+      "detail": "MT-RA-B114D-E3082-62A6A-80D57"
     },
     {
       "name": "A13 Identifiers that must not move are refused (internal id, registry code, Temple ID) and nothing changes",
@@ -171,8 +171,8 @@
       "name": "B07 Verification on the golden temple: the acknowledgement printed before the amendments is now a previous version (original facts shown), the appointment record is current, an unknown reference and the unauthorised reader get no details",
       "ok": true,
       "detail": {
-        "acknowledgement": "MT-RA-C8799-058B0-7364E-79392",
-        "appointment": "MT-EO-19EFB-051C4-28ED0-F98CE",
+        "acknowledgement": "MT-RA-EA12E-BD13E-1EAD2-9FE22",
+        "appointment": "MT-EO-F7846-1E62B-E7EA4-85848",
         "anonymousStatus": 200
       }
     },
@@ -196,37 +196,37 @@
   ],
   "notes": [
     {
-      "acknowledgementReference": "MT-RA-C8799-058B0-7364E-79392"
+      "acknowledgementReference": "MT-RA-EA12E-BD13E-1EAD2-9FE22"
     },
     {
-      "appointmentReference": "MT-EO-19EFB-051C4-28ED0-F98CE"
+      "appointmentReference": "MT-EO-F7846-1E62B-E7EA4-85848"
     },
     {
       "amendmentAudit": [
         "registry.temple.amendment.approve:allowed",
         "registry.temple.amendment.approve:denied",
         "registry.temple.amendment.approve:allowed",
+        "registry.temple.amendment.propose:allowed",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:allowed",
+        "registry.temple.amendment.propose:allowed",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:allowed",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:allowed",
-        "registry.temple.amendment.propose:allowed",
-        "registry.temple.amendment.propose:allowed",
-        "registry.temple.amendment.propose:allowed",
-        "registry.temple.amendment.propose:allowed",
-        "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.propose:denied",
         "registry.temple.amendment.reject:allowed",
         "registry.temple.amendment.reject:denied",
-        "registry.temple.amendment.return:allowed",
-        "registry.temple.amendment.return:denied"
+        "registry.temple.amendment.return:denied",
+        "registry.temple.amendment.return:allowed"
       ]
     }
   ],

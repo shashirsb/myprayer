@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkPassword } from '../src/password-policy.ts';
 import { credentialService, hashStaffPassword, lockPolicy, temporaryPasswordMs } from '../src/credentials.ts';
-import type { AuthState, CredentialStore } from '../src/credentials.ts';
+import type { AuthState, Credential, CredentialStore } from '../src/credentials.ts';
 
 test('password policy: length, common and context passwords, repetition and identity are refused; sentences pass', () => {
   const ctx = { login: 'syn-arjun-hegde', name: 'Arjun Hegde' };
@@ -21,15 +21,17 @@ test('password policy: length, common and context passwords, repetition and iden
 
 function world() {
   let now = new Date('2026-12-21T10:00:00Z');
-  const creds = new Map<string, { accountId: string; login: string; passwordHash?: string; temporaryUntil?: Date }>();
+  const creds = new Map<string, Credential>();
   const states = new Map<string, AuthState>();
   const store: CredentialStore = {
-    async find(field, value) { return field === 'login' ? creds.get(value) ?? null : null; },
+    async find(field, value) { const c = field === 'login' ? creds.get(value) : undefined; return c ? { ...c } : null; },
     async limit() { return true; }, async issue() {}, async consume() { return null; },
     async create(c) { if (creds.has(c.login)) return false; creds.set(c.login, c); return true; },
-    async authState(k) { return states.get(k) ?? null; },
-    async saveAuthState(k, s) { if (s) states.set(k, s); else states.delete(k); },
-    async update(accountId, patch) { const c = [...creds.values()].find(x => x.accountId === accountId); if (!c) return false; for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete (c as Record<string, unknown>)[k]; else (c as Record<string, unknown>)[k] = v; } return true; },
+    // Like the database: reads and writes yield to other requests (a real round trip), writes are compare-and-set.
+    async authState(k) { await Promise.resolve(); await Promise.resolve(); const v = states.get(k); return v ? { ...v } : null; },
+    async saveAuthState(k, s, expected) { await Promise.resolve(); const cur = states.get(k); if ((cur?.v ?? undefined) !== expected) return false; if (s) states.set(k, { ...s, v: (expected ?? 0) + 1 }); else states.delete(k); return true; },
+    async redeemRecovery(accountId, digest, patch) { await Promise.resolve(); const c = [...creds.values()].find(x => x.accountId === accountId); if (!c?.recoveryDigests?.includes(digest)) return false; c.recoveryDigests = c.recoveryDigests.filter(d => d !== digest); for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete (c as Record<string, unknown>)[k]; else (c as Record<string, unknown>)[k] = v; } return true; },
+    async update(accountId, patch, ifMatch) { await Promise.resolve(); const c = [...creds.values()].find(x => x.accountId === accountId); if (!c) return false; if (ifMatch && Object.entries(ifMatch).some(([k, v]) => (c as Record<string, unknown>)[k] !== v)) return false; for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete (c as Record<string, unknown>)[k]; else (c as Record<string, unknown>)[k] = v; } return true; },
   };
   const svc = credentialService(store, 'k'.repeat(32), false, () => now);
   return { svc, creds, advance: (ms: number) => { now = new Date(now.getTime() + ms); }, states, now: () => now };
@@ -113,4 +115,38 @@ test('hash is salted scrypt and length rule still applies', async () => {
   const a = await hashStaffPassword('a long temporary sentence here'), b = await hashStaffPassword('a long temporary sentence here');
   assert.notEqual(a, b);
   await assert.rejects(hashStaffPassword('short'));
+});
+
+test('RT2-SEC-01: concurrent wrong passwords are all counted; the lock engages at the threshold however the requests interleave', async () => {
+  const w = world();
+  await w.svc.register('a1', 'ravi.kumar', 'a long temporary sentence here', 'Ravi Kumar');
+  await Promise.allSettled(Array.from({ length: 5 }, () => w.svc.password('ravi.kumar', 'wrong password number one')));
+  await assert.rejects(w.svc.password('ravi.kumar', 'a long temporary sentence here'), { status: 429 });          // locked even with the right password
+});
+
+test('RT2-SEC-02: a recovery code and a temporary password can each be used by only one of several concurrent requests', async () => {
+  const w = world();
+  await w.svc.register('dc', 'girish.bhat', 'a long temporary sentence here', 'Girish Bhat');
+  const codes = (await w.svc.issueRecoveryCodes('dc'))!;
+  const results = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => w.svc.recoverWithCode('girish.bhat', codes[0], 'Fresh quiet sentence number ' + i + ' here', 'Girish Bhat')));
+  assert.equal(results.filter(r => r.status === 'fulfilled' && 'accountId' in (r.value as object)).length, 1);
+  // two browsers change the same temporary password at once: one wins, the other is told the current password is wrong
+  await w.svc.register('a2', 'lakshmi.gowda', 'another long temporary sentence', 'Lakshmi Gowda');
+  const changes = await Promise.all([w.svc.change('a2', 'lakshmi.gowda', 'Lakshmi Gowda', 'another long temporary sentence', 'First chosen sentence here 1'), w.svc.change('a2', 'lakshmi.gowda', 'Lakshmi Gowda', 'another long temporary sentence', 'Second chosen sentence here 2')]);
+  assert.deepEqual(changes.filter(x => x === null).length, 1);
+  assert.deepEqual(changes.filter(x => x === 'password_incorrect').length, 1);
+});
+
+test('a lapsed temporary password cannot be used to change the password either', async () => {
+  const w = world();
+  await w.svc.register('a3', 'ravi.kumar2', 'a long temporary sentence here', 'Ravi Kumar');
+  w.advance(temporaryPasswordMs + 1000);
+  assert.equal(await w.svc.change('a3', 'ravi.kumar2', 'Ravi Kumar', 'a long temporary sentence here', 'Fresh quiet sentence number 9 here'), 'password_incorrect');
+});
+
+test('RT2-SEC-04: the screening list covers common passwords, and Kannada and other scripts are not rejected for their script', () => {
+  assert.equal(checkPassword('films+pic+galeries', {}), 'password_common');
+  assert.equal(checkPassword('ದೇವಾಲಯದ ಸೇವಕ ಸುರಕ್ಷಿತ ಪದ', {}), null);
+  assert.equal(checkPassword('ಶ್ರೀ ವಿಷ್ಣು ಸರಸ್ವತಿ ದೇವಾಲಯ 2026', { login: 'syn-ravi-kumar', name: 'Ravi Kumar' }), null);
+  assert.equal(checkPassword('सुरक्षित मंदिर पासवर्ड वाक्य', {}), null);
 });

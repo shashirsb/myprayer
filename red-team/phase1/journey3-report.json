@@ -1,5 +1,5 @@
 {
- "at": "2026-12-21T19:04:16.789Z",
+ "at": "2026-12-21T14:42:04.899Z",
  "results": [
   {
    "name": "C00 Start state is the golden environment (1 temple, 1 DC, 1 EO) and the DC signs in",
@@ -20,7 +20,7 @@
    "detail": {
     "assignments": [
      {
-      "id": "22f9fe8a-b19f-4e6e-8e06-ea7e5f765c35",
+      "id": "4d3517af-10c3-44f4-aac7-fca2ed9fc908",
       "role": "executive-officer",
       "institution": "kar-tm999777",
       "authority": [
@@ -41,20 +41,20 @@
     ],
     "changes": [
      {
-      "id": "7a180c4d-49bd-4e5f-9ffb-03e1792dfb6a",
+      "id": "d41dc09e-a412-4bbc-a44e-501bab2c91a4",
       "kind": "onboard",
       "templeId": "kar-tm999777",
       "status": "approved"
      },
      {
-      "id": "22f9fe8a-b19f-4e6e-8e06-ea7e5f765c35",
+      "id": "4d3517af-10c3-44f4-aac7-fca2ed9fc908",
       "kind": "officer",
       "templeId": "kar-tm999777",
       "status": "approved"
      }
     ],
     "registryCode": "TR-KARNATAKA-000002",
-    "ackRef": "MT-RA-6152C-2E62C-8D840-D4078"
+    "ackRef": "MT-RA-3FB81-6E397-7AD6F-2058E"
    }
   },
   {
@@ -89,7 +89,7 @@
    "name": "C09 Document verification: a current reference, a previous-version reference after the amendment, an unknown reference and an unauthorised reader",
    "ok": true,
    "detail": {
-    "reference": "MT-RA-6972A-3CCFE-75A82-53EAB",
+    "reference": "MT-RA-9D35C-B8E11-C84DA-A6178",
     "anonymousStatus": 200,
     "anon": 0
    }
