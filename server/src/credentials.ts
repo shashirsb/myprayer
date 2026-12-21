@@ -28,7 +28,7 @@ export async function hashStaffPassword(password: string) {
   return salt.toString('hex') + ':' + (await derive(password, salt, 64) as Buffer).toString('hex');
 }
 
-async function passwordMatches(password: string, stored: string | undefined) {
+export async function passwordMatches(password: string, stored: string | undefined) {
   const valid = typeof stored === 'string' && /^[a-f0-9]{32}:[a-f0-9]{128}$/.test(stored);
   const [salt, hash] = (valid ? stored! : '0'.repeat(32) + ':' + '0'.repeat(128)).split(':');
   const actual = await derive(password, Buffer.from(salt, 'hex'), 64) as Buffer;

@@ -14,16 +14,29 @@ An isolated stack with exactly one person: the Golden DC.
 | ClickHouse (analytics mart) | `127.0.0.1:8223` | own data directory in `red-team/.local/ch` |
 | Staff server | `http://127.0.0.1:8231` behind a local TLS front at `https://localhost:8232` (the address to use) | `server/dev/red-team/stack.ts`, built on the local stack with a one-account seed; `red-team/tls-proxy.mjs` (self-signed, loopback only) so the real HTTPS camera sign-in runs |
 
+Outstanding dependency (not an exclusion): receipt-image object storage is not configured in this stack, so image attachments are refused. Resolve it (a local S3-compatible store) before testing Fund Collection or any other image-attachment workflow.
+
 Isolation: `stack.ts` refuses to start unless the database, ports and origin are exactly the Red Team ones (it can never address the laptop stack on 9443 / `myprayer_laptop` or a deployed host). The demo fixture generators (`dev/demo.ts`, `seedLocalStack`) are not called. SMS, payments, refunds, payouts and printing use the stack's in-process simulators; nothing leaves the machine. Receipt-image object storage is not configured.
 
-### Start, reset
+### Initialise, restart, reset (three separate operations)
 ```sh
 export MONGOD=/path/to/mongod CLICKHOUSE=/path/to/clickhouse   # binaries
-red-team/start.sh      # generates red-team/.local/login-password on first run (gitignored), seeds the Golden DC, serves https://localhost:8232
-red-team/reset.sh      # stops the Red Team MongoDB and ClickHouse and deletes only their Red Team data (the password file is kept)
-node server/dev/red-team/verify-clean.mjs --fresh   # exits 1 unless exactly 1 DC and 0 temples
+red-team/start.sh   # INITIALISE in an empty environment, RESTART otherwise; serves https://localhost:8232
+red-team/stop.sh    # stops the stack, keeps all data
+red-team/reset.sh   # RESET: stops the stack, then deletes only the Red Team MongoDB and ClickHouse data; keeps the password file
+node server/dev/red-team/verify-clean.mjs [--fresh]       # exits 1 unless exactly 1 DC, 0 temples, no other data
+node server/dev/red-team/restart-check.mjs snapshot|compare   # proves a restart changed nothing
 ```
-`start.sh` after `reset.sh` gives a fresh Golden DC. The seed refuses a database that already holds other people or any temple.
+| Operation | Behaviour |
+| --- | --- |
+| Initialise | Only in a genuinely empty database (no accounts, credentials, temples or seed event): creates the Golden DC, his credential and one seed audit event. |
+| Restart | The Golden DC, his credential and the seed event are all present: nothing is written. Every user, temple, credential, assignment, transaction and audit record is kept; the DC account is never overwritten, authority instruments are not regenerated, the seed event is not duplicated. A password file that no longer matches the stored password only produces a warning. |
+| Reset | Explicit only (`reset.sh`). |
+| Anything else | A partial or unrecognised state (for example a credential without its account, or a temple without a DC) is refused with the missing items named and the reset instruction; nothing is changed. Logic and tests: `seedPlan` in `server/dev/red-team/golden-dc.ts`, `server/test/red-team-seed.test.ts`. |
+
+Process safety: `start.sh` records pid files under `red-team/.local/pids/`. `stop.sh` and `reset.sh` stop only a recorded process whose command line also names this tool's own data directory or script, never anything found by port number or loose name. `start.sh` refuses to start when a port (27117, 8223, 8231, 8232) is held by a process that is not this tool's, and `reset.sh` refuses to delete data in that case (both tested).
+
+Restart tested: with only the DC, and with an extra person present, `restart-check.mjs` found accounts, credentials and the audit chain unchanged across `stop.sh` + `start.sh`. It must be repeated after temple onboarding in Phase 1.
 
 ### Golden DC
 | | |
@@ -37,7 +50,7 @@ node server/dev/red-team/verify-clean.mjs --fresh   # exits 1 unless exactly 1 D
 The seat is a normal business role under the normal authorisation engine, not a superuser. Normal sign-in works: the password form, then the camera panel (in the browser tests Chrome's synthetic camera; this stack's fixture verifier accepts a live camera session and holds no face data; the account carries an opaque synthetic enrolment reference). The camera-free "Development test login" form also works. Accept the self-signed certificate for `localhost:8232`.
 
 ### Acceptance evidence
-After `reset.sh` + `start.sh`, `verify-clean.mjs --fresh`: staff accounts 1, Ministry officers 1, Executive Officers 0, other staff 0, temples 0, temple summaries 0, operational records 0, every account synthetic, seed audit event `redteam.golden_dc.seeded` first and the only event.
+After `reset.sh` + `start.sh` (plan: initialise), `verify-clean.mjs --fresh`: staff accounts 1, Ministry officers 1, Executive Officers 0, other staff 0, temples 0, temple summaries 0, operational records 0, every account synthetic, seed audit event `redteam.golden_dc.seeded` first and the only event.
 
 Browser run (`node dev/red-team/phase0-browser.mjs` from `server/`; needs `npm i --no-save puppeteer-core`), 10 of 10 pass, no console or network errors. Report and screenshots: `red-team/phase0-evidence/`.
 
