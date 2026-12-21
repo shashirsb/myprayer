@@ -397,7 +397,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const { rows, truncated } = await collect(t.id, p);
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, rows: rows.length, netMinor: totals.netMinor, truncated }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), rows, totals, truncated };
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: op.actor.personId, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), rows, totals, truncated };
     },
     // The collection summary (report 2): one line per transaction type and item, subtotals per type and module, grand total.
     async summary(session: string, q: ReportQuery) {
@@ -408,7 +408,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const groups = summarize(rows, p.modules, p.types);
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, lines: groups.lines.length, netMinor: totals.netMinor, truncated, ministry }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
     },
     // Reports today: what came in and went out today and so far this month, per module, with the seva and darshan tickets of the day. Temple staff only (a
     // Ministry officer reads the summary of one temple at a time, never the day's lines). One evidenced read with counts and totals.

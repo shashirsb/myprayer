@@ -1551,7 +1551,8 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
   #txn-print-root .rc-fields dt{font-weight:700}
   #txn-print-root .rc-fields dd{margin:0}
   #txn-print-root .rc-flag{margin:4mm 0;padding:2.5mm;border:2px solid #000;font-weight:800;text-align:center;letter-spacing:.1em}
-  #txn-print-root .rc-bottom{display:flex;justify-content:flex-end;margin-top:22mm}
+  #txn-print-root .rc-bottom{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22mm}
+  #txn-print-root .rc-place{font-size:10.5pt}
   #txn-print-root .rc-eo{text-align:center;border-top:1px solid #000;padding-top:2mm;min-width:70mm}
   #txn-print-root .rc-special,#txn-print-root .rc-note{font-size:9.5pt;margin-top:6mm}
   #txn-print-root footer{margin-top:8mm;border-top:1px solid #000;padding-top:2mm;font-size:9pt}

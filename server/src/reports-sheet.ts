@@ -46,14 +46,16 @@ export const isDevoteeReceipt = (r: ReportRow) => devoteeTypes.has(r.type) || (d
 
 const dmy = (day: string) => day.split('-').reverse().join('-');
 const money = (m: number) => 'Rs. ' + (m / 100).toLocaleString('en-IN', { minimumFractionDigits: m % 100 ? 2 : 0, maximumFractionDigits: 2 });
-const header = (temple: { name: string; registryCode: string }, number: string, withBarcode: boolean) =>
+const header = (temple: { name: string; registryCode: string; place?: string }, number: string, withBarcode: boolean) =>
   `<div class="rc-head"><div class="rc-left"><img src="/staff/art/mytemple-logo" alt="" width="70" height="70">${withBarcode ? barcode(number) + `<p class="rc-no-code">${e(number)}</p>` : ''}</div>` +
   `<div class="rc-mid"><p class="rc-kn"><b>ಕರ್ನಾಟಕ ಸರ್ಕಾರ</b> <span>Government of Karnataka</span></p><p class="rc-kn">ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p>` +
-  `<p class="rc-temple">${e(temple.name)}</p><p class="rc-code">Registry code ${e(temple.registryCode)}</p></div></div>`;
+  `<p class="rc-temple">${e(temple.name)}</p>${temple.place ? `<p class="rc-kn rc-place"><b>${e(temple.place)}</b></p>` : ''}<p class="rc-code">Registry code ${e(temple.registryCode)}</p></div></div>`;
 const sign = `<div class="rc-eo"><p class="rc-kn"><b>ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿಗಳ ಪರವಾಗಿ</b></p><p>Executive Officer</p></div>`;
-const foot = (printed: string, by: string) => `<footer><p>Printed ${e(printed)} by ${e(by)} · mytemple</p></footer>`;
+// The department's footer: the donor's signature (receipts), the Executive Officer's signature block and the special notice.
+const notice = `<p class="rc-special"><b>ವಿಶೇಷ ಸೂಚನೆ</b> ದೇವಸ್ಥಾನಕ್ಕೆ ನೀಡುವಂತಹ ನಗದು, ನಾಣ್ಯ ಹಾಗು ಯಾವುದೇ ಇನ್ನಿತರ ವಸ್ತುಗಳನ್ನು ಆಡಳಿತ ಕಚೇರಿಗೆ ನೀಡಿ ಸೂಕ್ತ ರಸೀದಿ ಪಡೆಯತಕ್ಕದು.</p>`;
+const foot = (donor: boolean) => `<div class="rc-bottom">${donor ? '<div class="rc-eo rc-donor"><p class="rc-kn"><b>ದಾನಿಗಳ ಸಹಿ</b></p></div>' : '<span></span>'}${sign}</div>${notice}`;
 
-export function transactionSheet(r: ReportRow, ctx: { temple: { name: string; registryCode: string }; printed: string; by: string; out: boolean; statusLabel: string; fields: [string, string][] }) {
+export function transactionSheet(r: ReportRow, ctx: { temple: { name: string; registryCode: string; place?: string }; printed: string; by: string; out: boolean; statusLabel: string; fields: [string, string][] }) {
   const flag = r.status !== 'completed' ? `<p class="rc-flag">${e(ctx.statusLabel.toUpperCase())}</p>` : '';
   const photo = r.photoHref ? `<figure class="rc-photo"><img src="${e(r.photoHref)}" alt="Photo attached to ${e(r.number)}"></figure>` : '';
   const words = `<p class="rc-words">${e(rupeesInWords(r.netMinor))}</p>`;
@@ -64,8 +66,7 @@ export function transactionSheet(r: ReportRow, ctx: { temple: { name: string; re
       `<div class="rc-body"><div class="rc-col"><hr><p>${r.party ? 'ಶ್ರೀಮತಿ/ಶ್ರೀ: ' + e(r.party) : ''}</p><p>${e(r.typeLabel)}: ${e(r.item)}${r.quantity > 1 ? ' × ' + r.quantity : ''}</p>` +
       (r.fund ? `<p>Fund: ${e(r.fund)}</p>` : '') + `<p class="rc-amount">ಮೊತ್ತ: ${e(money(r.netMinor))}</p><hr>` +
       `<p>ಪಾವತಿ ಪ್ರಕಾರ: ${e(r.mode || '—')}</p>${r.reference ? `<p>ಸಂಖ್ಯೆ: ${e(r.reference)}</p>` : ''}${words}</div>${photo}</div>` +
-      (r.note ? `<p class="rc-note">${e(r.note)}</p>` : '') + flag + `<div class="rc-bottom">${sign}</div>` +
-      `<p class="rc-special">ವಿಶೇಷ ಸೂಚನೆ: ಈ ರಸೀದಿಯನ್ನು ಜೋಪಾನವಾಗಿಡಿ. This receipt is valid only with the Executive Officer's signature.</p>` + foot(ctx.printed, ctx.by) + '</div>';
+      (r.note ? `<p class="rc-note">${e(r.note)}</p>` : '') + flag + foot(true) + '</div>';
   }
   // Administrative paper: the hundi count sheet has its own table; every other entry lists its fields.
   const hundi = !!r.counted && r.type === 'hundi';
@@ -85,5 +86,5 @@ export function transactionSheet(r: ReportRow, ctx: { temple: { name: string; re
       `<dl class="rc-fields">${ctx.fields.filter(([k]) => !['Date', 'Temple'].includes(k)).map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl><hr>` +
       `<p class="rc-amount">ಮೊತ್ತ: ${e(money(r.netMinor))}</p><p>${e(rupeesInWords(r.netMinor))}</p>${photo}`;
   }
-  return sheetOpen('rc-record') + header(ctx.temple, r.number, false) + `<h2 class="rc-title">${e(title)}</h2>` + body + flag + `<div class="rc-bottom">${sign}</div>` + foot(ctx.printed, ctx.by) + '</div>';
+  return sheetOpen('rc-record') + header(ctx.temple, r.number, false) + `<h2 class="rc-title">${e(title)}</h2>` + body + flag + foot(false) + '</div>';
 }
