@@ -1577,6 +1577,35 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
   #txn-print-root .rc-record .rc-special{margin-top:3mm}
   #txn-print-root .rc-record .rc-amountbox{margin:2mm 0}
   #txn-print-root .rc-fine{display:flex;justify-content:space-between;gap:6mm;margin-top:4mm;padding-top:1.8mm;border-top:.5pt solid #000;font-size:7.5pt;color:#333}
+
+  /* Devotee receipt = layout A with the ledger's border: no page frame, heavy double rules under the header and above the footer. */
+  #txn-print-root .rc-receipt{border:0;outline:0;padding:4mm 6mm}
+  #txn-print-root .rc-receipt .rc-rule{height:0;border-top:3pt double #000;border-bottom:0;margin:4mm 0}
+  #txn-print-root .rc-receipt .rc-fine{border-top:3pt double #000}
+  /* Administrative paper = ledger statement. */
+  #txn-print-root .rc-record{border:0;outline:0;padding:4mm 6mm}
+  #txn-print-root .rc-top{display:grid;grid-template-columns:24mm 1fr 58mm;gap:6mm;align-items:center;border-bottom:3pt double #000;padding-bottom:4mm}
+  #txn-print-root .rc-top .rc-logo{width:24mm;height:24mm;margin:0}
+  #txn-print-root .rc-record .rc-state{font-size:14pt}
+  #txn-print-root .rc-record .rc-state img{width:9mm;height:9mm}
+  #txn-print-root .rc-record .rc-dept{font-size:10pt;margin:1mm 0 2mm}
+  #txn-print-root .rc-record .rc-temple{font-size:13pt}
+  #txn-print-root .rc-box{border:1pt solid #000;font-size:8.5pt}
+  #txn-print-root .rc-box div{display:flex;justify-content:space-between;gap:3mm;padding:1.2mm 2mm;border-bottom:.5pt solid #000}
+  #txn-print-root .rc-box div:last-child{border-bottom:0}
+  #txn-print-root .rc-box div:first-child{background:#111;color:#fff;font-weight:700;letter-spacing:.06em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-h3{display:flex;justify-content:space-between;align-items:baseline;margin:5mm 0 3mm;font-size:13pt}
+  #txn-print-root .rc-h3 em{font-style:normal;font-size:9pt;color:#c8102e;letter-spacing:.1em;text-transform:uppercase}
+  #txn-print-root .rc-ledger{width:100%;border-collapse:collapse;font-size:10pt;margin-bottom:3mm}
+  #txn-print-root .rc-ledger thead th{background:#111;color:#fff;text-align:left;padding:2mm 2.5mm;font-size:8.5pt;text-transform:uppercase;letter-spacing:.06em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-ledger td{padding:2.3mm 2.5mm;border-bottom:.5pt solid #000}
+  #txn-print-root .rc-ledger tbody tr:nth-child(even) td{background:#fffbea;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-ledger .n{text-align:right;white-space:nowrap}
+  #txn-print-root .rc-ledger tfoot td{border-top:2pt solid #000;border-bottom:0;font-weight:800;font-size:12pt;background:#fff3c4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-wordsbox{margin:3mm 0;padding:2.5mm 3mm;border:1pt solid #000;font-size:9.5pt;letter-spacing:.03em}
+  #txn-print-root .rc-stamp{position:absolute!important;right:16mm;top:112mm;border:2.5pt solid #c8102e;color:#c8102e;padding:2mm 7mm;font-size:20pt;font-weight:800;letter-spacing:.18em;transform:rotate(-12deg);opacity:.85;z-index:2}
+  #txn-print-root .rc-record .rc-fine{border-top:3pt double #000}
+  #txn-print-root .rc-record .rc-denom td{padding:1mm 2.5mm}
 }
 .txn-photo{margin:12px 0;max-width:420px}
 .txn-photo img{display:block;width:100%;height:auto;border:3px solid #1a1a1a;border-radius:6px}

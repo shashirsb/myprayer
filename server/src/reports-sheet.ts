@@ -73,21 +73,30 @@ export function transactionSheet(r: ReportRow, ctx: { temple: Temple; printed: s
         ['ಪಾವತಿ ಪ್ರಕಾರ (Paid by)', r.mode || undefined], ['ಸಂಖ್ಯೆ (Reference)', r.reference], ['Counter', r.counter || undefined]])}${amountPanel(r, 'ಮೊತ್ತ / Amount')}</div>${photo}</div>` +
       (r.note ? `<p class="rc-note"><b>Note</b> ${e(r.note)}</p>` : '') + flag + foot(true, ctx.temple, r.number, ctx.printed, ctx.by) + '</div>';
   }
-  // Administrative paper: the hundi count sheet has its own table; every other entry lists its fields.
+  // Administrative paper: the ledger statement (compact header with a document box, dark-headed table, total row, stamp).
   const hundi = !!r.counted && r.type === 'hundi';
   const title = hundi ? 'ಹುಂಡಿ ಪರ್ಖಾವಣೆ ನಡವಳಿ' : ctx.out ? 'Payment record' : 'Transaction record';
+  const time = r.at ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(r.at)) + ' IST' : '';
+  const box = `<div class="rc-box"><div><span>DOCUMENT</span><span>${ctx.out ? 'PAYMENT' : 'RECORD'}</span></div><div><span>No.</span><b>${e(r.number.split('/').slice(1).join('/') || r.number)}</b></div><div><span>Date</span><b>${e(dmy(r.day))}</b></div><div><span>Time</span><b>${e(time)}</b></div></div>`;
+  const top = `<img class="rc-watermark" src="/staff/art/karnataka-emblem" alt=""><div class="rc-top"><img class="rc-logo" src="/temple/logo" alt="" width="70" height="70"><div class="rc-mid"><p class="rc-kn rc-state"><b>ಕರ್ನಾಟಕ</b><img src="/staff/art/karnataka-emblem" alt="" width="34" height="34"><b>ಸರ್ಕಾರ</b></p><p class="rc-kn rc-dept">ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p><p class="rc-temple">${e(ctx.temple.name)}</p>${ctx.temple.place ? `<p class="rc-kn rc-place"><b>${e(ctx.temple.place)}</b></p>` : ''}</div>${box}</div>` +
+    `<h3 class="rc-h3"><span class="rc-kn">${e(title)}</span><em>${ctx.out ? 'Voucher copy' : 'Office copy'} · ${e(ctx.statusLabel)}</em></h3>`;
+  const stamp = `<div class="rc-stamp">${e(ctx.statusLabel.toUpperCase())}</div>`;
+  const total = (label: string) => `<tfoot><tr><td colspan="3">${label}</td><td class="n">${e((r.netMinor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr></tfoot>`;
+  const words = `<p class="rc-wordsbox"><b>In words:</b> ${e(rupeesInWords(r.netMinor))}</p>`;
   let body: string;
   if (hundi) {
     const notes = r.counted!.filter(c => /note$/.test(c.label)), coins = r.counted!.filter(c => /coin$/.test(c.label));
     const sum = (list: typeof notes) => list.reduce((n, c) => n + c.paise * c.pieces, 0);
-    const lines = (list: typeof notes) => `<table class="rc-denom"><tbody>${list.map(c => `<tr><td>Rs. ${c.paise / 100} x ${c.pieces}</td><td class="num">= Rs. ${(c.paise * c.pieces) / 100}</td></tr>`).join('')}</tbody></table>`;
-    body = meta + `<div class="rc-meta rc-meta2">${cell('ಹುಂಡಿ ಇರಿಸಿದ ಸ್ಥಳ', e(ctx.temple.name), 'rc-wide')}${cell('ಹುಂಡಿ ಇರಿಸಿದ ಸಂಖ್ಯೆ', e(r.place ?? r.item))}${cell('ಹುಂಡಿ ತೆರೆದ ದಿನಾಂಕ', e(dmy(r.openedDay ?? r.day)))}</div>` +
+    const lines = (list: typeof notes) => `<table class="rc-ledger rc-denom"><thead><tr><th>Denomination</th><th class="n">Pieces</th><th class="n">Rs.</th></tr></thead><tbody>${list.map(c => `<tr><td>Rs. ${c.paise / 100}</td><td class="n">${c.pieces}</td><td class="n">${(c.paise * c.pieces) / 100}</td></tr>`).join('')}</tbody></table>`;
+    body = `<table class="rc-ledger"><thead><tr><th>ಹುಂಡಿ ಇರಿಸಿದ ಸ್ಥಳ</th><th>ಹುಂಡಿ ಇರಿಸಿದ ಸಂಖ್ಯೆ</th><th>ಹುಂಡಿ ತೆರೆದ ದಿನಾಂಕ</th><th>Reference</th></tr></thead><tbody><tr><td>${e(ctx.temple.name)}</td><td>${e(r.place ?? r.item)}</td><td>${e(dmy(r.openedDay ?? r.day))}</td><td>${e(r.reference ?? '')}</td></tr></tbody></table>` +
       `<p class="rc-sub">ಹುಂಡಿಯಲ್ಲಿ ದೊರೆತ ಹಣದ ವಿವರ</p><div class="rc-denoms"><div><h3>ನೋಟುಗಳು</h3>${lines(notes)}<p class="rc-subtotal">ನೋಟುಗಳ ಒಟ್ಟು <b>${e(money(sum(notes)))}</b></p></div>` +
       `<div><h3>ನಾಣ್ಯಗಳು</h3>${lines(coins)}<p class="rc-subtotal">ನಾಣ್ಯಗಳ ಒಟ್ಟು <b>${e(money(sum(coins)))}</b></p></div></div>` +
-      `<div class="rc-amountbox"><span class="rc-kn">ಒಟ್ಟು ಮೊತ್ತ</span><b>${e(money(r.netMinor))}</b><p class="rc-words">ವಿವರಣೆ: ${e(rupeesInWords(r.netMinor))}</p></div>${r.note ? `<p class="rc-note">${e(r.note)}</p>` : ''}${photo}`;
+      `<table class="rc-ledger rc-totalonly">${total('ಒಟ್ಟು ಮೊತ್ತ / Total counted')}</table>${words}${r.note ? `<p class="rc-note">${e(r.note)}</p>` : ''}${photo}`;
   } else {
-    const rows = ctx.fields.filter(([k]) => !['Date', 'Time', 'Temple', 'Notes'].includes(k) && !/number$/i.test(k) || k === 'Ticket or serial numbers') as [string, string][];
-    body = meta + `<div class="rc-body"><div class="rc-col">${table(rows)}${amountPanel(r, 'ಮೊತ್ತ / Amount')}</div>${photo}</div>` + (r.note ? `<p class="rc-note"><b>Note</b> ${e(r.note)}</p>` : '');
+    const rows = ctx.fields.filter(([k]) => !['Date', 'Time', 'Temple', 'Notes', 'Amount', 'Item'].includes(k) && !/number$/i.test(k) || k === 'Ticket or serial numbers') as [string, string][];
+    body = `<table class="rc-ledger"><thead><tr><th>Particulars</th><th>Details</th><th class="n">Qty</th><th class="n">Amount (Rs.)</th></tr></thead><tbody>` +
+      `<tr><td>${e(r.typeLabel)}</td><td>${e(r.item)}</td><td class="n">${r.quantity}</td><td class="n">${e((r.netMinor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>` +
+      rows.filter(([, v]) => v).map(([k, v]) => `<tr><td>${e(k)}</td><td colspan="3">${e(v)}</td></tr>`).join('') + `</tbody>${total('ಒಟ್ಟು ಮೊತ್ತ / Total')}</table>${words}` + (r.note ? `<p class="rc-note"><b>Note</b> ${e(r.note)}</p>` : '') + photo;
   }
-  return sheetOpen('rc-record') + header(ctx.temple, r.number, false) + `<h2 class="rc-title">${e(title)}</h2>` + body + flag + foot(false, ctx.temple, r.number, ctx.printed, ctx.by) + '</div>';
+  return sheetOpen('rc-record') + top + body + stamp + flag + foot(false, ctx.temple, r.number, ctx.printed, ctx.by) + '</div>';
 }
