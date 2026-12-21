@@ -49,3 +49,24 @@ test('the register, assignments, delegations, expiry, unassigned and security re
   assert.equal(sec.length, 2); assert.ok(sec.some(r => r[1] === 'first factor' && r[3] === 'denied') && sec.some(r => r[1] === 'account suspended'));
   assert.ok(buildReport('lifecycle-history', d).rows.some(r => r[1] === 'account suspended' && r[2] === 'Ravi Kumar'));
 });
+
+test('reports match the workforce records: multi-role people, ended roles, empty temples and an actionable unassigned list', () => {
+  const d = data();
+  const multi: PeopleData = { ...d, accounts: [...d.accounts, person('multi', 'Two Jobs', asg('m1@a', 'cashier', 'temple-a'), asg('m2@a', 'gate-verifier', 'temple-a'), asg('m3@a', 'cashier', 'temple-a', { revoked: true }))] };
+  const roles = buildReport('role-assignments', multi).rows.filter(r => r[0] === 'Two Jobs');
+  assert.equal(roles.length, 3, 'one line per role, ended roles included');
+  assert.equal(buildReport('staff-register', multi).rows.filter(r => r[0] === 'Two Jobs').length, 1, 'a person is one line in the register however many roles');
+  const review = buildReport('access-review', multi).rows.find(r => r[0] === 'Two Jobs')!;
+  assert.match(review[1], /Cashier/); assert.match(review[1], /Gate/); assert.match(review[2], /ended/);
+  // a temple with nobody: every report is empty without error and says so
+  const empty: PeopleData = { ...d, accounts: [], requests: [], events: [] };
+  for (const [kind] of reportKinds) assert.deepEqual(buildReport(kind, empty).rows.filter(r => r.length === 0), [], kind);
+  assert.equal(buildReport('staff-register', empty).rows.length, 0);
+  assert.match(buildReport('unassigned', empty).note ?? '', /Nobody holds any role yet/);
+  const un = buildReport('unassigned', d);
+  assert.ok(un.columns.includes('What to do') && un.rows.every(r => r[4] === 'Give this role to a person'), 'every line says what to do');
+  assert.match(un.note ?? '', /Users & Roles/);
+  // someone whose role has ended no longer fills the post
+  const left: PeopleData = { ...d, accounts: d.accounts.map(a => a.id === 'arjun' ? { ...a, assignments: a.assignments.map(x => ({ ...x, revoked: true })) } : a) };
+  assert.ok(buildReport('unassigned', left).rows.some(r => r[1] === 'E-ticket administrator'), 'an ended administrator leaves the post unassigned');
+});

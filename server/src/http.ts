@@ -811,7 +811,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       for (const c of names.pending) {
         const ticket = c.kind === 'ticketing' || c.kind === 'activation';
         const toActive = c.kind === 'activation' || c.proposed.ticketing?.state === 'active';
-        rows.push({ title: c.kind === 'onboard' ? 'Add temple ' + (c.proposed.name ?? c.templeId) : ticket ? (toActive ? 'Switch e-ticketing on' : 'Open e-ticketing setup') : c.kind === 'officer' ? 'First Executive Officer' : c.kind === 'amendment' ? 'Change of temple details' : 'Registry change',
+        rows.push({ title: c.kind === 'onboard' ? 'Add temple ' + (c.proposed.name ?? c.templeId) : ticket ? (toActive ? 'Switch e-ticketing on' : 'Open e-ticketing setup') : c.kind === 'officer' ? (c.proposed.replaces ? 'Replace the Executive Officer' : 'First Executive Officer') : c.kind === 'amendment' ? 'Change of temple details' : 'Registry change',
           temple: c.kind === 'onboard' ? 'New temple' : nameOf(c.templeId), kind: ticket ? 'E-ticketing' : 'Temple registry', asked: askedOn(c.proposedAt),
           href: c.kind === 'onboard' ? changeUrl(c.id) : c.kind === 'amendment' ? ministryProfileUrl(c.templeId) : entryUrl(c.templeId), action: 'Review and approve' });
       }
@@ -1123,7 +1123,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/change-password' || path === '/staff/change-password.js' || path === '/staff/recover' || path === '/staff/recover.js' || path === '/staff/account' || path === '/staff/account.js' || path === '/staff/session-guard.js' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/change-password' || path === '/staff/change-password.js' || path === '/staff/recover' || path === '/staff/recover.js' || path === '/staff/account' || path === '/staff/account.js' || path === '/staff/session-guard.js' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/report-print.css' || path === '/staff/report-print.js' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : path === '/staff/change-password' ? ['change-password.html', 'text/html'] : path === '/staff/account' ? ['account.html', 'text/html'] : path === '/staff/recover' ? ['recover.html', 'text/html'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -2336,12 +2336,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return res.end(reportCsv(rep));
           }
           const cell = (v: string) => `<td>${escapeHtml(v)}</td>`;
+          const todayLong = data.now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' });
+          if (query.get('format') === 'print') {
+            // A clean A4 page for printing or saving as PDF: the report only (logo, title, temple, date, table, note, footer), no menus.
+            const rows = rep.rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('');
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(rep.title)} · ${escapeHtml(name)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body data-report-print>` +
+              `<p class="bar"><button type="button" data-print>Print or save as PDF</button></p>` +
+              `<header><img src="/staff/art/mytemple-logo" alt="" width="44" height="44"><div><h1>${escapeHtml(rep.title)}</h1><p>${escapeHtml(name)} · ${escapeHtml(todayLong)}</p><p class="muted">${escapeHtml(rep.about)}</p></div></header>` +
+              (rep.rows.length ? `<table><thead><tr>${rep.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table><p class="muted">${rep.rows.length} ${rep.rows.length === 1 ? 'line' : 'lines'}</p>` : `<p class="muted">${kind === 'unassigned' ? 'Every module administrator role is held by someone here.' : 'Nothing to show yet.'}</p>`) +
+              (rep.note ? `<p class="muted">${escapeHtml(rep.note)}</p>` : '') + `<script src="/staff/report-print.js"></script></body></html>`);
+          }
           const tabs = reportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/people-reports?kind=${k[0]}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(k[1])}</a>`).join(' ');
           const today = data.now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' });
           return page(buildPanel({ id: 'page-title', title: 'People reports', subtitle: name, close: '/temple/users', back: '/temple/users', backLabel: 'Users & Roles',
             body: `<p class="ur-sub-head">${tabs}</p><section data-people-report="${kind}"><header class="report-head"><img src="/staff/art/mytemple-logo" alt="" width="40" height="40"><div><h2>${escapeHtml(rep.title)}</h2><p>${escapeHtml(name)} · ${escapeHtml(today)}</p><p class="muted">${escapeHtml(rep.about)}</p></div></header>` +
-              `<p><a class="button" href="/temple/people-reports?kind=${kind}&format=csv">Download CSV</a> <button type="button" onclick="print()">Print or save as PDF</button> <span class="muted">${rep.rows.length} ${rep.rows.length === 1 ? 'line' : 'lines'}</span></p>` +
-              (rep.rows.length ? `<div class="table-wrap"><table class="data"><thead><tr>${rep.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>${rep.rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing to show yet.</p>') +
+              `<p><a class="button" href="/temple/people-reports?kind=${kind}&format=csv">Download CSV</a> <a class="button" data-print-report href="/temple/people-reports?kind=${kind}&format=print" target="_blank" rel="noopener">Print or save as PDF</a> <span class="muted">${rep.rows.length} ${rep.rows.length === 1 ? 'line' : 'lines'}</span></p>` +
+              (rep.rows.length ? `<div class="table-wrap"><table class="data"><thead><tr>${rep.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>${rep.rows.map(r => `<tr>${r.map((v, i) => kind === 'unassigned' && i === r.length - 1 ? `<td><a href="/temple/users">${escapeHtml(v)}</a> · <a href="/temple/users/new">add a new person</a></td>` : cell(v)).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="muted">${kind === 'unassigned' ? 'Every module administrator role is held by someone here.' : 'Nothing to show yet.'}</p>`) +
               (rep.note ? `<p class="muted">${escapeHtml(rep.note)}</p>` : '') + `<footer class="report-foot muted">mytemple · Karnataka HRI&amp;CE · ${escapeHtml(name)} · printed ${escapeHtml(today)} · page numbers are added by the printer</footer></section>` }));
         }
         if (a === 'users' && !c) {
@@ -2427,7 +2438,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                 const label = c.kind === 'onboard' ? 'Onboarding · ' + (c.proposed.name ?? c.templeId)
                   : ticket && toActive ? 'Switch e-ticketing on at ' + nameOf(c.templeId)
                   : ticket && c.proposed.ticketing.state === 'configuring' ? 'Open e-ticketing setup at ' + nameOf(c.templeId)
-                  : c.kind === 'officer' ? 'First Executive Officer at ' + nameOf(c.templeId)
+                  : c.kind === 'officer' ? (c.proposed.replaces ? 'Replace the Executive Officer at ' : 'First Executive Officer at ') + nameOf(c.templeId)
                   : c.kind === 'amendment' ? 'Change of temple details at ' + nameOf(c.templeId)
                   : 'Registry change · ' + nameOf(c.templeId);
                 notify(label, c.kind === 'onboard' ? changeUrl(c.id) : c.kind === 'amendment' ? ministryProfileUrl(c.templeId) : entryUrl(c.templeId), 1,
@@ -3568,7 +3579,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const temple = body.temple === undefined || body.temple === '' ? undefined : field(body.temple, 120);
           if (temple) {
             if (!registry) throw new AccessError(404, 'not_found');
-            await registry.inScopeForProposal(session, temple);
+            await registry.inScopeForProposal(session, temple, body.replace === true || body.replace === '1');
           }
           const duties = contractorBody && Array.isArray(contractorBody.duties) ? contractorBody.duties.slice(0, 5).map(d => field(d, 80)) : [];
           const enrollment = typeof body.enrollment === 'string' && body.enrollment.trim() ? field(body.enrollment, 120) : undefined;

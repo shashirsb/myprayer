@@ -65,8 +65,8 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
   };
 
   return {
-    eligibleOfficer: async (personId, institution, role) => !!await accounts.countDocuments({ personId, enabled: true }, { limit: 1 }) &&
-      !await accounts.countDocuments(incumbent(institution, role), { limit: 1 }),
+    eligibleOfficer: async (personId, institution, role, replacing) => !!await accounts.countDocuments({ personId, enabled: true }, { limit: 1 }) &&
+      !await accounts.countDocuments({ ...incumbent(institution, role), ...(replacing ? { personId: { $ne: replacing } } : {}) }, { limit: 1 }),
     temple: id => temples.findOne({ id }, hidden),
     byCode: code => temples.findOne({ registryCode: code }, hidden),
     list: scope => temples.find(scoped(scope), hidden).sort({ name: 1, id: 1 }).limit(500).toArray(),
@@ -115,10 +115,18 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
             const administrator = change.kind === 'administrator';
             const field = administrator ? 'tariffAdministrator' : 'firstOfficer';
             const personId = change.proposed.nominee;
-            if (!personId || await accounts.countDocuments(incumbent(change.templeId, administrator ? 'appointed-administrator' : 'executive-officer'), { session, limit: 1 })) throw new Abort('stale' as const);
-            const updated = await temples.updateOne({ id: change.templeId, version: change.baseVersion, [field]: { $exists: false } },
-              { $set: { [field]: personId, updatedAt: at, lastChangeId: change.id }, $inc: { version: 1 } }, { session });
+            const outgoing = administrator ? undefined : change.proposed.replaces;
+            const role = administrator ? 'appointed-administrator' : 'executive-officer';
+            if (!personId || await accounts.countDocuments({ ...incumbent(change.templeId, role), ...(outgoing ? { personId: { $ne: outgoing } } : {}) }, { session, limit: 1 })) throw new Abort('stale' as const);
+            const updated = outgoing
+              ? await temples.updateOne({ id: change.templeId, version: change.baseVersion, firstOfficer: outgoing },
+                { $set: { firstOfficer: personId, updatedAt: at, lastChangeId: change.id }, $push: { formerOfficers: { personId: outgoing, endedAt: at, changeId: change.id } }, $inc: { version: 1 } }, { session })
+              : await temples.updateOne({ id: change.templeId, version: change.baseVersion, [field]: { $exists: false } },
+                { $set: { [field]: personId, updatedAt: at, lastChangeId: change.id }, $inc: { version: 1 } }, { session });
             if (!updated.modifiedCount) throw new Abort('stale' as const);
+            // The outgoing officer's executive-officer seat here ends and their open sessions end with it; nothing else of theirs is touched.
+            if (outgoing) await accounts.updateOne({ personId: outgoing }, { $set: { 'assignments.$[a].revoked': true }, $inc: { sessionEpoch: 1 } },
+              { session, arrayFilters: [{ 'a.institution': change.templeId, 'a.role': 'executive-officer', 'a.revoked': { $ne: true } }] });
             const granted = await accounts.updateOne({ personId, enabled: true }, { $push: { assignments: officerAssignment({ ...change, decision }, at) } }, { session });
             if (!granted.modifiedCount) throw new Abort('stale' as const);
           } else {

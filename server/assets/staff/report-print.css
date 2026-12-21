@@ -1,0 +1,13 @@
+@page { size: A4 landscape; margin: 16mm 12mm 18mm; @bottom-center { content: "mytemple · page " counter(page) " of " counter(pages); } }
+body { font: 12px/1.4 system-ui, "Noto Sans Kannada", sans-serif; color: #111; margin: 0; }
+header { display: flex; gap: 12px; align-items: center; border-bottom: 2px solid #8b1a1a; padding-bottom: 8px; margin-bottom: 10px; }
+h1 { font-size: 18px; margin: 0; }
+p { margin: 2px 0; }
+.muted { color: #555; }
+table { border-collapse: collapse; width: 100%; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
+th { background: #f3e9e0; }
+.bar { margin: 0 0 10px; }
+@media print { .bar { display: none; } }

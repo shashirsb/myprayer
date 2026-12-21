@@ -65,10 +65,10 @@ export function buildReport(kind: ReportKind, d: PeopleData): Report {
         rows: d.events.filter(e => wanted.has(e.action) || wanted.has(String(e.detail?.event ?? ''))).filter(e => byPerson.has(String(e.detail?.subject ?? '')) || byPerson.has(e.actor)).reverse()
           .map(e => [stamp(e.at), String(e.action).replace(/_/g, ' '), who(String(e.detail?.subject ?? '')), who(e.actor), e.reason ?? '', e.outcome]) }; }
     case 'unassigned': { const held = new Set(people.flatMap(a => here(a, d.institution).filter(x => statusOf(a, x, d.now) === 'Active').map(x => x.role)));
-      return { ...base, columns: ['Module', 'Administrator role', 'Module open', 'Holder'], rows: Object.entries(moduleAdministrators).filter(([role]) => role !== 'staff-administrator').map(([role, m]) => {
+      return { ...base, columns: ['Module', 'Administrator role', 'Module open', 'Holder', 'What to do'], rows: Object.entries(moduleAdministrators).filter(([role]) => role !== 'staff-administrator').map(([role, m]) => {
         const holders = people.filter(a => here(a, d.institution).some(x => x.role === role && statusOf(a, x, d.now) === 'Active')).map(name);
-        return [m.label.replace(/ administrator$/i, ''), roleLabel(role), d.modulesOpen ? (d.modulesOpen.includes(m.module) ? 'Open' : 'Closed') : 'Not known', holders.join(', ') || 'Nobody yet']; }).filter(r => r[3] === 'Nobody yet' && (r[2] !== 'Closed' || true)),
-        note: held.size ? '' : 'Nobody holds any role yet.' }; }
+        return [m.label.replace(/ administrator$/i, ''), roleLabel(role), d.modulesOpen ? (d.modulesOpen.includes(m.module) ? 'Open' : 'Closed') : 'Not known', holders.join(', ') || 'Nobody yet', 'Give this role to a person']; }).filter(r => r[3] === 'Nobody yet'),
+        note: held.size ? 'Every line is a module whose administrator role nobody holds here. Open the person\'s page in Users & Roles and tick the role, or add a new person with it; the Executive Officer decides.' : 'Nobody holds any role yet.' }; }
     case 'security-activity': { const mine = new Set(people.map(a => a.personId));
       const wanted = new Set(['first_factor', 'session_idle_expired', 'password_changed', 'password_reset', 'password_recovery', 'sessions_ended', 'recovery_codes_issued', 'account_suspended', 'account_reinstated']);
       return { ...base, columns: ['When', 'What', 'Person', 'Outcome', 'Reason'],

@@ -30,6 +30,8 @@ export type TempleRecord = Partial<TempleProfile> & {
   // Incremented inside every catalogue/tariff write transaction: makes those writes conflict with any concurrent registry change.
   tariffAdministrator?: string;
   firstOfficer?: string;
+  // Executive officers who held the post before the current one, oldest first. Their past decisions keep their own name; only the post moves.
+  formerOfficers?: { personId: string; endedAt: string; changeId: string }[];
   // One approval line (src/approval-line.ts): the administrator prepares and checks, the EO approves.
   approvalLine?: 'single';
   writeFence?: number;
@@ -53,7 +55,7 @@ export type AmendmentRecord = { changeId: string; version: number; at: string; p
   previous: AmendmentFields; next: AmendmentFields };
 export type RegistryChange = {
   id: string; templeId: string; stateScope: string; jurisdiction: string; kind: ChangeKind;
-  proposed: { amendment?: AmendmentFields; profile?: TempleProfile; approvalLimitMinor?: number; authorityEnds?: string; nominee?: string; name?: string; externalIds?: ExternalId[]; ticketing: TicketingSettings };
+  proposed: { replaces?: string; amendment?: AmendmentFields; profile?: TempleProfile; approvalLimitMinor?: number; authorityEnds?: string; nominee?: string; name?: string; externalIds?: ExternalId[]; ticketing: TicketingSettings };
   before: { ticketing: TicketingSettings; version: number; amendment?: AmendmentFields } | null; baseVersion: number;
   proposedBy: string; proposedAt: string; reason: string; proposalEventId: string;
   status: ChangeStatus;
@@ -84,7 +86,7 @@ export type TempleStep = { templeId: string; baseVersion: number; ticketing: Tic
 
 export type ApplyResult = 'saved' | 'conflict' | 'taken' | 'stale';
 export interface RegistryStore {
-  eligibleOfficer(person: string, institution: string, role?: string): Promise<boolean>;
+  eligibleOfficer(person: string, institution: string, role?: string, replacing?: string): Promise<boolean>;
   temple(id: string): Promise<TempleRecord | null>;
   list(scope: RegistryScope): Promise<TempleRecord[]>;
   byCode(code: string): Promise<TempleRecord | null>;
@@ -467,12 +469,12 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
 
     // Adding a new person to nominate as first executive officer: the same scope and permission as the nomination itself, and only
     // while that temple (from onboarding) still has no executive officer.
-    async inScopeForProposal(session: string, templeId: string) {
+    async inScopeForProposal(session: string, templeId: string, replacing = false) {
       const op = await operation(session, 'registry.officer.person.add');
       const temple = await store.temple(templeId);
       if (!temple) return refuse(op, 'temple_not_found', 404);
       await permit(op, 'registry.propose', temple, temple.id);
-      if (temple.origin !== 'onboarding' || temple.firstOfficer) return refuse(op, 'officer_nomination_unavailable', 409, temple, temple.id);
+      if (temple.origin !== 'onboarding' || (replacing ? !temple.firstOfficer : temple.firstOfficer)) return refuse(op, 'officer_nomination_unavailable', 409, temple, temple.id);
       return { id: temple.id, name: temple.name };
     },
 
@@ -486,10 +488,14 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
         ? new Date(body.until + 'T23:59:59.999+05:30') : null;
       if (administrator && (temple.id !== 'lotus' || !temple.firstOfficer || nominee === temple.firstOfficer ||
           !authorityEnds || !(authorityEnds.getTime() > op.at.getTime()))) return refuse(op, 'invalid_pilot_appointment', 400, temple, temple.id);
-      if (!nominee || !reason || nominee === op.actor.personId || temple.origin !== 'onboarding' || (administrator ? temple.tariffAdministrator : temple.firstOfficer) ||
-          !await store.eligibleOfficer(nominee, temple.id, administrator ? 'appointed-administrator' : 'executive-officer')) return refuse(op, 'officer_nomination_unavailable', 409, temple, temple.id);
+      // Replacing the executive officer: the post (a role of the temple) moves to a new person; the outgoing officer's seat ends when the
+      // Ministry approves. Without a reason or the same person as before, nothing is proposed.
+      const replacing = !administrator && (body.replace === true || body.replace === '1' || body.replace === 'on');
+      if (replacing && (!temple.firstOfficer || nominee === temple.firstOfficer)) return refuse(op, 'officer_nomination_unavailable', 409, temple, temple.id);
+      if (!nominee || !reason || nominee === op.actor.personId || temple.origin !== 'onboarding' || (administrator ? temple.tariffAdministrator : (replacing ? !temple.firstOfficer : temple.firstOfficer)) ||
+          !await store.eligibleOfficer(nominee, temple.id, administrator ? 'appointed-administrator' : 'executive-officer', replacing ? temple.firstOfficer : undefined)) return refuse(op, 'officer_nomination_unavailable', 409, temple, temple.id);
       const change: NewChange = { id: randomUUID(), templeId: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope,
-        kind: administrator ? 'administrator' : 'officer', proposed: { ...(authorityEnds ? { authorityEnds: authorityEnds.toISOString(), approvalLimitMinor: 50_000 } : {}), nominee, ticketing: temple.ticketing }, before: { ticketing: temple.ticketing, version: temple.version },
+        kind: administrator ? 'administrator' : 'officer', proposed: { ...(replacing ? { replaces: temple.firstOfficer } : {}), ...(authorityEnds ? { authorityEnds: authorityEnds.toISOString(), approvalLimitMinor: 50_000 } : {}), nominee, ticketing: temple.ticketing }, before: { ticketing: temple.ticketing, version: temple.version },
         baseVersion: temple.version, status: 'pending', proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), reason };
       const audit = event(op, 'allowed', temple, change.id, { nominee, proposalReason: redactText(reason) });
       if (await persist(audit, () => store.propose(change, audit)) === 'conflict') return refuse(op, 'change_already_pending', 409, temple, change.id);

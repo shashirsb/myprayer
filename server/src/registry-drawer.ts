@@ -49,7 +49,7 @@ function profileFacts(profile: TempleRecord | NonNullable<RegistryChange['propos
 }
 function changeSection(change: RegistryChange, options: { decide?: boolean; withdraw?: boolean }) {
   const before = change.before ? describeSettings(change.before.ticketing) : 'No registry record';
-  const after = change.kind === 'amendment' ? 'Change: ' + amendmentSummary(change.proposed.amendment).join(', ') : change.kind === 'administrator' ? 'Tariff administrator: ' + change.proposed.nominee + ' · approval authority up to ₹' + (change.proposed.approvalLimitMinor! / 100).toFixed(2) + ' · until ' + change.proposed.authorityEnds : change.kind === 'officer' ? 'Executive officer: ' + change.proposed.nominee : change.kind === 'onboard' ? `New temple "${change.proposed.name}" · ${describeSettings(change.proposed.ticketing)}` : describeSettings(change.proposed.ticketing);
+  const after = change.kind === 'amendment' ? 'Change: ' + amendmentSummary(change.proposed.amendment).join(', ') : change.kind === 'administrator' ? 'Tariff administrator: ' + change.proposed.nominee + ' · approval authority up to ₹' + (change.proposed.approvalLimitMinor! / 100).toFixed(2) + ' · until ' + change.proposed.authorityEnds : change.kind === 'officer' ? (change.proposed.replaces ? 'Replacement executive officer: ' + change.proposed.nominee + ' (replaces ' + change.proposed.replaces + ')' : 'Executive officer: ' + change.proposed.nominee) : change.kind === 'onboard' ? `New temple "${change.proposed.name}" · ${describeSettings(change.proposed.ticketing)}` : describeSettings(change.proposed.ticketing);
   const decision = change.decision ? `<dt>${escapeHtml(outcomeLabel[change.decision.outcome])} by</dt><dd>${escapeHtml(change.decision.by)}</dd>` +
     `<dt>Reason</dt><dd>${escapeHtml(change.decision.reason)}</dd>` + (change.decision.authorityReference ? `<dt>Authority</dt><dd>${escapeHtml(change.decision.authorityReference)}</dd>` : '') +
     (change.kind === 'officer' && change.status === 'approved' ? `<dt>EO decision order</dt><dd data-eo-order>${change.decision.order ? escapeHtml(change.decision.order.reference + ' · until ' + change.decision.order.validUntil.slice(0, 10) +
@@ -129,7 +129,20 @@ export function ministryRegistryDrawer(options: {
       : propose && open ? '<p class="note">A change is awaiting a decision. A new change can be proposed after it is decided or withdrawn.</p>' : '';
     let appointment = '';
     if (temple.temple.origin === 'onboarding') {
-      if (temple.temple.firstOfficer) appointment = '<p>Appointed executive officer: ' + escapeHtml(temple.temple.firstOfficer) + '</p>';
+      if (temple.temple.firstOfficer) {
+        appointment = '<p>Appointed executive officer: ' + escapeHtml(temple.temple.firstOfficer) + '</p>' +
+          ((temple.temple.formerOfficers ?? []).length ? '<p data-former-officers>Earlier executive officers: ' + (temple.temple.formerOfficers ?? []).map(f => escapeHtml(f.personId) + ' (until ' + escapeHtml(f.endedAt.slice(0, 10)) + ')').join(', ') + '. Their past decisions keep their names.</p>' : '');
+        if (propose && !open) appointment += '<details data-replace-officer><summary>Replace the executive officer</summary>' +
+          '<p class="hint">The post belongs to the temple, not to the person. When this is approved the outgoing officer\'s seat and sessions end, the new officer takes the post, and every waiting request goes to the new officer. Add the new person first if they have no sign-in yet.</p>' +
+          `<form data-drawer-form data-form="officer-person-replace-add" action="/v1/staff/accounts" method="post">${hidden('temple', temple.temple.id)}${hidden('replace', '1')}` +
+          '<label>Full name <input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>' +
+          '<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._\\-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false"></label>' +
+          '<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>' +
+          '<label>Photo enrollment reference <input name="enrollment" required pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
+          '<button type="submit">Add person</button><p role="alert" data-form-error></p></form>' +
+          form('officer', hidden('temple', temple.temple.id) + hidden('replace', '1') +
+          '<label>New officer sign-in name (person ID) <input name="nominee" required maxlength="120" autocomplete="off" spellcheck="false"></label>' + reasonField, 'Submit replacement') + '</details>';
+      }
       else if (propose && !open) appointment = '<h3>Nominate the first executive officer</h3>' +
         '<ol class="steps"><li>If the officer has no mytemple sign-in yet, add them below. They get no access until the nomination is approved.</li>' +
         (sole ? '<li>Enter their sign-in name as the nominee and submit. You then approve it yourself with the department order: you are the only Ministry officer, and both steps are recorded in the audit.</li></ol>'

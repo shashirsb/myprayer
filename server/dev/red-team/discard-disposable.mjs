@@ -16,12 +16,14 @@ if (phase2) {
   console.log(JSON.stringify({ discarded: gone })); await client.close(); process.exit(0);
 }
 const ids = (await db.collection('temple_registry').find({ id: /^kar-tm999[78]/ }, { projection: { id: 1 } }).toArray()).map(t => t.id);
-const logins = ['syn-disposable-eo'];
+const logins = ['syn-disposable-eo', 'syn-lifecycle-eo-a', 'syn-lifecycle-eo-b', 'syn-lifecycle-admin', 'syn-lifecycle-worker'];
 const r = {
   temples: (await db.collection('temple_registry').deleteMany({ id: { $in: ids } })).deletedCount,
   changes: (await db.collection('temple_registry_changes').deleteMany({ templeId: { $in: ids } })).deletedCount,
   documents: (await db.collection('registry_documents').deleteMany({ templeId: { $in: ids } })).deletedCount,
   accounts: (await db.collection('staff_accounts').deleteMany({ id: { $in: logins } })).deletedCount,
+  credentials: (await db.collection('staff_credentials').deleteMany({ login: { $in: logins } }).catch(() => ({ deletedCount: 0 }))).deletedCount,
+  limits: (await db.collection('staff_auth_limits').deleteMany({ _id: { $regex: 'syn-lifecycle|syn-disposable' } }).catch(() => ({ deletedCount: 0 }))).deletedCount,
 };
 const left = await db.collection('temple_registry').countDocuments();
 await db.collection('temple_registry_counters').updateMany({ seq: { $gt: left } }, { $set: { seq: left } });
