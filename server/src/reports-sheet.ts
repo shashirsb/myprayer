@@ -62,13 +62,20 @@ const cell = (label: string, value: string, cls = '') => `<div class="rc-cell${c
 const table = (rows: [string, string | undefined][]) => `<table class="rc-table"><tbody>${rows.filter(([, v]) => v).map(([k, v]) => `<tr><th scope="row">${e(k)}</th><td>${e(v!)}</td></tr>`).join('')}</tbody></table>`;
 const amountPanel = (r: ReportRow, label: string) => `<div class="rc-amountbox"><span class="rc-kn">${label}</span><b>${e(money(r.netMinor))}</b><p class="rc-words">${e(rupeesInWords(r.netMinor))}</p></div>`;
 
+// "ಕಾಣಿಕೆ" means a donation offering, so only donations (and hall / goshala gifts) carry it; every other receipt is titled for what was paid for.
+export const receiptTitle = (r: ReportRow) =>
+  devoteeTypes.has(r.type) ? 'ಕಾಣಿಕೆ ರಸೀದಿ - Donation Receipt'
+    : r.module === 'accommodation' ? 'ವಸತಿ ರಸೀದಿ - Room Booking Receipt'
+    : r.module === 'prasada' ? 'ಪ್ರಸಾದ ರಸೀದಿ - Prasada Receipt'
+    : `ರಸೀದಿ - ${r.typeLabel} Receipt`;
+
 export function transactionSheet(r: ReportRow, ctx: { temple: Temple; printed: string; by: string; out: boolean; statusLabel: string; fields: [string, string][] }) {
   const flag = r.status !== 'completed' ? `<p class="rc-flag">${e(ctx.statusLabel.toUpperCase())}</p>` : '';
   const photo = r.photoHref ? `<figure class="rc-photo"><img src="${e(r.photoHref)}" alt="Photo attached to ${e(r.number)}"><figcaption>Attached photo</figcaption></figure>` : '';
   const sheetOpen = (cls: string) => `<div class="txn-sheet rc-sheet ${cls}" data-txn-sheet="${e(r.number)}" data-txn-format="${cls}">`;
   const meta = `<div class="rc-meta">${cell('ರಸೀದಿ ನಂ / Number', `<span class="rc-num">${e(r.number)}</span>`, 'rc-wide')}${cell('ದಿನಾಂಕ / Date', e(dmy(r.day)))}${cell('Time', e(r.at ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(r.at)) + ' IST' : ''))}</div>`;
   if (isDevoteeReceipt(r)) {
-    return sheetOpen('rc-receipt') + header(ctx.temple, r.number, true) + `<h2 class="rc-title">ಕಾಣಿಕೆ ರಸೀದಿ - Receipt</h2>` + meta +
+    return sheetOpen('rc-receipt') + header(ctx.temple, r.number, true) + `<h2 class="rc-title">${e(receiptTitle(r))}</h2>` + meta +
       `<div class="rc-body"><div class="rc-col">${table([['ಶ್ರೀಮತಿ/ಶ್ರೀ (Received from)', r.party], ['Type', r.typeLabel], ['Item', r.item + (r.quantity > 1 ? ' × ' + r.quantity : '')], ['Fund', r.fund],
         ['ಪಾವತಿ ಪ್ರಕಾರ (Paid by)', r.mode || undefined], ['ಸಂಖ್ಯೆ (Reference)', r.reference], ['Counter', r.counter || undefined]])}${amountPanel(r, 'ಮೊತ್ತ / Amount')}</div>${photo}</div>` +
       (r.note ? `<p class="rc-note"><b>Note</b> ${e(r.note)}</p>` : '') + flag + foot(true, ctx.temple, r.number, ctx.printed, ctx.by) + '</div>';
