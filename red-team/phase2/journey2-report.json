@@ -1,6 +1,6 @@
 {
- "pass": 23,
- "fail": 1,
+ "pass": 24,
+ "fail": 0,
  "log": [
   {
    "id": "S00",
@@ -136,9 +136,9 @@
   },
   {
    "id": "S22",
-   "name": "Sign out everywhere ends the other browser's session too",
-   "ok": false,
-   "info": "https://localhost:8232/temple"
+   "name": "Sign out everywhere ends the other browser's session too (its next request is refused and the page returns to sign-in)",
+   "ok": true,
+   "info": ""
   },
   {
    "id": "S23",

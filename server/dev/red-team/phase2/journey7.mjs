@@ -50,7 +50,7 @@ try {
   await fill(dc, 'form[action="/v1/registry/changes/approve"] [name=reason]', 'Disposable lifecycle scenario: checked.'); await submit(dc, 'form[action="/v1/registry/changes/approve"]'); await wait(2500);
   check('L01', 'DC onboards the disposable temple', !!await db.collection('temple_registry').findOne({ id: ID }));
   const addOfficer = async (pp, extra = '') => { await go(dc, '/ministry/registry/temples/' + ID); if (extra) await dc.$eval('[data-replace-officer]', e => { e.open = true; });
-    const f = extra ? 'form[data-form=officer-person-replace-add]' : 'form[action="/v1/staff/accounts"]:not([data-form=officer-person-replace-add])';
+    const f = extra ? 'form[data-form=officer-person-add]:has([name=replace])' : 'form[action="/v1/staff/accounts"]:not(:has([name=replace]))';
     for (const k of ['name', 'login', 'password', 'enrollment']) await fill(dc, `${f} [name=${k}]`, k === 'enrollment' ? 'syn-enrollment-' + pp.login : pp[k === 'password' ? 'temp' : k]);
     for (const k of ['mobile']) await fill(dc, `${f} [name=${k}]`, pp.mobile).catch(() => {}); await submit(dc, f); await wait(2500); };
   await addOfficer(P.a);

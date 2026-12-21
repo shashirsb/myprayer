@@ -46,11 +46,15 @@ Found while testing: the one-menu profile returned no assignments for a temporar
 | Phase 0 `verify-clean --fresh`, `phase0-browser.mjs` | clean; browser run all pass, no errors |
 | Phase 1 journey A / B | 26 of 26 / 38 of 38 (A now includes the EO's forced first password change) |
 | Phase 2 journey 1 (workforce, first sign-in, lockout, recovery) | 30 of 30 |
-| Phase 2 journey 2 (reset, suspend, separation of duties, sessions) | S00 to S21 all 22 checks pass (`journey2-run.log`); the script then stopped on a test-script fault in S22 (page navigated while being read). Fixed, and S21 to S23 re-run as journey 2b: 3 of 3 |
+| Phase 2 journey 2 (reset, suspend, separation of duties, sessions) | rerun in round 2: 24 of 24; earlier: S00 to S21 all 22 checks pass (`journey2-run.log`); the script then stopped on a test-script fault in S22 (page navigated while being read). Fixed, and S21 to S23 re-run as journey 2b: 3 of 3 |
 | Phase 2 journey 4 (DC recovery codes, acting-arrangement form) | 12 of 12 |
 | Phase 2 journey 5 (disposable person: propose, approve, remove) | 9 of 9, then discarded; `verify-clean --phase2` = 1 temple, 1 DC, 1 EO, 1 administrator, 2 workers, 5 people, 0 modules |
 | Phase 1 journey C (disposable temples) | 11 of 11 (after adapting it to the first-password rule) |
 | Phase 2 journey 6 (nine reports, cross-temple) | 22 of 22 |
+| Round 2: journey 2b (S21 to S23) | 3 of 3 |
+| Round 2: journey 6b (reports against the database, real A4 PDFs read back as text, CSV, cross-temple, worker refused) | 11 of 11 |
+| Round 2: journey 7 (DISPOSABLE temple: officer replacement, rehire, approvals following the role) | 24 of 24, then discarded; `verify-clean --phase2` again 1 temple, 1 DC, 1 EO, 1 administrator, 2 workers, 5 people, 0 modules |
+| Round 2: evidence check (`dev/red-team/check-evidence.mjs`) | clean: no recovery codes, keys, tokens or DC password in `red-team/` |
 | Restart persistence (`restart-check`) | no problems, 5 accounts, 1 temple, evidence unchanged |
 | Phase 2 journey 3 (idle expiry, 75 s) | 5 of 5. The first run failed and found a real defect: the notification bell's 60 s refresh counted as activity and kept idle sessions alive. Fixed (`workload.js` sends the poll header) |
 | Server unit and integration suite | 1119 of 1119 pass (`MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts`) |
@@ -58,7 +62,7 @@ Found while testing: the one-menu profile returned no assignments for a temporar
 
 ## Not done in Phase 2 (stated plainly)
 - Real multi-factor, face recognition and live SMS delivery are deferred by decision; password sign-in and the simulated camera were tested and nothing here claims a live integration.
-- A person with seats at two temples, transfer between temples, EO replacement and rehire are not exercised through the browser. They need a second staffed temple; the existing unit tests cover the single-temple rules only.
+- EO replacement and rehire ARE now exercised in the browser (journey 7, round 2). A person with seats at two temples and a transfer between temples are NOT built: a staff account has one home temple, and moving a person is remove-then-add (DD-23, pending the department). Because of that, a temple administrator's reset, suspension or session end can only ever reach people of that temple (tested); there is no identity that spans temples to protect or to over-reach.
 - Acting arrangements are exercised through the form (limits, required fields) and unit tests. A full delegation through the browser needs an EO authority order marked delegable, which the golden EO does not hold (DD-03 is pending).
 - The "protocol-level" tests (direct calls) ran against the isolated Red Team stack, never in place of a browser workflow.
 - Recovery for the District Commissioner uses saved codes as an interim mechanism (DD-15).
@@ -83,3 +87,18 @@ node dev/red-team/discard-disposable.mjs --confirm-red-team-local
 node dev/red-team/verify-clean.mjs --phase2
 # journey3.mjs (idle expiry) needs the stack started with MYPRAYER_IDLE_SECONDS=75
 ```
+
+## Review round 2 (ChatGPT findings on PR 99 commit b1adc71)
+| Finding | What was done |
+| --- | --- |
+| RT2-SEC-01 concurrent lockout | Lockout counter is a compare-and-set record; concurrent failures cannot lose a count; fails closed after 12 collisions (unit tests with 10 parallel failures) |
+| RT2-SEC-02 recovery code, temporary password and password change concurrency | Recovery code redemption is one atomic update (code removed and password set together); password change is conditional on the old hash; a lapsed temporary password is refused (unit tests) |
+| RT2-SEC-03 temporary password lifecycle | Single use, 24 hours, forced change at first sign-in, visible in the browser (journey 1) |
+| RT2-SEC-04 compromised-password screening and Unicode | 10,000 most common passwords (SecLists, MIT) checked whole and without digits; Kannada and other scripts are not rejected as repetitive |
+| RT2-SEC-05 sensitive evidence | The unmasked recovery-code screenshot was removed from history; the journey now masks the codes; `check-evidence.mjs` scans `red-team/` |
+| Lifecycle (rehire, EO replacement, approvals) | Built and tested in a disposable temple through the browser (journey 7). On approval of a replacement the outgoing officer's seat and sessions end, the new officer holds the post, waiting requests are decided by the new officer, and the first officer's appointment record is unchanged (DD-21, DD-22) |
+| Lifecycle not built | Seats at two temples, transfer, full delegation through the browser, assignment-specific suspension: department decisions DD-23 and DD-16, stated plainly above |
+| Reports | Journey 6b checks lines against the database, multi-role counting, CSV, cross-temple isolation, worker refusal and real PDFs. The old print button did nothing (the page's security policy blocks inline scripts) and printed the whole app; it now opens a clean A4 landscape page with logo, title, temple, date, repeated table header and page numbers. Unassigned responsibilities now carry links to give the role or add a person. Kannada rendering inside PDFs was NOT separately tested: the reports show people's names and roles as stored |
+| Regression obligations for disabled modules | No module is enabled in the golden environment (0). Each module phase must rerun journeys 1, 2 and 7 after enabling its module, because module administrator roles and the Unassigned report change with it |
+
+Model log for round 2: Sonnet 5.5 for implementation and browser testing; research for round 2 reused the Fable brief.

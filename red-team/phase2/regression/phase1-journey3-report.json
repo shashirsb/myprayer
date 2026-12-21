@@ -1,5 +1,5 @@
 {
- "at": "2026-12-21T19:04:16.789Z",
+ "at": "2026-12-21T20:37:50.663Z",
  "results": [
   {
    "name": "C00 Start state is the golden environment (1 temple, 1 DC, 1 EO) and the DC signs in",
@@ -20,7 +20,7 @@
    "detail": {
     "assignments": [
      {
-      "id": "22f9fe8a-b19f-4e6e-8e06-ea7e5f765c35",
+      "id": "91ec1b1b-2bdb-4dd5-8631-e059a8e050c4",
       "role": "executive-officer",
       "institution": "kar-tm999777",
       "authority": [
@@ -41,20 +41,20 @@
     ],
     "changes": [
      {
-      "id": "7a180c4d-49bd-4e5f-9ffb-03e1792dfb6a",
+      "id": "7bc57f7e-b9ed-4c04-b6bb-d195c8f54af6",
       "kind": "onboard",
       "templeId": "kar-tm999777",
       "status": "approved"
      },
      {
-      "id": "22f9fe8a-b19f-4e6e-8e06-ea7e5f765c35",
+      "id": "91ec1b1b-2bdb-4dd5-8631-e059a8e050c4",
       "kind": "officer",
       "templeId": "kar-tm999777",
       "status": "approved"
      }
     ],
     "registryCode": "TR-KARNATAKA-000002",
-    "ackRef": "MT-RA-6152C-2E62C-8D840-D4078"
+    "ackRef": "MT-RA-1881B-EE678-9E43C-2B688"
    }
   },
   {
@@ -82,14 +82,14 @@
      200,
      409
     ],
-    "winner": "kar-tm999777"
+    "winner": "kar-tm999780"
    }
   },
   {
    "name": "C09 Document verification: a current reference, a previous-version reference after the amendment, an unknown reference and an unauthorised reader",
    "ok": true,
    "detail": {
-    "reference": "MT-RA-6972A-3CCFE-75A82-53EAB",
+    "reference": "MT-RA-19A55-01322-49BC4-A4989",
     "anonymousStatus": 200,
     "anon": 0
    }
@@ -105,6 +105,6 @@
   "409 https://localhost:8232/v1/registry/temples",
   "409 https://localhost:8232/v1/registry/amendments",
   "409 https://localhost:8232/v1/registry/changes/approve",
-  "404 https://localhost:8232/v1/registry/documents/acknowledgement?temple=kar-tm999777"
+  "404 https://localhost:8232/v1/registry/documents/acknowledgement?temple=kar-tm999780"
  ]
 }

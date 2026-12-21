@@ -8,6 +8,6 @@ table { border-collapse: collapse; width: 100%; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
 th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
-th { background: #f3e9e0; }
+th { background: #fbe6e9; }
 .bar { margin: 0 0 10px; }
 @media print { .bar { display: none; } }

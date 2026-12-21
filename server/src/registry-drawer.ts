@@ -134,7 +134,7 @@ export function ministryRegistryDrawer(options: {
           ((temple.temple.formerOfficers ?? []).length ? '<p data-former-officers>Earlier executive officers: ' + (temple.temple.formerOfficers ?? []).map(f => escapeHtml(f.personId) + ' (until ' + escapeHtml(f.endedAt.slice(0, 10)) + ')').join(', ') + '. Their past decisions keep their names.</p>' : '');
         if (propose && !open) appointment += '<details data-replace-officer><summary>Replace the executive officer</summary>' +
           '<p class="hint">The post belongs to the temple, not to the person. When this is approved the outgoing officer\'s seat and sessions end, the new officer takes the post, and every waiting request goes to the new officer. Add the new person first if they have no sign-in yet.</p>' +
-          `<form data-drawer-form data-form="officer-person-replace-add" action="/v1/staff/accounts" method="post">${hidden('temple', temple.temple.id)}${hidden('replace', '1')}` +
+          `<form data-drawer-form data-form="officer-person-add" action="/v1/staff/accounts" method="post">${hidden('temple', temple.temple.id)}${hidden('replace', '1')}` +
           '<label>Full name <input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>' +
           '<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._\\-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false"></label>' +
           '<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>' +
