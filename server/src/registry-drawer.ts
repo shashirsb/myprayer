@@ -75,7 +75,7 @@ function facts(temple: TempleRecord) {
     `<dt>Record version</dt><dd>${temple.version}</dd><dt>Record origin</dt><dd>${escapeHtml(temple.origin)}</dd></dl>`;
 }
 
-export function officerHandoffText(temple: TempleRecord) {
+export function officerHandoffText(temple: TempleRecord, sole = false) {
   if (temple.origin !== 'onboarding' || temple.ticketing.state !== 'not_requested') return '';
   return [
     'Executive officer setup for ' + temple.name,
@@ -84,13 +84,19 @@ export function officerHandoffText(temple: TempleRecord) {
     'Internal temple ID: ' + temple.id,
     'Jurisdiction: ' + temple.jurisdiction,
     'State scope: ' + temple.stateScope,
-    'A registry operator nominates an existing staff member on the temple record. A different registry approver reviews the appointment.',
-    'After approval, the officer signs in, chooses the Executive officer assignment for this temple, opens Temple registry and modules, and selects Request e-ticketing.',
+    ...(sole ? [
+      'The District Commissioner is the only Ministry officer: he adds the officer, nominates them and approves the appointment with the department order. Each step is recorded in the audit.',
+      'After approval, the officer signs in with the sign-in name and temporary password given privately, passes the photo check and opens this temple\'s workspace.',
+      'Nothing is open yet. The officer asks to open each service from Modules; the District Commissioner decides each request.',
+    ] : [
+      'A registry operator nominates an existing staff member on the temple record. A different registry approver reviews the appointment.',
+      'After approval, the officer signs in, chooses the Executive officer assignment for this temple, opens Temple registry and modules, and selects Request e-ticketing.',
+    ]),
   ].join('\n');
 }
 
-function officerHandoff(temple: TempleRecord) {
-  const note = officerHandoffText(temple);
+function officerHandoff(temple: TempleRecord, sole = false) {
+  const note = officerHandoffText(temple, sole);
   if (!note) return '';
   return '<section><h3>Set up the executive officer</h3>' +
     '<p>Keep the temple details and appointment instructions for the officer.</p>' +
@@ -125,7 +131,8 @@ export function ministryRegistryDrawer(options: {
       if (temple.temple.firstOfficer) appointment = '<p>Appointed executive officer: ' + escapeHtml(temple.temple.firstOfficer) + '</p>';
       else if (propose && !open) appointment = '<h3>Nominate the first executive officer</h3>' +
         '<ol class="steps"><li>If the officer has no mytemple sign-in yet, add them below. They get no access until the nomination is approved.</li>' +
-        '<li>Enter their sign-in name as the nominee and submit. A different registry approver decides.</li></ol>' +
+        (sole ? '<li>Enter their sign-in name as the nominee and submit. You then approve it yourself with the department order: you are the only Ministry officer, and both steps are recorded in the audit.</li></ol>'
+          : '<li>Enter their sign-in name as the nominee and submit. A different registry approver decides.</li></ol>') +
         '<details data-add-officer><summary>Add a new person as the officer</summary>' +
         `<form data-drawer-form data-form="officer-person-add" action="/v1/staff/accounts" method="post">${hidden('temple', temple.temple.id)}` +
         '<label>Full name <input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>' +
@@ -133,6 +140,9 @@ export function ministryRegistryDrawer(options: {
         '<p class="hint" id="officer-login-help">Lowercase letters, numbers, dot, dash or underscore. This is also their person ID.</p>' +
         '<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>' +
         '<p class="hint">At least 15 characters. Give it to the officer privately; they also pass the photo check at sign-in.</p>' +
+        '<label>Mobile (optional) <input name="mobile" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" autocomplete="off"></label>' +
+        '<p class="hint">Ten digits. Colleagues and the Ministry use it to call the officer.</p>' +
+        '<label>E-mail (optional) <input name="email" type="email" maxlength="120" autocomplete="off"></label>' +
         '<label>Photo enrollment reference <input name="enrollment" required pattern="[A-Za-z0-9_\\-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
         '<p class="hint">From the photo enrollment desk, after it takes the officer\'s reference photos. The officer cannot sign in without it.</p>' +
         '<button type="submit">Add person</button><p role="alert" data-form-error></p></form></details>' +
@@ -151,9 +161,9 @@ export function ministryRegistryDrawer(options: {
     // (facts, profile, the general module-change form and the full change history, with their approve, reject and withdraw forms) is kept
     // under "More details". The first-officer appointment stays in view: it is the first thing a new temple needs.
     const card = people ? ministryTicketingCard(temple.temple, temple.changes, people, { propose, decide, personId: personId ?? '', sole }) : '';
-    const details = facts(temple.temple) + profileFacts(temple.temple) + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history;
+    const details = facts(temple.temple) + profileFacts(temple.temple) + officerHandoff(temple.temple, !!sole) + proposal + '<h3>Change history</h3>' + history;
     const body = card ? card + appointment + `<details class="path-more"><summary>More details: registry record, other changes and history</summary>${details}</details>`
-      : facts(temple.temple) + profileFacts(temple.temple) + appointment + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history;
+      : facts(temple.temple) + profileFacts(temple.temple) + appointment + officerHandoff(temple.temple, !!sole) + proposal + '<h3>Change history</h3>' + history;
     return drawer({ id: 'registry-title', title: temple.temple.name, subtitle: `${templeIdentifier({ registryCode: temple.temple.registryCode, ...itmsIdentity(temple.temple) })} · ${temple.temple.jurisdiction}`, close, back: registryUrl, backLabel: 'Temple registry',
       status: card ? `<span class="chip chip-${temple.temple.ticketing.state === 'active' ? 'ok' : 'neutral'}">E-ticketing: ${escapeHtml(stateLabel[temple.temple.ticketing.state] ?? temple.temple.ticketing.state)}</span>` : undefined,
       body });
@@ -186,8 +196,10 @@ export function ministryRegistryDrawer(options: {
       '<label>State code <input name="state" value="KAR" readonly></label></details>' + reasonField;
     const body = form('temples', fields, 'Send for approval', 'onboard');
     const approvers = people?.['registry-approver'] ?? [];
-    const next = '<div class="onboard-next"><h3>What happens next</h3><p>The registry approver checks the details and approves. The temple then gets its public registry code and appears in the registry. You cannot approve your own onboarding.</p>' +
-      `<div class="path-people">${approvers.length ? approvers.slice(0, 2).map(p => personCard(p, 'registry-approver', 'Goes to')).join('') : roleEmptyCard('registry-approver', 'Goes to')}</div></div>`;
+    const next = '<div class="onboard-next"><h3>What happens next</h3>' + (sole
+      ? '<p>You are the only Ministry officer, so you decide this yourself. After you send it, the next page shows every detail again for you to check, with an Approve and a Reject button. Sending and approving are two separate steps and both are recorded in the audit. The temple gets its registry code only when you approve.</p>'
+      : '<p>The registry approver checks the details and approves. The temple then gets its public registry code and appears in the registry. You cannot approve your own onboarding.</p>') +
+      (sole ? '</div>' : `<div class="path-people">${approvers.length ? approvers.slice(0, 2).map(p => personCard(p, 'registry-approver', 'Goes to')).join('') : roleEmptyCard('registry-approver', 'Goes to')}</div></div>`);
     return drawer({ id: 'registry-title', title: 'Onboard a temple', subtitle: 'Add a new temple to the Ministry registry', close, back: registryUrl, backLabel: 'Temple registry',
       body: '<p class="task-start">Keep the temple\'s ITMS page open. Fill the two steps below; step 3 is optional.</p>' + body + (people ? next : '') });
   }

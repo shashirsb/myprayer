@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 
 import { handoverExcluded, isApprovalModule } from './module-approvers.ts';
 import { assignmentWorkspace, isRetiredRole, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision, withPlaceSeats } from './roles.ts';
@@ -224,6 +225,13 @@ export type AccessOptions = {
   exceptionOwnerPermission?: string;
 };
 
+// Isolated development only: a synthetic person whose fictional persona art ships with the build (assets/staff/art/avatars/avatar-<login without syn->.svg) shows it
+// without anyone setting it by hand, so people added through the browser look the same as seeded ones. Never a biometric; never outside development.
+const personaAvatar = (account: { personId: string; synthetic?: boolean; avatar?: string }, development: boolean) => {
+  if (account.avatar) return account.avatar;
+  const slug = account.personId.replace(/^syn-/, '');
+  return development && account.synthetic && /^[a-z0-9-]{1,60}$/.test(slug) && existsSync(new URL('../assets/staff/art/avatars/avatar-' + slug + '.svg', import.meta.url)) ? 'avatar-' + slug : undefined;
+};
 export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date(), evidence?: EvidenceLog, options: AccessOptions = {}) {
   const available = development || options.fullAuth === true;
   const devShortcut = development && options.devShortcut === true;
@@ -705,7 +713,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // operator adds the person it will nominate as a new temple's first executive officer (the caller checks that temple is in scope).
   // The account starts with no role, so it opens nothing until a role is proposed and approved. setPassword stores the first-factor
   // credential; when it fails the account is disabled again so no half-made person can sign in.
-  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string; mobile?: string },
+  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string; mobile?: string; email?: string },
       setPassword: (accountId: string, login: string) => Promise<boolean>, initial?:Omit<Proposal,'subjectAccountId'>) {
     const { account, session, assignment } = await context(raw, holding('staff.account.create', 'registry.propose'));
     const refuse = (status: number, reason: string, field?: string) => deny(session.attemptId, 'staff_account_added', status, reason, account.personId,
@@ -728,8 +736,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // Optional work mobile (helper tweak: shown to colleagues on the people cards so they can call). Indian mobile, 10 digits.
     const mobile = input.mobile?.replace(/[\s-]/g, '').replace(/^\+91/, '') || '';
     if (mobile && !/^[6-9][0-9]{9}$/.test(mobile)) return refuse(400, 'invalid_mobile', 'mobile');
+    // Optional work e-mail (shown to the person's own temple and the Ministry only through the contact line). One address, plain form check.
+    const email = input.email?.trim().toLowerCase() || '';
+    if (email && !/^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/.test(email)) return refuse(400, 'invalid_email', 'email');
     const added: Account = { id: login, personId: login, staffLogin: login, displayName: name, enabled: true, enrollment, assignments: [],
-      homeInstitution: institution, ...(contractor ? { contractor } : {}), ...(mobile ? { contact: { mobile } } : {}), addedBy: account.personId, addedAt: now,
+      homeInstitution: institution, ...(contractor ? { contractor } : {}), ...(mobile || email ? { contact: { ...(mobile ? { mobile } : {}), ...(email ? { email } : {}) } } : {}), addedBy: account.personId, addedAt: now,
       // Isolated development only: people added there can use the development test login (no camera over plain HTTP). Never elsewhere.
       ...(development ? { synthetic: true } : {}) };
     const create = store.createAccount;
@@ -1303,13 +1314,13 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       // action is still authorized as the one seat that may do it (authorize above). `roles` lists the seats' roles, primary first.
       const station = assignment?.station ?? seats.find(x => x.station)?.station;
       return { active: assignment ? { ...summary(assignment), ...(station ? { station } : {}), ...(seats.some(x => x.eoFinal) ? {eoFinal:true} : {}), ...(isSoleOfficer(assignment) ? { soleOfficer: true } : {}),
-        permissions: [...new Set(seats.flatMap(x => grantedPermissions(x)))], ...({ roles: [...new Set(seats.map(x => x.role))], person: account.displayName, ...(account.avatar ? { avatar: account.avatar } : {}) } as { roles?: string[]; person?: string; avatar?: string }) } : null, assignments: assignments.map(summary),
+        permissions: [...new Set(seats.flatMap(x => grantedPermissions(x)))], ...({ roles: [...new Set(seats.map(x => x.role))], person: account.displayName, ...(personaAvatar(account, development) ? { avatar: personaAvatar(account, development) } : {}) } as { roles?: string[]; person?: string; avatar?: string }) } : null, assignments: assignments.map(summary),
         // One row per place for the place picker (only a person working at two places sees it).
         places: placePrimaries(account.developmentTester || options.joinSeats === false ? [] : assignments).map(summary),
         // false: this account acts as one seat at a time (development testers, demo personas) and still switches seats.
         joined: !account.developmentTester && options.joinSeats !== false, seatIds: seats.map(x => x.id),
         // The signed-in person's name for the assignment switcher in the top bar (their own name only).
-        ...(account.displayName ? { name: account.displayName } : {}), ...(account.avatar ? { avatar: account.avatar } : {}) };
+        ...(account.displayName ? { name: account.displayName } : {}), ...(personaAvatar(account, development) ? { avatar: personaAvatar(account, development) } : {}) };
     },
     async select(raw: string, assignmentId: string) {
       const { account, session, assignments } = await context(raw);

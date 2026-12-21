@@ -161,6 +161,7 @@ import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl, offeringU
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
+import { eoFirstDay } from './eo-first-day.ts';
 import { districtsPanel, firstTempleWelcome, ministryImage, ministryNav, ministryOverview, ministryShell, modulePanel, scopeOf, templeDrawer } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -1611,7 +1612,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }));
           // The welcome card names the counter like the top bar does, never by its generated id.
           const ownCounter = active.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
-          return html(res, templeShell(active, t.visible, name, current, 'Overview', templeOverview(ownCounter ? { ...active, station: stationLabel(ownCounter) } : active, t.visible, name, search, status, ready, focus, t.identity?.name, today?.work, query.get('desk') === 'tasks'), view));
+          // RT1-D6: a new Executive Officer with nothing open yet is told what she looks after, her authority, who approves, and what to do first.
+          let firstDay = '';
+          if (active.role === 'executive-officer' && !search.trim() && registry && [...ready.values()].length && ![...ready.values()].some(r => r.open)) {
+            const rec = await registry.temple(session, active.institution).catch(() => null);
+            const order = rec?.changes.find(c => c.kind === 'officer' && c.status === 'approved')?.decision?.order;
+            const dc = await access.soleOfficer(session, rec?.temple.stateScope ?? '', active.jurisdiction).catch(() => null);
+            firstDay = eoFirstDay({ person: t.identity?.name, templeName: rec?.temple.name ?? name, templeId: rec?.temple.temple_id ?? active.institution, district: active.jurisdiction,
+              registryCode: rec?.temple.registryCode, ...(dc ? { dc: { name: dc.name, ...(dc.phone ? { phone: dc.phone } : {}) } } : {}), ...(order ? { order } : {}), closed: [...ready.values()].length });
+          }
+          const overview = templeOverview(ownCounter ? { ...active, station: stationLabel(ownCounter) } : active, t.visible, name, search, status, ready, focus, t.identity?.name, today?.work, query.get('desk') === 'tasks');
+          return html(res, templeShell(active, t.visible, name, current, 'Overview', firstDay ? overview.replace('<div class="overview temple-overview today"', firstDay + '<div class="overview temple-overview today"') : overview, view));
         }
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
@@ -2544,7 +2555,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (b && b !== 'onboard' && !((b === 'temples' || b === 'changes') && c)) return notFound();
           const temple = b === 'temples' ? await registry.temple(session, decodeURIComponent(c)) : undefined;
           if (temple && query.get('download') === 'officer-handoff') {
-            const note = officerHandoffText(temple.temple);
+            const note = officerHandoffText(temple.temple, !!active.soleOfficer);
             if (!note) return notFound();
             res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store',
               'Content-Disposition': `attachment; filename="${encodeURIComponent(temple.temple.id)}-officer-handoff.txt"` });
@@ -3389,7 +3400,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const duties = contractorBody && Array.isArray(contractorBody.duties) ? contractorBody.duties.slice(0, 5).map(d => field(d, 80)) : [];
           const enrollment = typeof body.enrollment === 'string' && body.enrollment.trim() ? field(body.enrollment, 120) : undefined;
           const mobile = typeof body.mobile === 'string' && body.mobile.trim() ? field(body.mobile, 16) : undefined;
-          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}), ...(mobile ? { mobile } : {}),
+          const email = typeof body.email === 'string' && body.email.trim() ? field(body.email, 120) : undefined;
+          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}), ...(mobile ? { mobile } : {}), ...(email ? { email } : {}),
             ...(kind === 'contractor' ? { contractor: { firm: contractorBody ? field(contractorBody.firm, 80) : '', duties } } : {}), ...(temple ? { temple } : {}) },
             (accountId, login) => credentials.register(accountId, login, password));
           return respond(res, 201, { ...added, ...(temple ? { drawerUrl: '/ministry/registry/temples/' + encodeURIComponent(temple) } : { drawerUrl: '/temple/staff#added-people' }) });

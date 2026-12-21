@@ -11,8 +11,10 @@ if owned server "$server_pat"; then refuse "the Red Team server is already runni
 # MongoDB
 if ! owned mongo "$mongo_pat"; then
   port_open 27117 && refuse "port 27117 is in use by a process that is not this tool's MongoDB. Free it or stop that process yourself."
-  "$MONGOD" --dbpath "$local_dir/mongo" --port 27117 --bind_ip 127.0.0.1 --fork --logpath "$local_dir/mongod.log" --logappend --pidfilepath "$pids/mongo.pid" >/dev/null
+  "$MONGOD" --dbpath "$local_dir/mongo" --port 27117 --bind_ip 127.0.0.1 --replSet rs0 --fork --logpath "$local_dir/mongod.log" --logappend --pidfilepath "$pids/mongo.pid" >/dev/null
 fi
+# The product writes in transactions, which need a replica set: a one-member set, initiated once (idempotent).
+(cd "$here/../server" && node dev/red-team/rs-init.mjs >/dev/null) || refuse "could not initiate the MongoDB replica set rs0."
 # ClickHouse
 if ! owned clickhouse "$ch_pat"; then
   port_open 8223 && refuse "port 8223 is in use by a process that is not this tool's ClickHouse."
@@ -31,7 +33,7 @@ port_open 8231 && refuse "port 8231 is in use by a process that is not this tool
 cd "$here/../server"
 echo $$ > "$pids/server.pid"
 MYPRAYER_REDTEAM=1 MYPRAYER_DEMO_MODE=local-stack MYPRAYER_ENVIRONMENT=development NODE_ENV=development \
-MONGODB_URI='mongodb://127.0.0.1:27117/?directConnection=true' MONGODB_DB=myprayer_local_redteam \
+MONGODB_URI='mongodb://127.0.0.1:27117/?replicaSet=rs0&directConnection=true' MONGODB_DB=myprayer_local_redteam \
 CLICKHOUSE_URL=http://127.0.0.1:8223 CLICKHOUSE_USER=default PORT=8231 PORTAL_ORIGIN=https://localhost:8232 \
 DEMO_PASSWORD="$(cat "$local_dir/login-password")" \
 exec node dev/red-team/stack.ts

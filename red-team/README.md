@@ -83,3 +83,12 @@ Open note: the Ministry audit page counts sign-in and page-read events as "visib
 | Environment, seed script, stack wiring, defect fixes | Sonnet 5.5 | Preferred Opus for implementation; this thread is pinned to Sonnet by the project's standing default. Substitution recorded. |
 | Browser validation | Sonnet 5.5 | as planned |
 | Research and gap analysis | not performed in Phase 0 | |
+
+## Phase 1: onboard the first temple
+Sri Vishnu Saraswathy Temple and its first Executive Officer, created by the Golden DC through the application only. Report, research and capability classification, journey report and screenshots are in `red-team/phase1/` (`REPORT.md`, `research-and-capabilities.md`, `journey-report.json`, `shots/`).
+```sh
+node dev/red-team/phase1/journey.mjs          # from a fresh reset: 17 steps + 9 negative scenarios, writes journey-report.json and shots/
+node dev/red-team/verify-clean.mjs --phase1   # 1 temple, 1 DC, 1 EO, 0 administrators and workers, 0 modules enabled
+node dev/red-team/restart-check.mjs snapshot  # then stop.sh, start.sh, restart-check.mjs compare, dev/red-team/phase1/after-restart.mjs
+```
+The stack's MongoDB now runs as a one-member replica set `rs0` (the product writes in transactions); `start.sh` initiates it once (`dev/red-team/rs-init.mjs`). Golden data: ITMS TM999001, temple id KAR-TM999001, EO `syn-meera-rao` (Meera Rao). Model for Phase 1: Sonnet 5.5 throughout.

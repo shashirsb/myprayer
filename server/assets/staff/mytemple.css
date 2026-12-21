@@ -1645,3 +1645,4 @@ body.app .first-welcome-counts dt{font-size:13px}
 body.app .first-welcome-counts dd{margin:2px 0 0;font-size:26px;font-weight:700}
 body.app .first-welcome-next h3{margin:0 0 4px;font-size:18px}
 body.app .first-welcome-next .button{display:inline-block;margin-top:10px}
+/* RT1-D6 */ body.app .first-welcome-next h3:not(:first-child){margin-top:14px}

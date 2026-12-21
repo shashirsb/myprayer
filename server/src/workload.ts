@@ -98,6 +98,8 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
           if (href === '/temple/tenders' && role === 'works-contractor') guidance.add('Ask the procurement officer to check your vendor and work order assignment.');
           return;
         }
+        // E-ticketing is not set up yet (the module is not open): there is nothing to count, which is not a failure (RT1-D5).
+        if (['catalogue_not_available', 'ticketing_not_available'].includes((err as { message?: string })?.message ?? '')) { checked.add(module); return; }
         if (decisions) incomplete = true;
         // A failed queue isn't an empty queue. Never echo service errors.
         unavailable.add(module);

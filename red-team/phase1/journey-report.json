@@ -1,0 +1,318 @@
+{
+  "at": "2026-12-21T11:59:33.088Z",
+  "passed": 26,
+  "total": 26,
+  "results": [
+    {
+      "name": "J01 DC signs in (password, camera) and sees the first-time welcome with true zeros",
+      "ok": true
+    },
+    {
+      "name": "J02 The onboarding page tells the sole District Commissioner the truth (he decides it himself; two recorded steps)",
+      "ok": true
+    },
+    {
+      "name": "N01 Missing mandatory information: the form is not sent and each empty field is named by the browser",
+      "ok": true,
+      "detail": "15 required fields"
+    },
+    {
+      "name": "N02 Invalid ITMS code is refused with a field message (form pattern and server)",
+      "ok": true,
+      "detail": "{\"error\":\"invalid_onboarding\"}"
+    },
+    {
+      "name": "N03 A jurisdiction outside Mysuru is refused",
+      "ok": true,
+      "detail": "{\"error\":\"permission_denied\"}"
+    },
+    {
+      "name": "N04 A rejected onboarding request creates no temple",
+      "ok": true
+    },
+    {
+      "name": "J03 DC sends the golden temple for approval through the form; it waits, no temple exists yet",
+      "ok": true
+    },
+    {
+      "name": "N05 Duplicate submission creates no second request and no duplicate temple",
+      "ok": true,
+      "detail": "{\"error\":\"change_already_pending\"}"
+    },
+    {
+      "name": "J04 DC approves it with a reason; the temple, its registry code and the audit record exist",
+      "ok": true
+    },
+    {
+      "name": "N06 A second temple with the same identifier is refused",
+      "ok": true
+    },
+    {
+      "name": "J05 DC adds Meera Rao (name, sign-in, temporary password, enrolment, mobile, e-mail) through the form",
+      "ok": true
+    },
+    {
+      "name": "N07 Before the appointment the EO has no operational access",
+      "ok": true,
+      "detail": {
+        "signIn": "https://localhost:8232/staff/sign-in",
+        "temple": 200,
+        "write": 401
+      }
+    },
+    {
+      "name": "J06 DC nominates Meera Rao as first EO",
+      "ok": true
+    },
+    {
+      "name": "N08 An invalid authority order is refused and the appointment stays pending",
+      "ok": true,
+      "detail": [
+        "no end date: Choose the date the order is valid until (after today), or leave all three order fields empty.",
+        "past end date: Choose the date the order is valid until (after today), or leave all three order fields empty.",
+        "short reference: Enter the government order reference (4 to 80 letters, digits, spaces, / . _ ( ) -), or leave all three order fields empty.",
+        "bad limit: Enter the limit in rupees (1 to 10,00,00,000), or leave it empty for no amount limit."
+      ]
+    },
+    {
+      "name": "J07 DC approves the appointment with a valid synthetic department order",
+      "ok": true
+    },
+    {
+      "name": "J08 EO signs in (password, camera) and lands in her own temple workspace",
+      "ok": true
+    },
+    {
+      "name": "J09 The EO first day: temple, authority and order, who approves (DC with phone), what to do first; no error banner",
+      "ok": true
+    },
+    {
+      "name": "J10 EO name and her own fictional avatar show consistently, different from the DC avatar",
+      "ok": true
+    },
+    {
+      "name": "J11 No operational module is enabled; every service is shown as not open",
+      "ok": true
+    },
+    {
+      "name": "N09 The EO cannot reach the Ministry",
+      "ok": true,
+      "detail": {
+        "page": 403,
+        "write": 403
+      }
+    },
+    {
+      "name": "J12 The EO modules page and Users & Roles page open without errors",
+      "ok": true
+    },
+    {
+      "name": "J13 DC sees the new temple, its EO and the officer handoff document",
+      "ok": true
+    },
+    {
+      "name": "J14 The org chart shows DC → EO for the temple",
+      "ok": true
+    },
+    {
+      "name": "J15 Audit lineage: propose, approve, person added, nominate, approve, each with actor and time",
+      "ok": true,
+      "detail": "137 registry events"
+    },
+    {
+      "name": "J16 Acceptance counts: 1 temple, 1 DC, 1 EO, 0 administrators, 0 workers, 0 modules enabled",
+      "ok": true,
+      "detail": {
+        "temples": 1,
+        "dc": 1,
+        "eo": 1,
+        "others": 0,
+        "accounts": 2,
+        "modulesEnabled": 0
+      }
+    },
+    {
+      "name": "J17 No console, page or network errors during the journey (expected refusals excluded)",
+      "ok": true
+    }
+  ],
+  "notes": [
+    {
+      "badOrder": "no end date",
+      "message": "Choose the date the order is valid until (after today), or leave all three order fields empty."
+    },
+    {
+      "badOrder": "past end date",
+      "message": "Choose the date the order is valid until (after today), or leave all three order fields empty."
+    },
+    {
+      "badOrder": "short reference",
+      "message": "Enter the government order reference (4 to 80 letters, digits, spaces, / . _ ( ) -), or leave all three order fields empty."
+    },
+    {
+      "badOrder": "bad limit",
+      "message": "Enter the limit in rupees (1 to 10,00,00,000), or leave it empty for no amount limit."
+    },
+    {
+      "handoff": "Executive officer setup for Sri Vishnu Saraswathy Temple\nTemple ID: KAR-TM999001\nRegistry code: TR-KARNATAKA-000001\nInternal temple ID: kar-tm999001\nJurisdiction: mysuru\nState scope: karnataka\nThe District Commissioner is the only Ministry officer: he adds the officer, nominates them and approves the appointment with the department order. Each step is recorded in the audit.\nAfter approval, the officer signs in with the sign-in name and temporary password given privately, passes the photo check and opens this temple's workspace.\nNothing is open yet. The officer asks to open each service from Mo"
+    },
+    {
+      "orgChart": "{\"temples\":[{\"id\":\"kar-tm999001\",\"name\":\"Sri Vishnu Saraswathy Temple\"}],\"chart\":{\"temple\":{\"id\":\"kar-tm999001\",\"name\":\"Sri Vishnu Saraswathy Temple\"},\"ministry\":{\"title\":\"District Commissioner\",\"people\":[{\"name\":\"Girish Bhat\",\"personId\":\"syn-girish-bhat\",\"you\":true}],\"note\":\"Opens and closes modules for the Ministry.\"},\"eo\":[{\"name\":\"Meera Rao\",\"personId\":\"syn-meera-rao\"}],\"side\":[],\"administrators\":[],\"modules\":[{\"key\":\"ticketing\",\"label\":\"E-tickets\",\"icon\":\"ticket\",\"adminRole\":\"ticketing-administrator\",\"creates\":[\"Darshan and seva list\",\"Prices and day limits\",\"Counters, and who sits at each\"],\"does\":[\"Sell tickets\",\"Scan tickets at the gate\",\"Hand over cash at day end\"],\"eo\":[\"New prices\",\"Refunds\"],\"adminLabel\":\"E-ticket administrator\",\"admins\":[],\"workers\":[]},{\"key\":\"funds\",\"label\":\"Donations & Hundi\",\"icon\":\"coin\",\"adminRole\":\"hundi-administrator\",\"creates\":[\"Hundis and count days\",\"Donation receipt setup\",\"Checks every count\"],\"does\":[\"Count hundis\",\"Issue donation receipts\"],\"eo\":[\"Count corrections\"],\"adminLabel\":\"Hundi administrator\",\"admins\":[],\"workers\":[]},{\"key\":\"accommodation\",\"label\":\"Accommodation\",\"icon\":\"bed\",\"adminRole\":\"accommodation-administrator\",\"creates\":[\"Guest houses and rooms\",\"Room prices\",\"Room blocks\"],\"does\":[\"Book, check in, check out\",\"Clean rooms\"],\"eo\":[\"Room prices\",\"Blocks\",\"Refunds\"],\"adminLabel\":\"Accommodation administrator\",\"admins\":[],\"workers\":[]},{\"key\":\"prasada\",\"label\":\"Prasada\",\"icon\":\"bowl\",\"adminRole\":\"prasada-administrator\","
+    },
+    {
+      "audit": [
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.onboard.propose:denied",
+        "registry.temple.onboard.propose:denied",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.onboard.propose:allowed",
+        "registry.temple.list:allowed",
+        "registry.change.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.onboard.reject:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:denied",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.onboard.propose:allowed",
+        "registry.temple.list:allowed",
+        "registry.change.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.onboard.propose:denied",
+        "registry.temple.onboard.approve:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.onboard.propose:denied",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "staff_account_added:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.officer.propose:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.officer.approve:denied",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.officer.approve:denied",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.officer.approve:denied",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.officer.approve:denied",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.officer.approve:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.read:allowed",
+        "registry.temple.read:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.read:allowed",
+        "registry.temple.onboard.propose:denied",
+        "registry.modules.read:allowed",
+        "registry.identity.read:allowed",
+        "registry.modules.read:allowed",
+        "registry.modules.read:allowed",
+        "registry.modules.read:allowed",
+        "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.list:allowed",
+        "registry.temple.read:allowed",
+        "registry.temple.list:allowed"
+      ]
+    }
+  ],
+  "errors": [
+    "400 https://localhost:8232/v1/registry/temples",
+    "403 https://localhost:8232/v1/registry/temples",
+    "404 https://localhost:8232/ministry/registry/temples/kar-tm999002",
+    "409 https://localhost:8232/v1/registry/temples",
+    "409 https://localhost:8232/v1/registry/temples",
+    "401 https://localhost:8232/v1/registry/temples",
+    "400 https://localhost:8232/v1/registry/changes/approve",
+    "400 https://localhost:8232/v1/registry/changes/approve",
+    "400 https://localhost:8232/v1/registry/changes/approve",
+    "400 https://localhost:8232/v1/registry/changes/approve",
+    "403 https://localhost:8232/ministry",
+    "403 https://localhost:8232/v1/registry/temples"
+  ]
+}
