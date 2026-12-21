@@ -2078,7 +2078,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const scope = t.templeScope;
             const people = { ...await access.roleHolders(session, active.institution, ['executive-officer', ...Object.keys(moduleAdministrators)]).catch(() => ({})),
               ...(scope?.stateScope ? await access.roleHolders(session, scope.stateScope, ['deputy-commissioner'], scope.jurisdiction).catch(() => ({})) : {}) };
-            return page((await templeModulesPage(hospitality.moduleCatalogue, hospitality.templeIdentity, session, people, navReach())).main);
+            { const m = await templeModulesPage(hospitality.moduleCatalogue, hospitality.templeIdentity, session, people, navReach()); return page(m.main, undefined, m.scripts); }
           }
           const extraPeople = a === 'ritual-operations' ? ritualPeople(await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({}))) : undefined;
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, extraPeople,

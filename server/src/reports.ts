@@ -18,6 +18,7 @@ import type { FundAccess, Operation } from './fund-core.ts';
 import type { HospitalityStore } from './hospitality-store.ts';
 import type { FundStore } from './funds-store.ts';
 import { effectiveTotal } from './funds-store.ts';
+import { denominations } from './fund-policy.ts';
 import type { BookingStore, Receipt } from './bookings.ts';
 import { admissionTicketNumber } from './bookings.ts';
 import type { LedgerEntry } from './settlement.ts';
@@ -42,6 +43,8 @@ export type ReportRow = {
   number: string; firstNumber: string; lastNumber: string; serialFrom: string; serialTo: string;
   day: string; at: string; quantity: number; amountMinor: number; refundMinor: number; netMinor: number;
   mode: string; counter: string; by: string; status: ReportStatus; channel: string; note: string;
+  // Shown in the transaction drawer only: the fund it went to, who paid (never a donor's name), and the source record's own page when it has one.
+  fund?: string; party?: string; recordHref?: string; reference?: string; photoHref?: string; counted?: { label: string; paise: number; pieces: number }[]; place?: string; openedDay?: string;
 };
 export type TransactionType = { id: string; label: string };
 // 'in': money collected (receipts, tickets, fees). 'out': money paid (supplier, contractor and works bills, scholarship payouts). A report never
@@ -156,13 +159,16 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       truncated ||= list.length >= sourceLimit;
       for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
         status: d.status === 'voided' ? 'voided' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
+        fund: d.fund.name, party: d.donorKind === 'anonymous' ? 'Anonymous donor' : d.donorDisplay, reference: d.paymentReference, photoHref: d.image ? '/temple/donations/receipts/' + encodeURIComponent(d.id) + '/image?v=' + d.image.version : undefined, recordHref: '/temple/donations/receipts/' + encodeURIComponent(d.id),
         note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
     }
     if (p.types.includes('hundi')) {
       const list = await options.funds.find('openings', { institution, openedAt: { $gte: istStart(p.from), $lte: istEnd(p.to) } }, sourceLimit);
       truncated ||= list.length >= sourceLimit;
       for (const o of list.filter(o => o.count)) rows.push(row({ module: 'donations', type: 'hundi', typeLabel: 'Hundi collection', item: 'Box ' + o.boxCode, number: o.number, at: o.openedAt,
-        amountMinor: effectiveTotal(o), status: o.status === 'counting' || o.status === 'awaiting_witness' ? 'pending' : 'completed', mode: 'Cash', by: o.count?.countedBy ?? o.preparedBy,
+        amountMinor: effectiveTotal(o), place: o.boxCode, openedDay: dayOfIso(o.openedAt), reference: o.acknowledgementNumber ?? o.remittance?.reference,
+        counted: denominations.map(dn => ({ label: dn.label, paise: dn.paise, pieces: (o.adjustments?.length ? o.adjustments[o.adjustments.length - 1].lines : o.count!.lines)[dn.key] ?? 0 })),
+        photoHref: o.image ? '/temple/hundi/openings/' + encodeURIComponent(o.id) + '/image?v=' + o.image.version : undefined, status: o.status === 'counting' || o.status === 'awaiting_witness' ? 'pending' : 'completed', mode: 'Cash', by: o.count?.countedBy ?? o.preparedBy,
         note: [o.status === 'remitted' && o.remittance ? 'Remitted ' + o.remittance.reference : o.status.replace('_', ' '), o.sealIntact ? '' : 'Seal not intact', o.adjustments?.length ? 'Adjusted after count' : ''].filter(Boolean).join(' · ') }));
     }
     return { rows, truncated };
@@ -245,7 +251,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     const list = await store.find('rentReceipts', { institution, receivedOn: { $gte: p.from, $lte: p.to } }, sourceLimit);
     const leases = new Map((await store.find('leases', { institution }, 5000)).map(l => [l.id, l]));
     const rows = list.map(r => row({ module: 'estate', type: 'rent', typeLabel: 'Rent receipts', item: leases.get(r.leaseId)?.number ?? r.leaseNumber, number: r.number,
-      at: r.recordedAt, day: r.receivedOn, amountMinor: r.amountMinor, mode: modeLabel(r.mode), by: r.recordedBy, note: `Lease ${r.leaseNumber} · period ${r.period} · demand ${r.demandNumber}` }));
+      at: r.recordedAt, day: r.receivedOn, amountMinor: r.amountMinor, mode: modeLabel(r.mode), by: r.recordedBy, party: 'Lease ' + r.leaseNumber, recordHref: '/temple/estate/receipts/' + encodeURIComponent(r.id), note: `Lease ${r.leaseNumber} · period ${r.period} · demand ${r.demandNumber}` }));
     return { rows, truncated: list.length >= sourceLimit };
   }
 
@@ -391,7 +397,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const { rows, truncated } = await collect(t.id, p);
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, rows: rows.length, netMinor: totals.netMinor, truncated }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), rows, totals, truncated };
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: op.actor.personId, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), rows, totals, truncated };
     },
     // The collection summary (report 2): one line per transaction type and item, subtotals per type and module, grand total.
     async summary(session: string, q: ReportQuery) {
@@ -402,7 +408,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const groups = summarize(rows, p.modules, p.types);
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, lines: groups.lines.length, netMinor: totals.netMinor, truncated, ministry }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
     },
     // Reports today: what came in and went out today and so far this month, per module, with the seva and darshan tickets of the day. Temple staff only (a
     // Ministry officer reads the summary of one temple at a time, never the day's lines). One evidenced read with counts and totals.

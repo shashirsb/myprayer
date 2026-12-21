@@ -101,7 +101,7 @@ test('secondary staff pages and nested module routes have orientation', async ()
   for (const file of readdirSync(src).filter(f => f.endsWith('.ts'))) {
     const source = readFileSync(new URL(file, src), 'utf8');
     for (const [, path] of source.matchAll(/['"`](\/(?:temple|ministry)\/[a-z][-a-z]*)/g)) {
-      if (path === '/ministry/art') continue;
+      if (path === '/ministry/art' || path === '/temple/logo') continue; // image routes, not pages
       if (!orientation(path, { role: '', permissions: [] })) missing.add(path);
     }
   }

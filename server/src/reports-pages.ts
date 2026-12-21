@@ -7,8 +7,9 @@ import { reportModules, allModules, allOut, directionOf, directionOfQuery, modul
 import type { Direction } from './reports.ts';
 import type { ReportQuery, Reports, ReportRow, SummaryModule, Totals } from './reports.ts';
 import { reportPdf } from './reports-pdf.ts';
-import type { PdfRow } from './reports-pdf.ts';
+import type { PdfRow, PdfReport } from './reports-pdf.ts';
 import { section } from './layout.ts';
+import { transactionSheet, reportSheet } from './reports-sheet.ts';
 import { longDay as weekdayLong, ministryLanding, reportsHome, todayPage, viewInfo, viewUrl } from './reports-board.ts';
 import type { View } from './reports-board.ts';
 
@@ -107,24 +108,71 @@ function summaryTable(groups: SummaryModule[], numbering: string, all: Totals | 
   return `<div class="table-wrap"><table class="report-table" data-report-summary><caption class="sr-only">${e(w.summary)}</caption><thead><tr>${head.map((h, i) => `<th scope="col"${num.has(i) ? ' class="num"' : ''}>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table></div>`;
 }
 
-function transactionTable(rows: ReportRow[], showModule: boolean, d: Direction) {
+function transactionTable(rows: ReportRow[], showModule: boolean, d: Direction, openAt: (r: ReportRow) => string) {
   const w = words(d);
   const head = ['Date', 'Time', ...(showModule ? ['Module'] : []), 'Type', w.item, w.number, 'Ticket numbers', 'Qty', d === 'out' ? 'Bill' : 'Amount', d === 'out' ? 'Paid' : 'Net', 'Mode', 'Counter', w.by, 'Status'];
   const numeric = new Set(showModule ? [7, 8, 9] : [6, 7, 8]);
   const body = rows.slice(0, screenRows).map(r => {
     const cells = [e(r.day), e(time(r.at)), ...(showModule ? [e(moduleById(r.module)?.label ?? r.module)] : []), e(r.typeLabel), e(r.item) + (r.note ? `<br><small>${e(r.note)}</small>` : ''),
-      e(r.number), r.firstNumber !== r.number || r.lastNumber !== r.number ? e(shortRange(r.firstNumber, r.lastNumber)) : '', String(r.quantity), rupees(r.amountMinor), rupees(r.netMinor), e(r.mode), e(r.counter), e(r.by),
+      `<a data-opens-drawer data-txn-open href="${e(openAt(r))}" aria-label="Open details of ${e(r.number)}">${e(r.number)}</a>`, r.firstNumber !== r.number || r.lastNumber !== r.number ? e(shortRange(r.firstNumber, r.lastNumber)) : '', String(r.quantity), rupees(r.amountMinor), rupees(r.netMinor), e(r.mode), e(r.counter), e(r.by),
       `<span class="chip chip-${r.status === 'completed' ? 'ok' : r.status === 'pending' ? 'warn' : 'neutral'}">${e(statusText(r.status))}</span>`];
     const itemAt = showModule ? 4 : 3;
-    return `<tr data-transaction="${e(r.number)}:${r.status}">${cells.map((c, i) => `<td${numeric.has(i) ? ' class="num"' : i === itemAt ? ' class="report-wrap"' : ''}>${c}</td>`).join('')}</tr>`;
+    return `<tr data-transaction="${e(r.number)}:${r.status}" data-txn-row>${cells.map((c, i) => `<td${numeric.has(i) ? ' class="num"' : i === itemAt ? ' class="report-wrap"' : ''}>${c}</td>`).join('')}</tr>`;
   });
   return `<div class="table-wrap"><table class="report-table" data-report-transactions><caption class="sr-only">Transactions</caption><thead><tr>${head.map((h, i) => `<th scope="col"${numeric.has(i) ? ' class="num"' : ''}>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table></div>` +
     (rows.length > screenRows ? `<p class="note" data-report-cut="${rows.length}">The first ${screenRows} of ${rows.length.toLocaleString('en-IN')} transactions are shown. The PDF and CSV have all of them.</p>` : '');
 }
 
-const downloads = (base: string, qs: string) => `<p class="report-downloads"><a class="btn" href="${e(base)}/report.pdf?${e(qs)}" data-report-pdf>Download PDF (print)</a> <a class="btn btn-secondary" href="${e(base)}/report.csv?${e(qs)}" data-report-csv>Download CSV (Excel)</a></p>`;
 
-export async function reportsPage(svc: Reports, session: string, q: URLSearchParams, ministry = false, view?: View): Promise<{ main: Panel; scripts: string[] }> {
+// ---- One transaction in the right drawer, with an A4 print for every type except seva and darshan (which keep their ticket printing). ----
+const txnKey = (r: ReportRow) => [r.module, r.type, r.number].join('|');
+const noA4 = new Set(['seva', 'darshan']);
+// The module's own page, for the person who wants the source record (each page keeps its own access rules).
+const sourcePage: Record<string, string> = { eticket: '/temple/counter', donations: '/temple/donations', accommodation: '/temple/accommodation', prasada: '/temple/prasada', amenities: '/temple/amenities',
+  estate: '/temple/estate', festivals: '/temple/festivals', institutions: '/temple/institutions', 'deity-visits': '/temple/deity-visits', 'procurement-paid': '/temple/procurement',
+  'works-paid': '/temple/tenders', 'sanitation-paid': '/temple/sanitation/contracts', 'scholarships-paid': '/temple/institutions', 'refunds-paid': '/temple/counter' };
+const channelText = (c: string) => c === 'online' ? 'Online (devotee paid on the website)' : c === 'counter' ? 'Counter' : c;
+const stamp = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST';
+// Every field of the row as label and value pairs, in reading order; the screen drawer and the A4 sheet show the same list.
+function txnFields(r: ReportRow, t: { temple: { name: string; registryCode: string } }, out: boolean): [string, string][] {
+  const w = words(out ? 'out' : 'in');
+  const notes = r.note ? r.note.split(' · ').filter(Boolean) : [];
+  const f: [string, string | undefined][] = [
+    ['Date', longDay(r.day)], ['Time', time(r.at) + ' IST'], ['Module', moduleById(r.module)?.label ?? r.module], ['Type', r.typeLabel],
+    [out ? 'Payee' : 'Item', r.item], ...(r.party ? [['Party', r.party] as [string, string]] : []), ...(r.fund ? [['Fund', r.fund] as [string, string]] : []),
+    [w.number, r.number], ['Ticket or serial numbers', r.firstNumber !== r.number || r.lastNumber !== r.number ? range(r.firstNumber, r.lastNumber) : undefined], ['Quantity', String(r.quantity)],
+    ['Money', out ? 'Money out (paid)' : 'Money in (collected)'], [out ? 'Bill amount' : 'Amount', rupees(r.amountMinor)], [out ? 'Deductions' : 'Refunded', rupees(r.refundMinor)], [out ? 'Paid' : 'Net', rupees(r.netMinor)],
+    ['Payment mode', r.mode || undefined], ['Counter', r.counter || undefined], [w.by, r.by || undefined], ['Channel', r.channel ? channelText(r.channel) : undefined], ['Status', statusText(r.status)],
+    ['Notes', notes.length ? notes.join('; ') : undefined], ['Temple', `${t.temple.name} (${t.temple.registryCode})`],
+  ];
+  return f.filter((x): x is [string, string] => !!x[1]);
+}
+function transactionDrawer(r: ReportRow, t: Transactions, closeTo: string, back: string) {
+  const out = directionOfQuery(r.module) === 'out' || moduleById(r.module)?.direction === 'out';
+  const fields = txnFields(r, t, out);
+  const dl = `<dl class="txn-fields" data-txn-fields>${fields.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>`;
+  const a4 = !noA4.has(r.type);
+  const sheet = transactionSheet(r, { temple: t.temple, printed: stamp(t.generatedAt), by: t.by, out, statusLabel: statusText(r.status), fields });
+  const source = recordLink(r);
+  const printBlock = a4
+    ? `<p class="txn-actions"><button type="button" data-txn-print>Print (A4)</button> <small>Prints this transaction on one A4 page, or choose Save as PDF.</small></p>${sheet}`
+    : `<p class="note txn-ticket-note" data-txn-ticket-print>Seva and darshan tickets keep their own ticket printing (counter printing and approved reprints). No A4 print is offered for them here.</p>`;
+  const body = `<div class="txn-drawer" data-txn-drawer="${e(r.number)}"><p class="txn-big" data-txn-amount="${r.netMinor}"><span>${out ? 'Paid' : 'Net'}</span> ${rupees(r.netMinor)}</p>${printBlock}${r.photoHref ? `<figure class="txn-photo" data-txn-photo><img src="${e(r.photoHref)}" alt="Photo attached to ${e(r.number)}"><figcaption>Photo attached to this transaction</figcaption></figure>` : ''}${dl}${source}</div>`;
+  return drawer({ id: 'txn-title', title: r.number, subtitle: `${r.typeLabel} · ${longDay(r.day)} ${time(r.at)}`, close: closeTo, back, backLabel: 'Every transaction', size: 'wide',
+    status: `<span class="chip chip-${r.status === 'completed' ? 'ok' : r.status === 'pending' ? 'warn' : 'neutral'}">${e(statusText(r.status))}</span>`, body });
+}
+function recordLink(r: ReportRow) {
+  const href = r.recordHref ?? sourcePage[r.module];
+  if (!href) return '';
+  return `<p class="txn-source"><a class="button btn-secondary" href="${e(href)}" data-txn-source>${r.recordHref ? 'Open the source record' : 'Open the ' + e(moduleById(r.module)?.label ?? 'module') + ' page'}</a> <small>${r.recordHref ? 'The receipt in its own module.' : 'Where this was recorded. It opens only for people who work in that module.'}</small></p>`;
+}
+
+// "Download PDF" is now the A4 print of the report (ledger format, Kannada heading, Save as PDF in the print dialog): the old PDF writer had no Kannada font.
+const downloads = (base: string, qs: string, sheet?: string, id = 'all') => `<p class="report-downloads">` +
+  (sheet ? `<button type="button" class="btn" data-report-print="${e(id)}">Print or save as PDF (A4)</button>${sheet}` : `<a class="btn" href="${e(base)}/report.pdf?${e(qs)}" data-report-pdf>Download PDF (print)</a>`) +
+  ` <a class="btn btn-secondary" href="${e(base)}/report.csv?${e(qs)}" data-report-csv>Download CSV (Excel)</a></p>`;
+
+export async function reportsPage(svc: Reports, session: string, q: URLSearchParams, ministry = false, view?: View): Promise<{ main: Panel; drawer?: Panel; scripts: string[] }> {
   const start = await svc.start(session);
   // The bare address is "Reports today" (temple) or the list of temples in the area (Ministry); anything that names a report runs it.
   if (!view && !asksForReport(q) && (!ministry || !q.has('temple'))) {
@@ -138,6 +186,8 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
   const temple = ministry ? (query.temple ?? start.temples[0]?.id) : undefined;
   const kind: Kind = ministry ? 'summary' : query.report;
   let body = '';
+  let asked: string | null = null;
+  let detail: Panel | undefined;
   const intro = ministry
     ? '<p class="note">Collection summary of a temple in your area: one line per transaction type with the first and last receipt or ticket number, the count and the total. Individual transactions stay with the temple.</p>'
     : `<p class="note">${view ? viewInfo[view].lead : 'Every money transaction of the temple in one place. Choose <strong>Collection summary</strong> for the register (first and last ticket number, count and total for each seva, darshan and other type), or <strong>Every transaction</strong> for each receipt on its own line. Both download as a PDF for printing and as CSV for Excel.'}</p>`;
@@ -153,6 +203,7 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
   const label = moduleName(result.module);
   const dir = directionOfQuery(result.module), w = words(dir);
   const heading = `${kind === 'summary' ? w.summary : w.list}: ${label}, ${period(result.from, result.to)}`;
+  const sheetCtx = { id: 'all', temple: result.temple, by: result.by, generated: stamp(result.generatedAt) };
   const cut = result.truncated ? '<p class="note" data-report-truncated>This period has more records than one report reads. Choose a shorter period for a complete report.</p>' : '';
   if (kind === 'summary') {
     const s = result as Summary;
@@ -160,19 +211,64 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
     // Seva and darshan are kept apart on their own page: one card per type, each with its own downloads.
     const split = view === 'tickets' && s.module === 'eticket' && s.groups[0]?.types.length > 1;
     const content = split ? s.groups[0].types.map(t => `<div class="report-type" data-ticket-type="${e(t.type)}"><h3>${e(t.typeLabel)}: ${t.quantity.toLocaleString('en-IN')} tickets, ${rupees(t.netMinor)}</h3>` +
-      downloads(base, queryString(kind, { module: s.module, types: [t.type], from: s.from, to: s.to }, false, temple)).replace('Download PDF (print)', `${t.typeLabel} PDF (print)`).replace('Download CSV (Excel)', `${t.typeLabel} CSV (Excel)`) +
+      downloads(base, queryString(kind, { module: s.module, types: [t.type], from: s.from, to: s.to }, false, temple), reportSheet(summaryDoc({ ...s, groups: [{ ...s.groups[0], types: [t], receipts: t.receipts, quantity: t.quantity, grossMinor: t.grossMinor, refundMinor: t.refundMinor, netMinor: t.netMinor }], totals: t } as Summary), { ...sheetCtx, id: t.type }), t.type).replace('Print or save as PDF (A4)', `${t.typeLabel} print (A4)`).replace('Download CSV (Excel)', `${t.typeLabel} CSV (Excel)`) +
       summaryTable([{ ...t, label: t.typeLabel, types: [t] } as unknown as SummaryModule], numbering, null, dir, false) + '</div>').join('') : summaryTable(s.groups, numbering, s.totals, dir);
-    body = intro + form + section(heading, totalsStrip(s.totals, dir) + downloads(base, qs) + cut + content, { id: 'report-result' });
+    body = intro + form + section(heading, totalsStrip(s.totals, dir) + downloads(base, qs, reportSheet(summaryDoc(s), { ...sheetCtx, id: 'all' })) + cut + content, { id: 'report-result' });
   } else {
     const t = result as Transactions;
-    body = intro + form + section(heading, totalsStrip(t.totals, dir) + downloads(base, qs) + cut +
-      (t.rows.length ? transactionTable(t.rows, t.module === allModules || t.module === allOut, dir) : '<p class="empty">No transaction in this period for the types chosen.</p>'), { id: 'report-result' });
+    const listUrl = `${action}?${qs}`;
+    const openAt = (r: ReportRow) => `${listUrl}&txn=${encodeURIComponent(txnKey(r))}`;
+    body = intro + form + section(heading, totalsStrip(t.totals, dir) + downloads(base, qs, reportSheet(transactionsDoc(t), { ...sheetCtx, id: 'all' })) + cut +
+      (t.rows.length ? transactionTable(t.rows, t.module === allModules || t.module === allOut, dir, openAt) : '<p class="empty">No transaction in this period for the types chosen.</p>'), { id: 'report-result' });
+    asked = q.get('txn');
+    if (asked) { const found = t.rows.find(r => txnKey(r) === asked); if (found) detail = transactionDrawer(found, t, listUrl, listUrl); }
   }
   const title = view ? viewInfo[view].title : kind === 'transactions' ? (dir === 'out' ? 'Payments, one by one' : 'Every transaction') : dir === 'out' ? 'Money out' : ministry ? 'Collection summary' : 'Collection register';
-  return { main: drawer({ id: 'page-title', title, subtitle: `${result.temple.name} · ${period(result.from, result.to)}`, close: ministry ? '/ministry' : '/temple', ...back, body }), scripts: ['/staff/reports.js'] };
+  return { main: drawer({ id: 'page-title', title, subtitle: `${result.temple.name} · ${period(result.from, result.to)}`, close: ministry ? '/ministry' : '/temple', ...back, body }), ...(detail ? { drawer: detail } : {}), scripts: ['/staff/reports.js'] };
 }
 
 // ---- Downloads: the same report as CSV or a print-ready PDF. ----
+export function summaryDoc(s: Summary): PdfReport {
+  const dir = directionOfQuery(s.module), w = words(dir);
+  const numbering = s.module === allModules || s.module === allOut ? 'number' : (moduleById(s.module)?.numbering ?? 'Number').toLowerCase();
+  const sh = shortNo(s.temple.registryCode);
+  const tables = s.groups.map(m => {
+    const rows: PdfRow[] = [];
+    for (const t of m.types) {
+      if (!t.lines.length) rows.push({ cells: [t.typeLabel, 'Nothing in this period', '', '', '0', '0', rs(0), rs(0), rs(0)] });
+      for (const l of t.lines) rows.push({ cells: [t.typeLabel, l.item, sh(l.firstNumber), sh(l.lastNumber), String(l.receipts), String(l.quantity), rs(l.grossMinor), rs(l.refundMinor), rs(l.netMinor)] });
+      if (t.lines.length > 1) rows.push({ style: 'subtotal', cells: [t.typeLabel + ' subtotal', '', '', '', String(t.receipts), String(t.quantity), rs(t.grossMinor), rs(t.refundMinor), rs(t.netMinor)] });
+    }
+    rows.push({ style: 'total', cells: [m.label + ' total', '', '', '', String(m.receipts), String(m.quantity), rs(m.grossMinor), rs(m.refundMinor), rs(m.netMinor)] });
+    return { heading: m.label, rows, columns: [{ label: 'Transaction type', width: 92 }, { label: w.item, width: 150 }, { label: 'First ' + numbering, width: 140 }, { label: 'Last ' + numbering, width: 140 },
+      { label: 'Txns', width: 40, align: 'right' as const }, { label: 'Qty', width: 44, align: 'right' as const }, { label: w.collected, width: 62, align: 'right' as const },
+      { label: w.refunded, width: 52, align: 'right' as const }, { label: w.net, width: 62, align: 'right' as const }] };
+  });
+  const grand = s.groups.length > 1 ? [{ heading: dir === 'out' ? 'All money out' : 'All money in', columns: [{ label: '', width: 562 }, { label: 'Txns', width: 40, align: 'right' as const }, { label: 'Qty', width: 44, align: 'right' as const },
+    { label: w.collected, width: 62, align: 'right' as const }, { label: w.refunded, width: 52, align: 'right' as const }, { label: w.net, width: 62, align: 'right' as const }],
+    rows: [{ style: 'total' as const, cells: [dir === 'out' ? 'All money out total' : 'All money in total', String(s.totals.receipts), String(s.totals.quantity), rs(s.totals.grossMinor), rs(s.totals.refundMinor), rs(s.totals.netMinor)] }] }] : [];
+  return { title: `${s.temple.name}: ${w.summary.toLowerCase()}`, lines: [`Registry code ${s.temple.registryCode} (numbers below are shown without this prefix)`, `Module: ${moduleName(s.module)}`, `Period: ${period(s.from, s.to)} (IST). Amounts in rupees.`,
+      `Generated ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s.generatedAt))} IST by ${s.by}`],
+      tables: [...tables, ...grand], notes: [dir === 'out' ? 'Paid = bill amount less deductions kept back (TDS, retention). Bills are dated by the day they were paid.' : 'Net collection = collected less refunds. Cancelled and voided receipts are counted but collect nothing.', ...(s.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
+      signatures, footer: `${s.temple.name} (${s.temple.registryCode}) - ${w.summary.toLowerCase()} ${s.from} to ${s.to}` };
+}
+
+export function transactionsDoc(t: Transactions): PdfReport {
+  const tdir = directionOfQuery(t.module), tw = words(tdir);
+  const sh = shortNo(t.temple.registryCode);
+  const rows: PdfRow[] = t.rows.map(r => ({ cells: [r.day, time(r.at), r.typeLabel, r.item, sh(r.number), r.firstNumber !== r.number || r.lastNumber !== r.number ? shortRange(sh(r.firstNumber), sh(r.lastNumber)) : '', String(r.quantity),
+    rs(r.amountMinor), rs(r.netMinor), r.mode, statusText(r.status)] }));
+  rows.push({ style: 'total', cells: ['Total', '', `${t.totals.receipts} ${tw.unit}`, '', '', '', String(t.totals.quantity), rs(t.totals.grossMinor), rs(t.totals.netMinor), '', ''] });
+  return { title: `${t.temple.name}: ${tw.list.toLowerCase()}`, lines: [`Registry code ${t.temple.registryCode} (numbers below are shown without this prefix)`, `Module: ${moduleName(t.module)}; types: ${t.types.map(x => reportModules.flatMap(m => m.types).find(y => y.id === x)?.label ?? x).join(', ')}`,
+    `Period: ${period(t.from, t.to)} (IST). Amounts in rupees.`, `Generated ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(t.generatedAt))} IST by ${t.by}`],
+    tables: [{ columns: [{ label: 'Date', width: 50 }, { label: 'Time', width: 28 }, { label: 'Type', width: 60 }, { label: tw.item, width: 104 }, { label: tw.number, width: 104 },
+      { label: 'Ticket numbers', width: 182 }, { label: 'Qty', width: 28, align: 'right' }, { label: tdir === 'out' ? 'Bill' : 'Amount', width: 56, align: 'right' }, { label: tdir === 'out' ? 'Paid' : 'Net', width: 56, align: 'right' },
+      { label: 'Mode', width: 44 }, { label: 'Status', width: 50 }], rows }],
+    notes: [tdir === 'out' ? `Deductions kept back (TDS, retention): Rs. ${rs(t.totals.refundMinor)}. Paid = bill less deductions.` : `Refunded: Rs. ${rs(t.totals.refundMinor)}. Net = amount less refunds; cancelled and voided receipts collect nothing.`, ...(t.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
+    signatures, footer: `${t.temple.name} (${t.temple.registryCode}) - ${tw.list.toLowerCase()} ${t.from} to ${t.to}` };
+}
+
+
 const signatures = ['Prepared by (name, date)', 'Checked by accountant', 'Executive Officer'];
 export async function reportFile(svc: Reports, session: string, q: URLSearchParams, format: 'csv' | 'pdf', ministry = false) {
   const query = queryOf(q);
@@ -182,43 +278,13 @@ export async function reportFile(svc: Reports, session: string, q: URLSearchPara
     const dir = directionOfQuery(s.module), w = words(dir);
     const name = `${dir === 'out' ? 'payments-summary' : 'collection-summary'}-${s.module}-${s.from}-${s.to}`;
     if (format === 'csv') return { type: 'text/csv; charset=utf-8', body: '﻿' + summaryCsv(s), filename: name + '.csv' };
-    const numbering = s.module === allModules || s.module === allOut ? 'number' : (moduleById(s.module)?.numbering ?? 'Number').toLowerCase();
-    const sh = shortNo(s.temple.registryCode);
-    const tables = s.groups.map(m => {
-      const rows: PdfRow[] = [];
-      for (const t of m.types) {
-        if (!t.lines.length) rows.push({ cells: [t.typeLabel, 'Nothing in this period', '', '', '0', '0', rs(0), rs(0), rs(0)] });
-        for (const l of t.lines) rows.push({ cells: [t.typeLabel, l.item, sh(l.firstNumber), sh(l.lastNumber), String(l.receipts), String(l.quantity), rs(l.grossMinor), rs(l.refundMinor), rs(l.netMinor)] });
-        if (t.lines.length > 1) rows.push({ style: 'subtotal', cells: [t.typeLabel + ' subtotal', '', '', '', String(t.receipts), String(t.quantity), rs(t.grossMinor), rs(t.refundMinor), rs(t.netMinor)] });
-      }
-      rows.push({ style: 'total', cells: [m.label + ' total', '', '', '', String(m.receipts), String(m.quantity), rs(m.grossMinor), rs(m.refundMinor), rs(m.netMinor)] });
-      return { heading: m.label, rows, columns: [{ label: 'Transaction type', width: 92 }, { label: w.item, width: 150 }, { label: 'First ' + numbering, width: 140 }, { label: 'Last ' + numbering, width: 140 },
-        { label: 'Txns', width: 40, align: 'right' as const }, { label: 'Qty', width: 44, align: 'right' as const }, { label: w.collected, width: 62, align: 'right' as const },
-        { label: w.refunded, width: 52, align: 'right' as const }, { label: w.net, width: 62, align: 'right' as const }] };
-    });
-    const grand = s.groups.length > 1 ? [{ heading: dir === 'out' ? 'All money out' : 'All money in', columns: [{ label: '', width: 562 }, { label: 'Txns', width: 40, align: 'right' as const }, { label: 'Qty', width: 44, align: 'right' as const },
-      { label: w.collected, width: 62, align: 'right' as const }, { label: w.refunded, width: 52, align: 'right' as const }, { label: w.net, width: 62, align: 'right' as const }],
-      rows: [{ style: 'total' as const, cells: [dir === 'out' ? 'All money out total' : 'All money in total', String(s.totals.receipts), String(s.totals.quantity), rs(s.totals.grossMinor), rs(s.totals.refundMinor), rs(s.totals.netMinor)] }] }] : [];
-    const body = reportPdf({ title: `${s.temple.name}: ${w.summary.toLowerCase()}`, lines: [`Registry code ${s.temple.registryCode} (numbers below are shown without this prefix)`, `Module: ${moduleName(s.module)}`, `Period: ${period(s.from, s.to)} (IST). Amounts in rupees.`,
-      `Generated ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s.generatedAt))} IST by ${s.by}`],
-      tables: [...tables, ...grand], notes: [dir === 'out' ? 'Paid = bill amount less deductions kept back (TDS, retention). Bills are dated by the day they were paid.' : 'Net collection = collected less refunds. Cancelled and voided receipts are counted but collect nothing.', ...(s.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
-      signatures, footer: `${s.temple.name} (${s.temple.registryCode}) - ${w.summary.toLowerCase()} ${s.from} to ${s.to}` });
+    const body = reportPdf(summaryDoc(s));
     return { type: 'application/pdf', body, filename: name + '.pdf' };
   }
   const t = await svc.transactions(session, query);
   const tdir = directionOfQuery(t.module), tw = words(tdir);
   const name = `${tdir === 'out' ? 'payments' : 'transactions'}-${t.module}-${t.from}-${t.to}`;
   if (format === 'csv') return { type: 'text/csv; charset=utf-8', body: '﻿' + transactionsCsv(t), filename: name + '.csv' };
-  const sh = shortNo(t.temple.registryCode);
-  const rows: PdfRow[] = t.rows.map(r => ({ cells: [r.day, time(r.at), r.typeLabel, r.item, sh(r.number), r.firstNumber !== r.number || r.lastNumber !== r.number ? shortRange(sh(r.firstNumber), sh(r.lastNumber)) : '', String(r.quantity),
-    rs(r.amountMinor), rs(r.netMinor), r.mode, statusText(r.status)] }));
-  rows.push({ style: 'total', cells: ['Total', '', `${t.totals.receipts} ${tw.unit}`, '', '', '', String(t.totals.quantity), rs(t.totals.grossMinor), rs(t.totals.netMinor), '', ''] });
-  const body = reportPdf({ title: `${t.temple.name}: ${tw.list.toLowerCase()}`, lines: [`Registry code ${t.temple.registryCode} (numbers below are shown without this prefix)`, `Module: ${moduleName(t.module)}; types: ${t.types.map(x => reportModules.flatMap(m => m.types).find(y => y.id === x)?.label ?? x).join(', ')}`,
-    `Period: ${period(t.from, t.to)} (IST). Amounts in rupees.`, `Generated ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(t.generatedAt))} IST by ${t.by}`],
-    tables: [{ columns: [{ label: 'Date', width: 50 }, { label: 'Time', width: 28 }, { label: 'Type', width: 60 }, { label: tw.item, width: 104 }, { label: tw.number, width: 104 },
-      { label: 'Ticket numbers', width: 182 }, { label: 'Qty', width: 28, align: 'right' }, { label: tdir === 'out' ? 'Bill' : 'Amount', width: 56, align: 'right' }, { label: tdir === 'out' ? 'Paid' : 'Net', width: 56, align: 'right' },
-      { label: 'Mode', width: 44 }, { label: 'Status', width: 50 }], rows }],
-    notes: [tdir === 'out' ? `Deductions kept back (TDS, retention): Rs. ${rs(t.totals.refundMinor)}. Paid = bill less deductions.` : `Refunded: Rs. ${rs(t.totals.refundMinor)}. Net = amount less refunds; cancelled and voided receipts collect nothing.`, ...(t.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
-    signatures, footer: `${t.temple.name} (${t.temple.registryCode}) - ${tw.list.toLowerCase()} ${t.from} to ${t.to}` });
+  const body = reportPdf(transactionsDoc(t));
   return { type: 'application/pdf', body, filename: name + '.pdf' };
 }

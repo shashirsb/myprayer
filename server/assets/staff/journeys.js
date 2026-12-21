@@ -17,7 +17,7 @@ function path(name, hint, ...parts) {
   });
 }
 path('Module activation', 'The module administrator asks, the Executive Officer approves, then the District Commissioner approves and the module opens or closes.', ['Request or withdraw','module-request module-request-withdraw module-open-request module-close-request'], ['Executive Officer approves','module-request-eo-approve module-request-eo-back'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
-path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
+path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft /v1/temple-identity/logo'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
 path('Workflow verification','If you hold both duties, submission goes directly to the Executive Officer. Mandatory checks still apply.', ['Find the request',''],['Check details','workflow-verify'],['Decide','']);
 path('Users and roles', 'Users & Roles → Add a person, or Change roles on a person. Ticking a role asks the Executive Officer; unticking ends it at once. What the Executive Officer changes works at once.', ['Add or change','user-add user-roles user-remove'], ['EO approval','user-approve user-return']);
 path('Staff access', 'Staff and roster → Add a staff member → Create account. In People added, choose Propose a role. Select the counter when proposing a cashier assignment. Leave Ministry review off unless required. After verification the Executive Officer approves. If selected, the District Commissioner then decides under Ministry → Staff approvals.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['EO approval','roster-approve roster-reject roster-return'], ['Ministry if required','first-hire-approve first-hire-reject']);
@@ -311,6 +311,7 @@ const results = {
   'refund-request': 'Request recorded. Check the decision before taking further action.',
   '/v1/ticketing/tariffs/approve': 'Tariff approved. This decision covers the price only. Check the offering status for the next step.',
   '/v1/catalogue/offerings/submit': 'Offering sent to the Ministry. The Catalogue Reviewer can now decide it in the review queue.',
+  '/v1/temple-identity/logo': 'Temple logo saved. Receipts and records now print it.',
   '/v1/ticketing/tariffs': 'Price proposed. An independent Appointed Administrator reviews it. See Next step for the contact.',
 };
 export function outcome(name, action, result) {

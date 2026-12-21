@@ -1497,3 +1497,136 @@ body.signin .signin-tag{font-size:clamp(16.5px,1.125vw,21px)}
   body.signin .signin-word{order:1;margin:0;text-align:left;font-size:clamp(22px,2.3vw,36px);white-space:nowrap}
   body.signin .signin-tag{order:2;margin:0;max-width:52%;text-align:right;font-size:clamp(18px,1.6vw,26px);line-height:1.2}
 }
+
+/* Every transaction: the row opens a right drawer; Print gives one A4 page. Colours: black, white, red, yellow and their shades only. */
+tr[data-txn-row]{cursor:pointer}
+tr[data-txn-row]:hover td,tr[data-txn-row][data-row-current] td{background:#fff3c4}
+tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:underline;text-decoration-color:#c8102e;text-underline-offset:3px}
+.txn-drawer .txn-big{margin:0 0 10px;font-size:30px;font-weight:800;color:#1a1a1a}
+.txn-drawer .txn-big span{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#555;margin-right:8px}
+.txn-fields{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 22px;margin:14px 0;padding:14px 16px;background:#fff;border:1px solid #1a1a1a;border-left:6px solid #f6c90e;border-radius:8px}
+.txn-fields dt{font-weight:700;color:#444}
+.txn-fields dd{margin:0;overflow-wrap:anywhere}
+@media (min-width:1100px){.txn-fields{grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr)}}
+.txn-actions{margin:6px 0}
+.txn-actions button{background:#1a1a1a;color:#fff;border:2px solid #1a1a1a;border-radius:8px;padding:10px 20px;font-weight:700;cursor:pointer}
+.txn-actions button:hover{background:#c8102e;border-color:#c8102e}
+.txn-ticket-note{border-left:6px solid #c8102e;background:#fff3c4;padding:10px 14px;border-radius:6px;color:#1a1a1a}
+.txn-sheet,#txn-print-root{display:none}
+@page txn{size:A4 portrait;margin:9mm}
+@page rpt{size:A4 landscape;margin:9mm}
+@media print{
+  body.printing-txn>*:not(#txn-print-root),body.printing-txn dialog,body.printing-txn aside[data-drawer]{display:none!important}
+  body.printing-txn{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.printing-txn #txn-print-root{display:block;page:txn;color:#000;background:#fff;font:12pt/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  #txn-print-root .txn-sheet{display:block;position:relative;width:100%;min-height:262mm;box-sizing:border-box;break-inside:avoid;page-break-after:avoid;border:1.2pt solid #000;outline:.4pt solid #000;outline-offset:1.2mm;padding:6mm 8mm 4mm;overflow:hidden}
+  #txn-print-root .txn-sheet>*{position:relative}
+  #txn-print-root p{margin:0 0 1.2mm}
+  #txn-print-root .rc-watermark{position:absolute!important;left:50%;top:52%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;opacity:.07;z-index:0;pointer-events:none}
+  #txn-print-root .rc-head{display:flex;justify-content:space-between;gap:6mm;align-items:flex-start}
+  #txn-print-root .rc-left{width:60mm}
+  #txn-print-root .rc-logo{display:block;width:24mm;height:24mm;object-fit:contain;margin-bottom:2mm}
+  #txn-print-root .rc-barcode{display:block;width:58mm;height:11mm}
+  #txn-print-root .rc-no-code{font:8.5pt/1.2 ui-monospace,Menlo,monospace;word-break:break-all;margin-top:1mm;color:#222}
+  #txn-print-root .rc-mid{flex:1;text-align:center}
+  #txn-print-root .rc-kn{font-size:11pt}
+  #txn-print-root .rc-state{display:flex;justify-content:center;align-items:center;gap:3mm;font-size:17pt}
+  #txn-print-root .rc-state img{width:12mm;height:12mm}
+  #txn-print-root .rc-dept{font-size:11.5pt;margin:1mm 0 3mm}
+  #txn-print-root .rc-temple{font-size:15pt;font-weight:800;letter-spacing:.01em}
+  #txn-print-root .rc-place{font-size:10.5pt}
+  #txn-print-root .rc-code{font-size:8.5pt;color:#444;letter-spacing:.04em}
+  #txn-print-root .rc-rule{height:1.6mm;margin:3mm 0 3mm;border-top:2.2pt solid #c8102e;border-bottom:.6pt solid #000}
+  #txn-print-root .rc-title{margin:0 0 3mm;padding:2.2mm;border:1.5pt solid #000;outline:.5pt solid #000;outline-offset:.9mm;text-align:center;font-size:16pt;letter-spacing:.03em}
+  #txn-print-root .rc-meta{display:grid;grid-template-columns:2.2fr 1fr 1fr;border:.7pt solid #000;margin-bottom:2.5mm}
+  #txn-print-root .rc-cell{padding:1.8mm 3mm;border-right:.7pt solid #000}
+  #txn-print-root .rc-cell:last-child{border-right:0}
+  #txn-print-root .rc-cell span{display:block;font-size:7.5pt;text-transform:uppercase;letter-spacing:.07em;color:#444;margin-bottom:.6mm}
+  #txn-print-root .rc-cell b{font-size:11pt;word-break:break-all}
+  #txn-print-root .rc-num{font-size:12pt}
+  #txn-print-root .rc-meta2{grid-template-columns:2.2fr 1fr 1fr}
+  #txn-print-root .rc-body{display:flex;justify-content:space-between;gap:7mm;align-items:flex-start}
+  #txn-print-root .rc-col{flex:1;min-width:0}
+  #txn-print-root .rc-table{width:100%;border-collapse:collapse;font-size:10.5pt;margin-bottom:4mm}
+  #txn-print-root .rc-table th{width:42mm;text-align:left;font-weight:700;background:#fff3c4;border:.6pt solid #000;padding:1.7mm 2.6mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-table td{border:.6pt solid #000;padding:1.7mm 2.6mm;background:rgba(255,255,255,.8)}
+  #txn-print-root .rc-amountbox{display:flex;flex-wrap:wrap;align-items:baseline;gap:2mm 5mm;padding:3.2mm 4mm;margin:2mm 0 4mm;border:1.5pt solid #000;border-left:3.5mm solid #f6c90e;background:#fffbea;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-amountbox>span{font-size:10pt;text-transform:uppercase;letter-spacing:.05em}
+  #txn-print-root .rc-amountbox>b{font-size:22pt;line-height:1.1}
+  #txn-print-root .rc-words{flex-basis:100%;margin:1mm 0 0;font-size:9.5pt;letter-spacing:.04em}
+  #txn-print-root .rc-photo{margin:0;width:62mm;border:1.5pt solid #000;padding:1.5mm;background:#fff}
+  #txn-print-root .rc-photo img{display:block;width:100%;height:auto;max-height:66mm;object-fit:cover}
+  #txn-print-root .rc-photo figcaption{font-size:8pt;text-align:center;margin-top:1mm;color:#444}
+  #txn-print-root .rc-sub{font-weight:700;margin:2mm 0}
+  #txn-print-root .rc-denoms{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
+  #txn-print-root .rc-denoms h3{margin:0 0 1.5mm;padding-bottom:1mm;font-size:11pt;border-bottom:1.2pt solid #c8102e}
+  #txn-print-root .rc-denom{width:100%;border-collapse:collapse;font-size:10pt}
+  #txn-print-root .rc-denom td{padding:.9mm 0;border-bottom:.4pt solid #bbb}
+  #txn-print-root .rc-denom .num{text-align:right;white-space:nowrap}
+  #txn-print-root .rc-subtotal{display:flex;justify-content:space-between;margin-top:1.5mm;font-size:10.5pt}
+  #txn-print-root .rc-note{font-size:9.5pt;margin:2mm 0}
+  #txn-print-root .rc-flag{margin:3mm 0;padding:2.2mm;border:2px solid #c8102e;color:#c8102e;font-weight:800;text-align:center;letter-spacing:.14em}
+  #txn-print-root .rc-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:12mm;margin-top:18mm}
+  #txn-print-root .rc-sig{flex:0 1 72mm;text-align:center;font-size:9.5pt}
+  #txn-print-root .rc-sig-line{display:block;border-top:.8pt solid #000;margin-bottom:1.5mm}
+  #txn-print-root .rc-sig p{margin:0 0 .4mm}
+  #txn-print-root .rc-special{margin-top:7mm;padding:2.2mm 3mm;border:.6pt solid #000;border-left:2mm solid #c8102e;font-size:9pt}
+  #txn-print-root .rc-record .rc-bottom{margin-top:5mm}
+  #txn-print-root .rc-record .rc-denom td{padding:.5mm 0}
+  #txn-print-root .rc-record .rc-flag{margin:2mm 0;padding:1.2mm}
+  #txn-print-root .rc-record .rc-logo{width:19mm;height:19mm}
+  #txn-print-root .rc-record .rc-special{margin-top:3mm}
+  #txn-print-root .rc-record .rc-amountbox{margin:2mm 0}
+  #txn-print-root .rc-fine{display:flex;justify-content:space-between;gap:6mm;margin-top:4mm;padding-top:1.8mm;border-top:.5pt solid #000;font-size:7.5pt;color:#333}
+
+  /* Devotee receipt = layout A with the ledger's border: no page frame, heavy double rules under the header and above the footer. */
+  #txn-print-root .rc-receipt{border:3pt solid #000;outline:1pt solid #c8102e;outline-offset:-2.6mm;box-shadow:inset 0 0 0 3.6mm #fff,inset 0 0 0 3.9mm #000;padding:8mm 10mm 6mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-receipt .rc-rule{height:0;border-top:3pt double #000;border-bottom:0;margin:4mm 0}
+  #txn-print-root .rc-receipt .rc-fine{border-top:3pt double #000}
+  /* Administrative paper = ledger statement. */
+  #txn-print-root .rc-record{border:0;outline:0;padding:4mm 6mm}
+  #txn-print-root .rc-top{display:grid;grid-template-columns:24mm 1fr 58mm;gap:6mm;align-items:center;border-bottom:3pt double #000;padding-bottom:4mm}
+  #txn-print-root .rc-top .rc-logo{width:24mm;height:24mm;margin:0}
+  #txn-print-root .rc-record .rc-state{font-size:14pt}
+  #txn-print-root .rc-record .rc-state img{width:9mm;height:9mm}
+  #txn-print-root .rc-record .rc-dept{font-size:10pt;margin:1mm 0 2mm}
+  #txn-print-root .rc-record .rc-temple{font-size:13pt}
+  #txn-print-root .rc-box{border:1pt solid #000;font-size:8.5pt}
+  #txn-print-root .rc-box div{display:flex;justify-content:space-between;gap:3mm;padding:1.2mm 2mm;border-bottom:.5pt solid #000}
+  #txn-print-root .rc-box div:last-child{border-bottom:0}
+  #txn-print-root .rc-box div:first-child{background:#111;color:#fff;font-weight:700;letter-spacing:.06em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-h3{display:flex;justify-content:space-between;align-items:baseline;margin:5mm 0 3mm;font-size:13pt}
+  #txn-print-root .rc-h3 em{font-style:normal;font-size:9pt;color:#c8102e;letter-spacing:.1em;text-transform:uppercase}
+  #txn-print-root .rc-ledger{width:100%;border-collapse:collapse;font-size:10pt;margin-bottom:3mm}
+  #txn-print-root .rc-ledger thead th{background:#111;color:#fff;text-align:left;padding:2mm 2.5mm;font-size:8.5pt;text-transform:uppercase;letter-spacing:.06em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-ledger td{padding:2.3mm 2.5mm;border-bottom:.5pt solid #000}
+  #txn-print-root .rc-ledger tbody tr:nth-child(even) td{background:#fffbea;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-ledger .n{text-align:right;white-space:nowrap}
+  #txn-print-root .rc-ledger tfoot td{border-top:2pt solid #000;border-bottom:0;font-weight:800;font-size:12pt;background:#fff3c4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-wordsbox{margin:3mm 0;padding:2.5mm 3mm;border:1pt solid #000;font-size:9.5pt;letter-spacing:.03em}
+  #txn-print-root .rc-stamp{position:relative!important;float:right;margin:-2mm 6mm 0 0;border:2.5pt solid #c8102e;color:#c8102e;padding:2mm 7mm;font-size:20pt;font-weight:800;letter-spacing:.18em;transform:rotate(-12deg);opacity:.85;z-index:2}
+  #txn-print-root .rc-record .rc-flag{display:none}
+  #txn-print-root .rc-record .rc-fine{border-top:3pt double #000}
+  #txn-print-root .rc-record .rc-denom td{padding:1mm 2.5mm}
+
+  /* A whole report: A4 landscape ledger, several pages, header row repeated. */
+  body.printing-txn #txn-print-root.rpt{page:rpt}
+  #txn-print-root .rc-report{min-height:0;overflow:visible;break-inside:auto;page-break-inside:auto;padding:0}
+  #txn-print-root .rc-report .rc-top{grid-template-columns:22mm 1fr 70mm}
+  #txn-print-root .rc-report .rc-top .rc-logo{width:22mm;height:22mm}
+  #txn-print-root .rc-reportmeta{font-size:9pt;color:#333;margin:0 0 3mm}
+  #txn-print-root .rc-listing{font-size:8pt;table-layout:fixed}
+  #txn-print-root .rc-listing thead{display:table-header-group}
+  #txn-print-root .rc-listing thead th{padding:1.4mm 1.6mm;font-size:7.5pt}
+  #txn-print-root .rc-listing td{padding:.8mm 1.6mm;word-break:break-word}
+  #txn-print-root .rc-listing tr{break-inside:avoid;page-break-inside:avoid}
+  #txn-print-root .rc-listing tr.rr-subtotal td{font-weight:700;background:#fffbea}
+  #txn-print-root .rc-listing tr.rr-total td{font-weight:800;background:#fff3c4;border-top:1.5pt solid #000}
+  #txn-print-root .rc-report .rc-sub{margin:3mm 0 1.2mm;font-size:11pt}
+  #txn-print-root .rc-report .rc-h3{margin:3mm 0 1mm}
+  #txn-print-root .rc-report .rc-sigs{margin-top:14mm;break-inside:avoid}
+  #txn-print-root .rc-report .rc-special,#txn-print-root .rc-report .rc-fine{break-inside:avoid}
+  #txn-print-root .rc-report .rc-watermark{position:fixed!important;top:50%}}
+.txn-photo{margin:12px 0;max-width:420px}
+.txn-photo img{display:block;width:100%;height:auto;border:3px solid #1a1a1a;border-radius:6px}
+.txn-photo figcaption{font-size:13px;color:#444;margin-top:4px}

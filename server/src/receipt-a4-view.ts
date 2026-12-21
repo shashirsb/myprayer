@@ -1,3 +1,4 @@
+import { stateHeader, a4Foot } from './state-header.ts';
 import { slotTimeLabel, isWholeDay } from './slots.ts';
 // A4 receipt with the attached receipt image, for a regular laser/inkjet printer (browser print or Print to PDF). It carries the receipt's
 // details and its payment-proof QR, the issued ticket numbers with their current copy, and the image. It never carries a ticket admission
@@ -22,7 +23,7 @@ export function a4ReceiptPage(input: { receipt: Receipt; image: ReceiptImage; ti
     `<body data-a4-receipt="${escapeHtml(receipt.id)}">` +
     `<div class="toolbar" data-a4-toolbar><p>A4 receipt for a regular laser or inkjet printer. In the print dialog choose an A4 printer, or Save as PDF. Thermal tickets print from the counter as before.</p>` +
     `<button type="button" data-a4-print>Print receipt with photo (A4)</button><a href="/temple/counter">Back to counter</a></div>` +
-    `<main class="sheet"><header><div><p class="temple">${escapeHtml(receipt.templeName)}</p><p class="code">Registry code ${escapeHtml(receipt.registryCode)}</p></div>` +
+    `<main class="sheet">${stateHeader}<header><div><p class="temple">${escapeHtml(receipt.templeName)}</p><p class="code">Registry code ${escapeHtml(receipt.registryCode)}</p></div>` +
     `<div class="title"><h1>Receipt</h1><p class="number" data-a4-number>${escapeHtml(receipt.number)}</p></div></header>${refunded}` +
     `<section class="details"><dl><dt>Offering</dt><dd>${escapeHtml(receipt.offeringName)} (${receipt.kind === 'darshan' ? 'Darshan' : 'Seva'})</dd>` +
     `<dt>Date and time</dt><dd>${escapeHtml(receipt.slot.date)} · ${escapeHtml(slotTimeLabel(receipt.slot))}${isWholeDay(receipt.slot) ? '' : ' IST'}</dd>` +
@@ -34,6 +35,6 @@ export function a4ReceiptPage(input: { receipt: Receipt; image: ReceiptImage; ti
     `<section class="tickets"><h2>Tickets on this receipt</h2><table><thead><tr><th scope="col">Ticket number</th><th scope="col">Position</th><th scope="col">Copy in force</th></tr></thead>` +
     `<tbody>${rows || '<tr><td colspan="3">No tickets issued yet.</td></tr>'}</tbody></table>` +
     `<p class="note">Admission is by the printed ticket and its own QR. Replacement tickets need an approved reprint.</p></section>` +
-    `<footer><p>Printed ${escapeHtml(ist(input.printedAt))} by ${escapeHtml(input.printedBy)} · mytemple temple ticketing</p></footer></main>` +
+    `${a4Foot(true)}<footer><p>Printed ${escapeHtml(ist(input.printedAt))} by ${escapeHtml(input.printedBy)} · mytemple temple ticketing</p></footer></main>` +
     `<script src="/staff/receipt-a4.js"></script></body></html>`;
 }

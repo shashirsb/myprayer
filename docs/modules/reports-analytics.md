@@ -9,6 +9,9 @@ Screens (redesign, December 2026): `/temple/reports` is **Reports today** (the d
 
 1. **Every transaction**: choose a module, then one or more of its transaction types. Each receipt is one line: date and time, type, item,
    receipt number, first and last ticket number, quantity, amount, net, payment mode, counter, recorded by, status.
+   Each line opens in the right drawer (click anywhere on the row): every field of the transaction, the fund and party where there is one, and a
+   link to the source record or module page. **Print (A4)** in the drawer prints that one transaction on A4 paper (Save as PDF also works) for
+   every type except seva and darshan, which keep their ticket printing.
 2. **Collection summary** (Karnataka register format): one line per transaction type and item with the first and last ticket or receipt
    number of the period, number of transactions, tickets or items, collected, refunded and net; a subtotal per type and a module total
    (and an all-modules total).

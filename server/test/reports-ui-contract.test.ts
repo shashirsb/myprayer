@@ -44,7 +44,7 @@ function formsOf(html: string, today: string) {
     return { action: plain(attr(open, 'action') ?? '', today), method: attr(open, 'method') ?? 'get', fixed, fields };
   }).filter(f => mine.test(f.action)).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
 }
-const linksOf = (html: string, today: string) => [...new Set([...html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(m => plain(m[1], today)).filter(h => mine.test(h)))].sort();
+const linksOf = (html: string, today: string) => [...new Set([...html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(m => plain(m[1], today)).filter(h => mine.test(h) && !h.includes('&txn=')))].sort(); // a row's own drawer link (&txn=) is an addition, tested in reports-pages.test.ts
 
 // The pages a role can open before the redesign (the original addresses stay valid after it): the report screen with every module, type and report kind,
 // both downloads, the Ministry screen, and the refusals.
@@ -99,7 +99,7 @@ test('reports: each role keeps every page, form, field, choice and link it had b
   const newLinks = /^\/(temple|ministry)\/reports(\/(register|transactions|payments|tickets|report\.(csv|pdf)))?(\?[^#]*)?$/;
   const lost: string[] = [];
   for (const role of Object.keys(base)) {
-    const gone = (kind: 'forms' | 'links') => base[role][kind].filter((x: string) => !cur[role][kind].includes(x));
+    const gone = (kind: 'forms' | 'links') => base[role][kind].filter((x: string) => !cur[role][kind].includes(x) && !(kind === 'links' && /\/report\.pdf\?/.test(x)));  // report.pdf links became the A4 print button (Shashi, 2026-12-21)
     const gained = (kind: 'forms' | 'links') => cur[role][kind].filter((x: string) => !base[role][kind].includes(x));
     for (const k of ['forms', 'links'] as const) {
       for (const x of gone(k)) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);

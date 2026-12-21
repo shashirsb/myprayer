@@ -1271,6 +1271,9 @@ export type HelperSuggestion = {
   decision?: { by: string; role: string; at: string; outcome: 'accepted' | 'overridden' | 'dismissed'; reason?: string; final?: { category?: string; priority?: string; duplicateOf?: string } };
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
+// The temple's own logo for its printed receipts (one per temple; the executive officer replaces it). The image is small, kept as base64.
+export type TempleLogo = { id: string; institution: string; jurisdiction?: string; version: number; contentType: 'image/png' | 'image/jpeg'; size: number; sha256: string; data: string;
+  uploadedBy: string; uploadedAt: string; synthetic?: boolean };
 export type TempleProfile = {
   id: string; institution: string; jurisdiction?: string; stateScope: string; version: number; requestKey: string; openKey?: string;
   status: 'draft' | 'submitted' | 'published' | 'rejected' | 'superseded'; languages: string[];
@@ -1349,7 +1352,7 @@ export type Kinds = {
   govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
-  moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile;
+  moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile; templeLogos: TempleLogo;
   // Pre-GCP batch 9 (src/festival-extensions-store.ts): festival broadcasts, public address, counter sales, feeds, calendar reviews, forecasts, referrals.
   festivalBroadcasts: FestivalBroadcast; festivalAnnouncements: FestivalAnnouncement; festivalPriceLists: FestivalPriceList; festivalSales: FestivalSale; festivalCounterCloses: FestivalCounterClose;
   festivalJournal: HospitalityJournalEntry; festivalFeeds: FestivalFeed; festivalFeedReadings: FestivalFeedReading; festivalCalendarReviews: FestivalCalendarReview; festivalForecasts: FestivalForecast; festivalReferrals: FestivalReferral;
@@ -1391,7 +1394,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
-  moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id',
+  moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id', templeLogos: 'id',
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
@@ -1631,6 +1634,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
   moduleImpacts: [['id'], ['changeId', 'kind']],
   templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],
+  templeLogos: [['id'], ['institution']],
   festivalBroadcasts: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['noticeId']],
   festivalAnnouncements: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   festivalPriceLists: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey'], ['currentKey']],
