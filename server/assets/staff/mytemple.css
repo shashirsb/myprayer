@@ -1518,7 +1518,7 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
   body.printing-txn>*:not(#txn-print-root),body.printing-txn dialog,body.printing-txn aside[data-drawer]{display:none!important}
   body.printing-txn{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.printing-txn #txn-print-root{display:block;page:txn;color:#000;background:#fff;font:12pt/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-  #txn-print-root .txn-sheet{display:block;position:relative;width:100%;min-height:268mm;box-sizing:border-box;break-inside:avoid;page-break-after:avoid;border:1.2pt solid #000;outline:.4pt solid #000;outline-offset:1.2mm;padding:8mm 9mm 6mm;overflow:hidden}
+  #txn-print-root .txn-sheet{display:block;position:relative;width:100%;min-height:250mm;box-sizing:border-box;break-inside:avoid;page-break-after:avoid;border:1.2pt solid #000;outline:.4pt solid #000;outline-offset:1.2mm;padding:8mm 9mm 6mm;overflow:hidden}
   #txn-print-root .txn-sheet>*{position:relative}
   #txn-print-root p{margin:0 0 1.2mm}
   #txn-print-root .rc-watermark{position:absolute!important;left:50%;top:52%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;opacity:.07;z-index:0;pointer-events:none}
@@ -1570,6 +1570,11 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
   #txn-print-root .rc-sig-line{display:block;border-top:.8pt solid #000;margin-bottom:1.5mm}
   #txn-print-root .rc-sig p{margin:0 0 .4mm}
   #txn-print-root .rc-special{margin-top:7mm;padding:2.2mm 3mm;border:.6pt solid #000;border-left:2mm solid #c8102e;font-size:9pt}
+  #txn-print-root .rc-record .rc-bottom{margin-top:9mm}
+  #txn-print-root .rc-record .rc-denom td{padding:.5mm 0}
+  #txn-print-root .rc-record .rc-flag{margin:2mm 0;padding:1.2mm}
+  #txn-print-root .rc-record .rc-logo{width:19mm;height:19mm}
+  #txn-print-root .rc-record .rc-special{margin-top:4mm}
   #txn-print-root .rc-fine{display:flex;justify-content:space-between;gap:6mm;margin-top:4mm;padding-top:1.8mm;border-top:.5pt solid #000;font-size:7.5pt;color:#333}
 }
 .txn-photo{margin:12px 0;max-width:420px}
