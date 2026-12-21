@@ -62,12 +62,16 @@ const cell = (label: string, value: string, cls = '') => `<div class="rc-cell${c
 const table = (rows: [string, string | undefined][]) => `<table class="rc-table"><tbody>${rows.filter(([, v]) => v).map(([k, v]) => `<tr><th scope="row">${e(k)}</th><td>${e(v!)}</td></tr>`).join('')}</tbody></table>`;
 const amountPanel = (r: ReportRow, label: string) => `<div class="rc-amountbox"><span class="rc-kn">${label}</span><b>${e(money(r.netMinor))}</b><p class="rc-words">${e(rupeesInWords(r.netMinor))}</p></div>`;
 
-// "ಕಾಣಿಕೆ" means a donation offering, so only donations (and hall / goshala gifts) carry it; every other receipt is titled for what was paid for.
-export const receiptTitle = (r: ReportRow) =>
-  devoteeTypes.has(r.type) ? 'ಕಾಣಿಕೆ ರಸೀದಿ - Donation Receipt'
-    : r.module === 'accommodation' ? 'ವಸತಿ ರಸೀದಿ - Room Booking Receipt'
-    : r.module === 'prasada' ? 'ಪ್ರಸಾದ ರಸೀದಿ - Prasada Receipt'
-    : `ರಸೀದಿ - ${r.typeLabel} Receipt`;
+// The receipt's title is chosen by the transaction type (each type of each module has its own); ಕಾಣಿಕೆ ("offering") is used for donations only.
+const titles: Record<string, [string, string]> = {
+  donation: ['ಕಾಣಿಕೆ ರಸೀದಿ', 'Donation Receipt'], room: ['ವಸತಿ ರಸೀದಿ', 'Room Booking Receipt'], caution: ['ಭದ್ರತಾ ಠೇವಣಿ ರಸೀದಿ', 'Caution Deposit Receipt'],
+  meal: ['ಊಟದ ರಸೀದಿ', 'Meal Coupon Receipt'], prasada: ['ಪ್ರಸಾದ ರಸೀದಿ', 'Prasada Receipt'],
+  footwear: ['ಪಾದರಕ್ಷೆ ನಿಲ್ದಾಣ ರಸೀದಿ', 'Footwear Stand Receipt'], baggage: ['ಸಾಮಾನು ಕೊಠಡಿ ರಸೀದಿ', 'Cloak Room Receipt'], phone: ['ಮೊಬೈಲ್ ಠೇವಣಿ ರಸೀದಿ', 'Mobile Phone Deposit Receipt'],
+  bathing: ['ಸ್ನಾನಗೃಹ ರಸೀದಿ', 'Bathing Receipt'], rest: ['ವಿಶ್ರಾಂತಿ ಗೃಹ ರಸೀದಿ', 'Rest Hall Receipt'], parking: ['ವಾಹನ ನಿಲುಗಡೆ ರಸೀದಿ', 'Parking Receipt'],
+  tonsure: ['ಮುಡಿ ಸೇವೆ ರಸೀದಿ', 'Tonsure Receipt'], vehicle: ['ವಾಹನ ಸೇವೆ ರಸೀದಿ', 'Vehicle Service Receipt'], 'festival-sale': ['ಉತ್ಸವ ರಸೀದಿ', 'Festival Counter Receipt'],
+  hall: ['ಮಂಟಪ ರಸೀದಿ', 'Hall (Mantapa) Receipt'], goshala: ['ಗೋಶಾಲೆ ಪ್ರಾಯೋಜಕತ್ವ ರಸೀದಿ', 'Goshala Sponsorship Receipt'], 'deity-visit': ['ದೇವರ ಮನೆ ಭೇಟಿ ರಸೀದಿ', 'Deity Home Visit Receipt'],
+};
+export const receiptTitle = (r: ReportRow) => { const t = titles[r.type]; return t ? `${t[0]} - ${t[1]}` : `ರಸೀದಿ - ${r.typeLabel} Receipt`; };
 
 export function transactionSheet(r: ReportRow, ctx: { temple: Temple; printed: string; by: string; out: boolean; statusLabel: string; fields: [string, string][] }) {
   const flag = r.status !== 'completed' ? `<p class="rc-flag">${e(ctx.statusLabel.toUpperCase())}</p>` : '';

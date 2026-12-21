@@ -223,3 +223,16 @@ test('temple logo: the Executive Officer uploads it on the Modules page; it show
   assert.match(drawer, /<img class="rc-logo" src="\/temple\/logo"/);
   assert.match(drawer, /src="\/staff\/art\/karnataka-emblem"/);
 });
+
+
+test('the A4 receipt title follows the transaction type, and only donations say kanike', async () => {
+  const { receiptTitle } = await import('../src/reports-sheet.ts');
+  const r = (type: string, typeLabel = 'X') => receiptTitle({ type, typeLabel } as never);
+  assert.match(r('donation'), /^ಕಾಣಿಕೆ ರಸೀದಿ - Donation Receipt$/);
+  for (const [type, en] of [['room', 'Room Booking'], ['caution', 'Caution Deposit'], ['meal', 'Meal Coupon'], ['prasada', 'Prasada'], ['footwear', 'Footwear Stand'], ['baggage', 'Cloak Room'], ['phone', 'Mobile Phone Deposit'],
+    ['bathing', 'Bathing'], ['rest', 'Rest Hall'], ['parking', 'Parking'], ['tonsure', 'Tonsure'], ['vehicle', 'Vehicle Service'], ['festival-sale', 'Festival Counter'], ['hall', 'Hall'], ['goshala', 'Goshala Sponsorship'], ['deity-visit', 'Deity Home Visit']]) {
+    assert.ok(r(type).endsWith(`${en.includes('Hall') && type === 'hall' ? 'Hall (Mantapa)' : en} Receipt`), type);
+    assert.doesNotMatch(r(type), /ಕಾಣಿಕೆ/, type);
+  }
+  assert.equal(r('something-new', 'New thing'), 'ರಸೀದಿ - New thing Receipt');
+});
