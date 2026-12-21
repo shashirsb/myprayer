@@ -35,11 +35,12 @@ The District Commissioner (Girish Bhat) created **Sri Vishnu Saraswathy Temple**
 | Check | Result |
 | --- | --- |
 | Journey A (`phase1/journey.mjs`: 17 business steps, 9 negative scenarios) | 26 of 26 pass (`journey-report.json`) |
-| Journey B (`phase1/journey2.mjs`: documents B01-B06, amendment A01-A16, identity I01-I06, logo L01-L05, object store S1, final counts and errors) | 36 of 36 pass (`journey2-report.json`); 40+ screenshots in `shots/`, PDFs in `docs/`, all viewed by eye |
-| Acceptance counts after both journeys (`verify-clean.mjs --phase1`) | temples 1, DC 1, EO 1, administrators and workers 0, modules enabled 0, no pending change |
-| Restart (`restart-check snapshot`, `stop.sh`, `start.sh`, `compare`) | unchanged: 2 accounts, 1 temple, 1205 evidence events before and after; `after-restart.mjs` 10 of 10 (both sign in again; amended record, two previous versions, logo, PDF download and published identity all survive; the S3 canary object survives) |
+| Journey B (`phase1/journey2.mjs`: documents B01-B06, amendment A01-A16, identity I01-I06, logo L01-L05, object store S1, final counts and errors) | 38 of 38 pass (`journey2-report.json`; now includes B07 verification and I07 name check); 40+ screenshots in `shots/`, PDFs in `docs/`, all viewed by eye |
+| Journey C (`phase1/journey3.mjs`, disposable scenario C00-C10) | 11 of 11 pass (`journey3-report.json`); then `discard-disposable.mjs` removed 2 temples, 7 changes, 2 documents, 1 account |
+| Acceptance counts after the journeys and the discard (`verify-clean.mjs --phase1`) | temples 1, DC 1, EO 1, administrators and workers 0, modules enabled 0, no pending change |
+| Restart (`restart-check snapshot`, `stop.sh`, `start.sh`, `compare`) | unchanged: 2 accounts, 1 temple, 1808 evidence events (the audit trail keeps the disposable scenario) before and after; `after-restart.mjs` 12 of 12 (both sign in again; amended record, two previous versions, logo, PDF download and published identity all survive; the S3 canary object survives) |
 | Phase 0 browser regression | 10 of 10, no console or network errors |
-| Server suite (`npm test`, cascade mode) | 1100 of 1100 pass, `tsc` clean (new: `test/temple-amendment.test.ts`, 4 tests incl. duplicate ITMS and unauthorised attempts) |
+| Server suite (`npm test`, cascade mode) | 1102 of 1102 pass, `tsc` clean (`test/temple-amendment.test.ts`, 6 tests: duplicate and former ITMS, concurrent corrections, lookup, document verification, unauthorised attempts) |
 
 Scenarios requested: successful amendment (A10), rejected leaves profile unchanged (A07), returned (A08), withdrawn (A09), invalid PIN (A01), invalid ITMS format, Kannada rule, no-change, landline, hours (A02), duplicate ITMS (unit test `ITMS code is a controlled correction`, because a second temple must not exist in the golden state), conflicting amendments (A04), unauthorised and self-approval (A05, A15, unit tests), immutable identifiers (A13), DC-initiated correction with separate approval (A14), both deities and shrines published (I03-I06), logo upload, replacement, invalid files (L01-L04), previous versions accessible (A11, L03), both documents (B03-B05), identity consistent in Ministry and EO workspaces (L01-L02), restart preserves original and amended records (RS6-RS10), EO permissions unaffected (A16).
 
