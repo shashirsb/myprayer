@@ -34,13 +34,22 @@ export type TempleRecord = Partial<TempleProfile> & {
   approvalLine?: 'single';
   writeFence?: number;
   synthetic?: boolean; fixtureId?: string;
+  // Every approved amendment of the temple's particulars, oldest first, with the values it replaced (the previous versions).
+  amendments?: AmendmentRecord[];
 };
-export type ChangeKind = 'onboard' | 'ticketing' | 'activation' | 'officer' | 'administrator';
-export type ChangeStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+export type ChangeKind = 'onboard' | 'ticketing' | 'activation' | 'officer' | 'administrator' | 'amendment';
+export type ChangeStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'returned';
+// Temple particulars an amendment may change (rule RG-3, provisional: every change is the District Commissioner's decision).
+// The internal temple ID and the registry code are never amendable. Deities, shrines, campuses and the logo go through the identity workflow.
+export type AmendmentTiming = { session: string; open: string; close: string };
+export type AmendmentFields = { name?: string; official_kn?: string; address_verified?: string; taluk?: string; revenue_village?: string; pincode?: string;
+  landline?: string | null; muzrai_grade?: string; timings?: AmendmentTiming[]; itms?: string };
+export type AmendmentRecord = { changeId: string; version: number; at: string; proposedBy: string; approvedBy: string; reason: string; decisionReason: string;
+  previous: AmendmentFields; next: AmendmentFields };
 export type RegistryChange = {
   id: string; templeId: string; stateScope: string; jurisdiction: string; kind: ChangeKind;
-  proposed: { profile?: TempleProfile; approvalLimitMinor?: number; authorityEnds?: string; nominee?: string; name?: string; externalIds?: ExternalId[]; ticketing: TicketingSettings };
-  before: { ticketing: TicketingSettings; version: number } | null; baseVersion: number;
+  proposed: { amendment?: AmendmentFields; profile?: TempleProfile; approvalLimitMinor?: number; authorityEnds?: string; nominee?: string; name?: string; externalIds?: ExternalId[]; ticketing: TicketingSettings };
+  before: { ticketing: TicketingSettings; version: number; amendment?: AmendmentFields } | null; baseVersion: number;
   proposedBy: string; proposedAt: string; reason: string; proposalEventId: string;
   status: ChangeStatus;
   decision?: { by: string; at: string; reason: string; authorityReference?: string; outcome: Exclude<ChangeStatus, 'pending'>;
@@ -117,6 +126,91 @@ export function registryCodeFor(stateScope: string, sequence: number) {
   return 'TR-' + stateScope.toUpperCase().replace(/[^A-Z0-9]+/g, '-') + '-' + String(sequence).padStart(6, '0');
 }
 export const codeSequence = (code: string) => Number(/-(\d{6,})$/.exec(code)?.[1] ?? 0);
+
+
+// ---- Temple particulars amendment (G11) ----------------------------------------------------------------------------------------------
+export const amendmentFieldRules: Record<keyof AmendmentFields, { label: string; rule: string }> = {
+  name: { label: 'Temple name (English)', rule: 'The Executive Officer proposes, the District Commissioner approves.' },
+  official_kn: { label: 'Temple name (Kannada)', rule: 'The Executive Officer proposes, the District Commissioner approves.' },
+  address_verified: { label: 'Address', rule: 'The Executive Officer proposes, the District Commissioner approves.' },
+  taluk: { label: 'Taluk', rule: 'The Executive Officer proposes, the District Commissioner approves.' },
+  revenue_village: { label: 'Revenue village', rule: 'The Executive Officer proposes, the District Commissioner approves.' },
+  pincode: { label: 'PIN code', rule: 'The Executive Officer proposes, the District Commissioner approves.' },
+  landline: { label: 'Contact landline', rule: 'The Executive Officer proposes, the District Commissioner approves.' },
+  muzrai_grade: { label: 'Muzrai grade', rule: 'Needs the District Commissioner\'s approval; the grade itself is the department\'s to confirm.' },
+  timings: { label: 'Darshan hours', rule: 'Goes through the same amendment approval as every other change.' },
+  itms: { label: 'ITMS code', rule: 'A controlled correction: checked against every other temple, and the old code is kept as a historical reference.' },
+};
+const amendmentKeys = Object.keys(amendmentFieldRules) as (keyof AmendmentFields)[];
+const immutableKeys = ['id', 'registryCode', 'registry_code', 'temple_id', 'jurisdiction', 'stateScope', 'internal_tid'];
+const timeValue = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+export const timingsText = (t?: AmendmentTiming[]) => (t ?? []).map(x => `${x.session}|${x.open}|${x.close}`).join('\n');
+export function amendmentCurrent(t: Partial<TempleRecord>, keys: readonly (keyof AmendmentFields)[] = amendmentKeys): AmendmentFields {
+  const all: AmendmentFields = { name: t.name, official_kn: t.names?.official_kn, address_verified: t.location?.address_verified, taluk: t.location?.taluk,
+    revenue_village: t.location?.revenue_village, pincode: t.location?.pincode, landline: t.contact?.landline ?? null, muzrai_grade: t.source_system?.muzrai_grade,
+    timings: t.timings ?? [], itms: t.itms };
+  return Object.fromEntries(keys.filter(k => all[k] !== undefined).map(k => [k, all[k]])) as AmendmentFields;
+}
+// Reads the submitted fields. Only fields that differ from the current record count as changes. Returns the changes or the first problem.
+export function readAmendment(body: Record<string, unknown>, temple: TempleRecord): { changes: AmendmentFields } | { error: string; field?: string } {
+  const bad = immutableKeys.find(k => body[k] !== undefined);
+  if (bad) return { error: 'immutable_field', field: bad };
+  const current = amendmentCurrent(temple), changes: AmendmentFields = {};
+  const profiled = !!temple.temple_id;
+  const text = (v: unknown, max: number) => typeof v === 'string' && v.trim().length <= max ? v.trim() : null;
+  for (const key of amendmentKeys) {
+    const raw = body[key];
+    if (raw === undefined || (raw === '' && key !== 'landline')) continue;
+    if (!profiled && key !== 'name') return { error: 'no_itms_profile', field: key };
+    if (key === 'timings') {
+      const rows = typeof raw === 'string' ? raw.split('\n').filter(r => r.trim()).map(r => { const [session, open, close] = r.split('|').map(v => v.trim()); return { session, open, close }; }) : raw;
+      if (!Array.isArray(rows) || rows.length > 32 || rows.some(r => !r || !r.session || r.session.length > 60 || !timeValue.test(r.open) || !timeValue.test(r.close))) return { error: 'invalid_timings', field: key };
+      if (timingsText(rows) !== timingsText(current.timings)) changes.timings = rows;
+      continue;
+    }
+    if (key === 'landline') {
+      const v = raw === null ? '' : text(raw, 40);
+      if (v === null || (v && !/^[0-9+() -]{6,40}$/.test(v))) return { error: 'invalid_landline', field: key };
+      if ((v || null) !== (current.landline ?? null)) changes.landline = v || null;
+      continue;
+    }
+    const max = key === 'address_verified' ? 500 : key === 'name' ? 120 : 160;
+    const v = text(raw, max);
+    if (!v) return { error: 'invalid_' + key, field: key };
+    if (key === 'name' && v.length < 3) return { error: 'invalid_name', field: key };
+    if (key === 'official_kn' && !/[ಀ-೿]/.test(v)) return { error: 'kannada_required', field: key };
+    if (key === 'pincode' && !/^[1-9]\d{5}$/.test(v)) return { error: 'invalid_pincode', field: key };
+    if (key === 'itms' && !/^TM\d{6}$/.test(v)) return { error: 'invalid_itms', field: key };
+    if (/[<>]/.test(v)) return { error: 'invalid_' + key, field: key };
+    if (v !== current[key]) (changes as Record<string, unknown>)[key] = v;
+  }
+  if (!Object.keys(changes).length) return { error: 'no_change' };
+  return { changes };
+}
+const ITMS_SCHEME = 'Karnataka_HRCE_ITMS';
+// The record after an approved amendment: previous values are kept in `amendments`; the ITMS code's old value stays as a superseded external ID.
+export function applyAmendment(t: TempleRecord, change: RegistryChange, decision: Decision, at: string): TempleRecord {
+  const a = change.proposed.amendment ?? {}, keys = Object.keys(a) as (keyof AmendmentFields)[];
+  const previous = amendmentCurrent(t, keys);
+  const next: TempleRecord = JSON.parse(JSON.stringify(t));
+  if (a.name !== undefined) { next.name = a.name; if (next.names) next.names.official_en = a.name; }
+  if (a.official_kn !== undefined && next.names) next.names.official_kn = a.official_kn;
+  for (const k of ['address_verified', 'taluk', 'revenue_village', 'pincode'] as const) if (a[k] !== undefined && next.location) next.location[k] = a[k]!;
+  if (a.landline !== undefined) next.contact = { ...(next.contact ?? { landline: null }), landline: a.landline };
+  if (a.muzrai_grade !== undefined && next.source_system) next.source_system.muzrai_grade = a.muzrai_grade;
+  if (a.timings !== undefined) { if (a.timings.length) next.timings = a.timings; else delete next.timings; }
+  if (a.itms !== undefined && next.state) {
+    const old = t.itms!;
+    next.itms = a.itms; next.temple_id = next.state + '-' + a.itms;
+    if (next.source_system) next.source_system.itms_code = a.itms;
+    next.externalIds = [...next.externalIds.filter(e => !(e.scheme === ITMS_SCHEME && e.value === old)), { scheme: ITMS_SCHEME, value: a.itms }, { scheme: ITMS_SCHEME + '_superseded', value: old }];
+  }
+  next.version = t.version + 1; next.updatedAt = at; next.lastChangeId = change.id;
+  next.amendments = [...(t.amendments ?? []), { changeId: change.id, version: next.version, at, proposedBy: change.proposedBy, approvedBy: decision.by, reason: change.reason,
+    decisionReason: decision.reason, previous, next: a }];
+  return next;
+}
+export const amendmentSummary = (a: AmendmentFields | undefined) => (Object.keys(a ?? {}) as (keyof AmendmentFields)[]).map(k => amendmentFieldRules[k]?.label ?? k);
 
 // The single rule catalogue and tariff writes use (and that the stores re-check inside the write transaction).
 export function ticketingRefusal(temple: Pick<TempleRecord, 'ticketing'> | null, kind?: string): string | null {
@@ -270,6 +364,13 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       return { temple, changes };
     },
 
+    // Audit entry for a generated document (the reference identifies exactly what was issued).
+    async documentIssued(session: string, id: unknown, kind: string, reference: string) {
+      const op = await operation(session, 'registry.document.download');
+      const temple = await visibleTemple(op, id);
+      await store.record(event(op, 'allowed', temple, temple.id, { documentKind: kind, reference, version: temple.version }));
+    },
+
     async pendingOnboarding(session: string, changeId: unknown) {
       const op = await operation(session, 'registry.change.read');
       const change = typeof changeId === 'string' && changeIdPattern.test(changeId) ? await store.change(changeId) : null;
@@ -374,6 +475,50 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       return { change: change.id, templeId: temple.id };
     },
 
+    // Temple particulars amendment: the temple's own Executive Officer asks (with a reason); the District Commissioner may also start a correction.
+    // Either way the District Commissioner decides it in an explicit approval step, and the previous values are kept.
+    async proposeAmendment(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'registry.temple.amendment.propose');
+      const assignment = op.actor.assignment;
+      const ministrySide = !!assignment && assignmentWorkspace(assignment.role) === 'ministry';
+      const templeId = ministrySide ? (typeof body.temple === 'string' && templeIdPattern.test(body.temple) ? body.temple : undefined) : assignment?.institution;
+      const temple = templeId ? await store.temple(templeId) : null;
+      if (!temple) return refuse(op, 'temple_not_found', 404, templeId ? { id: templeId, stateScope: '', jurisdiction: '' } : undefined, templeId);
+      if (ministrySide) await permit(op, 'registry.propose', temple, temple.id); else await permitTemple(op, temple);
+      const reason = clean(body.reason, 250);
+      const read = readAmendment(body, temple);
+      if ('error' in read || !reason) return refuse(op, 'error' in read ? read.error : 'invalid_decision_reason', 400, temple, temple.id, { field: 'error' in read ? read.field ?? '' : 'reason' });
+      if (read.changes.itms && await store.externalIdTaken({ scheme: ITMS_SCHEME, value: read.changes.itms })) return refuse(op, 'itms_code_taken', 409, temple, temple.id);
+      if (read.changes.itms && await store.externalIdTaken({ scheme: ITMS_SCHEME + '_superseded', value: read.changes.itms })) return refuse(op, 'itms_code_taken', 409, temple, temple.id);
+      const keys = Object.keys(read.changes) as (keyof AmendmentFields)[];
+      const change: NewChange = {
+        id: randomUUID(), templeId: temple.id, stateScope: temple.stateScope, jurisdiction: temple.jurisdiction, kind: 'amendment',
+        proposed: { amendment: read.changes, ticketing: temple.ticketing }, before: { ticketing: temple.ticketing, version: temple.version, amendment: amendmentCurrent(temple, keys) },
+        baseVersion: temple.version, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), reason, status: 'pending',
+      };
+      const audit = event(op, 'allowed', temple, change.id, { fields: keys.join(','), baseVersion: temple.version, proposalReason: redactText(reason),
+        proposedBy: ministrySide ? 'ministry' : 'temple' });
+      if (await persist(audit, () => store.propose(change, audit)) === 'conflict') return refuse(op, 'change_already_pending', 409, temple, change.id);
+      return { change: change.id, templeId: temple.id, fields: keys };
+    },
+
+    // The District Commissioner sends a proposed amendment back to the proposer for correction: closed as "returned", nothing applied.
+    async returnForCorrection(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'registry.temple.amendment.return');
+      const change = await loadChange(op, body);
+      const place = changePlace(change), approvals = [change.proposalEventId];
+      if (change.kind !== 'amendment') return refuse(op, 'not_an_amendment', 400, place, change.id, undefined, approvals);
+      const authority = await permit(op, 'registry.approve', place, change.id, change.proposedBy, approvals);
+      const reason = clean(body.reason, 250);
+      if (!reason) return refuse(op, 'invalid_decision_reason', 400, place, change.id, undefined, approvals);
+      if (change.status !== 'pending') return refuse(op, 'change_already_decided', 409, place, change.id, undefined, approvals);
+      const at = op.at.toISOString();
+      const decision: Decision = { by: op.actor.personId, at, reason, authorityReference: authority.authorityReference, outcome: 'returned' };
+      const audit = { ...event(op, 'allowed', place, change.id, { changeKind: 'amendment', decisionReason: redactText(reason), baseVersion: change.baseVersion }), approvals };
+      if (await persist(audit, () => store.close(change, decision, audit, at)) !== 'saved') return refuse(op, 'change_already_decided', 409, place, change.id, undefined, approvals);
+      return { change: change.id, templeId: change.templeId };
+    },
+
     // Executive Officer module selector (same temple only). None of these steps makes the module active.
     request: (session: string, body: Record<string, unknown>) => templeStep(session, 'registry.module.request', body, ['not_requested', 'retired'], 'requested', false),
     saveSetup: (session: string, body: Record<string, unknown>) => templeStep(session, 'registry.module.setup', body, ['requested', 'configuring'], 'configuring', false),
@@ -389,7 +534,7 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
     async decide(session: string, body: Record<string, unknown>, outcome: 'approved' | 'rejected') {
       const verb = outcome === 'approved' ? 'approve' : 'reject';
       const probe = typeof body.change === 'string' && changeIdPattern.test(body.change) ? await store.change(body.change) : null;
-      const prefix = probe?.kind === 'administrator' ? 'registry.administrator.' : probe?.kind === 'officer' ? 'registry.officer.' : probe?.kind === 'onboard' ? 'registry.temple.onboard.' : probe?.kind === 'activation' ? 'registry.module.activation.' : 'registry.ticketing.';
+      const prefix = probe?.kind === 'administrator' ? 'registry.administrator.' : probe?.kind === 'officer' ? 'registry.officer.' : probe?.kind === 'onboard' ? 'registry.temple.onboard.' : probe?.kind === 'amendment' ? 'registry.temple.amendment.' : probe?.kind === 'activation' ? 'registry.module.activation.' : 'registry.ticketing.';
       const op = await operation(session, prefix + verb);
       const change = await loadChange(op, body);
       const place = changePlace(change);
@@ -414,7 +559,7 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
         authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) }), approvals };
       const result = await persist(audit, () => outcome === 'approved' ? store.approve(change, decision, audit, at) : store.close(change, decision, audit, at));
       if (result === 'conflict') return refuse(op, 'change_already_decided', 409, place, change.id, detail, approvals);
-      if (result === 'taken') return refuse(op, 'temple_id_taken', 409, place, change.id, detail, approvals);
+      if (result === 'taken') return refuse(op, change.kind === 'amendment' ? 'itms_code_taken' : 'temple_id_taken', 409, place, change.id, detail, approvals);
       if (result === 'stale') return refuse(op, 'registry_changed_since_proposal', 409, place, change.id, detail, approvals);
       return { change: change.id, templeId: change.templeId };
     },
@@ -426,7 +571,7 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       const place = changePlace(change);
       const approvals = [change.proposalEventId];
       const detail = changeDetail(change);
-      if (change.kind === 'activation') {
+      if (change.kind === 'activation' || (change.kind === 'amendment' && assignmentWorkspace(op.actor.assignment?.role ?? '') === 'temple')) {
         const temple = await store.temple(change.templeId);
         if (!temple) return refuse(op, 'temple_not_found', 404);
         await permitTemple(op, temple);

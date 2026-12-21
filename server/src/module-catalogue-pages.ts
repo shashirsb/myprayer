@@ -123,16 +123,38 @@ function logoSection(v: Versions) {
   const l = v.logo;
   return section('Temple logo', `<div data-temple-logo="${l ? l.version : 'none'}"><p class="note">The logo is printed at the top of receipts and records. PNG or JPEG, up to 1 MB, preferably square. ${l ? 'Uploading a new one replaces it.' : 'Until one is uploaded the mytemple logo is printed.'}</p>` +
     `<p><img src="/temple/logo${l ? '?v=' + l.version : ''}" alt="Current temple logo" width="96" height="96" data-temple-logo-preview style="object-fit:contain;border:1px solid #1a1a1a;border-radius:8px;padding:4px;background:#fff"></p>` +
-    `<form method="post" action="/v1/temple-identity/logo" data-logo-upload><label>Logo file <input type="file" name="logo" accept="image/png,image/jpeg" required></label> <button type="submit">Upload logo</button> <span role="status" data-logo-status></span></form></div>`);
+    `<form method="post" action="/v1/temple-identity/logo" data-logo-upload><label>Logo file <input type="file" name="logo" accept="image/png,image/jpeg" required></label> <button type="submit">Upload logo</button> <span role="status" data-logo-status></span></form>` +
+    (l?.previous?.length ? `<h4>Earlier logos</h4><ul data-logo-history>${l.previous.map(x => `<li data-logo-previous="${x.version}"><a href="/temple/logo?version=${x.version}">Logo version ${x.version}</a> · ${e(new Date(x.uploadedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' }))} · ${Math.ceil(x.size / 1024)} KB</li>`).join('')}</ul>` : '') + '</div>');
+}
+
+
+// The identity form: the temple's name and deity, one campus and up to eight shrines, each in every required language (English and Kannada at the
+// pilot). The names are the public face of the temple, so every language is required and must be written in its own script.
+type IdentityContent = NonNullable<Versions['current']>['content'];
+const langName = (l: string) => ({ en: 'English', kn: 'Kannada', ta: 'Tamil', te: 'Telugu', hi: 'Hindi' } as Record<string, string>)[l] ?? l;
+function identityFields(langs: string[], c?: IdentityContent) {
+  const field = (name: string, label: string, l: string, value = '', required = true) =>
+    `<label>${e(label)} (${e(langName(l))}) <input name="${e(name)}_${e(l)}" value="${e(value)}" maxlength="${name === 'desc' ? 1000 : 120}"${required ? ' required' : ''}${l === 'kn' ? ' lang="kn"' : ''}></label>`;
+  const pair = (name: string, label: string, values?: Record<string, string>, required = true) => langs.map(l => field(name, label, l, values?.[l] ?? '', required)).join('');
+  const campus = c?.campuses[0];
+  const rows = Math.min(8, Math.max(2, (c?.shrines.length ?? 0) + 1));
+  const shrines = Array.from({ length: rows }, (_, i) => {
+    const sh = c?.shrines[i], n = i + 1;
+    return `<fieldset class="identity-shrine" data-shrine-row="${n}"><legend>Shrine ${n}${i === 0 ? '' : ' (optional)'}</legend>` +
+      `<label>Short code <input name="shrine${n}_code" value="${e(sh?.code ?? '')}" maxlength="16" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,15}" placeholder="VISHNU"></label>` +
+      pair(`shrine${n}`, 'Shrine name', sh?.names, false) + pair(`shrine${n}_deity`, 'Deity of the shrine', sh?.deity, false) + '</fieldset>';
+  }).join('');
+  return `<fieldset><legend>The temple</legend>${pair('name', 'Temple name', c?.names)}${pair('deity', 'Presiding deities', c?.deity)}${pair('desc', 'About the temple (optional)', c?.description, false)}</fieldset>` +
+    `<fieldset><legend>Campus</legend><label>Short code <input name="campus_code" value="${e(campus?.code ?? 'MAIN')}" maxlength="16" required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,15}"></label>${pair('campus', 'Campus name', campus?.names)}</fieldset>` +
+    `<p class="hint">Each shrine needs a short code and its name and deity in every language. Leave unused shrine rows empty.</p>${shrines}`;
 }
 
 function identityBody(v: Versions, back: string) {
   const langs = v.languages;
   const current = v.current ? `<div data-identity-current="${v.current.version}">${langs.map(l => `<p lang="${e(l)}" data-identity-name="${e(l)}"><strong>${e(v.current!.content.names[l] ?? '')}</strong> · ${e(v.current!.content.deity[l] ?? '')}</p>`).join('')}` +
     `<p>${v.current.content.campuses.length} campus(es), ${v.current.content.shrines.length} shrine(s) · version ${v.current.version} · <a href="/temple-identity/${e(v.temple.id)}" data-identity-public>public page</a></p></div>` : '<p class="empty" data-identity-current="none">Nothing published yet.</p>';
-  const sample = JSON.stringify({ names: Object.fromEntries(langs.map(l => [l, ''])), deity: Object.fromEntries(langs.map(l => [l, ''])), description: {}, campuses: [{ code: 'MAIN', names: Object.fromEntries(langs.map(l => [l, ''])) }], shrines: [] }, null, 1);
   const open = v.versions.find(x => x.status === 'draft');
-  const draft = v.can.draft ? form('/v1/temple-identity', 'identity-draft', (open ? hidden('profile', open.id) : hidden('requestKey', key('tid'))) + textarea('contentJson', `Identity (names in ${langs.join(', ')})`, 'required rows="10"', open ? JSON.stringify(open.content, null, 1) : sample), open ? 'Save draft' : 'Start a new version', true) +
+  const draft = v.can.draft ? form('/v1/temple-identity', 'identity-draft', (open ? hidden('profile', open.id) : hidden('requestKey', key('tid'))) + identityFields(langs, (open ?? v.current)?.content), open ? 'Save draft' : 'Start a new version', true) +
     (open ? form('/v1/temple-identity/submit', 'identity-submit', hidden('profile', open.id), 'Submit for publication', true) : '') : '';
   const rows = v.versions.map(x => [String(x.version), `<span data-identity-version="${x.version}:${x.status}">${state(x.status)}</span>`, langs.map(l => e(x.content.names[l] ?? '—')).join(' / '), x.rollbackOf ? `rollback to v${x.rollbackOf.version}: ${e(x.rollbackOf.reason)}` : '',
     v.can.decide && x.status === 'submitted' ? form('/v1/temple-identity/decide', 'identity-decide', hidden('profile', x.id) + select('outcome', 'Decision', [['approved', 'Publish'], ['rejected', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record', true)

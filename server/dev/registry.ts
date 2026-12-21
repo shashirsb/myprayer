@@ -2,7 +2,7 @@
 import type { Account } from '../src/access.ts';
 import { officerAssignment } from '../src/registry.ts';
 import type { EvidenceLog } from '../src/evidence.ts';
-import { registryCodeFor, serviceKinds } from '../src/registry.ts';
+import { applyAmendment, registryCodeFor, serviceKinds } from '../src/registry.ts';
 import type { ApplyResult, ModuleState, RegistryChange, RegistryStore, TempleRecord } from '../src/registry.ts';
 import { temples as syntheticTemples, state as syntheticState, fixtureId } from './roster.ts';
 
@@ -66,6 +66,8 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
         temples.set(change.templeId, { id: change.templeId, registryCode: registryCodeFor(change.stateScope, seq), externalIds: copy(change.proposed.externalIds ?? []),
           ...change.proposed.profile, name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
           ticketing: copy(change.proposed.ticketing), version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id });
+      } else if (change.kind === 'amendment') {
+        temples.set(change.templeId, applyAmendment(temple!, change, decision, at));
       } else {
         temples.set(change.templeId, { ...temple!, ...(officer ? { [field]: officer.personId } : {}), ticketing: copy(change.proposed.ticketing), version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
       }

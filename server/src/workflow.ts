@@ -178,6 +178,7 @@ const tasks: Record<string, string> = {
   '/temple/grievances/lists': 'complaint list export ratings feedback',
   '/temple/staff': 'invite roster roles assignments staff access',
   '/temple/modules': 'request activation setup dependencies',
+  '/temple/profile': 'temple details address pin code landline timings hours correction amendment documents acknowledgement appointment record previous versions',
   '/temple/access': 'check permissions role assignment',
   '/audit': 'trace history evidence receipt',
 };

@@ -93,7 +93,9 @@ export function groupsOf(active: Active) {
 export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/temple', exact: true }];
   // One place for every module's status (Shashi 2026-12-18): open or not, who asks, who decides next. Closed modules are listed only there.
-  if (caps.modules) nav.push({ id: 'activation', label: 'Modules', icon: 'modules', href: '/temple/modules', match: ['/temple/modules'] });
+  // The temple's own particulars sit beside it: current record, documents, change requests and previous versions (src/temple-profile-view.ts).
+  if (caps.modules) nav.push({ id: 'activation', label: 'Modules', icon: 'modules', match: ['/temple/modules', '/temple/profile'],
+    links: [{ label: 'Module status', href: '/temple/modules' }, { label: 'Temple details', href: '/temple/profile' }] });
   // One E-ticketing menu (Shashi 2026-12-18: "counter is twice in the menu ... combine both"): setup, counters and daily work in one group,
   // under three small headings. A cashier without setup pages keeps the same group with only their own pages.
   const setup: NavLink[] = [

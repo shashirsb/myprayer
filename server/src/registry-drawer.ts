@@ -1,9 +1,10 @@
 import { itmsIdentity, templeIdentifier } from './temple-profile.ts';
 import { orderFieldset } from './authority-order.ts';
 import { drawer, escapeHtml } from './drawer.ts';
-import { serviceKinds } from './registry.ts';
+import { amendmentSummary, serviceKinds } from './registry.ts';
 import type { ModuleState, RegistryChange, TempleRecord, TicketingSettings } from './registry.ts';
 import { chip, table } from './layout.ts';
+import { ministryProfileUrl } from './temple-profile-view.ts';
 import { ministryTicketingCard, pathCard, personCard, roleEmptyCard, ticketingStops } from './eticket-path.ts';
 import type { TicketingRequest } from './eticket-path.ts';
 import { moduleRequestForm } from './module-path.ts';
@@ -32,8 +33,8 @@ const ministryTargets: Record<string, ModuleState[]> = {
 };
 const kindBoxes = (current: readonly string[]) => serviceKinds.map(kind =>
   `<label class="check"><input type="checkbox" name="${kind}"${current.includes(kind) ? ' checked' : ''}> ${kind === 'darshan' ? 'Darshan' : 'Seva'}</label>`).join('');
-const outcomeLabel = { pending: 'Awaiting decision', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' } as const;
-const kindLabel = { administrator: 'Pilot tariff administrator appointment', officer: 'First executive officer appointment', onboard: 'Onboarding', ticketing: 'Ministry module change', activation: 'Temple activation request' } as const;
+const outcomeLabel = { pending: 'Awaiting decision', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn', returned: 'Returned for correction' } as const;
+const kindLabel = { administrator: 'Pilot tariff administrator appointment', officer: 'First executive officer appointment', onboard: 'Onboarding', ticketing: 'Ministry module change', activation: 'Temple activation request', amendment: 'Change of temple details' } as const;
 
 function profileFacts(profile: TempleRecord | NonNullable<RegistryChange['proposed']['profile']>) {
   if (!profile.temple_id) return '';
@@ -48,7 +49,7 @@ function profileFacts(profile: TempleRecord | NonNullable<RegistryChange['propos
 }
 function changeSection(change: RegistryChange, options: { decide?: boolean; withdraw?: boolean }) {
   const before = change.before ? describeSettings(change.before.ticketing) : 'No registry record';
-  const after = change.kind === 'administrator' ? 'Tariff administrator: ' + change.proposed.nominee + ' · approval authority up to ₹' + (change.proposed.approvalLimitMinor! / 100).toFixed(2) + ' · until ' + change.proposed.authorityEnds : change.kind === 'officer' ? 'Executive officer: ' + change.proposed.nominee : change.kind === 'onboard' ? `New temple "${change.proposed.name}" · ${describeSettings(change.proposed.ticketing)}` : describeSettings(change.proposed.ticketing);
+  const after = change.kind === 'amendment' ? 'Change: ' + amendmentSummary(change.proposed.amendment).join(', ') : change.kind === 'administrator' ? 'Tariff administrator: ' + change.proposed.nominee + ' · approval authority up to ₹' + (change.proposed.approvalLimitMinor! / 100).toFixed(2) + ' · until ' + change.proposed.authorityEnds : change.kind === 'officer' ? 'Executive officer: ' + change.proposed.nominee : change.kind === 'onboard' ? `New temple "${change.proposed.name}" · ${describeSettings(change.proposed.ticketing)}` : describeSettings(change.proposed.ticketing);
   const decision = change.decision ? `<dt>${escapeHtml(outcomeLabel[change.decision.outcome])} by</dt><dd>${escapeHtml(change.decision.by)}</dd>` +
     `<dt>Reason</dt><dd>${escapeHtml(change.decision.reason)}</dd>` + (change.decision.authorityReference ? `<dt>Authority</dt><dd>${escapeHtml(change.decision.authorityReference)}</dd>` : '') +
     (change.kind === 'officer' && change.status === 'approved' ? `<dt>EO decision order</dt><dd data-eo-order>${change.decision.order ? escapeHtml(change.decision.order.reference + ' · until ' + change.decision.order.validUntil.slice(0, 10) +
@@ -161,9 +162,10 @@ export function ministryRegistryDrawer(options: {
     // (facts, profile, the general module-change form and the full change history, with their approve, reject and withdraw forms) is kept
     // under "More details". The first-officer appointment stays in view: it is the first thing a new temple needs.
     const card = people ? ministryTicketingCard(temple.temple, temple.changes, people, { propose, decide, personId: personId ?? '', sole }) : '';
-    const details = facts(temple.temple) + profileFacts(temple.temple) + officerHandoff(temple.temple, !!sole) + proposal + '<h3>Change history</h3>' + history;
-    const body = card ? card + appointment + `<details class="path-more"><summary>More details: registry record, other changes and history</summary>${details}</details>`
-      : facts(temple.temple) + profileFacts(temple.temple) + appointment + officerHandoff(temple.temple, !!sole) + proposal + '<h3>Change history</h3>' + history;
+    const profileLink = `<p><a data-temple-details-link href="${ministryProfileUrl(temple.temple.id)}">Temple details: change, documents and previous versions</a></p>`;
+    const details = profileLink + facts(temple.temple) + profileFacts(temple.temple) + officerHandoff(temple.temple, !!sole) + proposal + '<h3>Change history</h3>' + history;
+    const body = card ? profileLink + card + appointment + `<details class="path-more"><summary>More details: registry record, other changes and history</summary>${details}</details>`
+      : profileLink + facts(temple.temple) + profileFacts(temple.temple) + appointment + officerHandoff(temple.temple, !!sole) + proposal + '<h3>Change history</h3>' + history;
     return drawer({ id: 'registry-title', title: temple.temple.name, subtitle: `${templeIdentifier({ registryCode: temple.temple.registryCode, ...itmsIdentity(temple.temple) })} · ${temple.temple.jurisdiction}`, close, back: registryUrl, backLabel: 'Temple registry',
       status: card ? `<span class="chip chip-${temple.temple.ticketing.state === 'active' ? 'ok' : 'neutral'}">E-ticketing: ${escapeHtml(stateLabel[temple.temple.ticketing.state] ?? temple.temple.ticketing.state)}</span>` : undefined,
       body });
@@ -213,7 +215,7 @@ export function ministryRegistryDrawer(options: {
   const waiting = '<section class="section"><div class="section-head"><h2>Awaiting a decision</h2></div>' +
     table({ caption: 'Registry changes awaiting a decision', head: ['Change', 'Temple', 'Proposed', 'Proposed by'], empty: 'Nothing is awaiting a decision.', attrs: 'data-registry-pending',
       rows: [...onboarding.map(c => [`<a href="${escapeHtml(changeUrl(c.id))}">Onboarding</a>`, escapeHtml(c.proposed.name ?? c.templeId), escapeHtml(describeSettings(c.proposed.ticketing)), escapeHtml(c.proposedBy)]),
-        ...decisions.map(c => [`<a href="${escapeHtml(entryUrl(c.templeId))}">${escapeHtml(kindLabel[c.kind])}</a>`, escapeHtml(temples.find(t => t.id === c.templeId)?.name ?? c.templeId), escapeHtml(c.proposed.nominee ?? describeSettings(c.proposed.ticketing)), escapeHtml(c.proposedBy)])] }) + '</section>';
+        ...decisions.map(c => [`<a href="${escapeHtml(c.kind === 'amendment' ? ministryProfileUrl(c.templeId) : entryUrl(c.templeId))}">${escapeHtml(kindLabel[c.kind])}</a>`, escapeHtml(temples.find(t => t.id === c.templeId)?.name ?? c.templeId), escapeHtml(c.kind === 'amendment' ? amendmentSummary(c.proposed.amendment).join(', ') : c.proposed.nominee ?? describeSettings(c.proposed.ticketing)), escapeHtml(c.proposedBy)])] }) + '</section>';
   return drawer({ id: 'registry-title', title: 'Temple registry', subtitle: 'Temples the Ministry looks after', close: '/ministry',
     actions: propose ? `<a class="btn" href="${registryUrl}/onboard">Onboard a temple</a>` : '',
     body: '<section class="section"><div class="section-head"><h2>Temples</h2></div>' + list + '</section>' + waiting });

@@ -102,6 +102,17 @@ export const extraRoutes: Record<string, Handler> = {
 };
 // The identity form sends its content as one JSON text field.
 function withContent(b: Body): Body {
+  const langs = Object.keys(b).map(k => /^name_([a-z]{2})$/.exec(k)?.[1]).filter((l): l is string => !!l);
+  if (b.content === undefined && b.contentJson === undefined && langs.length) {
+    const per = (prefix: string) => Object.fromEntries(langs.map(l => [l, String(b[`${prefix}_${l}`] ?? '').trim()]).filter(([, v]) => v));
+    const code = String(b.campus_code ?? '').trim();
+    const shrines = [];
+    for (let n = 1; n <= 8; n++) {
+      const shrine = String(b[`shrine${n}_code`] ?? '').trim();
+      if (shrine) shrines.push({ code: shrine, campus: code, names: per(`shrine${n}`), deity: per(`shrine${n}_deity`) });
+    }
+    return { ...b, content: { names: per('name'), deity: per('deity'), description: per('desc'), campuses: code ? [{ code, names: per('campus') }] : [], shrines } };
+  }
   if (b.content !== undefined || typeof b.contentJson !== 'string') return b;
   try { return { ...b, content: JSON.parse(b.contentJson) }; } catch { return { ...b, content: null }; }
 }
@@ -153,7 +164,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
 // Printable QR label (SVG) of one tag, for the custodian.
 export async function extraTempleFile(h: HospitalityServices, session: string, path: string, query: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string | Buffer; disposition?: string; filename?: string } | undefined> {
   { const file = await batch8TempleFile(h, session, path, query); if (file) return file; }
-  if (path === '/temple/logo') { const l = await h.templeIdentity.logo(session); return l ? { type: l.contentType, body: l.body, disposition: 'inline' } : { type: 'image/png', body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), disposition: 'inline' }; }
+  if (path === '/temple/logo') { const asked = Number(query.get('version')); const l = await h.templeIdentity.logo(session, Number.isInteger(asked) && asked > 0 ? asked : undefined); return l ? { type: l.contentType, body: l.body, disposition: 'inline' } : { type: 'image/png', body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), disposition: 'inline' }; }
   { const r = /^\/temple\/reports\/report\.(csv|pdf)$/.exec(path); if (r) return reportFile(h.reports, session, query, r[1] as 'csv' | 'pdf'); }
   const b10 = await batch10TempleFile(h, session, path);
   if (b10) return b10;

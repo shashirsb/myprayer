@@ -28,5 +28,6 @@ export function eoFirstDay(d: EoFirstDay) {
     `<h3>What to do first</h3><ol class="steps">` +
     `<li><a href="/temple/modules">Ask to open a service</a>. Start with the one your temple needs first.</li>` +
     `<li><a href="/temple/users">Add your administrators and workers</a>. Add the person first, then give a role at this temple; you approve the role.</li>` +
-    `<li>Set up each service once the District Commissioner opens it.</li></ol></div></section>`;
+    `<li>Set up each service once the District Commissioner opens it.</li>` +
+    `<li><a href="/temple/profile">Check your temple's details</a> and download the registration acknowledgement and your appointment record.</li></ol></div></section>`;
 }

@@ -1273,7 +1273,9 @@ export type HelperSuggestion = {
 };
 // The temple's own logo for its printed receipts (one per temple; the executive officer replaces it). The image is small, kept as base64.
 export type TempleLogo = { id: string; institution: string; jurisdiction?: string; version: number; contentType: 'image/png' | 'image/jpeg'; size: number; sha256: string; data: string;
-  uploadedBy: string; uploadedAt: string; synthetic?: boolean };
+  uploadedBy: string; uploadedAt: string; synthetic?: boolean;
+  // The logos this one replaced (newest last, at most five): a replacement never destroys the earlier image.
+  previous?: { version: number; contentType: 'image/png' | 'image/jpeg'; size: number; sha256: string; data: string; uploadedBy: string; uploadedAt: string }[] };
 export type TempleProfile = {
   id: string; institution: string; jurisdiction?: string; stateScope: string; version: number; requestKey: string; openKey?: string;
   status: 'draft' | 'submitted' | 'published' | 'rejected' | 'superseded'; languages: string[];

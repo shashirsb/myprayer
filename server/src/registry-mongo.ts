@@ -4,7 +4,7 @@ import { MongoServerError } from 'mongodb';
 import type { ClientSession, Db } from 'mongodb';
 import { EvidenceContention, retryContended, transactionGate } from './evidence-mongo.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
-import { backfillEvent, backfillRecord, codeSequence, legacyStates, migrationEvent, registryCodeFor } from './registry.ts';
+import { applyAmendment, backfillEvent, backfillRecord, codeSequence, legacyStates, migrationEvent, registryCodeFor } from './registry.ts';
 import type { BackfillSource, ExternalId, RegistryChange, RegistryStore, TempleRecord } from './registry.ts';
 
 const hidden = { projection: { _id: 0, writeFence: 0 } };
@@ -95,6 +95,11 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
               ticketing: change.proposed.ticketing, version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id,
             };
             await temples.insertOne(record, { session, forceServerObjectId: true });
+          } else if (change.kind === 'amendment') {
+            const current = await temples.findOne({ id: change.templeId, version: change.baseVersion }, { session });
+            if (!current) throw new Abort('stale' as const);
+            const { _id: _keep, ...next } = applyAmendment(current, change, decision, at) as TempleRecord & { _id?: unknown };
+            await temples.replaceOne({ id: change.templeId, version: change.baseVersion }, next, { session });
           } else if (change.kind === 'officer' || change.kind === 'administrator') {
             const administrator = change.kind === 'administrator';
             const field = administrator ? 'tariffAdministrator' : 'firstOfficer';

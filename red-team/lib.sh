@@ -2,7 +2,7 @@
 # name this tool's own data directory or script). Nothing is ever found or stopped by port number or by a loose name match.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 local_dir="$here/.local"; pids="$local_dir/pids"
-mkdir -p "$pids" "$local_dir/mongo" "$local_dir/ch/data"
+mkdir -p "$pids" "$local_dir/mongo" "$local_dir/ch/data" "$local_dir/s3/data"
 port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 # A pid file holds one pid per line (ClickHouse runs a watchdog and a server). A pid counts as ours only if it is alive AND its command
 # line contains the given pattern (this tool's own data directory or script path).
@@ -20,4 +20,4 @@ stop_owned() {
   rm -f "$f"; return 0
 }
 # Each component: name, a string that must appear in its command line, and its port.
-mongo_pat="$local_dir/mongo"; ch_pat="$local_dir/ch/data"; tls_pat="red-team/tls-proxy.mjs"; server_pat="dev/red-team/stack.ts"
+mongo_pat="$local_dir/mongo"; ch_pat="$local_dir/ch/data"; s3_pat="$local_dir/s3/data"; tls_pat="red-team/tls-proxy.mjs"; server_pat="dev/red-team/stack.ts"

@@ -162,6 +162,8 @@ import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
 import { eoFirstDay } from './eo-first-day.ts';
+import { acknowledgementFacts, appointmentFacts, renderDocument } from './temple-documents.ts';
+import { templeProfileDrawer, templeProfileUrl, ministryProfileUrl } from './temple-profile-view.ts';
 import { districtsPanel, firstTempleWelcome, ministryImage, ministryNav, ministryOverview, ministryShell, modulePanel, scopeOf, templeDrawer } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -770,9 +772,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       for (const c of names.pending) {
         const ticket = c.kind === 'ticketing' || c.kind === 'activation';
         const toActive = c.kind === 'activation' || c.proposed.ticketing?.state === 'active';
-        rows.push({ title: c.kind === 'onboard' ? 'Add temple ' + (c.proposed.name ?? c.templeId) : ticket ? (toActive ? 'Switch e-ticketing on' : 'Open e-ticketing setup') : c.kind === 'officer' ? 'First Executive Officer' : 'Registry change',
+        rows.push({ title: c.kind === 'onboard' ? 'Add temple ' + (c.proposed.name ?? c.templeId) : ticket ? (toActive ? 'Switch e-ticketing on' : 'Open e-ticketing setup') : c.kind === 'officer' ? 'First Executive Officer' : c.kind === 'amendment' ? 'Change of temple details' : 'Registry change',
           temple: c.kind === 'onboard' ? 'New temple' : nameOf(c.templeId), kind: ticket ? 'E-ticketing' : 'Temple registry', asked: askedOn(c.proposedAt),
-          href: c.kind === 'onboard' ? changeUrl(c.id) : entryUrl(c.templeId), action: 'Review and approve' });
+          href: c.kind === 'onboard' ? changeUrl(c.id) : c.kind === 'amendment' ? ministryProfileUrl(c.templeId) : entryUrl(c.templeId), action: 'Review and approve' });
       }
     } else if (registry) incomplete.push('Temple registry');
     if (funds) {
@@ -1695,6 +1697,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const viewer: CatalogueViewer = { role: active.role, eoFinal: active.eoFinal, propose: active.permissions.includes('tariff.propose'), approve: () => false, submit: false, manageDevices: active.permissions.includes('device.manage'), counters: await counterCount() };
           return page(guided(slotsDrawer(item, list, active.permissions, itemWritable, now, through), slotsGuide(item.name, list.length, canCreate, itemWritable, viewer), await ticketPeople()), slotDrawer(slot, holds, active.permissions, writable, now, through));
         }
+        if (a === 'profile' && !b) {
+          if (!registry || !t.visible.modules) return notFound();
+          const found = await registry.temple(session, active.institution).catch(() => null);
+          if (!found) return notFound();
+          const { temple, changes } = found;
+          return page(templeProfileDrawer({ temple, changes, mode: 'temple', canRequest: active.permissions.includes('registry.module.request'), canDecide: false, personId: (await access.activeActor(session)).personId }));
+        }
         if (a === 'settings' && !b) {
           if (!registry) return notFound();
           const { temple, changes } = await registry.temple(session, active.institution);
@@ -2353,8 +2362,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                   : ticket && toActive ? 'Switch e-ticketing on at ' + nameOf(c.templeId)
                   : ticket && c.proposed.ticketing.state === 'configuring' ? 'Open e-ticketing setup at ' + nameOf(c.templeId)
                   : c.kind === 'officer' ? 'First Executive Officer at ' + nameOf(c.templeId)
+                  : c.kind === 'amendment' ? 'Change of temple details at ' + nameOf(c.templeId)
                   : 'Registry change · ' + nameOf(c.templeId);
-                notify(label, c.kind === 'onboard' ? changeUrl(c.id) : entryUrl(c.templeId), 1,
+                notify(label, c.kind === 'onboard' ? changeUrl(c.id) : c.kind === 'amendment' ? ministryProfileUrl(c.templeId) : entryUrl(c.templeId), 1,
                   { status: 'Needs your decision', action: 'Review and approve', detail: ticket ? (toActive ? 'The temple has set up tickets and prices and asks to sell. Approving switches e-ticketing on.' : 'Approving opens setup only; selling waits for a second approval.') : undefined });
               }
             }
@@ -2547,6 +2557,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           for (const id of new Set(view.requests.filter(r => r.state === 'ministry').map(r => r.institution)))
             people[id] = await staffPeople(session, id);
           return page(firstHiresPage(view, id => names.get(id) ?? id, people));
+        }
+        if (a === 'registry' && b === 'profile' && c && !d) {
+          if (!registry || !caps.registry) return notFound();
+          const { temple, changes } = await registry.temple(session, decodeURIComponent(c));
+          return page(templeProfileDrawer({ temple, changes, mode: 'ministry', canRequest: active.permissions.includes('registry.propose'), canDecide: active.permissions.includes('registry.approve'),
+            personId: (await access.activeActor(session)).personId }));
         }
         if (a === 'registry' && !d) {
           if (!registry || !caps.registry) return notFound();
@@ -3027,6 +3043,35 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const direct = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote) && !req.headers['x-forwarded-for'] && !req.headers.forwarded && !req.headers['x-real-ip'];
         if (!outboxStatus || !direct) return respond(res, 404, { error: 'not_found' });
         return respond(res, 200, await outboxStatus());
+      }
+      // Generated temple records (src/temple-documents.ts): the registration acknowledgement and the Executive Officer appointment record, as PDF.
+      // Readable by the temple's own people and by the Ministry scope that covers the temple (the registry read check); every download is audited.
+      if (req.method === 'GET' && path?.startsWith('/v1/registry/documents/')) {
+        if (!registry) return respond(res, 503, { error: 'registry_unavailable' });
+        const kind = path!.slice('/v1/registry/documents/'.length);
+        if (kind !== 'acknowledgement' && kind !== 'eo-appointment') return respond(res, 404, { error: 'not_found' });
+        const { temple, changes } = await registry.temple(session, new URL(req.url ?? '/', 'http://localhost').searchParams.get('temple') ?? '');
+        const decided = (k: string) => changes.find(c => c.kind === k && c.status === 'approved');
+        const change = decided(kind === 'acknowledgement' ? 'onboard' : 'officer');
+        if (!change) return respond(res, 404, { error: kind === 'acknowledgement' ? 'registration_not_found' : 'appointment_not_found' });
+        const dc = await access.soleOfficer(session, temple.stateScope, temple.jurisdiction).catch(() => null);
+        const eoHolder = (await access.roleHolders(session, temple.id, ['executive-officer']).catch(() => ({} as Record<string, { name: string; personId?: string; login?: string }[]>)))['executive-officer']?.[0];
+        const approverId = change.decision?.by ?? '';
+        const people = { approver: dc && dc.personId === approverId ? dc.name : approverId || '—', eo: eoHolder?.name };
+        const facts = kind === 'acknowledgement' ? acknowledgementFacts(temple, change, people, new Date()) : appointmentFacts(temple, change, people, new Date());
+        await registry.documentIssued(session, temple.id, kind, facts.reference);
+        const pdf = await renderDocument(facts, kind === 'acknowledgement' ? temple.names?.official_kn : temple.names?.official_kn);
+        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+          'Content-Disposition': `attachment; filename="${encodeURIComponent(temple.id)}-${kind}.pdf"` });
+        return res.end(pdf);
+      }
+      // A temple's own logo for the Ministry and the temple alike (the identity workflow stores it); the default mark when none was uploaded.
+      if (req.method === 'GET' && path === '/v1/registry/logo') {
+        if (!hospitality) return respond(res, 503, { error: 'unavailable' });
+        const params = new URL(req.url ?? '/', 'http://localhost').searchParams, asked = Number(params.get('version'));
+        const l = await hospitality.templeIdentity.logoOf(session, params.get('temple'), Number.isInteger(asked) && asked > 0 ? asked : undefined);
+        res.writeHead(200, { 'Content-Type': l?.contentType ?? 'image/png', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(l?.body ?? await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)));
       }
       // Org chart (src/org-chart.ts): the temple's line from the District Commissioner down, built from who holds each role today. Any signed-in
       // assignment may read its own temple's chart; a Ministry assignment reads a temple of its own scope (?temple=, else its first temple).
@@ -3518,6 +3563,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/registry/administrator':
         case '/v1/registry/officer':
         case '/v1/registry/temples':
+        case '/v1/registry/amendments':
+        case '/v1/registry/amendments/return':
         case '/v1/registry/changes':
         case '/v1/registry/changes/approve':
         case '/v1/registry/changes/reject':
@@ -3534,6 +3581,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (path === '/v1/registry/temples') {
             const result = await registry.proposeOnboarding(session, body);
             return respond(res, 201, { ...result, drawerUrl: changeUrl(result.change) });
+          }
+          if (path === '/v1/registry/amendments' || path === '/v1/registry/amendments/return') {
+            const result = path.endsWith('/return') ? await registry.returnForCorrection(session, body) : await registry.proposeAmendment(session, body);
+            const { active } = await access.profile(session);
+            return respond(res, path.endsWith('/return') ? 200 : 201, { ...result, drawerUrl: active?.workspace === 'temple' ? templeProfileUrl : ministryProfileUrl(result.templeId) });
           }
           if (path.startsWith('/v1/registry/module/')) {
             const step = path.slice('/v1/registry/module/'.length);
@@ -3552,7 +3604,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const result = path.endsWith('/approve') ? await registry.approve(session, body)
             : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
           const { active } = await access.profile(session);
-          return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+          const profileBack = body.back === 'profile';
+          return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? (profileBack ? templeProfileUrl : templeSettingsUrl) : profileBack ? ministryProfileUrl(result.templeId) : entryUrl(result.templeId) });
         }
         case '/v1/admission/exceptions':
         case '/v1/admission/exceptions/decide': {

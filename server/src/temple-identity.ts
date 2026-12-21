@@ -221,7 +221,8 @@ export function makeTempleIdentity(store: HospitalityStore, access: FundAccess, 
       const approver = as === 'ministry' && !!core.decide(op, 'registry.approve', ministry(t), { initiatorPersonId: 'registry:none', amountMinor: 0 });
       return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, jurisdiction: t.jurisdiction }, viewer: as, personId: op.actor.personId, languages: s.languages, languageLabels,
         current: list.find(x => x.status === 'published') ? view(list.find(x => x.status === 'published')!) : null, versions: list.map(view),
-        logo: as === 'temple' ? await store.get('templeLogos', t.id).then(l => l ? { version: l.version, size: l.size, uploadedAt: l.uploadedAt, uploadedBy: l.uploadedBy } : null) : null,
+        logo: as === 'temple' ? await store.get('templeLogos', t.id).then(l => l ? { version: l.version, size: l.size, uploadedAt: l.uploadedAt, uploadedBy: l.uploadedBy,
+          previous: (l.previous ?? []).map(x => ({ version: x.version, size: x.size, uploadedAt: x.uploadedAt, uploadedBy: x.uploadedBy })) } : null) : null,
         can: { draft: as === 'temple' && can(op, 'temple.publish', own(t)), decide: approver, rollback: (as === 'temple' && can(op, 'temple.publish', own(t))) || approver } };
     },
     // The temple's logo for its printed receipts (executive officer, own temple). PNG or JPEG, up to 1 MB; the new one replaces the old.
@@ -235,7 +236,8 @@ export function makeTempleIdentity(store: HospitalityStore, access: FundAccess, 
       return guarded(op, own(t), t.id, async tx => {
         const at = tx.now().toISOString(), cur = await tx.get('templeLogos', t.id);
         if (cur?.sha256 === digest) return { version: cur.version, replayed: true };
-        const next = { institution: t.id, jurisdiction: t.jurisdiction, version: (cur?.version ?? 0) + 1, contentType: png ? 'image/png' as const : 'image/jpeg' as const, size: data.length, sha256: digest, data: data.toString('base64'), uploadedBy: op.actor.personId, uploadedAt: at };
+        const replaced = cur ? [...(cur.previous ?? []), { version: cur.version, contentType: cur.contentType, size: cur.size, sha256: cur.sha256, data: cur.data, uploadedBy: cur.uploadedBy, uploadedAt: cur.uploadedAt }].slice(-5) : undefined;
+        const next = { ...(replaced ? { previous: replaced } : {}), institution: t.id, jurisdiction: t.jurisdiction, version: (cur?.version ?? 0) + 1, contentType: png ? 'image/png' as const : 'image/jpeg' as const, size: data.length, sha256: digest, data: data.toString('base64'), uploadedBy: op.actor.personId, uploadedAt: at };
         if (cur) { if (!await tx.update('templeLogos', t.id, { version: cur.version }, next as never)) throw new Refusal('concurrent_change', 409); }
         else if (await tx.insert('templeLogos', { id: t.id, ...next, ...synthetic(op) }) === 'duplicate') throw new Refusal('concurrent_change', 409);
         await tx.append(event(op, 'allowed', own(t), t.id, { logo: next.version, size: data.length, sha256: digest }));
@@ -243,12 +245,27 @@ export function makeTempleIdentity(store: HospitalityStore, access: FundAccess, 
       });
     },
     // The logo of the signed-in person's own temple, for the receipt print; null when none was uploaded.
-    async logo(session: string) {
+    async logo(session: string, version?: number) {
       const op = await operation(session, 'registry.logo.read');
       const a = op.actor.assignment;
       if (!a) return null;
-      const l = await store.get('templeLogos', a.institution);
+      const current = await store.get('templeLogos', a.institution);
+      const l = version && current && version !== current.version ? (current.previous ?? []).find(x => x.version === version) : current;
       return l ? { contentType: l.contentType, body: Buffer.from(l.data, 'base64'), version: l.version, uploadedAt: l.uploadedAt } : null;
+    },
+    // The logo of a named temple for anyone who may read that temple's identity (its staff, or a Ministry officer with jurisdiction), so the
+    // Ministry and the temple see the same image. null when none was uploaded.
+    async logoOf(session: string, templeId: unknown, version?: number) {
+      const op = await operation(session, 'registry.logo.read');
+      const a = op.actor.assignment;
+      const t = typeof templeId === 'string' && /^[a-z0-9-]{3,64}$/.test(templeId) ? await options.registry.temple(templeId) : null;
+      if (!a || !t) return refuse(op, 'temple_not_found', 404);
+      const staff = a.institution === t.id && (can(op, 'temple.publish', own(t)) || can(op, 'temple.operations.read', own(t), readAs(op)));
+      const ministryReader = ['registry.propose', 'registry.approve'].some(p => core.decide(op, p, ministry(t), readAs(op)));
+      if (!staff && !ministryReader) return refuse(op, 'permission_denied', 403, own(t), t.id);
+      const current = await store.get('templeLogos', t.id);
+      const l = version && current && version !== current.version ? (current.previous ?? []).find(x => x.version === version) : current;
+      return l ? { contentType: l.contentType, body: Buffer.from(l.data, 'base64'), version: l.version } : null;
     },
     // Public: the published identity (no session); null when none is published.
     async publicProfile(templeId: string) {

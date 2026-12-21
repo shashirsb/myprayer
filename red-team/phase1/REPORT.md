@@ -13,36 +13,52 @@ The District Commissioner (Girish Bhat) created **Sri Vishnu Saraswathy Temple**
 | Administrators and workers | 0 | 0 |
 | Operational modules enabled | 0 | 0 |
 
+## Second round (ChatGPT: "not yet accepted for merge"): what was added in this same PR
+| Capability | What was built | Where |
+| --- | --- | --- |
+| G11 Temple particulars amendment | New change kind. The EO asks with a reason (or the DC starts a correction himself); the DC sees current and proposed side by side and approves, rejects or returns it for correction; approved values are applied and the previous values are kept as numbered versions (who asked, who approved, why). Field rules: name (English and Kannada), address, taluk, village, PIN, landline, Muzrai grade and darshan hours are EO-proposed and DC-approved; the ITMS code is a controlled correction (format, duplicate check against every temple, the old code kept as a superseded external ID so history stays traceable). The internal temple ID, registry code and Temple ID are never amendable (400 `immutable_field`). One pending change per temple (conflicting requests get 409); an approval after the record moved is refused as stale (version check). Sole-DC rule kept: his own correction still needs the explicit, audited Approve step. Cascade mode unchanged. | `src/registry.ts`, `registry-mongo.ts`, `dev/registry.ts`, `src/temple-profile-view.ts`, pages `/temple/profile` and `/ministry/registry/profile/<temple>` |
+| G12 Documents | Two A4 PDFs: Temple registration acknowledgement and Executive Officer appointment record, with the My Temple mark, header and footer on every page, English and Kannada name (embedded Noto Sans Kannada, OFL, properly shaped), a verification reference (SHA-256 of the facts: a changed record gives a new reference), and the wording "not a statutory certificate". Each download is audited with its reference. | `src/temple-documents.ts`, `GET /v1/registry/documents/...`; new dependency `pdfkit` 0.17.2 (MIT) |
+| G13 Identity and logo | The identity form is now structured (English and Kannada fields, campus, up to 8 shrines) instead of a JSON box. Both deities and two shrines were drafted by the EO, submitted, and published by the DC (the EO cannot publish her own). Logo upload, replacement (earlier logos kept and reachable) and invalid-file refusal; the Ministry and the EO see the same image. | `src/module-catalogue-pages.ts`, `extra-http.ts`, `temple-identity.ts`; original logos in `phase1/logo/` |
+| G10 Object storage | Local private S3-compatible store (SeaweedFS, loopback 8333) started, stopped and reset with the stack; data persists across restarts; the stack refuses any endpoint but this one. `s3-check.mjs` proves write, read-back, anonymous refusal and survival across a restart. Note: the temple logo itself is stored in the database, so the store serves receipts, guest documents, heritage evidence and media. | `red-team/start.sh`, `stop.sh`, `reset.sh`, `dev/red-team/stack.ts` |
+
 ## Evidence (final code, run from a clean reset)
 | Check | Result |
 | --- | --- |
-| Phase 1 browser journey (`dev/red-team/phase1/journey.mjs`: 17 business steps and 9 negative scenarios) | 26 of 26 pass, report `journey-report.json`, 14 screenshots in `shots/` (reviewed by eye) |
-| Phase 0 browser regression (`phase0-browser.mjs`) | 10 of 10 pass |
-| Full server suite (`npm test`, cascade mode as in CI) | 1096 of 1096 pass (4 new tests in `test/red-team-phase1.test.ts`); `tsc` clean |
-| Restart after onboarding (`restart-check snapshot` then `stop.sh`, `start.sh`, `compare`) | unchanged: 2 accounts, 1 temple, 411 evidence events before and after; both people sign in again and see their workspaces (`after-restart.mjs`, 5 of 5) |
-| Reset and reseed | `reset.sh` + `start.sh`, `verify-clean.mjs --fresh`: 1 DC, 0 temples, seed event only (done before every run) |
+| Journey A (`phase1/journey.mjs`: 17 business steps, 9 negative scenarios) | 26 of 26 pass (`journey-report.json`) |
+| Journey B (`phase1/journey2.mjs`: documents B01-B06, amendment A01-A16, identity I01-I06, logo L01-L05, object store S1, final counts and errors) | 36 of 36 pass (`journey2-report.json`); 40+ screenshots in `shots/`, PDFs in `docs/`, all viewed by eye |
+| Acceptance counts after both journeys (`verify-clean.mjs --phase1`) | temples 1, DC 1, EO 1, administrators and workers 0, modules enabled 0, no pending change |
+| Restart (`restart-check snapshot`, `stop.sh`, `start.sh`, `compare`) | unchanged: 2 accounts, 1 temple, 1205 evidence events before and after; `after-restart.mjs` 10 of 10 (both sign in again; amended record, two previous versions, logo, PDF download and published identity all survive; the S3 canary object survives) |
+| Phase 0 browser regression | 10 of 10, no console or network errors |
+| Server suite (`npm test`, cascade mode) | 1100 of 1100 pass, `tsc` clean (new: `test/temple-amendment.test.ts`, 4 tests incl. duplicate ITMS and unauthorised attempts) |
 
-Negative scenarios: N01 missing mandatory fields (browser names each, nothing sent), N02 invalid ITMS code (form pattern and server 400), N03 jurisdiction outside Mysuru (select offers only mysuru; server refuses 403), N04 rejected request creates no temple, N05 duplicate submission refused (409, one pending, no temple), N06 same temple id again refused, N07 EO before appointment has no operational access and cannot write to the registry, N08 four invalid authority orders refused with plain messages and the appointment stays pending, N09 EO cannot reach the Ministry (page and API).
+Scenarios requested: successful amendment (A10), rejected leaves profile unchanged (A07), returned (A08), withdrawn (A09), invalid PIN (A01), invalid ITMS format, Kannada rule, no-change, landline, hours (A02), duplicate ITMS (unit test `ITMS code is a controlled correction`, because a second temple must not exist in the golden state), conflicting amendments (A04), unauthorised and self-approval (A05, A15, unit tests), immutable identifiers (A13), DC-initiated correction with separate approval (A14), both deities and shrines published (I03-I06), logo upload, replacement, invalid files (L01-L04), previous versions accessible (A11, L03), both documents (B03-B05), identity consistent in Ministry and EO workspaces (L01-L02), restart preserves original and amended records (RS6-RS10), EO permissions unaffected (A16).
+
+Negative scenarios of Phase 1: N01 to N09 as before (journey A).
 
 ## Defects found and fixed in this PR
 | ID | Severity | Finding | Fix |
 | --- | --- | --- | --- |
-| RT1-D1 | High (environment) | The Red Team MongoDB was a standalone server, but the product writes in transactions. Phase 0 never wrote anything, so the first real action (Onboard a temple) failed with a 503 "Something went wrong". | One-member replica set `rs0`, initiated once and idempotently (`server/dev/red-team/rs-init.mjs`, called by `start.sh`); URI uses `replicaSet=rs0`. Initialise, restart and reset still behave as in Phase 0. |
-| RT1-D2 | Medium | For the sole District Commissioner the onboarding page said "You cannot approve your own onboarding", showed an empty "Goes to" card (himself), and the nomination, handoff and guide texts said a different registry approver decides. | Sole-officer wording: he decides it himself in two separate recorded steps (send, then Approve or Reject on the review page). The explicit Approve/Reject step is kept; with more than one Ministry officer (cascade) the old wording and behaviour are unchanged. |
-| RT1-D3 | Medium | The EO's mobile and e-mail could not be recorded when adding the person. | Optional, validated mobile and e-mail fields on the add-officer form; stored in the account contact. |
-| RT1-D4 | Low | The EO showed initials instead of an avatar (only the DC had one). | New fictional avatar `avatar-meera-rao.svg` (black, white, red, yellow). In isolated development only, a synthetic person whose persona art ships in the build gets it without hand setting. |
-| RT1-D5 | Medium | The EO's first page said "Could not load counts for Devotee services, Jewellery and heritage" although nothing was wrong: e-ticketing not set up yet was counted as a failed queue, and module 15 was not wired in the local stack. | "E-ticketing not set up" refusals are nothing to count; a genuine failure is still reported (unit test). The local stack wires module 15 as `src/main.ts` does in development. |
-| RT1-D6 | Medium | A new EO got no explanation of her temple, authority, approver or first steps. | First-day panel on the EO's Today page while nothing is open: temple, ids, department order and limit, who approves (DC with phone), three first steps with links. |
-| RT1-D7 | Low | The officer handoff download described a "registry operator" and "different registry approver". | Accurate text for the sole DC; cascade text kept. |
+| RT1-D1 | High (environment) | The Red Team MongoDB was standalone but the product writes in transactions: the first Onboard failed with 503. | One-member replica set `rs0`, initiated idempotently by `start.sh`. |
+| RT1-D2 | Medium | For the sole DC the onboarding page said he cannot approve his own request and named a non-existent approver. | Sole-officer wording; the explicit Approve/Reject step kept; cascade wording unchanged. |
+| RT1-D3 | Medium | The EO's mobile and e-mail could not be recorded. | Optional validated fields on the add-officer form. |
+| RT1-D4 | Low | The EO showed initials, not an avatar. | Fictional avatar; synthetic persona art picked up in isolated development only. |
+| RT1-D5 | Medium | False "Could not load counts" banner on the EO's first page. | Not-set-up refusals are nothing to count; module 15 wired in the local stack. |
+| RT1-D6 | Medium | A new EO got no first-day explanation. | First-day panel (now also links to Temple details and the documents). |
+| RT1-D7 | Low | Officer handoff text named a registry operator and a different approver. | Accurate text for the sole DC. |
+| RT1-D8 | Medium | The temple identity form was a JSON text box (a person must type code to publish deities and shrines). | Structured English/Kannada form with campus and shrine rows. |
+| RT1-D9 | Medium | Replacing the temple logo destroyed the earlier image. | Up to five earlier logos kept and reachable; new `logoOf` route lets the Ministry see the same image. |
+| RT1-D10 | High (found in browser) | Approving an amendment returned 503 on MongoDB (a replace tried to change the immutable `_id`), while the in-memory test store passed. | `_id` kept out of the replacement; the browser run on real MongoDB is what caught it. |
+| RT1-D11 | Low | The stack's pid file for the object store pointed at a wrapper, so `stop.sh` could not stop it. | `cd` and `nohup` are separate steps; pid is the real process. |
+| RT1-D12 | Low | A waiting amendment was in a hidden tab behind "Current details" for the DC. | A waiting request opens first. |
 
 ## Open items (need a decision, not built)
 | ID | Item | Proposal |
 | --- | --- | --- |
-| G11 | ITMS particulars (address, PIN, grade, code) cannot be corrected after approval. | A DC-decided "temple particulars" change with before/after in the audit. |
-| G12 | No registration acknowledgement certificate, only the officer handoff. | Printable acknowledgement once the department approves the wording. |
-| G13 | Temple identity (several deities and shrines, names in other languages, logo, versioned publishing with Ministry approval) exists but was not published in Phase 1. | Phase 1b scenario: EO drafts, DC publishes; the logo needs object storage. |
-| G10 | Receipt-image object storage is still unconfigured. | Resolve before Fund Collection or any image attachment (unchanged). |
-| Dept | Who appoints an EO and how the Muzrai grade maps to approval limits are statutory points the department must confirm. See `research-and-capabilities.md`. | |
+| Dept-1 | Who appoints an EO (the Act's Commissioner) versus the District Commissioner doing it in this build; Muzrai grade to approval limits; the wording of any acknowledgement or order. | Department to confirm. The documents say they are not statutory certificates. See `research-and-capabilities.md`. |
+| Dept-2 | Field governance table (which fields need whom) is rule RG-3, provisional: every amendment is the DC's decision. | Department to confirm per field. |
+| Dev-1 | Physical printing of the documents is out of scope; the public verification page for the reference (a way for a third party to check a printout) is not built. | Decide if wanted. |
+| Dev-2 | The temple identity page is still at the bottom of the Modules page (linked from Temple details). | Move to its own page if UX review wants it. |
+| Dev-3 | ITMS correction path is tested in unit tests, not in the browser golden journey (it would change the golden identifier). | Optional second temple in a later phase. |
 
 Not production policy: the one-officer rule (ML-1) is an owner decision awaiting the department; all names, codes, orders and contacts are synthetic.
 
@@ -50,5 +66,5 @@ Not production policy: the one-officer rule (ML-1) is an owner decision awaiting
 | Activity | Model | Note |
 | --- | --- | --- |
 | Research, gap analysis | Sonnet 5.5 | plan said Fable where available; not available to this thread |
-| Implementation of fixes | Sonnet 5.5 | plan said Opus; project default is Sonnet |
-| Browser journeys, regression | Sonnet 5.5 | as planned |
+| Implementation of fixes and the second-round features | Sonnet 5.5 | plan said Opus; project default is Sonnet |
+| Browser journeys, regression, PDF and screen review | Sonnet 5.5 | as planned |
