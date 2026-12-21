@@ -120,7 +120,7 @@ export function reportSheet(doc: PdfReport, ctx: { id: string; temple: { name: s
   const tables = doc.tables.map(t => {
     const total = sum(t.columns.map(c => c.width));
     const head = `<tr>${t.columns.map(c => `<th class="${c.align === 'right' ? 'n' : ''}" style="width:${(c.width / total * 100).toFixed(1)}%">${e(c.label)}</th>`).join('')}</tr>`;
-    const body = t.rows.map(r => `<tr class="${r.style ? 'rc-' + r.style : ''}">${r.cells.map((c, i) => `<td class="${t.columns[i]?.align === 'right' ? 'n' : ''}">${e(c)}</td>`).join('')}</tr>`).join('');
+    const body = t.rows.map(r => `<tr class="${r.style ? 'rr-' + r.style : ''}">${r.cells.map((c, i) => `<td class="${t.columns[i]?.align === 'right' ? 'n' : ''}">${e(c)}</td>`).join('')}</tr>`).join('');
     return `${t.heading ? `<h3 class="rc-sub">${e(t.heading)}</h3>` : ''}<table class="rc-ledger rc-listing"><thead>${head}</thead><tbody>${body}</tbody></table>`;
   }).join('');
   const box = `<div class="rc-box"><div><span>DOCUMENT</span><span>REPORT</span></div><div><span>Prepared by</span><b>${e(ctx.by)}</b></div><div><span>Generated</span><b>${e(ctx.generated)}</b></div></div>`;
