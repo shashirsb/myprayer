@@ -377,3 +377,13 @@ test('object storage: a failed write leaves no reference and is retryable; concu
   assert.equal((await w.h.raw('/v1/ticketing/receipts/' + receipt.id + '/image', w.cashier.a)).json().error, 'image_storage_unavailable');
   store.failNext = undefined;
 });
+
+test('every A4 paper carries the Government of Karnataka heading', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const f of ['../src/fund-view.ts', '../src/fund-extra-view.ts', '../src/receipt-a4-view.ts', '../src/reports-sheet.ts']) {
+    const src = await readFile(new URL(f, import.meta.url), 'utf8');
+    assert.ok(src.includes('stateHeader') || src.includes('/staff/art/karnataka-emblem'), f);
+  }
+  const { stateHeader } = await import('../src/state-header.ts');
+  assert.match(stateHeader, /ಕರ್ನಾಟಕ[\s\S]*karnataka-emblem[\s\S]*ಸರ್ಕಾರ[\s\S]*ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು/);
+});

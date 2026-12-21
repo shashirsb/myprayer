@@ -2,6 +2,7 @@
 // the printable hundi count and remittance acknowledgement, corrections (void, void-and-reissue, count adjustment) and their decisions,
 // hundi box modification, sample donation certificates, the valuables register with custody history, variance alerts, the journal with
 // its trial balance, and the role-aware guidance shown while the fund module is not active. Forms go through drawer.js (JSON).
+import { stateHeader } from './state-header.ts';
 import { randomBytes } from 'node:crypto';
 import { drawer, escapeHtml } from './drawer.ts';
 import { denominations, findCategories, rupees } from './fund-policy.ts';
@@ -182,7 +183,7 @@ export function acknowledgementPage(o: HundiOpening, templeName: string, registr
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hundi acknowledgement ${e(o.acknowledgementNumber ?? o.number)} · mytemple</title>` +
     `<link rel="stylesheet" href="/staff/receipt-a4.css"></head><body data-hundi-acknowledgement="${e(o.acknowledgementNumber ?? '')}">` +
     (download ? '' : `<div class="toolbar"><p>Hundi count and remittance acknowledgement for a regular A4 printer, or Save as PDF.</p><button type="button" data-a4-print>Print acknowledgement (A4)</button><a href="${e(acknowledgementUrl(o.id))}?download=1" data-ack-download>Download (HTML)</a><a href="/temple/hundi">Back to hundi</a></div>`) +
-    `<main class="sheet"><header><div><p class="temple">${e(templeName)}</p><p class="code">Registry code ${e(registryCode)}</p></div><div class="title"><h1>Hundi count acknowledgement</h1><p class="number">${e(o.acknowledgementNumber ?? '')}</p></div></header>` +
+    `<main class="sheet">${stateHeader}<header><div><p class="temple">${e(templeName)}</p><p class="code">Registry code ${e(registryCode)}</p></div><div class="title"><h1>Hundi count acknowledgement</h1><p class="number">${e(o.acknowledgementNumber ?? '')}</p></div></header>` +
     `<section><dl><dt>Opening</dt><dd>${e(o.number)} · box ${e(o.boxCode)} · ${e(o.fund.name)}</dd><dt>Opened</dt><dd>${e(ist(o.openedAt))} by ${e(o.preparedBy)}</dd>` +
     `<dt>Seal</dt><dd>expected ${e(o.expectedSeal)} · found ${e(o.sealFound)} (${o.sealIntact ? 'intact' : 'broken'}) · new seal ${e(o.newSeal ?? '')}</dd>` +
     `<dt>Counted</dt><dd>${rupees(o.count?.totalMinor ?? 0)} by ${e(o.count?.countedBy ?? '')} ${e(ist(o.count?.countedAt))}</dd>` +
@@ -228,7 +229,7 @@ export function certificatePrintPage(v: Awaited<ReturnType<FundCertificates['pri
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sample donation certificate ${e(cert.number ?? '')} · mytemple</title>` +
     `<link rel="stylesheet" href="/staff/receipt-a4.css"></head><body data-certificate-print="${e(cert.number ?? '')}">` +
     `<div class="toolbar"><p>Sample certificate for review only. Print on A4 or Save as PDF.</p><button type="button" data-a4-print>Print sample (A4)</button><a href="${e(certificatesUrl)}">Back to certificates</a></div>` +
-    `<main class="sheet"><p class="sample" data-sample-banner>SAMPLE · LOCAL OUTPUT PENDING DEPARTMENTAL CONFIRMATION · NOT A TAX-EXEMPTION CERTIFICATE · NO TAX ELIGIBILITY IS CLAIMED</p>` +
+    `<main class="sheet">${stateHeader}<p class="sample" data-sample-banner>SAMPLE · LOCAL OUTPUT PENDING DEPARTMENTAL CONFIRMATION · NOT A TAX-EXEMPTION CERTIFICATE · NO TAX ELIGIBILITY IS CLAIMED</p>` +
     `<header><div><p class="temple">${e(r.templeName)}</p><p class="code">Registry code ${e(r.registryCode)} · registration ${e(policy.taxCertificate.registrationReference)}</p></div><div class="title"><h1>Donation certificate</h1><p class="number">${e(cert.number ?? '')}</p></div></header>` +
     `<section><dl><dt>Donor</dt><dd>${donor ? e(donor.name) : e(r.donorDisplay)}</dd>${donor?.address ? `<dt>Address</dt><dd>${e(donor.address)}</dd>` : ''}<dt>Donor identifier</dt><dd>Not collected (pending FC-6)</dd>` +
     `<dt>Receipt</dt><dd>${e(r.number)} · ${e(ist(r.issuedAt))}</dd><dt>Fund</dt><dd>${e(r.fund.name)}</dd><dt>Amount</dt><dd class="total">${rupees(r.amountMinor)}</dd><dt>Mode</dt><dd>${e(modeLabel[r.mode])}</dd>` +
