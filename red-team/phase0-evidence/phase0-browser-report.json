@@ -1,47 +1,45 @@
 {
- "base": "http://localhost:8231",
+ "base": "https://localhost:8232",
  "results": [
   {
-   "name": "DC signs in through the UI and lands on the Ministry desk",
+   "name": "R1 Username and password sign-in succeeds (password, then camera) and lands on the Ministry desk",
    "ok": true
   },
   {
-   "name": "Shell names the role and the district",
+   "name": "R2 Incorrect credentials are rejected",
    "ok": true
   },
   {
-   "name": "Home reports 0 temples",
+   "name": "R3 Name and fictional avatar are shown in the top bar and the jobs card",
    "ok": true
   },
   {
-   "name": "Ministry navigation holds the DC modules",
+   "name": "R4 The avatar does not depend on the camera: it is also shown after the camera-free development sign-in",
    "ok": true
   },
   {
-   "name": "Profile: the person name is shown somewhere in the shell",
-   "ok": false,
-   "error": "name not shown"
-  },
-  {
-   "name": "Temple registry is empty with a clear message",
+   "name": "R5 First-time welcome shows the true zeros and the first action; no error banner",
    "ok": true
   },
   {
-   "name": "Onboard a temple is reachable and offers the DC district with an empty registry",
+   "name": "R6 The first action is discoverable: the welcome button opens the onboarding form with the DC district",
+   "ok": true
+  },
+  {
+   "name": "R7 Ministry navigation, empty registry message and the module pages (23) all open without errors",
    "ok": true,
-   "detail": "district options: mysuru"
+   "detail": "23 pages"
   },
   {
-   "name": "Every Ministry page opens as the DC without an error banner",
+   "name": "R8 A failed queue is still told apart from an empty one (unit test in test/workload.test.ts) and empty dashboards show zeros",
    "ok": true
   },
   {
-   "name": "Ministry home shows its counts without an error banner (empty environment)",
-   "ok": false,
-   "error": "Could not load counts for Waiting for my approval. Try Refresh."
+   "name": "R9 Unauthenticated users get no protected data: browsers are sent to sign-in, APIs answer 401",
+   "ok": true
   },
   {
-   "name": "Sign out and sign back in",
+   "name": "R10 Sign-out ends the session: the old cookie no longer works, the browser is sent to sign-in, and signing back in works",
    "ok": true
   }
  ],
@@ -49,159 +47,119 @@
   {
    "path": "/ministry/approvals",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/first-hires",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/districts",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/reports",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/catalogue",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/funds",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/hospitality",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/stores",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/rituals",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/governance",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/institutions",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/oversight",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/oversight/flags",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/oversight/exports",
    "status": 200,
-   "empty": true,
    "bannerError": null
   },
   {
    "path": "/ministry/tenders",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/festivals",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/amenities",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/sanitation",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/estate",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/grievances",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/assets",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/ministry/access",
    "status": 200,
-   "empty": false,
    "bannerError": null
   },
   {
    "path": "/audit",
    "status": 200,
-   "empty": false,
    "bannerError": null
   }
  ],
- "defects": [
-  {
-   "id": "RT0-D1",
-   "severity": "low",
-   "area": "profile",
-   "finding": "The signed-in person's name (Girish Bhat) never appears; the shell shows only the role initials \"DC\" and \"District Commissioner\". No profile image or avatar is shown.",
-   "proposal": "Show the person's name and an avatar (photo or initials) in the user menu."
-  },
-  {
-   "id": "RT0-D2",
-   "severity": "medium",
-   "area": "empty state",
-   "finding": "On an empty environment the Ministry home shows \"Could not load counts for Waiting for my approval. Try Refresh.\" and its \"Start here\" card tells the DC to review an approvals list that has nothing in it. The failing count source has not been isolated yet.",
-   "proposal": "Return zero counts for an empty scope instead of an error, and replace \"Start here\" with \"Onboard your first temple\" while the registry is empty."
-  }
- ],
- "consoleAndNetworkErrors": [
-  "401 http://localhost:8231/ministry"
- ]
+ "defects": [],
+ "consoleAndNetworkErrors": []
 }

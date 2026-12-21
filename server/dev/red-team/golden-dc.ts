@@ -2,7 +2,8 @@
 // role "deputy-commissioner"), seeded straight into an EMPTY Red Team database. No temples, no Executive Officers, no workers,
 // no demo fixtures: everything else must come through the product's own workflows in Phase 1.
 // The person, mobile number and mail domain are fictitious (9000 0xxxxx is unallocated; example.org is reserved). The seat is a
-// genuine business role under the normal authorisation engine, not a development superuser.
+// genuine business role under the normal authorisation engine, not a development superuser. The enrolment is an opaque synthetic
+// reference (no face data exists in this stack; the local fixture verifier accepts a live camera session) so password sign-in works.
 import type { Db } from 'mongodb';
 import { hashStaffPassword } from '../../src/credentials.ts';
 import { mongoEvidence } from '../../src/evidence-mongo.ts';
@@ -18,17 +19,16 @@ export function goldenDcAccount(now: Date): Account {
   // Authority instrument: explicitly synthetic (reference SYN-AUTH-...), five-year validity, decision limit from the roster's synthetic default.
   const assignment = { ...assignmentFor(goldenDc.role, { institution: redTeamState, jurisdiction: redTeamDistrict }, start), id: goldenDc.role + '@' + redTeamState + '@' + redTeamDistrict };
   return { id: goldenDc.login, personId: goldenDc.login, staffLogin: goldenDc.login, displayName: goldenDc.name, enabled: true, synthetic: true, fixtureId,
-    enrollment: null, contact: { mobile: goldenDc.mobile, email: goldenDc.email }, designation: 'District Commissioner (DC)',
-    avatar: 'fictional', assignments: [{ ...assignment, validFrom: new Date(start) }] } as unknown as Account;
+    enrollment: 'syn-enrollment-' + goldenDc.login, contact: { mobile: goldenDc.mobile, email: goldenDc.email }, designation: 'District Commissioner (DC)',
+    avatar: 'avatar-girish-bhat', assignments: [{ ...assignment, validFrom: new Date(start) }] } as unknown as Account;
 }
 
 // Refuses to run unless the database holds no people and no temples at all, then writes the one account, its credential and one audit event.
 export async function seedGoldenDc(db: Db, _env: Record<string, string | undefined>, password: string) {
-  for (const name of ['staff_accounts', 'staff_credentials', 'staff_sessions', 'temple_registry', 'ministry_temple_summary']) {
-    const found = await db.collection(name).countDocuments({}, { limit: 1 });
-    if (found && !(name === 'staff_accounts' && await db.collection(name).countDocuments({ id: goldenDc.login }) === found)) {
-      throw new Error('Red Team database is not clean (' + name + '). Run the reset procedure in red-team/README.md.');
-    }
+  // A restart keeps the Golden DC and his sessions; anything else (another person, any temple) means the database is not clean.
+  const other = { staff_accounts: { id: { $ne: goldenDc.login } }, staff_credentials: { login: { $ne: goldenDc.login } }, temple_registry: {}, ministry_temple_summary: {} } as const;
+  for (const [name, filter] of Object.entries(other)) {
+    if (await db.collection(name).countDocuments(filter, { limit: 1 })) throw new Error('Red Team database is not clean (' + name + '). Run the reset procedure in red-team/README.md.');
   }
   const now = new Date();
   const account = goldenDcAccount(now);

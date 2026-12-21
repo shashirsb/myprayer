@@ -234,3 +234,15 @@ test('the approval inbox excludes routine work, incomplete verification, failed 
   assert.equal(result.incomplete,true);
   assert.deepEqual(result.approvals.map(a=>a.label),['Purchase request']);
 });
+
+test('Red Team RT0-D2: the approvals list page is not a failed count, an empty queue is not an error, a failing queue still is', async () => {
+  const nav = [{ id: 'approvals', icon: 'bell', label: 'Waiting for my approval', href: '/ministry/approvals' }, { id: 'registry', icon: 'box', label: 'Registry', href: '/ministry/registry' },
+    { id: 'stores', icon: 'box', label: 'Stores', href: '/ministry/stores' }];
+  const board = workload(nav, new Map());
+  board.read('/ministry/registry', async add => add(0, 'Nothing here'));
+  board.read('/ministry/stores', async () => { throw new Error('private failure'); });
+  const v = await board.collect();
+  assert.deepEqual(v.unavailable, ['Stores']);
+  assert.ok(v.checked.includes('Registry'));
+  assert.deepEqual(v.rows, []);
+});

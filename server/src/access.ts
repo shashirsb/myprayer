@@ -29,6 +29,8 @@ export type Account = {
   contractor?: { firm: string; duties: string[] };
   // How colleagues reach this person (the desks' "call the next person" need). Fixture data only so far; nothing sends to it.
   contact?: { mobile?: string; email?: string };
+  // Name of a fictional avatar picture under assets/staff/art/avatars (served as /staff/art/<name>); shown beside the person's name. Not a biometric.
+  avatar?: string;
   addedBy?: string;
   addedAt?: Date;
 };
@@ -1301,13 +1303,13 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       // action is still authorized as the one seat that may do it (authorize above). `roles` lists the seats' roles, primary first.
       const station = assignment?.station ?? seats.find(x => x.station)?.station;
       return { active: assignment ? { ...summary(assignment), ...(station ? { station } : {}), ...(seats.some(x => x.eoFinal) ? {eoFinal:true} : {}), ...(isSoleOfficer(assignment) ? { soleOfficer: true } : {}),
-        permissions: [...new Set(seats.flatMap(x => grantedPermissions(x)))], ...({ roles: [...new Set(seats.map(x => x.role))], person: account.displayName } as { roles?: string[]; person?: string }) } : null, assignments: assignments.map(summary),
+        permissions: [...new Set(seats.flatMap(x => grantedPermissions(x)))], ...({ roles: [...new Set(seats.map(x => x.role))], person: account.displayName, ...(account.avatar ? { avatar: account.avatar } : {}) } as { roles?: string[]; person?: string; avatar?: string }) } : null, assignments: assignments.map(summary),
         // One row per place for the place picker (only a person working at two places sees it).
         places: placePrimaries(account.developmentTester || options.joinSeats === false ? [] : assignments).map(summary),
         // false: this account acts as one seat at a time (development testers, demo personas) and still switches seats.
         joined: !account.developmentTester && options.joinSeats !== false, seatIds: seats.map(x => x.id),
         // The signed-in person's name for the assignment switcher in the top bar (their own name only).
-        ...(account.displayName ? { name: account.displayName } : {}) };
+        ...(account.displayName ? { name: account.displayName } : {}), ...(account.avatar ? { avatar: account.avatar } : {}) };
     },
     async select(raw: string, assignmentId: string) {
       const { account, session, assignments } = await context(raw);

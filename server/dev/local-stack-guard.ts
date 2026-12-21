@@ -14,7 +14,9 @@ export function stackRefusals(env: Record<string, string | undefined>, inContain
   for (const name of ['K_SERVICE', 'GOOGLE_CLOUD_PROJECT', 'GCLOUD_PROJECT', 'GCE_METADATA_HOST', 'KUBERNETES_SERVICE_HOST', 'AWS_EXECUTION_ENV', 'ECS_CONTAINER_METADATA_URI']) {
     if (env[name]) refusals.push(name + ' indicates a cloud deployment');
   }
-  if (env.PORTAL_ORIGIN && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.PORTAL_ORIGIN)) refusals.push('PORTAL_ORIGIN must be a plain-HTTP localhost origin');
+  // The Red Team stack (dev/red-team/stack.ts) is reached through a local TLS proxy so the real sign-in flow (HTTPS camera link) runs unchanged.
+  const redTeamTls = env.MYPRAYER_REDTEAM === '1' && env.PORTAL_ORIGIN === 'https://localhost:8232';
+  if (env.PORTAL_ORIGIN && !redTeamTls && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.PORTAL_ORIGIN)) refusals.push('PORTAL_ORIGIN must be a plain-HTTP localhost origin');
   const port = Number(env.PORT ?? 8090);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) refusals.push('PORT must be 1024-65535');
   const listen = env.MYPRAYER_LISTEN_HOST ?? '127.0.0.1';

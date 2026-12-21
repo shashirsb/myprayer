@@ -28,7 +28,7 @@ export async function ministryImage(id: string) {
   return Buffer.from(await readFile(new URL('../assets/ministry/' + file + '.jpg.b64', import.meta.url), 'utf8'), 'base64');
 }
 
-export type MinistryAssignment = { roles?: string[]; person?: string; station?: string; shift?: string; caseId?: string; workOrderId?: string; role: string; institution: string; jurisdiction?: string; permissions: string[] };
+export type MinistryAssignment = { roles?: string[]; person?: string; avatar?: string; station?: string; shift?: string; caseId?: string; workOrderId?: string; role: string; institution: string; jurisdiction?: string; permissions: string[] };
 const roleTitle = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
@@ -91,11 +91,22 @@ export function ministryNav(a: MinistryAssignment, caps: { approvals?: boolean; 
   });
 }
 export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; workScope?: string; } = {}) {
-  return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', roleDesk: true, assignment: { jurisdiction: scopeOf(a), station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId }, place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeName(a), person: a.person, jobs: a.roles?.length },
+  return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', roleDesk: true, assignment: { jurisdiction: scopeOf(a), station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId }, place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeName(a), person: a.person, avatar: a.avatar, jobs: a.roles?.length },
     nav, current, main, ...options });
 }
 
-export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '', focus?: HomeAction, work?: TodayWork, fromTasks = false, between = '') {
+// First sign-in on an empty registry: a legitimate empty dataset is not an error. Names the person, shows the true zeros and points at the one
+// first action (Red Team RT0-D2). It disappears by itself once a temple is registered.
+export function firstTempleWelcome(a: MinistryAssignment, pendingApprovals: number) {
+  const zero = (label: string, value: number) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  return `<section class="first-welcome" data-first-welcome aria-label="Welcome"><div class="first-welcome-head">${a.person ? `<h2>Welcome, ${escapeHtml(a.person)}</h2>` : '<h2>Welcome</h2>'}` +
+    `<p>${escapeHtml(roleTitle(a.role))} · ${escapeHtml(scopeName(a))}, Karnataka</p></div>` +
+    `<dl class="first-welcome-counts">${zero('Registered temples', 0)}${zero('Pending approvals', pendingApprovals)}${zero('Active temples', 0)}</dl>` +
+    `<div class="first-welcome-next"><h3>Onboard your first temple</h3><p>Register a temple and appoint its Executive Officer to begin temple administration.</p>` +
+    `<a class="button" href="/ministry/registry/onboard">Onboard a temple</a></div></section>`;
+}
+
+export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '', focus?: HomeAction, work?: TodayWork, fromTasks = false, between = '', firstTemple = false) {
   const terms = search.trim().toLowerCase().split(/\s+/);
   const matches = (text: string) => terms.every(term => text.toLowerCase().includes(term));
   const links = nav.filter(group => group.id !== 'overview').flatMap(group =>
@@ -113,7 +124,7 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
     return `<a href="${escapeHtml(l.href)}">${icon(l.group.icon, 18)}<span>${escapeHtml(title)}</span></a>`;
   }).join('');
   const first = links[0];
-  const primary = search.trim() ? undefined : focus ?? (first ? { label: 'Start here', action: 'Open ' + first.label,
+  const primary = search.trim() || firstTemple ? undefined : focus ?? (first ? { label: 'Start here', action: 'Open ' + first.label,
     detail: 'Review ' + first.group.label.toLowerCase() + ' for ' + scopeName(a) + '.', href: first.href } : undefined);
   const quick = links.filter(l => l.href !== primary?.href).filter(l => ['districts','registry','catalogue','oversight'].includes(l.group.id))
     .filter(l => !l.group.links || l.href === l.group.links[0]?.href)
