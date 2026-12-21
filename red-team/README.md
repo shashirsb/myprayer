@@ -95,3 +95,17 @@ node dev/red-team/verify-clean.mjs --phase1   # 1 temple, 1 DC, 1 EO, 0 administ
 node dev/red-team/restart-check.mjs snapshot  # then stop.sh, start.sh, restart-check.mjs compare, dev/red-team/phase1/after-restart.mjs
 ```
 The stack's MongoDB now runs as a one-member replica set `rs0` (the product writes in transactions); `start.sh` initiates it once (`dev/red-team/rs-init.mjs`). Golden data: ITMS TM999001, temple id KAR-TM999001, EO `syn-meera-rao` (Meera Rao). Model for Phase 1: Sonnet 5.5 throughout.
+
+## Phase 2: identity and access
+The Golden workforce (administrator Arjun Hegde, workers Lakshmi Gowda and Ravi Kumar, next to the EO and the DC), created through the browser, and the hardening of passwords, sessions, recovery, suspension, removal, acting arrangements and staff reports. Report, inventory and test matrix: `red-team/phase2/REPORT.md`; journey reports `journey*-report.json` and `shots/`; provisional rules DD-13 to DD-20 in `DEPARTMENTAL-DECISIONS.md`.
+```sh
+node dev/red-team/phase2/journey.mjs     # people, photos, first sign-in, lockout, recovery
+node dev/red-team/phase2/journey2.mjs    # reset, suspend, separation of duties, sessions
+node dev/red-team/phase2/journey4.mjs    # DC recovery codes (/staff/recover), acting-arrangement form
+node dev/red-team/phase2/journey5.mjs    # DISPOSABLE person: administrator proposes, EO approves, EO removes
+node dev/red-team/discard-disposable.mjs --phase2 --confirm-red-team-local
+node dev/red-team/phase2/journey6.mjs    # nine staff reports and cross-temple isolation (after phase1/journey3.mjs, before its discard)
+node dev/red-team/verify-clean.mjs --phase2   # 1 temple, 1 DC, 1 EO, 1 administrator, 2 workers, 0 modules
+MYPRAYER_IDLE_SECONDS=75 red-team/start.sh    # then phase2/journey3.mjs (idle expiry and the two-minute warning)
+```
+The EO and every new person now choose their own password at first sign-in (the Phase 1 journey does this). The stack stores uploaded staff photos like production, with the fixture camera verifier, so a new person's photo can be added from the Users & Roles page and they can then sign in.

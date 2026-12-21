@@ -28,6 +28,8 @@ async function request(path, data) {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
+    // A temporary password only lets the person choose their own: go straight to that page.
+    if (body.error === 'password_change_required') { stopCamera(); location.href = '/staff/change-password'; await new Promise(() => {}); }
     throw Object.assign(new Error('request failed'), { code: body.error, expectedOrigin: body.expectedOrigin });
   }
   return response.json();

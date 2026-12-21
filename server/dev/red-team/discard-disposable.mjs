@@ -4,9 +4,17 @@
 // and is kept: it still records what the scenario did.
 import { MongoClient } from 'mongodb';
 const confirm = process.argv.includes('--confirm-red-team-local');
+const phase2 = process.argv.includes('--phase2');
 const client = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true');
 const db = client.db('myprayer_local_redteam');
 if (!confirm || db.databaseName !== 'myprayer_local_redteam') { console.error('Refusing: pass --confirm-red-team-local (isolated Red Team stack only).'); process.exit(2); }
+if (phase2) {
+  // Phase 2 (journey5): the throwaway worker and its requests. Only the exact login syn-test-leaver; the audit trail is kept.
+  const gone = {};
+  for (const [coll, filter] of [['staff_accounts', { id: 'syn-test-leaver' }], ['staff_credentials', { login: 'syn-test-leaver' }], ['staff_auth_limits', { _id: /syn-test-leaver/ }]]) gone[coll] = (await db.collection(coll).deleteMany(filter).catch(() => ({ deletedCount: 0 }))).deletedCount;
+  for (const n of (await db.listCollections().toArray()).map(x => x.name).filter(x => /roster|request/.test(x) && !/registry/.test(x))) gone[n] = (await db.collection(n).deleteMany({ $or: [{ subject: 'syn-test-leaver' }, { 'subject.accountId': 'syn-test-leaver' }, { personId: 'syn-test-leaver' }, { accountId: 'syn-test-leaver' }] })).deletedCount;
+  console.log(JSON.stringify({ discarded: gone })); await client.close(); process.exit(0);
+}
 const ids = (await db.collection('temple_registry').find({ id: /^kar-tm999[78]/ }, { projection: { id: 1 } }).toArray()).map(t => t.id);
 const logins = ['syn-disposable-eo'];
 const r = {

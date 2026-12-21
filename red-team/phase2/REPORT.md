@@ -1,0 +1,85 @@
+# Red Team Phase 2: Identity and access
+
+Baseline: `main` 1ffb656 (Phase 1 merged). Branch `red-team/phase2-identity-and-access`, one PR, no merge until ChatGPT accepts, no deploy.
+Everything here is synthetic. Where a rule is a Red Team assumption it is listed in `red-team/DEPARTMENTAL-DECISIONS.md` (DD-13 to DD-20) as provisional or pending. No departmental approval is invented.
+
+## Golden workforce (acceptance counts)
+After the journeys and the discard of the disposable people, `node dev/red-team/verify-clean.mjs --phase2` reports: 1 temple, 1 District Commissioner (Girish Bhat), 1 Executive Officer (Meera Rao), 1 administrator (Arjun Hegde: E-ticket administrator, Hundi administrator, Staff administrator; not a superuser), 2 workers (Lakshmi Gowda: Hundi counter; Ravi Kumar: Gate verifier and Crowd worker), 5 people in all, 0 operational modules enabled.
+
+## Gaps found by reading the code, and what was done
+| ID | Finding on main 1ffb656 | Result |
+| --- | --- | --- |
+| IA-G1 | Idle timeout was off by default; sessions lasted 4 hours | Fixed. 15 minutes idle, 12 hours absolute (`idleSessionSeconds`, set by `main.ts` and the Red Team stack). A warning appears 2 minutes before the end with "Stay signed in"; background polling never extends a session. Browser journey 3. |
+| IA-G2 | Lockout was a per-minute counter; a global limit of 100 a minute let anyone block every sign-in | Fixed. Per login: 5 failures in 15 minutes lock it for 15 minutes, doubling up to 4 hours; the state is stored in the database and survives restarts; a known, unknown or locked login all show the same message. The global backstop is 1200 a minute. An EO's reset clears the lock. |
+| IA-G3 | No password change, no reset flow, temporary password chosen by the administrator, never expired, never replaced | Fixed. A handed-over password works once, lapses after 24 hours and only leads to "Choose your own password". New pages: first sign-in, "My password and sign-in" (change, sign out everywhere). Reset, suspend and reinstate for people below you, each with a reason and your own password. The sign-in page now goes straight to the change page for a temporary password (it showed an error before). |
+| IA-G4 | Password strength was length only | Fixed. 15 to 256 characters, no composition rules, local blocklist including product and temple words, refusal for the person's own sign-in name or name, repeated or sequence patterns, unchanged. Reasons are shown in plain words. |
+| IA-G5 | Person-level separation of duties across joined seats | No defect found. Approvals are checked by person, not by seat (`roleDecision` refuses `initiatorPersonId === personId`; the same-person rule escalates to the EO). Browser: the administrator who sends a request has no Approve button and a direct call is refused (D03, D05); the EO decides. Unit tests: `one-menu`, `identity-governance`. |
+| IA-G6 | An access administrator could remove the EO seat, and removal was immediate | Fixed. Permanent removal is the EO's (`eo_approval_required`), removing an EO is the District Commissioner's (`dc_approval_required`), a District Commissioner seat cannot be removed here. Urgent suspension is immediate, reversible, needs a reason. The administrator's page shows no removal. DD-17 records that this replaces the earlier "removals are immediate" rule. |
+| IA-G7 | Delegation had no reason, no default limit, an unscoped target | Fixed. Reason mandatory and recorded in the evidence, default maximum 30 days (`maxDelegationDays`), the delegate must hold a job at the same temple, no redelegation, not to oneself, own password required. |
+| IA-G8 | Transfers and people at two temples | Partly covered: cross-temple isolation is tested in the browser and unit tests (journey 6, X01 to X06). A person holding seats at two temples and a transfer between temples are NOT exercised in this phase (open item, needs a second temple with its own EO). |
+| IA-G9 | No exportable staff reports | Built. Nine reports (staff register, role assignments, approvals, authority expiry, delegations, access review, joining/changes/leaving, unassigned responsibilities, sign-in and security activity) with a logo header, date, line count, CSV and print to PDF, for the EO and administrators of that temple only. |
+| IA-G10 | Account enumeration | No enumeration found. Unknown login, wrong password and locked login give one message (journey 1); recovery-code failures give one answer (journey 4); unit tests compare the paths. |
+| IA-G11 | Audit completeness | Every new action is evidenced with actor, subject, reason and time (sign-in failures and locks, password change, reset, suspension, reinstatement, recovery, sign-out everywhere, removal, delegation with reason). Shown in the Security activity and Joining/changes/leaving reports. |
+
+Found while testing: the one-menu profile returned no assignments for a temporary-password session and the sign-in page failed with a 503 (fixed); staff photos could not be uploaded in the Red Team stack because the photo store was not wired (the stack now stores uploaded photos like production and uses the fixture verifier for the camera); a new session-ended page says "You were signed out" instead of a generic error; the Phase 1 journey now chooses the EO's permanent password at first sign-in, as the new rule requires.
+
+## Workflow inventory and test matrix (browser unless stated)
+| Area | Cases | Evidence |
+| --- | --- | --- |
+| Create people through the EO's form (3 people, photo, roles) | weak temporary password refused; add three; list shows them; photo on the person's page | journey 1 |
+| First sign-in | temporary password only leads to "choose your password"; same, short, name-containing passwords refused; new one accepted; old one dead | journey 1 |
+| Lockout and recovery | 5 wrong tries lock even the right password; same message for unknown, wrong, locked; EO reset clears the lock | journey 1 |
+| Reset, suspend, reinstate | wrong confirmation refused; common password refused; reset ends sessions; single-use; suspension ends the open session at once and blocks sign-in; reinstate | journey 2 |
+| Separation of duties | administrator cannot reset or suspend the EO, cannot remove anyone, cannot reset oneself; a worker cannot suspend the administrator (direct calls too) | journey 2 |
+| Sessions | four concurrent sessions; sign out everywhere ends the other browser; idle expiry; two-minute warning; "Stay signed in" | journeys 2, 3 |
+| Role change | EO gives Arjun Staff administrator, active at once | journey 2 |
+| Administrator proposes, EO approves, EO removes | button says "Send to the EO"; waiting request; direct approve refused; EO approves; removal needs the EO's own password; history stays | journey 5 (disposable person, discarded) |
+| District Commissioner recovery | recovery codes shown once; same answer for unknown login and wrong code; weak password refused without using the code; one use only; password changed back | journey 4 |
+| Acting arrangements | form requires reason and own password and limits to 30 days (browser); reason, same-temple, no chains, expiry (unit tests) | journey 4, `identity-governance.test.ts`, `lifecycle.test.ts` |
+| Reports | nine reports open with header, total, print and CSV; staff register lists the five people; security activity shows failures and resets; worker and anonymous refused; CSV downloads | journey 6 |
+| Cross-temple | person page, suspend, reset, role grant on another temple's person all refused; reports and lists never show another temple's people | journey 6 (with the Phase 1 disposable temples), unit tests |
+| Regression | Phase 0 browser run, Phase 1 journeys A, B and C, restart persistence | see the results table |
+
+## Results
+| Run (from `reset.sh`, in this order) | Result |
+| --- | --- |
+| Phase 0 `verify-clean --fresh`, `phase0-browser.mjs` | clean; browser run all pass, no errors |
+| Phase 1 journey A / B | 26 of 26 / 38 of 38 (A now includes the EO's forced first password change) |
+| Phase 2 journey 1 (workforce, first sign-in, lockout, recovery) | 30 of 30 |
+| Phase 2 journey 2 (reset, suspend, separation of duties, sessions) | S00 to S21 all 22 checks pass (`journey2-run.log`); the script then stopped on a test-script fault in S22 (page navigated while being read). Fixed, and S21 to S23 re-run as journey 2b: 3 of 3 |
+| Phase 2 journey 4 (DC recovery codes, acting-arrangement form) | 12 of 12 |
+| Phase 2 journey 5 (disposable person: propose, approve, remove) | 9 of 9, then discarded; `verify-clean --phase2` = 1 temple, 1 DC, 1 EO, 1 administrator, 2 workers, 5 people, 0 modules |
+| Phase 1 journey C (disposable temples) | 11 of 11 (after adapting it to the first-password rule) |
+| Phase 2 journey 6 (nine reports, cross-temple) | 22 of 22 |
+| Restart persistence (`restart-check`) | no problems, 5 accounts, 1 temple, evidence unchanged |
+| Phase 2 journey 3 (idle expiry, 75 s) | 5 of 5. The first run failed and found a real defect: the notification bell's 60 s refresh counted as activity and kept idle sessions alive. Fixed (`workload.js` sends the poll header) |
+| Server unit and integration suite | 1119 of 1119 pass (`MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts`) |
+| `tsc --noEmit` | clean |
+
+## Not done in Phase 2 (stated plainly)
+- Real multi-factor, face recognition and live SMS delivery are deferred by decision; password sign-in and the simulated camera were tested and nothing here claims a live integration.
+- A person with seats at two temples, transfer between temples, EO replacement and rehire are not exercised through the browser. They need a second staffed temple; the existing unit tests cover the single-temple rules only.
+- Acting arrangements are exercised through the form (limits, required fields) and unit tests. A full delegation through the browser needs an EO authority order marked delegable, which the golden EO does not hold (DD-03 is pending).
+- The "protocol-level" tests (direct calls) ran against the isolated Red Team stack, never in place of a browser workflow.
+- Recovery for the District Commissioner uses saved codes as an interim mechanism (DD-15).
+
+## Model log
+| Activity | Model | Note |
+| --- | --- | --- |
+| Research | Fable (via a research sub-agent), brief in `/mnt/project-files/red-team/phase2/research-brief.md` | as instructed by Shashi |
+| Implementation | Sonnet 5.5 | Shashi's instruction (overrides the earlier Opus plan) |
+| Browser testing | Sonnet 5.5 | as instructed |
+
+## How to run
+```sh
+node dev/red-team/phase2/journey.mjs    # create the workforce, first sign-in, lockout and recovery
+node dev/red-team/phase2/journey2.mjs   # reset, suspend, separation of duties, sessions
+node dev/red-team/phase2/journey4.mjs   # District Commissioner recovery codes, acting-arrangement form
+node dev/red-team/phase2/journey5.mjs   # DISPOSABLE: administrator proposes, EO approves and removes
+node dev/red-team/discard-disposable.mjs --phase2 --confirm-red-team-local
+node dev/red-team/phase1/journey3.mjs   # Phase 1 disposable temples, then:
+node dev/red-team/phase2/journey6.mjs   # nine reports and cross-temple isolation
+node dev/red-team/discard-disposable.mjs --confirm-red-team-local
+node dev/red-team/verify-clean.mjs --phase2
+# journey3.mjs (idle expiry) needs the stack started with MYPRAYER_IDLE_SECONDS=75
+```

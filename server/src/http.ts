@@ -211,6 +211,7 @@ const errorWords: Record<string, [string, string]> = {
   password_contains_identity: ['Choose a different password', 'The password must not contain your sign-in name or your name.'],
   password_repetitive: ['Choose a different password', 'The password repeats itself or follows a simple pattern.'],
   password_unchanged: ['Choose a new password', 'Use a password you have not used before for this account.'],
+  session_ended: ['You were signed out', 'Your sign-in has ended: you or an administrator signed you out, your password changed, or it was idle too long. Sign in again to continue.'],
   staff_session_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
   forbidden: ['You can’t do this', 'The role you signed in with does not allow this. Sign in with the right role card, or ask your administrator.'],
   authentication_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
@@ -1122,9 +1123,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/change-password' || path === '/staff/change-password.js' || path === '/staff/account' || path === '/staff/account.js' || path === '/staff/session-guard.js' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/change-password' || path === '/staff/change-password.js' || path === '/staff/recover' || path === '/staff/recover.js' || path === '/staff/account' || path === '/staff/account.js' || path === '/staff/session-guard.js' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
-          : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : path === '/staff/change-password' ? ['change-password.html', 'text/html'] : path === '/staff/account' ? ['account.html', 'text/html'] : ['sign-in.html', 'text/html'];
+          : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : path === '/staff/change-password' ? ['change-password.html', 'text/html'] : path === '/staff/account' ? ['account.html', 'text/html'] : path === '/staff/recover' ? ['recover.html', 'text/html'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
         res.writeHead(200, {
           'content-type': type + '; charset=utf-8', 'cache-control': 'no-store',
@@ -3179,6 +3180,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && path === '/v1/session') {
         // Temple assignments carry the registry display name for the assignment chooser (names only; scope is unchanged).
         const profile = await access.profile(session);
+        if ((profile as { passwordChangeRequired?: boolean }).passwordChangeRequired) return respond(res, 403, { error: 'password_change_required' });
         if (req.headers['x-work-scope'] !== undefined && (!profile.active || req.headers['x-work-scope'] !== workScope(session,profile.active.id)))
           throw new AccessError(409,'assignment_changed');
         const names = new Map<string, string>();
@@ -4217,7 +4219,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (error instanceof AccessError) return respond(res, error.status, { error: error.message, ...(typeof (error as { field?: unknown }).field === 'string' ? { field: (error as { field?: string }).field } : {}) });
       if (error instanceof Error && 'status' in error && error.status === 403) return respond(res, 403, { error: error.message });
       // Error class and numeric code only: messages can carry connection or record details.
-      console.error('staff_access_request_failed', error instanceof Error ? error.name : typeof error, (error as { code?: unknown })?.code ?? '');
+      console.error('staff_access_request_failed', error instanceof Error ? error.name : typeof error, process.env.MYPRAYER_DEBUG_ERRORS ? (error as Error)?.stack : '', (error as { code?: unknown })?.code ?? '');
       return respond(res, 503, { error: 'access_service_unavailable' });
     }
     });

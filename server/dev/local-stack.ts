@@ -29,6 +29,7 @@ import { idleSessionSeconds, makeAccess } from '../src/access.ts';
 import { credentialService, hashStaffPassword, mongoCredentials } from '../src/credentials.ts';
 import { accessServer } from '../src/http.ts';
 import { localPhoto } from '../src/local-photo.ts';
+import { mongoStaffPhotos } from '../src/staff-photos.ts';
 import { mongoStore } from '../src/mongo.ts';
 import { mongoOversight } from '../src/oversight.ts';
 import { mongoEvidence } from '../src/evidence-mongo.ts';
@@ -129,8 +130,11 @@ export async function startLocalStack(env: Env = process.env, seed: (db: Db, env
 
   const [store, oversight, credentials, evidence] = await Promise.all([mongoStore(db), mongoOversight(db), mongoCredentials(db), mongoEvidence(db)]);
   // Controlled fixture verifier, as in the in-memory demo: no face data exists in this stack.
-  const providers = localPhoto(new URL(origin), '/nonexistent', async () => true);
-  const access = makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true, idleSeconds: env.MYPRAYER_IDLE_SECONDS ? Number(env.MYPRAYER_IDLE_SECONDS) : idleSessionSeconds, maxDelegationDays: 30, mustChangePassword: async login => !!(await credentials.find('login', login))?.temporaryUntil, ...(env.MYPRAYER_JOIN_SEATS === '0' ? { joinSeats: false } : {}) });
+  // Staff photos uploaded through Users & Roles are stored in the database (no face model here: the controlled fixture verifier above accepts them).
+  const uploaded: { photos?: Awaited<ReturnType<typeof mongoStaffPhotos>> } = {};
+  const staffPhotos = await mongoStaffPhotos(db); uploaded.photos = staffPhotos;
+  const providers = localPhoto(new URL(origin), '/nonexistent', async () => true, uploaded);
+  const access = makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true, staffPhotos, idleSeconds: env.MYPRAYER_IDLE_SECONDS ? Number(env.MYPRAYER_IDLE_SECONDS) : idleSessionSeconds, maxDelegationDays: 30, mustChangePassword: async login => !!(await credentials.find('login', login))?.temporaryUntil, ...(env.MYPRAYER_JOIN_SEATS === '0' ? { joinSeats: false } : {}) });
   const registryStore = await mongoRegistry(db, evidence);
   // As in src/main.ts: insert-only compatibility migration and backfill; also aligns registry code counters with the seeded temples.
   await registryStore.migrate();

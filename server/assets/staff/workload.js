@@ -472,7 +472,7 @@ function approvalCenter() {
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const {approvals, incomplete} = await (overviewRequest || fetch('/' + workspace + '/workload?approvals=1', {
-        headers: {'X-Work-Scope': scope}, cache: 'no-store', signal: controller.signal,
+        headers: {'X-Work-Scope': scope, ...(window.__mypPolling ? {'X-Session-Poll': '1'} : {})}, cache: 'no-store', signal: controller.signal,
       }).then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); }));
       if (pending !== controller || document.hidden) return;
       const fragment = document.createDocumentFragment();

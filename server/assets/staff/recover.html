@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recover with a code · mytemple</title><link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><link rel="stylesheet" href="/staff/mytemple.css">
+</head><body class="signin"><a class="skip" href="#main">Skip to content</a>
+<div class="signin-frame">
+<main id="main" class="signin-panel" tabindex="-1"><div>
+<div class="signin-head"><img class="signin-head-logo" src="/staff/art/mytemple-logo" alt="mytemple" width="64" height="64">
+<p class="eyebrow">Karnataka · HRI&amp;CE</p>
+<h1>Recover with a code</h1>
+<p id="status" role="status">Only for a District Commissioner, who has no one above to reset a password. Use one of the recovery codes you saved. Each code works once.</p></div>
+<form id="recover-form">
+  <label>Sign-in name<input name="login" autocomplete="username" maxlength="160" required></label>
+  <label>Recovery code<input name="code" autocomplete="off" maxlength="40" required spellcheck="false"></label>
+  <label>New password<input name="next" type="password" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+  <p class="hint">15 to 256 characters. A sentence of several words is easiest to remember.</p>
+  <p id="problem" role="alert" class="hint" hidden></p>
+  <button type="submit">Save my new password</button>
+</form>
+<p><a href="/staff/sign-in">Back to sign-in</a></p>
+</div></main></div>
+<script src="/staff/recover.js"></script>
+</body></html>

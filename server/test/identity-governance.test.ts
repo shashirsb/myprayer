@@ -114,3 +114,29 @@ test('delegation: a reason is required and recorded, the delegate must work at t
   const ev = (await w.evidence.all()).find(e => e.action === 'delegation_granted');
   assert.equal(ev?.reason, 'EO on leave 22 to 31 December');
 });
+
+test('cross-temple: the access administrator of one temple sees, suspends and reinstates nobody at another temple', async () => {
+  const w = world(cast());
+  const acc = await w.signIn('acc');
+  await assert.rejects(w.access.suspend(acc, 'other', 'not my temple', false), { status: 403 });
+  await w.access.suspend(await w.signIn('eo'), 'cash', 'Under review', false);
+  const otherAcc = person('acc2', asg('acc2@b', 'access-administrator', 'temple-b', ['staff.account.create', 'staff.offboard', 'staff.session.end'], { jurisdiction: 'mysuru' }));
+  w.byId.set('acc2', otherAcc);
+  const acc2 = await w.signIn('acc2');
+  await assert.rejects(w.access.reinstate(acc2, 'cash', 'trying another temple\'s worker'), { status: 403 });
+  await assert.rejects(w.access.resetPassword(acc2, 'cash', 'trying another temple\'s worker', apply), { status: 403 });
+});
+
+test('an acting arrangement stops working the moment it expires, even for a session that is already open', async () => {
+  const eoAuth = (permission: string) => ({ reference: 'ORDER-1', permission, validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + 90 * day), delegable: true });
+  const accounts = cast();
+  accounts[1].assignments[0].permissions = ['refund.approve', 'staff.assignment.approve'];
+  accounts[1].assignments[0].authority = [eoAuth('refund.approve')];
+  const w = world(accounts);
+  const eo = await w.signIn('eo');
+  const granted = await w.access.delegate(eo, { toAccountId: 'tix', permissions: ['refund.approve'], validUntil: new Date(t0.getTime() + 3 * day), instrument: 'Order 5/2026', reason: 'EO on leave for three days' });
+  const actingSession = await w.signIn('tix');
+  await w.access.select(actingSession, granted.assignmentId);                                                   // while valid it can be chosen
+  w.advance(4 * day);
+  await assert.rejects(w.access.select(await w.signIn('tix'), granted.assignmentId), { status: 403 });          // after the end date it is gone
+});

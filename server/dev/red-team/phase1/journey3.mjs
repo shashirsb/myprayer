@@ -28,7 +28,7 @@ const disposable = (n, itms, name) => ({ name, official_kn: 'ಪರೀಕ್ಷ�
   address_verified: n + ' Disposable Road, Mysuru (fictional)', address_raw_itms: n + ' Disposable Road, Mysuru', pincode: '570002', reason: 'Disposable Red Team scenario: temple ' + n, jurisdiction: 'mysuru' });
 const d1 = disposable(1, 'TM999777', 'Synthetic Disposable Temple One'), d2 = disposable(2, 'TM999780', 'Synthetic Disposable Temple Two');
 const id1 = 'kar-tm999777', id2 = 'kar-tm999780';
-const eo1 = { name: 'Disposable Officer', login: 'syn-disposable-eo', password: 'Synthetic-Disposable-2026!', enrollment: 'syn-enrollment-syn-disposable-eo', mobile: '9000000777', email: 'disposable.eo@example.org' };
+const eo1 = { name: 'Disposable Officer', login: 'syn-disposable-eo', password: 'Quartz-Lantern-Harbor-Temp-2026!', enrollment: 'syn-enrollment-syn-disposable-eo', mobile: '9000000777', email: 'disposable.eo@example.org' };
 const onboard = async (data) => { await go(dc, '/ministry/registry/onboard'); for (const [k, v] of Object.entries(data)) if (k !== 'jurisdiction') await fill(dc, `form [name=${k}]`, v);
   await dc.click('form button[type=submit]'); await wait(2500); };
 const approveChange = async () => { const F = 'form[action="/v1/registry/changes/approve"]'; await fill(dc, F + ' [name=reason]', 'Disposable scenario: checked and approved.'); await submit(dc, F); await wait(2500); };
@@ -37,7 +37,7 @@ const pdfRef = async (p, kind, id, name) => { const r = await p.evaluate(async p
   must(r.status === 200, kind + ' ' + r.status); const f = '/tmp/' + name + '.pdf'; writeFileSync(f, Buffer.from(r.b64, 'base64')); return /MT-(RA|EO)(-[0-9A-F]{5}){4}/.exec(execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8' }).replace(/\s*\n\s*/g, ''))?.[0]; };
 
 await check('C00 Start state is the golden environment (1 temple, 1 DC, 1 EO) and the DC signs in', async () => {
-  const r = await signIn(dc, 'syn-girish-bhat', dcPassword); must(r.camera, 'sign-in'); must(await db.collection('temple_registry').countDocuments() === 1 && await db.collection('staff_accounts').countDocuments() === 2, 'not the golden state'); });
+  const r = await signIn(dc, 'syn-girish-bhat', dcPassword); must(r.camera, 'sign-in'); must(await db.collection('temple_registry').countDocuments() === 1 && await db.collection('staff_accounts').countDocuments() >= 2, 'not the golden state')  /* the golden workforce of Phase 2 may be present (5 people) */; });
 await check('C01 Two disposable temples are onboarded through the form, each approved by the DC (Temple One also gets an Executive Officer)', async () => {
   await onboard(d1); await approveChange(); await onboard(d2); await approveChange();
   must(await db.collection('temple_registry').countDocuments() === 3, 'count'); const t1 = await doc(id1), t2 = await doc(id2); must(t1.itmsCodes?.[0] === 'TM999777' && t2.itmsCodes?.[0] === 'TM999780', 'itmsCodes missing');
@@ -52,6 +52,8 @@ await check('C02 A duplicate CURRENT ITMS code is refused at onboarding (form an
   const g = await post(dc, '/v1/registry/temples', { ...d1, state: 'KAR', itms: golden.itms, name: 'Golden Clone' }); must(g.status === 409, 'golden ' + g.status);
   must(await db.collection('temple_registry').countDocuments() === pre && await db.collection('temple_registry_changes').countDocuments({ status: 'pending' }) === 0, 'something was created'); return r.body; });
 await check('C03 Baseline: the disposable EO signs in and sees his temple; his assignments and the change records are captured', async () => {
+  { // Phase 2 rule: a temporary password only leads to choosing a permanent one (done once, the first time the disposable EO signs in)
+    if (eo1.password.includes('Temp')) { const q = await newPage(browser, errors); await signIn(q, eo1.login, eo1.password); await wait(1200); const i = await q.$$('input[type=password]'); await i[0].type(eo1.password); await i[1].type('Quartz-Lantern-Harbor-2026!'); await i[2].type('Quartz-Lantern-Harbor-2026!'); await q.click('button[type=submit]'); await wait(2500); await q.close(); eo1.password = 'Quartz-Lantern-Harbor-2026!'; } }
   const p = await newPage(browser, errors); const r = await signIn(p, eo1.login, eo1.password); must(r.camera && /\/temple$/.test(r.url), JSON.stringify(r)); await p.close();
   const acc = await db.collection('staff_accounts').findOne({ id: eo1.login }); const changes = (await db.collection('temple_registry_changes').find({ templeId: id1 }).sort({ proposedAt: 1 }).toArray()).map(c => ({ id: c.id, kind: c.kind, templeId: c.templeId, status: c.status }));
   before = { assignments: acc.assignments.map(a => ({ id: a.id, role: a.role, institution: a.institution, authority: a.authority?.map(x => x.reference) })), changes, registryCode: (await doc(id1)).registryCode, ackRef: await pdfRef(dc, 'acknowledgement', id1, 'd1-ack-v1') };

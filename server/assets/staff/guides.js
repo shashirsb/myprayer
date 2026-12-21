@@ -376,6 +376,7 @@ export const taskLabels = {
 export const taskCards = {
   'Users and roles':[
     ['Add a person or change roles','scene-staffing','Users & Roles / Add a person or Change roles','Find the person by name, phone or role. To add someone new, choose Add a person, fill in who they are, set a sign-in and tick their roles. To change an existing person, choose Change roles (Change my roles for yourself).','Tick a role to add it, untick to remove it. Select Save changes (Send to the EO on Add a person). Removing a role or a person works at once.','The person shows Waiting for the EO beside each new role. What the Executive Officer changes works at once.'],
+    ['Sign-in help or an urgent stop','scene-staffing','Users & Roles / the person / Sign-in help','Open the person. To help someone who cannot sign in, choose Give a new temporary password. To stop access at once, choose Suspend now.','Write the reason and type your own password to confirm. The person is signed out now. A temporary password works once and must be replaced at first sign-in.','The person’s page shows Suspended, or the person signs in and is asked to choose their own password. Reinstate undoes a suspension.'],
     ['Executive Officer approval','temple-hero','Users & Roles / Waiting for you','As Executive Officer, read each card: who asked, for whom, which roles. A request to change one’s own roles is marked.','Select Approve, or Send back with a reason.','Approved roles show Active in the list. The person signs in again to use them.'],
   ],
   'Staff access':[

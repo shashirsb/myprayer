@@ -30,6 +30,16 @@ if (process.argv.includes('--phase1')) {
   const ok1 = phase1.temples === 1 && phase1.dc === 1 && phase1.eo === 1 && phase1.administratorsAndWorkers === 0 && phase1.modulesEnabled === 0 && phase1.syntheticFlagOnAll && phase1.seedEventFirst;
   console.log(JSON.stringify({ ok: ok1, ...phase1, evidenceEvents: result.evidenceEvents })); process.exit(ok1 ? 0 : 1);
 }
+// --phase2: the Phase 2 acceptance counts: 1 temple, 1 DC, 1 EO, 1 administrator, 2 workers, no module enabled, nobody else.
+if (process.argv.includes('--phase2')) {
+  const admins = accounts.filter(a => a.assignments.some(s => /-administrator$/.test(s.role) && s.role !== 'executive-officer')).length;
+  const eoIds = new Set(accounts.filter(a => a.assignments.some(s => s.role === 'executive-officer')).map(a => a.id));
+  const workers = accounts.filter(a => !eoIds.has(a.id) && !a.assignments.every(s => ministryRoles.has(s.role)) && !a.assignments.some(s => /-administrator$/.test(s.role))).length;
+  const p2 = { temples: templesNow.length, dc: result.ministryOfficers, eo: result.executiveOfficers, administrators: admins, workers, people: result.staffAccounts,
+    modulesEnabled: templesNow.filter(t => !['not_requested', 'retired'].includes(t.ticketing?.state)).length, syntheticFlagOnAll: result.syntheticFlagOnAll, seedEventFirst: result.seedEventFirst };
+  const okp2 = p2.temples === 1 && p2.dc === 1 && p2.eo === 1 && p2.administrators === 1 && p2.workers === 2 && p2.people === 5 && p2.modulesEnabled === 0 && p2.syntheticFlagOnAll && p2.seedEventFirst;
+  console.log(JSON.stringify({ ok: okp2, ...p2, evidenceEvents: result.evidenceEvents })); process.exit(okp2 ? 0 : 1);
+}
 const ok = result.staffAccounts === 1 && result.ministryOfficers === 1 && result.executiveOfficers === 0 && result.otherStaff === 0 && result.temples === 0 &&
   result.templeSummaries === 0 && result.operationalRecords === 0 && result.syntheticFlagOnAll && result.seedEventFirst && (!fresh || result.evidenceEvents === 1);
 console.log(JSON.stringify({ ok, ...result }));
