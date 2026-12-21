@@ -11,7 +11,8 @@ export function redTeamRefusals(env: Record<string, string | undefined>): string
   if (!/^http:\/\/127\.0\.0\.1:8223\/?$/.test(env.CLICKHOUSE_URL ?? '')) r.push('CLICKHOUSE_URL must be http://127.0.0.1:8223');
   if (env.PORT !== '8231') r.push('PORT must be 8231');
   if (env.PORTAL_ORIGIN !== 'https://localhost:8232') r.push('PORTAL_ORIGIN must be https://localhost:8232 (the local TLS proxy in front of port 8231)');
-  for (const name of ['MYPRAYER_OBJECT_STORE_ENDPOINT', 'RAZORPAY_KEY_ID', 'SMTP_URL', 'SMS_PROVIDER_URL']) if (env[name]) r.push(name + ' must be unset');
+  if (env.MYPRAYER_OBJECT_STORE_ENDPOINT && env.MYPRAYER_OBJECT_STORE_ENDPOINT !== 'http://127.0.0.1:8333') r.push('MYPRAYER_OBJECT_STORE_ENDPOINT must be unset or the local object store http://127.0.0.1:8333');
+  for (const name of ['RAZORPAY_KEY_ID', 'SMTP_URL', 'SMS_PROVIDER_URL']) if (env[name]) r.push(name + ' must be unset');
   return r;
 }
 

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<rect width="512" height="512" fill="#F2B705"/>
+<circle cx="256" cy="256" r="236" fill="#F2B705" stroke="#111111" stroke-width="14"/>
+<circle cx="256" cy="256" r="214" fill="none" stroke="#FFFFFF" stroke-width="6"/>
+<path d="M230.0 191.0 Q212.6 115.6 256.0 60.0 Q299.4 115.6 282.0 191.0 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M266.0 186.7 Q288.6 112.7 354.0 86.3 Q363.8 156.1 311.0 212.7 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M299.3 201.0 Q355.9 148.2 425.7 158.0 Q399.3 223.4 325.3 246.0 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M321.0 230.0 Q396.4 212.6 452.0 256.0 Q396.4 299.4 321.0 282.0 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M325.3 266.0 Q399.3 288.6 425.7 354.0 Q355.9 363.8 299.3 311.0 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M311.0 299.3 Q363.8 355.9 354.0 425.7 Q288.6 399.3 266.0 325.3 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M282.0 321.0 Q299.4 396.4 256.0 452.0 Q212.6 396.4 230.0 321.0 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M246.0 325.3 Q223.4 399.3 158.0 425.7 Q148.2 355.9 201.0 299.3 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M212.7 311.0 Q156.1 363.8 86.3 354.0 Q112.7 288.6 186.7 266.0 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M191.0 282.0 Q115.6 299.4 60.0 256.0 Q115.6 212.6 191.0 230.0 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M186.7 246.0 Q112.7 223.4 86.3 158.0 Q156.1 148.2 212.7 201.0 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M201.0 212.7 Q148.2 156.1 158.0 86.3 Q223.4 112.7 246.0 186.7 Z" fill="#FFFFFF" stroke="#111111" stroke-width="5"/>
+<path d="M233.7 200.3 Q225.0 155.7 256.0 116.0 Q287.0 155.7 278.3 200.3 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M264.6 196.6 Q279.3 153.6 326.0 134.8 Q333.0 184.6 303.1 218.9 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M293.1 208.9 Q327.4 179.0 377.2 186.0 Q358.4 232.7 315.4 247.4 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M311.7 233.7 Q356.3 225.0 396.0 256.0 Q356.3 287.0 311.7 278.3 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M315.4 264.6 Q358.4 279.3 377.2 326.0 Q327.4 333.0 293.1 303.1 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M303.1 293.1 Q333.0 327.4 326.0 377.2 Q279.3 358.4 264.6 315.4 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M278.3 311.7 Q287.0 356.3 256.0 396.0 Q225.0 356.3 233.7 311.7 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M247.4 315.4 Q232.7 358.4 186.0 377.2 Q179.0 327.4 208.9 293.1 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M218.9 303.1 Q184.6 333.0 134.8 326.0 Q153.6 279.3 196.6 264.6 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M200.3 278.3 Q155.7 287.0 116.0 256.0 Q155.7 225.0 200.3 233.7 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M196.6 247.4 Q153.6 232.7 134.8 186.0 Q184.6 179.0 218.9 208.9 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<path d="M208.9 218.9 Q179.0 184.6 186.0 134.8 Q232.7 153.6 247.4 196.6 Z" fill="#B3171B" stroke="#111111" stroke-width="4"/>
+<circle cx="256" cy="256" r="58" fill="#FFFFFF" stroke="#111111" stroke-width="8"/>
+<circle cx="256" cy="256" r="36" fill="none" stroke="#111111" stroke-width="7"/><line x1="256" y1="256" x2="256.0" y2="222.0" stroke="#111111" stroke-width="6"/><line x1="256" y1="256" x2="280.0" y2="232.0" stroke="#111111" stroke-width="6"/><line x1="256" y1="256" x2="290.0" y2="256.0" stroke="#111111" stroke-width="6"/><line x1="256" y1="256" x2="280.0" y2="280.0" stroke="#111111" stroke-width="6"/><line x1="256" y1="256" x2="256.0" y2="290.0" stroke="#111111" stroke-width="6"/><line x1="256" y1="256" x2="232.0" y2="280.0" stroke="#111111" stroke-width="6"/><line x1="256" y1="256" x2="222.0" y2="256.0" stroke="#111111" stroke-width="6"/><line x1="256" y1="256" x2="232.0" y2="232.0" stroke="#111111" stroke-width="6"/><circle cx="256" cy="256" r="9" fill="#111111"/>
+
+</svg>

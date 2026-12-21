@@ -15,10 +15,12 @@
   },
   "dependencies": {
     "mongodb": "6.21.0",
+    "pdfkit": "0.17.2",
     "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
+    "@types/pdfkit": "0.17.7",
     "typescript": "5.9.3"
   }
 }

@@ -98,6 +98,8 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
           if (href === '/temple/tenders' && role === 'works-contractor') guidance.add('Ask the procurement officer to check your vendor and work order assignment.');
           return;
         }
+        // E-ticketing is not set up yet (the module is not open): there is nothing to count, which is not a failure (RT1-D5).
+        if (['catalogue_not_available', 'ticketing_not_available'].includes((err as { message?: string })?.message ?? '')) { checked.add(module); return; }
         if (decisions) incomplete = true;
         // A failed queue isn't an empty queue. Never echo service errors.
         unavailable.add(module);
@@ -115,7 +117,7 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
     }
     for (const g of nav) {
       // 'approvals' (Waiting for my approval) is a list page without a queue count; reading it is not a failed count (Red Team RT0-D2).
-      if (['overview', 'modules', 'approvals'].includes(g.id) || registered.has(g.label)) continue;
+      if (['overview', 'modules', 'approvals', 'profile'].includes(g.id) || registered.has(g.label)) continue;
       // The help desk uses the service directory for links. Its queue is in Grievances.
       if (g.id === 'devotee' && g.href === '/temple/devotee') {
         limited.add(g.label);

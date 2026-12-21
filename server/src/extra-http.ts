@@ -11,6 +11,7 @@ import { AccessError } from './access.ts';
 import { automationUrl, governanceAutomationPage } from './governance-automation-pages.ts';
 import { identityLifecyclePage, identityUrl } from './identity-lifecycle-pages.ts';
 import { disclosureUrl, packUrl, packsUrl, publicDisclosurePage } from './oversight-packs-pages.ts';
+import { templeProfileUrl, ministryProfileUrl } from './temple-profile-view.ts';
 import { ministryModulesPage, publicIdentityPage, templeModulesPage, ministryModulesUrl, templeModulesUrl } from './module-catalogue-pages.ts';
 import { batch10Json, batch10MinistryPage, batch10PublicRead, batch10Routes, batch10TemplePage, batch10TempleFile, batch10Uploads } from './batch10-http.ts';
 import { festivalExtraJson, festivalExtraMinistryPage, festivalExtraRoutes, festivalExtraTemplePage } from './festival-extra-http.ts';
@@ -87,10 +88,10 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/modules/requests/eo': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.eoDecide(s, b), drawerUrl: b.returnTo === 'approvals' ? '/temple/approvals' : templeModulesUrl }),
   '/v1/modules/requests/withdraw': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.withdrawRequest(s, b), drawerUrl: templeModulesUrl }),
   '/v1/modules/impact': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.assessImpact(s, b), drawerUrl: ministryModulesUrl }),
-  '/v1/temple-identity': async (h, s, b) => { const r = await h.templeIdentity.draft(s, withContent(b)); return ok(r.replayed || b.profile ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
-  '/v1/temple-identity/submit': async (h, s, b) => ok(200, { ...await h.templeIdentity.submit(s, b), drawerUrl: templeModulesUrl }),
-  '/v1/temple-identity/decide': async (h, s, b) => { const r = await h.templeIdentity.decide(s, b); return ok(200, { ...r, drawerUrl: ministryModulesUrl + '?temple=' + encodeURIComponent(r.profile.institution) }); },
-  '/v1/temple-identity/rollback': async (h, s, b) => { const r = await h.templeIdentity.rollback(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
+  '/v1/temple-identity': async (h, s, b) => { const r = await h.templeIdentity.draft(s, withContent(b)); return ok(r.replayed || b.profile ? 200 : 201, { ...r, drawerUrl: templeProfileUrl }); },
+  '/v1/temple-identity/submit': async (h, s, b) => ok(200, { ...await h.templeIdentity.submit(s, b), drawerUrl: templeProfileUrl }),
+  '/v1/temple-identity/decide': async (h, s, b) => { const r = await h.templeIdentity.decide(s, b); return ok(200, { ...r, drawerUrl: ministryProfileUrl(r.profile.institution) }); },
+  '/v1/temple-identity/rollback': async (h, s, b) => { const r = await h.templeIdentity.rollback(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeProfileUrl }); },
   // Pre-GCP batch 10 (src/batch10-http.ts).
   ...batch10Routes,
   // Pre-GCP batch 9: Festival Control extensions (src/festival-extra-http.ts).
@@ -102,12 +103,23 @@ export const extraRoutes: Record<string, Handler> = {
 };
 // The identity form sends its content as one JSON text field.
 function withContent(b: Body): Body {
+  const langs = Object.keys(b).map(k => /^name_([a-z]{2})$/.exec(k)?.[1]).filter((l): l is string => !!l);
+  if (b.content === undefined && b.contentJson === undefined && langs.length) {
+    const per = (prefix: string) => Object.fromEntries(langs.map(l => [l, String(b[`${prefix}_${l}`] ?? '').trim()]).filter(([, v]) => v));
+    const code = String(b.campus_code ?? '').trim();
+    const shrines = [];
+    for (let n = 1; n <= 8; n++) {
+      const shrine = String(b[`shrine${n}_code`] ?? '').trim();
+      if (shrine) shrines.push({ code: shrine, campus: code, names: per(`shrine${n}`), deity: per(`shrine${n}_deity`) });
+    }
+    return { ...b, content: { names: per('name'), deity: per('deity'), description: per('desc'), campuses: code ? [{ code, names: per('campus') }] : [], shrines } };
+  }
   if (b.content !== undefined || typeof b.contentJson !== 'string') return b;
   try { return { ...b, content: JSON.parse(b.contentJson) }; } catch { return { ...b, content: null }; }
 }
 // Raw-body uploads (image or CSV), read by src/http.ts up to the image size limit.
 export const extraUploads: Record<string, Upload> = {
-  '/v1/temple-identity/logo': async (h, s, _q, t, d) => { const r = await h.templeIdentity.setLogo(s, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
+  '/v1/temple-identity/logo': async (h, s, _q, t, d) => { const r = await h.templeIdentity.setLogo(s, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeProfileUrl }); },
   '/v1/heritage/appraisals': async (h, s, q, t, d) => { const r = await records(h).attachAppraisal(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsItemUrl(r.appraisal.valuableId) }); },
   // Photo or document of an ornament: held for the intake form, or added to an item (?valuable=) from its drawer.
   '/v1/heritage/evidence': async (h, s, q, t, d) => { const r = await records(h).uploadEvidence(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, ...(r.file.valuableId ? { drawerUrl: heritageItemUrl(r.file.valuableId) } : {}) }); },
@@ -153,7 +165,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
 // Printable QR label (SVG) of one tag, for the custodian.
 export async function extraTempleFile(h: HospitalityServices, session: string, path: string, query: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string | Buffer; disposition?: string; filename?: string } | undefined> {
   { const file = await batch8TempleFile(h, session, path, query); if (file) return file; }
-  if (path === '/temple/logo') { const l = await h.templeIdentity.logo(session); return l ? { type: l.contentType, body: l.body, disposition: 'inline' } : { type: 'image/png', body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), disposition: 'inline' }; }
+  if (path === '/temple/logo') { const asked = Number(query.get('version')); const l = await h.templeIdentity.logo(session, Number.isInteger(asked) && asked > 0 ? asked : undefined); return l ? { type: l.contentType, body: l.body, disposition: 'inline' } : { type: 'image/png', body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), disposition: 'inline' }; }
   { const r = /^\/temple\/reports\/report\.(csv|pdf)$/.exec(path); if (r) return reportFile(h.reports, session, query, r[1] as 'csv' | 'pdf'); }
   const b10 = await batch10TempleFile(h, session, path);
   if (b10) return b10;

@@ -45,7 +45,7 @@ test('every staff form has a workflow, a current stage and guidance', t => {
             if (key) original.add(key);
           }
           if (helper === 'catalogueForm') check('', '/v1/catalogue/' + url);
-          else if (file === 'registry-drawer.ts') check('', '/v1/registry/' + url);
+          else if (file === 'registry-drawer.ts' || file === 'temple-profile-view.ts') check('', '/v1/registry/' + url);
           else if (file === 'ticketing-drawer.ts' || file === 'slots-drawer.ts') check(name, '/v1/ticketing/' + url);
           else if (helper === 'staffForm' || ['policy-view.ts','staff-view.ts','till-view.ts'].includes(file)) check(url, name);
           else if (ts.isConditionalExpression(b)) {

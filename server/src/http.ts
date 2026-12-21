@@ -1,4 +1,4 @@
-import type { TempleRecord } from './registry.ts';
+import type { RegistryChange, TempleRecord } from './registry.ts';
 import { counterOpening } from './day-plan.ts';
 import { taskWords, matchesTask } from './workflow.ts';
 import { administration, templeTasks, templeNavigation, adminUrl } from './ministry-admin.ts';
@@ -161,6 +161,11 @@ import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl, offeringU
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
+import { eoFirstDay } from './eo-first-day.ts';
+import { acknowledgementFacts, appointmentFacts, renderDocument } from './temple-documents.ts';
+import { templeProfileDrawer, templeProfileUrl, ministryProfileUrl } from './temple-profile-view.ts';
+import type { ProfileExtras } from './temple-profile-view.ts';
+import { identitySection } from './module-catalogue-pages.ts';
 import { districtsPanel, firstTempleWelcome, ministryImage, ministryNav, ministryOverview, ministryShell, modulePanel, scopeOf, templeDrawer } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -285,6 +290,26 @@ async function readJson(req: IncomingMessage, limit: number) {
 function field(value: unknown, max: number) {
   if (typeof value !== 'string' || value.length < 1 || value.length > max) throw new AccessError(400, 'invalid_field');
   return value;
+}
+
+// What the Temple details page shows besides the registry record: the temple identity (a tab of that page), who holds the office line, and the
+// results of an ITMS code lookup or a document-reference check (?itms=, ?verify=). Every read is authorised by its own service.
+async function profileExtras(deps: { registry: ReturnType<typeof makeRegistry>; access: ReturnType<typeof makeAccess>; hospitality?: HospitalityServices }, session: string,
+  temple: TempleRecord, changes: RegistryChange[], query: URLSearchParams, mode: 'temple' | 'ministry'): Promise<ProfileExtras> {
+  const { registry, access, hospitality } = deps;
+  const extras: ProfileExtras = {};
+  const identity = hospitality ? await hospitality.templeIdentity.versions(session, mode === 'ministry' ? temple.id : undefined).catch(() => null) : null;
+  if (identity) { extras.identityHtml = identitySection(identity, mode === 'temple' ? templeProfileUrl : ministryProfileUrl(temple.id)); extras.identityNames = identity.current?.content.names ?? null; }
+  const dc = await access.soleOfficer(session, temple.stateScope, temple.jurisdiction).catch(() => null);
+  const holders = await access.roleHolders(session, temple.id, ['executive-officer'], temple.jurisdiction).catch(() => ({} as Record<string, { name: string; login?: string }[]>));
+  const eo = holders['executive-officer']?.[0];
+  const appointment = changes.find(c => c.kind === 'officer' && c.status === 'approved');
+  extras.organisation = { dc: dc?.name, ...(eo ? { eo: { name: eo.name, login: eo.login } } : {}), ...(appointment?.decision ? { eoAppointedOn: appointment.decision.at } : {}),
+    ...(appointment?.decision?.order ? { order: { reference: appointment.decision.order.reference, validUntil: appointment.decision.order.validUntil } } : {}) };
+  const verify = query.get('verify'), itms = query.get('itms');
+  if (verify) extras.verify = { asked: verify.trim().toUpperCase().slice(0, 40), result: await registry.verifyDocument(session, verify) };
+  if (itms) extras.itms = { asked: itms.trim().slice(0, 12), result: await registry.itmsLookup(session, itms) };
+  return extras;
 }
 
 // Stable paths for the query URLs used before the sidebar layout (docs/design/LAYOUT.md §4.1). Pure mapping: no authorization here.
@@ -769,9 +794,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       for (const c of names.pending) {
         const ticket = c.kind === 'ticketing' || c.kind === 'activation';
         const toActive = c.kind === 'activation' || c.proposed.ticketing?.state === 'active';
-        rows.push({ title: c.kind === 'onboard' ? 'Add temple ' + (c.proposed.name ?? c.templeId) : ticket ? (toActive ? 'Switch e-ticketing on' : 'Open e-ticketing setup') : c.kind === 'officer' ? 'First Executive Officer' : 'Registry change',
+        rows.push({ title: c.kind === 'onboard' ? 'Add temple ' + (c.proposed.name ?? c.templeId) : ticket ? (toActive ? 'Switch e-ticketing on' : 'Open e-ticketing setup') : c.kind === 'officer' ? 'First Executive Officer' : c.kind === 'amendment' ? 'Change of temple details' : 'Registry change',
           temple: c.kind === 'onboard' ? 'New temple' : nameOf(c.templeId), kind: ticket ? 'E-ticketing' : 'Temple registry', asked: askedOn(c.proposedAt),
-          href: c.kind === 'onboard' ? changeUrl(c.id) : entryUrl(c.templeId), action: 'Review and approve' });
+          href: c.kind === 'onboard' ? changeUrl(c.id) : c.kind === 'amendment' ? ministryProfileUrl(c.templeId) : entryUrl(c.templeId), action: 'Review and approve' });
       }
     } else if (registry) incomplete.push('Temple registry');
     if (funds) {
@@ -1611,7 +1636,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }));
           // The welcome card names the counter like the top bar does, never by its generated id.
           const ownCounter = active.station && deviceAdmin ? await deviceAdmin.ownCounterName(session).catch(() => null) : null;
-          return html(res, templeShell(active, t.visible, name, current, 'Overview', templeOverview(ownCounter ? { ...active, station: stationLabel(ownCounter) } : active, t.visible, name, search, status, ready, focus, t.identity?.name, today?.work, query.get('desk') === 'tasks'), view));
+          // RT1-D6: a new Executive Officer with nothing open yet is told what she looks after, her authority, who approves, and what to do first.
+          let firstDay = '';
+          if (active.role === 'executive-officer' && !search.trim() && registry && [...ready.values()].length && ![...ready.values()].some(r => r.open)) {
+            const rec = await registry.temple(session, active.institution).catch(() => null);
+            const order = rec?.changes.find(c => c.kind === 'officer' && c.status === 'approved')?.decision?.order;
+            const dc = await access.soleOfficer(session, rec?.temple.stateScope ?? '', active.jurisdiction).catch(() => null);
+            firstDay = eoFirstDay({ person: t.identity?.name, templeName: rec?.temple.name ?? name, templeId: rec?.temple.temple_id ?? active.institution, district: active.jurisdiction,
+              registryCode: rec?.temple.registryCode, ...(dc ? { dc: { name: dc.name, ...(dc.phone ? { phone: dc.phone } : {}) } } : {}), ...(order ? { order } : {}), closed: [...ready.values()].length });
+          }
+          const overview = templeOverview(ownCounter ? { ...active, station: stationLabel(ownCounter) } : active, t.visible, name, search, status, ready, focus, t.identity?.name, today?.work, query.get('desk') === 'tasks');
+          return html(res, templeShell(active, t.visible, name, current, 'Overview', firstDay ? overview.replace('<div class="overview temple-overview today"', firstDay + '<div class="overview temple-overview today"') : overview, view));
         }
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
@@ -1683,6 +1718,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const canCreate = (active.permissions.includes('slot.configure') || active.permissions.includes('ticket.slot.configure')) && itemWritable;
           const viewer: CatalogueViewer = { role: active.role, eoFinal: active.eoFinal, propose: active.permissions.includes('tariff.propose'), approve: () => false, submit: false, manageDevices: active.permissions.includes('device.manage'), counters: await counterCount() };
           return page(guided(slotsDrawer(item, list, active.permissions, itemWritable, now, through), slotsGuide(item.name, list.length, canCreate, itemWritable, viewer), await ticketPeople()), slotDrawer(slot, holds, active.permissions, writable, now, through));
+        }
+        if (a === 'profile' && !b) {
+          if (!registry || !t.visible.modules) return notFound();
+          const found = await registry.temple(session, active.institution).catch(() => null);
+          if (!found) return notFound();
+          const { temple, changes } = found;
+          const extras = await profileExtras({ registry, access, hospitality }, session, temple, changes, new URLSearchParams(req.url?.split('?')[1]), 'temple');
+          return page(templeProfileDrawer({ temple, changes, mode: 'temple', canRequest: active.permissions.includes('registry.module.request'), canDecide: false, personId: (await access.activeActor(session)).personId, extras }), undefined, ['/staff/media-upload.js']);
         }
         if (a === 'settings' && !b) {
           if (!registry) return notFound();
@@ -2342,8 +2385,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                   : ticket && toActive ? 'Switch e-ticketing on at ' + nameOf(c.templeId)
                   : ticket && c.proposed.ticketing.state === 'configuring' ? 'Open e-ticketing setup at ' + nameOf(c.templeId)
                   : c.kind === 'officer' ? 'First Executive Officer at ' + nameOf(c.templeId)
+                  : c.kind === 'amendment' ? 'Change of temple details at ' + nameOf(c.templeId)
                   : 'Registry change · ' + nameOf(c.templeId);
-                notify(label, c.kind === 'onboard' ? changeUrl(c.id) : entryUrl(c.templeId), 1,
+                notify(label, c.kind === 'onboard' ? changeUrl(c.id) : c.kind === 'amendment' ? ministryProfileUrl(c.templeId) : entryUrl(c.templeId), 1,
                   { status: 'Needs your decision', action: 'Review and approve', detail: ticket ? (toActive ? 'The temple has set up tickets and prices and asks to sell. Approving switches e-ticketing on.' : 'Approving opens setup only; selling waits for a second approval.') : undefined });
               }
             }
@@ -2537,6 +2581,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             people[id] = await staffPeople(session, id);
           return page(firstHiresPage(view, id => names.get(id) ?? id, people));
         }
+        if (a === 'registry' && b === 'profile' && c && !d) {
+          if (!registry || !caps.registry) return notFound();
+          const { temple, changes } = await registry.temple(session, decodeURIComponent(c));
+          return page(templeProfileDrawer({ temple, changes, mode: 'ministry', canRequest: active.permissions.includes('registry.propose'), canDecide: active.permissions.includes('registry.approve'),
+            personId: (await access.activeActor(session)).personId,
+            extras: await profileExtras({ registry, access, hospitality }, session, temple, changes, new URLSearchParams(req.url?.split('?')[1]), 'ministry') }));
+        }
         if (a === 'registry' && !d) {
           if (!registry || !caps.registry) return notFound();
           const overview = await registry.overview(session);
@@ -2544,7 +2595,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (b && b !== 'onboard' && !((b === 'temples' || b === 'changes') && c)) return notFound();
           const temple = b === 'temples' ? await registry.temple(session, decodeURIComponent(c)) : undefined;
           if (temple && query.get('download') === 'officer-handoff') {
-            const note = officerHandoffText(temple.temple);
+            const note = officerHandoffText(temple.temple, !!active.soleOfficer);
             if (!note) return notFound();
             res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store',
               'Content-Disposition': `attachment; filename="${encodeURIComponent(temple.temple.id)}-officer-handoff.txt"` });
@@ -3017,6 +3068,45 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!outboxStatus || !direct) return respond(res, 404, { error: 'not_found' });
         return respond(res, 200, await outboxStatus());
       }
+      // Generated temple records (src/temple-documents.ts): the registration acknowledgement and the Executive Officer appointment record, as PDF.
+      // Readable by the temple's own people and by the Ministry scope that covers the temple (the registry read check); every download is audited.
+      // Verification of a reference printed on a document: signed-in readers only; unknown and unauthorised answers are identical.
+      if (req.method === 'GET' && path === '/v1/registry/documents/verify') {
+        if (!registry) return respond(res, 503, { error: 'registry_unavailable' });
+        return respond(res, 200, await registry.verifyDocument(session, new URL(req.url ?? '/', 'http://localhost').searchParams.get('ref')));
+      }
+      // Who holds, or once held, an ITMS code (the temple's stable internal ID never changes when the code is corrected).
+      if (req.method === 'GET' && path === '/v1/registry/itms') {
+        if (!registry) return respond(res, 503, { error: 'registry_unavailable' });
+        return respond(res, 200, await registry.itmsLookup(session, new URL(req.url ?? '/', 'http://localhost').searchParams.get('code')));
+      }
+      if (req.method === 'GET' && path?.startsWith('/v1/registry/documents/')) {
+        if (!registry) return respond(res, 503, { error: 'registry_unavailable' });
+        const kind = path!.slice('/v1/registry/documents/'.length);
+        if (kind !== 'acknowledgement' && kind !== 'eo-appointment') return respond(res, 404, { error: 'not_found' });
+        const { temple, changes } = await registry.temple(session, new URL(req.url ?? '/', 'http://localhost').searchParams.get('temple') ?? '');
+        const decided = (k: string) => changes.find(c => c.kind === k && c.status === 'approved');
+        const change = decided(kind === 'acknowledgement' ? 'onboard' : 'officer');
+        if (!change) return respond(res, 404, { error: kind === 'acknowledgement' ? 'registration_not_found' : 'appointment_not_found' });
+        const dc = await access.soleOfficer(session, temple.stateScope, temple.jurisdiction).catch(() => null);
+        const eoHolder = (await access.roleHolders(session, temple.id, ['executive-officer']).catch(() => ({} as Record<string, { name: string; personId?: string; login?: string }[]>)))['executive-officer']?.[0];
+        const approverId = change.decision?.by ?? '';
+        const people = { approver: dc && dc.personId === approverId ? dc.name : approverId || '—', eo: eoHolder?.name };
+        const facts = kind === 'acknowledgement' ? acknowledgementFacts(temple, change, people, new Date()) : appointmentFacts(temple, change, people, new Date());
+        await registry.documentIssued(session, temple.id, { kind, reference: facts.reference, changeId: change.id, title: facts.title, sections: facts.sections });
+        const pdf = await renderDocument(facts, kind === 'acknowledgement' ? temple.names?.official_kn : temple.names?.official_kn);
+        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+          'Content-Disposition': `attachment; filename="${encodeURIComponent(temple.id)}-${kind}.pdf"` });
+        return res.end(pdf);
+      }
+      // A temple's own logo for the Ministry and the temple alike (the identity workflow stores it); the default mark when none was uploaded.
+      if (req.method === 'GET' && path === '/v1/registry/logo') {
+        if (!hospitality) return respond(res, 503, { error: 'unavailable' });
+        const params = new URL(req.url ?? '/', 'http://localhost').searchParams, asked = Number(params.get('version'));
+        const l = await hospitality.templeIdentity.logoOf(session, params.get('temple'), Number.isInteger(asked) && asked > 0 ? asked : undefined);
+        res.writeHead(200, { 'Content-Type': l?.contentType ?? 'image/png', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(l?.body ?? await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)));
+      }
       // Org chart (src/org-chart.ts): the temple's line from the District Commissioner down, built from who holds each role today. Any signed-in
       // assignment may read its own temple's chart; a Ministry assignment reads a temple of its own scope (?temple=, else its first temple).
       if (req.method === 'GET' && path === '/v1/org-chart') {
@@ -3389,7 +3479,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const duties = contractorBody && Array.isArray(contractorBody.duties) ? contractorBody.duties.slice(0, 5).map(d => field(d, 80)) : [];
           const enrollment = typeof body.enrollment === 'string' && body.enrollment.trim() ? field(body.enrollment, 120) : undefined;
           const mobile = typeof body.mobile === 'string' && body.mobile.trim() ? field(body.mobile, 16) : undefined;
-          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}), ...(mobile ? { mobile } : {}),
+          const email = typeof body.email === 'string' && body.email.trim() ? field(body.email, 120) : undefined;
+          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}), ...(mobile ? { mobile } : {}), ...(email ? { email } : {}),
             ...(kind === 'contractor' ? { contractor: { firm: contractorBody ? field(contractorBody.firm, 80) : '', duties } } : {}), ...(temple ? { temple } : {}) },
             (accountId, login) => credentials.register(accountId, login, password));
           return respond(res, 201, { ...added, ...(temple ? { drawerUrl: '/ministry/registry/temples/' + encodeURIComponent(temple) } : { drawerUrl: '/temple/staff#added-people' }) });
@@ -3506,6 +3597,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/registry/administrator':
         case '/v1/registry/officer':
         case '/v1/registry/temples':
+        case '/v1/registry/amendments':
+        case '/v1/registry/amendments/return':
         case '/v1/registry/changes':
         case '/v1/registry/changes/approve':
         case '/v1/registry/changes/reject':
@@ -3522,6 +3615,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (path === '/v1/registry/temples') {
             const result = await registry.proposeOnboarding(session, body);
             return respond(res, 201, { ...result, drawerUrl: changeUrl(result.change) });
+          }
+          if (path === '/v1/registry/amendments' || path === '/v1/registry/amendments/return') {
+            const result = path.endsWith('/return') ? await registry.returnForCorrection(session, body) : await registry.proposeAmendment(session, body);
+            const { active } = await access.profile(session);
+            return respond(res, path.endsWith('/return') ? 200 : 201, { ...result, drawerUrl: active?.workspace === 'temple' ? templeProfileUrl : ministryProfileUrl(result.templeId) });
           }
           if (path.startsWith('/v1/registry/module/')) {
             const step = path.slice('/v1/registry/module/'.length);
@@ -3540,7 +3638,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const result = path.endsWith('/approve') ? await registry.approve(session, body)
             : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
           const { active } = await access.profile(session);
-          return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+          const profileBack = body.back === 'profile';
+          return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? (profileBack ? templeProfileUrl : templeSettingsUrl) : profileBack ? ministryProfileUrl(result.templeId) : entryUrl(result.templeId) });
         }
         case '/v1/admission/exceptions':
         case '/v1/admission/exceptions/decide': {

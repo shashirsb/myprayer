@@ -155,7 +155,7 @@ test('M02-02: the temple identity is published in every required language by an 
   const pub = JSON.parse((await h.request('/v1/public/temple-identity/' + w.temple('a'), '')).text);
   assert.equal(pub.version, 3); assert.equal(pub.content.names.en, 'Synthetic Temple A'); assert.equal(pub.sha256, v1.sha256);
   assert.ok((await h.events()).filter(e => e.action === 'registry.identity.publish').length === 3);
-  assert.match((await h.request('/temple/modules', g.eoA)).text, /data-identity-current="3"/);
+  assert.match((await h.request('/temple/profile', g.eoA)).text, /data-identity-current="3"/);
 });
 
 test('M02: production refuses requests and identity drafts until RG-1 to RG-3 are departmentally approved; module decisions are unchanged', async () => {

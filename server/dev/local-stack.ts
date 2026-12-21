@@ -8,6 +8,7 @@ import { routedFunds } from '../src/workflow-verification.ts';
 import { mongoFunds } from '../src/funds-mongo.ts';
 import { mongoHospitality, mongoWorkforce } from '../src/hospitality-mongo.ts';
 import { counterInUse } from '../src/counter-in-use.ts';
+import { localInsurerSimulator } from '../src/heritage-insurer.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 import { makeFunds } from '../src/funds.ts';
@@ -219,6 +220,8 @@ export async function startLocalStack(env: Env = process.env, seed: (db: Db, env
     refunds: localRefundProvider(), simulator: true, destination: localAccountsSandbox(), guestIdKey: randomBytes(32), grievanceKey: randomBytes(32), syntheticIdPolicy: true, devices,
     adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
     ...(images ? { images } : {}), workforce: mongoWorkforce(db),
+    // Module 15: jewellery and heritage extends the fund valuables register; the insurer is the local simulator (as in src/main.ts in development).
+    heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(() => new Date()),
     catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
     // Module 11: cancellations close seva slots and request refunds (local synthetic refund provider); notifications use the local test delivery.
     ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore }), ritualDelivery: smsProvider,
