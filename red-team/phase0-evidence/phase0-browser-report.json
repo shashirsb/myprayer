@@ -1,0 +1,165 @@
+{
+ "base": "https://localhost:8232",
+ "results": [
+  {
+   "name": "R1 Username and password sign-in succeeds (password, then camera) and lands on the Ministry desk",
+   "ok": true
+  },
+  {
+   "name": "R2 Incorrect credentials are rejected",
+   "ok": true
+  },
+  {
+   "name": "R3 Name and fictional avatar are shown in the top bar and the jobs card",
+   "ok": true
+  },
+  {
+   "name": "R4 The avatar does not depend on the camera: it is also shown after the camera-free development sign-in",
+   "ok": true
+  },
+  {
+   "name": "R5 First-time welcome shows the true zeros and the first action; no error banner",
+   "ok": true
+  },
+  {
+   "name": "R6 The first action is discoverable: the welcome button opens the onboarding form with the DC district",
+   "ok": true
+  },
+  {
+   "name": "R7 Ministry navigation, empty registry message and the module pages (23) all open without errors",
+   "ok": true,
+   "detail": "23 pages"
+  },
+  {
+   "name": "R8 A failed queue is still told apart from an empty one (unit test in test/workload.test.ts) and empty dashboards show zeros",
+   "ok": true
+  },
+  {
+   "name": "R9 Unauthenticated users get no protected data: browsers are sent to sign-in, APIs answer 401",
+   "ok": true
+  },
+  {
+   "name": "R10 Sign-out ends the session: the old cookie no longer works, the browser is sent to sign-in, and signing back in works",
+   "ok": true
+  }
+ ],
+ "pageNotes": [
+  {
+   "path": "/ministry/approvals",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/first-hires",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/districts",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/reports",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/catalogue",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/funds",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/hospitality",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/stores",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/rituals",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/governance",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/institutions",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/oversight",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/oversight/flags",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/oversight/exports",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/tenders",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/festivals",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/amenities",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/sanitation",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/estate",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/grievances",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/assets",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/ministry/access",
+   "status": 200,
+   "bannerError": null
+  },
+  {
+   "path": "/audit",
+   "status": 200,
+   "bannerError": null
+  }
+ ],
+ "defects": [],
+ "consoleAndNetworkErrors": []
+}

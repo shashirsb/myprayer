@@ -34,6 +34,11 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
   if (name === 'mytemple-logo-large') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo-large.png', import.meta.url)), type: 'image/png' };
   // The Government of Karnataka seal, cut from the department's own paper (Shashi, 2026-12-21), for the printed receipts.
   if (name === 'karnataka-emblem') return { body: await readFile(new URL('../assets/staff/art/karnataka-emblem.png', import.meta.url)), type: 'image/png' };
+  // Fictional person avatars (SVG, black/white/red/yellow only): avatar-<slug> -> assets/staff/art/avatars/avatar-<slug>.svg.
+  if (/^avatar-[a-z0-9-]{1,60}$/.test(name)) {
+    const file = await readFile(new URL('../assets/staff/art/avatars/' + name + '.svg', import.meta.url)).catch(() => null);
+    return file ? { body: file, type: 'image/svg+xml' } : null;
+  }
   if (name === 'mytemple-logo') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), type: 'image/png' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
@@ -310,7 +315,7 @@ export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housek
   'ritual-lead', 'ritual-worker', 'helpdesk-operator', 'grievance-officer', 'crowd-worker', 'volunteer', 'maintenance-supervisor', 'maintenance-worker', 'works-contractor', 'accommodation-supervisor', 'asset-custodian',
   'accountant', 'finance-approver', 'procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner', 'works-certifier', 'asset-valuer', 'access-administrator', 'grant-approver', 'photo-enrollment-operator', 'device-support', 'module-supervisor', 'vendor-roster-sponsor', 'temple-sponsor',
   'executive-officer', 'appointed-administrator', 'committee-member', 'committee-chair', 'trustee', 'auditor']);
-export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role), person: active.person, jobs: active.roles?.length });
+export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role), person: active.person, avatar: (active as { avatar?: string }).avatar, jobs: active.roles?.length });
 // Pages of a module that live outside its menu address; their guide is the module's.
 const modulePages: Record<string, string> = { 'bank-reconciliation': 'finance', 'festival-extensions': 'festivals', 'governance-automation': 'governance',
   'heritage-records': 'heritage', procurement: 'stores', 'sanitation-locations': 'sanitation', 'tender-market': 'tenders', 'identity-lifecycle': 'access' };

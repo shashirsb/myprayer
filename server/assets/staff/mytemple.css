@@ -1630,3 +1630,18 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
 .txn-photo{margin:12px 0;max-width:420px}
 .txn-photo img{display:block;width:100%;height:auto;border:3px solid #1a1a1a;border-radius:6px}
 .txn-photo figcaption{font-size:13px;color:#444;margin-top:4px}
+
+/* Person avatar (a fictional picture, never a biometric) in the top bar pill and the jobs card. */
+body.app .job-avatar[data-has-avatar]{overflow:hidden;background:#fff;padding:0}
+body.app .job-avatar[data-has-avatar] img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+
+/* First sign-in on an empty registry (Ministry home). Black, white, red and yellow only. */
+body.app .first-welcome{margin:0 0 20px;padding:20px 24px;background:#fff;border:1px solid #1a1a1a;border-left:6px solid #c8102e;border-radius:10px;display:grid;gap:16px}
+body.app .first-welcome h2{margin:0;font-size:22px}
+body.app .first-welcome p{margin:4px 0 0}
+body.app .first-welcome-counts{display:flex;flex-wrap:wrap;gap:12px;margin:0}
+body.app .first-welcome-counts div{min-width:150px;padding:10px 14px;background:#fff7d6;border:1px solid #1a1a1a;border-radius:8px}
+body.app .first-welcome-counts dt{font-size:13px}
+body.app .first-welcome-counts dd{margin:2px 0 0;font-size:26px;font-weight:700}
+body.app .first-welcome-next h3{margin:0 0 4px;font-size:18px}
+body.app .first-welcome-next .button{display:inline-block;margin-top:10px}

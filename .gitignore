@@ -5,3 +5,6 @@ benchmark.json
 deploy/local-demo/.env
 deploy/local-demo/.demo-login
 deploy/local-demo/.last-*.json
+
+# Red Team local secrets and runtime data
+red-team/.local/

@@ -114,7 +114,8 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
       for (const link of group.links ?? []) if (!registered.has(link.label)) unavailable.add(link.label);
     }
     for (const g of nav) {
-      if (['overview', 'modules'].includes(g.id) || registered.has(g.label)) continue;
+      // 'approvals' (Waiting for my approval) is a list page without a queue count; reading it is not a failed count (Red Team RT0-D2).
+      if (['overview', 'modules', 'approvals'].includes(g.id) || registered.has(g.label)) continue;
       // The help desk uses the service directory for links. Its queue is in Grievances.
       if (g.id === 'devotee' && g.href === '/temple/devotee') {
         limited.add(g.label);

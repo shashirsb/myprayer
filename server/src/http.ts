@@ -161,7 +161,7 @@ import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl, offeringU
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
-import { districtsPanel, ministryImage, ministryNav, ministryOverview, ministryShell, modulePanel, scopeOf, templeDrawer } from './ministry.ts';
+import { districtsPanel, firstTempleWelcome, ministryImage, ministryNav, ministryOverview, ministryShell, modulePanel, scopeOf, templeDrawer } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AccessError, attemptSeconds, sessionSeconds } from './access.ts';
@@ -235,6 +235,11 @@ function respond(res: ServerResponse, status: number, body: object, cookies: str
   const release = upiClaims.get(res);
   if (release) { upiClaims.delete(res); if (status >= 300) release().catch(() => undefined); }
   const req = requestOf.get(res), code = (body as { error?: unknown }).error;
+  // Red Team RT0-N1: a browser that opens a protected page without a live session goes to the sign-in page (APIs and scripts still get the 401 JSON).
+  if (status === 401 && req?.method === 'GET' && browserOpened(req) && ['staff_session_required', 'authentication_required', 'session_expired'].includes(String(code))) {
+    res.writeHead(302, { location: '/staff/sign-in', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(cookies.length ? { 'set-cookie': cookies } : {}) });
+    return res.end();
+  }
   if (status >= 400 && typeof code === 'string' && req && browserOpened(req)) {
     res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", ...(cookies.length ? { 'set-cookie': cookies } : {}) });
@@ -2482,8 +2487,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const today = search.trim() ? null : await ministryToday(session, m);
           const focus = today ? recommend(nav, today.waiting, new Map(), active.role, [], {}) : undefined;
           // ML-1: the sole officer sees how many decisions wait for him before anything else.
-          const waitingLine = caps.approvals ? await soleApprovals(session, m).then(x => `<section class="approvals-banner" data-approvals-banner="${x.total}"><p><strong>${x.total ? `${x.total} ${x.total === 1 ? 'thing waits' : 'things wait'} for your approval` : 'Nothing waits for your approval'}</strong> · You are the only Ministry officer; your decision is final.</p><a class="button" href="/ministry/approvals">Open the list →</a></section>`).catch(() => '') : '';
-          return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, search, focus, today?.work, query.get('desk') === 'tasks', bar + waitingLine), view));
+          const approvalsNow = caps.approvals ? await soleApprovals(session, m).catch(() => undefined) : undefined;
+          const firstTemple = caps.onboard && !search.trim() && !temples.length;
+          const welcome = firstTemple ? firstTempleWelcome(active, approvalsNow?.total ?? 0) : '';
+          const waitingLine = caps.approvals && !(firstTemple && approvalsNow?.total === 0) ? await Promise.resolve(approvalsNow).then(x => { if (!x) throw new Error('approvals_unavailable'); return x; }).then(x => `<section class="approvals-banner" data-approvals-banner="${x.total}"><p><strong>${x.total ? `${x.total} ${x.total === 1 ? 'thing waits' : 'things wait'} for your approval` : 'Nothing waits for your approval'}</strong> · You are the only Ministry officer; your decision is final.</p><a class="button" href="/ministry/approvals">Open the list →</a></section>`).catch(() => '') : '';
+          return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, search, focus, today?.work, query.get('desk') === 'tasks', welcome + bar + waitingLine, firstTemple), view));
         }
         // ML-1: the sole Ministry officer's one list of decisions (src/ministry-approvals.ts). Each queue is read by its own service; a queue that
         // cannot be read is named, never shown as empty.

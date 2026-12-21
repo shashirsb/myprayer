@@ -125,7 +125,7 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
 type AssignmentDetails = { station?: string; shift?: string; jurisdiction?: string; caseId?: string; workOrderId?: string };
 export type ShellContext = { supervisor?: boolean; roleDesk?: boolean; assignment?: AssignmentDetails; issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string;
   // OM-1: the signed-in person and how many jobs they hold at this place (the top pill names the person, not one job, when there are several).
-  person?: string; jobs?: number };
+  person?: string; avatar?: string; jobs?: number };
 export function identityGroup(workspace: 'temple' | 'ministry', staff = false): NavGroup {
   return { id: 'identity', label: 'Identity & Access', icon: 'identity', links: [
     { label: 'Your access', href: '/' + workspace + '/access' },
@@ -255,17 +255,21 @@ function assignmentMenu(context: ShellContext) {
   // OM-1 (Shashi 2026-12-19): no switching between jobs. With several jobs here the pill names the person and counts the jobs; the card lists
   // them plainly (workload.js fills it from /v1/session). One job keeps its role name.
   const many = (context.jobs ?? 1) > 1;
-  const who = many ? context.person || 'Your ' + context.jobs + ' jobs' : roleName;
-  const pillWhere = many ? [where, context.jobs + ' jobs'].filter(Boolean).join(' · ') : where;
+  // The pill names the signed-in person whenever the server knows the name (Red Team RT0-D1), with the job beside the place; the role alone
+  // is shown only for an account that has no display name.
+  const named = !many && !!context.person;
+  const who = many ? context.person || 'Your ' + context.jobs + ' jobs' : context.person || roleName;
+  const pillWhere = many ? [where, context.jobs + ' jobs'].filter(Boolean).join(' · ') : named ? [roleName, where].filter(Boolean).join(' · ') : where;
+  const avatarImg = context.avatar && /^avatar-[a-z0-9-]+$/.test(context.avatar) ? `<img src="/staff/art/${context.avatar}" alt="" width="42" height="42">` : '';
   const orgIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg>';
-  return `<div class="job-pill"><button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="${escapeHtml((many ? who + ', ' + context.jobs + ' jobs' : 'Working as ' + roleName) + (where ? ', ' + where : '') + '. Show your jobs')}">` +
-`<span class="job-avatar" aria-hidden="true">${escapeHtml(initials(who))}</span><span class="job-text"><strong>${escapeHtml(who)}</strong>${pillWhere ? `<small${rawStation ? ` data-station-id="${escapeHtml(station!)}"` : ''}>${escapeHtml(pillWhere)}</small>` : ''}</span>` +
+  return `<div class="job-pill"><button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="${escapeHtml((many ? who + ', ' + context.jobs + ' jobs' : (named ? who + ', ' : '') + 'Working as ' + roleName) + (where ? ', ' + where : '') + '. Show your jobs')}">` +
+`<span class="job-avatar" aria-hidden="true"${avatarImg ? ' data-has-avatar' : ''}>${avatarImg || escapeHtml(initials(who))}</span><span class="job-text"><strong>${escapeHtml(who)}</strong>${pillWhere ? `<small${rawStation ? ` data-station-id="${escapeHtml(station!)}"` : ''}>${escapeHtml(pillWhere)}</small>` : ''}</span>` +
 `<svg aria-hidden="true" class="job-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>` +
 `<button type="button" class="org-chart-trigger" data-org-chart-open aria-haspopup="dialog">${orgIcon}<span>Org chart</span></button></div>
 <section id="assignment-card" popover aria-label="Your jobs">
 <img src="/staff/art/${scene}" loading="lazy" alt="">
 <button type="button" popovertarget="assignment-card" popovertargetaction="hide" aria-label="Close">×</button>
-<div class="job-who"><span class="job-avatar" aria-hidden="true" data-person-initials>${escapeHtml(initials(who))}</span><span><strong data-person-name>${escapeHtml(who)}</strong><small>${escapeHtml(context.place)}</small></span></div>
+<div class="job-who"><span class="job-avatar" aria-hidden="true" data-person-initials${avatarImg ? ' data-has-avatar' : ''}>${avatarImg || escapeHtml(initials(who))}</span><span><strong data-person-name>${escapeHtml(who)}</strong><small>${escapeHtml(context.place)}</small></span></div>
 <p class="job-heading">Your jobs${many ? ' (' + context.jobs + ')' : ''}</p>
 ${many ? '<p class="job-note">Everything these jobs allow is already in your menu. There is nothing to switch.</p>' : `<div class="job-current"><span><strong>${escapeHtml(roleName)}</strong><small>${escapeHtml(detail)}</small></span></div>`}
 <dl hidden>${fields}</dl>

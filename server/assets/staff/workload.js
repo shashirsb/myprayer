@@ -617,7 +617,7 @@ function assignmentPicker(card) {
         const who = card.querySelector('[data-person-name]');
         const initials = card.querySelector('[data-person-initials]');
         if (who) who.textContent = name;
-        if (initials) initials.textContent = name.split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,1).concat(name.split(/\s+/).filter(Boolean).slice(1).slice(-1).map(w=>w[0])).join('').toUpperCase();
+        if (initials && !initials.hasAttribute('data-has-avatar')) initials.textContent = name.split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,1).concat(name.split(/\s+/).filter(Boolean).slice(1).slice(-1).map(w=>w[0])).join('').toUpperCase();
       }
       // OM-1 (Shashi 2026-12-19): no switching between jobs. The jobs at this place are listed plainly; everything they allow is already in
       // the menu. Only a person who works at two places (a temple and the Ministry) gets a button to move to the other place.

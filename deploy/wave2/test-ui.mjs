@@ -216,7 +216,8 @@ await check('auditor: evidence list opens an event in the drawer with lineage, a
   assert.match(await audit.$eval('dialog[open]', d => d.textContent), /Lineage/);
   const status = await audit.evaluate(async () => (await fetch('/v1/audit/pack')).status); assert.equal(status, 200);
   const other = await (await browser.createBrowserContext()).newPage(); await other.goto(base + '/audit', { waitUntil: 'load' });
-  assert.match(await other.content(), /staff_session_required|"error"/); await other.close();
+  assert.match(await other.content(), /Staff sign-in/); // unauthenticated browser navigation now lands on the sign-in page
+  assert.equal(await other.evaluate(async () => (await fetch('/v1/audit/pack')).status), 401); await other.close();
 });
 await check('ticketing: temple officer proposes on the item page and an independent administrator approves', async () => {
   const proposerContext = await browser.createBrowserContext();
