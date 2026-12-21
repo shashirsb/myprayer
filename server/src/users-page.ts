@@ -51,6 +51,7 @@ type Status = { kind: 'active' | 'waiting' | 'removed' | 'new'; text: string; to
 function statusOf(u: User, pending: Request[]): Status {
   const active = u.roles.filter(r => r.status === 'Active');
   if (!u.enabled) return { kind: 'removed', text: 'Cannot sign in', tone: 'danger' };
+  if (u.suspended) return { kind: 'removed', text: u.suspended.removalRequested ? 'Suspended, removal asked' : 'Suspended', tone: 'danger' };
   if (pending.length) return { kind: 'waiting', text: pending.length === 1 ? 'Waiting for the EO: ' + roleLabel(pending[0].role) : `Waiting for the EO: ${pending.length} roles`, tone: 'warn' };
   if (active.length) return { kind: 'active', text: 'Active', tone: 'ok' };
   if (u.roles.length) return { kind: 'removed', text: 'No active role', tone: 'neutral' };
@@ -228,12 +229,31 @@ export function personPage(ctx: UsersContext, accountId: string) {
   const history = [...pending.map(r => `${day(r.createdAt)} · ${e(nameOf(ctx, r.proposedBy))} asked for ${e(roleLabel(r.role))}${r.correction ? ' · sent back: ' + e(r.correction) : ''}`),
     ...u.roles.slice().sort((a, b) => +new Date(b.start) - +new Date(a.start)).map(r => `${day(r.start)} · ${e(roleLabel(r.role))} ${r.status === 'Active' ? 'started' : '· ' + e(r.status.toLowerCase())}`)].slice(0, 12);
   const next = `<section class="ur-side"><h3>What happens next</h3><ol><li>You save. Removed roles stop at once.</li>${approve ? '<li>Added roles work at once: you are the final approver.</li>' : `<li>Added roles show “Waiting for the EO”.</li><li>${whoApproves(ctx)} approves, or sends it back with a note.</li><li>Approved roles work at the next sign-in.</li>`}</ol></section>`;
-  const removable = remove && !u.self && !eoRow && activeRoles.length;
+  const removable = approve && !u.self && !eoRow && activeRoles.length;
+  // Sign-in help (IA-G3, IA-G6): a new temporary password, an urgent suspension, or reinstating. The server decides who may do it for whom
+  // (administrator for workers, EO for administrators, DC for the EO); a refusal says why in plain words.
+  const isAdmin = activeRoles.some(r => /-administrator$/.test(r.role) || r.role === 'appointed-administrator');
+  const helper = !u.self && !eoRow && (manage || remove || approve) && (!isAdmin || approve);
+  const suspendedBanner = u.suspended ? `<p class="ur-banner" data-suspended><b>Suspended.</b> ${e(u.suspended.reason)}${u.suspended.removalRequested ? ' The administrator asked for this person to be removed. The Executive Officer decides.' : ''} Their roles are kept; they cannot sign in.</p>` : '';
+  const help = helper ? `<section class="ur-side"><h3>Sign-in help</h3>` +
+    `<details><summary>Give a new temporary password</summary><form data-drawer-form data-form="user-reset" action="/v1/staff/password-reset" method="post">${hidden('account', u.accountId)}` +
+    `<label>New temporary password<input name="password" type="password" autocomplete="new-password" minlength="15" maxlength="256" required></label>` +
+    `<label>Why <input name="reason" required minlength="5" maxlength="200" placeholder="For example: forgot the password"></label>` +
+    `<label>Confirm with your own password<input name="confirm" type="password" autocomplete="current-password" maxlength="256" required></label>` +
+    `<p class="consequence">They are signed out now. The password works once, for 24 hours, and they must choose their own at first sign-in. Hand it over in person or by phone, never in writing.</p>` +
+    `<button type="submit">Set temporary password</button><p role="alert" data-form-error></p></form></details>` +
+    (u.suspended ? `<details open><summary>Allow sign-in again</summary><form data-drawer-form data-form="user-reinstate" action="/v1/staff/reinstate" method="post">${hidden('account', u.accountId)}` +
+      `<label>Why <input name="reason" required minlength="5" maxlength="200"></label>` + `<label>Confirm with your own password<input name="confirm" type="password" autocomplete="current-password" maxlength="256" required></label>` +`<button type="submit">Reinstate</button><p role="alert" data-form-error></p></form></details>`
+      : `<details><summary>Suspend now</summary><form data-drawer-form data-form="user-suspend" action="/v1/staff/suspend" method="post" data-confirm="Signs this person out now and stops sign-in. Roles and records stay.">${hidden('account', u.accountId)}` +
+      `<label>Why <input name="reason" required minlength="5" maxlength="200" placeholder="For example: cash difference under review"></label>` +
+      `<label>Confirm with your own password<input name="confirm" type="password" autocomplete="current-password" maxlength="256" required></label>` +
+      (approve ? '' : `<label class="check"><input type="checkbox" name="requestRemoval" value="yes"> Ask the Executive Officer to remove this person</label>`) +
+      `<p class="consequence">Immediate and reversible. The Executive Officer decides about removal.</p><button type="submit" class="danger">Suspend</button><p role="alert" data-form-error></p></form></details>`) + `</section>` : '';
   const removal = removable ? `<section class="ur-side ur-danger"><h3>Remove this person</h3><form data-drawer-form data-form="user-remove" action="/v1/users/remove" method="post" data-confirm="Takes away every role and signs them out now. Their records and history stay. You can add roles again later.">${hidden('account', u.accountId)}` +
-      `<p>Takes away every role and stops sign-in now. Their records and history stay. You can add them back later.</p><button type="submit" class="danger">Remove this person</button><p role="alert" data-form-error></p></form></section>` : '';
+      `<label>Confirm with your own password<input name="confirm" type="password" autocomplete="current-password" maxlength="256" required></label>` +`<p>Takes away every role and stops sign-in now. Their records and history stay. You can add them back later.</p><button type="submit" class="danger">Remove this person</button><p role="alert" data-form-error></p></form></section>` : '';
   return drawer({ id: 'page-title', title: u.name + (u.self ? ' (you)' : ''), subtitle: ctx.temple, close: usersUrl, back: usersUrl, backLabel: 'All users',
-    body: head + selfNote + `<div class="ur-split"><section class="ur-main"><h3>Roles</h3>${form}${acting.length ? `<p class="muted">Acting for someone: ${acting.map(r => e(roleLabel(r.role)) + ' for ' + e(nameOf(ctx, r.delegatedBy))).join(', ')}. Change these under acting arrangements.</p>` : ''}</section>` +
-      `<aside class="ur-aside"><span id="photo"></span>${photoSection(ctx, u)}${editable ? next : ''}<section class="ur-side"><h3>History</h3>${history.length ? `<p class="ur-history">${history.join('<br>')}</p>` : '<p class="muted">Nothing yet.</p>'}</section>${removal}</aside></div>` });
+    body: head + suspendedBanner + selfNote + `<div class="ur-split"><section class="ur-main"><h3>Roles</h3>${form}${acting.length ? `<p class="muted">Acting for someone: ${acting.map(r => e(roleLabel(r.role)) + ' for ' + e(nameOf(ctx, r.delegatedBy))).join(', ')}. Change these under acting arrangements.</p>` : ''}</section>` +
+      `<aside class="ur-aside"><span id="photo"></span>${photoSection(ctx, u)}${help}${editable ? next : ''}<section class="ur-side"><h3>History</h3>${history.length ? `<p class="ur-history">${history.join('<br>')}</p>` : '<p class="muted">Nothing yet.</p>'}</section>${removal}</aside></div>` });
 }
 
 const contractorDuties = ['Maintenance', 'Cleaning and sanitation', 'Electrical', 'Plumbing', 'Gardening'];

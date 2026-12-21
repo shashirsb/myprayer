@@ -167,6 +167,20 @@ test('idle expiry: configurable, off by default, ends the session once, and acti
   assert.equal((await events(w, 'session_idle_expired')).length, 2);
 });
 
+test('idle expiry with the launcher value (idleSessionSeconds, 15 minutes): kept at 14 minutes, ended after 16; reading the timing or a marked background refresh does not extend it', async () => {
+  const { idleSessionSeconds } = await import('../src/access.ts');
+  const w = world([person('c', asg('c@a', 'cashier', 'temple-a', ['ticket.lookup']))], { idleSeconds: idleSessionSeconds });
+  const s = await w.signIn('c', 'c@a');
+  w.advance(14 * 60000);
+  const t = await w.access.sessionTiming(s);
+  assert.ok(t.idleEnds && t.idleEnds.getTime() - t.now.getTime() <= 60000 + 1000 && t.warnSeconds === 120);
+  const { sessionPoll } = await import('../src/access.ts');
+  await sessionPoll.run(true, () => w.access.authorize(s, 'ticket.lookup', { institution: 'temple-a' }));   // a timed refresh: allowed, but it is not activity
+  assert.equal(w.counts.touches, 0);
+  w.advance(2 * 60000);
+  await assert.rejects(w.access.authorize(s, 'ticket.lookup', { institution: 'temple-a' }), { status: 401 });
+});
+
 test('assignment expiry evidence: one event per ended assignment, safe to repeat and to run concurrently, retried after a failed write', async () => {
   const a = person('a', asg('x@a', 'cashier', 'temple-a', ['ticket.lookup'], { validUntil: new Date(t0.getTime() + day) }), asg('c@a', 'cashier', 'temple-a', ['ticket.lookup'], { contract: vendorContract({ endsOn: new Date(t0.getTime() + 2 * day) }) }),
     asg('live@a', 'cashier', 'temple-a', ['ticket.lookup']), asg('rev@a', 'cashier', 'temple-a', ['ticket.lookup'], { validUntil: new Date(t0.getTime() + day), revoked: true }));

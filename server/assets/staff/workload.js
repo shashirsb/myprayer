@@ -421,7 +421,7 @@ function mount() {
     status.textContent = 'Checking…';
     try {
       // The home page already reads these queues. Share its in-flight request with the bell.
-      const job = overviewRequest = fetch('/' + path + '/workload', { headers: { 'X-Work-Scope': scope }, cache: 'no-store', signal: controller.signal })
+      const job = overviewRequest = fetch('/' + path + '/workload', { headers: { 'X-Work-Scope': scope, ...(window.__mypPolling ? { 'X-Session-Poll': '1' } : {}) }, cache: 'no-store', signal: controller.signal })
         .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); });
       const data = await job;
       if (!panel.isConnected || controller.signal.aborted) return;
@@ -515,7 +515,8 @@ function approvalCenter() {
   document.addEventListener('visibilitychange', reset);
   document.addEventListener('myp:main-updated', reset);
   window.addEventListener('pageshow', event => { if (event.persisted) reset(); });
-  window.setInterval(refresh, 60000);
+  // A timed refresh is not the person using the page: it must not keep an idle session alive (IA-G1).
+  window.setInterval(() => { window.__mypPolling = true; refresh(); setTimeout(() => { window.__mypPolling = false; }, 2000); }, 60000);
   refresh();
 }
 function focusApproval() {

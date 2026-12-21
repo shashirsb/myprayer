@@ -1,0 +1,116 @@
+// Red Team Phase 2 (IA-G3, IA-G6, IA-G7): who may reset a password, suspend or remove whom; delegation stays inside the temple.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { makeAccess } from '../src/access.ts';
+import type { Account, Assignment, Providers, Session, Store } from '../src/access.ts';
+import { memoryEvidence } from '../src/evidence.ts';
+
+const t0 = new Date('2026-12-21T10:00:00Z'), day = 86400000;
+function world(accounts: Account[]) {
+  let now = new Date(t0);
+  const byId = new Map(accounts.map(a => [a.id, a]));
+  const sessions = new Map<string, Session>();
+  const store: Store = {
+    account: async id => byId.get(id) ?? null, async newAttempt() { return true; }, async consumeAttempt() { return null; },
+    async newSession(s) { sessions.set(s.key, s); }, async session(k, d) { const v = sessions.get(k); return v && v.expiresAt > d ? v : null; },
+    async rotateSession(k, s) { const v = sessions.get(k); if (!v) return false; sessions.delete(k); sessions.set(s.key, { ...v, ...s }); return true; },
+    async deleteSession(k) { sessions.delete(k); }, async audit() {},
+    async endSessions(id) { const a = byId.get(id); if (!a) return false; a.sessionEpoch = (a.sessionEpoch ?? 0) + 1; return true; },
+    async addAssignment(id, assignment) { byId.get(id)?.assignments.push(assignment); return byId.has(id); },
+    async revokeAssignment(id, aid) { const a = byId.get(id)?.assignments.find(x => x.id === aid); if (a) a.revoked = true; return !!a; },
+    async setSuspension(id, s) { const a = byId.get(id); if (!a) return false; if (s) a.suspended = s; else delete a.suspended; return true; },
+  };
+  const evidence = memoryEvidence();
+  let n = 0;
+  const access = makeAccess(store, {} as Providers, true, () => now, evidence, { devShortcut: true, newId: () => 'id' + (++n), maxDelegationDays: 30, joinSeats: false });
+  const signIn = async (accountId: string) => { const { session } = await access.devSession(async () => ({ accountId, method: 'password' as const, receipt: 'r' + n++, authenticatedAt: now })); return access.select(session, byId.get(accountId)!.assignments[0].id); };
+  return { access, evidence, signIn, byId, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
+}
+const person = (id: string, ...assignments: Assignment[]): Account => ({ id, personId: id, enabled: true, enrollment: null, synthetic: true, homeInstitution: assignments[0]?.institution === 'ministry' ? undefined : assignments[0]?.institution, assignments });
+const asg = (id: string, role: string, institution: string, permissions: string[], extra: Partial<Assignment> = {}): Assignment => ({ id, role, institution, permissions, validFrom: new Date(t0.getTime() - day), ...extra });
+const cast = () => [
+  person('dc', asg('dc@m', 'deputy-commissioner', 'ministry', ['staff.assignment.approve'], { jurisdiction: 'mysuru' })),
+  person('eo', asg('eo@a', 'executive-officer', 'temple-a', ['staff.assignment.approve', 'staff.offboard', 'staff.account.create', 'staff.session.end'], { jurisdiction: 'mysuru', eoFinal: true })),
+  person('acc', asg('acc@a', 'access-administrator', 'temple-a', ['staff.account.create', 'staff.offboard', 'staff.session.end'], { jurisdiction: 'mysuru' })),
+  person('tix', asg('tix@a', 'ticketing-administrator', 'temple-a', ['ticket.lookup'], { jurisdiction: 'mysuru' })),
+  person('cash', asg('cash@a', 'cashier', 'temple-a', ['ticket.lookup'], { jurisdiction: 'mysuru' })),
+  person('other', asg('o@b', 'cashier', 'temple-b', ['ticket.lookup'], { jurisdiction: 'mysuru' })),
+];
+const applied: string[] = [];
+const apply = async (t: Account) => { applied.push(t.id); return null; };
+
+test('password reset follows the chain: administrator for workers, EO for administrators, DC for the EO, nobody for the DC or for oneself', async () => {
+  const w = world(cast());
+  const acc = await w.signIn('acc'), eo = await w.signIn('eo'), dc = await w.signIn('dc');
+  await w.access.resetPassword(acc, 'cash', 'forgot it', apply);
+  await assert.rejects(w.access.resetPassword(acc, 'tix', 'forgot it', apply), { status: 403 });
+  assert.deepEqual(applied, ['cash']);                                                                       // the worker yes, the administrator no
+  await assert.rejects(w.access.resetPassword(acc, 'eo', 'forgot it', apply), { status: 403 });                // administrator cannot reset the EO
+  await assert.rejects(w.access.resetPassword(acc, 'other', 'forgot it', apply), { status: 403 });             // another temple's worker
+  await assert.rejects(w.access.resetPassword(acc, 'acc', 'forgot it', apply), { status: 403, message: 'own_password_use_change' });
+  await assert.rejects(w.access.resetPassword(acc, 'cash', 'no', apply), { status: 400, message: 'reason_required' });
+  await w.access.resetPassword(eo, 'tix', 'forgot it', apply);                                              // EO resets the administrator
+  await assert.rejects(w.access.resetPassword(eo, 'dc', 'forgot it', apply), { status: 403, message: 'recovery_code_required' });
+  await assert.rejects(w.access.resetPassword(eo, 'eo', 'forgot it', apply), { status: 403 });
+  await w.access.resetPassword(dc, 'eo', 'EO lost the phone', apply);                                        // DC resets the EO
+  assert.deepEqual(applied, ['cash', 'tix', 'eo']);
+  // the target's sessions ended and every reset is evidenced with the reason
+  assert.equal(w.byId.get('eo')!.sessionEpoch, 1);
+  const events = (await w.evidence.all()).filter(e => e.action === 'password_reset');
+  assert.equal(events.filter(e => e.outcome === 'allowed').length, 3);
+  assert.ok(events.some(e => e.outcome === 'denied'));
+});
+
+test('suspension is immediate and reversible: sessions end, sign-in is refused, roles stay; the same chain decides; reinstate restores', async () => {
+  const w = world(cast());
+  const cashSession = await w.signIn('cash');
+  const acc = await w.signIn('acc');
+  await w.access.authorize(cashSession, 'ticket.lookup', { institution: 'temple-a', jurisdiction: 'mysuru' });
+  await w.access.suspend(acc, 'cash', 'Cash discrepancy, under review', true);
+  await assert.rejects(w.access.authorize(cashSession, 'ticket.lookup', { institution: 'temple-a', jurisdiction: 'mysuru' }), { status: 401 });
+  await assert.rejects(w.signIn('cash'));                                                                    // cannot sign in while suspended
+  assert.equal(w.byId.get('cash')!.suspended?.removalRequested, true);
+  assert.equal(w.byId.get('cash')!.assignments[0].revoked, undefined);                                       // roles and history stay
+  await assert.rejects(w.access.suspend(acc, 'cash', 'again please', false), { status: 403 });               // already suspended: refused
+  await assert.rejects(w.access.suspend(acc, 'tix', 'not mine to suspend', false), { status: 403 });         // an administrator is the EO's to suspend
+  await assert.rejects(w.access.suspend(acc, 'acc', 'myself', false), { status: 403 });
+  await w.access.reinstate(acc, 'cash', 'Cleared after review');
+  assert.equal(w.byId.get('cash')!.suspended, undefined);
+  await w.signIn('cash');
+  const ev = (await w.evidence.all()).map(e => e.action);
+  assert.ok(ev.includes('account_suspended') && ev.includes('account_reinstated'));
+});
+
+test('permanent removal is the EO\'s: the access administrator cannot remove a worker, an administrator or the EO; the EO removes workers and administrators; only the DC ends an EO seat path', async () => {
+  const w = world(cast());
+  const acc = await w.signIn('acc'), eo = await w.signIn('eo');
+  await assert.rejects(w.access.revokeAssignment(acc, 'cash', 'cash@a', 'offboarding'), { status: 403, message: 'eo_approval_required' });
+  await assert.rejects(w.access.revokeAssignment(acc, 'eo', 'eo@a', 'offboarding'), { status: 403, message: 'dc_approval_required' });
+  await assert.rejects(w.access.revokeAssignment(eo, 'eo', 'eo@a', 'offboarding'), { status: 403 });
+  await assert.rejects(w.access.revokeAssignment(eo, 'dc', 'dc@m', 'offboarding'), { status: 403 });
+  await w.access.revokeAssignment(eo, 'cash', 'cash@a', 'offboarding');
+  await w.access.revokeAssignment(eo, 'tix', 'tix@a', 'offboarding');
+  assert.equal(w.byId.get('cash')!.assignments[0].revoked, true);
+  assert.equal(w.byId.get('eo')!.assignments[0].revoked, undefined);
+});
+
+test('delegation: a reason is required and recorded, the delegate must work at the same temple, and a delegate cannot pass it on', async () => {
+  const eoAuth = (permission: string) => ({ reference: 'ORDER-1', permission, validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + 90 * day), delegable: true });
+  const accounts = cast();
+  accounts[1].assignments[0].permissions = ['refund.approve', 'staff.assignment.approve'];
+  accounts[1].assignments[0].authority = [eoAuth('refund.approve')];
+  const w = world(accounts);
+  const eo = await w.signIn('eo');
+  const ask = (extra = {}) => ({ toAccountId: 'tix', permissions: ['refund.approve'], validUntil: new Date(t0.getTime() + 10 * day), instrument: 'Order 5/2026', reason: 'EO on leave 22 to 31 December', ...extra });
+  await assert.rejects(w.access.delegate(eo, ask({ reason: '' })), { status: 400, message: 'reason_required' });
+  await assert.rejects(w.access.delegate(eo, ask({ toAccountId: 'other' })), { status: 403, message: 'invalid_delegate' });                 // another temple's person
+  await assert.rejects(w.access.delegate(eo, ask({ validUntil: new Date(t0.getTime() + 31 * day) })), { status: 400 });                     // beyond 30 days
+  await assert.rejects(w.access.delegate(eo, ask({ toAccountId: 'eo' })), { status: 403 });                                                // to oneself
+  const granted = await w.access.delegate(eo, ask());
+  const given = w.byId.get('tix')!.assignments.find(a => a.id === granted.assignmentId)!;
+  assert.equal(given.delegation?.reason, 'EO on leave 22 to 31 December');
+  const acting = await w.signIn('tix');
+  await assert.rejects(w.access.delegate(acting, ask({ toAccountId: 'cash' })), { status: 403 });                                          // no chains
+  const ev = (await w.evidence.all()).find(e => e.action === 'delegation_granted');
+  assert.equal(ev?.reason, 'EO on leave 22 to 31 December');
+});

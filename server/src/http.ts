@@ -1,3 +1,4 @@
+import { checkPassword } from './password-policy.ts';
 import type { RegistryChange, TempleRecord } from './registry.ts';
 import { counterOpening } from './day-plan.ts';
 import { taskWords, matchesTask } from './workflow.ts';
@@ -40,6 +41,8 @@ import { stationLabel } from './layout.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { cashierWork, counterPage, counterUrl } from './counter-view.ts';
 import { tillsPage } from './till-view.ts';
+import { buildReport, reportCsv, reportKinds } from './people-reports.ts';
+import type { ReportKind } from './people-reports.ts';
 import { usersPage, personPage, addPersonPage, usersUrl, type UsersContext } from './users-page.ts';
 import { staffPage, enrollmentPage } from './staff-view.ts';
 import type { makePolicies } from './policy.ts';
@@ -169,7 +172,7 @@ import { identitySection } from './module-catalogue-pages.ts';
 import { districtsPanel, firstTempleWelcome, ministryImage, ministryNav, ministryOverview, ministryShell, modulePanel, scopeOf, templeDrawer } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { AccessError, attemptSeconds, sessionSeconds } from './access.ts';
+import { AccessError, attemptSeconds, sessionPoll, sessionSeconds } from './access.ts';
 import type { makeAccess } from './access.ts';
 import { districtName } from './district-name.ts';
 
@@ -199,6 +202,15 @@ const requestOf = new WeakMap<ServerResponse, IncomingMessage>();
 const errorWords: Record<string, [string, string]> = {
   permission_denied: ['You can’t do this', 'Your jobs do not allow this, or it belongs to another temple. Ask your administrator if you think you should have it.'],
   counter_assignment_required: ['You have no counter yet', 'You are not on a counter right now. Ask your e-ticket administrator to put you on one, then sign in again.'],
+  password_change_required: ['Choose a new password first', 'You are using a temporary password. Choose your own password to continue.'],
+  fresh_authentication_required: ['Type your password to confirm', 'This change needs you to type your own password again.'],
+  fresh_authentication_failed: ['That is not your password', 'Type your own password to confirm this change.'],
+  password_incorrect: ['That is not your current password', 'Check the password you were given and try again.'],
+  password_length: ['Password length', 'Use 15 to 256 characters. A sentence of several words is easiest to remember.'],
+  password_common: ['Choose a stronger password', 'That password is too common or easy to guess.'],
+  password_contains_identity: ['Choose a different password', 'The password must not contain your sign-in name or your name.'],
+  password_repetitive: ['Choose a different password', 'The password repeats itself or follows a simple pattern.'],
+  password_unchanged: ['Choose a new password', 'Use a password you have not used before for this account.'],
   staff_session_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
   forbidden: ['You can’t do this', 'The role you signed in with does not allow this. Sign in with the right role card, or ask your administrator.'],
   authentication_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
@@ -243,6 +255,10 @@ function respond(res: ServerResponse, status: number, body: object, cookies: str
   // Red Team RT0-N1: a browser that opens a protected page without a live session goes to the sign-in page (APIs and scripts still get the 401 JSON).
   if (status === 401 && req?.method === 'GET' && browserOpened(req) && ['staff_session_required', 'authentication_required', 'session_expired'].includes(String(code))) {
     res.writeHead(302, { location: '/staff/sign-in', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(cookies.length ? { 'set-cookie': cookies } : {}) });
+    return res.end();
+  }
+  if (status === 403 && code === 'password_change_required' && req?.method === 'GET' && browserOpened(req)) {
+    res.writeHead(302, { location: '/staff/change-password', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     return res.end();
   }
   if (status >= 400 && typeof code === 'string' && req && browserOpened(req)) {
@@ -1042,8 +1058,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     if (!access.devShortcut() || portalOrigin !== 'https://localhost:9443') return '';
     return readFile('/tmp/myprayer-lotus-username-login', 'utf8').then(value => value.trimEnd(), () => '');
   }
+  // Privileged identity changes need fresh authentication: the person types their own password again (ChatGPT Phase 2, section 4).
+  const fresh = async (session: string, body: Record<string, unknown>) => {
+    if (!credentials) throw new AccessError(404, 'not_found');
+    const confirm = typeof body.confirm === 'string' ? body.confirm : '';
+    if (!confirm) throw new AccessError(403, 'fresh_authentication_required');
+    await credentials.confirm(await access.ownLogin(session), confirm.slice(0, 256));
+  };
   const server = createServer(async (req, res) => {
     requestOf.set(res, req);
+    return sessionPoll.run(req.headers['x-session-poll'] === '1', async () => {
     try {
       const path = req.url?.split('?')[0];
       const session = readCookie(req, staffCookie);
@@ -1098,9 +1122,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/change-password' || path === '/staff/change-password.js' || path === '/staff/account' || path === '/staff/account.js' || path === '/staff/session-guard.js' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
-          : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
+          : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : path === '/staff/change-password' ? ['change-password.html', 'text/html'] : path === '/staff/account' ? ['account.html', 'text/html'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
         res.writeHead(200, {
           'content-type': type + '; charset=utf-8', 'cache-control': 'no-store',
@@ -2301,6 +2325,24 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(guided(policiesPage(name, pv), policiesGuide({ canPropose: pv.canPropose, canApprove: pv.canApprove, proposed: pv.versions.filter(x => x.status === 'proposed' && x.proposedBy !== pv.personId).length,
             eoFinal: active.eoFinal, missing: (['refund', 'gate_exception', 'counter_till'] as const).filter(k => !pv.current[k] || pv.current[k]!.applied.source === 'pilot_default').map(k => ({ refund: 'refunds', gate_exception: 'gate exceptions', counter_till: 'cash tills' })[k]) }), await ticketPeople()));
         }
+        if (a === 'people-reports' && !c && !b) {
+          if (!caps.users) return notFound();
+          const data = await access.peopleData(session);
+          const kind = (reportKinds.find(k => k[0] === query.get('kind'))?.[0] ?? 'staff-register') as ReportKind;
+          const rep = buildReport(kind, { institution: data.institution, templeName: name, now: data.now, accounts: data.accounts, requests: data.requests, events: data.events });
+          if (query.get('format') === 'csv') {
+            res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${kind}-${data.now.toISOString().slice(0, 10)}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(reportCsv(rep));
+          }
+          const cell = (v: string) => `<td>${escapeHtml(v)}</td>`;
+          const tabs = reportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/people-reports?kind=${k[0]}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(k[1])}</a>`).join(' ');
+          const today = data.now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' });
+          return page(buildPanel({ id: 'page-title', title: 'People reports', subtitle: name, close: '/temple/users', back: '/temple/users', backLabel: 'Users & Roles',
+            body: `<p class="ur-sub-head">${tabs}</p><section data-people-report="${kind}"><header class="report-head"><img src="/staff/art/mytemple-logo" alt="" width="40" height="40"><div><h2>${escapeHtml(rep.title)}</h2><p>${escapeHtml(name)} · ${escapeHtml(today)}</p><p class="muted">${escapeHtml(rep.about)}</p></div></header>` +
+              `<p><a class="button" href="/temple/people-reports?kind=${kind}&format=csv">Download CSV</a> <button type="button" onclick="print()">Print or save as PDF</button> <span class="muted">${rep.rows.length} ${rep.rows.length === 1 ? 'line' : 'lines'}</span></p>` +
+              (rep.rows.length ? `<div class="table-wrap"><table class="data"><thead><tr>${rep.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>${rep.rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing to show yet.</p>') +
+              (rep.note ? `<p class="muted">${escapeHtml(rep.note)}</p>` : '') + `<footer class="report-foot muted">mytemple · Karnataka HRI&amp;CE · ${escapeHtml(name)} · printed ${escapeHtml(today)} · page numbers are added by the printer</footer></section>` }));
+        }
         if (a === 'users' && !c) {
           if (!caps.users) return notFound();
           const ctx = await usersContext(session, name, active.institution, active.id);
@@ -3133,6 +3175,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const chart = buildOrgChart({ temple: { id: temple.id, name: temple.name }, ministry: strip(ministry), local: strip(local), activeRole: active.role, roleLabel });
         return respond(res, 200, { temples: choices, chart });
       }
+      if (req.method === 'GET' && path === '/v1/session/timing') return respond(res, 200, await access.sessionTiming(session));
       if (req.method === 'GET' && path === '/v1/session') {
         // Temple assignments carry the registry display name for the assignment chooser (names only; scope is unchanged).
         const profile = await access.profile(session);
@@ -3313,6 +3356,52 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, reply.status, reply.body);
       }
       switch (path) {
+        case '/v1/password/change': {
+          if (!credentials) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = await access.changePassword(session, account => credentials.change(account.id, account.staffLogin ?? '', account.displayName, field(body.current, 256), field(body.next, 256)));
+          return respond(res, 200, { ...result, signInAgain: true }, [cookie(staffCookie)]);
+        }
+        case '/v1/recovery/codes': {
+          // The signed-in District Commissioner makes a fresh set of recovery codes (the old set stops working). Shown once.
+          if (!credentials) throw new AccessError(404, 'not_found');
+          await fresh(session, await json(req));
+          const issued = await access.issueRecoveryCodes(session, account => credentials.issueRecoveryCodes(account.id));
+          return respond(res, 200, issued);
+        }
+        case '/v1/recovery/use': {
+          // Not signed in: login + one recovery code + a new password. Counts as a sign-in attempt for lockout; every outcome is audited.
+          if (!credentials) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const login = field(body.login, 160);
+          let outcome;
+          try { outcome = await credentials.recoverWithCode(login, field(body.code, 40), field(body.next, 256)); }
+          catch (error) { await access.recordRecovery(login, 'denied', error instanceof AccessError ? error.message : 'failed'); throw error; }
+          if ('refusal' in outcome) return respond(res, 400, { error: outcome.refusal, field: 'next' });
+          await access.recordRecovery(login, 'allowed', 'recovery_code', outcome.accountId);
+          return respond(res, 200, { recovered: true, signInAgain: true });
+        }
+        case '/v1/staff/suspend': {
+          const body = await json(req);
+          await fresh(session, body);
+          return respond(res, 200, { ...await access.suspend(session, field(body.account, 160), field(body.reason, 200), body.requestRemoval === true || body.requestRemoval === 'yes'), drawerUrl: usersUrl + '/' + encodeURIComponent(field(body.account, 160)) });
+        }
+        case '/v1/staff/reinstate': {
+          const body = await json(req);
+          await fresh(session, body);
+          return respond(res, 200, { ...await access.reinstate(session, field(body.account, 160), field(body.reason, 200)), drawerUrl: usersUrl + '/' + encodeURIComponent(field(body.account, 160)) });
+        }
+        case '/v1/staff/password-reset': {
+          if (!credentials) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          await fresh(session, body);
+          const password = typeof body.password === 'string' ? body.password : '';
+          const result = await access.resetPassword(session, field(body.account, 160), field(body.reason, 200), async target => credentials.setTemporary(target.id, target.staffLogin ?? '', target.displayName, password));
+          return respond(res, 200, { ...result, drawerUrl: usersUrl + '/' + encodeURIComponent(field(body.account, 160)) });
+        }
+        case '/v1/session/end-all': {
+          return respond(res, 200, await access.signOutEverywhere(session), [cookie(staffCookie)]);
+        }
         case '/v1/otp/request': {
           if (!credentials) throw new AccessError(404, 'not_found');
           access.assertAvailable();
@@ -3408,16 +3497,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         case '/v1/lifecycle/delegate': {
           const body = await json(req);
+          await fresh(session, body);
           if (!Array.isArray(body.permissions) || body.permissions.length > 20) throw new AccessError(400, 'invalid_request');
-          const result = await access.delegate(session, { toAccountId: field(body.account, 160), permissions: body.permissions.map(item => field(item, 120)), validUntil: new Date(field(body.validUntil, 40)), instrument: field(body.instrument, 200) });
+          const result = await access.delegate(session, { toAccountId: field(body.account, 160), permissions: body.permissions.map(item => field(item, 120)), validUntil: new Date(field(body.validUntil, 40)), instrument: field(body.instrument, 200), reason: typeof body.reason === 'string' ? field(body.reason, 200) : '' });
           return respond(res, 200, result);
         }
         // Module approver (src/module-approvers.ts): the EO names an administrator to approve one module, with the EO's handed-over powers.
         case '/v1/lifecycle/module-approver': {
           const body = await json(req);
+          await fresh(session, body);
           const view = await access.rosterView(session);
           const result = await access.delegate(session, { toAccountId: field(body.account, 160), permissions: (view as { handover?: string[] }).handover ?? [],
-            validUntil: new Date(field(body.validUntil, 40) + 'T23:59:59+05:30'), instrument: field(body.instrument, 200), modules: [field(body.module, 40)] });
+            validUntil: new Date(field(body.validUntil, 40) + 'T23:59:59+05:30'), instrument: field(body.instrument, 200), modules: [field(body.module, 40)], reason: typeof body.reason === 'string' ? field(body.reason, 200) : '' });
           return respond(res, 200, result);
         }
         case '/v1/lifecycle/revoke-delegation': {
@@ -3457,10 +3548,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const password=field(body.password,256);
           if(password.length<15) throw new AccessError(400,'invalid_temporary_password');
           const worker=body.contractor as Record<string,unknown>|undefined;
+          { const refusal = checkPassword(password, { login: field(body.login, 60), name: field(body.name, 80) }); if (refusal) return respond(res, 400, { error: refusal, field: 'password' }); }
           const added=await access.addStaffMember(session,{name:field(body.name,80),login:field(body.login,60),
             ...(body.enrollment ? {enrollment:field(body.enrollment,120)} : {}),
             ...(body.kind==='contractor'?{contractor:{firm:field(worker?.firm,80),duties:Array.isArray(worker?.duties)?worker.duties.map(d=>field(d,80)):[]}}:{})},
-            (accountId,login)=>credentials.register(accountId,login,password),initial);
+            (accountId,login)=>credentials.register(accountId,login,password,field(body.name,80)),initial);
           return respond(res,201,{...added,drawerUrl:'/temple/staff#roster-requests'});
         }
         case '/v1/staff/accounts': {
@@ -3480,9 +3572,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const enrollment = typeof body.enrollment === 'string' && body.enrollment.trim() ? field(body.enrollment, 120) : undefined;
           const mobile = typeof body.mobile === 'string' && body.mobile.trim() ? field(body.mobile, 16) : undefined;
           const email = typeof body.email === 'string' && body.email.trim() ? field(body.email, 120) : undefined;
+          { const refusal = checkPassword(password, { login: field(body.login, 60), name: field(body.name, 80) }); if (refusal) return respond(res, 400, { error: refusal, field: 'password' }); }
           const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}), ...(mobile ? { mobile } : {}), ...(email ? { email } : {}),
             ...(kind === 'contractor' ? { contractor: { firm: contractorBody ? field(contractorBody.firm, 80) : '', duties } } : {}), ...(temple ? { temple } : {}) },
-            (accountId, login) => credentials.register(accountId, login, password));
+            (accountId, login) => credentials.register(accountId, login, password, field(body.name, 80)));
           return respond(res, 201, { ...added, ...(temple ? { drawerUrl: '/ministry/registry/temples/' + encodeURIComponent(temple) } : { drawerUrl: '/temple/staff#added-people' }) });
         }
         case '/v1/staff/enrollment': {
@@ -3537,7 +3630,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const person = { name: field(body.name, 80), login: field(body.login, 60), ...(mobile ? { mobile } : {}),
             ...(worker ? { contractor: { firm: field(worker.firm, 80), duties: Array.isArray(worker.duties) ? worker.duties.slice(0, 5).map(d => field(d, 80)) : [] } } : {}) };
           const [first, ...rest] = proposals;
-          const added = await access.addStaffMember(session, person, (accountId, login) => credentials.register(accountId, login, password), first);
+          { const refusal = checkPassword(password, { login: person.login, name: person.name }); if (refusal) return respond(res, 400, { error: refusal, field: 'password' }); }
+          const added = await access.addStaffMember(session, person, (accountId, login) => credentials.register(accountId, login, password, person.name), first);
           const results = [];
           for (const p of rest) results.push(await access.roster.propose(session, { ...p, subjectAccountId: added.accountId }));
           return respond(res, 201, { ...added, added: results, drawerUrl: usersUrl + '/' + encodeURIComponent(added.accountId) });
@@ -3561,6 +3655,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         case '/v1/users/remove': {
           const body = await json(req);
+          await fresh(session, body);
           const accountId = field(body.account, 160);
           const user = (await access.usersAndRoles(session)).find(u => u.accountId === accountId);
           if (!user || user.self) throw new AccessError(403, 'assignment_not_found');
@@ -4125,6 +4220,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       console.error('staff_access_request_failed', error instanceof Error ? error.name : typeof error, (error as { code?: unknown })?.code ?? '');
       return respond(res, 503, { error: 'access_service_unavailable' });
     }
+    });
   });
   server.headersTimeout = 10000;
   server.requestTimeout = 15000;

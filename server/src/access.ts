@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 
@@ -34,9 +35,11 @@ export type Account = {
   avatar?: string;
   addedBy?: string;
   addedAt?: Date;
+  // IA-G6: an immediate, reversible stop (urgent security concern, pending removal). No sign-in, no sessions; roles and history stay. The EO decides removal.
+  suspended?: { at: Date; by: string; reason: string; removalRequested?: boolean };
 };
 export type Entry = 'username-password' | 'username-otp' | 'phone-otp';
-export type PrimaryProof = { accountId: string; receipt: string; method: 'password' | 'otp'; authenticatedAt: Date; entry?: Entry };
+export type PrimaryProof = { accountId: string; receipt: string; method: 'password' | 'otp'; authenticatedAt: Date; entry?: Entry; temporary?: boolean };
 export type Attempt = {
   id: string;
   key: string;
@@ -122,6 +125,7 @@ export interface Store {
   createAccount?(account: Account): Promise<boolean>;
   recruitsAt?(institution: string): Promise<Account[]>;
   // Records the photo service's enrollment reference once (only while the account has none). False when already set or unknown.
+  setSuspension?(accountId: string, suspension: NonNullable<Account['suspended']> | null): Promise<boolean>;
   setEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
   // Replaces a staff photo reference (PH-1: a Staff administrator replaces a wrong or old photo, with a reason). False when the account is unknown.
   replaceEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
@@ -139,8 +143,12 @@ export class AccessError extends Error {
   }
 }
 
+// A request marked as a timed background refresh (header X-Session-Poll) reads like any other but does not count as the person being active.
+export const sessionPoll = new AsyncLocalStorage<boolean>();
 export const attemptSeconds = 180;
-export const sessionSeconds = 4 * 60 * 60;
+// IA-G1 (provisional SE-1): sessions end after 12 hours whatever happens, and after 15 minutes without a request (idleSessionSeconds).
+export const sessionSeconds = 12 * 60 * 60;
+export const idleSessionSeconds = 15 * 60;
 const keyOf = (value: string) => createHash('sha256').update(value).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const after = (date: Date, seconds: number) => new Date(date.getTime() + seconds * 1000);
@@ -217,8 +225,10 @@ export type AccessOptions = {
   // Longest acting assignment, in days. Unset until the competent authority's delegation rule is confirmed (roles blueprint s.4, s.6);
   // a delegation is always bounded by the delegator's own end date and the authority instrument's validity.
   maxDelegationDays?: number;
-  // Sessions idle longer than this are ended. Unset until the policy is confirmed (blueprint is silent); proposed default 900.
+  // Sessions idle longer than this are ended. Provisional launcher default 900 seconds (idleSessionSeconds, SE-1, the department confirms); unset here means off.
   idleSeconds?: number;
+  // IA-G3: true while the person still holds a temporary password. Such a session can only change the password (every other call answers 403 password_change_required).
+  mustChangePassword?: (login: string) => Promise<boolean>;
   // Seconds between lastSeen writes, to avoid a database write on every request.
   touchSeconds?: number;
   // Permission whose holder at the institution owns an approval that cannot resolve (blueprint s.3 "exception owner"). Proposed default temple.operations.read.
@@ -242,7 +252,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   async function eligibleAccount(id: string) {
     const account = await store.account(id);
     if (account?.developmentTester || account?.synthetic) syntheticActors.add(account.personId);
-    return account?.enabled && ((!account.developmentTester && !account.synthetic) || development) ? account : null;
+    return account?.enabled && !account.suspended && ((!account.developmentTester && !account.synthetic) || development) ? account : null;
   }
   async function record(event: Omit<Audit, 'at'>) {
     const at = clock();
@@ -275,24 +285,28 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // assignment; its "seats" are every open assignment at the same place (institution, workspace, district), primary first. Each action is
   // still done as exactly one seat: the first that may do it. Person checks (never your own request, same-person rule, witness) are unchanged.
   // `want` picks the seat for a read or action that checks the assignment itself; without it (or with no seat matching) the primary is used.
-  async function context(raw: string, ...want: ((seat: Assignment) => boolean)[]) {
+  // The library default stays off so tests with long fake clocks are unaffected; every real launcher (main.ts, dev/local-stack.ts) passes idleSessionSeconds.
+  const idleLimit = options.idleSeconds ?? 0;
+  async function context(raw: string, ...want: ((seat: Assignment) => boolean)[]) { return contextFor(raw, {}, ...want); }
+  async function contextFor(raw: string, flags: { allowTemporary?: boolean; noTouch?: boolean }, ...want: ((seat: Assignment) => boolean)[]) {
     gate();
     const now = clock();
     const session = raw && await store.session(keyOf(raw), now);
     if (!session) throw new AccessError(401, 'staff_session_required');
     const account = await eligibleAccount(session.accountId);
-    if (options.idleSeconds) {
+    if (idleLimit) {
       const seen = session.lastSeen ?? new Date(session.expiresAt.getTime() - sessionSeconds * 1000);
-      if (now.getTime() - seen.getTime() > options.idleSeconds * 1000) {
+      if (now.getTime() - seen.getTime() > idleLimit * 1000) {
         if (store.expireSession ? await store.expireSession(keyOf(raw)) : (await store.deleteSession(keyOf(raw)), true)) {
           await record({ attemptId: session.attemptId, actor: account?.personId, event: 'session_idle_expired', outcome: 'allowed', reason: 'idle_timeout' });
         }
         throw new AccessError(401, 'staff_session_required');
       }
       const touch = (options.touchSeconds ?? 30) * 1000;
-      if (store.touchSession && now.getTime() - seen.getTime() > touch) await store.touchSession(keyOf(raw), now);
+      if (!flags.noTouch && !sessionPoll.getStore() && store.touchSession && now.getTime() - seen.getTime() > touch) await store.touchSession(keyOf(raw), now);
     }
     if (!account) return deny(session.attemptId, 'access', 401, 'staff_session_required');
+    if (!flags.allowTemporary && options.mustChangePassword && account.staffLogin && await options.mustChangePassword(account.staffLogin)) return deny(session.attemptId, 'access', 403, 'password_change_required', account.personId);
     if ((account.enrollment ?? '') !== session.enrollment) return deny(session.attemptId, 'access', 401, 'photo_enrollment_changed', account.personId);
     if ((session.epoch ?? 0) < (account.sessionEpoch ?? 0)) return deny(session.attemptId, 'access', 401, 'session_ended', account.personId);
     const assignments = openAssignments(account, now);
@@ -651,11 +665,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const roles = a.assignments.filter(x => x.institution === institution).map(x => ({
         assignmentId: x.id, role: x.role, station: x.station, start: x.validFrom, end: x.validUntil, permissions: grantedPermissions(x),
         vendor: x.contract?.vendor, delegatedBy: x.delegation?.fromPersonId,
-        status: !a.enabled ? 'Disabled' : x.revoked ? 'Revoked' : x.validFrom > now ? 'Scheduled' :
+        status: !a.enabled ? 'Disabled' : a.suspended ? 'Suspended' : x.revoked ? 'Revoked' : x.validFrom > now ? 'Scheduled' :
           x.validUntil && x.validUntil <= now ? 'Expired' : x.contract && (!x.contract.rosterActive || x.contract.endsOn <= now) ? 'Inactive' : 'Active',
       }));
       return roles.length || fresh.includes(a) ? [{ accountId: a.id, person: a.personId, name: a.displayName || a.personId, login: a.staffLogin,
-        self: a.id === account.id, enabled: a.enabled, roles, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), ...(a.contractor ? { contractor: a.contractor.firm } : {}),
+        self: a.id === account.id, enabled: a.enabled, ...(a.suspended ? { suspended: { at: a.suspended.at, reason: a.suspended.reason, removalRequested: !!a.suspended.removalRequested } } : {}), roles, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), ...(a.contractor ? { contractor: a.contractor.firm } : {}),
         ...(a.addedAt ? { addedAt: a.addedAt } : {}), ...(a.enrollment ? { photo: true as boolean } : {}), ...photoOf(a.id) }] : [];
     }).sort((a,b) => a.name.localeCompare(b.name));
   }
@@ -837,6 +851,34 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   }
   const maxDelegationDays = options.maxDelegationDays;
   const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension', 'role_change'] as const;
+
+  // Who may act on another person's sign-in (see resetPassword). Returns the checked target and the acting context, or refuses (audited under `event`).
+  async function authoriseOver(raw: string, targetAccountId: string, reason: string, event: string, allowSuspended = false) {
+    const { account, session, assignment } = await context(raw);
+    const refuse = (status: number, why: string) => deny(session.attemptId, event, status, why, account.personId, assignment ? snapshot(assignment) : {});
+    if (!assignment) return refuse(403, 'assignment_required');
+    const note = reason.trim().replace(/\s+/g, ' ');
+    if (note.length < 5 || note.length > 200) return refuse(400, 'reason_required');
+    const target = await store.account(targetAccountId);
+    if (!target || !target.enabled || (target.suspended && !allowSuspended)) return refuse(403, 'invalid_subject');
+    if (target.id === account.id || target.personId === account.personId) return refuse(403, 'own_password_use_change');
+    const now = clock();
+    const held = openAssignments(target, now);
+    const institution = target.homeInstitution ?? held.find(a => assignmentWorkspace(a.role) === 'temple')?.institution;
+    if (held.some(a => a.role === 'deputy-commissioner')) return refuse(403, 'recovery_code_required');
+    const actorSeats = openAssignments(account, now);
+    if (held.some(a => eoSeatOf(a))) {
+      const templeJurisdiction = held.find(a => eoSeatOf(a))?.jurisdiction;
+      if (!actorSeats.some(a => a.role === 'deputy-commissioner' && !!a.jurisdiction && a.jurisdiction === templeJurisdiction)) return refuse(403, 'permission_denied');
+    } else {
+      if (!institution || (target.homeInstitution !== institution && !held.some(a => a.institution === institution))) return refuse(403, 'invalid_subject');
+      const administrator = held.some(a => /-administrator$/.test(a.role) || a.role === 'appointed-administrator');
+      if (administrator) { if (!actorSeats.some(a => eoSeatOf(a) && a.institution === institution)) return refuse(403, 'permission_denied'); }
+      else await authorize(raw, 'staff.account.create', { institution, jurisdiction: assignment.jurisdiction });
+    }
+    return { account, session, assignment, target, institution, note };
+  }
+
   const lifecycle = {
     // Ends every session of another person (counter handover, transfer, offboarding). Scoped: the actor needs staff.session.end at the
     // institution (and station, where their assignment is station-bound) and the target must hold an assignment there.
@@ -852,6 +894,38 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!await store.endSessions(target.id)) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
       await record({ attemptId: session.attemptId, actor: actor.actor, event: 'sessions_ended', outcome: 'allowed', reason: request.reason, subject: target.personId, ...snapshot(actor.assignment), ...(request.station ? { station: request.station } : {}) });
       return { ended: true as const };
+    },
+    // IA-G3/G6 (ChatGPT Phase 2 scope): who may act on another person's sign-in (hand over a new temporary password, suspend, reinstate).
+    // A worker: the temple's access administrator or the EO. An administrator (any of their roles): the EO. The EO: the District Commissioner of
+    // the temple's district. The District Commissioner: nobody here; they recover with their own single-use recovery codes, never through another
+    // person or a bypass. Nobody acts on themselves this way (they change their own password).
+    async resetPassword(raw: string, targetAccountId: string, reason: string, apply: (target: Account) => Promise<string | null>) {
+      const { target, institution, note, account, session, assignment } = await authoriseOver(raw, targetAccountId, reason, 'password_reset');
+      if (!store.endSessions) return deny(session.attemptId, 'password_reset', 503, 'lifecycle_unavailable', account.personId);
+      const refusal = await apply(target);
+      if (refusal) return deny(session.attemptId, 'password_reset', 400, refusal, account.personId, snapshot(assignment));
+      await store.endSessions(target.id);
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'password_reset', outcome: 'allowed', reason: note, subject: target.personId, ...snapshot(assignment), ...(institution ? { requestedInstitution: institution } : {}) });
+      return { reset: true as const, expiresInHours: 24 };
+    },
+    // IA-G6: urgent suspension. Immediate and reversible; the person is signed out everywhere and cannot sign in. Roles, work and history stay.
+    // `requestRemoval` leaves a note for the EO, who alone decides permanent removal.
+    async suspend(raw: string, targetAccountId: string, reason: string, requestRemoval = false) {
+      const { target, institution, note, account, session, assignment } = await authoriseOver(raw, targetAccountId, reason, 'account_suspended');
+      if (!store.setSuspension || !store.endSessions) return deny(session.attemptId, 'account_suspended', 503, 'lifecycle_unavailable', account.personId);
+      if (target.suspended) return deny(session.attemptId, 'account_suspended', 409, 'already_suspended', account.personId, snapshot(assignment));
+      if (!await store.setSuspension(target.id, { at: clock(), by: account.personId, reason: note, ...(requestRemoval ? { removalRequested: true } : {}) })) return deny(session.attemptId, 'account_suspended', 503, 'lifecycle_unavailable', account.personId);
+      await store.endSessions(target.id);
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'account_suspended', outcome: 'allowed', reason: note, subject: target.personId, ...snapshot(assignment), ...(institution ? { requestedInstitution: institution } : {}) });
+      return { suspended: true as const };
+    },
+    async reinstate(raw: string, targetAccountId: string, reason: string) {
+      const { target, institution, note, account, session, assignment } = await authoriseOver(raw, targetAccountId, reason, 'account_reinstated', true);
+      if (!store.setSuspension) return deny(session.attemptId, 'account_reinstated', 503, 'lifecycle_unavailable', account.personId);
+      if (!target.suspended) return deny(session.attemptId, 'account_reinstated', 409, 'not_suspended', account.personId, snapshot(assignment));
+      if (!await store.setSuspension(target.id, null)) return deny(session.attemptId, 'account_reinstated', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'account_reinstated', outcome: 'allowed', reason: note, subject: target.personId, ...snapshot(assignment), ...(institution ? { requestedInstitution: institution } : {}) });
+      return { reinstated: true as const };
     },
     // MA-1 (Shashi 2026-12-18): the e-ticket administrator puts a worker on a counter (or a gate). The worker's current counter or gate
     // assignment (cashier or gate verifier) at the same temple moves to the new station: the old grant ends, an identical one with the new
@@ -917,7 +991,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // Decision powers also need a delegable authority instrument; the independent-approval rule still applies to the delegate.
     // `modules` (module approvers, src/module-approvers.ts): the EO hands one module's decisions to an administrator; the acting assignment
     // decides only operations of those modules, and the EO keeps deciding them too.
-    async delegate(raw: string, request: { toAccountId: string; permissions: string[]; validUntil: Date; instrument: string; modules?: string[] }) {
+    async delegate(raw: string, request: { toAccountId: string; permissions: string[]; validUntil: Date; instrument: string; reason: string; modules?: string[] }) {
       const { account, session, assignment } = await context(raw, seat => !seat.delegation && seat.authority?.some(g => g.delegable === true) === true);
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'delegation', status, reason, account.personId, assignment ? snapshot(assignment) : {});
       if (!assignment) return refuse(403, 'assignment_required');
@@ -925,6 +999,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const now = clock();
       const instrument = request.instrument.trim();
       if (instrument.length < 3 || instrument.length > 120) return refuse(400, 'instrument_required');
+      // IA-G7: every delegation says why (recorded with it), is bounded in days, stays inside the delegator's own temple, and cannot be passed on.
+      const reason = (request.reason ?? '').trim().replace(/\s+/g, ' ');
+      if (reason.length < 5 || reason.length > 200) return refuse(400, 'reason_required');
       const modules = request.modules ? [...new Set(request.modules)] : undefined;
       if (modules && (!modules.length || !modules.every(isApprovalModule) || assignment.role !== 'executive-officer')) return refuse(400, 'invalid_module');
       const permissions = [...new Set(request.permissions)];
@@ -935,7 +1012,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!(ends instanceof Date) || !(ends.getTime() > now.getTime()) || (maxDelegationDays !== undefined && ends.getTime() > now.getTime() + maxDelegationDays * 86400000) ||
           (assignment.validUntil && ends > assignment.validUntil)) return refuse(400, 'invalid_end_date');
       const target = await store.account(request.toAccountId);
-      if (!target?.enabled || target.personId === account.personId || (target.homeInstitution && !openAssignments(target,now).some(x=>!x.delegation && x.institution===assignment.institution))) return refuse(403, 'invalid_delegate');
+      if (!target?.enabled || target.personId === account.personId || !openAssignments(target,now).some(x=>!x.delegation && x.institution===assignment.institution)) return refuse(403, 'invalid_delegate');
       const authority: NonNullable<Assignment['authority']> = [];
       for (const permission of permissions.filter(isAuthorityPermission)) {
         const grant = assignment.authority?.find(g => g.permission === permission && g.delegable === true && g.reference && g.validFrom <= now && g.validUntil > now);
@@ -945,9 +1022,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!store.addAssignment) return refuse(503, 'lifecycle_unavailable');
       const { id: _id, permissions: _p, validFrom: _f, validUntil: _u, authority: _a, revoked: _r, delegation: _d, ...scope } = assignment;
       const delegated: Assignment = { ...scope, id: 'delegated:' + newId(), permissions, validFrom: now, validUntil: ends, ...(authority.length ? { authority } : {}),
-        ...(modules ? { modules } : {}), delegation: { fromPersonId: account.personId, fromAssignmentId: assignment.id, instrument: redactText(instrument) } };
+        ...(modules ? { modules } : {}), delegation: { fromPersonId: account.personId, fromAssignmentId: assignment.id, instrument: redactText(instrument), reason: redactText(reason) } };
       if (!await store.addAssignment(target.id, delegated)) return refuse(503, 'lifecycle_unavailable');
-      await record({ attemptId: session.attemptId, actor: account.personId, event: 'delegation_granted', outcome: 'allowed', subject: target.personId, ...snapshot(delegated), authorityReference: instrument });
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'delegation_granted', outcome: 'allowed', subject: target.personId, ...snapshot(delegated), authorityReference: instrument, reason: redactText(reason) });
       return { assignmentId: delegated.id };
     },
     // Ends an acting assignment on behalf of a governance decision (a revoked delegation record, a vacated court order). The caller has already
@@ -994,6 +1071,15 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         throw error;
       });
       if (decided.actor === target.personId && held.role === 'executive-officer') return deny(session.attemptId, 'assignment_revoked', 403, 'invalid_subject', account.personId);
+      // IA-G6: permanent removal is the EO's decision (the access administrator can suspend at once and ask); the EO's own seat is the
+      // District Commissioner's to end, never the temple's. A held role of the District Commissioner is not removable here at all.
+      if (held.role === 'deputy-commissioner') return deny(session.attemptId, 'assignment_revoked', 403, 'permission_denied', account.personId);
+      if (held.role === 'executive-officer') {
+        const dc = openAssignments(account, clock()).some(a => a.role === 'deputy-commissioner' && !!a.jurisdiction && a.jurisdiction === held.jurisdiction);
+        if (!dc) return deny(session.attemptId, 'assignment_revoked', 403, 'dc_approval_required', account.personId, snapshot(decided.assignment));
+      } else if (!own && !openAssignments(account, clock()).some(a => eoSeatOf(a) && a.institution === held.institution && grantedPermissions(a).includes('staff.assignment.approve'))) {
+        return deny(session.attemptId, 'assignment_revoked', 403, 'eo_approval_required', account.personId, snapshot(decided.assignment));
+      }
       // OM-1: nor the role that gives you the power to remove (you would lock yourself out mid-way).
       if (own && held.id === decided.assignment.id) return deny(session.attemptId, 'assignment_revoked', 403, 'own_active_role', account.personId);
       if (!store.revokeAssignment || !store.endSessions) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
@@ -1306,13 +1392,15 @@ export function makeAccess(store: Store, providers: Providers, development: bool
           ...(a.eoFinal ? {eoFinal:true} : {}), ...(isSoleOfficer(a) ? { soleOfficer: true } : {}), contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
     },
     async profile(raw: string) {
-      const { account, assignment, assignments, seats } = await context(raw);
+      const { account, assignment, assignments, seats } = await contextFor(raw, { allowTemporary: true });
+      const mustChange = !!(options.mustChangePassword && account.staffLogin && await options.mustChangePassword(account.staffLogin));
       const summary = ({ id, role, institution, jurisdiction, station, shift, caseId, workOrderId }: Assignment) => ({
         id, role, workspace: assignmentWorkspace(role), institution, jurisdiction, station, shift, caseId, workOrderId,
       });
       // OM-1: the workspace shows what all the person's seats at this place allow, joined (menu, pages, search). This is a view only: every
       // action is still authorized as the one seat that may do it (authorize above). `roles` lists the seats' roles, primary first.
       const station = assignment?.station ?? seats.find(x => x.station)?.station;
+      if (mustChange) return { active: undefined, places: [], joined: false, seatIds: [], passwordChangeRequired: true, ...(account.displayName ? { name: account.displayName } : {}) } as never;
       return { active: assignment ? { ...summary(assignment), ...(station ? { station } : {}), ...(seats.some(x => x.eoFinal) ? {eoFinal:true} : {}), ...(isSoleOfficer(assignment) ? { soleOfficer: true } : {}),
         permissions: [...new Set(seats.flatMap(x => grantedPermissions(x)))], ...({ roles: [...new Set(seats.map(x => x.role))], person: account.displayName, ...(personaAvatar(account, development) ? { avatar: personaAvatar(account, development) } : {}) } as { roles?: string[]; person?: string; avatar?: string }) } : null, assignments: assignments.map(summary),
         // One row per place for the place picker (only a person working at two places sees it).
@@ -1356,7 +1444,66 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     tillCashiers, housekeepingWorkers, rosterView, usersAndRoles, addStaffMember, recordEnrollment, uploadStaffPhoto, firstHireView,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
-    policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),
+    policy: () => ({ idleSeconds: idleLimit, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),
+    // IA-G3: the person replaces their own password (the first sign-in replaces the temporary one). Every session they hold ends, including this one; they sign in again.
+    async changePassword(raw: string, change: (account: Account) => Promise<string | null>) {
+      const { account, session } = await contextFor(raw, { allowTemporary: true });
+      if (!store.endSessions) throw new AccessError(503, 'lifecycle_unavailable');
+      const refusal = await change(account);
+      if (refusal) return deny(session.attemptId, 'password_changed', refusal === 'password_incorrect' ? 403 : 400, refusal, account.personId);
+      await store.endSessions(account.id);
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'password_changed', outcome: 'allowed', reason: 'own_change' });
+      await store.deleteSession(keyOf(raw));
+      return { changed: true as const };
+    },
+    // The District Commissioner's own recovery codes: only a District Commissioner, only for themselves, with a fresh camera check.
+    async issueRecoveryCodes(raw: string, issue: (account: Account) => Promise<string[] | null>) {
+      const { account, session } = await context(raw);
+      if (!openAssignments(account, clock()).some(a => a.role === 'deputy-commissioner')) return deny(session.attemptId, 'recovery_codes', 403, 'permission_denied', account.personId);
+      const codes = await issue(account);
+      if (!codes) return deny(session.attemptId, 'recovery_codes', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'recovery_codes_issued', outcome: 'allowed', reason: 'own_codes' });
+      return { codes };
+    },
+    // Evidence of a recovery by code (no session exists): who, when and whether it worked. The code itself is never recorded.
+    async recordRecovery(login: string, outcome: 'allowed' | 'denied', reason: string, accountId?: string) {
+      const target = accountId ? await store.account(accountId) : null;
+      if (outcome === 'allowed' && target && store.endSessions) await store.endSessions(target.id);
+      await record({ attemptId: newId(), actor: target?.personId ?? 'unknown', event: 'password_recovery', outcome, reason, subject: target?.personId ?? redactText(login).slice(0, 60) });
+    },
+    // IA-G9: everything the people reports read, for the temple the signed-in person manages. Same gate as Users & Roles; read only, evidenced.
+    async peopleData(raw: string) {
+      const { account, assignment, session } = await context(raw, seat => eoSeatOf(seat) ? holding('staff.assignment.propose')(seat) : holding('staff.roster.read')(seat));
+      if (!assignment || assignmentWorkspace(assignment.role) !== 'temple' ||
+          !roleDecision(assignment, assignment.role === 'executive-officer' && !assignment.eoFinal ? 'staff.assignment.propose' : 'staff.roster.read', { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, clock())) {
+        return deny(session.attemptId, 'people_report_read', 403, 'permission_denied', account.personId);
+      }
+      if (!store.staffAt) return deny(session.attemptId, 'people_report_read', 503, 'lifecycle_unavailable', account.personId);
+      const institution = assignment.institution;
+      const accounts = await store.staffAt(institution);
+      const fresh = store.recruitsAt ? (await store.recruitsAt(institution)).filter(a => !accounts.some(b => b.id === a.id)) : [];
+      const requests = store.requestsAt ? await store.requestsAt(institution) : [];
+      const events = evidence ? await evidence.all() : [];
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'people_report_read', outcome: 'allowed', ...snapshot(assignment) });
+      return { institution, now: clock(), accounts: [...accounts, ...fresh], requests, events };
+    },
+    // The signed-in person's own sign-in name, so a privileged change can ask them to type their password again.
+    async ownLogin(raw: string) { const { account } = await context(raw); return account.staffLogin ?? ''; },
+    // Ends every session the person holds (this device included): "sign out everywhere".
+    async signOutEverywhere(raw: string) {
+      const { account, session } = await context(raw);
+      if (!store.endSessions || !await store.endSessions(account.id)) throw new AccessError(503, 'lifecycle_unavailable');
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'sessions_ended', outcome: 'allowed', reason: 'sign_out_everywhere', subject: account.personId });
+      await store.deleteSession(keyOf(raw));
+      return { ended: true as const };
+    },
+    // When this session ends (idle and absolute), so the page can warn two minutes ahead. Reading it is a request like any other: it never extends the session.
+    async sessionTiming(raw: string) {
+      const { session } = await contextFor(raw, { allowTemporary: true, noTouch: true });
+      const now = clock(), seen = session.lastSeen ?? new Date(session.expiresAt.getTime() - sessionSeconds * 1000);
+      const idleEnds = new Date(seen.getTime() + idleLimit * 1000);
+      return { now, absoluteEnds: session.expiresAt, idleEnds: idleLimit ? idleEnds : null, endsAt: new Date(Math.min(session.expiresAt.getTime(), idleLimit ? idleEnds.getTime() : Infinity)), warnSeconds: 120 };
+    },
     async logout(raw: string, pending = '') {
       if (raw) {
         const current = await store.session(keyOf(raw), clock());

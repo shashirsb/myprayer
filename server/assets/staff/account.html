@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My password and sign-in · mytemple</title><link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><link rel="stylesheet" href="/staff/mytemple.css">
+</head><body class="signin"><a class="skip" href="#main">Skip to content</a>
+<div class="signin-frame">
+<main id="main" class="signin-panel" tabindex="-1"><div>
+<div class="signin-head"><img class="signin-head-logo" src="/staff/art/mytemple-logo" alt="mytemple" width="64" height="64">
+<p class="eyebrow">Karnataka · HRI&amp;CE</p>
+<h1>My password and sign-in</h1>
+<p id="who" role="status">Loading…</p></div>
+<section id="change"><h2>Change my password</h2>
+<form id="change-form">
+  <label>Current password<input name="current" type="password" autocomplete="current-password" maxlength="256" required></label>
+  <label>New password<input name="next" type="password" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+  <p class="hint">15 to 256 characters. A sentence of several words is easiest to remember. You will be signed out everywhere and sign in again with the new password.</p>
+  <label>Type the new password again<input name="again" type="password" autocomplete="new-password" maxlength="256" required></label>
+  <p id="problem" role="alert" class="hint" hidden></p>
+  <button type="submit">Change my password</button>
+</form></section>
+<section id="everywhere"><h2>Sign out everywhere</h2>
+<p class="hint">Use this if you left yourself signed in on a shared computer, or think someone else knows your password.</p>
+<button type="button" id="end-all">Sign out on every device</button><p id="end-note" role="status" class="hint"></p></section>
+<section id="recovery" hidden><h2>Recovery codes</h2>
+<p class="hint">If you can never sign in and nobody above you can reset your password, a recovery code lets you choose a new one. Each code works once. Making new codes stops the old ones. Keep them somewhere safe and private, not in this application.</p>
+<label>Your password, to confirm<input id="codes-confirm" type="password" autocomplete="current-password" maxlength="256"></label>
+<button type="button" id="make-codes">Make new recovery codes</button><ol id="codes"></ol></section>
+<p><a href="/">Back to my work</a></p>
+</div></main></div>
+<script src="/staff/account.js"></script>
+</body></html>

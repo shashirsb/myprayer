@@ -185,7 +185,10 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     { label: 'Cases and objections', href: '/temple/governance/objections' },
   ] });
   if (caps.verification) nav.push({id:'verification',label:'Verification queue',icon:'people',href:'/temple/verification'});
-  if (caps.users) nav.push({ id: 'users', label: 'Users & Roles', icon: 'people', href: '/temple/users' });
+  if (caps.users) nav.push({ id: 'users', label: 'Users & Roles', icon: 'people', match: ['/temple/users', '/temple/people-reports'], links: [
+    { label: 'Users & Roles', href: '/temple/users' },
+    { label: 'People reports', href: '/temple/people-reports' },
+  ] });
   if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'people', match: ['/temple/staffing'], links: [
     { label: 'Staff and budgets', href: '/temple/staffing', match: ['/temple/staffing/delegations', '/temple/staffing/budgets', '/temple/staffing/payroll', '/temple/staffing/shifts', '/temple/staffing/workers', '/temple/staffing/org', '/temple/staffing/labour'] },
     { label: 'Contract workers', href: '/temple/staffing/contract' },

@@ -79,7 +79,7 @@ test('module approvers: the EO hands one module\'s decisions to an administrator
     return access.select(session, assignmentId);
   };
   const eoSession = await signIn('eo', 'eo@t');
-  const req = (extra: Record<string, unknown> = {}) => ({ toAccountId: 'adm', permissions: ['tariff.approve', 'refund.approve'], validUntil: new Date(now.getTime() + 30 * day), instrument: 'EO order 7/2026', modules: ['accommodation'], ...extra });
+  const req = (extra: Record<string, unknown> = {}) => ({ toAccountId: 'adm', permissions: ['tariff.approve', 'refund.approve'], validUntil: new Date(now.getTime() + 30 * day), instrument: 'EO order 7/2026', reason: 'Covering the module while the EO is away', modules: ['accommodation'], ...extra });
   await assert.rejects(access.delegate(eoSession, req({ modules: ['nowhere'] })), { status: 400 });
   await assert.rejects(access.delegate(eoSession, req({ permissions: ['staff.assignment.approve'] })), { status: 403 }, 'staff grants stay with the EO');
   const { assignmentId } = await access.delegate(eoSession, req());

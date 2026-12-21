@@ -2,7 +2,7 @@ import { localPhoto } from './local-photo.ts';
 import { localFaceCheck, mongoStaffPhotos } from './staff-photos.ts';
 import { MongoClient } from 'mongodb';
 import { credentialService, mongoCredentials } from './credentials.ts';
-import { makeAccess } from './access.ts';
+import { idleSessionSeconds, makeAccess } from './access.ts';
 import { accessServer } from './http.ts';
 import { mongoOversight } from './oversight.ts';
 import { mongoStore } from './mongo.ts';
@@ -98,8 +98,9 @@ async function launch() {
     const staffPhotos = local ? await mongoStaffPhotos(database, localFaceCheck()) : undefined;
     uploaded.photos = staffPhotos;
     const access = makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
+      mustChangePassword: async login => !!(await credentials.find('login', login))?.temporaryUntil,
       ...(staffPhotos ? { staffPhotos } : {}),
-      fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', ...(idle ? { idleSeconds: idle } : {}),
+      fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', idleSeconds: idle ?? idleSessionSeconds, maxDelegationDays: process.env.MYPRAYER_MAX_DELEGATION_DAYS ? Number(process.env.MYPRAYER_MAX_DELEGATION_DAYS) : 30,
     });
     const registryStore = await mongoRegistry(database, evidence);
     // Compatibility backfill: insert-only registry records for pre-registry temples (see src/registry.ts). Idempotent; evidenced per insert.

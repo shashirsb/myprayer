@@ -131,6 +131,7 @@ export function identityGroup(workspace: 'temple' | 'ministry', staff = false): 
     { label: 'Your access', href: '/' + workspace + '/access' },
     ...(staff ? [{ label: 'Staff and roster', href: '/' + workspace + '/staff' }] : []),
     { label: 'My jobs', href: '/staff/sign-in?manage' },
+    { label: 'My password and sign-in', href: '/staff/account' },
     { label: 'Sign out', href: '/staff/sign-in?signout' },
   ] };
 }
@@ -382,7 +383,7 @@ export function shell(options: { registryCode?: string; title: string; context: 
 ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-registry-code" content="' + escapeHtml(options.registryCode) + '">' : ''}
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · mytemple</title>
-<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><link rel="stylesheet" href="/staff/mytemple.css"><script type="module" blocking="render" src="/staff/menu.js"></script><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script><script type="module" src="/staff/org-chart.js"></script><script type="module" src="/staff/work.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
+<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><link rel="stylesheet" href="/staff/mytemple.css"><script type="module" blocking="render" src="/staff/menu.js"></script><script defer src="/staff/session-guard.js"></script><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script><script type="module" src="/staff/org-chart.js"></script><script type="module" src="/staff/work.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
 <body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}${guide ? ` data-guide="${escapeHtml(guide.id)}" data-guide-label="${escapeHtml(guide.label)}"${guide.page ? ` data-guide-page="${escapeHtml(guide.page)}"` : ''}` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="menu-word">Menu</span></button>
 <a class="brand" href="${home}"><img class="brand-logo" src="/staff/art/mytemple-logo" alt="" width="48" height="48">mytemple</a><span class="topbar-title" aria-hidden="true">${escapeHtml(route.pages.find(p=>p.active)?.label ?? title)}</span>${mainClass === 'cashier-home' ? '<a class="cw-services" href="/temple?desk=services">All services</a>' : ''}<span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>

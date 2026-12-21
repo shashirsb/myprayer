@@ -311,7 +311,7 @@ export function makeStaffing(ctx: GovernanceContext) {
       if (!delegate) return refuse(op, 'delegate_not_in_workforce', 409, place, d0.id);
       let granted: { assignmentId: string };
       try {
-        granted = await access.delegate(session, { toAccountId: delegate.id ?? delegate.personId, permissions: d0.actions, validUntil: new Date(d0.to + 'T23:59:59+05:30'), instrument: d0.instrument.reference });
+        granted = await access.delegate(session, { toAccountId: delegate.id ?? delegate.personId, permissions: d0.actions, validUntil: new Date(d0.to + 'T23:59:59+05:30'), instrument: d0.instrument.reference, reason: d0.reason.slice(0, 200) });
       } catch (error) {
         const status = typeof (error as { status?: unknown }).status === 'number' ? (error as { status: number }).status : 503;
         return refuse(op, error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : 'delegation_not_granted', status >= 400 && status < 600 ? status : 503, place, d0.id);
