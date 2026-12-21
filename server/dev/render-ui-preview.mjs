@@ -134,7 +134,7 @@ for(const [,name] of css.matchAll(/url\(['"]?\/staff\/art\/([a-z0-9-]+)['"]?\)/g
 }
 const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>MyPrayer · Local preview</title><style>${tokens}</style><style id="staffStyle">${css}</style><style id="publicStyle" media="not all">${publicCSS}</style><style>
 #previewTools{width:min(490px,94vw);border:1px solid var(--line);box-shadow:var(--shadow-2);padding:16px;border-radius:10px;background:white;color:var(--ink)}
-#previewTools::backdrop{background:#10182840}
+#previewTools::backdrop{background:#13131340}
 #previewTools select,#previewTools input{font:inherit;padding:6px;width:100%;margin:12px 0}
 #previewTools button{min-height:28px;padding:4px 10px;float:right}
 #previewMessage{display:block;font-size:12px;color:var(--ink-2)}

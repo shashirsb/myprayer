@@ -13,7 +13,7 @@ export function family(hex: string) {
 }
 test('every colour in the staff, devotee and public pages is a shade of black, white, red or yellow', () => {
   const off: string[] = [];
-  for (const f of [...files('assets/staff/', /\.(css|js|html)$/), ...files('assets/public/', /\.(css|js)$/), ...files('src/', /\.ts$/), ...files('../site/', /\.(css|html|js)$/)]) {
+  for (const f of [...files('assets/staff/', /\.(css|js|html)$/), ...files('assets/public/', /\.(css|js)$/), ...files('src/', /\.ts$/), ...files('../site/', /\.(css|html|js)$/), ...files('../docs/design/', /\.html$/), ...files('../docs/modules/', /\.html$/)]) {
     const text = readFileSync(new URL(f, server), 'utf8');
     for (const m of text.matchAll(/(?<=[:\s,('"=])#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi)) if (family(m[1]) === 'off') off.push(f + ' ' + m[0]);
     for (const m of text.matchAll(/rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/g)) if (family(m.slice(1, 4).map(n => Number(n).toString(16).padStart(2, '0')).join('')) === 'off') off.push(f + ' ' + m[0]);
