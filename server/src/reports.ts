@@ -42,6 +42,8 @@ export type ReportRow = {
   number: string; firstNumber: string; lastNumber: string; serialFrom: string; serialTo: string;
   day: string; at: string; quantity: number; amountMinor: number; refundMinor: number; netMinor: number;
   mode: string; counter: string; by: string; status: ReportStatus; channel: string; note: string;
+  // Shown in the transaction drawer only: the fund it went to, who paid (never a donor's name), and the source record's own page when it has one.
+  fund?: string; party?: string; recordHref?: string;
 };
 export type TransactionType = { id: string; label: string };
 // 'in': money collected (receipts, tickets, fees). 'out': money paid (supplier, contractor and works bills, scholarship payouts). A report never
@@ -156,6 +158,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       truncated ||= list.length >= sourceLimit;
       for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
         status: d.status === 'voided' ? 'voided' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
+        fund: d.fund.name, party: d.donorKind === 'anonymous' ? 'Anonymous donor' : 'Named donor (the name is on the donation receipt)', recordHref: '/temple/donations/receipts/' + encodeURIComponent(d.id),
         note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
     }
     if (p.types.includes('hundi')) {
@@ -245,7 +248,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     const list = await store.find('rentReceipts', { institution, receivedOn: { $gte: p.from, $lte: p.to } }, sourceLimit);
     const leases = new Map((await store.find('leases', { institution }, 5000)).map(l => [l.id, l]));
     const rows = list.map(r => row({ module: 'estate', type: 'rent', typeLabel: 'Rent receipts', item: leases.get(r.leaseId)?.number ?? r.leaseNumber, number: r.number,
-      at: r.recordedAt, day: r.receivedOn, amountMinor: r.amountMinor, mode: modeLabel(r.mode), by: r.recordedBy, note: `Lease ${r.leaseNumber} · period ${r.period} · demand ${r.demandNumber}` }));
+      at: r.recordedAt, day: r.receivedOn, amountMinor: r.amountMinor, mode: modeLabel(r.mode), by: r.recordedBy, party: 'Lease ' + r.leaseNumber, recordHref: '/temple/estate/receipts/' + encodeURIComponent(r.id), note: `Lease ${r.leaseNumber} · period ${r.period} · demand ${r.demandNumber}` }));
     return { rows, truncated: list.length >= sourceLimit };
   }
 

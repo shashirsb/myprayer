@@ -107,24 +107,73 @@ function summaryTable(groups: SummaryModule[], numbering: string, all: Totals | 
   return `<div class="table-wrap"><table class="report-table" data-report-summary><caption class="sr-only">${e(w.summary)}</caption><thead><tr>${head.map((h, i) => `<th scope="col"${num.has(i) ? ' class="num"' : ''}>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table></div>`;
 }
 
-function transactionTable(rows: ReportRow[], showModule: boolean, d: Direction) {
+function transactionTable(rows: ReportRow[], showModule: boolean, d: Direction, openAt: (r: ReportRow) => string) {
   const w = words(d);
   const head = ['Date', 'Time', ...(showModule ? ['Module'] : []), 'Type', w.item, w.number, 'Ticket numbers', 'Qty', d === 'out' ? 'Bill' : 'Amount', d === 'out' ? 'Paid' : 'Net', 'Mode', 'Counter', w.by, 'Status'];
   const numeric = new Set(showModule ? [7, 8, 9] : [6, 7, 8]);
   const body = rows.slice(0, screenRows).map(r => {
     const cells = [e(r.day), e(time(r.at)), ...(showModule ? [e(moduleById(r.module)?.label ?? r.module)] : []), e(r.typeLabel), e(r.item) + (r.note ? `<br><small>${e(r.note)}</small>` : ''),
-      e(r.number), r.firstNumber !== r.number || r.lastNumber !== r.number ? e(shortRange(r.firstNumber, r.lastNumber)) : '', String(r.quantity), rupees(r.amountMinor), rupees(r.netMinor), e(r.mode), e(r.counter), e(r.by),
+      `<a data-opens-drawer data-txn-open href="${e(openAt(r))}" aria-label="Open details of ${e(r.number)}">${e(r.number)}</a>`, r.firstNumber !== r.number || r.lastNumber !== r.number ? e(shortRange(r.firstNumber, r.lastNumber)) : '', String(r.quantity), rupees(r.amountMinor), rupees(r.netMinor), e(r.mode), e(r.counter), e(r.by),
       `<span class="chip chip-${r.status === 'completed' ? 'ok' : r.status === 'pending' ? 'warn' : 'neutral'}">${e(statusText(r.status))}</span>`];
     const itemAt = showModule ? 4 : 3;
-    return `<tr data-transaction="${e(r.number)}:${r.status}">${cells.map((c, i) => `<td${numeric.has(i) ? ' class="num"' : i === itemAt ? ' class="report-wrap"' : ''}>${c}</td>`).join('')}</tr>`;
+    return `<tr data-transaction="${e(r.number)}:${r.status}" data-txn-row>${cells.map((c, i) => `<td${numeric.has(i) ? ' class="num"' : i === itemAt ? ' class="report-wrap"' : ''}>${c}</td>`).join('')}</tr>`;
   });
   return `<div class="table-wrap"><table class="report-table" data-report-transactions><caption class="sr-only">Transactions</caption><thead><tr>${head.map((h, i) => `<th scope="col"${numeric.has(i) ? ' class="num"' : ''}>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table></div>` +
     (rows.length > screenRows ? `<p class="note" data-report-cut="${rows.length}">The first ${screenRows} of ${rows.length.toLocaleString('en-IN')} transactions are shown. The PDF and CSV have all of them.</p>` : '');
 }
 
+
+// ---- One transaction in the right drawer, with an A4 print for every type except seva and darshan (which keep their ticket printing). ----
+const txnKey = (r: ReportRow) => [r.module, r.type, r.number].join('|');
+const noA4 = new Set(['seva', 'darshan']);
+// The module's own page, for the person who wants the source record (each page keeps its own access rules).
+const sourcePage: Record<string, string> = { eticket: '/temple/counter', donations: '/temple/donations', accommodation: '/temple/accommodation', prasada: '/temple/prasada', amenities: '/temple/amenities',
+  estate: '/temple/estate', festivals: '/temple/festivals', institutions: '/temple/institutions', 'deity-visits': '/temple/deity-visits', 'procurement-paid': '/temple/procurement',
+  'works-paid': '/temple/tenders', 'sanitation-paid': '/temple/sanitation/contracts', 'scholarships-paid': '/temple/institutions', 'refunds-paid': '/temple/counter' };
+const channelText = (c: string) => c === 'online' ? 'Online (devotee paid on the website)' : c === 'counter' ? 'Counter' : c;
+const stamp = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST';
+// Every field of the row as label and value pairs, in reading order; the screen drawer and the A4 sheet show the same list.
+function txnFields(r: ReportRow, t: { temple: { name: string; registryCode: string } }, out: boolean): [string, string][] {
+  const w = words(out ? 'out' : 'in');
+  const notes = r.note ? r.note.split(' · ').filter(Boolean) : [];
+  const f: [string, string | undefined][] = [
+    ['Date', longDay(r.day)], ['Time', time(r.at) + ' IST'], ['Module', moduleById(r.module)?.label ?? r.module], ['Type', r.typeLabel],
+    [out ? 'Payee' : 'Item', r.item], ...(r.party ? [['Party', r.party] as [string, string]] : []), ...(r.fund ? [['Fund', r.fund] as [string, string]] : []),
+    [w.number, r.number], ['Ticket or serial numbers', r.firstNumber !== r.number || r.lastNumber !== r.number ? range(r.firstNumber, r.lastNumber) : undefined], ['Quantity', String(r.quantity)],
+    ['Money', out ? 'Money out (paid)' : 'Money in (collected)'], [out ? 'Bill amount' : 'Amount', rupees(r.amountMinor)], [out ? 'Deductions' : 'Refunded', rupees(r.refundMinor)], [out ? 'Paid' : 'Net', rupees(r.netMinor)],
+    ['Payment mode', r.mode || undefined], ['Counter', r.counter || undefined], [w.by, r.by || undefined], ['Channel', r.channel ? channelText(r.channel) : undefined], ['Status', statusText(r.status)],
+    ['Notes', notes.length ? notes.join('; ') : undefined], ['Temple', `${t.temple.name} (${t.temple.registryCode})`],
+  ];
+  return f.filter((x): x is [string, string] => !!x[1]);
+}
+function transactionDrawer(r: ReportRow, t: Transactions, closeTo: string, back: string) {
+  const out = directionOfQuery(r.module) === 'out' || moduleById(r.module)?.direction === 'out';
+  const fields = txnFields(r, t, out);
+  const dl = `<dl class="txn-fields" data-txn-fields>${fields.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>`;
+  const a4 = !noA4.has(r.type);
+  const sheet = `<div class="txn-sheet" data-txn-sheet="${e(r.number)}"><header><div><p class="txn-temple">${e(t.temple.name)}</p><p class="txn-code">Registry code ${e(t.temple.registryCode)}</p></div>` +
+    `<div class="txn-title"><h2>${out ? 'Payment record' : 'Transaction record'}</h2><p class="txn-no">${e(r.number)}</p></div></header>` +
+    `<p class="txn-big"><span>${out ? 'Paid' : 'Net'}</span> ${rupees(r.netMinor)}</p>` + dl.replace('data-txn-fields', 'data-txn-sheet-fields') +
+    (r.status !== 'completed' ? `<p class="txn-flag">${e(statusText(r.status).toUpperCase())}</p>` : '') +
+    `<div class="txn-sign"><p>Prepared by (name, date)</p><p>Checked by accountant</p><p>Executive Officer</p></div>` +
+    `<footer><p>Printed ${e(stamp(t.generatedAt))} by ${e(t.by)} · mytemple reports · synthetic local build</p></footer></div>`;
+  const source = recordLink(r);
+  const printBlock = a4
+    ? `<p class="txn-actions"><button type="button" data-txn-print>Print (A4)</button> <small>Prints this transaction on one A4 page, or choose Save as PDF.</small></p>${sheet}`
+    : `<p class="note txn-ticket-note" data-txn-ticket-print>Seva and darshan tickets keep their own ticket printing (counter printing and approved reprints). No A4 print is offered for them here.</p>`;
+  const body = `<div class="txn-drawer" data-txn-drawer="${e(r.number)}"><p class="txn-big" data-txn-amount="${r.netMinor}"><span>${out ? 'Paid' : 'Net'}</span> ${rupees(r.netMinor)}</p>${printBlock}${dl}${source}</div>`;
+  return drawer({ id: 'txn-title', title: r.number, subtitle: `${r.typeLabel} · ${longDay(r.day)} ${time(r.at)}`, close: closeTo, back, backLabel: 'Every transaction', size: 'wide',
+    status: `<span class="chip chip-${r.status === 'completed' ? 'ok' : r.status === 'pending' ? 'warn' : 'neutral'}">${e(statusText(r.status))}</span>`, body });
+}
+function recordLink(r: ReportRow) {
+  const href = r.recordHref ?? sourcePage[r.module];
+  if (!href) return '';
+  return `<p class="txn-source"><a class="button btn-secondary" href="${e(href)}" data-txn-source>${r.recordHref ? 'Open the source record' : 'Open the ' + e(moduleById(r.module)?.label ?? 'module') + ' page'}</a> <small>${r.recordHref ? 'The receipt in its own module.' : 'Where this was recorded. It opens only for people who work in that module.'}</small></p>`;
+}
+
 const downloads = (base: string, qs: string) => `<p class="report-downloads"><a class="btn" href="${e(base)}/report.pdf?${e(qs)}" data-report-pdf>Download PDF (print)</a> <a class="btn btn-secondary" href="${e(base)}/report.csv?${e(qs)}" data-report-csv>Download CSV (Excel)</a></p>`;
 
-export async function reportsPage(svc: Reports, session: string, q: URLSearchParams, ministry = false, view?: View): Promise<{ main: Panel; scripts: string[] }> {
+export async function reportsPage(svc: Reports, session: string, q: URLSearchParams, ministry = false, view?: View): Promise<{ main: Panel; drawer?: Panel; scripts: string[] }> {
   const start = await svc.start(session);
   // The bare address is "Reports today" (temple) or the list of temples in the area (Ministry); anything that names a report runs it.
   if (!view && !asksForReport(q) && (!ministry || !q.has('temple'))) {
@@ -138,6 +187,8 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
   const temple = ministry ? (query.temple ?? start.temples[0]?.id) : undefined;
   const kind: Kind = ministry ? 'summary' : query.report;
   let body = '';
+  let asked: string | null = null;
+  let detail: Panel | undefined;
   const intro = ministry
     ? '<p class="note">Collection summary of a temple in your area: one line per transaction type with the first and last receipt or ticket number, the count and the total. Individual transactions stay with the temple.</p>'
     : `<p class="note">${view ? viewInfo[view].lead : 'Every money transaction of the temple in one place. Choose <strong>Collection summary</strong> for the register (first and last ticket number, count and total for each seva, darshan and other type), or <strong>Every transaction</strong> for each receipt on its own line. Both download as a PDF for printing and as CSV for Excel.'}</p>`;
@@ -165,11 +216,15 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
     body = intro + form + section(heading, totalsStrip(s.totals, dir) + downloads(base, qs) + cut + content, { id: 'report-result' });
   } else {
     const t = result as Transactions;
+    const listUrl = `${action}?${qs}`;
+    const openAt = (r: ReportRow) => `${listUrl}&txn=${encodeURIComponent(txnKey(r))}`;
     body = intro + form + section(heading, totalsStrip(t.totals, dir) + downloads(base, qs) + cut +
-      (t.rows.length ? transactionTable(t.rows, t.module === allModules || t.module === allOut, dir) : '<p class="empty">No transaction in this period for the types chosen.</p>'), { id: 'report-result' });
+      (t.rows.length ? transactionTable(t.rows, t.module === allModules || t.module === allOut, dir, openAt) : '<p class="empty">No transaction in this period for the types chosen.</p>'), { id: 'report-result' });
+    asked = q.get('txn');
+    if (asked) { const found = t.rows.find(r => txnKey(r) === asked); if (found) detail = transactionDrawer(found, t, listUrl, listUrl); }
   }
   const title = view ? viewInfo[view].title : kind === 'transactions' ? (dir === 'out' ? 'Payments, one by one' : 'Every transaction') : dir === 'out' ? 'Money out' : ministry ? 'Collection summary' : 'Collection register';
-  return { main: drawer({ id: 'page-title', title, subtitle: `${result.temple.name} · ${period(result.from, result.to)}`, close: ministry ? '/ministry' : '/temple', ...back, body }), scripts: ['/staff/reports.js'] };
+  return { main: drawer({ id: 'page-title', title, subtitle: `${result.temple.name} · ${period(result.from, result.to)}`, close: ministry ? '/ministry' : '/temple', ...back, body }), ...(detail ? { drawer: detail } : {}), scripts: ['/staff/reports.js'] };
 }
 
 // ---- Downloads: the same report as CSV or a print-ready PDF. ----

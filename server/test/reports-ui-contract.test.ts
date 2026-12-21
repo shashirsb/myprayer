@@ -44,7 +44,7 @@ function formsOf(html: string, today: string) {
     return { action: plain(attr(open, 'action') ?? '', today), method: attr(open, 'method') ?? 'get', fixed, fields };
   }).filter(f => mine.test(f.action)).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
 }
-const linksOf = (html: string, today: string) => [...new Set([...html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(m => plain(m[1], today)).filter(h => mine.test(h)))].sort();
+const linksOf = (html: string, today: string) => [...new Set([...html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(m => plain(m[1], today)).filter(h => mine.test(h) && !h.includes('&txn=')))].sort(); // a row's own drawer link (&txn=) is an addition, tested in reports-pages.test.ts
 
 // The pages a role can open before the redesign (the original addresses stay valid after it): the report screen with every module, type and report kind,
 // both downloads, the Ministry screen, and the refusals.

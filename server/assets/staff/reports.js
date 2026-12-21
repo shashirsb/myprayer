@@ -19,3 +19,25 @@ if (form) {
     });
   }
 }
+
+// Every transaction: the whole row opens its details in the right drawer (the receipt number is the real link, for keyboard and for no-script),
+// and the drawer's Print button prints one A4 page made from the transaction's own sheet.
+document.addEventListener('click', event => {
+  if (!(event.target instanceof Element)) return;
+  const row = event.target.closest('tr[data-txn-row]');
+  if (row && !event.target.closest('a, button, input, select, label, summary')) { row.querySelector('a[data-txn-open]')?.click(); return; }
+  const print = event.target.closest('[data-txn-print]');
+  if (!print) return;
+  const sheet = print.closest('[data-txn-drawer]')?.querySelector('[data-txn-sheet]');
+  if (!sheet) return;
+  document.getElementById('txn-print-root')?.remove();
+  const root = document.createElement('div');
+  root.id = 'txn-print-root';
+  root.setAttribute('data-txn-print-root', sheet.dataset.txnSheet ?? '');
+  root.innerHTML = sheet.outerHTML;
+  document.body.append(root);
+  document.body.classList.add('printing-txn');
+  const done = () => { root.remove(); document.body.classList.remove('printing-txn'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+});
