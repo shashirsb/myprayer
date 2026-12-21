@@ -219,6 +219,6 @@ test('temple logo: the Executive Officer uploads it on the Modules page; it show
   const sheetPage = (await h.raw(`/temple/reports/transactions?from=${today}&to=${today}`, eo)).text;
   const link = /href="([^"]+&amp;txn=accommodation[^"]+)"/.exec(sheetPage)![1].replaceAll('&amp;', '&');
   const drawer = (await h.raw(link, eo)).text;
-  assert.match(drawer, /<img src="\/temple\/logo"/);
+  assert.match(drawer, /<img class="rc-logo" src="\/temple\/logo"/);
   assert.match(drawer, /src="\/staff\/art\/karnataka-emblem"/);
 });

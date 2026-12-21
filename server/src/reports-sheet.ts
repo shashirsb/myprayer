@@ -46,27 +46,32 @@ export const isDevoteeReceipt = (r: ReportRow) => devoteeTypes.has(r.type) || (d
 
 const dmy = (day: string) => day.split('-').reverse().join('-');
 const money = (m: number) => 'Rs. ' + (m / 100).toLocaleString('en-IN', { minimumFractionDigits: m % 100 ? 2 : 0, maximumFractionDigits: 2 });
-const header = (temple: { name: string; registryCode: string; place?: string }, number: string, withBarcode: boolean) =>
-  `<div class="rc-head"><div class="rc-left"><img src="/temple/logo" alt="" width="70" height="70">${withBarcode ? barcode(number) + `<p class="rc-no-code">${e(number)}</p>` : ''}</div>` +
-  `<div class="rc-mid"><p class="rc-kn rc-state"><b>ಕರ್ನಾಟಕ</b><img src="/staff/art/karnataka-emblem" alt="" width="34" height="34"><b>ಸರ್ಕಾರ</b></p><p class="rc-kn">ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p>` +
-  `<p class="rc-temple">${e(temple.name)}</p>${temple.place ? `<p class="rc-kn rc-place"><b>${e(temple.place)}</b></p>` : ''}<p class="rc-code">Registry code ${e(temple.registryCode)}</p></div></div>`;
-const sign = `<div class="rc-eo"><p class="rc-kn"><b>ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿಗಳ ಪರವಾಗಿ</b></p><p>Executive Officer</p></div>`;
+type Temple = { name: string; registryCode: string; place?: string };
+const header = (temple: Temple, number: string, withBarcode: boolean) =>
+  `<img class="rc-watermark" src="/staff/art/karnataka-emblem" alt="">` +
+  `<div class="rc-head"><div class="rc-left"><img class="rc-logo" src="/temple/logo" alt="" width="70" height="70">${withBarcode ? barcode(number) + `<p class="rc-no-code">${e(number)}</p>` : ''}</div>` +
+  `<div class="rc-mid"><p class="rc-kn rc-state"><b>ಕರ್ನಾಟಕ</b><img src="/staff/art/karnataka-emblem" alt="" width="34" height="34"><b>ಸರ್ಕಾರ</b></p><p class="rc-kn rc-dept">ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p>` +
+  `<p class="rc-temple">${e(temple.name)}</p>${temple.place ? `<p class="rc-kn rc-place"><b>${e(temple.place)}</b></p>` : ''}<p class="rc-code">Registry code ${e(temple.registryCode)}</p></div></div><div class="rc-rule"></div>`;
+const signBox = (kn: string, en: string) => `<div class="rc-sig"><span class="rc-sig-line"></span><p class="rc-kn"><b>${kn}</b></p><p>${en}</p></div>`;
 // The department's footer: the donor's signature (receipts), the Executive Officer's signature block and the special notice.
 const notice = `<p class="rc-special"><b>ವಿಶೇಷ ಸೂಚನೆ</b> ದೇವಸ್ಥಾನಕ್ಕೆ ನೀಡುವಂತಹ ನಗದು, ನಾಣ್ಯ ಹಾಗು ಯಾವುದೇ ಇನ್ನಿತರ ವಸ್ತುಗಳನ್ನು ಆಡಳಿತ ಕಚೇರಿಗೆ ನೀಡಿ ಸೂಕ್ತ ರಸೀದಿ ಪಡೆಯತಕ್ಕದು.</p>`;
-const foot = (donor: boolean) => `<div class="rc-bottom">${donor ? '<div class="rc-eo rc-donor"><p class="rc-kn"><b>ದಾನಿಗಳ ಸಹಿ</b></p></div>' : '<span></span>'}${sign}</div>${notice}`;
+const foot = (donor: boolean, temple: Temple, number: string, printed: string, by: string) =>
+  `<div class="rc-bottom">${donor ? signBox('ದಾನಿಗಳ ಸಹಿ', 'Signature of the payer') : '<span></span>'}${signBox('ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿಗಳ ಪರವಾಗಿ', 'Executive Officer')}</div>${notice}` +
+  `<div class="rc-fine"><span>${e(temple.name)} · ${e(temple.registryCode)} · ${e(number)}</span><span>Printed ${e(printed)} by ${e(by)}</span></div>`;
+const cell = (label: string, value: string, cls = '') => `<div class="rc-cell${cls ? ' ' + cls : ''}"><span>${label}</span><b>${value}</b></div>`;
+const table = (rows: [string, string | undefined][]) => `<table class="rc-table"><tbody>${rows.filter(([, v]) => v).map(([k, v]) => `<tr><th scope="row">${e(k)}</th><td>${e(v!)}</td></tr>`).join('')}</tbody></table>`;
+const amountPanel = (r: ReportRow, label: string) => `<div class="rc-amountbox"><span class="rc-kn">${label}</span><b>${e(money(r.netMinor))}</b><p class="rc-words">${e(rupeesInWords(r.netMinor))}</p></div>`;
 
-export function transactionSheet(r: ReportRow, ctx: { temple: { name: string; registryCode: string; place?: string }; printed: string; by: string; out: boolean; statusLabel: string; fields: [string, string][] }) {
+export function transactionSheet(r: ReportRow, ctx: { temple: Temple; printed: string; by: string; out: boolean; statusLabel: string; fields: [string, string][] }) {
   const flag = r.status !== 'completed' ? `<p class="rc-flag">${e(ctx.statusLabel.toUpperCase())}</p>` : '';
-  const photo = r.photoHref ? `<figure class="rc-photo"><img src="${e(r.photoHref)}" alt="Photo attached to ${e(r.number)}"></figure>` : '';
-  const words = `<p class="rc-words">${e(rupeesInWords(r.netMinor))}</p>`;
+  const photo = r.photoHref ? `<figure class="rc-photo"><img src="${e(r.photoHref)}" alt="Photo attached to ${e(r.number)}"><figcaption>Attached photo</figcaption></figure>` : '';
   const sheetOpen = (cls: string) => `<div class="txn-sheet rc-sheet ${cls}" data-txn-sheet="${e(r.number)}" data-txn-format="${cls}">`;
+  const meta = `<div class="rc-meta">${cell('ರಸೀದಿ ನಂ / Number', `<span class="rc-num">${e(r.number)}</span>`, 'rc-wide')}${cell('ದಿನಾಂಕ / Date', e(dmy(r.day)))}${cell('Time', e(r.at ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(r.at)) + ' IST' : ''))}</div>`;
   if (isDevoteeReceipt(r)) {
-    return sheetOpen('rc-receipt') + header(ctx.temple, r.number, true) + `<h2 class="rc-title">ಕಾಣಿಕೆ ರಸೀದಿ - Receipt</h2>` +
-      `<div class="rc-line"><p>ರಸೀದಿ ನಂ: <b class="rc-num">${e(r.number)}</b></p><p>ದಿನಾಂಕ : ${e(dmy(r.day))}</p></div>` +
-      `<div class="rc-body"><div class="rc-col"><hr><p>${r.party ? 'ಶ್ರೀಮತಿ/ಶ್ರೀ: ' + e(r.party) : ''}</p><p>${e(r.typeLabel)}: ${e(r.item)}${r.quantity > 1 ? ' × ' + r.quantity : ''}</p>` +
-      (r.fund ? `<p>Fund: ${e(r.fund)}</p>` : '') + `<p class="rc-amount">ಮೊತ್ತ: ${e(money(r.netMinor))}</p><hr>` +
-      `<p>ಪಾವತಿ ಪ್ರಕಾರ: ${e(r.mode || '—')}</p>${r.reference ? `<p>ಸಂಖ್ಯೆ: ${e(r.reference)}</p>` : ''}${words}</div>${photo}</div>` +
-      (r.note ? `<p class="rc-note">${e(r.note)}</p>` : '') + flag + foot(true) + '</div>';
+    return sheetOpen('rc-receipt') + header(ctx.temple, r.number, true) + `<h2 class="rc-title">ಕಾಣಿಕೆ ರಸೀದಿ - Receipt</h2>` + meta +
+      `<div class="rc-body"><div class="rc-col">${table([['ಶ್ರೀಮತಿ/ಶ್ರೀ (Received from)', r.party], ['Type', r.typeLabel], ['Item', r.item + (r.quantity > 1 ? ' × ' + r.quantity : '')], ['Fund', r.fund],
+        ['ಪಾವತಿ ಪ್ರಕಾರ (Paid by)', r.mode || undefined], ['ಸಂಖ್ಯೆ (Reference)', r.reference], ['Counter', r.counter || undefined]])}${amountPanel(r, 'ಮೊತ್ತ / Amount')}</div>${photo}</div>` +
+      (r.note ? `<p class="rc-note"><b>Note</b> ${e(r.note)}</p>` : '') + flag + foot(true, ctx.temple, r.number, ctx.printed, ctx.by) + '</div>';
   }
   // Administrative paper: the hundi count sheet has its own table; every other entry lists its fields.
   const hundi = !!r.counted && r.type === 'hundi';
@@ -74,17 +79,15 @@ export function transactionSheet(r: ReportRow, ctx: { temple: { name: string; re
   let body: string;
   if (hundi) {
     const notes = r.counted!.filter(c => /note$/.test(c.label)), coins = r.counted!.filter(c => /coin$/.test(c.label));
-    const lines = (list: typeof notes) => list.map(c => `<p>Rs. ${c.paise / 100} x ${c.pieces} = Rs. ${(c.paise * c.pieces) / 100}</p>`).join('');
     const sum = (list: typeof notes) => list.reduce((n, c) => n + c.paise * c.pieces, 0);
-    body = `<div class="rc-line"><p>ರಸೀದಿ ನಂ: <b class="rc-num">${e(r.reference ?? r.number)}</b></p><p>ದಿನಾಂಕ : ${e(dmy(r.day))}</p></div>` +
-      `<div class="rc-line"><p>ಹುಂಡಿ ಇರಿಸಿದ ಸ್ಥಳ: ${e(ctx.temple.name)}<br>ಹುಂಡಿ ಇರಿಸಿದ ಸಂಖ್ಯೆ: ${e(r.place ?? r.item)}</p><p>ಹುಂಡಿ ತೆರೆದ ದಿನಾಂಕ: ${e(dmy(r.openedDay ?? r.day))}</p></div><hr>` +
-      `<p>ಹುಂಡಿಯಲ್ಲಿ ದೊರೆತ ಹಣದ ವಿವರ</p><div class="rc-denoms"><div><h3>ನೋಟುಗಳು</h3>${lines(notes)}</div><div><h3>ನಾಣ್ಯಗಳು</h3>${lines(coins)}</div></div><hr>` +
-      `<div class="rc-line"><p>ನೋಟುಗಳ ಒಟ್ಟು ${e(money(sum(notes)))}</p><p>ನಾಣ್ಯಗಳ ಒಟ್ಟು ${e(money(sum(coins)))}</p></div><hr>` +
-      `<p class="rc-amount">ಒಟ್ಟು ಮೊತ್ತ ${e(money(r.netMinor))}</p>${r.note ? `<p>${e(r.note)}</p>` : ''}<p>ವಿವರಣೆ: ${e(rupeesInWords(r.netMinor))}</p>${photo}`;
+    const lines = (list: typeof notes) => `<table class="rc-denom"><tbody>${list.map(c => `<tr><td>Rs. ${c.paise / 100} x ${c.pieces}</td><td class="num">= Rs. ${(c.paise * c.pieces) / 100}</td></tr>`).join('')}</tbody></table>`;
+    body = meta + `<div class="rc-meta rc-meta2">${cell('ಹುಂಡಿ ಇರಿಸಿದ ಸ್ಥಳ', e(ctx.temple.name), 'rc-wide')}${cell('ಹುಂಡಿ ಇರಿಸಿದ ಸಂಖ್ಯೆ', e(r.place ?? r.item))}${cell('ಹುಂಡಿ ತೆರೆದ ದಿನಾಂಕ', e(dmy(r.openedDay ?? r.day)))}</div>` +
+      `<p class="rc-sub">ಹುಂಡಿಯಲ್ಲಿ ದೊರೆತ ಹಣದ ವಿವರ</p><div class="rc-denoms"><div><h3>ನೋಟುಗಳು</h3>${lines(notes)}<p class="rc-subtotal">ನೋಟುಗಳ ಒಟ್ಟು <b>${e(money(sum(notes)))}</b></p></div>` +
+      `<div><h3>ನಾಣ್ಯಗಳು</h3>${lines(coins)}<p class="rc-subtotal">ನಾಣ್ಯಗಳ ಒಟ್ಟು <b>${e(money(sum(coins)))}</b></p></div></div>` +
+      `<div class="rc-amountbox"><span class="rc-kn">ಒಟ್ಟು ಮೊತ್ತ</span><b>${e(money(r.netMinor))}</b><p class="rc-words">ವಿವರಣೆ: ${e(rupeesInWords(r.netMinor))}</p></div>${r.note ? `<p class="rc-note">${e(r.note)}</p>` : ''}${photo}`;
   } else {
-    body = `<div class="rc-line"><p>ರಸೀದಿ ನಂ: <b class="rc-num">${e(r.number)}</b></p><p>ದಿನಾಂಕ : ${e(dmy(r.day))}</p></div><hr>` +
-      `<dl class="rc-fields">${ctx.fields.filter(([k]) => !['Date', 'Temple'].includes(k)).map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl><hr>` +
-      `<p class="rc-amount">ಮೊತ್ತ: ${e(money(r.netMinor))}</p><p>${e(rupeesInWords(r.netMinor))}</p>${photo}`;
+    const rows = ctx.fields.filter(([k]) => !['Date', 'Time', 'Temple', 'Notes'].includes(k) && !/number$/i.test(k) || k === 'Ticket or serial numbers') as [string, string][];
+    body = meta + `<div class="rc-body"><div class="rc-col">${table(rows)}${amountPanel(r, 'ಮೊತ್ತ / Amount')}</div>${photo}</div>` + (r.note ? `<p class="rc-note"><b>Note</b> ${e(r.note)}</p>` : '');
   }
-  return sheetOpen('rc-record') + header(ctx.temple, r.number, false) + `<h2 class="rc-title">${e(title)}</h2>` + body + flag + foot(false) + '</div>';
+  return sheetOpen('rc-record') + header(ctx.temple, r.number, false) + `<h2 class="rc-title">${e(title)}</h2>` + body + flag + foot(false, ctx.temple, r.number, ctx.printed, ctx.by) + '</div>';
 }

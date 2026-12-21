@@ -1518,45 +1518,59 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
   body.printing-txn>*:not(#txn-print-root),body.printing-txn dialog,body.printing-txn aside[data-drawer]{display:none!important}
   body.printing-txn{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.printing-txn #txn-print-root{display:block;page:txn;color:#000;background:#fff;font:12pt/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-  #txn-print-root .txn-sheet{display:block;width:100%;break-inside:avoid;page-break-after:avoid;border:1px solid #000;padding:6mm}
-  #txn-print-root p{margin:0 0 1.4mm}
-  #txn-print-root hr{border:0;border-top:1px solid #000;margin:3mm 0}
+  #txn-print-root .txn-sheet{display:block;position:relative;width:100%;min-height:268mm;box-sizing:border-box;break-inside:avoid;page-break-after:avoid;border:1.2pt solid #000;outline:.4pt solid #000;outline-offset:1.2mm;padding:8mm 9mm 6mm;overflow:hidden}
+  #txn-print-root .txn-sheet>*{position:relative}
+  #txn-print-root p{margin:0 0 1.2mm}
+  #txn-print-root .rc-watermark{position:absolute!important;left:50%;top:52%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;opacity:.07;z-index:0;pointer-events:none}
   #txn-print-root .rc-head{display:flex;justify-content:space-between;gap:6mm;align-items:flex-start}
-  #txn-print-root .rc-left{width:62mm}
-  #txn-print-root .rc-left img{display:block;width:22mm;height:22mm;object-fit:contain;margin-bottom:2mm}
-  #txn-print-root .rc-barcode{display:block;width:58mm;height:12mm}
-  #txn-print-root .rc-no-code{font:11pt/1.2 ui-monospace,Menlo,monospace;word-break:break-all;margin-top:1mm}
+  #txn-print-root .rc-left{width:60mm}
+  #txn-print-root .rc-logo{display:block;width:24mm;height:24mm;object-fit:contain;margin-bottom:2mm}
+  #txn-print-root .rc-barcode{display:block;width:58mm;height:11mm}
+  #txn-print-root .rc-no-code{font:8.5pt/1.2 ui-monospace,Menlo,monospace;word-break:break-all;margin-top:1mm;color:#222}
   #txn-print-root .rc-mid{flex:1;text-align:center}
   #txn-print-root .rc-kn{font-size:11pt}
-  #txn-print-root .rc-state{display:flex;justify-content:center;align-items:center;gap:3mm;font-size:15pt}
-  #txn-print-root .rc-state img{width:11mm;height:11mm}
-  #txn-print-root .rc-temple{font-size:15pt;font-weight:800}
-  #txn-print-root .rc-code{font-size:9pt;color:#333}
-  #txn-print-root .rc-title{margin:5mm 0;padding:2.5mm;border:2.5pt solid #000;text-align:center;font-size:17pt}
-  #txn-print-root .rc-line{display:flex;justify-content:space-between;gap:6mm;margin:3mm 0}
-  #txn-print-root .rc-num{font-size:12pt;word-break:break-all}
-  #txn-print-root .rc-line p:last-child{white-space:nowrap}
-  #txn-print-root .rc-denoms p{margin:0 0 .6mm;font-size:10.5pt}
-  #txn-print-root .rc-record .rc-title{margin:3mm 0}
-  #txn-print-root .rc-record hr{margin:2mm 0}
-  #txn-print-root .rc-record .rc-bottom{margin-top:10mm}
-  #txn-print-root .rc-body{display:flex;justify-content:space-between;gap:8mm;align-items:flex-start}
-  #txn-print-root .rc-col{flex:1}
-  #txn-print-root .rc-amount{font-size:16pt;font-weight:700;margin:3mm 0}
-  #txn-print-root .rc-words{margin-top:3mm;letter-spacing:.02em}
-  #txn-print-root .rc-photo{margin:0;width:70mm;border:2.5pt solid #000;padding:1.5mm}
-  #txn-print-root .rc-photo img{display:block;width:100%;height:auto;max-height:70mm;object-fit:cover}
-  #txn-print-root .rc-denoms{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
-  #txn-print-root .rc-denoms h3{margin:2mm 0;font-size:12pt}
-  #txn-print-root .rc-fields{display:grid;grid-template-columns:44mm 1fr;gap:1.5mm 5mm;margin:0}
-  #txn-print-root .rc-fields dt{font-weight:700}
-  #txn-print-root .rc-fields dd{margin:0}
-  #txn-print-root .rc-flag{margin:4mm 0;padding:2.5mm;border:2px solid #000;font-weight:800;text-align:center;letter-spacing:.1em}
-  #txn-print-root .rc-bottom{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22mm}
+  #txn-print-root .rc-state{display:flex;justify-content:center;align-items:center;gap:3mm;font-size:17pt}
+  #txn-print-root .rc-state img{width:12mm;height:12mm}
+  #txn-print-root .rc-dept{font-size:11.5pt;margin:1mm 0 3mm}
+  #txn-print-root .rc-temple{font-size:15pt;font-weight:800;letter-spacing:.01em}
   #txn-print-root .rc-place{font-size:10.5pt}
-  #txn-print-root .rc-eo{text-align:center;border-top:1px solid #000;padding-top:2mm;min-width:70mm}
-  #txn-print-root .rc-special,#txn-print-root .rc-note{font-size:9.5pt;margin-top:6mm}
-  #txn-print-root footer{margin-top:8mm;border-top:1px solid #000;padding-top:2mm;font-size:9pt}
+  #txn-print-root .rc-code{font-size:8.5pt;color:#444;letter-spacing:.04em}
+  #txn-print-root .rc-rule{height:1.6mm;margin:4mm 0 4mm;border-top:2.2pt solid #c8102e;border-bottom:.6pt solid #000}
+  #txn-print-root .rc-title{margin:0 0 4mm;padding:2.2mm;border:1.5pt solid #000;outline:.5pt solid #000;outline-offset:.9mm;text-align:center;font-size:16pt;letter-spacing:.03em}
+  #txn-print-root .rc-meta{display:grid;grid-template-columns:2.2fr 1fr 1fr;border:.7pt solid #000;margin-bottom:4mm}
+  #txn-print-root .rc-cell{padding:1.8mm 3mm;border-right:.7pt solid #000}
+  #txn-print-root .rc-cell:last-child{border-right:0}
+  #txn-print-root .rc-cell span{display:block;font-size:7.5pt;text-transform:uppercase;letter-spacing:.07em;color:#444;margin-bottom:.6mm}
+  #txn-print-root .rc-cell b{font-size:11pt;word-break:break-all}
+  #txn-print-root .rc-num{font-size:12pt}
+  #txn-print-root .rc-meta2{grid-template-columns:2.2fr 1fr 1fr}
+  #txn-print-root .rc-body{display:flex;justify-content:space-between;gap:7mm;align-items:flex-start}
+  #txn-print-root .rc-col{flex:1;min-width:0}
+  #txn-print-root .rc-table{width:100%;border-collapse:collapse;font-size:10.5pt;margin-bottom:4mm}
+  #txn-print-root .rc-table th{width:42mm;text-align:left;font-weight:700;background:#fff3c4;border:.6pt solid #000;padding:1.7mm 2.6mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-table td{border:.6pt solid #000;padding:1.7mm 2.6mm;background:rgba(255,255,255,.8)}
+  #txn-print-root .rc-amountbox{display:flex;flex-wrap:wrap;align-items:baseline;gap:2mm 5mm;padding:3.2mm 4mm;margin:2mm 0 4mm;border:1.5pt solid #000;border-left:3.5mm solid #f6c90e;background:#fffbea;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #txn-print-root .rc-amountbox>span{font-size:10pt;text-transform:uppercase;letter-spacing:.05em}
+  #txn-print-root .rc-amountbox>b{font-size:22pt;line-height:1.1}
+  #txn-print-root .rc-words{flex-basis:100%;margin:1mm 0 0;font-size:9.5pt;letter-spacing:.04em}
+  #txn-print-root .rc-photo{margin:0;width:62mm;border:1.5pt solid #000;padding:1.5mm;background:#fff}
+  #txn-print-root .rc-photo img{display:block;width:100%;height:auto;max-height:66mm;object-fit:cover}
+  #txn-print-root .rc-photo figcaption{font-size:8pt;text-align:center;margin-top:1mm;color:#444}
+  #txn-print-root .rc-sub{font-weight:700;margin:2mm 0}
+  #txn-print-root .rc-denoms{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
+  #txn-print-root .rc-denoms h3{margin:0 0 1.5mm;padding-bottom:1mm;font-size:11pt;border-bottom:1.2pt solid #c8102e}
+  #txn-print-root .rc-denom{width:100%;border-collapse:collapse;font-size:10pt}
+  #txn-print-root .rc-denom td{padding:.9mm 0;border-bottom:.4pt solid #bbb}
+  #txn-print-root .rc-denom .num{text-align:right;white-space:nowrap}
+  #txn-print-root .rc-subtotal{display:flex;justify-content:space-between;margin-top:1.5mm;font-size:10.5pt}
+  #txn-print-root .rc-note{font-size:9.5pt;margin:2mm 0}
+  #txn-print-root .rc-flag{margin:3mm 0;padding:2.2mm;border:2px solid #c8102e;color:#c8102e;font-weight:800;text-align:center;letter-spacing:.14em}
+  #txn-print-root .rc-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:12mm;margin-top:18mm}
+  #txn-print-root .rc-sig{flex:0 1 72mm;text-align:center;font-size:9.5pt}
+  #txn-print-root .rc-sig-line{display:block;border-top:.8pt solid #000;margin-bottom:1.5mm}
+  #txn-print-root .rc-sig p{margin:0 0 .4mm}
+  #txn-print-root .rc-special{margin-top:7mm;padding:2.2mm 3mm;border:.6pt solid #000;border-left:2mm solid #c8102e;font-size:9pt}
+  #txn-print-root .rc-fine{display:flex;justify-content:space-between;gap:6mm;margin-top:4mm;padding-top:1.8mm;border-top:.5pt solid #000;font-size:7.5pt;color:#333}
 }
 .txn-photo{margin:12px 0;max-width:420px}
 .txn-photo img{display:block;width:100%;height:auto;border:3px solid #1a1a1a;border-radius:6px}
