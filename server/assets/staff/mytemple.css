@@ -1615,14 +1615,15 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
   #txn-print-root .rc-report .rc-top{grid-template-columns:22mm 1fr 70mm}
   #txn-print-root .rc-report .rc-top .rc-logo{width:22mm;height:22mm}
   #txn-print-root .rc-reportmeta{font-size:9pt;color:#333;margin:0 0 3mm}
-  #txn-print-root .rc-listing{font-size:8.5pt;table-layout:fixed}
+  #txn-print-root .rc-listing{font-size:8pt;table-layout:fixed}
   #txn-print-root .rc-listing thead{display:table-header-group}
   #txn-print-root .rc-listing thead th{padding:1.4mm 1.6mm;font-size:7.5pt}
-  #txn-print-root .rc-listing td{padding:1.2mm 1.6mm;word-break:break-word}
+  #txn-print-root .rc-listing td{padding:.8mm 1.6mm;word-break:break-word}
   #txn-print-root .rc-listing tr{break-inside:avoid;page-break-inside:avoid}
   #txn-print-root .rc-listing tr.rr-subtotal td{font-weight:700;background:#fffbea}
   #txn-print-root .rc-listing tr.rr-total td{font-weight:800;background:#fff3c4;border-top:1.5pt solid #000}
-  #txn-print-root .rc-report .rc-sub{margin:4mm 0 1.5mm}
+  #txn-print-root .rc-report .rc-sub{margin:3mm 0 1.2mm;font-size:11pt}
+  #txn-print-root .rc-report .rc-h3{margin:3mm 0 1mm}
   #txn-print-root .rc-report .rc-sigs{margin-top:14mm;break-inside:avoid}
   #txn-print-root .rc-report .rc-special,#txn-print-root .rc-report .rc-fine{break-inside:avoid}
   #txn-print-root .rc-report .rc-watermark{position:fixed!important;top:50%}}
