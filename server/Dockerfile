@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund
 COPY src ./src
 COPY assets ./assets
+COPY data ./data
 ENV NODE_ENV=production PHOTO_PYTHON=/opt/vision/bin/python PHOTO_MODEL_DIR=/opt/myprayer/models
 USER node
 EXPOSE 8080
