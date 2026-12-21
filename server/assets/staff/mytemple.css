@@ -1603,7 +1603,8 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
   #txn-print-root .rc-ledger .n{text-align:right;white-space:nowrap}
   #txn-print-root .rc-ledger tfoot td{border-top:2pt solid #000;border-bottom:0;font-weight:800;font-size:12pt;background:#fff3c4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #txn-print-root .rc-wordsbox{margin:3mm 0;padding:2.5mm 3mm;border:1pt solid #000;font-size:9.5pt;letter-spacing:.03em}
-  #txn-print-root .rc-stamp{position:absolute!important;right:16mm;top:112mm;border:2.5pt solid #c8102e;color:#c8102e;padding:2mm 7mm;font-size:20pt;font-weight:800;letter-spacing:.18em;transform:rotate(-12deg);opacity:.85;z-index:2}
+  #txn-print-root .rc-stamp{position:absolute!important;right:14mm;bottom:78mm;border:2.5pt solid #c8102e;color:#c8102e;padding:2mm 7mm;font-size:20pt;font-weight:800;letter-spacing:.18em;transform:rotate(-12deg);opacity:.85;z-index:2}
+  #txn-print-root .rc-record .rc-flag{display:none}
   #txn-print-root .rc-record .rc-fine{border-top:3pt double #000}
   #txn-print-root .rc-record .rc-denom td{padding:1mm 2.5mm}
 }
