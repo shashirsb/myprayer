@@ -39,7 +39,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   govActualMaps: 'governance_actual_maps', govMartRuns: 'governance_mart_runs', payrollTransmissions: 'governance_payroll_transmissions',
   successions: 'identity_successions', accessReviews: 'identity_access_reviews', offboardings: 'identity_offboardings',
   ovPacks: 'oversight_packs', ovDisclosures: 'oversight_disclosures', ovAccessReviews: 'oversight_access_reviews',
-  moduleRequests: 'registry_module_requests', moduleImpacts: 'registry_module_impacts', templeProfiles: 'registry_temple_profiles',
+  moduleRequests: 'registry_module_requests', moduleImpacts: 'registry_module_impacts', templeProfiles: 'registry_temple_profiles', templeLogos: 'registry_temple_logos',
   festivalBroadcasts: 'festival_broadcasts', festivalAnnouncements: 'festival_announcements', festivalPriceLists: 'festival_price_lists', festivalSales: 'festival_sales',
   festivalCounterCloses: 'festival_counter_closes', festivalJournal: 'festival_journal', festivalFeeds: 'festival_feeds', festivalFeedReadings: 'festival_feed_readings',
   festivalCalendarReviews: 'festival_calendar_reviews', festivalForecasts: 'festival_forecasts', festivalReferrals: 'festival_referrals',

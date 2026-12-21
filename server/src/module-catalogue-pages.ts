@@ -117,6 +117,15 @@ export function templeModulesBody(v: Catalogue, people: Record<string, Holder[]>
     table;
 }
 
+// The temple's logo for printed receipts: shown with the upload for the executive officer (own temple only).
+function logoSection(v: Versions) {
+  if (v.viewer !== 'temple' || !v.can.draft) return '';
+  const l = v.logo;
+  return section('Temple logo', `<div data-temple-logo="${l ? l.version : 'none'}"><p class="note">The logo is printed at the top of receipts and records. PNG or JPEG, up to 1 MB, preferably square. ${l ? 'Uploading a new one replaces it.' : 'Until one is uploaded the mytemple logo is printed.'}</p>` +
+    `<p><img src="/temple/logo${l ? '?v=' + l.version : ''}" alt="Current temple logo" width="96" height="96" data-temple-logo-preview style="object-fit:contain;border:1px solid #1a1a1a;border-radius:8px;padding:4px;background:#fff"></p>` +
+    `<form method="post" action="/v1/temple-identity/logo" data-logo-upload><label>Logo file <input type="file" name="logo" accept="image/png,image/jpeg" required></label> <button type="submit">Upload logo</button> <span role="status" data-logo-status></span></form></div>`);
+}
+
 function identityBody(v: Versions, back: string) {
   const langs = v.languages;
   const current = v.current ? `<div data-identity-current="${v.current.version}">${langs.map(l => `<p lang="${e(l)}" data-identity-name="${e(l)}"><strong>${e(v.current!.content.names[l] ?? '')}</strong> · ${e(v.current!.content.deity[l] ?? '')}</p>`).join('')}` +
@@ -128,14 +137,14 @@ function identityBody(v: Versions, back: string) {
   const rows = v.versions.map(x => [String(x.version), `<span data-identity-version="${x.version}:${x.status}">${state(x.status)}</span>`, langs.map(l => e(x.content.names[l] ?? '—')).join(' / '), x.rollbackOf ? `rollback to v${x.rollbackOf.version}: ${e(x.rollbackOf.reason)}` : '',
     v.can.decide && x.status === 'submitted' ? form('/v1/temple-identity/decide', 'identity-decide', hidden('profile', x.id) + select('outcome', 'Decision', [['approved', 'Publish'], ['rejected', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record', true)
       : v.can.rollback && x.status === 'superseded' ? form('/v1/temple-identity/rollback', 'identity-rollback', hidden('temple', v.temple.id) + hidden('version', String(x.version)) + hidden('requestKey', key('rb')) + input('reason', 'Why roll back', 'required minlength="10" maxlength="300"'), `Roll back to v${x.version}`, true) : '']);
-  return section('Public identity', current + draft + table({ caption: 'Versions', attrs: 'data-identity-versions', head: ['Version', 'Status', 'Name', 'Note', ''], rows, empty: 'No versions.' })) + `<p><a href="${e(back)}">Back</a></p>`;
+  return logoSection(v) + section('Public identity', current + draft + table({ caption: 'Versions', attrs: 'data-identity-versions', head: ['Version', 'Status', 'Name', 'Note', ''], rows, empty: 'No versions.' })) + `<p><a href="${e(back)}">Back</a></p>`;
 }
 
-export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, people: Record<string, Holder[]> = {}, reach?: Set<string>): Promise<{ main: Panel }> {
+export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, people: Record<string, Holder[]> = {}, reach?: Set<string>): Promise<{ main: Panel; scripts: string[] }> {
   const v = await cat.catalogue(session);
   const i = await id.versions(session).catch(() => null);
   const more = `<details class="path-more" data-module-tables><summary>More details: dependencies, setup, rules and every request as a table</summary><div class="path-more-body">${catalogueBody(v)}</div></details>`;
-  return { main: drawer({ id: 'page-title', title: 'Modules', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: templeModulesBody(v, people, reach) + more + (i ? identityBody(i, templeModulesUrl) : '') }) };
+  return { main: drawer({ id: 'page-title', title: 'Modules', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: templeModulesBody(v, people, reach) + more + (i ? identityBody(i, templeModulesUrl) : '') }), scripts: ['/staff/media-upload.js'] };
 }
 // `ticketing`: temples that asked to open e-ticketing (the registry path, src/registry.ts), listed with the other requests so the Ministry
 // operator finds them where the desk sends them. Each row links to the temple's registry page, where the forward form is.

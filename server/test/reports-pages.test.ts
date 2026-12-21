@@ -194,3 +194,31 @@ test('amount in words follows the department wording, and the bar code carries t
   assert.equal(rupeesInWords(12050), 'ONE HUNDRED TWENTY RUPEES AND FIFTY PAISE ONLY');
   assert.match(barcode('KMO2612/03'), /aria-label="Bar code of KMO2612\/03"/);
 });
+
+test('temple logo: the Executive Officer uploads it on the Modules page; it shows on the receipt sheet; nobody else can change it', async () => {
+  const w = await world(), { h, sessions, today } = w;
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('synthetic-logo-bytes')]);
+  const eo = sessions.executiveOfficer;
+  const page = (await h.raw('/temple/modules', eo)).text;
+  assert.match(page, /data-logo-upload/);
+  assert.match(page, /data-temple-logo="none"/);
+  assert.match(page, /\/staff\/media-upload\.js/);
+  assert.equal((await h.raw('/temple/logo', eo)).headers['content-type'], 'image/png', 'the mytemple logo until one is uploaded');
+  assert.equal((await h.raw('/v1/temple-identity/logo', sessions.cashier, png, 'image/png')).status, 403);
+  assert.equal((await h.raw('/v1/temple-identity/logo', sessions.accountant, png, 'image/png')).status, 403);
+  assert.equal((await h.raw('/v1/temple-identity/logo', eo, Buffer.from('not a picture'), 'image/png')).status, 415);
+  assert.equal((await h.raw('/v1/temple-identity/logo', eo, png, 'image/jpeg')).status, 415, 'the type must match the file');
+  assert.equal((await h.raw('/v1/temple-identity/logo', eo, Buffer.concat([png, Buffer.alloc(1024 * 1024)]), 'image/png')).status, 400, 'over 1 MB');
+  const up = await h.raw('/v1/temple-identity/logo', eo, png, 'image/png');
+  assert.equal(up.status, 201, up.text);
+  assert.equal((await h.raw('/v1/temple-identity/logo', eo, png, 'image/png')).status, 200, 'same file again changes nothing');
+  const got = await h.raw('/temple/logo', sessions.accountant);
+  assert.equal(got.status, 200);
+  assert.ok(got.body.equals(png), 'the stored logo is served to the temple\'s own staff');
+  assert.match((await h.raw('/temple/modules', eo)).text, /data-temple-logo="1"/);
+  const sheetPage = (await h.raw(`/temple/reports/transactions?from=${today}&to=${today}`, eo)).text;
+  const link = /href="([^"]+&amp;txn=accommodation[^"]+)"/.exec(sheetPage)![1].replaceAll('&amp;', '&');
+  const drawer = (await h.raw(link, eo)).text;
+  assert.match(drawer, /<img src="\/temple\/logo"/);
+  assert.match(drawer, /src="\/staff\/art\/karnataka-emblem"/);
+});

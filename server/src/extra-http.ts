@@ -1,5 +1,6 @@
 // Routes added in pre-GCP batch 7, kept in one table so the shared router (src/http.ts) carries only small hooks: JSON writes (merged into the
 // hospitality route table), JSON reads, temple and Ministry pages, and public pages. Every service authorizes; this file only maps paths.
+import { readFile } from 'node:fs/promises';
 import { assetLifecyclePage, lifecycleAssetUrl, lifecycleDisposalUrl, lifecycleSpareUrl, lifecycleTagUrl, lifecycleTransferUrl, lifecycleUrl, lifecycleValuationUrl, publicTagPage } from './assets-lifecycle-pages.ts';
 import { workOrderUrl } from './assets-pages.ts';
 import type { Panel } from './drawer.ts';
@@ -106,6 +107,7 @@ function withContent(b: Body): Body {
 }
 // Raw-body uploads (image or CSV), read by src/http.ts up to the image size limit.
 export const extraUploads: Record<string, Upload> = {
+  '/v1/temple-identity/logo': async (h, s, _q, t, d) => { const r = await h.templeIdentity.setLogo(s, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
   '/v1/heritage/appraisals': async (h, s, q, t, d) => { const r = await records(h).attachAppraisal(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsItemUrl(r.appraisal.valuableId) }); },
   // Photo or document of an ornament: held for the intake form, or added to an item (?valuable=) from its drawer.
   '/v1/heritage/evidence': async (h, s, q, t, d) => { const r = await records(h).uploadEvidence(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, ...(r.file.valuableId ? { drawerUrl: heritageItemUrl(r.file.valuableId) } : {}) }); },
@@ -151,6 +153,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
 // Printable QR label (SVG) of one tag, for the custodian.
 export async function extraTempleFile(h: HospitalityServices, session: string, path: string, query: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string | Buffer; disposition?: string; filename?: string } | undefined> {
   { const file = await batch8TempleFile(h, session, path, query); if (file) return file; }
+  if (path === '/temple/logo') { const l = await h.templeIdentity.logo(session); return l ? { type: l.contentType, body: l.body, disposition: 'inline' } : { type: 'image/png', body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), disposition: 'inline' }; }
   { const r = /^\/temple\/reports\/report\.(csv|pdf)$/.exec(path); if (r) return reportFile(h.reports, session, query, r[1] as 'csv' | 'pdf'); }
   const b10 = await batch10TempleFile(h, session, path);
   if (b10) return b10;

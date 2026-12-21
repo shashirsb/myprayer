@@ -32,6 +32,8 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
   }
   // The mytemple logo (Karnataka map, temple tower and ribbon) has a clear background, so it is a PNG.
   if (name === 'mytemple-logo-large') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo-large.png', import.meta.url)), type: 'image/png' };
+  // The Government of Karnataka seal, cut from the department's own paper (Shashi, 2026-12-21), for the printed receipts.
+  if (name === 'karnataka-emblem') return { body: await readFile(new URL('../assets/staff/art/karnataka-emblem.png', import.meta.url)), type: 'image/png' };
   if (name === 'mytemple-logo') return { body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), type: 'image/png' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }

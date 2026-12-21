@@ -47,8 +47,8 @@ export const isDevoteeReceipt = (r: ReportRow) => devoteeTypes.has(r.type) || (d
 const dmy = (day: string) => day.split('-').reverse().join('-');
 const money = (m: number) => 'Rs. ' + (m / 100).toLocaleString('en-IN', { minimumFractionDigits: m % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const header = (temple: { name: string; registryCode: string; place?: string }, number: string, withBarcode: boolean) =>
-  `<div class="rc-head"><div class="rc-left"><img src="/staff/art/mytemple-logo" alt="" width="70" height="70">${withBarcode ? barcode(number) + `<p class="rc-no-code">${e(number)}</p>` : ''}</div>` +
-  `<div class="rc-mid"><p class="rc-kn"><b>ಕರ್ನಾಟಕ ಸರ್ಕಾರ</b> <span>Government of Karnataka</span></p><p class="rc-kn">ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p>` +
+  `<div class="rc-head"><div class="rc-left"><img src="/temple/logo" alt="" width="70" height="70">${withBarcode ? barcode(number) + `<p class="rc-no-code">${e(number)}</p>` : ''}</div>` +
+  `<div class="rc-mid"><p class="rc-kn rc-state"><b>ಕರ್ನಾಟಕ</b><img src="/staff/art/karnataka-emblem" alt="" width="34" height="34"><b>ಸರ್ಕಾರ</b></p><p class="rc-kn">ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p>` +
   `<p class="rc-temple">${e(temple.name)}</p>${temple.place ? `<p class="rc-kn rc-place"><b>${e(temple.place)}</b></p>` : ''}<p class="rc-code">Registry code ${e(temple.registryCode)}</p></div></div>`;
 const sign = `<div class="rc-eo"><p class="rc-kn"><b>ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿಗಳ ಪರವಾಗಿ</b></p><p>Executive Officer</p></div>`;
 // The department's footer: the donor's signature (receipts), the Executive Officer's signature block and the special notice.
