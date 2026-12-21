@@ -158,7 +158,11 @@ test('Every transaction: each row opens its details in the right drawer; every t
     } else {
       assert.match(r.text, /<button type="button" data-txn-print>Print \(A4\)<\/button>/, `${type} has Print (A4)`);
       assert.match(r.text, /data-txn-sheet="[^"]+"/);
-      assert.match(r.text, /Prepared by[\s\S]*Executive Officer/, 'signature lines on the sheet');
+      const format = /data-txn-format="(rc-receipt|rc-record)"/.exec(r.text)?.[1];
+      assert.equal(format, ['rent', 'hundi'].includes(type) ? 'rc-record' : 'rc-receipt', type);
+      if (type === 'room') assert.match(r.text, /class="rc-barcode"[\s\S]*ಕಾಣಿಕೆ ರಸೀದಿ - Receipt[\s\S]*RUPEES ONLY[\s\S]*ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿಗಳ ಪರವಾಗಿ/, 'devotee receipt format');
+      if (type === 'rent' || type === 'hundi') assert.match(r.text, /class="txn-sheet rc-sheet rc-record"[\s\S]*ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿಗಳ ಪರವಾಗಿ/, 'administrative format');
+      if (type === 'hundi') assert.match(r.text, /ಹುಂಡಿ ಪರ್ಖಾವಣೆ ನಡವಳಿ[\s\S]*ನೋಟುಗಳು[\s\S]*ನಾಣ್ಯಗಳು[\s\S]*Rs\. 500 x/, 'hundi count sheet');
     }
     seen.set(type, l);
   }
@@ -181,4 +185,12 @@ test('the transaction drawer and its A4 sheet: A4 page, row click and print scri
   const js = await readFile(new URL('../assets/staff/reports.js', import.meta.url), 'utf8');
   assert.match(js, /tr\[data-txn-row\]/);
   assert.match(js, /window\.print\(\)/);
+});
+
+test('amount in words follows the department wording, and the bar code carries the receipt number', async () => {
+  const { rupeesInWords, barcode } = await import('../src/reports-sheet.ts');
+  assert.equal(rupeesInWords(10100), 'ONE HUNDRED ONE RUPEES ONLY');
+  assert.equal(rupeesInWords(679939000), 'SIXTY SEVEN LAKH NINETY NINE THOUSAND THREE HUNDRED NINETY RUPEES ONLY');
+  assert.equal(rupeesInWords(12050), 'ONE HUNDRED TWENTY RUPEES AND FIFTY PAISE ONLY');
+  assert.match(barcode('KMO2612/03'), /aria-label="Bar code of KMO2612\/03"/);
 });

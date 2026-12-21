@@ -18,6 +18,7 @@ import type { FundAccess, Operation } from './fund-core.ts';
 import type { HospitalityStore } from './hospitality-store.ts';
 import type { FundStore } from './funds-store.ts';
 import { effectiveTotal } from './funds-store.ts';
+import { denominations } from './fund-policy.ts';
 import type { BookingStore, Receipt } from './bookings.ts';
 import { admissionTicketNumber } from './bookings.ts';
 import type { LedgerEntry } from './settlement.ts';
@@ -43,7 +44,7 @@ export type ReportRow = {
   day: string; at: string; quantity: number; amountMinor: number; refundMinor: number; netMinor: number;
   mode: string; counter: string; by: string; status: ReportStatus; channel: string; note: string;
   // Shown in the transaction drawer only: the fund it went to, who paid (never a donor's name), and the source record's own page when it has one.
-  fund?: string; party?: string; recordHref?: string;
+  fund?: string; party?: string; recordHref?: string; reference?: string; photoHref?: string; counted?: { label: string; paise: number; pieces: number }[]; place?: string; openedDay?: string;
 };
 export type TransactionType = { id: string; label: string };
 // 'in': money collected (receipts, tickets, fees). 'out': money paid (supplier, contractor and works bills, scholarship payouts). A report never
@@ -158,14 +159,16 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       truncated ||= list.length >= sourceLimit;
       for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
         status: d.status === 'voided' ? 'voided' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
-        fund: d.fund.name, party: d.donorKind === 'anonymous' ? 'Anonymous donor' : 'Named donor (the name is on the donation receipt)', recordHref: '/temple/donations/receipts/' + encodeURIComponent(d.id),
+        fund: d.fund.name, party: d.donorKind === 'anonymous' ? 'Anonymous donor' : d.donorDisplay, reference: d.paymentReference, photoHref: d.image ? '/temple/donations/receipts/' + encodeURIComponent(d.id) + '/image?v=' + d.image.version : undefined, recordHref: '/temple/donations/receipts/' + encodeURIComponent(d.id),
         note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
     }
     if (p.types.includes('hundi')) {
       const list = await options.funds.find('openings', { institution, openedAt: { $gte: istStart(p.from), $lte: istEnd(p.to) } }, sourceLimit);
       truncated ||= list.length >= sourceLimit;
       for (const o of list.filter(o => o.count)) rows.push(row({ module: 'donations', type: 'hundi', typeLabel: 'Hundi collection', item: 'Box ' + o.boxCode, number: o.number, at: o.openedAt,
-        amountMinor: effectiveTotal(o), status: o.status === 'counting' || o.status === 'awaiting_witness' ? 'pending' : 'completed', mode: 'Cash', by: o.count?.countedBy ?? o.preparedBy,
+        amountMinor: effectiveTotal(o), place: o.boxCode, openedDay: dayOfIso(o.openedAt), reference: o.acknowledgementNumber ?? o.remittance?.reference,
+        counted: denominations.map(dn => ({ label: dn.label, paise: dn.paise, pieces: (o.adjustments?.length ? o.adjustments[o.adjustments.length - 1].lines : o.count!.lines)[dn.key] ?? 0 })),
+        photoHref: o.image ? '/temple/hundi/openings/' + encodeURIComponent(o.id) + '/image?v=' + o.image.version : undefined, status: o.status === 'counting' || o.status === 'awaiting_witness' ? 'pending' : 'completed', mode: 'Cash', by: o.count?.countedBy ?? o.preparedBy,
         note: [o.status === 'remitted' && o.remittance ? 'Remitted ' + o.remittance.reference : o.status.replace('_', ' '), o.sealIntact ? '' : 'Seal not intact', o.adjustments?.length ? 'Adjusted after count' : ''].filter(Boolean).join(' · ') }));
     }
     return { rows, truncated };

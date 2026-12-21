@@ -9,6 +9,7 @@ import type { ReportQuery, Reports, ReportRow, SummaryModule, Totals } from './r
 import { reportPdf } from './reports-pdf.ts';
 import type { PdfRow } from './reports-pdf.ts';
 import { section } from './layout.ts';
+import { transactionSheet } from './reports-sheet.ts';
 import { longDay as weekdayLong, ministryLanding, reportsHome, todayPage, viewInfo, viewUrl } from './reports-board.ts';
 import type { View } from './reports-board.ts';
 
@@ -151,17 +152,12 @@ function transactionDrawer(r: ReportRow, t: Transactions, closeTo: string, back:
   const fields = txnFields(r, t, out);
   const dl = `<dl class="txn-fields" data-txn-fields>${fields.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>`;
   const a4 = !noA4.has(r.type);
-  const sheet = `<div class="txn-sheet" data-txn-sheet="${e(r.number)}"><header><div><p class="txn-temple">${e(t.temple.name)}</p><p class="txn-code">Registry code ${e(t.temple.registryCode)}</p></div>` +
-    `<div class="txn-title"><h2>${out ? 'Payment record' : 'Transaction record'}</h2><p class="txn-no">${e(r.number)}</p></div></header>` +
-    `<p class="txn-big"><span>${out ? 'Paid' : 'Net'}</span> ${rupees(r.netMinor)}</p>` + dl.replace('data-txn-fields', 'data-txn-sheet-fields') +
-    (r.status !== 'completed' ? `<p class="txn-flag">${e(statusText(r.status).toUpperCase())}</p>` : '') +
-    `<div class="txn-sign"><p>Prepared by (name, date)</p><p>Checked by accountant</p><p>Executive Officer</p></div>` +
-    `<footer><p>Printed ${e(stamp(t.generatedAt))} by ${e(t.by)} · mytemple reports · synthetic local build</p></footer></div>`;
+  const sheet = transactionSheet(r, { temple: t.temple, printed: stamp(t.generatedAt), by: t.by, out, statusLabel: statusText(r.status), fields });
   const source = recordLink(r);
   const printBlock = a4
     ? `<p class="txn-actions"><button type="button" data-txn-print>Print (A4)</button> <small>Prints this transaction on one A4 page, or choose Save as PDF.</small></p>${sheet}`
     : `<p class="note txn-ticket-note" data-txn-ticket-print>Seva and darshan tickets keep their own ticket printing (counter printing and approved reprints). No A4 print is offered for them here.</p>`;
-  const body = `<div class="txn-drawer" data-txn-drawer="${e(r.number)}"><p class="txn-big" data-txn-amount="${r.netMinor}"><span>${out ? 'Paid' : 'Net'}</span> ${rupees(r.netMinor)}</p>${printBlock}${dl}${source}</div>`;
+  const body = `<div class="txn-drawer" data-txn-drawer="${e(r.number)}"><p class="txn-big" data-txn-amount="${r.netMinor}"><span>${out ? 'Paid' : 'Net'}</span> ${rupees(r.netMinor)}</p>${printBlock}${r.photoHref ? `<figure class="txn-photo" data-txn-photo><img src="${e(r.photoHref)}" alt="Photo attached to ${e(r.number)}"><figcaption>Photo attached to this transaction</figcaption></figure>` : ''}${dl}${source}</div>`;
   return drawer({ id: 'txn-title', title: r.number, subtitle: `${r.typeLabel} · ${longDay(r.day)} ${time(r.at)}`, close: closeTo, back, backLabel: 'Every transaction', size: 'wide',
     status: `<span class="chip chip-${r.status === 'completed' ? 'ok' : r.status === 'pending' ? 'warn' : 'neutral'}">${e(statusText(r.status))}</span>`, body });
 }
