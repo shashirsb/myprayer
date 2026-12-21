@@ -1,4 +1,4 @@
-import { stateHeader } from './state-header.ts';
+import { stateHeader, a4Foot } from './state-header.ts';
 import { ministryCascade } from './ministry-line.ts';
 import { templeIdentifier } from './temple-profile.ts';
 import { guide } from './workflow.ts';
@@ -134,7 +134,7 @@ export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, 
     (r.replaces ? `<p class="note">Replaces voided receipt ${e(r.replaces.number)}.</p>` : '') +
     (r.image ? `<figure class="photo"><img src="/temple/donations/receipts/${encodeURIComponent(r.id)}/image?v=${r.image.version}" alt="Photo attached to receipt ${e(r.number)}"><figcaption>Receipt photo, version ${r.image.version}</figcaption></figure>` : '') +
     `<p class="refunded" data-no-admission>This is a donation receipt. It confers no darshan, seva or any other admission.</p>` +
-    `<footer><p>Printed ${e(ist(printedAt))} by ${e(printedBy)} · mytemple fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
+    `${a4Foot(true)}<footer><p>Printed ${e(ist(printedAt))} by ${e(printedBy)} · mytemple fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
 }
 
 // ---------------- Reconciliation ----------------

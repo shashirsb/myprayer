@@ -26,14 +26,15 @@ document.addEventListener('click', event => {
   if (!(event.target instanceof Element)) return;
   const row = event.target.closest('tr[data-txn-row]');
   if (row && !event.target.closest('a, button, input, select, label, summary')) { row.querySelector('a[data-txn-open]')?.click(); return; }
-  const print = event.target.closest('[data-txn-print]');
+  const print = event.target.closest('[data-txn-print], [data-report-print]');
   if (!print) return;
-  const sheet = print.closest('[data-txn-drawer]')?.querySelector('[data-txn-sheet]');
+  const sheet = print.dataset.reportPrint !== undefined ? document.querySelector(`[data-report-sheet="${CSS.escape(print.dataset.reportPrint)}"]`) : print.closest('[data-txn-drawer]')?.querySelector('[data-txn-sheet]');
   if (!sheet) return;
   document.getElementById('txn-print-root')?.remove();
   const root = document.createElement('div');
   root.id = 'txn-print-root';
   root.setAttribute('data-txn-print-root', sheet.dataset.txnSheet ?? '');
+  root.className = sheet.dataset.txnPage ?? '';
   root.innerHTML = sheet.outerHTML;
   document.body.append(root);
   document.body.classList.add('printing-txn');

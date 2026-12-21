@@ -2,7 +2,7 @@
 // the printable hundi count and remittance acknowledgement, corrections (void, void-and-reissue, count adjustment) and their decisions,
 // hundi box modification, sample donation certificates, the valuables register with custody history, variance alerts, the journal with
 // its trial balance, and the role-aware guidance shown while the fund module is not active. Forms go through drawer.js (JSON).
-import { stateHeader } from './state-header.ts';
+import { stateHeader, a4Foot } from './state-header.ts';
 import { randomBytes } from 'node:crypto';
 import { drawer, escapeHtml } from './drawer.ts';
 import { denominations, findCategories, rupees } from './fund-policy.ts';
@@ -194,7 +194,7 @@ export function acknowledgementPage(o: HundiOpening, templeName: string, registr
     (valuables.length ? `<section><h2>Non-cash finds</h2><table><thead><tr><th>Register no.</th><th>Item</th><th>Qty</th><th>Status</th></tr></thead><tbody>${valuables.map(v => `<tr><td>${e(v.registerNumber ?? '')}</td><td>${e(words(v.category))} · ${e(v.description)}</td><td>${v.quantity}</td><td>${e(words(v.status))}</td></tr>`).join('')}</tbody></table></section>` : '') +
     (withImage && o.image ? `<figure class="photo"><img src="${e(openingImageUrl(o.id, o.image.version))}" alt="Count photo for ${e(o.number)}"><figcaption>Count photo, version ${o.image.version}</figcaption></figure>` : '') +
     `<p class="note">Anonymous hundi offerings: no donor receipt is issued for this money. Exceptions: ${o.exceptions.map(x => `${e(words(x.kind))} (${e(x.status)})`).join(', ') || 'none'}.</p>` +
-    `<footer><p>Acknowledgement ${e(o.acknowledgementNumber ?? '')} · printed ${e(ist(printedAt))} by ${e(printedBy)} · mytemple fund collection · synthetic local build</p></footer></main>` +
+    `${a4Foot(false)}<footer><p>Acknowledgement ${e(o.acknowledgementNumber ?? '')} · printed ${e(ist(printedAt))} by ${e(printedBy)} · mytemple fund collection · synthetic local build</p></footer></main>` +
     (download ? '' : `<script src="/staff/receipt-a4.js"></script>`) + `</body></html>`;
 }
 
@@ -235,7 +235,7 @@ export function certificatePrintPage(v: Awaited<ReturnType<FundCertificates['pri
     `<dt>Receipt</dt><dd>${e(r.number)} · ${e(ist(r.issuedAt))}</dd><dt>Fund</dt><dd>${e(r.fund.name)}</dd><dt>Amount</dt><dd class="total">${rupees(r.amountMinor)}</dd><dt>Mode</dt><dd>${e(modeLabel[r.mode])}</dd>` +
     `<dt>Financial year</dt><dd>${e(cert.financialYear)}</dd><dt>Scheme</dt><dd>${e(policy.taxCertificate.scheme)}</dd><dt>Issued</dt><dd>${e(ist(cert.issuedAt))} by ${e(cert.issuedBy ?? '')} (requested by ${e(cert.requestedBy)})</dd></dl></section>` +
     `<p class="note">The format, wording, registration reference, eligible funds and modes and the cash limit are inputs awaiting departmental confirmation (policy ${e(cert.policy.version)}).</p>` +
-    `<footer><p>Printed ${e(ist(v.printedAt))} by ${e(v.printedBy)} · mytemple fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
+    `${a4Foot(false)}<footer><p>Printed ${e(ist(v.printedAt))} by ${e(v.printedBy)} · mytemple fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
 }
 
 // ---------------- Valuables register ----------------

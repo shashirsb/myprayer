@@ -1514,6 +1514,7 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
 .txn-ticket-note{border-left:6px solid #c8102e;background:#fff3c4;padding:10px 14px;border-radius:6px;color:#1a1a1a}
 .txn-sheet,#txn-print-root{display:none}
 @page txn{size:A4 portrait;margin:9mm}
+@page rpt{size:A4 landscape;margin:9mm}
 @media print{
   body.printing-txn>*:not(#txn-print-root),body.printing-txn dialog,body.printing-txn aside[data-drawer]{display:none!important}
   body.printing-txn{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -1607,7 +1608,24 @@ tr[data-txn-row] a[data-txn-open]{color:#1a1a1a;font-weight:700;text-decoration:
   #txn-print-root .rc-record .rc-flag{display:none}
   #txn-print-root .rc-record .rc-fine{border-top:3pt double #000}
   #txn-print-root .rc-record .rc-denom td{padding:1mm 2.5mm}
-}
+
+  /* A whole report: A4 landscape ledger, several pages, header row repeated. */
+  #txn-print-root.rpt{page:rpt}
+  #txn-print-root .rc-report{min-height:0;overflow:visible;break-inside:auto;page-break-inside:auto;padding:0}
+  #txn-print-root .rc-report .rc-top{grid-template-columns:22mm 1fr 70mm}
+  #txn-print-root .rc-report .rc-top .rc-logo{width:22mm;height:22mm}
+  #txn-print-root .rc-reportmeta{font-size:9pt;color:#333;margin:0 0 3mm}
+  #txn-print-root .rc-listing{font-size:8.5pt;table-layout:fixed}
+  #txn-print-root .rc-listing thead{display:table-header-group}
+  #txn-print-root .rc-listing thead th{padding:1.4mm 1.6mm;font-size:7.5pt}
+  #txn-print-root .rc-listing td{padding:1.2mm 1.6mm;word-break:break-word}
+  #txn-print-root .rc-listing tr{break-inside:avoid;page-break-inside:avoid}
+  #txn-print-root .rc-listing tr.rc-subtotal td{font-weight:700;background:#fffbea}
+  #txn-print-root .rc-listing tr.rc-total td{font-weight:800;background:#fff3c4;border-top:1.5pt solid #000}
+  #txn-print-root .rc-report .rc-sub{margin:4mm 0 1.5mm}
+  #txn-print-root .rc-report .rc-sigs{margin-top:14mm;break-inside:avoid}
+  #txn-print-root .rc-report .rc-special,#txn-print-root .rc-report .rc-fine{break-inside:avoid}
+  #txn-print-root .rc-report .rc-watermark{position:fixed!important;top:50%}}
 .txn-photo{margin:12px 0;max-width:420px}
 .txn-photo img{display:block;width:100%;height:auto;border:3px solid #1a1a1a;border-radius:6px}
 .txn-photo figcaption{font-size:13px;color:#444;margin-top:4px}

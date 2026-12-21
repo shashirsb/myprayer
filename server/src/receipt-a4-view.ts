@@ -1,4 +1,4 @@
-import { stateHeader } from './state-header.ts';
+import { stateHeader, a4Foot } from './state-header.ts';
 import { slotTimeLabel, isWholeDay } from './slots.ts';
 // A4 receipt with the attached receipt image, for a regular laser/inkjet printer (browser print or Print to PDF). It carries the receipt's
 // details and its payment-proof QR, the issued ticket numbers with their current copy, and the image. It never carries a ticket admission
@@ -35,6 +35,6 @@ export function a4ReceiptPage(input: { receipt: Receipt; image: ReceiptImage; ti
     `<section class="tickets"><h2>Tickets on this receipt</h2><table><thead><tr><th scope="col">Ticket number</th><th scope="col">Position</th><th scope="col">Copy in force</th></tr></thead>` +
     `<tbody>${rows || '<tr><td colspan="3">No tickets issued yet.</td></tr>'}</tbody></table>` +
     `<p class="note">Admission is by the printed ticket and its own QR. Replacement tickets need an approved reprint.</p></section>` +
-    `<footer><p>Printed ${escapeHtml(ist(input.printedAt))} by ${escapeHtml(input.printedBy)} · mytemple temple ticketing</p></footer></main>` +
+    `${a4Foot(true)}<footer><p>Printed ${escapeHtml(ist(input.printedAt))} by ${escapeHtml(input.printedBy)} · mytemple temple ticketing</p></footer></main>` +
     `<script src="/staff/receipt-a4.js"></script></body></html>`;
 }

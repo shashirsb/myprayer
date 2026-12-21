@@ -55,7 +55,8 @@ test('the four short pages run their own report by default and keep one form, an
   assert.match(tickets, /<h1[^>]*>Seva and darshan tickets<\/h1>/);
   assert.ok(tickets.includes('data-ticket-type="seva"') && tickets.includes('data-ticket-type="darshan"'), 'one block per type');
   assert.match(tickets, /data-summary-line="darshan:Morning Darshan:2:15000"/);
-  assert.match(tickets, /report\.pdf\?report=summary&amp;module=eticket&amp;from=[\d-]+&amp;to=[\d-]+&amp;type=seva/, 'Seva has its own download');
+  assert.match(tickets, /data-report-print="seva"[\s\S]*Seva print \(A4\)/, 'Seva has its own A4 print');
+  assert.match(tickets, /report\.csv\?report=summary&amp;module=eticket&amp;from=[\d-]+&amp;to=[\d-]+&amp;type=seva/, 'Seva has its own CSV download');
   const list = (await h.raw(`/temple/reports/transactions?from=${today}&to=${today}`, eo)).text;
   assert.match(list, /<h1[^>]*>Every transaction<\/h1>/);
   assert.match(list, /data-transaction="[^"]+:completed"/);

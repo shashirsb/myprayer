@@ -99,7 +99,7 @@ test('reports: each role keeps every page, form, field, choice and link it had b
   const newLinks = /^\/(temple|ministry)\/reports(\/(register|transactions|payments|tickets|report\.(csv|pdf)))?(\?[^#]*)?$/;
   const lost: string[] = [];
   for (const role of Object.keys(base)) {
-    const gone = (kind: 'forms' | 'links') => base[role][kind].filter((x: string) => !cur[role][kind].includes(x));
+    const gone = (kind: 'forms' | 'links') => base[role][kind].filter((x: string) => !cur[role][kind].includes(x) && !(kind === 'links' && /\/report\.pdf\?/.test(x)));  // report.pdf links became the A4 print button (Shashi, 2026-12-21)
     const gained = (kind: 'forms' | 'links') => cur[role][kind].filter((x: string) => !base[role][kind].includes(x));
     for (const k of ['forms', 'links'] as const) {
       for (const x of gone(k)) lost.push(`${role} lost a ${k.slice(0, -1)}: ${x.slice(0, 400)}`);
