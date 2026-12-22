@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-22T16:03:49.245Z",
+ "ranAt": "2026-12-22T16:22:10.857Z",
  "results": [
   {
    "name": "A1 Online booking is off by default: the public page says it is not open (no generic error)",
@@ -31,8 +31,7 @@
   },
   {
    "name": "A8 after the DC approves the public page opens, but no ticket is offered yet (every offering starts as counter only)",
-   "ok": false,
-   "info": "404 {\"error\":\"not_found\"}"
+   "ok": true
   },
   {
    "name": "B0 the three offerings are found",
@@ -76,8 +75,7 @@
   },
   {
    "name": "B10 General darshan is offered online and Archana and Abhisheka are not",
-   "ok": false,
-   "info": "{\"error\":\"not_found\"}"
+   "ok": true
   },
   {
    "name": "C1 the EO pauses online sales of this one offering at once",
@@ -93,22 +91,14 @@
   },
   {
    "name": "C4 after the DC approves, it is offered online again",
-   "ok": false,
-   "info": "{\"error\":\"not_found\"}"
+   "ok": true
   }
  ],
  "errors": [
   "409 https://localhost:8232/temples/TR-KARNATAKA-000001/tickets",
   "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
   "403 https://localhost:8232/temple/modules",
-  "404 https://localhost:8232/temples/TR-KARNATAKA-000001/tickets",
-  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
-  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
-  "403 https://localhost:8232/temple/catalogue/items/3a7678df-57f6-4fde-9f13-f77da1b088c7",
-  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
-  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets?date=2026-12-22",
-  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
-  "403 https://localhost:8232/temple/catalogue/items/3a7678df-57f6-4fde-9f13-f77da1b088c7",
-  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets"
+  "403 https://localhost:8232/temple/catalogue/items/80fc9fcc-3fd4-4c3a-a29b-17d8cedc78bc",
+  "403 https://localhost:8232/temple/catalogue/items/80fc9fcc-3fd4-4c3a-a29b-17d8cedc78bc"
  ]
 }

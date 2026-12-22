@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-22T16:08:19.459Z",
+ "ranAt": "2026-12-22T16:23:27.299Z",
  "results": [
   {
    "name": "D1 a devotee books 2 places of General darshan online and gets a booking number and a payment step",
@@ -10,9 +10,8 @@
    "ok": true
   },
   {
-   "name": "D3 the administrator's days page counts the online sale against tomorrow's day (shared inventory)",
-   "ok": false,
-   "info": ""
+   "name": "D3 the administrator's days page counts the 2 online places against tomorrow's day (shared inventory)",
+   "ok": true
   },
   {
    "name": "E0 a second booking is made and left unpaid (a reservation exists)",
@@ -44,8 +43,7 @@
   },
   {
    "name": "F1 after the DC approves again, online booking is back and the approved offering is offered",
-   "ok": false,
-   "info": "{\"status\":200,\"body\":\"{\\\"temple\\\":{\\\"registryCode\\\":\\\"TR-KARNATAKA-000001\\\",\\\"name\\\":\\\"Sri Vishnu Saraswathy Temple\\\"},\\\"date\\\":\\\"2026-12-23\\\",\\\"upiPay\\\":false,\\\"open\\\":true,\\\"rules\\\":{\\\"maxPerBooking\\\":6,\\\"groupMax\\\":30,\\\"freeCategories\\\":[\\\"child\\\",\\\"disabled\\\",\\\"escort\\\"],\\\"maxFreePerBooking\\\":2,"
+   "ok": true
   }
  ],
  "errors": [
