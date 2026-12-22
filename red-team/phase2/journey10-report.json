@@ -1,6 +1,6 @@
 {
- "pass": 14,
- "fail": 1,
+ "pass": 15,
+ "fail": 0,
  "log": [
   {
    "id": "K00",
@@ -40,7 +40,7 @@
   },
   {
    "id": "K-approvals",
-   "name": "approvals: 6 page(s), 70 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "name": "approvals: 11 page(s), 140 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
    "ok": true,
    "info": ""
   },
@@ -64,7 +64,7 @@
   },
   {
    "id": "K-lifecycle-history",
-   "name": "lifecycle-history: 13 page(s), 187 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "name": "lifecycle-history: 26 page(s), 374 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
    "ok": true,
    "info": ""
   },
@@ -76,7 +76,7 @@
   },
   {
    "id": "K-security-activity",
-   "name": "security-activity: 1 page(s), 3 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "name": "security-activity: 1 page(s), 6 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
    "ok": true,
    "info": ""
   },
@@ -88,9 +88,9 @@
   },
   {
    "id": "K05",
-   "name": "The very long name is not cut: every word of it appears in the register PDF",
-   "ok": false,
-   "info": "       Staff register\n       Synthetic Report Temple · 22 December 2026\n       Everyone listed at the temple, with whether they can sign in.\n\nName                                                         Sign-in    Status    Roles now             Added by              Added on\n                                                             name\nಅನಂತ ಪದ್ಮನಾಭ ಎಂ 16                                           syn-rep-   Active    Staff administrator   ಶ್ರೀಮತಿ               22 Dec\n                        "
+   "name": "The very long name (Kannada and English) wraps inside its cell and is not cut: every part of it is in the PDF, no cell is clipped",
+   "ok": true,
+   "info": ""
   }
  ],
  "errors": []

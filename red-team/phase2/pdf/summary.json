@@ -21,8 +21,8 @@
  },
  {
   "kind": "approvals",
-  "pages": 6,
-  "rows": 70,
+  "pages": 11,
+  "rows": 140,
   "hasKn": true,
   "knEmbedded": true,
   "footer": true,
@@ -61,8 +61,8 @@
  },
  {
   "kind": "lifecycle-history",
-  "pages": 13,
-  "rows": 187,
+  "pages": 26,
+  "rows": 374,
   "hasKn": true,
   "knEmbedded": true,
   "footer": true,
@@ -82,7 +82,7 @@
  {
   "kind": "security-activity",
   "pages": 1,
-  "rows": 3,
+  "rows": 6,
   "hasKn": true,
   "knEmbedded": true,
   "footer": true,

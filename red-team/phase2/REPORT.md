@@ -57,13 +57,13 @@ Found while testing: the one-menu profile returned no assignments for a temporar
 | Round 2: evidence check (`dev/red-team/check-evidence.mjs`) | clean: no recovery codes, keys, tokens or DC password in `red-team/` |
 | Restart persistence (`restart-check`) | no problems, 5 accounts, 1 temple, evidence unchanged |
 | Phase 2 journey 3 (idle expiry, 75 s) | 5 of 5. The first run failed and found a real defect: the notification bell's 60 s refresh counted as activity and kept idle sessions alive. Fixed (`workload.js` sends the poll header) |
-| Server unit and integration suite | 1119 of 1119 pass (`MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts`) |
+| Server unit and integration suite | 1131 of 1131 pass (round 3 final run: 1130, then one workflow-coverage test named three new forms; fixed and that file rerun: 5 of 5) (`MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts`) |
 | `tsc --noEmit` | clean |
 
 ## Not done in Phase 2 (stated plainly)
 - Real multi-factor, face recognition and live SMS delivery are deferred by decision; password sign-in and the simulated camera were tested and nothing here claims a live integration.
-- EO replacement and rehire ARE now exercised in the browser (journey 7, round 2). A person with seats at two temples and a transfer between temples are NOT built: a staff account has one home temple, and moving a person is remove-then-add (DD-23, pending the department). Because of that, a temple administrator's reset, suspension or session end can only ever reach people of that temple (tested); there is no identity that spans temples to protect or to over-reach.
-- Acting arrangements are exercised through the form (limits, required fields) and unit tests. A full delegation through the browser needs an EO authority order marked delegable, which the golden EO does not hold (DD-03 is pending).
+- EO replacement and rehire are exercised in the browser (journey 7). A person with seats at several temples is built in round 3 (journey 8, DD-23). A transfer is two governed steps, each recorded (the destination brings the person, the origin releases the seat); there is no single "transfer" screen with an effective date and a destination-acceptance step. DD-23 lists that as an open department decision.
+- Delegation in the browser (journey 9) covers the grant from the Staff access page, limits, no pass-on, take-back at once, expiry in an open session and the Delegations report. It stops short of the delegate making an actual decision: no module is enabled in a disposable temple and role approvals are, by rule, never handed over. The amount limit, own-request and expiry rules for a delegated decision are tested at server level (`test/identity-governance.test.ts`); each module's regression must repeat the browser step once that module is enabled.
 - The "protocol-level" tests (direct calls) ran against the isolated Red Team stack, never in place of a browser workflow.
 - Recovery for the District Commissioner uses saved codes as an interim mechanism (DD-15).
 
@@ -102,3 +102,21 @@ node dev/red-team/verify-clean.mjs --phase2
 | Regression obligations for disabled modules | No module is enabled in the golden environment (0). Each module phase must rerun journeys 1, 2 and 7 after enabling its module, because module administrator roles and the Unassigned report change with it |
 
 Model log for round 2: Sonnet 5.5 for implementation and browser testing; research for round 2 reused the Fable brief.
+
+## Round 3 (Shashi's multi-temple requirement and ChatGPT's remaining items)
+Shashi's requirement of 2026-12-22, shared with ChatGPT first and approved by it: a person, an EO or anybody, can hold seats at several temples; everything is assigned to the role; a temple drop-down appears automatically for such a person.
+
+| Item | What was done | Evidence |
+| --- | --- | --- |
+| Seats at several temples | One account and one identity, one seat per temple. Sign-in asks which temple to work in; a "Working temple" drop-down appears automatically for people with seats at two or more temples and disappears when only one is left. Switching moves the menu, roles, approvals, reports and branding. | journey 8 (22 checks), `test/identity-governance.test.ts` |
+| Two tabs | Every change sent from a page carries the temple it was opened for; the server refuses it with guidance if the session has since moved to another temple. | journey 8, M11 |
+| Bringing an existing person | The destination's officer finds the person by sign-in name (only the name is shown), chooses roles, the usual approval applies, authority is not carried over. | journey 8, M06-M08 |
+| Pausing or ending one role | Pause or reinstate one seat (reason and own password); removal of one seat keeps the other temple's seat and live sessions. Who may act follows DD-24. | journey 8, M12-M20, unit tests |
+| Whole-account actions | Reset or suspend of a person with seats at more than one temple needs a District Commissioner covering every district (`identity_authority_required`). | journey 8 M16, unit tests |
+| Authentication write failures | Lockout recording, temporary-password setting, recovery-code issue and redemption now fail closed when the store refuses a write or loses a race; fault-injection and concurrency tests added. | `test/password-credentials.test.ts` |
+| Delegation | The department's order for an EO carries a "may be handed over" tick, off by default. Browser journey: grant, limits, no pass-on, take-back at once, expiry in an open session, report, audit. Role approvals can never be handed over (server refuses). | journey 9 (26 checks), unit test for limit, own request, expiry |
+| Kannada PDFs | The print page now serves the Noto Sans Kannada font itself, so Kannada renders on any machine. Nine reports run over 45 people with Kannada names, one very long mixed name and several roles each: Kannada text present and font embedded, logo and heading, "page n of N" on every page, heading row repeated, no cell clipped. PDFs and page images are kept in `red-team/phase2/pdf/`. | journey 10, `pdf/summary.json` |
+| Concurrent grants | Existing server tests cover two approvals of one request at the same moment (one seat only) and the rule that nobody decides a request they started. A new browser test for two people granting at once was not written. | `test/lifecycle-roster.test.ts` |
+| Not covered | Module enabled at one temple only and notifications scoped to the selected temple are not separately exercised, because no module is enabled in this phase; each module's regression must include them. The single transfer screen is a pending department decision (DD-23). | |
+
+Final regression (one run, from `reset.sh`): Phase 0 clean and browser all pass; Phase 1 journeys 26/26, 38/38, 11/11; Phase 2 journeys 1 (30/30), 2 (24/24), 2b (3/3), 3 idle (5/5), 4 (12/12), 5 (9/9), 6 (22/22), 6b (11/11), 7 (24/24), 8 (22/22), 9 (26/26); journey 10 (Kannada PDFs) 15/15 in a separate rerun after fixing my test name, which was longer than the form's 80-letter limit. Restart check clean; `verify-clean --phase2` after every disposable journey: 1 temple, 1 DC, 1 EO, 1 administrator, 2 workers, 5 people, 0 modules; evidence check clean. The Fable research brief is in `red-team/phase2/research-brief.md`.

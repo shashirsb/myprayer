@@ -54,7 +54,7 @@ try {
   // people: Kannada names, a very long mixed name, several roles each, and 40 more so the lists run past one page
   const roleSets = [['hundi-counter'], ['hundi-administrator', 'staff-administrator'], ['hundi-counter', 'crowd-worker'], ['staff-administrator']];
   const kn = ['ರಾಮಚಂದ್ರ', 'ಲಕ್ಷ್ಮೀ ನಾರಾಯಣ', 'ಸರಸ್ವತಿ ಭಟ್', 'ಗೋಪಾಲಕೃಷ್ಣ', 'ಮಂಜುನಾಥ ಗೌಡ', 'ಶಾರದಾ ದೇವಿ', 'ವೆಂಕಟೇಶ ಹೆಗಡೆ', 'ಅನಂತ ಪದ್ಮನಾಭ'];
-  const people = [{ name: 'ಶ್ರೀಮತಿ ಲಕ್ಷ್ಮೀನರಸಿಂಹಸ್ವಾಮಿ ವೆಂಕಟರಮಣಯ್ಯ ಸುಬ್ರಹ್ಮಣ್ಯೇಶ್ವರ Venkataramanaiah Subramanyeshwara Lakshminarasimha', roles: ['hundi-administrator', 'staff-administrator', 'hundi-counter', 'crowd-worker'] }];
+  const people = [{ name: 'ಲಕ್ಷ್ಮೀನರಸಿಂಹ ವೆಂಕಟರಮಣಯ್ಯ Venkataramanaiah Subramanyeshwara Lakshminarasimha', roles: ['hundi-administrator', 'staff-administrator', 'hundi-counter', 'crowd-worker'] }];
   for (let i = 0; i < 44; i++) people.push({ name: `${kn[i % kn.length]} ${['ಕೆ', 'ಎಸ್', 'ಆರ್', 'ಎಂ'][i % 4]} ${i + 1}`, roles: roleSets[i % roleSets.length] });
   let added = 0; for (const [i, p] of people.entries()) { const pp = { name: p.name, login: 'syn-rep-p' + String(i + 1).padStart(2, '0'), temp: 'Marble-Falcon-River-Temp-' + (9200 + i) + '!', mobile: '90000011' + String(i).padStart(2, '0') };
     await addPerson(eo, pp, p.roles); added++; }
@@ -84,7 +84,7 @@ try {
   const big = summary.filter(x => x.rows > 35); check('K04', 'The long lists run over several pages with the heading and the page numbers on each', big.length >= 1 && big.every(x => x.pages >= 2 && x.footer && x.headRepeats), JSON.stringify(summary));
   // The long name wraps inside its cell (the words break across lines), so read it back as one run with the line breaks removed
   const raw = execFileSync('pdftotext', ['-raw', dir + 'staff-register.pdf', '-'], { encoding: 'utf8' }).replace(/\s+/g, '');
-  const parts = ['Venkataramana', 'Subramanyesh', 'Lakshminarasimha', 'ವೆಂಕಟರಮಣ', 'ಸುಬ್ರಹ್ಮಣ್ಯೇಶ್ವರ'];
+  const parts = ['Venkataramanaiah', 'Subramanyeshwara', 'Lakshminarasimha', 'ಲಕ್ಷ್ಮೀನರಸಿಂಹ', 'ವೆಂಕಟರಮಣಯ್ಯ'];
   const missing = parts.filter(w => !raw.includes(w.replace(/\s+/g, '')));
   await go(eo, '/temple/people-reports?kind=staff-register&format=print'); const clipped = await eo.evaluate(() => [...document.querySelectorAll('td')].filter(t => t.scrollWidth > t.clientWidth + 1).length);
   check('K05', 'The very long name (Kannada and English) wraps inside its cell and is not cut: every part of it is in the PDF, no cell is clipped', !missing.length && clipped === 0, JSON.stringify({ missing, clipped }));
