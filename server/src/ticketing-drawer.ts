@@ -2,6 +2,7 @@ import { drawer, escapeHtml } from './drawer.ts';
 import { ticketingRefusal } from './registry.ts';
 import type { TicketingSettings } from './registry.ts';
 import type { CatalogueEntry, Tariff } from './ticketing.ts';
+import { onlineStatus } from './ticketing.ts';
 import { catalogueForm, eligibilityBlock, reviewHistory } from './catalogue-drawer.ts';
 import { reviewOf } from './offerings.ts';
 import { reviewLabel } from './catalogue-drawer.ts';
@@ -251,6 +252,22 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     (pending ? `<dt>Pending change</dt><dd data-image-pending="${pending.imageAttachmentRequired}">${yesNoLabel(pending.imageAttachmentRequired)} · proposed by ${escapeHtml(pending.proposedBy)} · ${escapeHtml(pending.reason)}</dd>` : '') + '</dl>' +
     `<p class="note">${direct ? 'This offering has not been approved for sale, so a change applies at once.' : extras?.team?.eoFinal ? 'A different person acting as Executive Officer must approve the change.' : 'A change needs approval by an appointed administrator other than the proposer.'} Existing orders and receipts keep the setting they were made under.</p>` +
     settingEdit + settingDecide + '</section>';
+  // Online booking for this offering (default: counter only). Administrator asks, the EO approves, then the District Commissioner.
+  const onlineState = onlineStatus(item), po = item.pendingOnline;
+  const onlineLabel: Record<string, string> = { counter_only: 'Counter only', approval_pending: 'Online approval pending', enabled: 'Online enabled', suspended: 'Online paused' };
+  const itemField = `<input type="hidden" name="item" value="${escapeHtml(item.id)}">`;
+  const who = !po ? '' : po.eo ? 'Waiting for the District Commissioner.' : po.resume ? 'Waiting for the District Commissioner.' : 'Waiting for the Executive Officer, then the District Commissioner.';
+  const onlineAsk = propose && open && !po && !item.online?.suspended ? form('items/online', itemField + `<input type="hidden" name="enable" value="${item.online?.enabled ? 'no' : 'yes'}">` + reasonField,
+    item.online?.enabled ? 'Ask to stop online booking' : 'Ask to enable online booking') : '';
+  const onlineDecide = po && !po.eo && !po.resume && open && permissions.includes('tariff.approve') && po.proposedBy !== extras?.team?.me ? ['approve', 'reject'].map(decision => form('items/online/decide',
+    itemField + `<input type="hidden" name="decision" value="${decision}">` + reasonField, decision === 'approve' ? 'Approve online booking change' : 'Reject online booking change')).join('') : '';
+  const onlinePause = open && permissions.includes('tariff.approve') && !po && item.online?.enabled && !item.online.suspended ? form('items/online/suspend', itemField + reasonField, 'Pause online booking now') : '';
+  const onlineResume = open && permissions.includes('tariff.approve') && !po && item.online?.suspended ? form('items/online/suspend', itemField + '<input type="hidden" name="resume" value="true">' + reasonField, 'Ask to resume online booking') : '';
+  const onlineSection = `<section class="online-setting" data-online-setting="${onlineState}"><div class="tariff-heading"><h3>Online booking</h3>${chip(onlineLabel[onlineState], onlineState === 'enabled' ? 'ok' : onlineState === 'suspended' ? 'danger' : 'neutral')}</div>` +
+    '<p class="note">Counters always sell this offering. Devotees can book it online only when the temple’s Online booking is open and this offering is approved for it.</p>' +
+    (po ? `<p data-online-pending="${po.enable ? 'enable' : 'disable'}">${po.resume ? 'Resume' : po.enable ? 'Enable' : 'Stop'} requested by ${escapeHtml(po.proposedBy)} · ${escapeHtml(po.reason)}<br>${who}</p>` : '') +
+    (item.online?.suspended ? `<p data-online-paused>Paused by ${escapeHtml(item.online.suspended.by)} · ${escapeHtml(item.online.suspended.reason)}</p>` : '') +
+    onlineAsk + onlineDecide + onlinePause + onlineResume + '</section>';
   const status = reviewOf(item).status;
   const submit = permissions.includes('catalogue.offering.submit') && (!extras?.team?.eoFinal || (item.tariffs.some(t=>t.approval) && item.createdBy !== extras.team.me)) && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
     ? catalogueForm('offerings/submit', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + reasonField, 'Submit for Ministry review', 'submit') : '';
@@ -266,6 +283,6 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
       `<div class="tariff-grid">${pastNotice}${revisions.map(r => `<div class="rate-review"${r.anchor}>${r.summary}${r.decisionCard}</div>`).join('')}` +
       `<div class="rate-review"${last?.anchor ?? ''}><div class="rate-stack">${last?.summary ?? ''}` +
       `<div class="rate-followup">${activeRate}${proposal}<p>${link(itemUrl(item.id) + '/slots', 'Slots and capacity')}</p></div></div>` +
-      `<div class="rate-stack">${last?.decisionCard ?? ''}<div class="rate-policies">${settingSection}${offering}</div></div></div></div>`,
+      `<div class="rate-stack">${last?.decisionCard ?? ''}<div class="rate-policies">${settingSection}${onlineSection}${offering}</div></div></div></div>`,
     close, back: catalogueUrl, backLabel: 'Tickets and prices' });
 }

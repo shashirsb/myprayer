@@ -39,6 +39,15 @@ export function reviewHistory(item: CatalogueItem, compact = false) {
 }
 
 // Ministry: statewide definitions (publisher) and the review queue for local offerings (reviewer). No temple tariffs are shown.
+// The District Commissioner's decision on an offering's online-booking request (after the Executive Officer, or a resume asked by the EO).
+const onlineRequest = (item: CatalogueItem) => {
+  const po = item.pendingOnline;
+  if (!po || !(po.eo || po.resume)) return '';
+  const f = (decision: 'approve' | 'reject', label: string) => `<form data-drawer-form data-form="online-${decision}" action="/v1/ticketing/items/online/decide" method="post">` +
+    hidden('item', item.id) + hidden('decision', decision) + reasonField + `<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
+  return `<section data-online-request="${po.resume ? 'resume' : po.enable ? 'enable' : 'disable'}"><h3>Online booking request</h3><p>${po.resume ? 'Resume online booking' : po.enable ? 'Enable online booking' : 'Stop online booking'} · asked by ${escapeHtml(po.proposedBy)} · ${escapeHtml(po.reason)}` +
+    (po.eo ? `<br>Approved by the Executive Officer (${escapeHtml(po.eo.by)}): ${escapeHtml(po.eo.reason)}` : '') + '</p>' + f('approve', 'Approve online booking') + f('reject', 'Reject online booking') + '</section>';
+};
 export function ministryCatalogueDrawer(options: {
   permissions: string[]; scopeLabel: string; view: string | null; definitions: Definition[];
   definition?: { definition: Definition; versions: DefinitionVersion[] }; queue: { item: CatalogueItem; temple: TempleRecord }[]; offering?: string | null;
@@ -59,7 +68,7 @@ export function ministryCatalogueDrawer(options: {
       body: `<dl><dt>Temple</dt><dd>${escapeHtml(temple.name)} (${escapeHtml(identifier(temple))})</dd><dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd>` +
         `<dt>Service type</dt><dd>${escapeHtml(item.kind)}</dd><dt>Receipt photo</dt><dd>${item.imageAttachmentRequired ? 'Required before printing' : 'Not required'}</dd></dl>` + reviewHistory(item) +
         '<p class="note">This decision applies to this temple only. Its local prices are approved separately by the temple.</p>' +
-        (reviewOf(item).status === 'submitted' ? decide('approve', 'Approve offering') + decide('reject', 'Reject offering') : '') });
+        (reviewOf(item).status === 'submitted' ? decide('approve', 'Approve offering') + decide('reject', 'Reject offering') : '') + onlineRequest(item) });
   }
   if (definition) {
     const d = definition.definition;
@@ -86,6 +95,6 @@ export function ministryCatalogueDrawer(options: {
         chip(d.status, d.status === 'published' ? 'ok' : 'neutral')]) }) + '</section>' : '';
   const pending = reviewer ? '<section class="section"><div class="section-head"><h2>Local offerings awaiting review</h2></div>' +
     table({ caption: 'Local offerings awaiting review', head: ['Offering', 'Type', 'Temple', 'Identifier'], empty: 'No offerings are awaiting review in your scope.', attrs: 'data-review-queue',
-      rows: queue.map(q => [`<a href="${escapeHtml(offeringUrl(q.item.id))}">${escapeHtml(q.item.name)}</a>`, escapeHtml(q.item.kind), escapeHtml(q.temple.name), `<code>${escapeHtml(identifier(q.temple))}</code>`]) }) + '</section>' : '';
+      rows: queue.map(q => [`<a href="${escapeHtml(offeringUrl(q.item.id))}">${escapeHtml(q.item.name)}</a>${q.item.pendingOnline && reviewOf(q.item).status !== 'submitted' ? ' · online booking request' : ''}`, escapeHtml(q.item.kind), escapeHtml(q.temple.name), `<code>${escapeHtml(identifier(q.temple))}</code>`]) }) + '</section>' : '';
   return drawer({ id: 'catalogue-title', title: 'Darshan and seva catalogue', subtitle: scopeLabel, close: '/ministry', body: defs + pending });
 }

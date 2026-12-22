@@ -32,7 +32,7 @@ import type { TempleRecord } from './registry.ts';
 import type { Hold, Slot, SlotStore } from './slots.ts';
 import { isWholeDay, slotStart, slotTimeLabel } from './slots.ts';
 import type { CatalogueItem, Tariff } from './ticketing.ts';
-import { localDay } from './ticketing.ts';
+import { localDay, onlineBookable } from './ticketing.ts';
 
 // What the ticket path needs from ticketing (wired by src/hospitality-services.ts from main.ts, dev/demo.ts and the tests).
 export type TicketLink = {
@@ -184,6 +184,8 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     const item = await t.items.item(slot.itemId);
     const elig = item ? await eligibility(item, temple, slot.date) : null;
     if (!item || !elig?.eligible) return refuse('offering_not_eligible', 409, slot.id, { reasons: (elig?.reasons ?? ['offering_not_found']).join(',') });
+    // Online booking is per offering: only an item approved for it (and not paused by the EO) is bookable by a devotee. Counters are unaffected.
+    if (!staff && !onlineBookable(item)) return refuse('offering_not_online', 409, slot.id);
     const tariff = elig.tariff!;
     const id = randomUUID();
     const expiresAt = new Date(Math.min(now.getTime() + s.settings.publicHoldMinutes * 60_000, Date.parse(startsAt))).toISOString();
@@ -302,6 +304,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       const prices = [];
       for (const item of await link().items.list({ institution: temple.id, jurisdiction: temple.jurisdiction })) {
         if (date < localDay(now)) break;
+        if (!onlineBookable(item)) continue;
         // The HTML calendar uses the same catalogue snapshot as today's prices.
         // Only the selected day needs inventory and waitlist counts.
         const t = link();
@@ -427,6 +430,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       const now = op.at, t = link();
       const result = [];
       for (const item of await t.items.list({ institution: temple.id, jurisdiction: temple.jurisdiction })) {
+        if (!onlineBookable(item)) continue;
         const slots = (await t.slots.slots(temple.id, item.id)).filter(s => s.status === 'open' && slotStart(s) > now.toISOString());
         if (!slots.length) continue;
         const [tariffs, definition] = await Promise.all([t.items.revisions(item), item.definitionId ? t.definition(item.definitionId) : Promise.resolve(null)]);

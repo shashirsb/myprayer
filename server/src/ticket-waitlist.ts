@@ -18,7 +18,7 @@ import { Refusal, Retry, addDays, keyPattern, uuidPattern } from './hospitality-
 import type { HospitalityStore } from './hospitality-store.ts';
 import type { PublicTickets, TicketLink } from './public-tickets.ts';
 import type { RegistryStore } from './registry.ts';
-import { localDay } from './ticketing.ts';
+import { localDay, onlineBookable } from './ticketing.ts';
 
 export type WaitlistOptions = DevoteeOptions & { tickets?: TicketLink; publicTickets: PublicTickets };
 type TempleRecord = NonNullable<Awaited<ReturnType<RegistryStore['temple']>>>;
@@ -120,6 +120,7 @@ export function makeTicketWaitlist(store: HospitalityStore, access: FundAccess, 
     // Only a slot that cannot take the places online now (otherwise book).
     if (await pt.onlineFree(slot, at) >= quantity) return refuse('places_available', 409, slot.id);
     const item = await link().items.item(slot.itemId);
+    if (!item || !onlineBookable(item)) return refuse('offering_not_online', 409, slot.id);
     const run = async (tx: Parameters<Parameters<typeof store.transact>[0]>[0]) => {
       const open = await tx.find('ticketWaitlist', { slotId: slot.id, open: true });
       if (open.length >= s.settings.waitlistMaxPerSlot) throw new Refusal('waitlist_full', 409);

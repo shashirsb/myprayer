@@ -3776,6 +3776,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const result = await (path.endsWith('/decide') ? ticketing.decideSetting(session, body) : ticketing.changeSetting(session, body));
           return respond(res, 200, { setting: result, drawerUrl: itemUrl(result.id) });
         }
+        case '/v1/ticketing/items/online':
+        case '/v1/ticketing/items/online/decide':
+        case '/v1/ticketing/items/online/suspend': {
+          if (!ticketing) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = await (path.endsWith('/decide') ? ticketing.decideOnline(session, body) : path.endsWith('/suspend') ? ticketing.suspendOnline(session, body) : ticketing.proposeOnline(session, body));
+          return respond(res, 200, { online: result, drawerUrl: itemUrl(result.id) });
+        }
         case '/v1/ticketing/items':
         case '/v1/ticketing/tariffs':
         case '/v1/ticketing/tariffs/approve': {

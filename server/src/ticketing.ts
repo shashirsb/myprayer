@@ -28,8 +28,17 @@ export type CatalogueItem = TempleScope & {
   settingsVersion?: number;
   // M03-02 (pre-GCP batch 6): public description and duration, set only through an approved revision (src/offering-revisions.ts).
   description?: string; durationMinutes?: number; revisedBy?: string; revisedAt?: string; revisionNumber?: string;
+  // Online booking per offering (Shashi 2026-12-22, ChatGPT-approved): off for every item until the administrator's request has been approved
+  // by the Executive Officer and then the District Commissioner. `suspended` is the EO's immediate, audited pause (the DC is told through the
+  // evidence trail); resuming needs the DC. A pending or rejected request never changes the approved value.
+  online?: { enabled: boolean; decidedAt?: string; suspended?: { by: string; at: string; reason: string } };
+  pendingOnline?: { enable: boolean; resume?: boolean; proposedBy: string; proposedAt: string; reason: string; eo?: { by: string; at: string; reason: string } };
   pendingSetting?: { imageAttachmentRequired: boolean; proposedBy: string; proposedAt: string; reason: string; eventId?: string };
 };
+export type OnlineStatus = 'counter_only' | 'approval_pending' | 'enabled' | 'suspended';
+export const onlineStatus = (item: Pick<CatalogueItem, 'online' | 'pendingOnline'>): OnlineStatus =>
+  item.online?.enabled ? (item.online.suspended ? 'suspended' : 'enabled') : item.pendingOnline?.enable ? 'approval_pending' : 'counter_only';
+export const onlineBookable = (item: Pick<CatalogueItem, 'online'>) => !!item.online?.enabled && !item.online.suspended;
 export type Tariff = TempleScope & {
   workflowCheck?:Stamp;
   id: string; itemId: string; amountMinor: number; effectiveOn: string; proposedBy: string; proposedAt: string;
@@ -260,6 +269,86 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
       return { id: item.id, imageAttachmentRequired: direct ? value : !!item.imageAttachmentRequired, pending: direct ? null : value, applied: direct };
     },
+    // ---- Online booking for one offering: administrator proposes, the EO approves, the DC approves. ----
+    async proposeOnline(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.online.propose');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const { resource: item } = await permit(op, 'tariff.propose', itemId ? await store.item(itemId) : null, itemId);
+      const enable = yesNo(body.enable), reason = clean(body.reason, 250);
+      if (enable === null) return refuse(op, 'invalid_setting', 400, item, item.id);
+      if (!reason) return refuse(op, 'invalid_setting_reason', 400, item, item.id);
+      if (item.pendingOnline) return refuse(op, 'online_change_pending', 409, item, item.id);
+      if (enable === !!item.online?.enabled) return refuse(op, 'setting_unchanged', 409, item, item.id);
+      await gate(op, item, item.kind, item.id);
+      const audit = event(op, 'allowed', item, item.id, { kind: item.kind, online: enable, decisionReason: redactText(reason) });
+      const patch: Partial<CatalogueItem> = { pendingOnline: { enable, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), reason } };
+      const written = await persist(audit, () => store.settings(item, patch, audit, item.kind));
+      if (written === 'closed') return closed(op, item, item.kind, item.id);
+      if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
+      return { id: item.id, pending: enable ? 'enable' : 'disable', next: 'executive-officer' };
+    },
+    async decideOnline(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.online.decide');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const found = itemId ? await store.item(itemId) : null;
+      const pending = found?.pendingOnline;
+      const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
+      const reason = clean(body.reason, 250);
+      // Stage 1: the Executive Officer of the temple. Stage 2: the District Commissioner (Ministry review authority over the temple).
+      const stage = pending?.eo || pending?.resume ? 'dc' : 'eo';
+      let resource: (CatalogueItem & { initiatorPersonId?: string; amountMinor?: number }) | null = found && { ...found, initiatorPersonId: pending?.proposedBy ?? 'none', amountMinor: 0 };
+      let permission = 'tariff.approve';
+      if (stage === 'dc' && found) {
+        const stateScope = (await modules.settings(found.institution) as { stateScope?: string } | null)?.stateScope ?? op.actor.assignment?.institution ?? '';
+        resource = { ...found, institution: stateScope, initiatorPersonId: pending?.proposedBy ?? 'none', amountMinor: 0 } as typeof resource;
+        permission = 'catalogue.offering.review';
+      }
+      const { resource: item, decision: authority } = await permit(op, permission, resource, itemId);
+      const base = found!;
+      if (!decision || !reason) return refuse(op, 'invalid_approval_reason', 400, base, base.id);
+      if (!pending) return refuse(op, 'no_online_change_pending', 409, base, base.id);
+      await gate(op, base, base.kind, base.id);
+      const audit = event(op, 'allowed', base, base.id, { kind: base.kind, stage, decision, online: pending.enable, resume: !!pending.resume, proposedBy: pending.proposedBy,
+        authorityReference: redactText((authority as { authorityReference?: string }).authorityReference ?? ''), decisionReason: redactText(reason) });
+      void item;
+      const at = op.at.toISOString();
+      const patch: Partial<CatalogueItem> = decision === 'reject' ? { pendingOnline: undefined }
+        : stage === 'eo' ? { pendingOnline: { ...pending, eo: { by: op.actor.personId, at, reason } } }
+        : { pendingOnline: undefined, online: { enabled: pending.enable, decidedAt: at } };
+      const written = await persist(audit, () => store.settings(base, patch, audit, base.kind));
+      if (written === 'closed') return closed(op, base, base.kind, base.id);
+      if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, base, base.id);
+      return { id: base.id, decision, stage, next: decision === 'approve' && stage === 'eo' ? 'district-commissioner' : null,
+        status: decision === 'approve' && stage === 'dc' ? (pending.enable ? 'enabled' : 'counter_only') : onlineStatus(base) };
+    },
+    // The EO stops online sales of one offering at once (audited; the DC reads it in the trail and on the item). Resuming goes to the DC.
+    async suspendOnline(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.online.suspend');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const found = itemId ? await store.item(itemId) : null;
+      const { resource: item } = await permit(op, 'tariff.approve', found && { ...found, initiatorPersonId: 'none', amountMinor: 0 }, itemId);
+      const resume = body.resume === true || body.resume === 'true', reason = clean(body.reason, 250);
+      if (!reason) return refuse(op, 'invalid_setting_reason', 400, item, item.id);
+      await gate(op, item, item.kind, item.id);
+      const at = op.at.toISOString();
+      if (resume) {
+        if (!item.online?.suspended || item.pendingOnline) return refuse(op, 'not_suspended', 409, item, item.id);
+        const audit = event(op, 'allowed', item, item.id, { kind: item.kind, resumeRequested: true, decisionReason: redactText(reason) });
+        const patch: Partial<CatalogueItem> = { pendingOnline: { enable: true, resume: true, proposedBy: op.actor.personId, proposedAt: at, reason } };
+        const w = await persist(audit, () => store.settings(item, patch, audit, item.kind));
+        if (w === 'closed') return closed(op, item, item.kind, item.id);
+        if (w === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
+        return { id: item.id, status: 'suspended', next: 'district-commissioner' };
+      }
+      if (!item.online?.enabled || item.online.suspended) return refuse(op, 'not_enabled_online', 409, item, item.id);
+      const audit = event(op, 'allowed', item, item.id, { kind: item.kind, suspended: true, dcNotified: true, decisionReason: redactText(reason) });
+      const patch: Partial<CatalogueItem> = { online: { ...item.online, suspended: { by: op.actor.personId, at, reason } } };
+      const w = await persist(audit, () => store.settings(item, patch, audit, item.kind));
+      if (w === 'closed') return closed(op, item, item.kind, item.id);
+      if (w === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
+      return { id: item.id, status: 'suspended' };
+    },
+
     async decideSetting(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.item.setting.decide');
       const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
