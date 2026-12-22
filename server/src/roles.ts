@@ -37,6 +37,8 @@ export type Assignment = Scope & {
   validFrom: Date;
   validUntil?: Date;
   revoked?: boolean;
+  // Suspended for now by the officer of this temple: this one seat is unavailable, the person's other seats and the account are not touched.
+  suspended?: { at: Date; by: string; reason: string };
   // Set once the expiry evidence event has been written (makes the event once-only).
   expiryRecorded?: boolean;
   authority?: Authority[];

@@ -18,6 +18,7 @@ function world(accounts: Account[]) {
     async endSessions(id) { const a = byId.get(id); if (!a) return false; a.sessionEpoch = (a.sessionEpoch ?? 0) + 1; return true; },
     async addAssignment(id, assignment) { byId.get(id)?.assignments.push(assignment); return byId.has(id); },
     async revokeAssignment(id, aid) { const a = byId.get(id)?.assignments.find(x => x.id === aid); if (a) a.revoked = true; return !!a; },
+    async setSeatSuspension(id, aid, s) { const a = byId.get(id)?.assignments.find(x => x.id === aid); if (!a) return false; if (s) a.suspended = s; else delete a.suspended; return true; },
     async setSuspension(id, s) { const a = byId.get(id); if (!a) return false; if (s) a.suspended = s; else delete a.suspended; return true; },
   };
   const evidence = memoryEvidence();
@@ -139,4 +140,39 @@ test('an acting arrangement stops working the moment it expires, even for a sess
   await w.access.select(actingSession, granted.assignmentId);                                                   // while valid it can be chosen
   w.advance(4 * day);
   await assert.rejects(w.access.select(await w.signIn('tix'), granted.assignmentId), { status: 403 });          // after the end date it is gone
+});
+
+test('multi-temple people: a seat can be suspended or removed at one temple only; the account and reset need the District Commissioner', async () => {
+  const w = world([...cast(),
+    person('eob', asg('eo@b', 'executive-officer', 'temple-b', ['staff.assignment.propose', 'staff.assignment.approve', 'staff.offboard', 'staff.account.create', 'staff.session.end'], { jurisdiction: 'mysuru', eoFinal: true })),
+    person('multi', asg('m@b', 'ticketing-administrator', 'temple-b', ['ticket.lookup'], { jurisdiction: 'mysuru' }), asg('m@a', 'cashier', 'temple-a', ['ticket.lookup'], { jurisdiction: 'mysuru' }))]);
+  const acc = await w.signIn('acc'), eo = await w.signIn('eo'), eob = await w.signIn('eob'), dc = await w.signIn('dc');
+  // temple A's staff administrator cannot reset or suspend the whole identity; nor can the EO of either temple
+  for (const [who, name] of [[acc, 'administrator'], [eo, 'EO A'], [eob, 'EO B']] as const) {
+    await assert.rejects(w.access.resetPassword(who, 'multi', 'forgot it', apply), { status: 403, message: 'identity_authority_required' }, name);
+    await assert.rejects(w.access.suspend(who, 'multi', 'urgent review', false), { status: 403, message: 'identity_authority_required' }, name);
+  }
+  assert.ok(!applied.includes('multi'));
+  await w.access.resetPassword(dc, 'multi', 'Phone lost, identity checked', apply);
+  assert.ok(applied.includes('multi'));
+  // suspending one seat acts on that seat only, and only for the temple's own officer
+  await assert.rejects(w.access.suspendSeat(eob, 'multi', 'm@a', 'not your temple', false), { status: 403 });
+  await w.access.suspendSeat(acc, 'multi', 'm@a', 'Cash difference, under review');
+  assert.ok(w.byId.get('multi')!.assignments[1].suspended && !w.byId.get('multi')!.assignments[0].suspended);
+  assert.equal(w.byId.get('multi')!.suspended, undefined, 'the account is not suspended');
+  const epoch = w.byId.get('multi')!.sessionEpoch ?? 0;
+  const atB = await w.signIn('multi');                                                  // the person still signs in; the suspended seat gives no access
+  await w.access.authorize(atB, 'ticket.lookup', { institution: 'temple-b', jurisdiction: 'mysuru' });
+  await assert.rejects(w.access.authorize(atB, 'ticket.lookup', { institution: 'temple-a', jurisdiction: 'mysuru' }));
+  await assert.rejects(w.access.suspendSeat(acc, 'multi', 'm@a', 'twice over please'), { status: 409, message: 'already_suspended' });
+  await w.access.suspendSeat(acc, 'multi', 'm@a', 'Reviewed and cleared', true);
+  assert.equal(w.byId.get('multi')!.assignments[1].suspended, undefined);
+  // removing the seat at A keeps the sessions and the seat at B
+  await w.access.revokeAssignment(eo, 'multi', 'm@a', 'role_change');
+  assert.equal(w.byId.get('multi')!.sessionEpoch ?? 0, epoch + 0, 'no sign-out');
+  await w.access.authorize(atB, 'ticket.lookup', { institution: 'temple-b', jurisdiction: 'mysuru' });
+  // looking a person up by sign-in name gives the name only, and only to people who may propose roles
+  assert.deepEqual(await w.access.findPersonToBring(eob, 'cash'), { accountId: 'cash', name: 'cash' });
+  await assert.rejects(w.access.findPersonToBring(eob, 'nobody-here'), { status: 403 });
+  await assert.rejects(w.access.findPersonToBring(await w.signIn('cash'), 'multi'), { status: 403 });
 });

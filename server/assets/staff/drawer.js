@@ -1480,6 +1480,7 @@ const formErrors = {
   // Calendar and ritual fulfilment (module 11).
   all_days_blacked_out: 'Every chosen day is a temple blackout day, so nothing was scheduled.',
   already_blacked_out: 'This day is already a blackout day.',
+  assignment_changed: 'You switched role or temple in another tab. Reload this page and try again.',
   assignment_changed_meanwhile: 'The priest was changed meanwhile. Reload the drawer and try again.',
   beyond_horizon: 'That is too far ahead for the scheduling horizon in effect (rules CR-2 and CR-4).',
   blackout_day: 'That day is a temple blackout day. Choose another day.',

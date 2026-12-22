@@ -217,7 +217,7 @@ const errorWords: Record<string, [string, string]> = {
   authentication_required: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
   session_expired: ['Please sign in again', 'Your sign-in has ended. Sign in again and try once more.'],
   assignment_required: ['Choose your role first', 'Pick the role card you are working with, then try again.'],
-  assignment_changed: ['Your role changed', 'You switched role in another tab. Reload the page and try again.'],
+  assignment_changed: ['Your role or temple changed', 'You switched role or temple in another tab. Reload the page and try again.'],
   not_found: ['Not found', 'This item does not exist any more, or it belongs to another temple.'],
   access_service_unavailable: ['Something went wrong', 'The system could not finish this just now. Wait a moment and try again.'],
 };
@@ -3187,6 +3187,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const chart = buildOrgChart({ temple: { id: temple.id, name: temple.name }, ministry: strip(ministry), local: strip(local), activeRole: active.role, roleLabel });
         return respond(res, 200, { temples: choices, chart });
       }
+      // Temple binding: a form or request sent from a page opened for one temple is refused when this session now works in another temple
+      // (the person switched temple in another tab). The page sends the temple it was opened for in x-work-scope.
+      if (req.method !== 'GET' && req.headers['x-work-scope'] !== undefined && path !== '/v1/assignment' && path !== '/v1/assignment/select' && !(path ?? '').startsWith('/v1/dev/')) {
+        const current = (await access.profile(session)).active;
+        if (!current || req.headers['x-work-scope'] !== workScope(session, current.id)) throw new AccessError(409, 'assignment_changed');
+      }
       if (req.method === 'GET' && path === '/v1/session/timing') return respond(res, 200, await access.sessionTiming(session));
       if (req.method === 'GET' && path === '/v1/session') {
         // Temple assignments carry the registry display name for the assignment chooser (names only; scope is unchanged).
@@ -3398,6 +3404,24 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           await fresh(session, body);
           return respond(res, 200, { ...await access.suspend(session, field(body.account, 160), field(body.reason, 200), body.requestRemoval === true || body.requestRemoval === 'yes'), drawerUrl: usersUrl + '/' + encodeURIComponent(field(body.account, 160)) });
+        }
+        case '/v1/staff/seat-suspend':
+        case '/v1/staff/seat-reinstate': {
+          const body = await json(req);
+          await fresh(session, body);
+          const resume = path.endsWith('reinstate');
+          return respond(res, 200, { ...await access.suspendSeat(session, field(body.account, 160), field(body.assignment, 160), field(body.reason, 200), resume), drawerUrl: usersUrl + '/' + encodeURIComponent(field(body.account, 160)) });
+        }
+        case '/v1/users/bring': {
+          // A person who already works at another temple: ask for a role for them here. The EO of this temple decides, like any role request.
+          const body = await json(req);
+          const found = await access.findPersonToBring(session, field(body.login, 60));
+          const roles = rolesOf(body), validUntil = untilOf(body), key = field(body.key, 60);
+          if (!roles.length) throw new AccessError(400, 'invalid_request');
+          const roster = await access.rosterView(session);
+          const results = [];
+          for (const role of roles) results.push(await access.roster.propose(session, { ...(await userRoleProposal(session, role, body, key + '-' + role, validUntil, roster.self)), subjectAccountId: found.accountId }));
+          return respond(res, 201, { added: results, name: found.name, drawerUrl: usersUrl });
         }
         case '/v1/staff/reinstate': {
           const body = await json(req);
@@ -3615,7 +3639,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!user) throw new AccessError(404, 'assignment_not_found');
           const active = user.roles.filter(r => r.status === 'Active' && !r.delegatedBy);
           const pending = new Set(roster.requests.filter(r => r.subjectAccountId === accountId && ['proposed', 'confirmed', 'exception', 'ministry'].includes(r.state)).map(r => r.role));
-          const add = wanted.filter(r => !active.some(x => x.role === r) && !pending.has(r));
+          const add = wanted.filter(r => !active.some(x => x.role === r) && !pending.has(r) && !user.roles.some(x => x.role === r && x.status === 'Paused'));
           const remove = active.filter(r => !wanted.includes(r.role));
           if (!add.length && !remove.length) throw new AccessError(400, 'no_change');
           const proposals = [];

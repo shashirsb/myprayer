@@ -126,6 +126,7 @@ export interface Store {
   recruitsAt?(institution: string): Promise<Account[]>;
   // Records the photo service's enrollment reference once (only while the account has none). False when already set or unknown.
   setSuspension?(accountId: string, suspension: NonNullable<Account['suspended']> | null): Promise<boolean>;
+  setSeatSuspension?(accountId: string, assignmentId: string, suspension: NonNullable<Assignment['suspended']> | null): Promise<boolean>;
   setEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
   // Replaces a staff photo reference (PH-1: a Staff administrator replaces a wrong or old photo, with a reason). False when the account is unknown.
   replaceEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
@@ -154,7 +155,7 @@ const token = () => randomBytes(32).toString('base64url');
 const after = (date: Date, seconds: number) => new Date(date.getTime() + seconds * 1000);
 const contractEligible = (item: Assignment, now: Date) => !item.contract || (item.contract.rosterActive && item.contract.endsOn > now && !!item.contract.rosterRef && !!item.contract.vendor);
 const openAssignments = (account: Account, now: Date) => account.assignments.filter(
-  item => !item.revoked && item.validFrom <= now && (!item.validUntil || item.validUntil > now) && contractEligible(item, now) && grantedPermissions(item).length > 0,
+  item => !item.revoked && !item.suspended && item.validFrom <= now && (!item.validUntil || item.validUntil > now) && contractEligible(item, now) && grantedPermissions(item).length > 0,
 );
 // OM-1: the seats at the primary's place (same institution, workspace and district), primary first. A person never switches between them.
 // Counters stay apart: someone given two counters (or gates) works at one at a time, so a seat at another station joins only when the
@@ -458,7 +459,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       // UR-1 (Shashi 2026-12-18): the access administrator may ask for a change to their OWN roles; it always goes to the EO, who is
       // never the subject. The EO's own seat is the Ministry's, so the EO (and a vendor sponsor) still cannot name themselves.
       const own = target?.personId === account.personId;
-      if (!target?.enabled || (own && (eoSeat || vendorSide)) || (target.homeInstitution && target.homeInstitution !== assignment.institution)) return refuse(403, 'invalid_subject');
+      if (!target?.enabled || (own && (eoSeat || vendorSide)) || (target.suspended && target.homeInstitution !== assignment.institution)) return refuse(403, 'invalid_subject');
       // A contractor added by the temple never holds decisions, verification, staff administration or roster powers.
       if (target.contractor && permissions.some(isPrivilegedPermission)) return refuse(403, 'contractor_privileged_grant');
       const contract = vendorSide ? { vendor: assignment.contract!.vendor, rosterRef: redactText(input.contract!.rosterRef), duties: input.contract!.duties.slice(0, 10).map(d => redactText(d)), endsOn: input.contract!.endsOn } : undefined;
@@ -664,8 +665,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return [...accounts, ...fresh].flatMap(a => {
       const roles = a.assignments.filter(x => x.institution === institution).map(x => ({
         assignmentId: x.id, role: x.role, station: x.station, start: x.validFrom, end: x.validUntil, permissions: grantedPermissions(x),
-        vendor: x.contract?.vendor, delegatedBy: x.delegation?.fromPersonId,
-        status: !a.enabled ? 'Disabled' : a.suspended ? 'Suspended' : x.revoked ? 'Revoked' : x.validFrom > now ? 'Scheduled' :
+        vendor: x.contract?.vendor, delegatedBy: x.delegation?.fromPersonId, ...(x.suspended ? { pausedReason: x.suspended.reason } : {}),
+        status: !a.enabled ? 'Disabled' : a.suspended ? 'Suspended' : x.revoked ? 'Revoked' : x.suspended ? 'Paused' : x.validFrom > now ? 'Scheduled' :
           x.validUntil && x.validUntil <= now ? 'Expired' : x.contract && (!x.contract.rosterActive || x.contract.endsOn <= now) ? 'Inactive' : 'Active',
       }));
       return roles.length || fresh.includes(a) ? [{ accountId: a.id, person: a.personId, name: a.displayName || a.personId, login: a.staffLogin,
@@ -854,7 +855,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
 
   // Who may act on another person's sign-in (see resetPassword). Returns the checked target and the acting context, or refuses (audited under `event`).
   async function authoriseOver(raw: string, targetAccountId: string, reason: string, event: string, allowSuspended = false) {
-    const { account, session, assignment } = await context(raw);
+    const { account, session, assignment, seats } = await context(raw);
     const refuse = (status: number, why: string) => deny(session.attemptId, event, status, why, account.personId, assignment ? snapshot(assignment) : {});
     if (!assignment) return refuse(403, 'assignment_required');
     const note = reason.trim().replace(/\s+/g, ' ');
@@ -866,7 +867,16 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const held = openAssignments(target, now);
     const institution = target.homeInstitution ?? held.find(a => assignmentWorkspace(a.role) === 'temple')?.institution;
     if (held.some(a => a.role === 'deputy-commissioner')) return refuse(403, 'recovery_code_required');
-    const actorSeats = openAssignments(account, now);
+    const actorSeats = seats;
+    // Identity-level actions on a person who works at more than one temple belong to the District Commissioner who covers every district the
+    // person works in. One temple's EO or administrator can end or suspend a single role there (suspendSeat, revokeAssignment) but not the account.
+    const placesHeld = new Set(held.filter(a => assignmentWorkspace(a.role) === 'temple').map(a => a.institution));
+    if (placesHeld.size > 1) {
+      const districts = new Set(held.filter(a => assignmentWorkspace(a.role) === 'temple').map(a => a.jurisdiction));
+      const covered = (j?: string) => actorSeats.some(a => a.role === 'deputy-commissioner' && !!a.jurisdiction && a.jurisdiction === j);
+      if (![...districts].every(covered)) return refuse(403, [...districts].some(covered) ? 'cross_district_decision_required' : 'identity_authority_required');
+      return { account, session, assignment, target, institution: assignment.institution, note };
+    }
     if (held.some(a => eoSeatOf(a))) {
       const templeJurisdiction = held.find(a => eoSeatOf(a))?.jurisdiction;
       if (!actorSeats.some(a => a.role === 'deputy-commissioner' && !!a.jurisdiction && a.jurisdiction === templeJurisdiction)) return refuse(403, 'permission_denied');
@@ -918,6 +928,43 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await store.endSessions(target.id);
       await record({ attemptId: session.attemptId, actor: account.personId, event: 'account_suspended', outcome: 'allowed', reason: note, subject: target.personId, ...snapshot(assignment), ...(institution ? { requestedInstitution: institution } : {}) });
       return { suspended: true as const };
+    },
+    // One seat only (ChatGPT Phase 2 round 3): the officer of the seat's own temple suspends or reinstates a single role. The person's other
+    // roles, their other temples and the account stay as they are, so nobody is signed out. Chain as for removal: worker seat by the temple's
+    // EO or staff administrator, administrator seat by the EO, EO seat by the District Commissioner of that temple's district.
+    async suspendSeat(raw: string, targetAccountId: string, assignmentId: string, reason: string, reinstating = false) {
+      const event = reinstating ? 'assignment_reinstated' : 'assignment_suspended';
+      const { account, session, assignment, seats } = await context(raw);
+      const refuse = (status: number, why: string) => deny(session.attemptId, event, status, why, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment) return refuse(403, 'assignment_required');
+      const note = reason.trim().replace(/\s+/g, ' ');
+      if (note.length < 5 || note.length > 200) return refuse(400, 'reason_required');
+      const target = await store.account(targetAccountId);
+      const held = target?.assignments.find(a => a.id === assignmentId && !a.revoked && !a.delegation);
+      if (!target || !target.enabled || !held) return refuse(403, 'invalid_subject');
+      if (target.personId === account.personId) return refuse(403, 'own_password_use_change');
+      if (held.role === 'deputy-commissioner') return refuse(403, 'permission_denied');
+      // Only the seats of the temple being worked in count: an officer of two temples acts for the one selected, never for the other.
+      const actorSeats = seats;
+      const eoHere = actorSeats.some(a => eoSeatOf(a) && a.institution === held.institution);
+      if (eoSeatOf(held)) { if (!actorSeats.some(a => a.role === 'deputy-commissioner' && !!a.jurisdiction && a.jurisdiction === held.jurisdiction)) return refuse(403, 'permission_denied'); }
+      else if (/-administrator$/.test(held.role) || held.role === 'appointed-administrator') { if (!eoHere) return refuse(403, 'permission_denied'); }
+      else if (!eoHere) await authorize(raw, 'staff.account.create', { institution: held.institution, jurisdiction: held.jurisdiction });
+      if (!store.setSeatSuspension) return refuse(503, 'lifecycle_unavailable');
+      if (reinstating ? !held.suspended : !!held.suspended) return refuse(409, reinstating ? 'not_suspended' : 'already_suspended');
+      if (!await store.setSeatSuspension(target.id, held.id, reinstating ? null : { at: clock(), by: account.personId, reason: note })) return refuse(503, 'lifecycle_unavailable');
+      await record({ attemptId: session.attemptId, actor: account.personId, event, outcome: 'allowed', reason: note, subject: target.personId, ...snapshot(assignment), assignmentId: held.id, requestedInstitution: held.institution });
+      return reinstating ? { reinstated: true as const } : { suspended: true as const };
+    },
+    // Looks up an existing person by sign-in name so another temple's officer can ask for a role for them. Reveals the name only.
+    async findPersonToBring(raw: string, login: string) {
+      const { account, session, assignment } = await context(raw, holding('staff.assignment.propose', 'staff.assignment.approve', 'staff.account.create'));
+      const refuse = (status: number, why: string) => deny(session.attemptId, 'person_lookup', status, why, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment || !['staff.assignment.propose', 'staff.assignment.approve', 'staff.account.create'].some(p => roleDecision(assignment, p, { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, clock()))) return refuse(403, 'permission_denied');
+      const target = login.trim() ? await store.account(login.trim()) : null;
+      if (!target || !target.enabled || target.suspended || target.personId === account.personId || target.contractor) return refuse(403, 'invalid_subject');
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'person_lookup', outcome: 'allowed', subject: target.personId, ...snapshot(assignment) });
+      return { accountId: target.id, name: target.displayName ?? target.personId };
     },
     async reinstate(raw: string, targetAccountId: string, reason: string) {
       const { target, institution, note, account, session, assignment } = await authoriseOver(raw, targetAccountId, reason, 'account_reinstated', true);
@@ -1083,8 +1130,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       // OM-1: nor the role that gives you the power to remove (you would lock yourself out mid-way).
       if (own && held.id === decided.assignment.id) return deny(session.attemptId, 'assignment_revoked', 403, 'own_active_role', account.personId);
       if (!store.revokeAssignment || !store.endSessions) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
+      // A person who also works at another temple keeps that access: only this seat ends (a session on it simply finds the seat gone).
+      const keepsOtherPlace = openAssignments(target, clock()).some(a => a.id !== held.id && a.institution !== held.institution);
       // Removing one of your own other roles keeps you signed in; everyone else is signed out so the change takes effect at once.
-      if (!await store.revokeAssignment(target.id, held.id) || (!own && !await store.endSessions(target.id))) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
+      if (!await store.revokeAssignment(target.id, held.id) || (!own && !keepsOtherPlace && !await store.endSessions(target.id))) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
       await record({ attemptId: session.attemptId, actor: decided.actor, event: 'assignment_revoked', outcome: 'allowed', reason, subject: target.personId, ...snapshot(decided.assignment), assignmentId: held.id });
       return { revoked: true as const };
     },

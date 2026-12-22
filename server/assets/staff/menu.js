@@ -30,3 +30,18 @@ addEventListener('pagehide', () => {
   const row = pressed?.isConnected && shown(pressed) ? { href: pressed.getAttribute('href'), y: topOf(pressed) } : {};
   try { sessionStorage.setItem(key, JSON.stringify({ scope, top: side.scrollTop, ...row })); } catch { /* storage unavailable */ }
 });
+
+// Temple binding: every change this page sends names the temple the page was opened for. If the person switched temple in another tab,
+// the server refuses the stale request (assignment_changed) instead of acting in the wrong temple.
+{
+  const opened = document.querySelector('meta[name=work-scope]')?.content;
+  const original = window.fetch;
+  if (opened && original) window.fetch = (input, init = {}) => {
+    const method = String(init.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+    if (method === 'GET' || method === 'HEAD' || url.origin !== location.origin || !url.pathname.startsWith('/v1/') || /^\/v1\/assignment$/.test(url.pathname)) return original(input, init);
+    const headers = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined));
+    if (!headers.has('x-work-scope')) headers.set('x-work-scope', opened);
+    return original(input, { ...init, headers });
+  };
+}

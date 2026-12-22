@@ -599,6 +599,34 @@ function assignmentPicker(card) {
       refresh('Could not confirm the switch. Reload to check your active assignment.');
     }
   }
+  // Temple drop-down (Shashi 2026-12-22): a person who holds jobs at more than one temple gets a "Working temple" list in the top bar, made
+  // automatically from their jobs. One temple: nothing is shown. The choice is the same switch as in the card and takes effect for the session.
+  (async () => {
+    try {
+      const res = await fetch('/v1/session',{headers,cache:'no-store'});
+      if (!res.ok) return;
+      const {active,assignments,places,joined} = await res.json();
+      const seats = joined ? (places||[]) : (assignments||[]);
+      const temples = new Map();
+      for (const seat of seats) if (seat.workspace === 'temple' && !temples.has(seat.institution)) temples.set(seat.institution, seat);
+      if (temples.size < 2 || !active || document.querySelector('[data-temple-switcher]')) return;
+      const nameOf = seat => (assignments||[]).find(a=>a.id===seat.id)?.displayName || seat.institution;
+      const wrap = element('label','','temple-switcher');
+      wrap.dataset.templeSwitcher = '';
+      wrap.append(element('span','Working temple'));
+      const select = document.createElement('select');
+      select.setAttribute('aria-label','Working temple');
+      for (const [institution,seat] of temples) {
+        const option = document.createElement('option');
+        option.value = seat.id; option.textContent = nameOf(seat); option.selected = institution === active.institution;
+        select.append(option);
+      }
+      if (active.workspace !== 'temple') select.prepend(Object.assign(document.createElement('option'),{textContent:'Choose a temple',value:'',selected:true,disabled:true}));
+      select.onchange = () => { const seat = seats.find(a=>a.id===select.value); if (seat) switchTo(active,seat); };
+      wrap.append(select);
+      document.querySelector('.topbar-account')?.prepend(wrap);
+    } catch {}
+  })();
   card.addEventListener('toggle', async event => {
     reading?.abort();
     if (event.newState !== 'open' || switching) return;
