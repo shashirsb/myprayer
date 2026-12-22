@@ -49,8 +49,8 @@ check('R6 as soon as the reprint is approved the earlier QR is refused at the ga
 await lak.goto(base + '/temple/counter/holds/' + hold, { waitUntil: 'load' }); await wait(1000); t = (await text(lak)).replace(/\n+/g, ' | ');
 check('R7 the receipt lists copy 2 of that ticket (duplicate) and the originals stay original', /Duplicate · copy 2/.test(t), t.slice(t.indexOf('Issued tickets'), t.indexOf('Issued tickets') + 400));
 const clickText = (p, re) => p.evaluate(re => { const e = [...document.querySelectorAll('button')].find(x => x.offsetParent && new RegExp(re).test(x.innerText.trim())); if (!e) return false; e.click(); return true; }, re.source);
-await clickText(lak, /Verify face to print/); await wait(3500); await clickText(lak, /Capture/); await wait(2500); await clickText(lak, /Verify my face/); await wait(4000);
-const href = await lak.evaluate(() => [...document.querySelectorAll('a')].filter(a => /test-printer\/jobs/.test(a.getAttribute('href') ?? '')).map(a => a.getAttribute('href')).at(-1));
+await clickText(lak, /Verify face to print/); await wait(3500); await clickText(lak, /Capture/); await wait(2500); await clickText(lak, /Verify my face/); await wait(4000); await clickText(lak, /Print approved duplicate/); await wait(4000);
+const href = await lak.evaluate(() => [...document.querySelectorAll('a')].filter(a => /test-printer\/jobs/.test(a.getAttribute('href') ?? '') && /Duplicate/.test(a.closest('li,tr,div')?.innerText ?? '')).map(a => a.getAttribute('href'))[0]);
 check('R8 the duplicate prints (test printer) after the face check', !!href, (await text(lak)).slice(-300));
 const doc = href ? await lak.evaluate(async h => (await fetch(h)).text(), href) : ''; const nq = [...doc.matchAll(/data-print-ticket="([^"]+)"[^>]*data-print-copy="(\d+)"[\s\S]*?data-qr-content="([^"]+)"/g)].map(m => ({ number: m[1], copy: +m[2], qr: m[3] }));
 writeFileSync(docs + 'reprint-copy2.html', doc);

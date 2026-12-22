@@ -1926,8 +1926,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(guided(refundsDrawer(queue, sales), queueGuide({ id: 'refunds', kicker: 'E-ticketing · Refunds', pending: openRefunds.length, canDecide: queue.canApprove && (openRefunds.some(r => r.requestedBy !== queue.personId && !r.waitingFor) || !openRefunds.length),
             // Two levels at every temple (roles cleanup, PR 77): the finance approver or appointed administrator checks, the Executive Officer approves.
             what: 'refund request', whats: 'refund requests', decider: 'executive-officer', asker: ['cashier', 'ticketing-administrator', 'ticketing-supervisor'], emptyAction: sales ? { href: '/temple/counter#find-sale', label: 'Find a sale to refund' } : undefined,
-            checker: ['finance-approver', 'appointed-administrator'],
-            note: 'Two steps: the finance approver or appointed administrator checks it first, then the Executive Officer approves. With nobody else to check, it goes straight to the Executive Officer.' }), await ticketPeople()));
+            checker: active.eoFinal ? ['workflow-verifier'] : ['finance-approver', 'appointed-administrator'],
+            note: active.eoFinal ? 'Two steps: a Workflow Verifier checks it first, then the Executive Officer approves.' : 'Two steps: the finance approver or appointed administrator checks it first, then the Executive Officer approves. With nobody else to check, it goes straight to the Executive Officer.' }),
+            // At an EO-final temple the E-ticket administrator is the one who checks first (the verification queue), so name that person.
+            await ticketPeople().then(p => active.eoFinal && !p['workflow-verifier']?.length && p['ticketing-administrator']?.length ? { ...p, 'workflow-verifier': p['ticketing-administrator'] } : p)));
         }
         if (a === 'finance' && !b) {
           if (!refunds || !caps.finance) return notFound();
