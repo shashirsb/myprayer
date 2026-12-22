@@ -56,6 +56,7 @@ export const moduleMeta: Record<HospitalityModule, Meta> = {
   // Gates added by pre-GCP batches 4 and 5 (merged after batch 7 was cut).
   estate: { label: 'Temple property and leases', does: 'Properties, leases, auctions, rent demands and receipts.', family: 'LR', setup: [['properties', 'Properties']] },
   procurement: { label: 'Procurement', does: 'Budget heads, indents, quotations, orders, invoices and payments.', family: 'PX', setup: [['procBudgets', 'Budget heads']] },
+  onlinebooking: { label: 'Online booking', does: 'Devotees book e-tickets on the temple website and pay online. Only the Executive Officer switches it on or off; the District Commissioner approves.', setup: [] },
   maintenance: { label: 'Maintenance contractor bills', does: 'Contractor bills for maintenance work orders, payout and warranty rework.', family: 'PX', setup: [] },
 };
 // Modules outside the hospitality registry that open the same way (MA-1): e-tickets (src/registry.ts) and donations and hundi (src/funds.ts).

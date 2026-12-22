@@ -4,6 +4,7 @@
 //   - check-in asks the guest ID service whether the approved rule makes an ID mandatory;
 //   - prasada fulfilment draws from kitchen batches (inside src/prasada.ts) and every money movement posts to the hospitality journal.
 // Online payments exist only when a provider secret and a refund provider are given; the payment option in the forms appears only then.
+import { moduleKey } from './hospitality-store.ts';
 import { makeAccommodation } from './accommodation.ts';
 import type { FundAccess } from './fund-core.ts';
 import { makeGuestIds } from './guest-id.ts';
@@ -339,6 +340,13 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
     // Pre-GCP batch 6: devotee services.
+    // The Online booking switch (only the EO asks, the DC approves): devotee tickets, giving, deity and paid prasada bookings are open to the
+    // public only while the temple's 'onlinebooking' module is active. Unknown temples answer true so the pages keep their own not-found.
+    async onlineBookingOpen(code: string): Promise<boolean> {
+      const temple = await options.registry?.byCode?.(code);
+      if (!temple) return true;
+      return (await store.get('modules', moduleKey(temple.id, 'onlinebooking')))?.state === 'active';
+    },
     publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints, publicStays, guestDocuments, stayOperations, amenityPrebooking,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.

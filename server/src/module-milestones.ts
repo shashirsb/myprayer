@@ -84,7 +84,7 @@ export const moduleHome: Record<string, string> = {
   festivals: '/temple/festivals', governance: '/temple/governance', amenities: '/temple/amenities', heritage: '/temple/heritage', tenders: '/temple/tenders',
   oversight: '/temple/oversight', estate: '/temple/estate', procurement: '/temple/procurement', mantapa: '/temple/institutions/mantapa',
   publications: '/temple/institutions/publications', education: '/temple/institutions/education', goshala: '/temple/institutions/goshala',
-  scholarships: '/temple/institutions/scholarships', affiliates: '/temple/institutions/affiliates', funds: '/temple/donations', ticketing: '/temple/counter',
+  scholarships: '/temple/institutions/scholarships', affiliates: '/temple/institutions/affiliates', onlinebooking: '/temple/devotee/tickets', funds: '/temple/donations', ticketing: '/temple/counter',
 };
 
 // The people who do the module's daily work (the staff milestone). Oversight is answered by the executive officer; it has none.
@@ -96,7 +96,7 @@ const baseWorkingRoles: Record<string, string[]> = {
   estate: ['asset-custodian', 'accountant'], procurement: ['accountant', 'finance-approver'], maintenance: ['maintenance-supervisor', 'works-contractor'],
   mantapa: ['module-supervisor'], publications: ['module-supervisor'], education: ['module-supervisor'], goshala: ['module-supervisor'],
   scholarships: ['module-supervisor'], affiliates: ['module-supervisor'], funds: ['cashier', 'hundi-counter', 'accountant'],
-  ticketing: ['cashier', 'gate-verifier'],
+  ticketing: ['cashier', 'gate-verifier'], onlinebooking: [],
 };
 // MA-1: each module's administrator plus its workers. A retired supervisor-type role is shown as the module's administrator.
 export const workingRoles: Record<string, string[]> = Object.fromEntries(Object.entries(baseWorkingRoles).map(([module, roles]) => {
