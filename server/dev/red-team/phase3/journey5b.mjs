@@ -15,7 +15,7 @@ const go = async (p, path) => { await p.goto(base + path, { waitUntil: 'load' })
 const pubUrl = `/temples/${code}/tickets?date=${tomorrow}`;
 const submitForm = (p, sel, reason) => p.evaluate((sel, reason) => { const f = document.querySelector(sel); if (!f) return false; const r = f.querySelector('[name=reason]'); if (r) r.value = reason; f.querySelector('button[type=submit]').click(); return true; }, sel, reason);
 
-const soldOn = async () => { await go(arjun, '/temple/catalogue'); const h = await arjun.evaluate(() => [...document.querySelectorAll('a')].find(a => a.innerText.trim() === 'General darshan' && /catalogue\/items\/[0-9a-f-]+$/.test(a.getAttribute('href')))?.getAttribute('href')); await go(arjun, h + '/slots'); const tx = await T(arjun); return { tx, sold: +((tx.match(/Wed 23 Dec[\s|]*Whole day[\s|]*No limit[\s|]*(\d+)/) ?? [])[1] ?? NaN) }; };
+const soldOn = async () => { await go(arjun, '/temple/catalogue'); const h = await arjun.evaluate(() => [...document.querySelectorAll('a')].find(a => a.innerText.trim() === 'General darshan' && /catalogue\/items\/[0-9a-f-]+$/.test(a.getAttribute('href')))?.getAttribute('href')); await go(arjun, h + '/slots'); const tx = await T(arjun); return { tx, sold: +((tx.match(/Wed 23 Dec[\s|]*Whole day[\s|]*No limit[\s|]*(\d+)?[\s|]*No limit/) ?? [])[1] ?? (/Wed 23 Dec/.test(tx) ? 0 : NaN)) }; };
 const before = await soldOn();
 // ---- D. A devotee books online
 await go(devotee, pubUrl); await shot(devotee, 'D1-public');

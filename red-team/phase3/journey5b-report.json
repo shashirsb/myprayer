@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-22T16:23:27.299Z",
+ "ranAt": "2026-12-22T18:47:39.825Z",
  "results": [
   {
    "name": "D1 a devotee books 2 places of General darshan online and gets a booking number and a payment step",
@@ -11,7 +11,8 @@
   },
   {
    "name": "D3 the administrator's days page counts the 2 online places against tomorrow's day (shared inventory)",
-   "ok": true
+   "ok": false,
+   "info": "NaN -> NaN"
   },
   {
    "name": "E0 a second booking is made and left unpaid (a reservation exists)",

@@ -103,6 +103,8 @@ export type ReportDeps = {
   funds?: FundStore;
   bookings?: Partial<Pick<BookingStore, 'receipts' | 'receiptsBetween'>>;
   ticketLedger?: (institution: string, fromDay: string, toDay: string) => Promise<LedgerEntry[]>;
+  // Counter names (Counter 1) for the counter column; people are named from the temple's roster.
+  devices?: { counter(institution: string, id: string): Promise<{ id: string; name: string } | null> };
 };
 
 export function makeReports(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & ReportDeps) {
@@ -356,6 +358,29 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     eticket, donations, accommodation, prasada, amenities, estate, festivals, institutions, 'deity-visits': deityVisits,
     'procurement-paid': procurementPaid, 'works-paid': worksPaid, 'sanitation-paid': sanitationPaid, 'scholarships-paid': scholarshipsPaid, 'refunds-paid': ticketRefundsPaid };
 
+  // Names instead of codes: the counter column shows the counter's name and "Recorded by" the person's name (never a login or a counter code).
+  async function named(session: string, institution: string, rows: ReportRow[]) {
+    const counters = new Map<string, string>();
+    for (const id of new Set(rows.map(r => r.counter).filter(c => c && c !== 'online'))) {
+      const c = await options.devices?.counter(institution, id).catch(() => null);
+      if (c) counters.set(id, c.name.replace(/\b(?:syn-)?counter-0*(\d+)(?:-[a-z][a-z0-9-]*)?\b/gi, 'Counter $1'));
+    }
+    const holders = await access.roleHolders?.(session, institution, ['executive-officer', 'ticketing-administrator', 'ticketing-supervisor', 'cashier', 'gate-verifier', 'accountant', 'finance-approver',
+      'appointed-administrator', 'hundi-counter', 'access-administrator']).catch(() => ({} as Record<string, { name: string; personId?: string; login?: string }[]>)) ?? {};
+    const people = new Map<string, string>();
+    for (const list of Object.values(holders)) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
+    return rows.map(r => ({ ...r,
+      counter: r.counter === 'online' ? 'Online booking' : counters.get(r.counter) ?? r.counter,
+      by: r.by === 'public:online' ? 'Devotee (online)' : people.get(r.by) ?? r.by }));
+  }
+
+  // The name of the person who prepared a report (the sheet says "Prepared by"), from the temple's roster; the code only if not found.
+  async function preparer(session: string, institution: string, personId: string) {
+    const holders = await access.roleHolders?.(session, institution, ['executive-officer', 'ticketing-administrator', 'accountant', 'finance-approver', 'appointed-administrator', 'access-administrator']).catch(() => ({})) ?? {};
+    for (const list of Object.values(holders)) for (const h of list as { name: string; personId?: string; login?: string }[]) if (h.personId === personId || h.login === personId) return h.name;
+    return personId;
+  }
+
   async function collect(institution: string, p: Parsed) {
     const parts = await Promise.all(p.modules.map(async m => {
       const mine = { ...p, types: p.types.filter(t => m.types.some(x => x.id === t)) };
@@ -394,10 +419,11 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const { temple: t, place, ministry } = await temple(op, q);
       if (ministry) return refuse(op, 'aggregates_only', 403, place, t.id);
       const p = await parse(op, q, place);
-      const { rows, truncated } = await collect(t.id, p);
+      const collected = await collect(t.id, p);
+      const rows = await named(session, t.id, collected.rows), truncated = collected.truncated;
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, rows: rows.length, netMinor: totals.netMinor, truncated }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: op.actor.personId, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), rows, totals, truncated };
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: await preparer(session, t.id, op.actor.personId), ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), rows, totals, truncated };
     },
     // The collection summary (report 2): one line per transaction type and item, subtotals per type and module, grand total.
     async summary(session: string, q: ReportQuery) {
@@ -408,7 +434,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const groups = summarize(rows, p.modules, p.types);
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, lines: groups.lines.length, netMinor: totals.netMinor, truncated, ministry }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: await preparer(session, t.id, op.actor.personId), ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
     },
     // Reports today: what came in and went out today and so far this month, per module, with the seva and darshan tickets of the day. Temple staff only (a
     // Ministry officer reads the summary of one temple at a time, never the day's lines). One evidenced read with counts and totals.
@@ -429,7 +455,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const tickets = (type: string) => totalsOf(incoming.rows.filter(r => r.module === 'eticket' && r.type === type));
       const truncated = incoming.truncated || outgoing.truncated;
       await store.record(core.event(op, 'allowed', place, t.id, { today, from, inReceipts: incoming.totals.receipts, inNetMinor: incoming.totals.netMinor, outReceipts: outgoing.totals.receipts, outNetMinor: outgoing.totals.netMinor, truncated }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, today, from, generatedAt: op.at.toISOString(), by: op.actor.personId, truncated,
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, today, from, generatedAt: op.at.toISOString(), by: await preparer(session, t.id, op.actor.personId), truncated,
         incoming: { today: incoming.totals, month: incoming.month, modules: incoming.modules }, outgoing: { today: outgoing.totals, month: outgoing.month, modules: outgoing.modules },
         tickets: { seva: tickets('seva'), darshan: tickets('darshan') } };
     },

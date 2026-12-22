@@ -297,7 +297,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // SH-01 (pre-GCP batch 11): shared bank-statement reconciliation across the module journals (src/bank-settlement.ts).
     bankSettlement: makeBankSettlement(store, access, base),
     // Reports & Analytics: every module's transactions and collection summaries by period (read only, src/reports.ts).
-    reports: makeReports(store, access, { ...base, funds: options.heritageFunds, bookings: options.tickets?.bookingStore, ticketLedger: options.ticketLedger }),
+    reports: makeReports(store, access, { ...base, devices: options.devices, funds: options.heritageFunds, bookings: options.tickets?.bookingStore, ticketLedger: options.ticketLedger }),
     // SH-05 (pre-GCP batch 11): provisional assistive helpers with labelled local fixtures and staff review (src/assistive-helpers.ts).
     assistive: makeAssistiveHelpers(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).

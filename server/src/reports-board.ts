@@ -34,7 +34,7 @@ const dayQuery = (day: string, to = day) => `from=${day}&to=${to}`;
 export function todayPage(v: Today) {
   const inT = v.incoming.today, outT = v.outgoing.today;
   const tiles = `<div class="pa-tiles" data-pa="tiles" data-reports-today="${inT.receipts}:${inT.netMinor}:${outT.receipts}:${outT.netMinor}">` +
-    tile('Collected today', money(inT), count(inT.receipts, 'receipt'), `${viewUrl('register')}?report=summary&module=all&${dayQuery(v.today)}`) +
+    tile('Collected today, after refunds', money(inT), count(inT.receipts, 'receipt'), `${viewUrl('register')}?report=summary&module=all&${dayQuery(v.today)}`) +
     tile('Seva tickets today', v.tickets.seva.quantity, `${rupees(v.tickets.seva.netMinor)} from ${count(v.tickets.seva.receipts, 'receipt')}`, `${viewUrl('tickets')}?report=summary&module=eticket&type=seva&${dayQuery(v.today)}`) +
     tile('Darshan tickets today', v.tickets.darshan.quantity, `${rupees(v.tickets.darshan.netMinor)} from ${count(v.tickets.darshan.receipts, 'receipt')}`, `${viewUrl('tickets')}?report=summary&module=eticket&type=darshan&${dayQuery(v.today)}`) +
     tile('Paid out today', money(outT), count(outT.receipts, 'bill or payout', 'bills and payouts'), `${viewUrl('payments')}?report=summary&module=all-out&${dayQuery(v.today)}`) +

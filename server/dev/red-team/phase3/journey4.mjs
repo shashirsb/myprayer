@@ -36,8 +36,10 @@ const scan = await (async () => { await ravi.goto(base + '/temple/gate', { waitU
 await shot(ravi, 'F8-gate-refunded'); check('F9 the refunded ticket is refused at the gate', !/Let in/i.test(scan.split('Recent scans')[0].slice(-300)) && /refund|cancel|not valid|Stop/i.test(scan), scan.slice(250, 700));
 await lak.goto(base + hold, { waitUntil: 'load' }); await wait(800); t = await T(lak); await shot(lak, 'F9-sale-after');
 check('F10 the sale record shows the order refunded and the tickets cancelled', /refunded|cancelled/i.test(t) && !(await lak.evaluate(() => !!document.querySelector('form[data-form=refund-request]'))), t.slice(0, 700));
-// the settlement page needs the accountant role (finance.reconcile), which nobody holds in the golden temple: recorded as a finding, not a failure
-await lak.goto(base + '/temple/finance', { waitUntil: 'load' }).catch(() => {}); await wait(800); t = await T(lak);
-check('F12 (finding ET-F1) nobody at this temple can open the refund settlement page (needs the accountant role); the page is a clean not-found', /not_found|does not exist/i.test(t), t.slice(0, 300));
+// the refund settlement page belongs to finance.reconcile: Arjun holds it through his hundi administrator seat; the EO and the cashier do not
+await arjun.goto(base + '/temple/finance', { waitUntil: 'load' }); await wait(1000); t = await T(arjun); await shot(arjun, 'F12-settlement');
+check('F12 the settlement page (held by Arjun\'s finance seat) reconciles collections with payments and shows the refund paid out', /Refund/i.test(t) && !/not_found/.test(t), t.slice(0, 600));
+await eo.goto(base + '/temple/finance', { waitUntil: 'load' }); await wait(800); t = await T(eo);
+check('F13 the EO does not see the settlement page; it answers with a clear not-found, not a crash', /not_found|does not exist/i.test(t), t.slice(0, 200));
 writeFileSync(new URL('../../../../red-team/phase3/journey4-report.json', import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, errors: errs.slice(0, 30) }, null, 1));
 console.log(`${results.filter(x => x.ok).length}/${results.length} passed`); await b.close();

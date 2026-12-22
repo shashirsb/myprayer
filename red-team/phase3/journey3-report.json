@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-22T08:52:14.783Z",
+ "ranAt": "2026-12-22T18:44:06.474Z",
  "results": [
   {
    "name": "G0 ticket QR codes were read from the saved ticket documents",
@@ -80,7 +80,7 @@
  ],
  "notes": [
   {
-   "first": "Focused view | Gate | Admit one person per ticket, once | This device is not enrolled. Online scans work; offline scans can only be confirmed after enrollment. | Ask the E-ticket administrator for a one-time code for this gate. It expires in 10 minutes. You can still check tickets online. | Enrollment code | Enroll this device for gate gate-1 | Scan or enter the ticket QR | Check ticket | Connection lost (offline): record scans as pending; admit nobody until confirmed | Let in | S2026-4/00000000001 · ticket 1 of 10 · 2026-12-22 00:00–24:00 | Gate exceptions | Recent scans at this temple | No scans yet. | Who helps at gate gate-1 | Admit only when the screen says Let in. A refused ticket outs"
+   "first": "Focused view | Gate | Admit one person per ticket, once | This device is not enrolled. Online scans work; offline scans can only be confirmed after enrollment. | Ask the E-ticket administrator for a one-time code for this gate. It expires in 10 minutes. You can still check tickets online. | Enrollment code | Enroll this device for gate gate-1 | Scan or enter the ticket QR | Check ticket | Connection lost (offline): record scans as pending; admit nobody until confirmed | Let in | S2026-4/00000000001 · ticket 1 of 10 · 2026-12-23 00:00–24:00 | Gate exceptions | Recent scans at this temple | No scans yet. | Who helps at gate gate-1 | Admit only when the screen says Let in. A refused ticket outs"
   },
   {
    "eoForms": [

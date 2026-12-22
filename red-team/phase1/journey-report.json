@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-21T14:38:35.989Z",
+  "at": "2026-12-22T18:32:05.863Z",
   "passed": 26,
   "total": 26,
   "results": [
@@ -208,8 +208,8 @@
         "registry.temple.onboard.approve:allowed",
         "registry.temple.list:allowed",
         "registry.temple.read:allowed",
-        "registry.modules.queue:allowed",
         "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
         "registry.temple.list:allowed",
         "registry.temple.onboard.propose:denied",
         "registry.temple.list:allowed",
@@ -259,8 +259,8 @@
         "registry.officer.approve:denied",
         "registry.temple.list:allowed",
         "registry.temple.read:allowed",
-        "registry.modules.queue:allowed",
         "registry.temple.list:allowed",
+        "registry.modules.queue:allowed",
         "registry.temple.list:allowed",
         "registry.officer.approve:denied",
         "registry.temple.list:allowed",

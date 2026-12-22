@@ -1,0 +1,81 @@
+{
+ "ranAt": "2026-12-22T18:54:19.426Z",
+ "results": [
+  {
+   "name": "A1 the register lists each offering with its first and last serial, count and total",
+   "ok": true
+  },
+  {
+   "name": "A2 the totals add up: collected minus refunded equals net (17 tickets: 12 seva, 5 darshan)",
+   "ok": true
+  },
+  {
+   "name": "A3 darshan and seva are kept apart: the darshan report has no seva line",
+   "ok": true
+  },
+  {
+   "name": "A4 the every-transaction list shows serials, counter, how paid and who recorded each sale",
+   "ok": false,
+   "info": "Every transaction | Focused view | ← REPORTS TODAY | Every transaction | Sri Vishnu Saraswathy Temple · 23 Dec 2026 | How it works | Who can help me? | Choose the module, transaction types and dates. Check the first and last number and the totals before you print the PDF. | Each receipt, ticket, deposit or payment on its own line, with date and time, number, amount, how it was paid, the counter and who recorded it. | Report | Collection summary | One line per transaction type: first and last num"
+  },
+  {
+   "name": "A5 online sales are in the same register as counter sales (online and counter share the report)",
+   "ok": true
+  },
+  {
+   "name": "A6 the overview tile says it is after refunds and equals the register's net collection",
+   "ok": false,
+   "info": "tile says undefined"
+  },
+  {
+   "name": "A7 the refund appears in money out with its amount",
+   "ok": true
+  },
+  {
+   "name": "B1 the register downloads as an A4 PDF",
+   "ok": true
+  },
+  {
+   "name": "B2 the PDF names the temple, the period, the offerings and the totals",
+   "ok": true
+  },
+  {
+   "name": "B3 the PDF has lines for the preparer, the accountant and the Executive Officer to sign",
+   "ok": true
+  },
+  {
+   "name": "B4 the PDF shows the temple name in Kannada",
+   "ok": false,
+   "info": "Sri Vishnu Saraswathy Temple: collection summary\nRegistry code TR-KARNATAKA-000001 (numbers below are shown without this prefix)\nModule: E-tickets\nPeriod: 23 Dec 2026 (IST). Amounts in rupees.\nGenerated 23 Dec 2026, 12:24 am IST by syn-meera-rao\n\nE-tickets\nTransaction type           Item            "
+  },
+  {
+   "name": "B5 the CSV opens in Excel: header row, one row per offering, same totals as the page",
+   "ok": true
+  },
+  {
+   "name": "B6 the every-transaction PDF paginates (pages numbered, no cut-off rows)",
+   "ok": true
+  },
+  {
+   "name": "C1 the cashier cannot read the collection reports",
+   "ok": true
+  },
+  {
+   "name": "C1 the gate verifier cannot read the collection reports",
+   "ok": true
+  },
+  {
+   "name": "D1 the District Commissioner has a reports page for the district",
+   "ok": true
+  },
+  {
+   "name": "D2 the District Commissioner opens the temple's E-ticket collection summary (totals only, no individual sales)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/reports/register?report=summary&module=eticket&from=2026-12-23&to=2026-12-23",
+  "403 https://localhost:8232/temple/reports/register?report=summary&module=eticket&from=2026-12-23&to=2026-12-23",
+  "403 https://localhost:8232/temple/logo"
+ ]
+}
