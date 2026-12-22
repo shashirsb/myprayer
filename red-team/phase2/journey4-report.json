@@ -1,0 +1,84 @@
+{
+ "pass": 12,
+ "fail": 0,
+ "log": [
+  {
+   "id": "R01",
+   "name": "District Commissioner signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R02",
+   "name": "The recovery-code section is shown to the District Commissioner",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R03",
+   "name": "The recovery-code section is not shown to the Executive Officer",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R04",
+   "name": "DC makes eight recovery codes (shown once), confirming with her own password",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R05",
+   "name": "A wrong code and an unknown login get the same answer (no enumeration)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R06",
+   "name": "Recovery refuses a weak new password and does not use up the code",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R07",
+   "name": "A valid recovery code sets a new password and leads to sign-in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R08",
+   "name": "The old DC password no longer works",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R09",
+   "name": "The DC signs in with the new password",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R10",
+   "name": "A recovery code works only once",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R11",
+   "name": "The DC changes the password back from My password and sign-in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R12",
+   "name": "The acting-arrangement form requires a reason, own-password confirmation and has a 30-day limit",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "401 https://localhost:8232/v1/recovery/use",
+  "401 https://localhost:8232/v1/recovery/use",
+  "400 https://localhost:8232/v1/recovery/use",
+  "401 https://localhost:8232/v1/recovery/use"
+ ]
+}

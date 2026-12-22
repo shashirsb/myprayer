@@ -184,6 +184,8 @@ function moduleApproversSection(view: View, dir: ReturnType<typeof directory>) {
     `<label>Approver <select name="account" required>${people.map(([id, person]) => `<option value="${escapeHtml(id)}">${who(person)}</option>`).join('')}</select></label>` +
     `<label>Until <input type="date" name="validUntil" required max="${until}"></label>` +
     `<label>Your order or letter reference <input name="instrument" required minlength="3" maxlength="120" autocomplete="off"></label>` +
+    `<label>Why <input name="reason" required minlength="5" maxlength="200" autocomplete="off" placeholder="For example: leave from 1 to 15 January"></label>` +
+    `<label>Confirm with your own password <input name="confirm" type="password" autocomplete="current-password" maxlength="256" required></label>` +
     `<button type="submit">Hand over approvals</button><p role="alert" data-form-error></p></form>` : '';
   return `<h3 id="module-approvers">Who approves each module</h3><p class="ap-intro">The Executive Officer approves every module unless it is handed to a named person. ` +
     `That person approves the module's requests from their acting role; the Executive Officer can still decide them when they are away. Nobody approves the same request twice.</p>` +
@@ -197,9 +199,11 @@ function delegateForm(view: View) {
   const max = new Date(Date.now() + (view.maxDelegationDays ?? 30) * 86400_000).toISOString().slice(0, 10);
   return `<form data-drawer-form data-form="delegate" action="/v1/lifecycle/delegate" method="post">` +
     `<label>Acting for you <select name="account" required>${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</select></label>` +
-    `<fieldset><legend>Permissions to delegate</legend>${view.delegable.map(p => `<label class="check"><input type="checkbox" name="permissions[]" value="${escapeHtml(p)}"> ${escapeHtml(p)}</label>`).join('')}</fieldset>` +
+    `<fieldset><legend>Permissions to delegate</legend><p class="hint">Deciding who gets a role stays with you and is not listed here. Decision powers can be handed over only while the department's order for them allows it.</p>${view.delegable.map(p => `<label class="check"><input type="checkbox" name="permissions[]" value="${escapeHtml(p)}"> ${escapeHtml(p)}</label>`).join('')}</fieldset>` +
     `<label>Ends <input type="date" name="validUntil" required max="${max}"></label>` +
     `<label>Instrument (order or letter reference) <input name="instrument" required minlength="3" maxlength="120" autocomplete="off"></label>` +
+    `<label>Why <input name="reason" required minlength="5" maxlength="200" autocomplete="off" placeholder="For example: on leave from 1 to 15 January"></label>` +
+    `<label>Confirm with your own password <input name="confirm" type="password" autocomplete="current-password" maxlength="256" required></label>` +
     `<button type="submit">Delegate</button><p role="alert" data-form-error></p></form>`;
 }
 

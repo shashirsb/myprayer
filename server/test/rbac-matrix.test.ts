@@ -329,6 +329,10 @@ test('revocation by an access administrator: temple roles are revoked and signed
   const admin = w.roster.personas.find(p => p.role === 'access-administrator')!;
   const adminAssignment = admin.account.assignments[0];
   const adminSession = await w.signIn(admin.account.id, adminAssignment.id);
+  // IA-G6: permanent removal is the EO's decision; the access administrator can only suspend. The EO does the removals below.
+  const eoPersona = w.roster.personas.find(p => p.role === 'executive-officer' && p.account.assignments[0].institution === adminAssignment.institution)!;
+  eoPersona.account.assignments[0].eoFinal = true; eoPersona.account.assignments[0].permissions = [...new Set([...eoPersona.account.assignments[0].permissions, 'staff.assignment.approve'])];   // temples run EO-final: the EO holds the grant approval (UR-2)
+  const eoSession = await w.signIn(eoPersona.account.id, eoPersona.account.assignments[0].id);
   const roleAccount = (role: string) => w.roster.personas.find(p => p.kind === 'role' && p.role === role)!.account;
   const others = w.roster.personas.filter(p => p.kind === 'role' && p.role !== 'access-administrator');
   let revoked = 0; let refused = 0;
@@ -336,9 +340,12 @@ test('revocation by an access administrator: temple roles are revoked and signed
   for (const p of others) sessions.set(p.role, await w.signIn(p.account.id, p.account.assignments[0].id));
   for (const p of others) {
     const target = p.account.assignments[0]; const sameTemple = target.institution === adminAssignment.institution && target.jurisdiction === adminAssignment.jurisdiction;
-    const got = await status(() => w.access.revokeAssignment(adminSession, p.account.id, target.id, 'offboarding'));
+    const byAdmin = await status(() => w.access.revokeAssignment(adminSession, p.account.id, target.id, 'offboarding'));
+    if (sameTemple) assert.equal(byAdmin, 403, 'the access administrator cannot remove ' + p.role + ' (the EO decides)');
+    const got = await status(() => w.access.revokeAssignment(eoSession, p.account.id, target.id, 'offboarding'));
+    if (sameTemple && p.role === 'executive-officer') { assert.equal(got, 403, 'the EO cannot remove the EO seat (the District Commissioner does)'); refused++; continue; }
     if (sameTemple) {
-      assert.equal(got, 200, 'admin should revoke ' + p.role); revoked++; row(p.role).revoked++;
+      assert.equal(got, 200, 'EO should revoke ' + p.role); revoked++; row(p.role).revoked++;
       assert.equal(await status(() => w.access.profile(sessions.get(p.role)!)), 401, p.role + ' session ended');
       const again = await w.signIn(p.account.id);
       assert.equal(await status(() => w.access.select(again, target.id)), 403, p.role + ' cannot re-select a revoked assignment');
@@ -366,7 +373,7 @@ test('revocation by an access administrator: temple roles are revoked and signed
   const ev = await w.evidence.all();
   const rev = ev.filter(e => e.action === 'assignment_revoked' && e.outcome === 'allowed');
   assert.equal(rev.length, revoked);
-  assert.ok(rev.every(e => e.actor === admin.account.personId && e.reason === 'offboarding' && e.detail?.subject), 'revocation evidence names actor, reason and subject');
+  assert.ok(rev.every(e => e.actor === eoPersona.account.personId && e.reason === 'offboarding' && e.detail?.subject), 'revocation evidence names actor, reason and subject');
   assert.equal(verifyChain(ev).ok, true);
   assert.ok(roleAccount('cashier'));
 });

@@ -1,0 +1,160 @@
+{
+ "pass": 24,
+ "fail": 0,
+ "log": [
+  {
+   "id": "S00",
+   "name": "EO gives Arjun the Staff administrator job through Change roles; it is active at once",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S01",
+   "name": "All four people are signed in at once in separate browsers (concurrent sessions)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S02",
+   "name": "EO finds every golden person in Users & Roles",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S03",
+   "name": "Reset with a wrong confirmation password is refused",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S04",
+   "name": "Reset with a common password is refused",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S05",
+   "name": "EO resets Lakshmi with a reason and her own password",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S06",
+   "name": "Lakshmi's open session ended when her password was reset",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S07",
+   "name": "Lakshmi's old password no longer works",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S08",
+   "name": "The new temporary password only leads to \"choose your password\"",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S09",
+   "name": "The temporary password is single use",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S10",
+   "name": "Administrator's page for the EO offers no reset, suspend or removal",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S11",
+   "name": "Administrator sees sign-in help for a worker but no \"Remove this person\"",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S12",
+   "name": "Administrator calling \"remove\" directly is refused (EO approval required)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S13",
+   "name": "Administrator cannot reset the EO's password (direct call)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S14",
+   "name": "Nobody can reset their own password through the helper path",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S15",
+   "name": "A worker cannot suspend the administrator",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S16",
+   "name": "EO suspends Ravi with a reason; the page says Suspended",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S17",
+   "name": "Ravi's open session ended at once",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S18",
+   "name": "Suspended Ravi cannot sign in, with the same message as a wrong password",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S19",
+   "name": "EO reinstates Ravi",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S20",
+   "name": "Ravi signs in again after reinstatement with his own password",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S21",
+   "name": "My password and sign-in page opens for a worker",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S22",
+   "name": "Sign out everywhere ends the other browser's session too (its next request is refused and the page returns to sign-in)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S23",
+   "name": "People reports page lists nine reports",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/staff/password-reset",
+  "400 https://localhost:8232/v1/staff/password-reset",
+  "401 https://localhost:8232/temple",
+  "403 https://localhost:8232/v1/users/remove",
+  "403 https://localhost:8232/v1/staff/password-reset",
+  "403 https://localhost:8232/v1/staff/password-reset",
+  "403 https://localhost:8232/v1/staff/suspend",
+  "401 https://localhost:8232/temple"
+ ]
+}

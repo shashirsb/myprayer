@@ -1,0 +1,148 @@
+{
+ "pass": 22,
+ "fail": 0,
+ "log": [
+  {
+   "id": "M00",
+   "name": "The DC signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M01",
+   "name": "Two disposable temples are onboarded",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M02",
+   "name": "The same person is Executive Officer of both temples (one account, two seats, each with the DC's order)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M03",
+   "name": "A person with two temples is asked which temple to work in (or lands in one with the drop-down)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M04",
+   "name": "The temple drop-down is shown automatically and lists both temples",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M05",
+   "name": "The worker is added at Temple Four with one seat",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M06",
+   "name": "Switching in the drop-down moves the whole workspace to Temple Five",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M07",
+   "name": "The worker now has a seat at each temple on the SAME account (no duplicate person)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M08",
+   "name": "Looking up a person who does not exist is refused without detail",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M09",
+   "name": "The worker (two temples) sees the temple drop-down",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M10",
+   "name": "Permissions differ by temple: hundi counter work at Four, not at Five",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M11",
+   "name": "A form opened for Temple Four is refused after the session moved to Temple Five (no cross-temple submit)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M12",
+   "name": "Pausing one role acts on that seat only: Four paused, Five untouched, account not suspended",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M13",
+   "name": "The worker's live session at Temple Five is not ended",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M14",
+   "name": "With one temple left active, the drop-down disappears",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M15",
+   "name": "Resuming the role brings Temple Four back into the drop-down",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M16",
+   "name": "A single temple's EO cannot reset or suspend the whole identity of a two-temple person",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M17",
+   "name": "Temple Four's EO cannot pause the worker's seat at Temple Five",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M18",
+   "name": "Four releases the worker: only the Four seat ends, the Five seat stays",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M19",
+   "name": "The live session working in Four is refused at once after the seat ends",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M20",
+   "name": "Temple Four disappears from the choices; the person still reaches Temple Five without signing in again",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "M21",
+   "name": "Same identity throughout: one account, full history kept (two seats on record)",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/users/bring",
+  "404 https://localhost:8232/temple/hundi",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "403 https://localhost:8232/v1/staff/password-reset",
+  "403 https://localhost:8232/v1/staff/suspend",
+  "403 https://localhost:8232/v1/staff/seat-suspend",
+  "403 https://localhost:8232/temple/hundi",
+  "403 https://localhost:8232/temple"
+ ]
+}

@@ -1,0 +1,36 @@
+PASS S00 EO gives Arjun the Staff administrator job through Change roles; it is active at once
+PASS S01 All four people are signed in at once in separate browsers (concurrent sessions)
+PASS S02 EO finds every golden person in Users & Roles
+PASS S03 Reset with a wrong confirmation password is refused
+PASS S04 Reset with a common password is refused
+PASS S05 EO resets Lakshmi with a reason and her own password
+PASS S06 Lakshmi's open session ended when her password was reset
+PASS S07 Lakshmi's old password no longer works
+PASS S08 The new temporary password only leads to "choose your password"
+PASS S09 The temporary password is single use
+PASS S10 Administrator's page for the EO offers no reset, suspend or removal
+PASS S11 Administrator sees sign-in help for a worker but no "Remove this person"
+PASS S12 Administrator calling "remove" directly is refused (EO approval required)
+PASS S13 Administrator cannot reset the EO's password (direct call)
+PASS S14 Nobody can reset their own password through the helper path
+PASS S15 A worker cannot suspend the administrator
+PASS S16 EO suspends Ravi with a reason; the page says Suspended
+PASS S17 Ravi's open session ended at once
+PASS S18 Suspended Ravi cannot sign in, with the same message as a wrong password
+PASS S19 EO reinstates Ravi
+PASS S20 Ravi signs in again after reinstatement with his own password
+PASS S21 My password and sign-in page opens for a worker
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+Error [TypeError]: Failed to fetch
+    at evaluate (evaluate at file:///home/user/myprayer/server/dev/red-team/phase2/journey2.mjs:83:22, <anonymous>:0:20)
+    at #evaluate (file:///home/user/myprayer/server/node_modules/puppeteer-core/lib/puppeteer/cdp/ExecutionContext.js:416:19)
+    at async ExecutionContext.evaluate (file:///home/user/myprayer/server/node_modules/puppeteer-core/lib/puppeteer/cdp/ExecutionContext.js:302:16)
+    at async IsolatedWorld.evaluate (file:///home/user/myprayer/server/node_modules/puppeteer-core/lib/puppeteer/cdp/IsolatedWorld.js:103:16)
+    at async CdpFrame.evaluate (file:///home/user/myprayer/server/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:364:20)
+    at async CdpPage.evaluate (file:///home/user/myprayer/server/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:809:16)
+    at async file:///home/user/myprayer/server/dev/red-team/phase2/journey2.mjs:83:13
+
+Node.js v22.23.5

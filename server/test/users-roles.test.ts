@@ -134,7 +134,7 @@ test('Users & Roles tells the administrator how to do each job and lets them cha
   assert.match(mine, /You are signed in with this role/);
   assert.doesNotMatch(mine, /data-form="user-remove"/);
   const other = personPage(ctx, 'ravi')!.options.body;
-  assert.match(other, /data-form="user-remove"/);
+  assert.match(other, /data-form="user-remove"|data-form="user-suspend"/);
   assert.match(other, /value="cashier" checked>/);
   const add = addPersonPage(ctx).options.body;
   assert.match(add, /data-form="user-add"[^]*name="name"[^]*name="roles\[\]"[^]*Send to the EO/);

@@ -1,0 +1,122 @@
+{
+ "pass": 18,
+ "fail": 0,
+ "log": [
+  {
+   "id": "X00",
+   "name": "The DC signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X01",
+   "name": "Both officers sign in (one per temple)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X02",
+   "name": "Origin has three workers; the destination has a registry code",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X03",
+   "name": "The origin's officer offers the transfer: one reference, state \"offered\", nothing about the person changes yet",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X04",
+   "name": "The destination's officer sees the same reference, the person, the origin and the date, with \"can be accepted from\" and a Reject option but no Accept yet",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X05",
+   "name": "Accepting early is refused by the server too",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X06",
+   "name": "The origin cannot accept its own offer",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X07",
+   "name": "Two offers for the same person at the same moment are refused (one transfer is already open)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X08",
+   "name": "The origin withdraws the offer: state \"withdrawn\", the person unchanged",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X09",
+   "name": "A new offer, effective today, gets its own reference",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X10",
+   "name": "The destination rejects it with a reason: state \"rejected\", the person unchanged",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X11",
+   "name": "Two accepts at the same moment: one wins; the person has one seat at the destination and none running at the origin",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X12",
+   "name": "Same identity: one account; the old seat is ended (history kept), the new seat is at the destination",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X13",
+   "name": "Both temples list the completed transfer under the same reference; the rejected and the withdrawn ones stay listed",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X14",
+   "name": "The moved worker now signs in to the destination temple only",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X15",
+   "name": "The worker's session that was open at the origin no longer works there",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X16",
+   "name": "Offer, withdrawal, rejection and completion are all in the audit trail",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X17",
+   "name": "Two tabs giving the same person the same role at the same moment: one seat, no duplicate",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/transfers/decide",
+  "404 https://localhost:8232/v1/transfers/decide",
+  "409 https://localhost:8232/v1/transfers/offer",
+  "409 https://localhost:8232/v1/transfers/offer",
+  "409 https://localhost:8232/v1/transfers/decide",
+  "403 https://localhost:8232/temple/hundi"
+ ]
+}

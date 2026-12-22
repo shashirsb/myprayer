@@ -1,0 +1,146 @@
+{
+ "pass": 22,
+ "fail": 0,
+ "log": [
+  {
+   "id": "G-staff-register",
+   "name": "Report \"staff-register\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G-role-assignments",
+   "name": "Report \"role-assignments\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G-approvals",
+   "name": "Report \"approvals\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G-authority-expiry",
+   "name": "Report \"authority-expiry\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G-delegations",
+   "name": "Report \"delegations\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G-access-review",
+   "name": "Report \"access-review\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G-lifecycle-history",
+   "name": "Report \"lifecycle-history\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G-unassigned",
+   "name": "Report \"unassigned\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G-security-activity",
+   "name": "Report \"security-activity\" opens with the temple header, a total, a print button and a CSV link, and shows no error",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G10",
+   "name": "Staff register lists the five golden people and nobody else",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G11",
+   "name": "Access review shows each person with their roles",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G12",
+   "name": "Lifecycle history records the additions, the reset, suspension and removal done in the journeys",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G13",
+   "name": "Security activity shows failed sign-ins, password changes and resets",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G14",
+   "name": "Unassigned responsibilities lists the module administrator roles nobody holds",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G15",
+   "name": "CSV export of the staff register downloads as text/csv with a header row and the same people",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "G16",
+   "name": "A worker cannot open the people reports",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X01",
+   "name": "The EO of one temple cannot open a person of another temple by changing the address",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X02",
+   "name": "The EO cannot suspend a person of another temple (direct call)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X03",
+   "name": "The EO cannot reset the password of a person of another temple (direct call)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X04",
+   "name": "The EO cannot give a role to a person of another temple (direct call)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X05",
+   "name": "Reports and the Users list never show the other temple's people",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "X06",
+   "name": "Without signing in the reports are refused",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/people-reports?kind=security-activity",
+  "404 https://localhost:8232/temple/users/syn-disposable-eo",
+  "403 https://localhost:8232/v1/staff/suspend",
+  "403 https://localhost:8232/v1/staff/password-reset",
+  "404 https://localhost:8232/v1/users/roles",
+  "401 https://localhost:8232/temple/people-reports?kind=staff-register"
+ ]
+}

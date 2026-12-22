@@ -20,6 +20,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Users and roles': [
     { label: 'Add or change', kind: 'Create', anyOf: ['staff.account.create', 'staff.invite', 'roster.propose', 'staff.offboard'] },
+    { label: 'Sign-in help', kind: 'Modify', anyOf: ['staff.account.create', 'staff.session.end', 'staff.offboard', 'staff.assignment.approve'] },
     { label: 'EO approval', kind: 'Review', anyOf: ['staff.assignment.approve'] },
   ],
   'Staff access': [

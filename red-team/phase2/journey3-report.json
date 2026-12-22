@@ -1,0 +1,36 @@
+{
+ "pass": 5,
+ "fail": 0,
+ "log": [
+  {
+   "id": "T01",
+   "name": "EO signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "T02",
+   "name": "Session timing reports idle and absolute limits",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "T03",
+   "name": "Warning with \"Stay signed in\" appears when the session is within two minutes of ending",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "T04",
+   "name": "Pressing \"Stay signed in\" kept the session alive",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "T05",
+   "name": "After 75 idle seconds the session has ended and the person is sent to sign in",
+   "ok": true,
+   "info": ""
+  }
+ ]
+}

@@ -1,0 +1,258 @@
+{
+  "at": "2026-12-21T20:26:30.136Z",
+  "passed": 38,
+  "total": 38,
+  "results": [
+    {
+      "name": "B01 Both people sign in again (password, camera) in separate browser sessions",
+      "ok": true
+    },
+    {
+      "name": "B02 The EO finds \"Temple details\" in her left menu and the page shows the current record, logo slot, documents and the request form",
+      "ok": true
+    },
+    {
+      "name": "B03 Registration acknowledgement downloads as a PDF with the right content, Kannada name, logo header, footer and verification reference",
+      "ok": true,
+      "detail": "57896 bytes"
+    },
+    {
+      "name": "B04 EO appointment record downloads as a PDF: EO, temple, date, approving officer, department order, validity, limits, approval history",
+      "ok": true,
+      "detail": "51272 bytes"
+    },
+    {
+      "name": "B05 The Ministry downloads the same two documents; an anonymous request is refused",
+      "ok": true,
+      "detail": "anonymous: 200 /staff/sign-in"
+    },
+    {
+      "name": "B06 Every download is in the audit trail with its verification reference",
+      "ok": true,
+      "detail": "4 download events"
+    },
+    {
+      "name": "A01 Invalid PIN is refused (browser form check and server), nothing is changed or left pending",
+      "ok": true,
+      "detail": "Check the required fields and the current status. Your entries are still here."
+    },
+    {
+      "name": "A02 An invalid ITMS code format, a Kannada name written in English, and an unchanged value are each refused",
+      "ok": true
+    },
+    {
+      "name": "A03 The EO asks for new address, PIN, landline and hours with a reason; it waits, the record is unchanged",
+      "ok": true
+    },
+    {
+      "name": "A04 A second, conflicting request from the EO is refused while the first waits",
+      "ok": true
+    },
+    {
+      "name": "A05 The EO cannot approve, reject or return her own request, and the Ministry pages are closed to her",
+      "ok": true
+    },
+    {
+      "name": "A06 The District Commissioner sees it in his approvals list and opens current-versus-proposed side by side",
+      "ok": true
+    },
+    {
+      "name": "A07 The DC rejects it: the profile is unchanged and the EO sees the decision and reason",
+      "ok": true
+    },
+    {
+      "name": "A08 The EO asks again; the DC returns it for correction; nothing changes and the EO sees why",
+      "ok": true
+    },
+    {
+      "name": "A09 The EO withdraws a request herself; the DC cannot withdraw it for her",
+      "ok": true
+    },
+    {
+      "name": "A10 The EO asks for the real changes again and the DC approves: the profile changes, version moves, the EO sees the updated profile",
+      "ok": true
+    },
+    {
+      "name": "A11 Previous versions stay accessible to both people: the old values, who asked, who approved, why",
+      "ok": true
+    },
+    {
+      "name": "A12 The acknowledgement now shows the amended address and PIN with a different verification reference",
+      "ok": true,
+      "detail": "MT-RA-3E80B-4ACBC-C8234-36127"
+    },
+    {
+      "name": "A13 Identifiers that must not move are refused (internal id, registry code, Temple ID) and nothing changes",
+      "ok": true
+    },
+    {
+      "name": "A14 DC-initiated correction: he proposes it, it waits, and approving it is a separate recorded step",
+      "ok": true
+    },
+    {
+      "name": "A15 Unauthorised: an unauthenticated write and a write by a person who holds no temple seat are refused",
+      "ok": true
+    },
+    {
+      "name": "A16 The EO's permissions and authority are unaffected by the amendments",
+      "ok": true
+    },
+    {
+      "name": "I01 The EO's identity form is a structured form (English and Kannada fields, campus, shrines), not a code box",
+      "ok": true
+    },
+    {
+      "name": "I02 A name written in English in the Kannada field is refused; no draft is created",
+      "ok": true,
+      "detail": "Check the required fields and the current status. Your entries are still here."
+    },
+    {
+      "name": "I03 The EO drafts the identity (both deities, campus, two shrines) and submits it for publication",
+      "ok": true
+    },
+    {
+      "name": "I04 The EO cannot publish her own submission",
+      "ok": true
+    },
+    {
+      "name": "I05 The DC publishes it from the Ministry modules page",
+      "ok": true
+    },
+    {
+      "name": "I06 The public page shows both deities and both shrines in English and Kannada; the EO and the DC see the published version",
+      "ok": true
+    },
+    {
+      "name": "I07 The registered name and the published identity name agree (note shown); a new draft with a different name is refused with a clear message",
+      "ok": true,
+      "detail": "{\"error\":\"identity_name_differs_from_registry\"}"
+    },
+    {
+      "name": "L01 The EO uploads the original fictional logo; it shows in her workspace and in the Ministry view",
+      "ok": true
+    },
+    {
+      "name": "L02 The same logo is served to both workspaces (identical bytes) and appears on the EO temple details page",
+      "ok": true
+    },
+    {
+      "name": "L03 Replacing the logo makes version 2; the first logo stays accessible",
+      "ok": true
+    },
+    {
+      "name": "L04 Invalid files are refused: a text file with a .png name, an oversize image, and a wrong declared type; the logo does not change",
+      "ok": true,
+      "detail": {
+        "messages": [
+          "Use a PNG or JPEG picture.",
+          "The picture is larger than 1 MB."
+        ],
+        "wrongType": 415
+      }
+    },
+    {
+      "name": "L05 The Ministry cannot upload a temple logo for the EO",
+      "ok": true
+    },
+    {
+      "name": "S1 The local object store works with the application's S3 client (write, read back, anonymous refused)",
+      "ok": true,
+      "detail": [
+        "PASS S1 object written and read back with the application's S3 client ",
+        "PASS S2 an anonymous read is refused 403",
+        "PASS S3 exists() is true and a missing key is false ",
+        "PASS S6 a client with wrong credentials cannot read the object ",
+        "PASS S7 a second attachment does not disturb the first (history kept), content types preserved ",
+        "PASS S8 a deleted object is gone and deleting again is harmless ",
+        "PASS S9 the key shape is validated before anything is written (no path tricks)"
+      ]
+    },
+    {
+      "name": "B07 Verification on the golden temple: the acknowledgement printed before the amendments is now a previous version (original facts shown), the appointment record is current, an unknown reference and the unauthorised reader get no details",
+      "ok": true,
+      "detail": {
+        "acknowledgement": "MT-RA-B0CDD-41C38-AF3AE-C4975",
+        "appointment": "MT-EO-4A9FA-4FB10-830D4-08714",
+        "anonymousStatus": 200
+      }
+    },
+    {
+      "name": "Z1 Acceptance counts are unchanged: 1 temple, 1 DC, 1 EO, 0 administrators, 0 workers, 0 modules enabled",
+      "ok": true,
+      "detail": {
+        "temples": 1,
+        "dc": 1,
+        "eo": 1,
+        "others": 0,
+        "accounts": 2,
+        "modulesEnabled": 0,
+        "pendingChanges": 0
+      }
+    },
+    {
+      "name": "Z2 No unexpected console, page or network errors (expected refusals excluded)",
+      "ok": true
+    }
+  ],
+  "notes": [
+    {
+      "acknowledgementReference": "MT-RA-B0CDD-41C38-AF3AE-C4975"
+    },
+    {
+      "appointmentReference": "MT-EO-4A9FA-4FB10-830D4-08714"
+    },
+    {
+      "amendmentAudit": [
+        "registry.temple.amendment.approve:allowed",
+        "registry.temple.amendment.approve:denied",
+        "registry.temple.amendment.approve:allowed",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:allowed",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:allowed",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:allowed",
+        "registry.temple.amendment.propose:allowed",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.propose:allowed",
+        "registry.temple.amendment.propose:denied",
+        "registry.temple.amendment.reject:allowed",
+        "registry.temple.amendment.reject:denied",
+        "registry.temple.amendment.return:denied",
+        "registry.temple.amendment.return:allowed"
+      ]
+    }
+  ],
+  "errors": [
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "409 https://localhost:8232/v1/registry/amendments",
+    "403 https://localhost:8232/v1/registry/changes/approve",
+    "403 https://localhost:8232/v1/registry/changes/reject",
+    "403 https://localhost:8232/v1/registry/amendments/return",
+    "403 https://localhost:8232/ministry/registry/profile/kar-tm999001",
+    "403 https://localhost:8232/v1/registry/changes/withdraw",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/registry/amendments",
+    "400 https://localhost:8232/v1/temple-identity",
+    "403 https://localhost:8232/v1/temple-identity/decide",
+    "400 https://localhost:8232/v1/temple-identity",
+    "415 https://localhost:8232/v1/temple-identity/logo",
+    "415 https://localhost:8232/v1/temple-identity/logo",
+    "403 https://localhost:8232/v1/temple-identity/logo"
+  ]
+}

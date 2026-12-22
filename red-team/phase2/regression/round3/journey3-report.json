@@ -1,0 +1,110 @@
+{
+ "at": "2026-12-22T03:07:21.022Z",
+ "results": [
+  {
+   "name": "C00 Start state is the golden environment (1 temple, 1 DC, 1 EO) and the DC signs in",
+   "ok": true
+  },
+  {
+   "name": "C01 Two disposable temples are onboarded through the form, each approved by the DC (Temple One also gets an Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "C02 A duplicate CURRENT ITMS code is refused at onboarding (form and server) and creates nothing",
+   "ok": true,
+   "detail": "{\"error\":\"itms_code_taken\"}"
+  },
+  {
+   "name": "C03 Baseline: the disposable EO signs in and sees his temple; his assignments and the change records are captured",
+   "ok": true,
+   "detail": {
+    "assignments": [
+     {
+      "id": "de68ba2c-e891-4fbd-a483-d300222ced13",
+      "role": "executive-officer",
+      "institution": "kar-tm999777",
+      "authority": [
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1",
+       "SYNTHETIC-GO-DISPOSABLE-1"
+      ]
+     }
+    ],
+    "changes": [
+     {
+      "id": "6a4f6a92-76c2-4ef9-b113-c0cf355e8f25",
+      "kind": "onboard",
+      "templeId": "kar-tm999777",
+      "status": "approved"
+     },
+     {
+      "id": "de68ba2c-e891-4fbd-a483-d300222ced13",
+      "kind": "officer",
+      "templeId": "kar-tm999777",
+      "status": "approved"
+     }
+    ],
+    "registryCode": "TR-KARNATAKA-000002",
+    "ackRef": "MT-RA-2BA7A-DD27B-7932C-13939"
+   }
+  },
+  {
+   "name": "C04 DC corrects Temple One's ITMS code through the Temple details form (separate approve step); platform ID and registry code do not move, the old code is kept",
+   "ok": true
+  },
+  {
+   "name": "C05 A duplicate HISTORICAL ITMS code is refused: onboarding a new temple with it, and correcting Temple Two to it",
+   "ok": true,
+   "detail": "That ITMS code is already used, or was used before, by a temple. A code is never given to a second temple, even after a correction. Check the code, or look it up on Temple details."
+  },
+  {
+   "name": "C06 Historical lookup: the former code points to Temple One (not current), the current code to Temple One (current), an unused code to nothing",
+   "ok": true
+  },
+  {
+   "name": "C07 The EO's assignments and every transaction reference are unchanged by the correction; he still signs in and sees his temple",
+   "ok": true
+  },
+  {
+   "name": "C08 Concurrent conflicting corrections: both temples ask for TM999790 and both approvals run at the same moment; exactly one wins",
+   "ok": true,
+   "detail": {
+    "statuses": [
+     200,
+     409
+    ],
+    "winner": "kar-tm999777"
+   }
+  },
+  {
+   "name": "C09 Document verification: a current reference, a previous-version reference after the amendment, an unknown reference and an unauthorised reader",
+   "ok": true,
+   "detail": {
+    "reference": "MT-RA-D0E3D-159A9-7D60D-75C87",
+    "anonymousStatus": 200,
+    "anon": 0
+   }
+  },
+  {
+   "name": "C10 Every disposable action is in the audit trail (onboarding, correction, lookup, verification, refusals)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/registry/temples",
+  "409 https://localhost:8232/v1/registry/temples",
+  "409 https://localhost:8232/v1/registry/temples",
+  "409 https://localhost:8232/v1/registry/amendments",
+  "409 https://localhost:8232/v1/registry/changes/approve",
+  "404 https://localhost:8232/v1/registry/documents/acknowledgement?temple=kar-tm999777"
+ ]
+}

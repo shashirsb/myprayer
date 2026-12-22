@@ -1,0 +1,75 @@
+{
+ "pass": 11,
+ "fail": 0,
+ "log": [
+  {
+   "id": "R00",
+   "name": "The EO signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R01",
+   "name": "The nine reports are offered",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R02",
+   "name": "Register PDF carries the heading, temple name and every person once",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R03",
+   "name": "Register PDF is a clean A4 document: only the report (no menus), footer with page numbers",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R04",
+   "name": "Role assignments list every seat, ended ones included",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R05",
+   "name": "A person with several roles is one line in the register and one line per role in assignments",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R06",
+   "name": "Unassigned responsibilities lists roles nobody holds, with links to give each one to someone",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R07",
+   "name": "CSV download works, starts with a byte-order mark and lists the same people",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R08",
+   "name": "No report shows a person of another temple",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R09",
+   "name": "All nine reports render to PDF with the footer",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "R10",
+   "name": "A worker cannot open the reports",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/people-reports"
+ ]
+}

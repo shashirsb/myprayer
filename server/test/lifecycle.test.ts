@@ -78,7 +78,7 @@ test('delegation: an acting officer gets a strict, time-boxed subset; decision p
   const bossSession = await w.signIn('boss', 'eo@a');
   const ends = new Date(t0.getTime() + 7 * day);
   const refund = (initiator: string, amount = 1000) => ({ institution: 'temple-a', initiatorPersonId: initiator, amountMinor: amount });
-  const req = (extra = {}) => ({ toAccountId: 'acting', permissions: ['refund.approve'], validUntil: ends, instrument: 'Order 14/2026 acting duties', ...extra });
+  const req = (extra = {}) => ({ toAccountId: 'acting', permissions: ['refund.approve'], validUntil: ends, instrument: 'Order 14/2026 acting duties', reason: 'Acting while the officer is on leave', ...extra });
   // Refused: not held, non-delegable authority, bad dates, self, unknown, missing instrument, nothing at all.
   await assert.rejects(w.access.delegate(bossSession, req({ permissions: ['ticket.issue'] })), { status: 403 });
   await assert.rejects(w.access.delegate(bossSession, req({ permissions: ['adjustment.approve'] })), { status: 403 });
@@ -86,6 +86,7 @@ test('delegation: an acting officer gets a strict, time-boxed subset; decision p
   await assert.rejects(w.access.delegate(bossSession, req({ validUntil: new Date(t0.getTime() - 1) })), { status: 400 });
   await assert.rejects(w.access.delegate(bossSession, req({ validUntil: new Date(t0.getTime() + 400 * day) })), { status: 400 });   // beyond the delegator's own assignment end (set below)
   await assert.rejects(w.access.delegate(bossSession, req({ instrument: ' ' })), { status: 400 });
+  await assert.rejects(w.access.delegate(bossSession, req({ reason: '' })), { status: 400, message: 'reason_required' });   // IA-G7: every delegation says why
   await assert.rejects(w.access.delegate(bossSession, req({ toAccountId: 'boss' })), { status: 403 });
   await assert.rejects(w.access.delegate(bossSession, req({ toAccountId: 'nobody' })), { status: 403 });
   assert.equal(acting.assignments.length, 1);
@@ -99,7 +100,7 @@ test('delegation: an acting officer gets a strict, time-boxed subset; decision p
   await assert.rejects(w.access.authorize(actingSession, 'refund.approve', refund('someone-else', 5001)), { status: 403 });     // limit travels with the instrument
   await assert.rejects(w.access.authorize(actingSession, 'adjustment.approve', refund('someone-else')), { status: 403 });        // only the declared duties
   await assert.rejects(w.access.authorize(actingSession, 'refund.approve', { ...refund('someone-else'), institution: 'temple-b' }), { status: 403 });
-  await assert.rejects(w.access.delegate(actingSession, { toAccountId: 'other', permissions: ['refund.approve'], validUntil: ends, instrument: 'sub-delegation' }), { status: 403 });  // no chains
+  await assert.rejects(w.access.delegate(actingSession, { toAccountId: 'other', permissions: ['refund.approve'], validUntil: ends, instrument: 'sub-delegation', reason: 'Passing it on' }), { status: 403 });  // no chains
   // Expiry: the acting assignment stops working at its end date with no further action.
   w.advance(8 * day);
   await assert.rejects(w.signIn('acting', granted.assignmentId), { status: 403 });                                               // an expired acting assignment cannot even be selected
@@ -155,13 +156,13 @@ test('lifecycle operations fail closed when the store cannot perform them', asyn
   let s = (await access.devSession(async () => ({ accountId: 'sup-a', method: 'password' as const, receipt: 'r1', authenticatedAt: t0 }))).session;
   s = await access.select(s, 'sup@a');
   await assert.rejects(access.endSessions(s, 'tgt', { reason: 'offboarding', institution: 'temple-a' }), { status: 503 });
-  await assert.rejects(access.delegate(s, { toAccountId: 'tgt', permissions: ['staff.session.end'], validUntil: new Date(t0.getTime() + day), instrument: 'Order 1' }), { status: 503 });
+  await assert.rejects(access.delegate(s, { toAccountId: 'tgt', permissions: ['staff.session.end'], validUntil: new Date(t0.getTime() + day), instrument: 'Order 1', reason: 'Cover for leave' }), { status: 503 });
 });
 
 test('no delegation duration is assumed: only the delegator\'s own end date bounds it unless a cap is configured', async () => {
   const mk = () => person('boss', asg('sup@a', 'ticketing-supervisor', 'temple-a', ['ticket.lookup'], { validUntil: new Date(t0.getTime() + 500 * day) }));
   const acting = () => person('acting', asg('desk@a', 'cashier', 'temple-a', ['ticket.lookup']));
-  const request = (days: number) => ({ toAccountId: 'acting', permissions: ['ticket.lookup'], validUntil: new Date(t0.getTime() + days * day), instrument: 'Order 1' });
+  const request = (days: number) => ({ toAccountId: 'acting', permissions: ['ticket.lookup'], validUntil: new Date(t0.getTime() + days * day), instrument: 'Order 1', reason: 'Cover for leave' });
   const open = world([mk(), acting()]);
   const s1 = await open.signIn('boss', 'sup@a');
   await open.access.delegate(s1, request(400));                                          // no cap configured: allowed
@@ -198,7 +199,10 @@ test('assignment revocation and contract linkage: evidenced, immediate, and the 
   const as = await w.signIn('admin', 'acc@a');
   await assert.rejects(w.access.revokeAssignment(as, 'admin', 'acc@a', 'offboarding'), { status: 403 });   // not yourself
   await assert.rejects(w.access.revokeAssignment(as, 'worker2', 'c@a', 'because' as never), { status: 400 });
-  await w.access.revokeAssignment(as, 'worker2', 'c@a', 'offboarding');
+  await assert.rejects(w.access.revokeAssignment(as, 'worker2', 'c@a', 'offboarding'), { status: 403, message: 'eo_approval_required' });   // IA-G6: removal is the EO's
+  w.byId.get('admin')!.assignments.push(asg('eo@a', 'executive-officer', 'temple-a', ['staff.assignment.approve'], { eoFinal: true }));
+  const eoSession = await w.signIn('admin', 'eo@a');
+  await w.access.revokeAssignment(eoSession, 'worker2', 'c@a', 'offboarding');
   await assert.rejects(w.access.authorize(es, 'ticket.lookup', { institution: 'temple-a' }), { status: 401 });
   const log = await w.evidence.all();
   const done = log.find(e => e.action === 'assignment_revoked' && e.outcome === 'allowed');

@@ -51,6 +51,8 @@ const tasks: Record<string, string> = {
   '/temple/governance': 'committee resolutions court orders audit objections',
   '/temple/verification': 'verification queue workflow verifier check request review pending shared approval',
   '/temple/users': 'users roles people team staff directory permissions username account assignment supervisor who help',
+  '/temple/transfers': 'transfer move person another temple offer accept reject release effective date reference',
+  '/temple/people-reports': 'people reports staff register role assignments access review authority expiry delegations acting joiners leavers security sign-in activity unassigned csv print pdf',
   '/temple/staffing': 'staff shifts attendance payroll workers budget',
   '/temple/institutions': 'hall marriage goshala education',
   '/temple/institutions/mantapa': 'hall bookings kalyana mantapa programme marriage wedding advance balance refund price',

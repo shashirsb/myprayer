@@ -1,0 +1,153 @@
+{
+ "pass": 24,
+ "fail": 0,
+ "log": [
+  {
+   "id": "L00",
+   "name": "The DC signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L01",
+   "name": "DC onboards the disposable temple",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L02",
+   "name": "Officer A is appointed with the DC's order",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L03",
+   "name": "Officer A signs in with the permanent password",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L04",
+   "name": "Officer A has added the administrator and the worker",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L05",
+   "name": "Photos added on the people's pages",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L06",
+   "name": "The administrator signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L07",
+   "name": "The administrator's request waits for the Executive Officer",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L08",
+   "name": "Officer A sees the waiting request as a card",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L09",
+   "name": "Removal ends the worker's role (account and history kept)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L10",
+   "name": "A removed person's page still offers \"give roles\" (rehire)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L11",
+   "name": "Rehire reuses the same person: still one account, a new active role next to the old ended one",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L12",
+   "name": "The replacement is proposed and waits (nothing changes before approval)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L13",
+   "name": "Until approval officer A keeps working",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L14",
+   "name": "On approval the post moves to officer B and officer A is kept in the history",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L15",
+   "name": "Officer A's executive-officer seat has ended and his open sessions with it",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L16",
+   "name": "Officer A's open browser session is refused at once",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L17",
+   "name": "Officer A can no longer open the temple's people page",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L18",
+   "name": "Officer A cannot reach the temple by signing in again",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L19",
+   "name": "The Ministry page names the earlier officer and the history is intact",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L20",
+   "name": "The original appointment record still names officer A and its approval",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L21",
+   "name": "Officer B signs in as the Executive Officer",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L22",
+   "name": "Officer B sees the request that was waiting for the EO role",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "L23",
+   "name": "Officer B approves it: the person now holds the role",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "401 https://localhost:8232/temple/users"
+ ]
+}

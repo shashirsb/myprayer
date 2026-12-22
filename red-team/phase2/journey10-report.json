@@ -1,0 +1,97 @@
+{
+ "pass": 15,
+ "fail": 0,
+ "log": [
+  {
+   "id": "K00",
+   "name": "The DC signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K01",
+   "name": "The officer (a Kannada name) signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K02",
+   "name": "The 45 people were added through the page (Kannada names, one very long name, several roles each)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K03",
+   "name": "All nine reports are offered",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-staff-register",
+   "name": "staff-register: 5 page(s), 46 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded, Kannada text shown",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-role-assignments",
+   "name": "role-assignments: 4 page(s), 71 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded, Kannada text shown",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-approvals",
+   "name": "approvals: 11 page(s), 140 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-authority-expiry",
+   "name": "authority-expiry: 1 page(s), 12 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-delegations",
+   "name": "delegations: 1 page(s), 0 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-access-review",
+   "name": "access-review: 3 page(s), 46 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded, Kannada text shown",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-lifecycle-history",
+   "name": "lifecycle-history: 26 page(s), 374 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-unassigned",
+   "name": "unassigned: 1 page(s), 14 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K-security-activity",
+   "name": "security-activity: 1 page(s), 6 lines; heading, footer \"page n of N\" on every page, heading row repeated, nothing wider than the page, font embedded",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K04",
+   "name": "The long lists run over several pages with the heading and the page numbers on each",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "K05",
+   "name": "The very long name (Kannada and English) wraps inside its cell and is not cut: every part of it is in the PDF, no cell is clipped",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": []
+}

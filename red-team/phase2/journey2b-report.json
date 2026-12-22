@@ -1,0 +1,27 @@
+{
+ "pass": 3,
+ "fail": 0,
+ "log": [
+  {
+   "id": "S21",
+   "name": "My password and sign-in page opens for a worker",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S22",
+   "name": "Sign out everywhere ends the other browser's session too (its next request is refused and the page returns to sign-in)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "S23",
+   "name": "People reports page lists nine reports",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "401 https://localhost:8232/temple"
+ ]
+}

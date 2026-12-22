@@ -421,7 +421,7 @@ function mount() {
     status.textContent = 'Checking…';
     try {
       // The home page already reads these queues. Share its in-flight request with the bell.
-      const job = overviewRequest = fetch('/' + path + '/workload', { headers: { 'X-Work-Scope': scope }, cache: 'no-store', signal: controller.signal })
+      const job = overviewRequest = fetch('/' + path + '/workload', { headers: { 'X-Work-Scope': scope, ...(window.__mypPolling ? { 'X-Session-Poll': '1' } : {}) }, cache: 'no-store', signal: controller.signal })
         .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); });
       const data = await job;
       if (!panel.isConnected || controller.signal.aborted) return;
@@ -472,7 +472,7 @@ function approvalCenter() {
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const {approvals, incomplete} = await (overviewRequest || fetch('/' + workspace + '/workload?approvals=1', {
-        headers: {'X-Work-Scope': scope}, cache: 'no-store', signal: controller.signal,
+        headers: {'X-Work-Scope': scope, ...(window.__mypPolling ? {'X-Session-Poll': '1'} : {})}, cache: 'no-store', signal: controller.signal,
       }).then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); }));
       if (pending !== controller || document.hidden) return;
       const fragment = document.createDocumentFragment();
@@ -515,7 +515,8 @@ function approvalCenter() {
   document.addEventListener('visibilitychange', reset);
   document.addEventListener('myp:main-updated', reset);
   window.addEventListener('pageshow', event => { if (event.persisted) reset(); });
-  window.setInterval(refresh, 60000);
+  // A timed refresh is not the person using the page: it must not keep an idle session alive (IA-G1).
+  window.setInterval(() => { window.__mypPolling = true; refresh(); setTimeout(() => { window.__mypPolling = false; }, 2000); }, 60000);
   refresh();
 }
 function focusApproval() {
@@ -598,6 +599,34 @@ function assignmentPicker(card) {
       refresh('Could not confirm the switch. Reload to check your active assignment.');
     }
   }
+  // Temple drop-down (Shashi 2026-12-22): a person who holds jobs at more than one temple gets a "Working temple" list in the top bar, made
+  // automatically from their jobs. One temple: nothing is shown. The choice is the same switch as in the card and takes effect for the session.
+  (async () => {
+    try {
+      const res = await fetch('/v1/session',{headers,cache:'no-store'});
+      if (!res.ok) return;
+      const {active,assignments,places,joined} = await res.json();
+      const seats = joined ? (places||[]) : (assignments||[]);
+      const temples = new Map();
+      for (const seat of seats) if (seat.workspace === 'temple' && !temples.has(seat.institution)) temples.set(seat.institution, seat);
+      if (temples.size < 2 || !active || document.querySelector('[data-temple-switcher]')) return;
+      const nameOf = seat => (assignments||[]).find(a=>a.id===seat.id)?.displayName || seat.institution;
+      const wrap = element('label','','temple-switcher');
+      wrap.dataset.templeSwitcher = '';
+      wrap.append(element('span','Working temple'));
+      const select = document.createElement('select');
+      select.setAttribute('aria-label','Working temple');
+      for (const [institution,seat] of temples) {
+        const option = document.createElement('option');
+        option.value = seat.id; option.textContent = nameOf(seat); option.selected = institution === active.institution;
+        select.append(option);
+      }
+      if (active.workspace !== 'temple') select.prepend(Object.assign(document.createElement('option'),{textContent:'Choose a temple',value:'',selected:true,disabled:true}));
+      select.onchange = () => { const seat = seats.find(a=>a.id===select.value); if (seat) switchTo(active,seat); };
+      wrap.append(select);
+      document.querySelector('.topbar-account')?.prepend(wrap);
+    } catch {}
+  })();
   card.addEventListener('toggle', async event => {
     reading?.abort();
     if (event.newState !== 'open' || switching) return;

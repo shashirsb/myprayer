@@ -10,7 +10,7 @@ const golden = { name: 'Sri Vishnu Saraswathy Temple', official_kn: 'ಶ್ರ�
   main_swamy_en: 'Sri Vishnu and Sri Saraswathy (synthetic)', district: 'Mysuru', taluk: 'Mysuru', revenue_village: 'Synthetic Village',
   address_verified: '1 Synthetic Temple Road, Mysuru (fictional)', address_raw_itms: '1 Synthetic Temple Road, Mysuru', pincode: '570001',
   reason: 'Red Team Phase 1: first synthetic temple', jurisdiction: 'mysuru' };
-const eo = { name: 'Meera Rao', login: 'syn-meera-rao', password: 'Synthetic-EO-Pass-2026!', enrollment: 'syn-enrollment-syn-meera-rao', mobile: '9000000001', email: 'meera.rao@example.org' };
+const eo = { name: 'Meera Rao', login: 'syn-meera-rao', password: 'Synthetic-EO-Temp-2026-Once!', enrollment: 'syn-enrollment-syn-meera-rao', mobile: '9000000001', email: 'meera.rao@example.org' };
 const results = [], errors = [], notes = [];
 const must = (c, m) => { if (!c) throw new Error(m); };
 const check = async (name, fn) => { try { const detail = await fn(); results.push({ name, ok: true, ...(detail ? { detail } : {}) }); console.log('PASS', name); }
@@ -92,7 +92,12 @@ await check('J07 DC approves the appointment with a valid synthetic department o
   await approve({ orderReference: 'SYNTHETIC-GO-RT-001-2026', orderUntil: '2031-12-21', reason: 'Synthetic order recorded; approve first EO.' }); must((await counts()).pending === 0, 'still pending');
   const t = await db.collection('temple_registry').findOne({ id: 'kar-tm999001' }); must(t.firstOfficer === eo.login, 'firstOfficer ' + t.firstOfficer); });
 await check('J08 EO signs in (password, camera) and lands in her own temple workspace', async () => {
-  eoPage = await newPage(browser, errors); const r = await signIn(eoPage, eo.login, eo.password); must(r.camera && /\/temple$/.test(r.url), JSON.stringify(r)); await wait(2500); await shot(eoPage, 'j08-eo-home'); });
+  eoPage = await newPage(browser, errors);
+  // Phase 2 rule: a temporary password only works to choose a permanent one. Do that first, through the page.
+  await signIn(eoPage, eo.login, eo.password); await wait(1200); must(/change-password/.test(eoPage.url()), 'temporary sign-in did not lead to the change-password page: ' + eoPage.url());
+  { const i = await eoPage.$$('input[type=password]'); await i[0].type(eo.password); await i[1].type('Synthetic-EO-Pass-2026!'); await i[2].type('Synthetic-EO-Pass-2026!'); await eoPage.click('button[type=submit]'); await wait(2500); }
+  eo.password = 'Synthetic-EO-Pass-2026!';
+  const r = await signIn(eoPage, eo.login, eo.password); must(r.camera && /\/temple$/.test(r.url), JSON.stringify(r)); await wait(2500); await shot(eoPage, 'j08-eo-home'); });
 await check('J09 The EO first day: temple, authority and order, who approves (DC with phone), what to do first; no error banner', async () => {
   const t = await text(eoPage); must(/Welcome, Meera Rao/.test(t) && /Executive Officer · Sri Vishnu Saraswathy Temple/.test(t), 'welcome/temple'); must(/SYNTHETIC-GO-RT-001-2026/.test(t) && /final approver/.test(t), 'authority text');
   must(/Girish Bhat/.test(t) && /District Commissioner/.test(t), 'approver'); must(/Ask to open a service/.test(t) && /Add your administrators and workers/.test(t), 'first steps'); must(!/Could not load/.test(t), 'error banner: ' + /Could not load[^\n]*/.exec(t)?.[0]); });

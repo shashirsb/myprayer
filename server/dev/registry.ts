@@ -20,13 +20,13 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
   const documents = new Map<string, IssuedDocument>();
   const copy = <T>(value: T) => structuredClone(value);
   const hasPending = (templeId: string) => [...changes.values()].some(c => c.templeId === templeId && c.status === 'pending');
-  const candidate = (person: string, institution: string, role = 'executive-officer') => {
+  const candidate = (person: string, institution: string, role = 'executive-officer', replacing?: string) => {
     const roster = [...accounts.values()].filter(a => a.enabled);
-    if (roster.some(a => a.assignments.some(s => s.institution === institution && s.role === role && !s.revoked))) return;
+    if (roster.some(a => a.personId !== replacing && a.assignments.some(s => s.institution === institution && s.role === role && !s.revoked))) return;
     return roster.find(a => a.personId === person);
   };
   return {
-    eligibleOfficer: async (person, institution, role) => !!candidate(person, institution, role),
+    eligibleOfficer: async (person, institution, role, replacing) => !!candidate(person, institution, role, replacing),
     temples,
     documents,
     serial: write,
@@ -62,9 +62,14 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
       else if (temple?.version !== change.baseVersion || (change.kind === 'activation' && temple.ticketing.state !== 'awaiting_approval')) return 'stale';
       const appointment = change.kind === 'officer' || change.kind === 'administrator';
       const field = change.kind === 'administrator' ? 'tariffAdministrator' : 'firstOfficer';
-      const officer = appointment && candidate(change.proposed.nominee!, change.templeId, change.kind === 'administrator' ? 'appointed-administrator' : 'executive-officer');
-      if (appointment && (!officer || temple?.[field])) return 'stale';
+      const outgoing = change.kind === 'officer' ? change.proposed.replaces : undefined;
+      const officer = appointment && candidate(change.proposed.nominee!, change.templeId, change.kind === 'administrator' ? 'appointed-administrator' : 'executive-officer', outgoing);
+      if (appointment && (!officer || (outgoing ? temple?.firstOfficer !== outgoing : temple?.[field]))) return 'stale';
       await evidence.append(event);
+      if (outgoing) for (const old of accounts.values()) if (old.personId === outgoing) {
+        for (const seat of old.assignments) if (seat.institution === change.templeId && seat.role === 'executive-officer' && !seat.revoked) seat.revoked = true;
+        old.sessionEpoch = (old.sessionEpoch ?? 0) + 1;
+      }
       if (officer) officer.assignments.push(officerAssignment({ ...change, decision }, at));
       changes.set(change.id, { ...current, status: 'approved', decision });
       if (change.kind === 'onboard') {
@@ -76,7 +81,8 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
       } else if (change.kind === 'amendment') {
         temples.set(change.templeId, applyAmendment(temple!, change, decision, at));
       } else {
-        temples.set(change.templeId, { ...temple!, ...(officer ? { [field]: officer.personId } : {}), ticketing: copy(change.proposed.ticketing), version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
+        temples.set(change.templeId, { ...temple!, ...(officer ? { [field]: officer.personId } : {}),
+          ...(outgoing ? { formerOfficers: [...(temple!.formerOfficers ?? []), { personId: outgoing, endedAt: at, changeId: change.id }] } : {}), ticketing: copy(change.proposed.ticketing), version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
       }
       return 'saved';
     }),
