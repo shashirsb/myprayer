@@ -6,6 +6,7 @@ const results = [], errs = [];
 const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, ...(ok ? {} : { info: String(info).slice(0, 500) }) }); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : '::' + String(info).slice(0, 300)); };
 const shot = (p, n) => shot0(p, 'j5b-' + n);
 const code = 'TR-KARNATAKA-000001';
+const dayLabel = iso => { const d = new Date(iso + 'T00:00:00Z'); return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]; };
 const tomorrow = new Date(Date.now() + 5.5 * 3600e3 + 86400e3).toISOString().slice(0, 10);
 const b = await launch();
 const eo = await as(b, 'eo', errs), dc = await as(b, 'dc', errs), arjun = await as(b, 'arjun', errs);
@@ -15,7 +16,7 @@ const go = async (p, path) => { await p.goto(base + path, { waitUntil: 'load' })
 const pubUrl = `/temples/${code}/tickets?date=${tomorrow}`;
 const submitForm = (p, sel, reason) => p.evaluate((sel, reason) => { const f = document.querySelector(sel); if (!f) return false; const r = f.querySelector('[name=reason]'); if (r) r.value = reason; f.querySelector('button[type=submit]').click(); return true; }, sel, reason);
 
-const soldOn = async () => { await go(arjun, '/temple/catalogue'); const h = await arjun.evaluate(() => [...document.querySelectorAll('a')].find(a => a.innerText.trim() === 'General darshan' && /catalogue\/items\/[0-9a-f-]+$/.test(a.getAttribute('href')))?.getAttribute('href')); await go(arjun, h + '/slots'); const tx = await T(arjun); return { tx, sold: +((tx.match(/Wed 23 Dec[\s|]*Whole day[\s|]*No limit[\s|]*(\d+)?[\s|]*No limit/) ?? [])[1] ?? (/Wed 23 Dec/.test(tx) ? 0 : NaN)) }; };
+const soldOn = async () => { await go(arjun, '/temple/catalogue'); const h = await arjun.evaluate(() => [...document.querySelectorAll('a')].find(a => a.innerText.trim() === 'General darshan' && /catalogue\/items\/[0-9a-f-]+$/.test(a.getAttribute('href')))?.getAttribute('href')); await go(arjun, h + '/slots'); const tx = await T(arjun); return { tx, sold: +((tx.match(new RegExp(dayLabel(tomorrow) + '[\\s|]*Whole day[\\s|]*No limit[\\s|]*(\\d+)?[\\s|]*No limit')) ?? [])[1] ?? (tx.includes(dayLabel(tomorrow)) ? 0 : NaN)) }; };
 const before = await soldOn();
 // ---- D. A devotee books online
 await go(devotee, pubUrl); await shot(devotee, 'D1-public');

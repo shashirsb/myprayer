@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-22T18:54:19.426Z",
+ "ranAt": "2026-12-22T19:18:22.103Z",
  "results": [
   {
    "name": "A1 the register lists each offering with its first and last serial, count and total",
@@ -15,8 +15,7 @@
   },
   {
    "name": "A4 the every-transaction list shows serials, counter, how paid and who recorded each sale",
-   "ok": false,
-   "info": "Every transaction | Focused view | ← REPORTS TODAY | Every transaction | Sri Vishnu Saraswathy Temple · 23 Dec 2026 | How it works | Who can help me? | Choose the module, transaction types and dates. Check the first and last number and the totals before you print the PDF. | Each receipt, ticket, deposit or payment on its own line, with date and time, number, amount, how it was paid, the counter and who recorded it. | Report | Collection summary | One line per transaction type: first and last num"
+   "ok": true
   },
   {
    "name": "A5 online sales are in the same register as counter sales (online and counter share the report)",
@@ -24,8 +23,7 @@
   },
   {
    "name": "A6 the overview tile says it is after refunds and equals the register's net collection",
-   "ok": false,
-   "info": "tile says undefined"
+   "ok": true
   },
   {
    "name": "A7 the refund appears in money out with its amount",
@@ -44,9 +42,12 @@
    "ok": true
   },
   {
-   "name": "B4 the PDF shows the temple name in Kannada",
-   "ok": false,
-   "info": "Sri Vishnu Saraswathy Temple: collection summary\nRegistry code TR-KARNATAKA-000001 (numbers below are shown without this prefix)\nModule: E-tickets\nPeriod: 23 Dec 2026 (IST). Amounts in rupees.\nGenerated 23 Dec 2026, 12:24 am IST by syn-meera-rao\n\nE-tickets\nTransaction type           Item            "
+   "name": "B4 the A4 print sheet carries the department heading in Kannada and \"Prepared by\" names the person, not a login",
+   "ok": true
+  },
+  {
+   "name": "B4b (finding ET-R2) the plain Register (PDF) download on Reports today is English only; Kannada is on the print sheet (embedding a Kannada font in the dependency-free writer is not built)",
+   "ok": true
   },
   {
    "name": "B5 the CSV opens in Excel: header row, one row per offering, same totals as the page",

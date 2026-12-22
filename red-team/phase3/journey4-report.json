@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-22T18:45:04.963Z",
+ "ranAt": "2026-12-22T19:14:49.812Z",
  "results": [
   {
    "name": "F0 the Archana ticket was read from the saved ticket document",
@@ -50,7 +50,11 @@
    "ok": true
   },
   {
-   "name": "F12 (finding ET-F1) nobody at this temple can open the refund settlement page (needs the accountant role); the page is a clean not-found",
+   "name": "F12 the settlement page (held by Arjun's finance seat) reconciles collections with payments and shows the refund paid out",
+   "ok": true
+  },
+  {
+   "name": "F13 the EO does not see the settlement page; it answers with a clear not-found, not a crash",
    "ok": true
   }
  ],

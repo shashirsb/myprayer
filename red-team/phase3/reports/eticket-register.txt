@@ -2,7 +2,7 @@ Sri Vishnu Saraswathy Temple: collection summary
 Registry code TR-KARNATAKA-000001 (numbers below are shown without this prefix)
 Module: E-tickets
 Period: 23 Dec 2026 (IST). Amounts in rupees.
-Generated 23 Dec 2026, 12:24 am IST by syn-meera-rao
+Generated 23 Dec 2026, 12:48 am IST by Meera Rao
 
 E-tickets
 Transaction type           Item                                       First ticket number                      Last ticket number         Txns           Qty   Collected   Refunded   Net collection
