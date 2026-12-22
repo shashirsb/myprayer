@@ -886,7 +886,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const { temples } = await registry.overview(session);
     const byId = new Map(temples.map(t => [t.id, t]));
     const cache = new Map<string, Promise<People>>();
-    const peopleOf = (id: string) => { const t = byId.get(id); if (!t) return Promise.resolve({} as People); if (!cache.has(id)) cache.set(id, modulePeople(session, t, [])); return cache.get(id)!; };
+    // The person who asked is named too: the module's administrator is not among the roles every card needs, so the roles of the requests are added.
+    const askRoles = (id: string) => [...new Set(q.requests.filter(r => r.institution === id).map(r => r.requestedRole).filter((r): r is string => !!r))];
+    const peopleOf = (id: string) => { const t = byId.get(id); if (!t) return Promise.resolve({} as People); if (!cache.has(id)) cache.set(id, modulePeople(session, t, askRoles(id))); return cache.get(id)!; };
     const labelOf = (m: string) => m === 'ticketing' ? 'E-tickets' : m === 'funds' ? 'Donations and hundi' : moduleMeta[m as keyof typeof moduleMeta]?.label ?? m;
     const ctx = async (templeId: string, module: string) => {
       const people = await peopleOf(templeId);
@@ -1705,11 +1707,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               {roles:['executive-officer'],permissions:['catalogue.offering.submit']},
               {roles:['catalogue-reviewer'],permissions:['catalogue.offering.review'],
                 initiator:item.review?.status==='submitted' ? item.review.history.findLast(entry=>entry.action==='submit')?.by : undefined},
-              {roles:['ticketing-supervisor'],permissions:['ticket.slot.configure']},
+              {roles:['ticketing-administrator','ticketing-supervisor'],permissions:['ticket.slot.configure']},
             ],t.templeScope);
             const list = slots && registry && active.permissions.includes('tariff.read') ?
               await quietly(()=>slots.slotsFor(session,item.id)) : null;
-            team = {eoFinal:active.eoFinal,supervisor:supervisor[0].contacts,officer:officer[0].contacts,ministry:ministry[0].contacts,openSlots:list?.slots.filter(s=>s.status==='open').length};
+            team = {eoFinal:active.eoFinal,me:(await access.activeActor(session)).personId,supervisor:supervisor[0].contacts,officer:officer[0].contacts,ministry:ministry[0].contacts,openSlots:list?.slots.filter(s=>s.status==='open').length};
           }
           const extras = offerings ? {
             team,
@@ -1734,7 +1736,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const open = slots && registry && active.permissions.includes('tariff.read')
               ? await Promise.all(entries.map(x => quietly(() => slots.slotsFor(session, x.id)).then(l => l?.slots.filter(s => s.status === 'open').length)))
               : entries.map(() => undefined);
-            guide = catalogueGuide(entries.map((x, i) => stateOf(x, open[i])), viewer, moduleOpen);
+            // The list loads no price history, so a price that waits for this viewer's decision comes from the same read the desk's "Tariffs for review" uses.
+            const decide = new Map((await quietly(() => ticketing.catalogueWork(session)))?.decisions.map(d => [d.itemId, d]) ?? []);
+            const states = entries.map((x, i) => { const st = stateOf(x, open[i]), d = decide.get(x.id);
+              return d && !st.pending ? { ...st, pending: { id: d.id, itemId: d.itemId, amountMinor: d.amountMinor, effectiveOn: today } as typeof entries[number]['tariffs'][number] } : st; });
+            guide = catalogueGuide(states, { ...viewer, approve: tr => decide.has(tr.itemId) ? true : viewer.approve(tr) }, moduleOpen);
           }
           else if (view === 'catalogue' && item) guide = itemGuide(stateOf(item, team?.openSlots), viewer, moduleOpen && !ticketingRefusal(settings && { ticketing: settings.ticketing }, item.kind), /data-form="submit"/.test(rendered.options.body));
           return page(guide ? guided(rendered, guide, await ticketPeople()) : rendered);
@@ -1875,8 +1881,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!t.groups.has('ticket')) return notFound();
           const printed = receipt && printing ? await printing.receiptPrinting(session, receipt) : null;
           const support = printed?.can.print && !printed.printers.length ? await access.reviewContacts(session,active.id,[
-            {roles:['ticketing-supervisor','device-support'],permissions:['device.register']},
-            {roles:['ticketing-supervisor'],permissions:['device.manage']},
+            {roles:['ticketing-administrator','ticketing-supervisor','device-support'],permissions:['device.register']},
+            {roles:['ticketing-administrator','ticketing-supervisor'],permissions:['device.manage']},
           ],t.templeScope) : [];
           const contacts = support.map(stage => stage[0].contacts.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', '));
           const refundInfo = order && refunds ? await refunds.forOrder(session, order) : null;
@@ -1919,7 +1925,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const openRefunds = queue.refunds.filter(r => r.status === 'pending');
           return page(guided(refundsDrawer(queue, sales), queueGuide({ id: 'refunds', kicker: 'E-ticketing · Refunds', pending: openRefunds.length, canDecide: queue.canApprove && (openRefunds.some(r => r.requestedBy !== queue.personId && !r.waitingFor) || !openRefunds.length),
             // Two levels at every temple (roles cleanup, PR 77): the finance approver or appointed administrator checks, the Executive Officer approves.
-            what: 'refund request', whats: 'refund requests', decider: 'executive-officer', asker: ['cashier', 'ticketing-supervisor'], emptyAction: sales ? { href: '/temple/counter#find-sale', label: 'Find a sale to refund' } : undefined,
+            what: 'refund request', whats: 'refund requests', decider: 'executive-officer', asker: ['cashier', 'ticketing-administrator', 'ticketing-supervisor'], emptyAction: sales ? { href: '/temple/counter#find-sale', label: 'Find a sale to refund' } : undefined,
             checker: ['finance-approver', 'appointed-administrator'],
             note: 'Two steps: the finance approver or appointed administrator checks it first, then the Executive Officer approves. With nobody else to check, it goes straight to the Executive Officer.' }), await ticketPeople()));
         }
@@ -2314,8 +2320,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // list for anyone who needs it while the new tabs settle (same forms, same endpoints).
           if (query.get('classic') !== '1') { res.writeHead(302, { location: query.get('tab') === 'gates' ? '/temple/counters?tab=gates' : '/temple/counters?tab=printers' }); return res.end(); }
           const support = await access.reviewContacts(session,active.id,[
-            {roles:['ticketing-supervisor','device-support'],permissions:['device.register']},
-            {roles:['ticketing-supervisor'],permissions:['device.manage']},
+            {roles:['ticketing-administrator','ticketing-supervisor','device-support'],permissions:['device.register']},
+            {roles:['ticketing-administrator','ticketing-supervisor'],permissions:['device.manage']},
           ],t.templeScope);
           const ov = await deviceAdmin.overview(session);
           const counterLabel = (x: string) => x.replace(/^syn-counter-0*(\d+)$/i, 'Counter $1');
@@ -2705,7 +2711,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (offeringId && reviewer) {
             const entry = (await offerings.queue(session, offeringId)).find(q => q.item.id === offeringId);
             if (entry) {
-              const people = await access.roleHolders(session, entry.temple.id, ['executive-officer', 'ticketing-supervisor']).catch(() => ({}));
+              const people = await access.roleHolders(session, entry.temple.id, ['executive-officer', 'ticketing-administrator', 'ticketing-supervisor']).catch(() => ({}));
               const status = reviewOf(entry.item).status;
               return page(guided(rendered, reviewGuide(entry.item.name, entry.temple.name, status === 'submitted', reviewLabel[status] ?? status), people));
             }

@@ -37,7 +37,7 @@ const yesNoLabel = (v?: boolean) => v ? 'Yes' : 'No';
 
 // settings: the temple's registry module settings; registryOn: whether a registry is wired (always, outside isolated unit wiring).
 type Contact = {name?:string; login?:string};
-type OfferingTeam = { eoFinal?:boolean; supervisor?:Contact[]; officer: Contact[]; ministry: Contact[]; openSlots?:number };
+type OfferingTeam = { eoFinal?:boolean; me?:string; supervisor?:Contact[]; officer: Contact[]; ministry: Contact[]; openSlots?:number };
 function offeringProgress(item: CatalogueEntry, team: OfferingTeam, eligibility: Eligibility | undefined, current: Tariff | undefined,
   pending: Tariff | undefined, submit: string, open: boolean, canReview: boolean, canPropose: boolean) {
   const review = reviewOf(item);
@@ -252,7 +252,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     `<p class="note">${direct ? 'This offering has not been approved for sale, so a change applies at once.' : extras?.team?.eoFinal ? 'A different person acting as Executive Officer must approve the change.' : 'A change needs approval by an appointed administrator other than the proposer.'} Existing orders and receipts keep the setting they were made under.</p>` +
     settingEdit + settingDecide + '</section>';
   const status = reviewOf(item).status;
-  const submit = permissions.includes('catalogue.offering.submit') && (!extras?.team?.eoFinal || item.tariffs.some(t=>t.approval)) && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
+  const submit = permissions.includes('catalogue.offering.submit') && (!extras?.team?.eoFinal || (item.tariffs.some(t=>t.approval) && item.createdBy !== extras.team.me)) && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
     ? catalogueForm('offerings/submit', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + reasonField, 'Submit for Ministry review', 'submit') : '';
   const progress = extras?.team ? offeringProgress(item,extras.team,extras.eligibility.get(item.id),current,firstPending,submit,open,
     !!firstPending && (reviewers?.get(firstPending.id)?.canApprove ?? permissions.includes('tariff.approve')),propose) : '';
