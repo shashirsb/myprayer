@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-22T07:17:03.091Z",
+ "ranAt": "2026-12-22T07:40:01.464Z",
  "results": [
   {
    "name": "A1 a worker (Lakshmi) is not offered \"Ask to open\"",
@@ -42,6 +42,14 @@
    "ok": true
   },
   {
+   "name": "B1b administrator registers a test printer (simulated; physical printing is deferred)",
+   "ok": true
+  },
+  {
+   "name": "B1c administrator puts the printer on Counter 1",
+   "ok": true
+  },
+  {
    "name": "B2 EO gives Lakshmi the Cashier job at Counter 1 (works at once, EO-final temple)",
    "ok": true
   },
@@ -59,18 +67,15 @@
   },
   {
    "name": "C3b General darshan: the EO's catalogue page points at the price waiting for approval",
-   "ok": false,
-   "info": "he temple sells, with the one thing it needs next. | Statewide definitions | Waiting for a price for General darshan | E-ticket administrator proposes it. | WHO SETS IT | Arjun Hegde (E-ticket administrator) · Call 98450 12301 | Need help? | Tickets | Tickets | Ticket\tK"
+   "ok": true
   },
   {
    "name": "C4 General darshan: EO approves the price",
    "ok": true
   },
   {
-   "name": "C5 General darshan: administrator tries to send it to the Ministry",
-   "ok": true,
-   "detail": "status 409 {\"error\":\"independent_approved_rate_required\"}",
-   "finding": "F2: form offered to the administrator is refused at an EO-final temple"
+   "name": "C5 General darshan: the administrator is not offered a Send-to-Ministry form the EO-final rule would refuse, and is told who sends it",
+   "ok": true
   },
   {
    "name": "C6 General darshan: EO sends it to the Ministry",
@@ -102,18 +107,15 @@
   },
   {
    "name": "C3b Archana: the EO's catalogue page points at the price waiting for approval",
-   "ok": false,
-   "info": "he temple sells, with the one thing it needs next. | Statewide definitions | Waiting for a price for Archana | E-ticket administrator proposes it. | WHO SETS IT | Arjun Hegde (E-ticket administrator) · Call 98450 12301 | Need help? | Tickets | Tickets | Ticket\tKind\tPric"
+   "ok": true
   },
   {
    "name": "C4 Archana: EO approves the price",
    "ok": true
   },
   {
-   "name": "C5 Archana: administrator tries to send it to the Ministry",
-   "ok": true,
-   "detail": "status 409 {\"error\":\"independent_approved_rate_required\"}",
-   "finding": "F2: form offered to the administrator is refused at an EO-final temple"
+   "name": "C5 Archana: the administrator is not offered a Send-to-Ministry form the EO-final rule would refuse, and is told who sends it",
+   "ok": true
   },
   {
    "name": "C6 Archana: EO sends it to the Ministry",
@@ -145,18 +147,15 @@
   },
   {
    "name": "C3b Abhisheka: the EO's catalogue page points at the price waiting for approval",
-   "ok": false,
-   "info": "he temple sells, with the one thing it needs next. | Statewide definitions | Waiting for a price for Abhisheka | E-ticket administrator proposes it. | WHO SETS IT | Arjun Hegde (E-ticket administrator) · Call 98450 12301 | Need help? | Tickets | Tickets | Ticket\tKind\tPr"
+   "ok": true
   },
   {
    "name": "C4 Abhisheka: EO approves the price",
    "ok": true
   },
   {
-   "name": "C5 Abhisheka: administrator tries to send it to the Ministry",
-   "ok": true,
-   "detail": "status 409 {\"error\":\"independent_approved_rate_required\"}",
-   "finding": "F2: form offered to the administrator is refused at an EO-final temple"
+   "name": "C5 Abhisheka: the administrator is not offered a Send-to-Ministry form the EO-final rule would refuse, and is told who sends it",
+   "ok": true
   },
   {
    "name": "C6 Abhisheka: EO sends it to the Ministry",
@@ -176,9 +175,6 @@
   }
  ],
  "errors": [
-  "403 https://localhost:8232/temple/modules",
-  "409 https://localhost:8232/v1/catalogue/offerings/submit",
-  "409 https://localhost:8232/v1/catalogue/offerings/submit",
-  "409 https://localhost:8232/v1/catalogue/offerings/submit"
+  "403 https://localhost:8232/temple/modules"
  ]
 }

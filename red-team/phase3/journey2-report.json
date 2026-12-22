@@ -1,0 +1,79 @@
+{
+ "ranAt": "2026-12-22T07:55:41.988Z",
+ "results": [
+  {
+   "name": "S1 cash sale: payment step asks the cashier to count ₹100 and press Received",
+   "ok": true
+  },
+  {
+   "name": "S2 after Received the sale is booked and shows a receipt number",
+   "ok": true
+  },
+  {
+   "name": "S3 face check then print: \"All tickets printed\"",
+   "ok": true
+  },
+  {
+   "name": "S4 the ticket document opens and carries two distinct ticket numbers and QR codes",
+   "ok": true
+  },
+  {
+   "name": "S5 inventory: two places used",
+   "ok": true
+  },
+  {
+   "name": "S6 UPI sale waits for payment and states \"Test payment only\"",
+   "ok": true
+  },
+  {
+   "name": "S6b no ticket can be printed before the payment is confirmed",
+   "ok": true
+  },
+  {
+   "name": "S7 after the simulated payment the sale is booked with a receipt",
+   "ok": true
+  },
+  {
+   "name": "S8 UPI sale prints after the face check",
+   "ok": true
+  },
+  {
+   "name": "S9 seva ticket numbers run in their own series, not the darshan series",
+   "ok": true
+  },
+  {
+   "name": "S10 card sale waits for payment (simulated)",
+   "ok": true
+  },
+  {
+   "name": "S11 card sale prints after payment and face check",
+   "ok": true
+  },
+  {
+   "name": "S12 group sale of ten: total ₹5,000 to count",
+   "ok": true
+  },
+  {
+   "name": "S13 group sale prints once",
+   "ok": true
+  },
+  {
+   "name": "S14 group sale: ten tickets, ten distinct numbers, consecutive serials, ten QR codes",
+   "ok": true
+  },
+  {
+   "name": "S15 issued quantity equals paid quantity (10 tickets for 10 places, ₹5,000)",
+   "ok": true
+  },
+  {
+   "name": "S16 inventory: ten places used",
+   "ok": true
+  },
+  {
+   "name": "S17 the counter shows the places left (not oversold)",
+   "ok": true
+  }
+ ],
+ "notes": [],
+ "errors": []
+}

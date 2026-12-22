@@ -1,6 +1,6 @@
 // Red Team Phase 3, journey 1 (browser only): enable E-ticketing through the real request path, then set up tickets, prices, days, counter and cashier.
 // Usage (golden stack with Phase 1+2 workforce, no module open): node dev/red-team/phase3/journey1.mjs   Writes red-team/phase3/shots/j1-*.png and journey1-report.json
-import { launch, as, newPage, signIn, text, wait, base, shot as shot0, fill, pw, logins } from './lib3.mjs';
+import { launch, as, newPage, signIn, text, wait, base, shot as shot0, fill, pw, logins, jsClick } from './lib3.mjs';
 import { writeFileSync } from 'node:fs';
 const results = [], errs = [];
 const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, ...(ok ? {} : { info: String(info).slice(0, 400) }) }); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : '::' + String(info).slice(0, 200)); };
@@ -38,6 +38,10 @@ await go(lakshmi, '/temple'); check('A10 the hundi counter still sees only hundi
 await go(arjun, '/temple/counters'); await fill(arjun, 'form[data-form=counter-create] input[name=name]', 'Counter 1'); r = await click(arjun, 'form[data-form=counter-create] button[type=submit]');
 const counterId = (r.find(x => /counters\/create/.test(x.url))?.body.match(/"id":"(counter-[^"]+)"/) ?? [])[1];
 check('B1 administrator creates Counter 1', !!counterId, JSON.stringify(r)); await shot(arjun, 'B1-counter-created');
+await go(arjun, '/temple/counters?tab=printers'); await fill(arjun, 'form[data-form=printer-register] input[name=name]', 'Counter 1 test printer'); await fill(arjun, 'form[data-form=printer-register] input[name=id]', 'printer-1');
+r = await click(arjun, 'form[data-form=printer-register] button[type=submit]'); check('B1b administrator registers a test printer (simulated; physical printing is deferred)', r.some(x => x.status < 300 && /devices\/printers/.test(x.url)), JSON.stringify(r));
+await go(arjun, '/temple/counters?counter=' + counterId); await arjun.select('form[data-form=printer-assign] select[name=printer]', 'printer-1'); await fill(arjun, 'form[data-form=printer-assign] input[name=reason]', 'Test printer for Counter 1');
+posts.length = 0; await jsClick(arjun, 'form[data-form=printer-assign] button[type=submit]'); await wait(2500); check('B1c administrator puts the printer on Counter 1', posts.some(x => x.status < 300 && /printers\/assign/.test(x.url)), JSON.stringify(posts)); await shot(arjun, 'B1c-counter-with-printer');
 await go(eo, '/temple/users/syn-lakshmi-gowda');
 await eo.$eval('input[name="roles[]"][value="cashier"]', el => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
 await eo.select('select[name="station.cashier"]', counterId); r = await click(eo, 'form[data-form=user-roles] button[type=submit]');

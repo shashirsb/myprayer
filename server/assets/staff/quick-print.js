@@ -148,7 +148,7 @@ export function mountSales(desk) {
     body.replaceChildren(left, mid, right);
     desk.querySelector('.sales-tools').hidden = false;
     strip();
-    let selected = choices.length===1 ? choices[0] : null, qty = 1, filter = 'All';
+    let selected = choices.length===1 ? choices[0] : null, qty = 1, filter = 'All', typed = false; // typed: the number pad has started a number (the panel is drawn again after every key)
     const titles = ['All','Darshan','Seva'];
     function renderGrid() {
       const matching = kind => choices.filter(f => kind === 'All' || f.dataset.kind === kind.toLowerCase());
@@ -160,7 +160,7 @@ export function mountSales(desk) {
       for (const f of matching(filter)) {
         const d = f.dataset;
         if (!d.name.toLowerCase().includes(search.value.trim().toLowerCase())) continue;
-        const card = button('', () => { selected = f; qty = 1; renderGrid(); summary(); }, selected === f);
+        const card = button('', () => { selected = f; qty = 1; typed = false; renderGrid(); summary(); }, selected === f);
         // Mockup F14 (approved 2026-12-19): a plain yellow tile per ticket: name, price and day, places left. No picture.
         card.className = 'qp-card qp-tile';
         card.append(make('b', d.name), make('small', money(f.querySelector('output').dataset.unitMinor) + ' · ' + d.time + (d.photo === 'true' ? ' · photo needed' : '')),
@@ -189,10 +189,15 @@ export function mountSales(desk) {
       const keys = make('div','','qp-keys');
       keys.setAttribute('role','group'); keys.setAttribute('aria-label','Number pad');
       for (const k of ['1','2','3','4','5','6','7','8','9','C','0','⌫']) {
-        const next = k === 'C' ? 1 : k === '⌫' ? Math.max(1, Math.floor(qty / 10)) : Number((qty === 1 && !keys.dataset.typed ? '' : String(qty)) + k);
-        const key = button(k, () => { qty = Math.min(most, Math.max(1, next || 1)); summary(); });
+        // Worked out when the key is pressed, not when it is drawn: 1 then 0 makes 10 (the limit of one sale), and a first 0 changes nothing.
+        const key = button(k, () => {
+          let next = k === 'C' ? 1 : k === '⌫' ? Math.max(1, Math.floor(qty / 10)) : Number((typed ? String(qty) : '') + k);
+          if (/\d/.test(k) && next > most) next = Number(k); // too big to continue the number: this key starts a new one
+          if (k === 'C') typed = false; else if (/\d/.test(k) && next >= 1) typed = true;
+          qty = Math.min(most, Math.max(1, next || 1)); summary();
+        });
         if (k === 'C') key.setAttribute('aria-label','Clear'); if (k === '⌫') key.setAttribute('aria-label','Delete');
-        if (/\d/.test(k) && (next > most || next < 1)) key.disabled = true;
+        if (/[1-9]/.test(k) && Number(k) > most) key.disabled = true;
         keys.append(key);
       }
       count.append(shown, keys, make('small', most < 10 ? 'Up to ' + most + ' (places left).' : 'Up to 10 people in one sale.'));
