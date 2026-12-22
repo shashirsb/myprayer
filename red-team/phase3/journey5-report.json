@@ -1,0 +1,114 @@
+{
+ "ranAt": "2026-12-22T16:03:49.245Z",
+ "results": [
+  {
+   "name": "A1 Online booking is off by default: the public page says it is not open (no generic error)",
+   "ok": true
+  },
+  {
+   "name": "A2 the public API refuses with a clear reason",
+   "ok": true
+  },
+  {
+   "name": "A3 the E-ticket administrator cannot switch Online booking (no Ask form for it)",
+   "ok": true
+  },
+  {
+   "name": "A4 a worker cannot either",
+   "ok": true
+  },
+  {
+   "name": "A5 the EO sees Online booking: no administrator, the EO asks and the District Commissioner decides",
+   "ok": true
+  },
+  {
+   "name": "A6 the DC sees the Online booking request with who asked",
+   "ok": true
+  },
+  {
+   "name": "A7 the DC has an approve action",
+   "ok": true
+  },
+  {
+   "name": "A8 after the DC approves the public page opens, but no ticket is offered yet (every offering starts as counter only)",
+   "ok": false,
+   "info": "404 {\"error\":\"not_found\"}"
+  },
+  {
+   "name": "B0 the three offerings are found",
+   "ok": true
+  },
+  {
+   "name": "B1 the offering shows \"Counter only\" and the administrator may ask for online booking",
+   "ok": true
+  },
+  {
+   "name": "B2 it now says approval is pending and who decides next",
+   "ok": true
+  },
+  {
+   "name": "B3 the administrator cannot approve their own request",
+   "ok": true
+  },
+  {
+   "name": "B4 a pending request changes nothing: still not offered online",
+   "ok": true
+  },
+  {
+   "name": "B5 the EO sees the request and can approve or reject it",
+   "ok": true
+  },
+  {
+   "name": "B6 after the EO the request waits for the District Commissioner",
+   "ok": true
+  },
+  {
+   "name": "B7 still not offered online until the DC approves",
+   "ok": true
+  },
+  {
+   "name": "B8 the DC sees the online booking request with the EO's approval",
+   "ok": true
+  },
+  {
+   "name": "B9 after the DC approves the item shows \"Online enabled\"",
+   "ok": true
+  },
+  {
+   "name": "B10 General darshan is offered online and Archana and Abhisheka are not",
+   "ok": false,
+   "info": "{\"error\":\"not_found\"}"
+  },
+  {
+   "name": "C1 the EO pauses online sales of this one offering at once",
+   "ok": true
+  },
+  {
+   "name": "C2 it disappears from the public list immediately",
+   "ok": true
+  },
+  {
+   "name": "C3 resuming needs the DC: the DC sees a resume request",
+   "ok": true
+  },
+  {
+   "name": "C4 after the DC approves, it is offered online again",
+   "ok": false,
+   "info": "{\"error\":\"not_found\"}"
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/temples/TR-KARNATAKA-000001/tickets",
+  "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
+  "403 https://localhost:8232/temple/modules",
+  "404 https://localhost:8232/temples/TR-KARNATAKA-000001/tickets",
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
+  "403 https://localhost:8232/temple/catalogue/items/3a7678df-57f6-4fde-9f13-f77da1b088c7",
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets?date=2026-12-22",
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
+  "403 https://localhost:8232/temple/catalogue/items/3a7678df-57f6-4fde-9f13-f77da1b088c7",
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets"
+ ]
+}

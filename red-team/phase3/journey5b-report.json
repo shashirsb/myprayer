@@ -1,0 +1,55 @@
+{
+ "ranAt": "2026-12-22T16:08:19.459Z",
+ "results": [
+  {
+   "name": "D1 a devotee books 2 places of General darshan online and gets a booking number and a payment step",
+   "ok": true
+  },
+  {
+   "name": "D2 after the simulated payment the page shows the paid booking with its tickets",
+   "ok": true
+  },
+  {
+   "name": "D3 the administrator's days page counts the online sale against tomorrow's day (shared inventory)",
+   "ok": false,
+   "info": ""
+  },
+  {
+   "name": "E0 a second booking is made and left unpaid (a reservation exists)",
+   "ok": true
+  },
+  {
+   "name": "E1 the EO's request to close Online booking reaches the DC",
+   "ok": true
+  },
+  {
+   "name": "E2 once the DC approves, the public page says online booking is not open",
+   "ok": true
+  },
+  {
+   "name": "E3 a new booking is refused by the server, not just hidden",
+   "ok": true
+  },
+  {
+   "name": "E4 the unpaid reservation made before the switch-off can still be paid and settles (no payment is dropped)",
+   "ok": true
+  },
+  {
+   "name": "E5 an existing booking can still be found by number and phone while Online booking is off",
+   "ok": true
+  },
+  {
+   "name": "E6 counter sales continue: the cashier still sees the sale tiles",
+   "ok": true
+  },
+  {
+   "name": "F1 after the DC approves again, online booking is back and the approved offering is offered",
+   "ok": false,
+   "info": "{\"status\":200,\"body\":\"{\\\"temple\\\":{\\\"registryCode\\\":\\\"TR-KARNATAKA-000001\\\",\\\"name\\\":\\\"Sri Vishnu Saraswathy Temple\\\"},\\\"date\\\":\\\"2026-12-23\\\",\\\"upiPay\\\":false,\\\"open\\\":true,\\\"rules\\\":{\\\"maxPerBooking\\\":6,\\\"groupMax\\\":30,\\\"freeCategories\\\":[\\\"child\\\",\\\"disabled\\\",\\\"escort\\\"],\\\"maxFreePerBooking\\\":2,"
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/temples/TR-KARNATAKA-000001/tickets",
+  "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets/book"
+ ]
+}
