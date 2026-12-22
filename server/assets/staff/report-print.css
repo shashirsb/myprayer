@@ -1,3 +1,5 @@
+@font-face { font-family: "Noto Sans Kannada"; font-weight: 400; src: local("Noto Sans Kannada"), url(/staff/fonts/NotoSansKannada-Regular.ttf) format("truetype"); }
+@font-face { font-family: "Noto Sans Kannada"; font-weight: 700; src: local("Noto Sans Kannada Bold"), url(/staff/fonts/NotoSansKannada-Bold.ttf) format("truetype"); }
 @page { size: A4 landscape; margin: 16mm 12mm 18mm; @bottom-center { content: "mytemple · page " counter(page) " of " counter(pages); } }
 body { font: 12px/1.4 system-ui, "Noto Sans Kannada", sans-serif; color: #111; margin: 0; }
 header { display: flex; gap: 12px; align-items: center; border-bottom: 2px solid #8b1a1a; padding-bottom: 8px; margin-bottom: 10px; }
@@ -7,7 +9,7 @@ p { margin: 2px 0; }
 table { border-collapse: collapse; width: 100%; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
-th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
+th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 th { background: #fbe6e9; }
 .bar { margin: 0 0 10px; }
 @media print { .bar { display: none; } }

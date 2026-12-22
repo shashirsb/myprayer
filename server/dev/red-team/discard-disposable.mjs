@@ -16,7 +16,7 @@ if (phase2) {
   console.log(JSON.stringify({ discarded: gone })); await client.close(); process.exit(0);
 }
 const ids = (await db.collection('temple_registry').find({ id: /^kar-tm999[78]/ }, { projection: { id: 1 } }).toArray()).map(t => t.id);
-const logins = ['syn-disposable-eo', 'syn-lifecycle-eo-a', 'syn-lifecycle-eo-b', 'syn-lifecycle-admin', 'syn-lifecycle-worker', 'syn-lifecycle-pending', 'syn-multi-eo', 'syn-multi-eo-five', 'syn-multi-worker', 'syn-multi-wrong'];
+const logins = [...Array.from({ length: 45 }, (_, i) => 'syn-rep-p' + String(i + 1).padStart(2, '0')), 'syn-rep-eo', 'syn-disposable-eo', 'syn-lifecycle-eo-a', 'syn-lifecycle-eo-b', 'syn-lifecycle-admin', 'syn-lifecycle-worker', 'syn-lifecycle-pending', 'syn-deleg-eo', 'syn-deleg-admin', 'syn-deleg-acting', 'syn-deleg-pend1', 'syn-deleg-pend2', 'syn-deleg-pend3', 'syn-multi-eo', 'syn-multi-eo-five', 'syn-multi-worker', 'syn-multi-wrong'];
 const r = {
   temples: (await db.collection('temple_registry').deleteMany({ id: { $in: ids } })).deletedCount,
   changes: (await db.collection('temple_registry_changes').deleteMany({ templeId: { $in: ids } })).deletedCount,

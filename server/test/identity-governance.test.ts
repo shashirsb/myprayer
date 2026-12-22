@@ -4,6 +4,7 @@ import test from 'node:test';
 import { makeAccess } from '../src/access.ts';
 import type { Account, Assignment, Providers, Session, Store } from '../src/access.ts';
 import { memoryEvidence } from '../src/evidence.ts';
+import { roleDecision } from '../src/roles.ts';
 
 const t0 = new Date('2026-12-21T10:00:00Z'), day = 86400000;
 function world(accounts: Account[]) {
@@ -175,4 +176,26 @@ test('multi-temple people: a seat can be suspended or removed at one temple only
   assert.deepEqual(await w.access.findPersonToBring(eob, 'cash'), { accountId: 'cash', name: 'cash' });
   await assert.rejects(w.access.findPersonToBring(eob, 'nobody-here'), { status: 403 });
   await assert.rejects(w.access.findPersonToBring(await w.signIn('cash'), 'multi'), { status: 403 });
+});
+
+test('a delegated decision keeps the order\'s amount limit, never covers a request the delegate started, ends with the grant, and the officer keeps deciding', async () => {
+  const eoAuth = (permission: string) => ({ reference: 'ORDER-1', permission, validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + 90 * day), delegable: true, maximumAmountMinor: 500000 });
+  const accounts = cast();
+  accounts[1].assignments[0].permissions = ['refund.approve', 'staff.assignment.approve'];
+  accounts[1].assignments[0].authority = [eoAuth('refund.approve')];
+  const w = world(accounts);
+  const eo = await w.signIn('eo');
+  const granted = await w.access.delegate(eo, { toAccountId: 'tix', permissions: ['refund.approve'], validUntil: new Date(t0.getTime() + 3 * day), instrument: 'Order 5/2026', reason: 'EO on leave for three days' });
+  const acting = w.byId.get('tix')!.assignments.find(a => a.id === granted.assignmentId)!;
+  const ownSeat = w.byId.get('eo')!.assignments[0];
+  const refund = (amountMinor: number, initiatorPersonId = 'clerk') => ({ institution: 'temple-a', jurisdiction: 'mysuru', initiatorPersonId, amountMinor });
+  assert.ok(roleDecision(acting, 'refund.approve', refund(400000), 'tix', t0), 'inside the limit');
+  assert.equal(roleDecision(acting, 'refund.approve', refund(600000), 'tix', t0), null, 'beyond the order\'s limit');
+  assert.equal(roleDecision(acting, 'refund.approve', refund(100, 'tix'), 'tix', t0), null, 'not a request the delegate started');
+  assert.equal(roleDecision(acting, 'staff.assignment.approve', refund(100), 'tix', t0), null, 'not a power that was not handed over');
+  assert.equal(roleDecision(acting, 'refund.approve', refund(100), 'tix', new Date(t0.getTime() + 4 * day)), null, 'after the end');
+  assert.equal(acting.authority?.[0].delegable, false, 'cannot be handed on');
+  assert.ok(roleDecision(ownSeat, 'refund.approve', refund(400000), 'eo', t0), 'the officer still decides');
+  await w.access.revokeDelegation(eo, 'tix', granted.assignmentId);
+  await assert.rejects(w.access.select(await w.signIn('tix'), granted.assignmentId), { status: 403 });
 });

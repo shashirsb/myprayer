@@ -492,7 +492,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return { requestId: saved.id, state: saved.state, ...(saved.assignmentId ? { assignmentId: saved.assignmentId } : {}) };            // a retry with the same key returns the same request and writes no second event
     }
   // Grant an approved roster request: the role is added to the person's account and the request is marked approved by `actor`.
-  async function grant(request: RosterRequest, actor: { actor: string; assignment: Assignment }, orderFields: { orderReference?: unknown; orderUntil?: unknown; orderLimit?: unknown }, attemptId: string, reason?: string) {
+  async function grant(request: RosterRequest, actor: { actor: string; assignment: Assignment }, orderFields: { orderReference?: unknown; orderUntil?: unknown; orderLimit?: unknown; orderDelegable?: unknown }, attemptId: string, reason?: string) {
       const ops = rosterOps();
       const session = { attemptId };
       const requestId = request.id;
@@ -539,7 +539,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Authority decision. Needs the grant approver's current instrument (separation of duties, limits) and a person other than proposer and confirmer.
     // `order`: the department order the approver records for the role's decisions (authority instruments); see authority-order.ts.
-    async approve(raw: string, requestId: string, orderFields: { orderReference?: unknown; orderUntil?: unknown; orderLimit?: unknown; ministryReview?: unknown } = {}) {
+    async approve(raw: string, requestId: string, orderFields: { orderReference?: unknown; orderUntil?: unknown; orderLimit?: unknown; orderDelegable?: unknown; ministryReview?: unknown } = {}) {
       const ops = rosterOps();
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
@@ -718,7 +718,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // The delegable powers are the EO seat's (delegate() acts as that seat).
     const own = grantedPermissions(seats.find(seat => eoSeatOf(seat)) ?? assignment);
     await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_read', outcome: 'allowed', ...snapshot(assignment), requestedInstitution: assignment.institution });
-    return { institution: assignment.institution, caps: { ...caps, add: canAdd, photos: canAdd && !!options.staffPhotos && !!store.replaceEnrollment }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
+    return { institution: assignment.institution, caps: { ...caps, add: canAdd, photos: canAdd && !!options.staffPhotos && !!store.replaceEnrollment }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own.filter((p: string) => !handoverExcluded.has(p)), maxDelegationDays: options.maxDelegationDays,
       // Module approvers (src/module-approvers.ts): the EO's decision powers this EO may hand over (current, delegable instruments).
       handover: assignment.role === 'executive-officer' && !assignment.delegation ? own.filter((p: string) => isAuthorityPermission(p) && !handoverExcluded.has(p) &&
         !!assignment.authority?.some(g => g.permission === p && g.delegable === true && g.validFrom <= now && g.validUntil > now)) : [],
@@ -1053,7 +1053,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (modules && (!modules.length || !modules.every(isApprovalModule) || assignment.role !== 'executive-officer')) return refuse(400, 'invalid_module');
       const permissions = [...new Set(request.permissions)];
       const own = grantedPermissions(assignment);
-      if (modules && permissions.some(p => !isAuthorityPermission(p) || handoverExcluded.has(p))) return refuse(403, 'permission_not_handed_over');
+      // Staff grants (role requests) always stay with the Executive Officer: they are never handed over, with or without a module.
+      if (permissions.some(p => handoverExcluded.has(p))) return refuse(403, 'permission_not_handed_over');
+      if (modules && permissions.some(p => !isAuthorityPermission(p))) return refuse(403, 'permission_not_handed_over');
       if (!permissions.length || !permissions.every(p => own.includes(p))) return refuse(403, 'permission_not_held');
       const ends = request.validUntil;
       if (!(ends instanceof Date) || !(ends.getTime() > now.getTime()) || (maxDelegationDays !== undefined && ends.getTime() > now.getTime() + maxDelegationDays * 86400000) ||

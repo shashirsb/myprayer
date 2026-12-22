@@ -1,0 +1,174 @@
+{
+ "pass": 26,
+ "fail": 0,
+ "log": [
+  {
+   "id": "D00",
+   "name": "The DC signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D01",
+   "name": "The DC's order form has the \"may be handed over\" tick, and it is off by default",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D02",
+   "name": "The EO's decisions carry the order, the ₹5,000 limit, and are marked handover-able; the officer-only ones stay as they were",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D03",
+   "name": "The officer signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D04",
+   "name": "The administrator signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D05",
+   "name": "Three requests wait for the Executive Officer role",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D06",
+   "name": "The colleague signs in",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D07",
+   "name": "Before a delegation the colleague has no approve button",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D08",
+   "name": "And the same request refused when sent straight to the server",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D09",
+   "name": "The hand-over form offers the officer's own powers, but never the power to decide who gets a role (that stays with the officer)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D10",
+   "name": "The colleague holds an acting seat: only that power, ending tomorrow, with the officer's order and the ₹5,000 limit, the reason, and the officer named; it cannot be handed on",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D11",
+   "name": "The colleague signs in again (the acting seat joins the working seat)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D12",
+   "name": "The colleague now holds the handed-over power next to the own job, and the job list shows the acting role",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D13",
+   "name": "Role requests are still not the colleague's to decide: refused by the server and no approve button on the page",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D14",
+   "name": "The officer still sees and decides the waiting requests (nothing was taken from the officer)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D15",
+   "name": "The colleague cannot pass the power on to anyone",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D16",
+   "name": "The colleague cannot do the officer's other work (removing a person is refused)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D17",
+   "name": "The officer cannot hand over the decision on who gets a role either (refused by the server)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D18",
+   "name": "The officer takes it back from the Staff access page: the acting seat ends at once",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D19",
+   "name": "The colleague's already-open session loses the power straight away (no new sign-in needed)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D20",
+   "name": "The colleague still works as their own role",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D21",
+   "name": "A second, very short grant is accepted (same endpoint as the page)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D22",
+   "name": "While it lasts the colleague holds the power",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D23",
+   "name": "When the end time passes the power is gone by itself, in an open session too",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D24",
+   "name": "The Delegations report lists both grants with who covered for whom and why",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "id": "D25",
+   "name": "The grants and the take-back are in the audit trail",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/staff",
+  "403 https://localhost:8232/v1/roster/approve",
+  "403 https://localhost:8232/v1/roster/approve",
+  "404 https://localhost:8232/temple/staff",
+  "403 https://localhost:8232/v1/lifecycle/delegate",
+  "403 https://localhost:8232/v1/users/remove",
+  "403 https://localhost:8232/v1/lifecycle/delegate",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1"
+ ]
+}

@@ -199,7 +199,7 @@ function delegateForm(view: View) {
   const max = new Date(Date.now() + (view.maxDelegationDays ?? 30) * 86400_000).toISOString().slice(0, 10);
   return `<form data-drawer-form data-form="delegate" action="/v1/lifecycle/delegate" method="post">` +
     `<label>Acting for you <select name="account" required>${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</select></label>` +
-    `<fieldset><legend>Permissions to delegate</legend>${view.delegable.map(p => `<label class="check"><input type="checkbox" name="permissions[]" value="${escapeHtml(p)}"> ${escapeHtml(p)}</label>`).join('')}</fieldset>` +
+    `<fieldset><legend>Permissions to delegate</legend><p class="hint">Deciding who gets a role stays with you and is not listed here. Decision powers can be handed over only while the department's order for them allows it.</p>${view.delegable.map(p => `<label class="check"><input type="checkbox" name="permissions[]" value="${escapeHtml(p)}"> ${escapeHtml(p)}</label>`).join('')}</fieldset>` +
     `<label>Ends <input type="date" name="validUntil" required max="${max}"></label>` +
     `<label>Instrument (order or letter reference) <input name="instrument" required minlength="3" maxlength="120" autocomplete="off"></label>` +
     `<label>Why <input name="reason" required minlength="5" maxlength="200" autocomplete="off" placeholder="For example: on leave from 1 to 15 January"></label>` +

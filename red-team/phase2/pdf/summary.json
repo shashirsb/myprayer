@@ -1,0 +1,92 @@
+[
+ {
+  "kind": "staff-register",
+  "pages": 5,
+  "rows": 46,
+  "hasKn": true,
+  "knEmbedded": true,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ },
+ {
+  "kind": "role-assignments",
+  "pages": 4,
+  "rows": 71,
+  "hasKn": true,
+  "knEmbedded": true,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ },
+ {
+  "kind": "approvals",
+  "pages": 6,
+  "rows": 70,
+  "hasKn": true,
+  "knEmbedded": true,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ },
+ {
+  "kind": "authority-expiry",
+  "pages": 1,
+  "rows": 12,
+  "hasKn": true,
+  "knEmbedded": true,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ },
+ {
+  "kind": "delegations",
+  "pages": 1,
+  "rows": 0,
+  "hasKn": false,
+  "knEmbedded": false,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ },
+ {
+  "kind": "access-review",
+  "pages": 3,
+  "rows": 46,
+  "hasKn": true,
+  "knEmbedded": true,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ },
+ {
+  "kind": "lifecycle-history",
+  "pages": 13,
+  "rows": 187,
+  "hasKn": true,
+  "knEmbedded": true,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ },
+ {
+  "kind": "unassigned",
+  "pages": 1,
+  "rows": 14,
+  "hasKn": false,
+  "knEmbedded": false,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ },
+ {
+  "kind": "security-activity",
+  "pages": 1,
+  "rows": 3,
+  "hasKn": true,
+  "knEmbedded": true,
+  "footer": true,
+  "headRepeats": true,
+  "wide": false
+ }
+]
