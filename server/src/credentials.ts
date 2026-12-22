@@ -93,10 +93,14 @@ export function credentialService(store: CredentialStore, key: string, developme
       delete st.v;
       if (await putState(k, st, read?.v)) return st;
     }
-    // Could not win the race 12 times in a row: fail closed by locking the login for the base period.
-    const now = clock();
-    await putState(k, { count: 0, windowStart: now, lockouts: 1, lastLockout: now, lockedUntil: new Date(now.getTime() + lockPolicy.baseLockMs) }, (await getState(k))?.v);
-    return null;
+    // Could not win the race 12 times in a row: fail closed by locking the login for the base period. The lock itself must be recorded: when even
+    // that write cannot be made, the sign-in attempt is refused outright (the caller never treats an unrecorded failure as harmless).
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const now = clock();
+      const read = await getState(k);
+      if (await putState(k, { count: 0, windowStart: now, lockouts: (read?.lockouts ?? 0) + 1, lastLockout: now, lockedUntil: new Date(now.getTime() + lockPolicy.baseLockMs) }, read?.v)) return null;
+    }
+    throw new AccessError(503, 'retry_later');
   }
   const clearFailures = async (login: string) => { const k = stateKey(login); await putState(k, null, (await getState(k))?.v); };
   function proof(accountId: string, method: PrimaryProof['method']): PrimaryProof {
@@ -136,7 +140,8 @@ export function credentialService(store: CredentialStore, key: string, developme
       if (!store.update) return 'unavailable';
       const refusal = checkPassword(password, { login, name });
       if (refusal) return refusal;
-      await store.update(accountId, { passwordHash: await hashStaffPassword(password), temporaryUntil: new Date(clock().getTime() + temporaryPasswordMs) });
+      // The new password is reported as handed over only when the credential really changed; otherwise the old password stays in force.
+      if (!await store.update(accountId, { passwordHash: await hashStaffPassword(password), temporaryUntil: new Date(clock().getTime() + temporaryPasswordMs) })) return 'unavailable';
       await clearFailures(login.trim().toLowerCase());
       return null;
     },
@@ -144,7 +149,8 @@ export function credentialService(store: CredentialStore, key: string, developme
     async issueRecoveryCodes(accountId: string, count = 8): Promise<string[] | null> {
       if (!store.update) return null;
       const codes = Array.from({ length: count }, () => Array.from({ length: 16 }, () => recoveryAlphabet[randomInt(recoveryAlphabet.length)]).join(''));
-      await store.update(accountId, { recoveryDigests: codes.map(c => hmac('recovery:' + accountId + ':' + c)) });
+      // Codes are shown only when they were stored: a failed write must never leave the person holding codes that do not work.
+      if (!await store.update(accountId, { recoveryDigests: codes.map(c => hmac('recovery:' + accountId + ':' + c)) })) return null;
       return codes;
     },
     // Uses one code to choose a new password (same checks). Throttled like sign-in; unknown logins and wrong codes answer alike. Returns the account id on success.
@@ -263,7 +269,7 @@ export async function mongoCredentials(db: Db): Promise<CredentialStore> {
     async authState(key) { const d = await limits.findOne({ _id: key }) as unknown as { state?: AuthState; v?: number } | null; return d?.state ? { ...d.state, v: d.v ?? 0 } : null; },
     async saveAuthState(key, state, expected) {
       const col = limits as unknown as { deleteOne(f: object): Promise<{ deletedCount: number }>; insertOne(d: object): Promise<unknown>; updateOne(f: object, u: object): Promise<{ matchedCount: number }> };
-      if (!state) { await col.deleteOne(expected === undefined ? { _id: key } : { _id: key, v: expected }); return true; }
+      if (!state) { const gone = await col.deleteOne(expected === undefined ? { _id: key } : { _id: key, v: expected }); return expected === undefined || gone.deletedCount === 1; }
       const expiresAt = new Date(Date.now() + 48 * 3600000);
       if (expected === undefined) {
         try { await col.insertOne({ _id: key, count: 0, v: 1, state, expiresAt }); return true; }

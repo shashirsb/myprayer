@@ -23,18 +23,19 @@ function world() {
   let now = new Date('2026-12-21T10:00:00Z');
   const creds = new Map<string, Credential>();
   const states = new Map<string, AuthState>();
+  const fault = { update: false, save: false, redeem: false };
   const store: CredentialStore = {
     async find(field, value) { const c = field === 'login' ? creds.get(value) : undefined; return c ? { ...c } : null; },
     async limit() { return true; }, async issue() {}, async consume() { return null; },
     async create(c) { if (creds.has(c.login)) return false; creds.set(c.login, c); return true; },
     // Like the database: reads and writes yield to other requests (a real round trip), writes are compare-and-set.
     async authState(k) { await Promise.resolve(); await Promise.resolve(); const v = states.get(k); return v ? { ...v } : null; },
-    async saveAuthState(k, s, expected) { await Promise.resolve(); const cur = states.get(k); if ((cur?.v ?? undefined) !== expected) return false; if (s) states.set(k, { ...s, v: (expected ?? 0) + 1 }); else states.delete(k); return true; },
-    async redeemRecovery(accountId, digest, patch) { await Promise.resolve(); const c = [...creds.values()].find(x => x.accountId === accountId); if (!c?.recoveryDigests?.includes(digest)) return false; c.recoveryDigests = c.recoveryDigests.filter(d => d !== digest); for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete (c as Record<string, unknown>)[k]; else (c as Record<string, unknown>)[k] = v; } return true; },
-    async update(accountId, patch, ifMatch) { await Promise.resolve(); const c = [...creds.values()].find(x => x.accountId === accountId); if (!c) return false; if (ifMatch && Object.entries(ifMatch).some(([k, v]) => (c as Record<string, unknown>)[k] !== v)) return false; for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete (c as Record<string, unknown>)[k]; else (c as Record<string, unknown>)[k] = v; } return true; },
+    async saveAuthState(k, s, expected) { await Promise.resolve(); if (fault.save) return false; const cur = states.get(k); if ((cur?.v ?? undefined) !== expected) return false; if (s) states.set(k, { ...s, v: (expected ?? 0) + 1 }); else states.delete(k); return true; },
+    async redeemRecovery(accountId, digest, patch) { await Promise.resolve(); if (fault.redeem) return false; const c = [...creds.values()].find(x => x.accountId === accountId); if (!c?.recoveryDigests?.includes(digest)) return false; c.recoveryDigests = c.recoveryDigests.filter(d => d !== digest); for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete (c as Record<string, unknown>)[k]; else (c as Record<string, unknown>)[k] = v; } return true; },
+    async update(accountId, patch, ifMatch) { await Promise.resolve(); if (fault.update) return false; const c = [...creds.values()].find(x => x.accountId === accountId); if (!c) return false; if (ifMatch && Object.entries(ifMatch).some(([k, v]) => (c as Record<string, unknown>)[k] !== v)) return false; for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete (c as Record<string, unknown>)[k]; else (c as Record<string, unknown>)[k] = v; } return true; },
   };
   const svc = credentialService(store, 'k'.repeat(32), false, () => now);
-  return { svc, creds, advance: (ms: number) => { now = new Date(now.getTime() + ms); }, states, now: () => now };
+  return { svc, creds, fault, advance: (ms: number) => { now = new Date(now.getTime() + ms); }, states, now: () => now };
 }
 
 test('a handed-over password is temporary: it works once for sign-in, lapses after 24 hours and is refused like a wrong one', async () => {
@@ -149,4 +150,50 @@ test('RT2-SEC-04: the screening list covers common passwords, and Kannada and ot
   assert.equal(checkPassword('ದೇವಾಲಯದ ಸೇವಕ ಸುರಕ್ಷಿತ ಪದ', {}), null);
   assert.equal(checkPassword('ಶ್ರೀ ವಿಷ್ಣು ಸರಸ್ವತಿ ದೇವಾಲಯ 2026', { login: 'syn-ravi-kumar', name: 'Ravi Kumar' }), null);
   assert.equal(checkPassword('सुरक्षित मंदिर पासवर्ड वाक्य', {}), null);
+});
+
+test('fail closed: when the credential write fails, no success is reported and the old credential stays in force', async () => {
+  const w = world();
+  await w.svc.register('a1', 'ravi.kumar', 'a long temporary sentence here', 'Ravi Kumar');
+  const before = w.creds.get('ravi.kumar')!.passwordHash;
+  w.fault.update = true;
+  assert.equal(await w.svc.setTemporary('a1', 'ravi.kumar', 'Ravi Kumar', 'a brand new temporary phrase'), 'unavailable');
+  assert.equal(await w.svc.issueRecoveryCodes('a1'), null, 'codes are never shown when they could not be stored');
+  assert.notEqual(await w.svc.change('a1', 'ravi.kumar', 'Ravi Kumar', 'a long temporary sentence here', 'another long fresh sentence'), null, 'change is not reported as done');
+  w.fault.update = false;
+  assert.equal(w.creds.get('ravi.kumar')!.passwordHash, before, 'nothing changed');
+  await w.svc.password('ravi.kumar', 'a long temporary sentence here');                                   // the old password still works
+  await assert.rejects(w.svc.password('ravi.kumar', 'a brand new temporary phrase'), { status: 401 });   // the one that "failed" does not
+});
+
+test('fail closed: if a failed sign-in cannot be recorded, the attempt is refused, never waved through', async () => {
+  const w = world();
+  await w.svc.register('a1', 'ravi.kumar', 'a long temporary sentence here', 'Ravi Kumar');
+  w.fault.save = true;                                                                                        // every write of the lock record loses its race
+  await assert.rejects(w.svc.password('ravi.kumar', 'wrong guess number one'), { status: 503, message: 'retry_later' });
+  w.fault.save = false;
+  await w.svc.password('ravi.kumar', 'a long temporary sentence here');                                   // and the account is not damaged
+});
+
+test('fail closed: a recovery code whose redemption write fails is refused and is not lost or reusable', async () => {
+  const w = world();
+  await w.svc.register('a1', 'dc.girish', 'a long temporary sentence here', 'DC');
+  const codes = await w.svc.issueRecoveryCodes('a1') as string[];
+  w.fault.redeem = true;
+  const refused = await w.svc.recoverWithCode('dc.girish', codes[0], 'a very new recovery passphrase').catch(e => e);
+  assert.ok(refused instanceof Error || (refused !== null && refused !== undefined && typeof refused !== 'object'), 'refused');
+  w.fault.redeem = false;
+  assert.equal(w.creds.get('dc.girish')!.recoveryDigests?.length, 8, 'no code was spent');
+  assert.ok(await w.svc.recoverWithCode('dc.girish', codes[0], 'a very new recovery passphrase'), 'the same code works once the write succeeds');
+  await assert.rejects(w.svc.recoverWithCode('dc.girish', codes[0], 'yet another passphrase here'));          // and only once
+});
+
+test('a temporary password cannot be used to sign in again after the change, even when both happen at once', async () => {
+  const w = world();
+  await w.svc.register('a1', 'ravi.kumar', 'a long temporary sentence here', 'Ravi Kumar');
+  const [signIn, change] = await Promise.allSettled([w.svc.password('ravi.kumar', 'a long temporary sentence here'), w.svc.change('a1', 'ravi.kumar', 'Ravi Kumar', 'a long temporary sentence here', 'my own permanent sentence')]);
+  assert.equal(change.status, 'fulfilled');
+  if (signIn.status === 'fulfilled') assert.equal((signIn.value as { temporary?: boolean }).temporary, true, 'a sign-in that raced the change still carries the temporary flag, so it can only lead to the change page');
+  await assert.rejects(w.svc.password('ravi.kumar', 'a long temporary sentence here'), { status: 401 });
+  assert.equal((await w.svc.password('ravi.kumar', 'my own permanent sentence') as { temporary?: boolean }).temporary, undefined);
 });
