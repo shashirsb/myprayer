@@ -1400,7 +1400,7 @@ await check('devices: support registers a counter and printer; the supervisor as
     await supervisor.waitForSelector(`${dialog} [data-printer="printer-demo-01"][data-printer-status="disabled"]`);
     await supervisor.$eval(`${dialog} [data-counter="counter-demo-01"]`, el => el.scrollIntoView({ block: 'start' }));
     await shot(supervisor, 'd2-assigned-disabled', 'Devices step 2: supervisor assigned the spare printer to Counter 1 and disabled the jammed printer, with reasons; the cashier stationed here is listed');
-    assert.ok(!(await supervisor.content()).includes('sample-b-demo'), 'another temple is not shown');
+    assert.ok(!(await supervisor.$eval(dialog, el => el.textContent)).includes('sample-b-demo'), 'another temple is not shown in the devices list');   // the supervisor holds seats at several temples, so the top-bar temple drop-down legitimately names them
     // 3. The cashier prints on the spare printer; the disabled printer is refused.
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
