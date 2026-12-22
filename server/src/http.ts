@@ -45,6 +45,7 @@ import { buildReport, reportCsv, reportKinds } from './people-reports.ts';
 import type { ReportKind } from './people-reports.ts';
 import { usersPage, personPage, addPersonPage, usersUrl, type UsersContext } from './users-page.ts';
 import { staffPage, enrollmentPage } from './staff-view.ts';
+import { transfersPage } from './transfers-page.ts';
 import type { makePolicies } from './policy.ts';
 import type { makePrintAgents } from './print-agent.ts';
 import { policiesPage, policiesUrl } from './policy-view.ts';
@@ -173,7 +174,7 @@ import { districtsPanel, firstTempleWelcome, ministryImage, ministryNav, ministr
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AccessError, attemptSeconds, sessionPoll, sessionSeconds } from './access.ts';
-import type { makeAccess } from './access.ts';
+import type { makeAccess, Transfer } from './access.ts';
 import { districtName } from './district-name.ts';
 
 const attemptCookie = '__Host-myp_attempt';
@@ -2332,6 +2333,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(guided(policiesPage(name, pv), policiesGuide({ canPropose: pv.canPropose, canApprove: pv.canApprove, proposed: pv.versions.filter(x => x.status === 'proposed' && x.proposedBy !== pv.personId).length,
             eoFinal: active.eoFinal, missing: (['refund', 'gate_exception', 'counter_till'] as const).filter(k => !pv.current[k] || pv.current[k]!.applied.source === 'pilot_default').map(k => ({ refund: 'refunds', gate_exception: 'gate exceptions', counter_till: 'cash tills' })[k]) }), await ticketPeople()));
         }
+        if (a === 'transfers' && !b && !c) {
+          if (!caps.users) return notFound();
+          const roster = await access.rosterView(session);
+          const isEo = !!roster.caps.approve;
+          const [data, users] = isEo ? await Promise.all([access.transfersHere(session), access.usersAndRoles(session)]) : [{ institution: active.institution, items: [] as Transfer[] }, [] as Awaited<ReturnType<typeof access.usersAndRoles>>];
+          return page(transfersPage({ temple: name, institution: data.institution, items: data.items, people: users.filter(u => u.roles.some(r => r.status === 'Active' && !r.delegatedBy) && u.accountId !== active.id).map(u => ({ id: u.accountId, name: u.name })),
+            isEo, today: new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10) }));
+        }
         if (a === 'people-reports' && !c && !b) {
           if (!caps.users) return notFound();
           const data = await access.peopleData(session);
@@ -3417,6 +3426,46 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           await fresh(session, body);
           const resume = path.endsWith('reinstate');
           return respond(res, 200, { ...await access.suspendSeat(session, field(body.account, 160), field(body.assignment, 160), field(body.reason, 200), resume), drawerUrl: usersUrl + '/' + encodeURIComponent(field(body.account, 160)) });
+        }
+        // Transfers between temples (src/access.ts): the origin's Executive Officer offers (the release), the destination's accepts or rejects. One reference.
+        case '/v1/transfers/offer': {
+          const body = await json(req);
+          await fresh(session, body);
+          const code = field(body.toTemple, 60).trim();
+          const toTemple = registry && /^[A-Za-z0-9-]{2,40}$/.test(code) ? await registry.byCode(code) : null;
+          if (!toTemple) throw Object.assign(new AccessError(400, 'unknown_temple'), { field: 'toTemple' });
+          const view = await access.rosterView(session);
+          const here = registry ? await registry.temple(session, view.institution).catch(() => null) : null;
+          const t = await access.transferOffer(session, { accountId: field(body.account, 160), toInstitution: toTemple.id, toName: toTemple.name, fromName: here?.temple.name, roles: rolesOf(body), effectiveDate: field(body.effectiveDate, 10), reason: field(body.reason, 200) });
+          return respond(res, 201, { transfer: t.id, drawerUrl: '/temple/transfers' });
+        }
+        case '/v1/transfers/withdraw': {
+          const body = await json(req);
+          await fresh(session, body);
+          await access.transferWithdraw(session, field(body.transfer, 40));
+          return respond(res, 200, { drawerUrl: '/temple/transfers' });
+        }
+        case '/v1/transfers/decide': {
+          const body = await json(req);
+          await fresh(session, body);
+          const id = field(body.transfer, 40), accept = body.decision === 'accept';
+          const t = await access.transferDecide(session, id, accept, typeof body.note === 'string' ? body.note : '');
+          if (!accept) return respond(res, 200, { transfer: t.id, drawerUrl: '/temple/transfers' });
+          const roster = await access.rosterView(session);
+          const until = new Date(Date.now() + 365 * 86400000), granted: string[] = [];
+          try {
+            for (const role of t.roles) {
+              const r = await access.roster.propose(session, { ...(await userRoleProposal(session, role, {}, 'transfer-' + t.id + '-' + role, until, roster.self)), subjectAccountId: t.accountId }) as { state?: string; assignmentId?: string };
+              if (r.state !== 'approved' || !r.assignmentId) throw new AccessError(409, 'transfer_grant_failed');
+              granted.push(r.assignmentId);
+            }
+          } catch (error) {
+            for (const seat of granted) await access.revokeAssignment(session, t.accountId, seat, 'role_change').catch(() => undefined);
+            await access.transferRevert(session, id);
+            throw error;
+          }
+          await access.transferFinish(session, id, granted);
+          return respond(res, 200, { transfer: id, granted: granted.length, drawerUrl: '/temple/transfers' });
         }
         case '/v1/users/bring': {
           // A person who already works at another temple: ask for a role for them here. The EO of this temple decides, like any role request.

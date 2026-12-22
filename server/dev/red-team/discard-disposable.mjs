@@ -16,11 +16,13 @@ if (phase2) {
   console.log(JSON.stringify({ discarded: gone })); await client.close(); process.exit(0);
 }
 const ids = (await db.collection('temple_registry').find({ id: /^kar-tm999[78]/ }, { projection: { id: 1 } }).toArray()).map(t => t.id);
-const logins = [...Array.from({ length: 45 }, (_, i) => 'syn-rep-p' + String(i + 1).padStart(2, '0')), 'syn-rep-eo', 'syn-disposable-eo', 'syn-lifecycle-eo-a', 'syn-lifecycle-eo-b', 'syn-lifecycle-admin', 'syn-lifecycle-worker', 'syn-lifecycle-pending', 'syn-deleg-eo', 'syn-deleg-admin', 'syn-deleg-acting', 'syn-deleg-pend1', 'syn-deleg-pend2', 'syn-deleg-pend3', 'syn-multi-eo', 'syn-multi-eo-five', 'syn-multi-worker', 'syn-multi-wrong'];
+const logins = ['syn-xfer-eo-a', 'syn-xfer-eo-b', 'syn-xfer-w1', 'syn-xfer-w2', 'syn-xfer-w3', ...Array.from({ length: 45 }, (_, i) => 'syn-rep-p' + String(i + 1).padStart(2, '0')), 'syn-rep-eo', 'syn-disposable-eo', 'syn-lifecycle-eo-a', 'syn-lifecycle-eo-b', 'syn-lifecycle-admin', 'syn-lifecycle-worker', 'syn-lifecycle-pending', 'syn-deleg-eo', 'syn-deleg-admin', 'syn-deleg-acting', 'syn-deleg-pend1', 'syn-deleg-pend2', 'syn-deleg-pend3', 'syn-multi-eo', 'syn-multi-eo-five', 'syn-multi-worker', 'syn-multi-wrong'];
 const r = {
   temples: (await db.collection('temple_registry').deleteMany({ id: { $in: ids } })).deletedCount,
   changes: (await db.collection('temple_registry_changes').deleteMany({ templeId: { $in: ids } })).deletedCount,
   documents: (await db.collection('registry_documents').deleteMany({ templeId: { $in: ids } })).deletedCount,
+  requests: (await db.collection('staff_roster_requests').deleteMany({ $or: [{ subjectAccountId: { $in: logins } }, { institution: { $in: ids } }] }).catch(() => ({ deletedCount: 0 }))).deletedCount,
+  transfers: (await db.collection('staff_transfers').deleteMany({ $or: [{ fromInstitution: { $in: ids } }, { toInstitution: { $in: ids } }] }).catch(() => ({ deletedCount: 0 }))).deletedCount,
   accounts: (await db.collection('staff_accounts').deleteMany({ id: { $in: logins } })).deletedCount,
   credentials: (await db.collection('staff_credentials').deleteMany({ login: { $in: logins } }).catch(() => ({ deletedCount: 0 }))).deletedCount,
   limits: (await db.collection('staff_auth_limits').deleteMany({ _id: { $regex: 'syn-lifecycle|syn-disposable' } }).catch(() => ({ deletedCount: 0 }))).deletedCount,

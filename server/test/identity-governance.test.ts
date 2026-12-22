@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeAccess } from '../src/access.ts';
-import type { Account, Assignment, Providers, Session, Store } from '../src/access.ts';
+import type { Account, Assignment, Providers, Session, Store, Transfer } from '../src/access.ts';
 import { memoryEvidence } from '../src/evidence.ts';
 import { roleDecision } from '../src/roles.ts';
 
@@ -11,7 +11,14 @@ function world(accounts: Account[]) {
   let now = new Date(t0);
   const byId = new Map(accounts.map(a => [a.id, a]));
   const sessions = new Map<string, Session>();
+  const moves = new Map<string, Transfer>();
   const store: Store = {
+    transfers: {
+      async insert(t) { if ([...moves.values()].some(x => x.accountId === t.accountId && ['offered', 'accepting'].includes(x.state))) return false; moves.set(t.id, { ...t }); return true; },
+      async get(id) { return moves.get(id) ?? null; }, async at(i) { return [...moves.values()].filter(x => x.fromInstitution === i || x.toInstitution === i); },
+      async open(a) { return [...moves.values()].find(x => x.accountId === a && ['offered', 'accepting'].includes(x.state)) ?? null; },
+      async move(id, from, patch) { const t = moves.get(id); if (!t || !from.includes(t.state)) return null; Object.assign(t, patch); return t; },
+    },
     account: async id => byId.get(id) ?? null, async newAttempt() { return true; }, async consumeAttempt() { return null; },
     async newSession(s) { sessions.set(s.key, s); }, async session(k, d) { const v = sessions.get(k); return v && v.expiresAt > d ? v : null; },
     async rotateSession(k, s) { const v = sessions.get(k); if (!v) return false; sessions.delete(k); sessions.set(s.key, { ...v, ...s }); return true; },
@@ -26,7 +33,7 @@ function world(accounts: Account[]) {
   let n = 0;
   const access = makeAccess(store, {} as Providers, true, () => now, evidence, { devShortcut: true, newId: () => 'id' + (++n), maxDelegationDays: 30, joinSeats: false });
   const signIn = async (accountId: string) => { const { session } = await access.devSession(async () => ({ accountId, method: 'password' as const, receipt: 'r' + n++, authenticatedAt: now })); return access.select(session, byId.get(accountId)!.assignments[0].id); };
-  return { access, evidence, signIn, byId, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
+  return { access, evidence, signIn, byId, now: () => now, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
 }
 const person = (id: string, ...assignments: Assignment[]): Account => ({ id, personId: id, enabled: true, enrollment: null, synthetic: true, homeInstitution: assignments[0]?.institution === 'ministry' ? undefined : assignments[0]?.institution, assignments });
 const asg = (id: string, role: string, institution: string, permissions: string[], extra: Partial<Assignment> = {}): Assignment => ({ id, role, institution, permissions, validFrom: new Date(t0.getTime() - day), ...extra });
@@ -198,4 +205,40 @@ test('a delegated decision keeps the order\'s amount limit, never covers a reque
   assert.ok(roleDecision(ownSeat, 'refund.approve', refund(400000), 'eo', t0), 'the officer still decides');
   await w.access.revokeDelegation(eo, 'tix', granted.assignmentId);
   await assert.rejects(w.access.select(await w.signIn('tix'), granted.assignmentId), { status: 403 });
+});
+
+test('transfer between temples: one reference, the origin offers, the destination accepts from the effective date, nobody decides their own, and the old seats end only on acceptance', async () => {
+  const w = world([...cast(),
+    person('eob', asg('eo@b', 'executive-officer', 'temple-b', ['staff.assignment.approve', 'staff.offboard'], { jurisdiction: 'mysuru', eoFinal: true }))]);
+  let eo = await w.signIn('eo'), eob = await w.signIn('eob'); const acc = await w.signIn('acc');
+  const date = (n: number) => new Date(t0.getTime() + n * day).toISOString().slice(0, 10);
+  const offer = (extra = {}) => ({ accountId: 'tix', toInstitution: 'temple-b', roles: ['hundi-counter'], effectiveDate: date(2), reason: 'Posted to temple B', ...extra });
+  await assert.rejects(w.access.transferOffer(acc, offer()), { status: 403 });                                     // not the officer
+  await assert.rejects(w.access.transferOffer(eo, offer({ toInstitution: 'temple-a' })), { status: 400, message: 'same_temple' });
+  await assert.rejects(w.access.transferOffer(eo, offer({ effectiveDate: date(-3) })), { message: 'invalid_effective_date' });
+  await assert.rejects(w.access.transferOffer(eo, offer({ roles: ['executive-officer'] })), { status: 400 });          // the EO post is the DC's
+  await assert.rejects(w.access.transferOffer(eo, offer({ accountId: 'other' })), { message: 'no_seat_here' });      // not a person of this temple
+  const t = await w.access.transferOffer(eo, offer());
+  assert.match(t.id, /^TR-[0-9A-Z]+$/); assert.equal(t.state, 'offered');
+  await assert.rejects(w.access.transferOffer(eo, offer({ accountId: 'tix' })), { status: 409, message: 'transfer_already_open' });
+  assert.ok(!w.byId.get('tix')!.assignments[0].revoked, 'nothing changes on the offer');
+  await assert.rejects(w.access.transferDecide(eo, t.id, true, ''), { status: 404 });                              // the origin cannot accept its own offer
+  await assert.rejects(w.access.transferDecide(eob, t.id, true, ''), { status: 409, message: 'not_yet_effective' });
+  w.advance(2 * day); eo = await w.signIn('eo'); eob = await w.signIn('eob');
+  const accepting = await w.access.transferDecide(eob, t.id, true, '');
+  assert.equal(accepting.state, 'accepting');
+  await w.access.grantAssignmentByDecision('tix', { ...asg('g@b', 'hundi-counter', 'temple-b', ['hundi.count.record'], { jurisdiction: 'mysuru' }), validFrom: new Date(w.now()) }, 'eob', 'transfer');
+  const done = await w.access.transferFinish(eob, t.id, ['g@b']);
+  assert.equal(done!.state, 'completed');
+  const seats = w.byId.get('tix')!.assignments;
+  assert.ok(seats.find(a => a.id === 'tix@a')!.revoked && seats.find(a => a.id === 'g@b') && !seats.find(a => a.id === 'g@b')!.revoked, 'old seat ended, new seat running');
+  const mine = await w.access.transfersHere(eob); assert.deepEqual(mine.items.map(x => x.state), ['completed']);
+  // rejection needs a reason; withdrawal belongs to the origin; a decided transfer cannot be decided again
+  const t2 = await w.access.transferOffer(eo, offer({ accountId: 'cash', effectiveDate: date(2) }));
+  await assert.rejects(w.access.transferDecide(eob, t2.id, false, ''), { message: 'reason_required' });
+  assert.equal((await w.access.transferDecide(eob, t2.id, false, 'No vacancy at this temple')).state, 'rejected');
+  await assert.rejects(w.access.transferDecide(eob, t2.id, true, ''), { status: 409 });
+  const t3 = await w.access.transferOffer(eo, offer({ accountId: 'cash' }));
+  assert.equal((await w.access.transferWithdraw(eo, t3.id)).state, 'withdrawn');
+  assert.ok(!w.byId.get('cash')!.assignments[0].revoked, 'a rejected or withdrawn transfer changes nothing');
 });

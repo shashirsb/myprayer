@@ -50,6 +50,7 @@ const topics: Record<string, string> = {
   governance: 'Open the meeting, resolution or case. Check the latest decision and follow-up deadline.',
   verification: 'Compare the reference and details with the original request. One verifier checks it before the Executive Officer decides.',
   users: 'Find someone by name, phone or role. Open Change roles on a person to add or remove roles, or Add a person for someone new.',
+  'transfers': 'The Executive Officer of the temple a person leaves offers the transfer; the Executive Officer of the temple they join accepts or rejects it. Each transfer has one reference and stays listed.',
   'people-reports': 'Pick a report, then download it as CSV or print it. Each one reads the staff list and the activity record of this temple; nothing here changes anything.',
   staffing: 'Choose the worker and date. Check the assigned shift before reviewing attendance.',
   sanitation: 'Choose the area and shift. Check the round, inspection result and any outstanding clean-up.',

@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 
 import { handoverExcluded, isApprovalModule } from './module-approvers.ts';
-import { assignmentWorkspace, isRetiredRole, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision, withPlaceSeats } from './roles.ts';
+import { needsStation, assignableRoles, isMinistryRole, assignmentWorkspace, isRetiredRole, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision, withPlaceSeats } from './roles.ts';
 import { redactText } from './evidence.ts';
 import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
 import type { EvidenceLog } from './evidence.ts';
@@ -92,7 +92,18 @@ export interface Providers {
   startPhoto(attemptId: string, enrollment: string): Promise<{ id: string; captureUrl: string }>;
   photoResult(id: string, attempt?: Attempt, frames?: string[]): Promise<PhotoEvidence>;
 }
+// A person moving from one temple to another: one record that ties the origin's release to the destination's acceptance (Phase 2 round 3).
+export type TransferState = 'offered' | 'accepting' | 'completed' | 'rejected' | 'withdrawn';
+export interface Transfer {
+  id: string; accountId: string; person: string; fromInstitution: string; fromName?: string; fromSeatIds: string[]; toInstitution: string; toName?: string; roles: string[]; effectiveDate: string;
+  state: TransferState; reason: string; offeredBy: string; offeredAt: Date; decidedBy?: string; decidedAt?: Date; decisionNote?: string; grantedSeatIds?: string[];
+}
+export interface TransferStore {
+  insert(t: Transfer): Promise<boolean>; get(id: string): Promise<Transfer | null>; at(institution: string): Promise<Transfer[]>;
+  open(accountId: string): Promise<Transfer | null>; move(id: string, from: TransferState[], patch: Partial<Transfer>): Promise<Transfer | null>;
+}
 export interface Store {
+  transfers?: TransferStore;
   account(id: string): Promise<Account | null>;
   newAttempt(attempt: Attempt): Promise<boolean>;
   consumeAttempt(key: string, now: Date): Promise<Attempt | null>;
@@ -187,6 +198,8 @@ export function placePrimaries(assignments: Assignment[]): Assignment[] {
 }
 // OM-1: a seat picker for context(): the first seat holding any of these permissions.
 const holding = (...permissions: string[]) => (seat: Assignment) => permissions.some(p => grantedPermissions(seat).includes(p));
+const isEoDecider = (seat: Assignment) => eoSeatOf(seat) && grantedPermissions(seat).includes('staff.assignment.approve');
+const istDay = (d: Date) => new Date(d.getTime() + 5.5 * 3600000).toISOString().slice(0, 10);
 const eoSeatOf = (seat: Assignment) => seat.role === 'executive-officer' && !seat.delegation;
 // Only server-resolved, open seats for this person. Never combine permissions for one decision: each action runs as one seat.
 function verifierSeat(seats: Assignment[], maker: Assignment, permission:string, person:string, now:Date) {
@@ -505,14 +518,22 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ...(request.station ? { station: request.station } : {}), ...(request.workOrderId ? { workOrderId: request.workOrderId } : {}), ...(request.caseId ? { caseId: request.caseId } : {}),
         permissions: request.permissions, ...(read.order ? { authority: orderInstruments(read.order, decisions, now) } : {}), validFrom: now, validUntil: request.contract && request.contract.endsOn < request.validUntil ? request.contract.endsOn : request.validUntil,
         ...(request.contract ? { contract: { ...request.contract, sponsorInstitution: request.institution, rosterActive: true } } : {}) };
-      const moved = store.approveAndGrant ? await store.approveAndGrant(request,granted,actor.actor)
-        : await ops.move(requestId, [request.state], { state: 'approved', approvedBy: actor.actor, assignmentId: granted.id });
+      // The same person must never hold the same role at the same place twice, even when two people (or two tabs) grant it at the same moment.
+      const holdsSame = async () => { const t = await store.account(request.subjectAccountId); return !!t && openAssignments(t, clock()).some(a => a.id !== granted.id && !a.delegation && a.role === granted.role && a.institution === granted.institution
+        && (a.station ?? '') === (granted.station ?? '') && (a.workOrderId ?? '') === (granted.workOrderId ?? '') && (a.caseId ?? '') === (granted.caseId ?? '')); };
+      const duplicate = async () => { await ops.move(requestId, [request.state], { state: 'rejected', rejectedBy: 'system:duplicate' }); return deny(session.attemptId, 'roster_approved', 409, 'already_held', actor.actor, snapshot(actor.assignment)); };
+      let moved;
+      try {
+        moved = store.approveAndGrant ? await store.approveAndGrant(request,granted,actor.actor)
+          : await ops.move(requestId, [request.state], { state: 'approved', approvedBy: actor.actor, assignmentId: granted.id });
+      } catch (error) { if (await holdsSame()) return duplicate(); throw error; }
       if (!moved) {
         const current = await ops.get(requestId);
         if (current?.state === 'approved') return {requestId,state:'approved' as const,assignmentId:current.assignmentId};
         return deny(session.attemptId,'roster_approved',409,'request_changed',actor.actor);
       }
       if (!store.approveAndGrant && !await store.addAssignment(request.subjectAccountId,granted)) {
+        if (await holdsSame()) return duplicate();
         await ops.move(requestId,['approved'],{state:request.state,approvedBy:undefined,assignmentId:undefined});
         return deny(session.attemptId,'roster_approved',503,'lifecycle_unavailable',actor.actor);
       }
@@ -957,6 +978,84 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return reinstating ? { reinstated: true as const } : { suspended: true as const };
     },
     // Looks up an existing person by sign-in name so another temple's officer can ask for a role for them. Reveals the name only.
+    // ---- Transfers between temples (ChatGPT, Phase 2 round 3): offer (the origin's release), accept or reject (the destination), one reference. ----
+    // The Executive Officer of the temple the person leaves offers: that is the release, effective on the date given. The Executive Officer of the temple
+    // the person joins accepts from that date, and only then do the new seats start and the old ones end, together. Nobody decides their own transfer.
+    async transferOffer(raw: string, request: { accountId: string; toInstitution: string; toName?: string; fromName?: string; roles: string[]; effectiveDate: string; reason: string }) {
+      const { account, session, assignment } = await context(raw, seat => eoSeatOf(seat) && holding('staff.assignment.approve')(seat));
+      const refuse = (status: number, why: string) => deny(session.attemptId, 'transfer_offered', status, why, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment || !isEoDecider(assignment)) return refuse(403, 'permission_denied');
+      if (!store.transfers || !store.revokeAssignment) return refuse(503, 'lifecycle_unavailable');
+      const now = clock();
+      const target = await store.account(request.accountId);
+      const reason = (request.reason ?? '').trim().replace(/\s+/g, ' ');
+      const roles = [...new Set(request.roles)];
+      if (reason.length < 5 || reason.length > 200) return refuse(400, 'reason_required');
+      if (!roles.length || roles.length > 10 || !roles.every(r => assignableRoles().includes(r) && !isMinistryRole(r) && r !== 'executive-officer' && !roleTemplate(r).some(needsStation) && !needsWorkOrder(r) && !roleTemplate(r).some(needsCase))) return refuse(400, 'invalid_request');
+      const day = istDay(now), last = istDay(new Date(now.getTime() + 60 * 86400000));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(request.effectiveDate) || request.effectiveDate < day || request.effectiveDate > last) return refuse(400, 'invalid_effective_date');
+      if (!target?.enabled || target.suspended || target.personId === account.personId) return refuse(403, 'invalid_subject');
+      if (request.toInstitution === assignment.institution) return refuse(400, 'same_temple');
+      const seats = openAssignments(target, now).filter(a => !a.delegation && a.institution === assignment.institution && !isMinistryRole(a.role));
+      if (!seats.length) return refuse(404, 'no_seat_here');
+      if (await store.transfers.open(target.id)) return refuse(409, 'transfer_already_open');
+      const t: Transfer = { id: 'TR-' + newId().replace(/-/g, '').slice(0, 8).toUpperCase(), accountId: target.id, person: target.displayName ?? target.personId, fromInstitution: assignment.institution, ...(request.fromName ? { fromName: request.fromName } : {}),
+        fromSeatIds: seats.map(a => a.id), toInstitution: request.toInstitution, ...(request.toName ? { toName: request.toName } : {}), roles, effectiveDate: request.effectiveDate, state: 'offered', reason: redactText(reason), offeredBy: account.personId, offeredAt: now };
+      if (!await store.transfers.insert(t)) return refuse(503, 'lifecycle_unavailable');
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'transfer_offered', outcome: 'allowed', reason: t.reason, subject: target.personId, authorityReference: t.id, ...snapshot(assignment), requestedInstitution: t.toInstitution });
+      return t;
+    },
+    async transferWithdraw(raw: string, id: string) {
+      const { account, session, assignment } = await context(raw, seat => eoSeatOf(seat) && holding('staff.assignment.approve')(seat));
+      const t = store.transfers ? await store.transfers.get(id) : null;
+      if (!assignment || !isEoDecider(assignment) || !t || t.fromInstitution !== assignment.institution) return deny(session.attemptId, 'transfer_withdrawn', 404, 'not_found', account.personId);
+      const moved = await store.transfers!.move(id, ['offered'], { state: 'withdrawn', decidedBy: account.personId, decidedAt: clock() });
+      if (!moved) return deny(session.attemptId, 'transfer_withdrawn', 409, 'transfer_changed', account.personId, snapshot(assignment));
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'transfer_withdrawn', outcome: 'allowed', subject: t.accountId, authorityReference: id, ...snapshot(assignment) });
+      return moved;
+    },
+    // The destination's decision. Rejecting ends it. Accepting is allowed from the effective date and moves the record to `accepting`; the caller then grants
+    // the roles here and calls transferFinish, which ends the old seats. If granting fails the caller calls transferRevert and nothing has moved.
+    async transferDecide(raw: string, id: string, accept: boolean, note: string) {
+      const { account, session, assignment } = await context(raw, seat => eoSeatOf(seat) && holding('staff.assignment.approve')(seat));
+      const refuse = (status: number, why: string) => deny(session.attemptId, 'transfer_decided', status, why, account.personId, assignment ? snapshot(assignment) : {});
+      const t = store.transfers ? await store.transfers.get(id) : null;
+      if (!assignment || !isEoDecider(assignment) || !t || t.toInstitution !== assignment.institution) return refuse(404, 'not_found');
+      const target = await store.account(t.accountId);
+      if (!target || target.personId === account.personId) return refuse(403, 'invalid_subject');
+      if (t.state !== 'offered') return refuse(409, 'transfer_changed');
+      const text = (note ?? '').trim().replace(/\s+/g, ' ');
+      if (!accept) {
+        if (text.length < 5 || text.length > 200) return refuse(400, 'reason_required');
+        const moved = await store.transfers!.move(id, ['offered'], { state: 'rejected', decidedBy: account.personId, decidedAt: clock(), decisionNote: redactText(text) });
+        if (!moved) return refuse(409, 'transfer_changed');
+        await record({ attemptId: session.attemptId, actor: account.personId, event: 'transfer_rejected', outcome: 'allowed', reason: redactText(text), subject: target.personId, authorityReference: id, ...snapshot(assignment) });
+        return moved;
+      }
+      if (istDay(clock()) < t.effectiveDate) return refuse(409, 'not_yet_effective');
+      const moved = await store.transfers!.move(id, ['offered'], { state: 'accepting', decidedBy: account.personId, decidedAt: clock() });
+      return moved ?? refuse(409, 'transfer_changed');
+    },
+    async transferRevert(raw: string, id: string) {
+      const { assignment } = await context(raw, seat => eoSeatOf(seat) && holding('staff.assignment.approve')(seat));
+      const t = store.transfers ? await store.transfers.get(id) : null;
+      if (!assignment || !isEoDecider(assignment) || !t || t.toInstitution !== assignment.institution) return false;
+      return !!await store.transfers!.move(id, ['accepting'], { state: 'offered' });
+    },
+    async transferFinish(raw: string, id: string, grantedSeatIds: string[]) {
+      const { account, session, assignment } = await context(raw, seat => eoSeatOf(seat) && holding('staff.assignment.approve')(seat));
+      const t = store.transfers ? await store.transfers.get(id) : null;
+      if (!assignment || !isEoDecider(assignment) || !t || t.toInstitution !== assignment.institution || t.state !== 'accepting') return deny(session.attemptId, 'transfer_completed', 409, 'transfer_changed', account.personId);
+      for (const seat of t.fromSeatIds) await this.endAssignmentByDecision(t.accountId, seat, account.personId, 'transfer ' + id, false);
+      const done = await store.transfers!.move(id, ['accepting'], { state: 'completed', grantedSeatIds });
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'transfer_completed', outcome: 'allowed', subject: t.accountId, authorityReference: id, ...snapshot(assignment), requestedInstitution: t.fromInstitution });
+      return done;
+    },
+    async transfersHere(raw: string) {
+      const { assignment } = await context(raw, seat => eoSeatOf(seat) && holding('staff.assignment.approve')(seat));
+      if (!assignment || !isEoDecider(assignment) || !store.transfers) return { institution: assignment?.institution ?? '', items: [] as Transfer[] };
+      return { institution: assignment.institution, items: await store.transfers.at(assignment.institution) };
+    },
     async findPersonToBring(raw: string, login: string) {
       const { account, session, assignment } = await context(raw, holding('staff.assignment.propose', 'staff.assignment.approve', 'staff.account.create'));
       const refuse = (status: number, why: string) => deny(session.attemptId, 'person_lookup', status, why, account.personId, assignment ? snapshot(assignment) : {});
