@@ -1895,7 +1895,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!printing || !t.groups.has('ticket')) return notFound();
           const rq = await printing.reprintQueue(session);
           return page(guided(reprintsDrawer(rq), queueGuide({ id: 'reprints', kicker: 'E-ticketing · Reprints', pending: rq.pending.length, canDecide: rq.pending.some(r => !r.waitingFor && r.requestedBy !== rq.personId) || !rq.pending.length,
-            what: 'reprint request', whats: 'reprint requests', decider: 'ticketing-supervisor', asker: ['cashier'], moreLabel: 'Recent decisions',
+            what: 'reprint request', whats: 'reprint requests', decider: active.eoFinal ? 'executive-officer' : 'ticketing-administrator', asker: ['cashier'], moreLabel: 'Recent decisions',
             note: active.eoFinal ? (holdsRole(active, 'executive-officer') ? 'Every reprint request comes to you: only the Executive Officer approves reprints.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
         }
         if (a === 'gate' && !b) {
@@ -1905,7 +1905,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return notFound();
           }
           const gate = await admission.gateView(session);
-          return page(guided(gateDrawer(gate.station, gate.scans, gate.institution), { ...gateGuide(gate.station.replace(/^syn-(?:gate|counter)-0*(\d+)$/i, '$1'), gate.scans.length), who: [{ heading: 'Who decides exceptions', roles: ['ticketing-administrator'] }, { heading: 'Scanner or device problems', roles: ['ticketing-administrator'] }] }, await ticketPeople()), undefined, ['/staff/gate.js']);
+          return page(guided(gateDrawer(gate.station, gate.scans, gate.institution), { ...gateGuide(gate.station.replace(/^syn-(?:gate|counter)-0*(\d+)$/i, '$1'), gate.scans.length), who: [{ heading: 'Who decides exceptions', roles: [active.eoFinal ? 'executive-officer' : 'ticketing-administrator'] }, { heading: 'Scanner or device problems', roles: ['ticketing-administrator'] }] }, await ticketPeople()), undefined, ['/staff/gate.js']);
         }
         if (a === 'gate' && b === 'exceptions' && !c) {
           if (!admission || !caps.exceptions) return notFound();

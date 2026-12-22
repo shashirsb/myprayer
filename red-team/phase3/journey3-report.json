@@ -1,0 +1,58 @@
+{
+ "ranAt": "2026-12-22T07:58:06.151Z",
+ "results": [
+  {
+   "name": "G0 ticket QR codes were read from the saved ticket documents",
+   "ok": true
+  },
+  {
+   "name": "G1 first scan of a valid ticket says Let in",
+   "ok": true
+  },
+  {
+   "name": "G2 the same ticket again is refused as already admitted",
+   "ok": true
+  },
+  {
+   "name": "G3 a made-up code is refused",
+   "ok": true
+  },
+  {
+   "name": "G4 one ticket scanned at two gates at the same moment admits exactly one person",
+   "ok": true
+  },
+  {
+   "name": "G5 recent scans lists the admitted and refused scans",
+   "ok": true
+  },
+  {
+   "name": "R0 the group sale is found in the cashier's sales list",
+   "ok": true
+  },
+  {
+   "name": "R1 the cashier can request a reprint for one ticket of the group",
+   "ok": true
+  },
+  {
+   "name": "R2 the request is recorded and waits for a decision",
+   "ok": true
+  },
+  {
+   "name": "R3 the administrator sees the reprint request with who asked and why",
+   "ok": false,
+   "info": "You can’t do this | Your jobs do not allow this, or it belongs to another temple. Ask your administrator if you think you should have it. | Go back | Reference: permission_denied (403)"
+  }
+ ],
+ "notes": [
+  {
+   "first": "Focused view | Gate | Admit one person per ticket, once | This device is not enrolled. Online scans work; offline scans can only be confirmed after enrollment. | Ask the E-ticket administrator for a one-time code for this gate. It expires in 10 minutes. You can still check tickets online. | Enrollment code | Enroll this device for gate gate-1 | Scan or enter the ticket QR | Check ticket | Connection lost (offline): record scans as pending; admit nobody until confirmed | Let in | S2026-9/00000000004 · ticket 1 of 10 · 2026-12-22 00:00–24:00 | Gate exceptions | Recent scans at this temple | No scans yet. | Who helps at gate gate-1 | Admit only when the screen says Let in. A refused ticket outs"
+  },
+  {
+   "reprintQueue": "You can’t do this | Your jobs do not allow this, or it belongs to another temple. Ask your administrator if you think you should have it. | Go back | Reference: permission_denied (403)",
+   "forms": []
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/reprints"
+ ]
+}

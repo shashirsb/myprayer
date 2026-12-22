@@ -1,0 +1,62 @@
+// Red Team Phase 3, journey 3 (browser only): gate admission and the reprint lifecycle (uses the tickets saved by journey 2).
+// Usage: node dev/red-team/phase3/journey3.mjs   Writes red-team/phase3/shots/j3-*.png and journey3-report.json
+import { launch, as, text, wait, base, shot as shot0, fill, jsClick } from './lib3.mjs';
+import { writeFileSync, readFileSync } from 'node:fs';
+const results = [], errs = [], notes = [];
+const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, ...(ok ? {} : { info: String(info).slice(0, 500) }) }); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : '::' + String(info).slice(0, 300)); };
+const shot = (p, n) => shot0(p, 'j3-' + n);
+const docs = new URL('../../../../red-team/phase3/tickets/', import.meta.url).pathname;
+const qrs = f => [...readFileSync(docs + f + '.html', 'utf8').matchAll(/data-print-ticket="([^"]+)"[^>]*data-print-copy="(\d+)"[\s\S]*?data-qr-content="([^"]+)"/g)].map(m => ({ number: m[1], copy: +m[2], qr: m[3] }));
+const group = qrs('cash-10-abhisheka'), pair = qrs('cash-2-darshan');
+const b = await launch(); const ravi = await as(b, 'ravi', errs), lak = await as(b, 'lakshmi', errs), arjun = await as(b, 'arjun', errs);
+const scan = async (p, qr) => { await p.goto(base + '/temple/gate', { waitUntil: 'load' }).catch(() => {}); await wait(600); await fill(p, '[data-gate-scan] [name=qr]', qr); await jsClick(p, '[data-gate-scan] button[type=submit]'); await wait(2500); return (await text(p)).replace(/\n+/g, ' | '); };
+const scanHereOn = async (p, qr) => { await p.goto(base + '/temple/gate', { waitUntil: 'load' }); await wait(600); await fill(p, '[data-gate-scan] [name=qr]', qr); await jsClick(p, '[data-gate-scan] button[type=submit]'); await wait(2500); return (await text(p)).replace(/\n+/g, ' | '); };
+const scanHere = async (p, qr) => { await fill(p, '[data-gate-scan] [name=qr]', qr); await jsClick(p, '[data-gate-scan] button[type=submit]'); await wait(2500); return (await text(p)).replace(/\n+/g, ' | '); };
+check('G0 ticket QR codes were read from the saved ticket documents', group.length === 10 && pair.length === 2, `${group.length} ${pair.length}`);
+let t = await scan(ravi, group[0].qr); await shot(ravi, 'G1-let-in'); notes.push({ first: t.slice(0, 700) });
+check('G1 first scan of a valid ticket says Let in', /Let in/i.test(t), t.slice(200, 800));
+t = await scanHere(ravi, group[0].qr); await shot(ravi, 'G2-already-used'); check('G2 the same ticket again is refused as already admitted', /already|used|admitted|Stop/i.test(t) && !/Let in\b(?! one)/i.test(t.split('Recent scans')[0].slice(-300)), t.slice(200, 800));
+t = await scanHere(ravi, 'not-a-ticket'); check('G3 a made-up code is refused', /not|invalid|Stop|refused|verify/i.test(t), t.slice(200, 700));
+// two gates at the same moment, same ticket
+const ravi2 = await as(b, 'ravi', errs); await ravi2.goto(base + '/temple/gate', { waitUntil: 'load' }); await ravi.goto(base + '/temple/gate', { waitUntil: 'load' }); await wait(600);
+const q = group[1].qr; await Promise.all([ravi, ravi2].map(p => fill(p, '[data-gate-scan] [name=qr]', q)));
+await Promise.all([ravi, ravi2].map(p => jsClick(p, '[data-gate-scan] button[type=submit]'))); await wait(3000);
+const [ta, tb] = await Promise.all([ravi, ravi2].map(async p => (await text(p)).replace(/\n+/g, ' | ')));
+const letIn = [ta, tb].filter(x => /Let in/i.test(x.split('Recent scans')[0].slice(-400))).length;
+check('G4 one ticket scanned at two gates at the same moment admits exactly one person', letIn === 1, JSON.stringify([ta.slice(250, 600), tb.slice(250, 600)]));
+await shot(ravi, 'G4a-two-gates-a'); await shot(ravi2, 'G4b-two-gates-b');
+// recent scans list
+await ravi.goto(base + '/temple/gate', { waitUntil: 'load' }); await wait(800); t = (await text(ravi)).replace(/\n+/g, ' | '); await shot(ravi, 'G5-recent-scans'); check('G5 recent scans lists the admitted and refused scans', /Recent scans/.test(t) && !/No scans yet/.test(t), t.slice(300, 900));
+// reprint: request, approval, old copy refused, new copy accepted
+const hold = await lak.evaluate(async () => { const r = await fetch('/temple/counter'); const h = await r.text(); return [...h.matchAll(/\/temple\/counter\/holds\/([0-9a-f-]{36})[^>]*>[^<]*Abhisheka · ₹5,000/g)].map(m => m[1])[0]; });
+check('R0 the group sale is found in the cashier\'s sales list', !!hold, 'no group sale link');
+await lak.goto(base + '/temple/counter/holds/' + hold, { waitUntil: 'load' }); await wait(1000);
+const form = await lak.evaluate(n => { const f = [...document.querySelectorAll('form[data-form=reprint-request]')].find(f => f.closest('tr')?.innerText.includes(n)); return !!f; }, group[2].number.split('/').at(-1));
+check('R1 the cashier can request a reprint for one ticket of the group', form);
+await lak.evaluate(n => { const f = [...document.querySelectorAll('form[data-form=reprint-request]')].find(f => f.closest('tr')?.innerText.includes(n)); f.querySelector('[name=reason]').value = 'Ticket torn at the counter'; f.querySelector('button[type=submit]').click(); }, group[2].number.split('/').at(-1)); await wait(2500);
+t = (await text(lak)).replace(/\n+/g, ' | '); await shot(lak, 'R1-reprint-requested'); check('R2 the request is recorded and waits for a decision', /Reprint|requested|waiting|approval/i.test(t), t.slice(0, 500));
+await arjun.goto(base + '/temple/reprints', { waitUntil: 'load' }); await wait(800); t = (await text(arjun)).replace(/\n+/g, ' | ');
+check('R3 at this EO-final temple the administrator does not decide reprints (the EO does, ED-1) and is refused politely', /can’t do this|permission_denied/.test(t), t.slice(0, 300));
+const eo = await as(b, 'eo', errs); await eo.goto(base + '/temple/reprints', { waitUntil: 'load' }); await wait(1000); t = (await text(eo)).replace(/\n+/g, ' | '); await shot(eo, 'R2-eo-reprint-queue');
+check('R4 the EO sees the reprint request with who asked and why', /Ticket torn/.test(t) && /Lakshmi/.test(t), t.slice(0, 600));
+notes.push({ eoForms: await eo.evaluate(() => [...document.querySelectorAll('form')].map(f => f.getAttribute('data-form') + ' ' + f.action + ' ' + [...f.elements].map(e => e.name).join(','))) });
+const mySales = async () => { await lak.goto(base + '/temple/counter', { waitUntil: 'load' }); await wait(800); return ((await text(lak)).match(/My sales\s*\n(₹[\d,.]+)/) ?? [])[1]; };
+const salesBefore = await mySales();
+await fill(eo, 'form[data-form=reprint-approve] [name=note]', 'Ticket torn: replacement approved'); await jsClick(eo, 'form[data-form=reprint-approve] button[type=submit]'); await wait(3000);
+t = (await text(eo)).replace(/\n+/g, ' | '); await shot(eo, 'R3-eo-approved'); check('R5 the EO approves the reprint; it is listed under recent decisions', /approved/i.test(t) && /No reprint requests waiting/.test(t), t.slice(0, 500));
+const old = await scanHereOn(ravi, group[2].qr); await shot(ravi, 'R4-old-copy-refused');
+check('R6 as soon as the reprint is approved the earlier QR is refused at the gate (superseded)', !/Let in/i.test(old.split('Recent scans')[0].slice(-300)) && /superseded|replaced|newer|copy|not valid|Stop/i.test(old), old.slice(250, 700));
+await lak.goto(base + '/temple/counter/holds/' + hold, { waitUntil: 'load' }); await wait(1000); t = (await text(lak)).replace(/\n+/g, ' | ');
+check('R7 the receipt lists copy 2 of that ticket (duplicate) and the originals stay original', /Duplicate · copy 2/.test(t), t.slice(t.indexOf('Issued tickets'), t.indexOf('Issued tickets') + 400));
+const clickText = (p, re) => p.evaluate(re => { const e = [...document.querySelectorAll('button')].find(x => x.offsetParent && new RegExp(re).test(x.innerText.trim())); if (!e) return false; e.click(); return true; }, re.source);
+await clickText(lak, /Verify face to print/); await wait(3500); await clickText(lak, /Capture/); await wait(2500); await clickText(lak, /Verify my face/); await wait(4000);
+const href = await lak.evaluate(() => [...document.querySelectorAll('a')].filter(a => /test-printer\/jobs/.test(a.getAttribute('href') ?? '')).map(a => a.getAttribute('href')).at(-1));
+check('R8 the duplicate prints (test printer) after the face check', !!href, (await text(lak)).slice(-300));
+const doc = href ? await lak.evaluate(async h => (await fetch(h)).text(), href) : ''; const nq = [...doc.matchAll(/data-print-ticket="([^"]+)"[^>]*data-print-copy="(\d+)"[\s\S]*?data-qr-content="([^"]+)"/g)].map(m => ({ number: m[1], copy: +m[2], qr: m[3] }));
+writeFileSync(docs + 'reprint-copy2.html', doc);
+check('R9 the printed document has one ticket, copy 2, with a new QR code, and says it is a duplicate', nq.length === 1 && nq[0].copy === 2 && nq[0].qr !== group[2].qr, JSON.stringify(nq.map(x => ({ n: x.number, c: x.copy }))));
+const fresh = nq[0] && await scanHereOn(ravi, nq[0].qr); await shot(ravi, 'R5-new-copy-let-in'); check('R10 the new copy is let in', fresh && /Let in/i.test(fresh.split('Recent scans')[0].slice(-300)), (fresh ?? '').slice(250, 700));
+const again = nq[0] && await scanHereOn(ravi, nq[0].qr); check('R11 the new copy cannot be used twice', again && !/Let in/i.test(again.split('Recent scans')[0].slice(-300)), (again ?? '').slice(250, 600));
+const salesAfter = await mySales(); check('R12 a reprint records no new sale or revenue (cashier\'s sales total unchanged)', salesBefore === salesAfter, `${salesBefore} -> ${salesAfter}`);
+writeFileSync(new URL('../../../../red-team/phase3/journey3-report.json', import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, notes, errors: errs.slice(0, 30) }, null, 1));
+console.log(`${results.filter(x => x.ok).length}/${results.length} passed`); await b.close();
