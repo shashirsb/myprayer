@@ -1,0 +1,70 @@
+{
+ "ranAt": "2026-12-23T17:14:18.849Z",
+ "results": [
+  {
+   "name": "R0 the closure day has two paid online bookings (SMS consent given) and one paid counter sale",
+   "ok": true
+  },
+  {
+   "name": "R1 the local SMS provider is scripted: first send unavailable, second number rejected",
+   "ok": true
+  },
+  {
+   "name": "R2 the closure creates one refund request for each of the three paid orders, equal to what was collected",
+   "ok": true
+  },
+  {
+   "name": "R3 two notices exist; the provider outage leaves one waiting for a retry and the rejected number is marked failed, neither blocks the refunds",
+   "ok": true
+  },
+  {
+   "name": "R4 after the retry delay the waiting notice is delivered (status sent, provider reference, 2 attempts)",
+   "ok": true
+  },
+  {
+   "name": "R5 the provider's delivery receipt is recorded against the notice",
+   "ok": true
+  },
+  {
+   "name": "R6 the closure page reports it complete with the refunds requested",
+   "ok": true
+  },
+  {
+   "name": "R7 the three closure refunds carry the closure reference and wait for the verifier",
+   "ok": true
+  },
+  {
+   "name": "R8 the EO cannot approve before the verifier checks",
+   "ok": true
+  },
+  {
+   "name": "R9 the cashier cannot decide a refund",
+   "ok": true
+  },
+  {
+   "name": "R10 after the checks the EO sees all three at \"Step 2 of 2\"",
+   "ok": true
+  },
+  {
+   "name": "R11 the EO decides all three: each refund is approved and paid out (simulated), none left waiting",
+   "ok": true
+  },
+  {
+   "name": "R12 the refunded orders and their tickets are cancelled and the places are free again",
+   "ok": true
+  },
+  {
+   "name": "R13 the settlement page (finance seat) shows the refunds paid out and the total ₹1,150 reconciled against the collections",
+   "ok": true
+  },
+  {
+   "name": "R14 deciding an already decided refund again is refused (no double refund)",
+   "ok": true
+  },
+  {
+   "name": "R15 still exactly one refund per paid order",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

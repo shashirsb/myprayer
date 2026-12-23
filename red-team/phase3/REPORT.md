@@ -3,7 +3,7 @@
 Branch `red-team/phase3-e-ticketing`, built on main 70d3dba. One PR. Not deployed, not merged. Everything below used synthetic data only, in the isolated Red Team stack
 (MongoDB 27117, ClickHouse 8223, SeaweedFS 8333, server 8231, TLS 8232). Journeys are in `server/dev/red-team/phase3/`; every report, screenshot, generated ticket and PDF is in this folder.
 
-Model log: Sonnet 5.5 did the research, build and browser testing (the plan said Fable for research; Shashi's standing rule of 2026-12-20 makes Sonnet the default). ChatGPT (Red Team Lead) approved the plan, each new piece of work before it started, and the order of the final plan.
+Model log: Sonnet 5.5 did the research, build and browser testing (the plan said Fable for research and Opus for the build; the substitution of Sonnet is recorded here and ChatGPT accepted it; Shashi's standing rule of 2026-12-20 makes Sonnet the default). ChatGPT (Red Team Lead) approved the plan, each new piece of work before it started, and the order of the final plan.
 
 ## What E-ticketing can do now (all through the real approval workflow)
 
@@ -62,19 +62,43 @@ Five people (administrator, cashier, gate worker, Executive Officer, District Co
 5. The Executive Officer's Today board still nags "Ask to open Donations and hundi" at a temple that only opened E-tickets.
 6. The Ministry "Offering revisions" page crashed on the Red Team stack (fixed, see above).
 
-## Known gaps and what was not done
+## Round 2: what ChatGPT asked for and what was done
 
-* Refund is whole order only (accepted by the owner: no cancel policy).
-* Online-versus-counter race for the last place was not run as a browser race; the online share is a percentage of the capacity, covered by journeys 5/5b and the existing slot tests.
-* Tills-enabled temples were not exercised in the browser this phase (existing tests `counter-tills`; the tills browser test hangs on main, a known open item).
-* Emergency closure, a suspended offering allowing reprints of paid tickets, and offline gate reconciliation are covered by existing unit tests (`ticket-closures`, `gate-devices`, `admission`, `gate-exceptions`) in the full suite, not re-driven in the browser.
+| Round-2 item | Result |
+|---|---|
+| Race, online against counter, for the last place | journey 12 A: five rounds, exactly one winner, double tap and triple payment press answered once |
+| Emergency closure through the browser | journey 12 B: administrator proposes, EO confirms, slots close, holds released, unpaid cancelled, refunds requested; journey 12b: refunds then go through the Workflow Verifier, the EO, the simulated payout and the settlement page, which reconciles to the collections |
+| Closure refunds could not be decided (found in round 2) | The refunds were requested in the name of the confirming EO, who cannot approve their own request, and an EO-only temple has no other approver. They are now requested in the name of the closure (DD-35). |
+| Devotee notices, delivery and failure | Closure notices by SMS (DD-34). Journey 12b: provider outage is retried and delivered, a rejected number is marked failed without blocking the refund, a delivery receipt is recorded |
+| Offline gate | journey 12 D |
+| Suspended offering still honours paid tickets | journey 12 C |
+| Tills as an option | Journey 15 on disposable Temple Six (below); the golden temple has no tills and none is created |
+| Why the old till browser test "kills Chrome" | It does not crash. The till page's drawer asks "leave this page?" (a beforeunload dialog) and the old harness never answered it, so every navigation waited the full 30 seconds. The harness now answers the dialog (`dev/browser/tills-ui.mjs`). Its selectors predate the till page redesign, so journey 15 carries the browser coverage of the till lifecycle. |
+| Ticket numbering | Independent serial per offering, 64-bit, printed with at least 11 digits (DD-39); exhaustion refuses and never wraps (real database probe); journey 9 audits the serials |
+| Test shortcuts | `src/test-switches.ts`, test-only, off in the product |
+| First-time-user experience | Fixes from journey 10 (counter first-sale tip, printer prerequisite named, refund note names the Workflow Verifier, no activation nagging once a module runs, closed services collapsed, rupee sign in reports); journey 10 re-run |
+| Online booking deferred items | Donations, deity booking and paid prasada fail closed until each has its tick (DD-31) |
+| Reports validation | journey 13: every number on the register, operations page, CSV and PDFs reconciled to the database |
+| Market research | `red-team/phase3/MARKET-RESEARCH.md`, every finding classed implemented / not applicable / deferred |
+| Devotee on a phone | journey 11, English and Kannada |
+| Sankalpa details per offering (ChatGPT part A) | Built (DD-36), journey 14, 49 checks: three fictional offerings (darshan without, Archana optional, special seva mandatory with on-behalf), validation, counter and online booking, group booking, Kannada names, ticket and priest's list, reprint, recovery, RBAC (gate worker and Ministry see none) |
+
+### Till journey (journey 15, Temple Six)
+
+Temple Six got an Accountant and an appointed administrator through the Executive Officer's user form (the appointed administrator needs a desk reference). The Accountant proposed the counter till policy, the EO approved it, and the golden temple stayed without tills. Finding recorded as DD-37: at a one-approval-line temple the **EO approves** the policy and the appointed administrator cannot (ChatGPT's brief said the appointed administrator); the Policies page said the opposite and was corrected. Then: float over the limit refused; self-issue refused; wrong roles refused; a duplicate issue request makes one till; the cashier counts blind, a wrong count disputes the float, the administrator cancels and re-issues; cash, UPI and card sales (simulated) through the open till; the cashier's session ends and the till is still open after sign-in; "My sales" and drawer total; close by denomination; the cashier cannot receive their own cash; the administrator receives and counts; shortage inside tolerance, shortage beyond it, an excess and a count that differs all go to an independent finance approver (the EO), never to the person who received the cash or the cashier; reports and the audit history hold every step, including the refused attempts.
+
+## What was not done, and why
+
+* Refund is whole order only (owner decision: no cancel policy).
 * Per-item online ticks for donations, deity booking and paid prasada are deferred; those pages fail closed (DD-31).
-* Physical thermal printer and real face 2FA are deferred by agreement.
-* The Register PDF prints the rupee as "Rs." (the Latin font has no rupee sign); DD-33.
+* Physical thermal printer and real face recognition are excluded by agreement. Payments and SMS are local simulators, not live provider certification.
+* Retention of sankalpa details on receipts and tickets is not decided (DD-36).
+* A new permission reaches existing seats only through a grant script (`dev/grant-sankalpa-read.ts`, same pattern as `dev/grant-ticket-admin-prices.ts`); a clean rebuild gives new seats the permission automatically.
+* The old `dev/browser/tills-ui.mjs` still has stale selectors (see above); not used as a gate.
 
 ## Decisions recorded
 
-DD-26 to DD-33 in `red-team/DEPARTMENTAL-DECISIONS.md`: no tills by default, no cancel policy, Executive Officer alone decides reprints and gate exceptions, the online booking switch and the per-offering tick, other paid public pages closed, the operations report, the Kannada PDF. ChatGPT's provisional policies that the owner declined (devotee self-cancel before cutoff, per-ticket cancel, tills enabled by default) were not built.
+DD-26 to DD-39 in `red-team/DEPARTMENTAL-DECISIONS.md`: no tills by default, no cancel policy, Executive Officer alone decides reprints and gate exceptions, the online booking switch and the per-offering tick, other paid public pages closed, the operations report, the Kannada PDF, closure notices, closure refunds, sankalpa details, till approval and the per-temple till option, ticket numbering. ChatGPT's provisional policies that the owner declined (devotee self-cancel before cutoff, per-ticket cancel, tills enabled by default) were not built.
 
 ## How to run
 

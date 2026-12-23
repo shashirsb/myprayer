@@ -38,12 +38,30 @@ Limits of this research: no permission was available to read the temples' privat
 | Offline gate with later reconciliation | Built; journey 12 D proves it in the browser | Covered |
 | Virtual queue for release-time surges | Not built | Not needed at a single temple's scale; revisit for a Ministry-wide festival release (recorded, not essential) |
 | Scheduled release time ("bookings open on the 1st at 10 AM") | The EO adds the days when ready; no timer | Optional; low effort; ask the owner |
-| Sankalpa details on a seva ticket (names, gothra, nakshatra, rashi) and proxy seva | **Not built.** Seva tickets carry the offering and quantity only | **Essential gap for Karnataka sevas.** Proposed: optional sankalpa fields on seva-type offerings, printed on the ticket and shown at the counter and gate. Awaiting ChatGPT's and the owner's go-ahead |
+| Sankalpa details on a seva ticket (names, gothra, nakshatra, rashi) and proxy seva | **Built in round 2.** Per offering: each of the four fields Disabled / Optional / Mandatory, "on behalf of another person" and "additional family members" Enabled / Disabled; default disabled; English and Kannada; counter and online; "I do not know"; printed on the seva ticket and the priest's seva list; not shown to the gate or the Ministry; browser journey 14 (49 checks) | Covered |
 | Reschedule instead of refund | Not built; the owner ruled no cancel policy | Owner decision stands; mention only |
 | Identity of travellers per ticket | Mobile number plus booking number online; optional image attachment per offering; proof at the gate for free places | Adequate for now; Aadhaar-style identity is a department decision and is not assumed |
 | Several payment gateways | One gateway per temple (UPI on the temple's own merchant account); simulator tested only | Live provider certification stays out of scope (agreed) |
 
 Unnecessary commercial complexity avoided: dynamic pricing, lucky-draw lotteries, brokers or agents, loyalty points, and a Ministry-wide virtual queue are not recommended for this phase.
+
+## Classification of every finding (round 2 close-out)
+
+| # | Finding | Class | Where / why |
+|---|---|---|---|
+| 1 | Several kinds of entry in one system | Implemented | free entitlements (DS-2), darshan and seva series, journey 1, 2 |
+| 2 | Demand control, virtual queue, release timer | Deferred | not needed at one temple's scale; revisit for Ministry-wide festival release; owner to decide |
+| 3 | Payment honesty (failed attempt wording, retry, second method) | Implemented | phone journey 11, simulated payments only |
+| 4 | Identity against touts | Deferred | mobile + booking number online, proof for free places at the gate; Aadhaar-style identity is a department decision |
+| 5 | Sankalpa details and proxy seva | Implemented | journey 14, `src/sankalpa.ts` |
+| 6 | Advance windows and cut-offs | Implemented | whole-day slots, online closes at slot start, counter at slot end, closure notices |
+| 7 | Some things stay at the counter | Implemented | per-offering tick for online booking |
+| 8 | Reschedule rather than refund | Not applicable | owner ruled: no cancel policy for e-tickets |
+| 9 | Several payment gateways | Not applicable | one gateway per temple; live certification excluded by agreement |
+| 10 | Dynamic pricing, lotteries, agents, loyalty | Not applicable | unnecessary complexity (listed above) |
+| 11 | Offline gate with later reconciliation | Implemented | journey 12 D |
+| 12 | Emergency closure with refunds and notice | Implemented | journey 12 B and 12b (refunds decided and reconciled; SMS retry and failure) |
+| 13 | Cash tills as a temple option | Implemented | journey 15 on a disposable temple; the golden temple stays without tills |
 
 ## Recommendation to ChatGPT
 

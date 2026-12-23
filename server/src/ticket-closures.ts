@@ -58,6 +58,10 @@ export function makeTicketClosures(store: HospitalityStore, access: FundAccess, 
     if (s.settings.closureSecondPerson && initiator === op.actor.personId) return dc.refuse(op, 'second_person_required', 409, { id: c.institution, jurisdiction: c.jurisdiction }, c.id);
     return s;
   }
+  // The refunds of a closure are requested by the closure itself, not by the person who confirmed it: the confirming Executive Officer then decides them as the
+  // independent approver (a person cannot approve their own request), and the Workflow Verifier checks first. Without this the refunds of an EO-confirmed closure
+  // could never be decided at a temple whose only approver is the EO.
+  const closureRequester = (c: { number: string }) => 'closure:' + c.number;
   async function save(c: TicketClosure, applied: TicketClosure['applied']) {
     for (let i = 0; i < 5; i++) {
       const cur = (await store.get('ticketClosures', c.id))!;
@@ -110,7 +114,7 @@ export function makeTicketClosures(store: HospitalityStore, access: FundAccess, 
       if (s.settings.closureRefundsAutomatic && t.refunds && t.bookingStore?.ordersForSlot) {
         for (const o of (await t.bookingStore.ordersForSlot(slot.id)).filter(x => x.institution === c.institution && x.status === 'paid' && x.amountMinor > 0)) {
           if (applied.refunds.some(r => r.orderId === o.id && r.refundId)) continue;
-          const r = await t.refunds.requestForTempleCancellation({ orderId: o.id, institution: c.institution, reason: `Temple closure ${c.number}: ${c.reason}`.slice(0, 300), requestedBy: by.personId,
+          const r = await t.refunds.requestForTempleCancellation({ orderId: o.id, institution: c.institution, reason: `Temple closure ${c.number}: ${c.reason}`.slice(0, 300), requestedBy: closureRequester(c),
             requestedRole: by.role, synthetic: by.synthetic, source: c.number, origin: 'devotee.closure' });
           const rec = 'refundId' in r ? { orderId: o.id, refundId: r.refundId } : { orderId: o.id, error: r.error };
           if ('refundId' in r && options.notices) {
