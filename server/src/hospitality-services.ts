@@ -343,6 +343,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // The Online booking switch (only the EO asks, the DC approves): devotee tickets, giving, deity and paid prasada bookings are open to the
     // public only while the temple's 'onlinebooking' module is active. Unknown temples answer true so the pages keep their own not-found.
     async onlineBookingOpen(code: string): Promise<boolean> {
+      // Only the test harness sets this (test/demo-harness.ts), so older module tests need not repeat the EO-asks, DC-approves journey; a real stack never does.
+      if (process.env.MYPRAYER_TEST_ONLINE_BOOKING === 'open' && !options.production) return true;
       const temple = await options.registry?.byCode?.(code);
       if (!temple) return true;
       return (await store.get('modules', moduleKey(temple.id, 'onlinebooking')))?.state === 'active';

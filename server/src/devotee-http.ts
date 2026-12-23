@@ -19,6 +19,13 @@ export const waitlistUrl = devoteeUrl + '/waitlist';
 export const givingUrl = devoteeUrl + '/giving';
 export const queueUrl = devoteeUrl + '/queue';
 
+// Online booking is item by item: an item (a ticket, a gift, a stay, a service) is offered online only when its own "Enable for online booking" tick was
+// proposed, approved by the EO and approved by the DC. Only tickets have that tick so far. Until the others get theirs, the public giving, stays and
+// amenity endpoints FAIL CLOSED: they refuse every new paid reservation, whatever the temple-wide switch says (Red Team Phase 3, ChatGPT 2026-12-23).
+// Test worlds and previews that exercise those services directly may list more areas in MYPRAYER_ONLINE_ITEM_AREAS; a real stack never sets it.
+const onlineItemAreas = { has: (area: string) => area === 'tickets' || (process.env.MYPRAYER_ONLINE_ITEM_AREAS ?? '').split(',').includes(area) };
+const notOnlineYet = (page: boolean) => page ? { status: 409, html: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not available online yet</title><main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Not available online yet</h1><p>This is not offered for online booking at this temple yet. Please ask at the temple.</p></main>' } : { status: 409, json: { error: 'offering_not_online' } };
+
 const onlineClosedPage = (code: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Online booking is not open</title><main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Online booking is not open</h1><p>This temple has not opened online booking yet. Please book at the temple counter.</p><p><small>${code.replace(/[<>&"]/g, '')}</small></p></main>`;
 const codeOf = (path: string, prefix: string) => decodeURIComponent(path.slice(prefix.length).split('/')[0]);
 const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => localDay(new Date(from.getTime() + i * 86_400_000)));
@@ -31,6 +38,7 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
   if (!m) return null;
   const code = decodeURIComponent(m[1]);
   // Online booking switch: tickets, giving, stays (deity and prasada) and amenity booking close with it; the queue display stays public.
+  if (m[2] !== 'queue' && !onlineItemAreas.has(m[2])) return notOnlineYet(!!page);
   if (m[2] !== 'queue' && !(await h.onlineBookingOpen(code))) return { status: 409, ...(page ? { html: onlineClosedPage(code) } : { json: { error: 'online_booking_not_open' } }) };
   const now = h.publicTickets.ctx.clock();
   if (m[2] === 'tickets') {
@@ -71,6 +79,7 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
   // New reservations stop with the switch; paying or checking a reservation already made, recovering a receipt and leaving a waitlist keep working
   // (a payment already under way must settle, never be dropped).
   const opens = ['book', 'give', 'pledge', 'pledge-pay', 'sponsor', 'book-room', 'book-meal', 'tonsure', 'vehicle', 'join', 'accept'];
+  if (opens.includes(verb) && !['join', 'accept'].includes(verb) && !onlineItemAreas.has(area)) return ok(409, { error: 'offering_not_online', message: 'This is not offered for online booking at this temple yet. Please ask at the temple.' });
   if (opens.includes(verb) && !(await h.onlineBookingOpen(code))) return ok(409, { error: 'online_booking_not_open', message: 'Online booking is not open at this temple. Please book at the temple counter.' });
   if (area === 'tickets') {
     if (verb === 'book') { const r = await h.publicTickets.publicBook(code, body); return ok(r.replayed ? 200 : 201, r); }
