@@ -42,12 +42,12 @@ Only E-ticketing was opened, by the real chain: the administrator asks, the Exec
 | journey 5 and 5b | online booking switch and public booking | 23/23, 11/11 |
 | journey 6 | reports and PDFs | 18/18 |
 | setup6, journeys 1 and 2 at Temple Six | second temple | 9/9, 43/43, 18/18 |
-| journey 7 | two-temple isolation | __J7__ |
+| journey 7 | two-temple isolation | 22/22 (rerun in the right order on a fresh golden) |
 | journey 8 | delegated refund approval, officer replacement | 21/21 |
 | journey 9 | concurrency and lifecycle | 17/17 |
-| journey 10 | first-time-user walkthrough, five roles | __J10__ |
-| Phase 2 journeys 2, 7, 8, 11 (second fresh golden) | identity and access obligations | __P2__ |
-| Server suite | `MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts` | __SUITE__ |
+| journey 10 | first-time-user walkthrough, five roles | 35/35 (hard-word findings listed, not failed) |
+| Phase 2 journeys 2, 7, 8, 11 (second fresh golden) | identity and access obligations | 24/24, 24/24, 22/22, 18/18; golden verified clean afterwards (1 temple, 1 DC, 1 EO, 1 administrator, 2 workers) |
+| Server suite | `MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts` | 1140 of 1140 pass; `tsc` clean |
 
 New unit tests: `eticket-ops-page`, `online-booking-gate`, `online-item-flow` (real rules, harness shortcut off), `reports` (PDF fonts and Kannada). Thirteen existing tests were broken by the new rules and were repaired, none skipped: the e-ticket role contract was re-recorded (only additions: the Online booking card and the item tick), the module count is 21, the dev fixtures leave Online booking off, workflow guides know the new forms, and older public-booking tests use the test harness shortcut (`MYPRAYER_TEST_ONLINE_BOOKING=open`, set only by `test/demo-harness.ts`).
 
