@@ -278,13 +278,13 @@ export async function reportFile(svc: Reports, session: string, q: URLSearchPara
     const dir = directionOfQuery(s.module), w = words(dir);
     const name = `${dir === 'out' ? 'payments-summary' : 'collection-summary'}-${s.module}-${s.from}-${s.to}`;
     if (format === 'csv') return { type: 'text/csv; charset=utf-8', body: '﻿' + summaryCsv(s), filename: name + '.csv' };
-    const body = reportPdf(summaryDoc(s));
+    const body = await reportPdf(summaryDoc(s));
     return { type: 'application/pdf', body, filename: name + '.pdf' };
   }
   const t = await svc.transactions(session, query);
   const tdir = directionOfQuery(t.module), tw = words(tdir);
   const name = `${tdir === 'out' ? 'payments' : 'transactions'}-${t.module}-${t.from}-${t.to}`;
   if (format === 'csv') return { type: 'text/csv; charset=utf-8', body: '﻿' + transactionsCsv(t), filename: name + '.csv' };
-  const body = reportPdf(transactionsDoc(t));
+  const body = await reportPdf(transactionsDoc(t));
   return { type: 'application/pdf', body, filename: name + '.pdf' };
 }

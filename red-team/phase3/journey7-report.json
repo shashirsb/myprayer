@@ -1,0 +1,104 @@
+{
+ "ranAt": "2026-12-23T03:21:39.065Z",
+ "results": [
+  {
+   "name": "I0 Temple Six has a registry code and the golden temple still lists E-tickets as open",
+   "ok": true
+  },
+  {
+   "name": "I1 golden EO: E-tickets open",
+   "ok": true
+  },
+  {
+   "name": "I2 Temple Six EO: E-tickets NOT open, and nothing of the golden temple (names, people) appears",
+   "ok": true
+  },
+  {
+   "name": "I3 Temple Six (module closed): counter, catalogue and refund pages say \"not open yet\", offer no way to add, sell or refund, and the gate page does not exist",
+   "ok": true
+  },
+  {
+   "name": "I4 public ticket page: golden temple opens, Temple Six (module closed) does not",
+   "ok": true
+  },
+  {
+   "name": "I5 public availability API for Temple Six refuses (no golden offerings leak)",
+   "ok": true
+  },
+  {
+   "name": "I6 a booking sent straight to Temple Six's public API is refused",
+   "ok": true
+  },
+  {
+   "name": "I7 the golden cashier finds one of her sales",
+   "ok": true
+  },
+  {
+   "name": "I8 Temple Six EO opening the golden sale page by its address is refused (not-found, not the sale)",
+   "ok": true
+  },
+  {
+   "name": "I8b ... and nothing of the sale is in the answer",
+   "ok": true
+  },
+  {
+   "name": "I9 Ravi has one account with seats at both temples (gate verifier + crowd worker at the golden temple, crowd worker at Temple Six)",
+   "ok": true
+  },
+  {
+   "name": "I10 Ravi sees the temple drop-down with both temples",
+   "ok": true
+  },
+  {
+   "name": "I11 at the golden temple Ravi has the gate page",
+   "ok": true
+  },
+  {
+   "name": "I12 after switching to Temple Six Ravi has no gate or counter there (module closed, other role)",
+   "ok": true
+  },
+  {
+   "name": "I13 the two workspaces differ (different temple names and menus)",
+   "ok": true
+  },
+  {
+   "name": "I14 a gate page opened for the golden temple, scanned after the person moved to Temple Six: the server judges the scan at Temple Six (refused there), nothing is admitted",
+   "ok": true
+  },
+  {
+   "name": "I15 Temple Six EO asks to open Online booking: the request is waiting for the DC",
+   "ok": true
+  },
+  {
+   "name": "I16 the golden EO's Modules page is unchanged and does not mention Temple Six",
+   "ok": true
+  },
+  {
+   "name": "I17 the DC sees the Temple Six request under Temple Six's name, and not under the golden temple",
+   "ok": true
+  },
+  {
+   "name": "I18 the golden administrator's desk shows no Temple Six work",
+   "ok": true
+  },
+  {
+   "name": "I19 the DC declines it: the request leaves the DC page and Temple Six does not show Online booking as open",
+   "ok": true
+  },
+  {
+   "name": "I20 the golden temple's public page is still bookable",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/gate",
+  "409 https://localhost:8232/temples/TR-KARNATAKA-000002/tickets",
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000002/tickets/availability?date=2026-12-24",
+  "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000002/tickets/book",
+  "403 https://localhost:8232/temple/counter/holds/bac7a19b-3b04-4b0e-810e-8cff85164199",
+  "403 https://localhost:8232/temple/counter/holds/bac7a19b-3b04-4b0e-810e-8cff85164199",
+  "409 https://localhost:8232/v1/users/bring",
+  "404 https://localhost:8232/temple/gate",
+  "404 https://localhost:8232/temple/counter"
+ ]
+}

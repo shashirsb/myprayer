@@ -5,7 +5,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 const results = [], errs = [], notes = [];
 const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, ...(ok ? {} : { info: String(info).slice(0, 500) }) }); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : '::' + String(info).slice(0, 300)); };
 const shot = (p, n) => shot0(p, 'j2-' + n);
-const docs = new URL('../../../../red-team/phase3/tickets/', import.meta.url).pathname; mkdirSync(docs, { recursive: true });
+const docs = new URL('../../../../red-team/phase3/' + (process.env.TEMPLE === 'six' ? 'tickets-six/' : 'tickets/'), import.meta.url).pathname; mkdirSync(docs, { recursive: true });
 const posts = []; const watch = p => p.on('response', async r => { if (r.request().method() === 'POST' && /\/v1\//.test(r.url())) posts.push({ status: r.status(), url: r.url().replace(base, ''), body: (await r.text().catch(() => '')).slice(0, 300) }); });
 const b = await launch(); const l = await as(b, 'lakshmi', errs); watch(l);
 const clickText = (re, sel = 'button') => l.evaluate((re, sel) => { const e = [...document.querySelectorAll(sel)].find(x => x.offsetParent && new RegExp(re).test((x.innerText || x.value || '').trim())); if (!e) return false; e.click(); return true; }, re.source, sel);
@@ -59,5 +59,5 @@ const abAfter = await left('Abhisheka'); check('S16 inventory: ten places used',
 // 5. Limit: the day has 20 places; a sale above what is left is refused at the counter
 const lastLeft = await left('Abhisheka'); await l.evaluate(n => [...document.querySelectorAll('button.qp-tile')].find(x => x.innerText.startsWith(n)).click(), 'Abhisheka');
 check('S17 the counter shows the places left (not oversold)', lastLeft === 0 || lastLeft === abAfter, lastLeft);
-writeFileSync(new URL('../../../../red-team/phase3/journey2-report.json', import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, notes, errors: errs.slice(0, 30) }, null, 1));
+writeFileSync(new URL('../../../../red-team/phase3/journey2-report' + (process.env.TEMPLE === 'six' ? '-six' : '') + '.json', import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, notes, errors: errs.slice(0, 30) }, null, 1));
 console.log(`${results.filter(x => x.ok).length}/${results.length} passed`); await b.close();

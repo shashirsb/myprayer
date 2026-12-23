@@ -1,0 +1,180 @@
+{
+ "ranAt": "2026-12-23T03:24:12.926Z",
+ "results": [
+  {
+   "name": "A1 a worker (Lakshmi) is not offered \"Ask to open\"",
+   "ok": true
+  },
+  {
+   "name": "A2 E-ticket administrator asks to open E-tickets (goes to the EO)",
+   "ok": true
+  },
+  {
+   "name": "A4 the EO sees the request, who asked and why",
+   "ok": true
+  },
+  {
+   "name": "A5 EO approves and sends to the DC",
+   "ok": true
+  },
+  {
+   "name": "A6 DC sees the request with the EO's approval",
+   "ok": true
+  },
+  {
+   "name": "A7 DC page names the person who asked (Arjun Hegde, E-ticket administrator)",
+   "ok": true
+  },
+  {
+   "name": "A8 DC approves; module opens at once",
+   "ok": true
+  },
+  {
+   "name": "A9 E-tickets setup menu is now available to the administrator",
+   "ok": true
+  },
+  {
+   "name": "A10 the hundi counter still sees only hundi (nothing of E-tickets leaks into her desk)",
+   "ok": true
+  },
+  {
+   "name": "B1 administrator creates Counter 1",
+   "ok": true
+  },
+  {
+   "name": "B1b administrator registers a test printer (simulated; physical printing is deferred)",
+   "ok": true
+  },
+  {
+   "name": "B1c administrator puts the printer on Counter 1",
+   "ok": true
+  },
+  {
+   "name": "B2 EO gives Lakshmi the Cashier job at Counter 1 (works at once, EO-final temple)",
+   "ok": true
+  },
+  {
+   "name": "C1 General darshan: administrator adds the ticket",
+   "ok": true
+  },
+  {
+   "name": "C2 General darshan: administrator proposes ₹50",
+   "ok": true
+  },
+  {
+   "name": "C3 General darshan: the administrator is not offered an approve form for their own price",
+   "ok": true
+  },
+  {
+   "name": "C3b General darshan: the EO's catalogue page points at the price waiting for approval",
+   "ok": true
+  },
+  {
+   "name": "C4 General darshan: EO approves the price",
+   "ok": true
+  },
+  {
+   "name": "C5 General darshan: the administrator is not offered a Send-to-Ministry form the EO-final rule would refuse, and is told who sends it",
+   "ok": true
+  },
+  {
+   "name": "C6 General darshan: EO sends it to the Ministry",
+   "ok": true
+  },
+  {
+   "name": "C7 General darshan: DC approves the offering",
+   "ok": true
+  },
+  {
+   "name": "C8 General darshan: day 2026-12-23 added (limit 20)",
+   "ok": true
+  },
+  {
+   "name": "C8 General darshan: day 2026-12-24 added (no limit)",
+   "ok": true
+  },
+  {
+   "name": "C1 Archana: administrator adds the ticket",
+   "ok": true
+  },
+  {
+   "name": "C2 Archana: administrator proposes ₹250",
+   "ok": true
+  },
+  {
+   "name": "C3 Archana: the administrator is not offered an approve form for their own price",
+   "ok": true
+  },
+  {
+   "name": "C3b Archana: the EO's catalogue page points at the price waiting for approval",
+   "ok": true
+  },
+  {
+   "name": "C4 Archana: EO approves the price",
+   "ok": true
+  },
+  {
+   "name": "C5 Archana: the administrator is not offered a Send-to-Ministry form the EO-final rule would refuse, and is told who sends it",
+   "ok": true
+  },
+  {
+   "name": "C6 Archana: EO sends it to the Ministry",
+   "ok": true
+  },
+  {
+   "name": "C7 Archana: DC approves the offering",
+   "ok": true
+  },
+  {
+   "name": "C8 Archana: day 2026-12-23 added (limit 20)",
+   "ok": true
+  },
+  {
+   "name": "C8 Archana: day 2026-12-24 added (no limit)",
+   "ok": true
+  },
+  {
+   "name": "C1 Abhisheka: administrator adds the ticket",
+   "ok": true
+  },
+  {
+   "name": "C2 Abhisheka: administrator proposes ₹500",
+   "ok": true
+  },
+  {
+   "name": "C3 Abhisheka: the administrator is not offered an approve form for their own price",
+   "ok": true
+  },
+  {
+   "name": "C3b Abhisheka: the EO's catalogue page points at the price waiting for approval",
+   "ok": true
+  },
+  {
+   "name": "C4 Abhisheka: EO approves the price",
+   "ok": true
+  },
+  {
+   "name": "C5 Abhisheka: the administrator is not offered a Send-to-Ministry form the EO-final rule would refuse, and is told who sends it",
+   "ok": true
+  },
+  {
+   "name": "C6 Abhisheka: EO sends it to the Ministry",
+   "ok": true
+  },
+  {
+   "name": "C7 Abhisheka: DC approves the offering",
+   "ok": true
+  },
+  {
+   "name": "C8 Abhisheka: day 2026-12-23 added (limit 20)",
+   "ok": true
+  },
+  {
+   "name": "C8 Abhisheka: day 2026-12-24 added (no limit)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/modules"
+ ]
+}

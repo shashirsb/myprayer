@@ -42,7 +42,7 @@ await go(arjun, '/temple/counters?tab=printers'); await fill(arjun, 'form[data-f
 r = await click(arjun, 'form[data-form=printer-register] button[type=submit]'); check('B1b administrator registers a test printer (simulated; physical printing is deferred)', r.some(x => x.status < 300 && /devices\/printers/.test(x.url)), JSON.stringify(r));
 await go(arjun, '/temple/counters?counter=' + counterId); await arjun.select('form[data-form=printer-assign] select[name=printer]', 'printer-1'); await fill(arjun, 'form[data-form=printer-assign] input[name=reason]', 'Test printer for Counter 1');
 posts.length = 0; await jsClick(arjun, 'form[data-form=printer-assign] button[type=submit]'); await wait(2500); check('B1c administrator puts the printer on Counter 1', posts.some(x => x.status < 300 && /printers\/assign/.test(x.url)), JSON.stringify(posts)); await shot(arjun, 'B1c-counter-with-printer');
-await go(eo, '/temple/users/syn-lakshmi-gowda');
+await go(eo, '/temple/users/' + logins.lakshmi);
 await eo.$eval('input[name="roles[]"][value="cashier"]', el => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
 await eo.select('select[name="station.cashier"]', counterId); r = await click(eo, 'form[data-form=user-roles] button[type=submit]');
 check('B2 EO gives Lakshmi the Cashier job at Counter 1 (works at once, EO-final temple)', r.some(x => x.status < 300 && /users\/roles/.test(x.url)), JSON.stringify(r)); await shot(eo, 'B2-cashier-granted');
@@ -76,5 +76,5 @@ for (const o of offerings) {
   if (o.name === 'General darshan') await shot(arjun, 'C3-days');
 }
 await go(arjun, '/temple/catalogue'); await shot(arjun, 'C4-catalogue');
-writeFileSync(new URL('../../../../red-team/phase3/journey1-report.json', import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, errors: errs.slice(0, 30) }, null, 1));
+writeFileSync(new URL('../../../../red-team/phase3/journey1-report' + (process.env.TEMPLE === 'six' ? '-six' : '') + '.json', import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, errors: errs.slice(0, 30) }, null, 1));
 console.log(`${results.filter(x => x.ok).length}/${results.length} passed; ${errs.length} unexpected console/network errors`); await b.close();

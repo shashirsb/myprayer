@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { demoLogin } from '../dev/demo.ts';
 import { admissionTicketNumber } from '../src/bookings.ts';
 import { reportPdf } from '../src/reports-pdf.ts';
+import { pdfHas, pdfFonts } from './pdf-text.ts';
 import { summarize, istStart, istEnd, reportModules } from '../src/reports.ts';
 import type { ReportRow } from '../src/reports.ts';
 import { bookingWorld } from './booking-world.ts';
@@ -50,7 +51,7 @@ test('e-ticket collection summary gives the first and last ticket number, count 
   assert.equal(pdf.headers['content-type'], 'application/pdf');
   assert.equal(pdf.body.subarray(0, 5).toString(), '%PDF-');
   assert.match(pdf.body.subarray(-7).toString(), /%%EOF/);
-  assert.ok(pdf.body.toString('latin1').includes(receipts[1].number.slice(w.code('a').length + 1)), 'the PDF lists the receipt (without the registry code prefix)');
+  assert.ok(pdfHas(pdf.body, receipts[1].number.slice(w.code('a').length + 1)), 'the PDF lists the receipt (without the registry code prefix)');
 
   // Each read is evidenced with counts and totals only.
   const reads = (await w.h.events()).filter(e => e.action === 'reports.summary.read' && e.outcome === 'allowed');
@@ -125,20 +126,21 @@ test('summary groups by type and item, every chosen type appears, and numbers or
   assert.equal(istEnd('2026-12-01'), '2026-12-01T18:29:59.999Z');
 });
 
-test('the PDF writer makes a valid multi-page document with a correct cross-reference table', () => {
+test('the PDF writer makes a valid multi-page document with the Kannada font embedded for Kannada text', async () => {
   const rows = Array.from({ length: 120 }, (_, i) => ({ cells: ['2026-12-' + String(1 + (i % 28)).padStart(2, '0'), 'Seva (Kannada: ಸೇವೆ) ₹', 'R/' + i, String(i * 10)] }));
-  const pdf = reportPdf({ title: 'Test (report)', lines: ['Line'], tables: [{ heading: 'Rows', columns: [{ label: 'Day', width: 100 }, { label: 'Item', width: 300 }, { label: 'No', width: 200 }, { label: 'Amt', width: 182, align: 'right' }], rows }],
+  const pdf = await reportPdf({ title: 'Test (report)', lines: ['Line'], tables: [{ heading: 'Rows', columns: [{ label: 'Day', width: 100 }, { label: 'Item', width: 300 }, { label: 'No', width: 200 }, { label: 'Amt', width: 182, align: 'right' }], rows }],
     signatures: ['Prepared', 'Checked'], footer: 'Footer' });
   const s = pdf.toString('latin1');
+  assert.equal(s.slice(0, 5), '%PDF-');
   const pages = Number(/\/Count (\d+)/.exec(s)![1]);
   assert.ok(pages >= 3, 'rows flow onto further pages');
-  assert.ok(s.includes('Page 1 of ' + pages));
-  assert.ok(s.includes('Seva (Kannada: ????) Rs.') === false, 'brackets are escaped');
-  assert.ok(s.includes('Seva \\(Kannada: ????\\) Rs.'));
+  assert.ok(pdfFonts(pdf).some(f => /NotoSansKannada-Regular/.test(f)), 'the Kannada font is embedded (the banner and Kannada text)');
+  assert.ok(pdfFonts(pdf).some(f => /NotoSansKannada-Bold/.test(f)));
   const xref = Number(/startxref\n(\d+)/.exec(s)![1]);
   assert.equal(s.slice(xref, xref + 4), 'xref');
-  const offsets = [...s.slice(xref).matchAll(/^(\d{10}) 00000 n $/gm)].map(m => Number(m[1]));
-  offsets.forEach((o, i) => assert.equal(s.slice(o, o + String(i + 1).length + 6), `${i + 1} 0 obj`));
+  const offsets = [...s.slice(xref).matchAll(/^(\d{10}) 00000 n ?$/gm)].map(m => Number(m[1]));
+  assert.ok(offsets.length > 5);
+  offsets.slice(1).forEach(o => assert.match(s.slice(o, o + 20), /^\d+ 0 obj/));
 });
 
 test('all modules: accommodation, prasada, amenities, rent, festival sales and institution payments are reported with refunds and cancellations', async () => {
@@ -171,7 +173,7 @@ test('all modules: accommodation, prasada, amenities, rent, festival sales and i
   assert.match(list.text, new RegExp(`data-transaction="${code}/ACC/000002:refunded"`));
   const pdf = await f.h.raw(`/temple/reports/report.pdf?report=summary&module=all&from=${day}&to=${day}`, f.officer);
   assert.equal(pdf.status, 200);
-  assert.ok(pdf.body.toString('latin1').includes('All money in total'));
+  assert.ok(pdfHas(pdf.body, 'All money in total'));
 });
 
 test('money out: supplier, works, maintenance and cleaning bills paid in the period, and scholarship payouts, never mixed with collections', async () => {
@@ -201,5 +203,5 @@ test('money out: supplier, works, maintenance and cleaning bills paid in the per
   const csv = await f.h.raw(`/temple/reports/report.csv?report=transactions&module=works-paid&from=${day}&to=${day}`, f.officer);
   assert.match(csv.text, /Bill amount \(INR\),Deductions \(INR\),Paid \(INR\)/);
   const pdf = await f.h.raw(`/temple/reports/report.pdf?report=summary&module=all-out&from=${day}&to=${day}`, f.officer);
-  assert.ok(pdf.body.toString('latin1').includes('All money out total'));
+  assert.ok(pdfHas(pdf.body, 'All money out total'));
 });
