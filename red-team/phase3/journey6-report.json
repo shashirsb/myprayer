@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-23T05:46:52.113Z",
+ "ranAt": "2026-12-23T18:57:09.502Z",
  "results": [
   {
    "name": "A1 the register lists each offering with its first and last serial, count and total",
@@ -75,8 +75,8 @@
   }
  ],
  "errors": [
-  "403 https://localhost:8232/temple/reports/register?report=summary&module=eticket&from=2026-12-23&to=2026-12-23",
-  "403 https://localhost:8232/temple/reports/register?report=summary&module=eticket&from=2026-12-23&to=2026-12-23",
+  "403 https://localhost:8232/temple/reports/register?report=summary&module=eticket&from=2026-12-24&to=2026-12-24",
+  "403 https://localhost:8232/temple/reports/register?report=summary&module=eticket&from=2026-12-24&to=2026-12-24",
   "403 https://localhost:8232/temple/logo"
  ]
 }

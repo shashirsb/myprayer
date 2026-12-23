@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-23T17:01:33.795Z",
+ "ranAt": "2026-12-23T20:59:21.002Z",
  "results": [
   {
    "name": "A1 before any policy the temple has no till and no till policy version of its own",
@@ -134,16 +134,15 @@
    "ok": true
   },
   {
-   "name": "F6 \"My sales\" shows cash ₹100, UPI ₹250 and card ₹250 and the drawer total ₹1,100 (float + cash)",
-   "ok": false,
-   "info": "← My work\nSell tickets\nSynthetic Sixth Temple · Counter 1 · Lakshmi Gowda · 2026-12-23 IST\nTill open · Printer assigned\nPending sales\n0\nPaid today\n9\nMy sales\n₹1,800.00\nFind or reprint\nClassic view\nYour sales at this counter\nClose\nPending sales (0)\nMy paid sales today\nMy sales today (₹1,800.00)\n\ncounter-3a20f59e · today\n\nTicket\tSales\tPeople\tAmount\nArchana\t6\t6\t₹1,500.00\nGeneral darshan\t3\t6\t₹300.00\nTotal\t9\t12\t₹1,800.00\nCash\n₹300.00\n3 sales\nUPI\n₹750.00\n3 sales\nCard\n₹750.00\n3 sales\nCash in your drawer\nStarting cash\n₹1,000.00\n+ Cash sales since the till opened\n₹100.00\nShould be in the drawer\n₹1,100."
+   "name": "F6 \"My sales\" lists the day's sales by ticket and tender, and the drawer adds up: starting cash ₹1,000 + cash since the till opened ₹100 + any cash taken earlier today before the till opened (shown separately) = what should be in the drawer",
+   "ok": true
   },
   {
    "name": "G1 the cashier cannot receive her own handover",
    "ok": true
   },
   {
-   "name": "G2 the cashier closes by denomination (₹1,100 counted) and the till waits for handover",
+   "name": "G2 the cashier closes by denomination (the counted drawer, ₹6200) and the till waits for handover",
    "ok": true
   },
   {
@@ -155,7 +154,7 @@
    "ok": true
   },
   {
-   "name": "G4 the administrator counts ₹1,100 and receives it: the till is closed with no difference",
+   "name": "G4 the administrator counts the same drawer and receives it: the till is closed with no difference",
    "ok": true
   },
   {

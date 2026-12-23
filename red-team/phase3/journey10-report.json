@@ -1,16 +1,16 @@
 {
- "ranAt": "2026-12-23T06:05:24.695Z",
+ "ranAt": "2026-12-23T21:26:10.610Z",
  "results": [
   {
    "name": "E-ticket administrator: signs in without help and lands on a page that is theirs (/temple)",
    "ok": true
   },
   {
-   "name": "E-ticket administrator: the landing page says what to do (Temple workspace | Focused view | Wednesday 23 December | Good morning…)",
+   "name": "E-ticket administrator: the landing page says what to do (Temple workspace | Focused view | Thursday 24 December | Good morning,…)",
    "ok": true
   },
   {
-   "name": "E-ticket administrator: every menu link opens (26 links)",
+   "name": "E-ticket administrator: every menu link opens (27 links)",
    "ok": true
   },
   {
@@ -38,7 +38,7 @@
    "ok": true
   },
   {
-   "name": "Cashier: every menu link opens (17 links)",
+   "name": "Cashier: every menu link opens (14 links)",
    "ok": true
   },
   {
@@ -62,7 +62,7 @@
    "ok": true
   },
   {
-   "name": "Gate worker: the landing page says what to do (Temple workspace | Focused view | Welcome, Ravi · Wednesday, 23 Decemb…)",
+   "name": "Gate worker: the landing page says what to do (Temple workspace | Focused view | Welcome, Ravi · Thursday, 24 Decembe…)",
    "ok": true
   },
   {
@@ -90,11 +90,11 @@
    "ok": true
   },
   {
-   "name": "Executive Officer: the landing page says what to do (Temple workspace | Focused view | Welcome, Meera · Wednesday, 23 Decem…)",
+   "name": "Executive Officer: the landing page says what to do (Temple workspace | Focused view | Welcome, Meera · Thursday, 24 Decemb…)",
    "ok": true
   },
   {
-   "name": "Executive Officer: every menu link opens (45 links)",
+   "name": "Executive Officer: every menu link opens (46 links)",
    "ok": true
   },
   {
@@ -118,7 +118,7 @@
    "ok": true
   },
   {
-   "name": "District Commissioner: the landing page says what to do (Ministry oversight | Focused view | Wednesday, 23 December | Today | M…)",
+   "name": "District Commissioner: the landing page says what to do (Ministry oversight | Focused view | Thursday, 24 December | Today | Mi…)",
    "ok": true
   },
   {
@@ -145,10 +145,10 @@
  "report": {
   "arjun": {
    "label": "E-ticket administrator",
-   "signedInInSeconds": 27,
+   "signedInInSeconds": 28,
    "landing": "/temple",
-   "landingWords": "Temple workspace | Focused view | Wednesday 23 December | Good morning, Arjun | You look after e-tickets. Start with the first job on the left; each one opens on its own page. | Today at the counters | Counter\tWorker\tPrinter | Counter 1\tLakshmi Gowda\tReady | Counters and workers | Cash handover | Tickets on sale | Ticket\tPrice\tNext day open | Abhisheka\t₹500\tWed 23 Dec | Archana\t₹250\tWed 23 Dec | General darshan\t₹50\tWed 23 Dec | Add days | Tickets and prices | Who does what in e-tickets | You set up tickets, days, counters and printers, and decide reprints and gate exceptions. Meera Rao (EO) ap",
-   "menuLinks": 26,
+   "landingWords": "Temple workspace | Focused view | Thursday 24 December | Good morning, Arjun | You look after e-tickets. Start with the first job on the left; each one opens on its own page. | Today at the counters | Counter\tWorker\tPrinter | Counter 1\tLakshmi Gowda\tReady | Counters and workers | Cash handover | Tickets on sale | Ticket\tPrice\tNext day open | Abhisheka\t₹500\tThu 24 Dec | Archana\t₹250\tThu 24 Dec | General darshan\t₹50\tThu 24 Dec | Add days | Tickets and prices | Who does what in e-tickets | You set up tickets, days, counters and printers, and decide reprints and gate exceptions. Meera Rao (EO) app",
+   "menuLinks": 27,
    "pages": [
     {
      "href": "/temple",
@@ -160,7 +160,7 @@
      "href": "/temple?desk=services",
      "status": 200,
      "heading": "Services",
-     "things_to_do": 26
+     "things_to_do": 27
     },
     {
      "href": "/temple?desk=guides",
@@ -172,7 +172,7 @@
      "href": "/temple/modules",
      "status": 200,
      "heading": "Modules",
-     "things_to_do": 20
+     "things_to_do": 15
     },
     {
      "href": "/temple/profile",
@@ -229,16 +229,22 @@
      "things_to_do": 5
     },
     {
+     "href": "/temple/seva-list",
+     "status": 200,
+     "heading": "Seva list for the priest",
+     "things_to_do": 8
+    },
+    {
      "href": "/temple/refunds",
      "status": 200,
      "heading": "Refunds",
-     "things_to_do": 8
+     "things_to_do": 6
     },
     {
      "href": "/temple/finance",
      "status": 200,
      "heading": "Settlement",
-     "things_to_do": 12
+     "things_to_do": 6
     },
     {
      "href": "/temple/verification",
@@ -256,7 +262,7 @@
      "href": "/temple/reports",
      "status": 200,
      "heading": "Reports today",
-     "things_to_do": 34
+     "things_to_do": 22
     },
     {
      "href": "/temple/reports/register",
@@ -268,13 +274,13 @@
      "href": "/temple/reports/tickets",
      "status": 200,
      "heading": "Seva and darshan tickets",
-     "things_to_do": 25
+     "things_to_do": 16
     },
     {
      "href": "/temple/reports/transactions",
      "status": 200,
      "heading": "Every transaction",
-     "things_to_do": 31
+     "things_to_do": 11
     },
     {
      "href": "/temple/reports/payments",
@@ -286,7 +292,7 @@
      "href": "/temple/access",
      "status": 200,
      "heading": "Your access",
-     "things_to_do": 30
+     "things_to_do": 32
     },
     {
      "href": "/temple/staff",
@@ -337,22 +343,22 @@
   },
   "lakshmi": {
    "label": "Cashier",
-   "signedInInSeconds": 21,
+   "signedInInSeconds": 19,
    "landing": "/temple/counter/work",
    "landingWords": "Ready to sell | Welcome, Lakshmi | Sri Vishnu Saraswathy Temple · Counter 1 | Sell tickets | → | Check counter setup | Today’s sales | Refunds | Close counter",
-   "menuLinks": 17,
+   "menuLinks": 14,
    "pages": [
     {
      "href": "/temple/counter/work",
      "status": 200,
      "heading": "Welcome, Lakshmi",
-     "things_to_do": 7
+     "things_to_do": 4
     },
     {
      "href": "/temple",
      "status": 200,
      "heading": "Today",
-     "things_to_do": 39
+     "things_to_do": 38
     },
     {
      "href": "/temple?desk=services",
@@ -382,13 +388,13 @@
      "href": "/temple/counter",
      "status": 200,
      "heading": "Sell tickets",
-     "things_to_do": 13
+     "things_to_do": 12
     },
     {
      "href": "/temple/refunds",
      "status": 200,
      "heading": "Refunds",
-     "things_to_do": 11
+     "things_to_do": 6
     },
     {
      "href": "/temple/devotee",
@@ -415,28 +421,10 @@
      "things_to_do": 2
     },
     {
-     "href": "/temple/counter/holds/2d1e34e3-2781-4098-82a1-9f3297f34143",
-     "status": 200,
-     "heading": "Sale · Abhisheka",
-     "things_to_do": 24
-    },
-    {
-     "href": "/temple/counter/holds/60e4dd01-5f07-4a3e-b16d-5794694c776b",
-     "status": 200,
-     "heading": "Sale · Archana",
-     "things_to_do": 10
-    },
-    {
-     "href": "/temple/counter/holds/9021ee53-87eb-4e97-8e1f-754d77d26f31",
-     "status": 200,
-     "heading": "Sale · General darshan",
-     "things_to_do": 15
-    },
-    {
      "href": "/temple/counter#find-sale",
      "status": 200,
      "heading": "Sell tickets",
-     "things_to_do": 13
+     "things_to_do": 12
     },
     {
      "href": "/temple/counter/work?close=1",
@@ -452,16 +440,12 @@
    ],
    "hardWords": [
     "jurisdiction",
-    "reconcile",
     "instrument",
     "workflow verifier",
     "provisional"
    ],
    "hardWordPages": {
     "jurisdiction": [
-     "/temple"
-    ],
-    "reconcile": [
      "/temple"
     ],
     "instrument": [
@@ -479,16 +463,16 @@
   },
   "ravi": {
    "label": "Gate worker",
-   "signedInInSeconds": 19,
+   "signedInInSeconds": 15,
    "landing": "/temple",
-   "landingWords": "Temple workspace | Focused view | Welcome, Ravi · Wednesday, 23 December | Today | Sri Vishnu Saraswathy Temple · Gate verifier · Jurisdiction: mysuru · Station: gate-1 | Do this first | Gate | Check the entry window and your assigned gate. | Open Gate | How it works | Also waiting for you | Today so far | 9 | Gate | Recent scans | Open gate → | Some counts are outside this assignment for Assets and maintenance. | Check your assignment | Modules checked (2) | Your checklist | Start my day | End my day | Before you start work today | Gate → | Check the entry window and your assigned gate. | Upd",
+   "landingWords": "Temple workspace | Focused view | Welcome, Ravi · Thursday, 24 December | Today | Sri Vishnu Saraswathy Temple · Gate verifier · Jurisdiction (?): mysuru · Station (?): gate-1 | Do this first | Gate | Check the entry window and your assigned gate. | Open Gate | How it works | Also waiting for you | Some counts are outside this assignment for Assets and maintenance. | Check your assignment | Modules checked (2) | Your checklist | Start my day | End my day | Before you start work today | Gate → | Check the entry window and your assigned gate. | Updated 09:24 PM | All modules | Festival control |",
    "menuLinks": 9,
    "pages": [
     {
      "href": "/temple",
      "status": 200,
      "heading": "Today",
-     "things_to_do": 21
+     "things_to_do": 20
     },
     {
      "href": "/temple?desk=services",
@@ -506,7 +490,7 @@
      "href": "/temple/gate",
      "status": 200,
      "heading": "Gate",
-     "things_to_do": 7
+     "things_to_do": 6
     },
     {
      "href": "/temple/gate/exceptions",
@@ -558,22 +542,22 @@
   },
   "meera": {
    "label": "Executive Officer",
-   "signedInInSeconds": 39,
+   "signedInInSeconds": 38,
    "landing": "/temple",
-   "landingWords": "Temple workspace | Focused view | Welcome, Meera · Wednesday, 23 December | Today | Sri Vishnu Saraswathy Temple · Executive officer · Jurisdiction: mysuru | Do this first | Ask to open Donations and hundi | The approvals follow after you ask. | Continue setup | How it works | Also waiting for you | 14 | Services need your step to open | See the list → | Nothing else is waiting | No pending items reported by the queues checked. | Today so far | 2 | Devotee services | Recent online and assisted bookings | View bookings → | 3 | E-tickets | Catalogue items | Open → | 7 | Staff access | Visible st",
-   "menuLinks": 45,
+   "landingWords": "Temple workspace | Focused view | Welcome, Meera · Thursday, 24 December | Today | Sri Vishnu Saraswathy Temple · Executive officer · Jurisdiction (?): mysuru | Do this first | Modules | Check which services need setup. | Open Modules | How it works | Also waiting for you | 14 | Services need your step to open | See the list → | Nothing else is waiting | No pending items reported by the queues checked. | Today so far | 3 | E-tickets | Catalogue items | Open → | 7 | Staff access | Visible staff assignments | View staff → | 4 | Users & Roles | Active users at this temple | View users → | Modules",
+   "menuLinks": 46,
    "pages": [
     {
      "href": "/temple",
      "status": 200,
      "heading": "Today",
-     "things_to_do": 137
+     "things_to_do": 136
     },
     {
      "href": "/temple?desk=services",
      "status": 200,
      "heading": "Services",
-     "things_to_do": 28
+     "things_to_do": 29
     },
     {
      "href": "/temple?desk=guides",
@@ -585,7 +569,7 @@
      "href": "/temple/modules",
      "status": 200,
      "heading": "Modules",
-     "things_to_do": 81
+     "things_to_do": 76
     },
     {
      "href": "/temple/profile",
@@ -636,6 +620,12 @@
      "things_to_do": 1
     },
     {
+     "href": "/temple/seva-list",
+     "status": 200,
+     "heading": "Seva list for the priest",
+     "things_to_do": 8
+    },
+    {
      "href": "/temple/gate/exceptions",
      "status": 200,
      "heading": "Gate exceptions",
@@ -681,7 +671,7 @@
      "href": "/temple/reports",
      "status": 200,
      "heading": "Reports today",
-     "things_to_do": 34
+     "things_to_do": 22
     },
     {
      "href": "/temple/reports/register",
@@ -693,13 +683,13 @@
      "href": "/temple/reports/tickets",
      "status": 200,
      "heading": "Seva and darshan tickets",
-     "things_to_do": 25
+     "things_to_do": 16
     },
     {
      "href": "/temple/reports/transactions",
      "status": 200,
      "heading": "Every transaction",
-     "things_to_do": 31
+     "things_to_do": 11
     },
     {
      "href": "/temple/reports/payments",
@@ -711,7 +701,7 @@
      "href": "/temple/access",
      "status": 200,
      "heading": "Your access",
-     "things_to_do": 38
+     "things_to_do": 40
     },
     {
      "href": "/temple/staff",
@@ -796,12 +786,6 @@
      "status": 200,
      "heading": "Cleanliness and sanitation",
      "things_to_do": 11
-    },
-    {
-     "href": "/temple/estate",
-     "status": 200,
-     "heading": "Temple property and leases",
-     "things_to_do": 11
     }
    ],
    "dead": [],
@@ -840,16 +824,16 @@
   },
   "dc": {
    "label": "District Commissioner",
-   "signedInInSeconds": 39,
+   "signedInInSeconds": 38,
    "landing": "/ministry",
-   "landingWords": "Ministry oversight | Focused view | Wednesday, 23 December | Today | Ministry oversight · District Commissioner · Mysuru | Global administration | District · Mysuru | 2 temples · 0 pending registry changes | Choose a temple | Select a temple | Sri Vishnu Saraswathy Temple · Mysuru · KAR-TM999001 | Synthetic Sixth Temple · Mysuru · KAR-TM999806 | Open temple | Use the overview for work across temples. Choose one temple to review its records or take action. | Browse all temples in scope (2) | Nothing waits for your approval · You are the only Ministry officer; your decision is final. | Open the ",
+   "landingWords": "Ministry oversight | Focused view | Thursday, 24 December | Today | Ministry oversight · District Commissioner · Mysuru | Global administration | District · Mysuru | 1 temple · 0 pending registry changes | Choose a temple | Select a temple | Sri Vishnu Saraswathy Temple · Mysuru · KAR-TM999001 | Open temple | Use the overview for work across temples. Choose one temple to review its records or take action. | Browse all temples in scope (1) | Nothing waits for your approval · You are the only Ministry officer; your decision is final. | Open the list → | Do this first | Start here | Review waitin",
    "menuLinks": 44,
    "pages": [
     {
      "href": "/ministry",
      "status": 200,
      "heading": "Today",
-     "things_to_do": 128
+     "things_to_do": 122
     },
     {
      "href": "/ministry?desk=services",
@@ -885,13 +869,13 @@
      "href": "/ministry/reports",
      "status": 200,
      "heading": "Reports and analytics",
-     "things_to_do": 7
+     "things_to_do": 6
     },
     {
      "href": "/ministry/registry",
      "status": 200,
      "heading": "Temple registry",
-     "things_to_do": 14
+     "things_to_do": 8
     },
     {
      "href": "/ministry/registry/onboard",
@@ -915,13 +899,13 @@
      "href": "/ministry/funds",
      "status": 200,
      "heading": "Donations and hundi",
-     "things_to_do": 20
+     "things_to_do": 9
     },
     {
      "href": "/ministry/hospitality",
      "status": 200,
      "heading": "Accommodation and prasada oversight",
-     "things_to_do": 22
+     "things_to_do": 6
     },
     {
      "href": "/ministry/hospitality/rules",
@@ -933,31 +917,31 @@
      "href": "/ministry/stores",
      "status": 200,
      "heading": "Procurement and stores in your temples",
-     "things_to_do": 21
+     "things_to_do": 9
     },
     {
      "href": "/ministry/rituals",
      "status": 200,
      "heading": "Temple ritual calendars",
-     "things_to_do": 18
+     "things_to_do": 11
     },
     {
      "href": "/ministry/governance",
      "status": 200,
      "heading": "Governance oversight",
-     "things_to_do": 20
+     "things_to_do": 10
     },
     {
      "href": "/ministry/institutions",
      "status": 200,
      "heading": "Temple institutions",
-     "things_to_do": 14
+     "things_to_do": 6
     },
     {
      "href": "/ministry/oversight",
      "status": 200,
      "heading": "Government oversight",
-     "things_to_do": 54
+     "things_to_do": 36
     },
     {
      "href": "/ministry/oversight/flags",
@@ -993,43 +977,43 @@
      "href": "/ministry/tenders",
      "status": 200,
      "heading": "Temple tenders and works",
-     "things_to_do": 20
+     "things_to_do": 8
     },
     {
      "href": "/ministry/heritage",
      "status": 200,
      "heading": "Temple jewellery and heritage",
-     "things_to_do": 17
+     "things_to_do": 8
     },
     {
      "href": "/ministry/festivals",
      "status": 200,
      "heading": "Temple festival control",
-     "things_to_do": 9
+     "things_to_do": 6
     },
     {
      "href": "/ministry/amenities",
      "status": 200,
      "heading": "Temple pilgrim amenities",
-     "things_to_do": 25
+     "things_to_do": 11
     },
     {
      "href": "/ministry/sanitation",
      "status": 200,
      "heading": "Temple cleanliness and sanitation",
-     "things_to_do": 23
+     "things_to_do": 8
     },
     {
      "href": "/ministry/estate",
      "status": 200,
      "heading": "Temple property and lease revenue",
-     "things_to_do": 17
+     "things_to_do": 6
     },
     {
      "href": "/ministry/grievances",
      "status": 200,
      "heading": "Devotee complaints",
-     "things_to_do": 17
+     "things_to_do": 6
     },
     {
      "href": "/ministry/devotee/revisions",
@@ -1047,7 +1031,7 @@
      "href": "/ministry/assets",
      "status": 200,
      "heading": "Assets of temples",
-     "things_to_do": 7
+     "things_to_do": 6
     },
     {
      "href": "/ministry/modules/inspections",
@@ -1100,6 +1084,7 @@
    ],
    "hardWordPages": {
     "jurisdiction": [
+     "/ministry",
      "/ministry/registry",
      "/ministry/registry/onboard",
      "/ministry/heritage",

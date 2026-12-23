@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-23T16:40:16.209Z",
+ "ranAt": "2026-12-23T20:15:58.695Z",
  "results": [
   {
    "name": "I0 Temple Six has a registry code and the golden temple still lists E-tickets as open",
@@ -95,8 +95,8 @@
   "409 https://localhost:8232/temples/TR-KARNATAKA-000002/tickets",
   "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000002/tickets/availability?date=2026-12-24",
   "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000002/tickets/book",
-  "403 https://localhost:8232/temple/counter/holds/43098fa9-4258-494e-b598-017d63a893da",
-  "403 https://localhost:8232/temple/counter/holds/43098fa9-4258-494e-b598-017d63a893da",
+  "403 https://localhost:8232/temple/counter/holds/1db9ebfa-e661-480d-98d3-c60fdcf1a714",
+  "403 https://localhost:8232/temple/counter/holds/1db9ebfa-e661-480d-98d3-c60fdcf1a714",
   "404 https://localhost:8232/temple/gate",
   "404 https://localhost:8232/temple/counter"
  ]

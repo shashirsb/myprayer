@@ -1,13 +1,13 @@
 {
- "ranAt": "2026-12-23T15:32:13.183Z",
+ "ranAt": "2026-12-23T19:07:09.118Z",
  "truth": {
-  "receipts": 19,
-  "gross": 1225000,
-  "tickets": 24,
-  "admitted": 8,
-  "refused": 7,
+  "receipts": 22,
+  "gross": 1055000,
+  "tickets": 18,
+  "admitted": 7,
+  "refused": 8,
   "offlineAdmitted": 2,
-  "unused": 16,
+  "unused": 11,
   "reprints": 1
  },
  "results": [

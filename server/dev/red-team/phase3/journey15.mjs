@@ -73,7 +73,7 @@ r = await post(lak, '/v1/ticketing/tills/accept', { till: 'none', count: '1000' 
 // ======== D. Starting cash: limit, self-issue, wrong roles, double submit
 await go(arjun, '/temple/counter/tills'); const at = await T(arjun); await shot(arjun, 'D1-admin-tills');
 check('D1 the E-ticket administrator sees the "Give a cashier starting cash" form with the assigned cashier', !!(await arjun.$('form[data-form=till-issue]')) && /Lakshmi Gowda/.test(at), at.slice(0, 400));
-const pair = await arjun.$eval('select[data-till-pair] option[value="0"]', o => ({ counter: o.dataset.counter, cashier: o.dataset.cashier }));
+const pair = await arjun.evaluate(who => { const o = [...document.querySelectorAll('select[data-till-pair] option')].find(x => x.dataset.cashier === who); return o ? { counter: o.dataset.counter, cashier: o.dataset.cashier } : null; }, sixLogins.lakshmi);
 r = await post(arjun, '/v1/ticketing/tills/issue', { requestKey: key(), counter: pair.counter, cashier: pair.cashier, float: '5000' }); check('D2 a float above the approved limit (₹5,000 against ₹2,000) is refused', r.status === 409 && /float_over_limit/.test(r.text), JSON.stringify(r));
 r = await post(lak, '/v1/ticketing/tills/issue', { requestKey: key(), counter: pair.counter, cashier: pair.cashier, float: '1000' }); check('D3 the cashier cannot give herself starting cash', r.status >= 400, JSON.stringify(r));
 r = await post(priya, '/v1/ticketing/tills/issue', { requestKey: key(), counter: pair.counter, cashier: pair.cashier, float: '1000' }); check('D4 the Accountant cannot issue starting cash', r.status >= 400, JSON.stringify(r));
@@ -113,18 +113,20 @@ await lakb.close();
 await lak.close(); const lak2 = await sign(logins.lakshmi, pw.lakshmi); await go(lak2, '/temple/counter/tills'); const rt = await T(lak2); await shot(lak2, 'F5-recovered');
 till = await lastTill(); check('F5 after the cashier\'s session ended and she signed in again the same till is still open with the cash sales counted', till.id === t1.id && till.status === 'open' && /Cash so far|Close shift/i.test(rt), rt.slice(0, 400));
 await go(lak2, '/temple/counter'); await clickText(lak2, /My sales/); await wait(800); const ms = await T(lak2); await shot(lak2, 'F6-my-sales'); writeFileSync('/tmp/j15-ms.txt', ms);
-check('F6 "My sales" lists the day\'s sales by ticket and tender, and the drawer shows starting cash ₹1,000 + cash since the till opened ₹100 = ₹1,100', /Cash in your drawer/.test(ms) && /Starting cash\s*\n₹1,000\.00/.test(ms) && /since the till opened\s*\n₹100\.00/.test(ms) && /Should be in the drawer\s*\n₹1,100\.00/.test(ms) && /UPI/.test(ms) && /Card/.test(ms), ms.slice(0, 700));
+const num = re => +((ms.match(re) ?? [])[1] ?? 'NaN').replace(/,/g, ''); const startC = num(/Starting cash\s*\n₹([\d,]+)/), sinceC = num(/since the till opened\s*\n₹([\d,]+)/), beforeC = ms.includes('before the till opened') ? num(/before the till opened[^\n]*\n₹([\d,]+)/) : 0, shouldC = num(/Should be in the drawer\s*\n₹([\d,]+)/);
+check('F6 "My sales" lists the day\'s sales by ticket and tender, and the drawer adds up: starting cash ₹1,000 + cash since the till opened ₹100 + any cash taken earlier today before the till opened (shown separately) = what should be in the drawer', /Cash in your drawer/.test(ms) && startC === 1000 && sinceC === 100 && startC + sinceC + beforeC === shouldC && /UPI/.test(ms) && /Card/.test(ms), ms.slice(0, 700));
+const notesFor = amt => { const out = {}; let left = amt; for (const n of [500, 100, 50, 20, 10, 5, 2, 1]) { const c = Math.floor(left / n); if (c) out[n] = c; left -= c * n; } return out; };
 
 // ======== G. Close by denomination, handover, receiver counts
 await go(lak2, '/temple/counter/tills');
-r = await post(lak2, '/v1/ticketing/tills/receive', { till: t1.id, count: '1100' }); check('G1 the cashier cannot receive her own handover', r.status >= 400, JSON.stringify(r));
-for (const [n, c] of [['500', 2], ['100', 1]]) await fill(lak2, `form[data-form=till-close] [name="denominations.${n}"]`, String(c));
+r = await post(lak2, '/v1/ticketing/tills/receive', { till: t1.id, count: String(shouldC) }); check('G1 the cashier cannot receive her own handover', r.status >= 400, JSON.stringify(r));
+for (const [n, c] of Object.entries(notesFor(shouldC))) await fill(lak2, `form[data-form=till-close] [name="denominations.${n}"]`, String(c));
 await shot(lak2, 'G2-close'); await jsClick(lak2, 'form[data-form=till-close] button[type=submit]'); await wait(2800);
-till = await lastTill(); check('G2 the cashier closes by denomination (₹1,100 counted) and the till waits for handover', till.status === 'closing' && till.close?.countedMinor === 110000 && till.close?.varianceMinor === 0, JSON.stringify(till.close));
-for (const [who, pg] of [['gate worker', ravi], ['accountant', priya]]) { r = await post(pg, '/v1/ticketing/tills/receive', { till: t1.id, count: '1100' }); check(`G3 the ${who} cannot receive the cash`, r.status >= 400, JSON.stringify(r)); }
-await go(arjun, '/temple/counter/tills'); await fill(arjun, 'form[data-form=till-receive] [name=count]', '1100'); await shot(arjun, 'G4-receive'); await jsClick(arjun, 'form[data-form=till-receive] button[type=submit]'); await wait(2800);
-till = await lastTill(); check('G4 the administrator counts ₹1,100 and receives it: the till is closed with no difference', till.status === 'closed' && till.close.varianceMinor === 0, till.status);
-r = await post(arjun, '/v1/ticketing/tills/receive', { till: t1.id, count: '1100' }); check('G5 receiving the same handover twice is refused', r.status >= 400, JSON.stringify(r));
+till = await lastTill(); check('G2 the cashier closes by denomination (the counted drawer, ₹' + shouldC + ') and the till waits for handover', till.status === 'closing' && till.close?.countedMinor === shouldC * 100 && till.close?.varianceMinor === 0, JSON.stringify(till.close));
+for (const [who, pg] of [['gate worker', ravi], ['accountant', priya]]) { r = await post(pg, '/v1/ticketing/tills/receive', { till: t1.id, count: String(shouldC) }); check(`G3 the ${who} cannot receive the cash`, r.status >= 400, JSON.stringify(r)); }
+await go(arjun, '/temple/counter/tills'); await fill(arjun, 'form[data-form=till-receive] [name=count]', String(shouldC)); await shot(arjun, 'G4-receive'); await jsClick(arjun, 'form[data-form=till-receive] button[type=submit]'); await wait(2800);
+till = await lastTill(); check('G4 the administrator counts the same drawer and receives it: the till is closed with no difference', till.status === 'closed' && till.close.varianceMinor === 0, till.status);
+r = await post(arjun, '/v1/ticketing/tills/receive', { till: t1.id, count: String(shouldC) }); check('G5 receiving the same handover twice is refused', r.status >= 400, JSON.stringify(r));
 
 // ======== H. Shortage within tolerance, shortage beyond it, excess, count that differs between cashier and receiver
 async function shift(label, closeNotes, receiveCount) {

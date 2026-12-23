@@ -34,20 +34,30 @@ Only E-ticketing was opened, by the real chain: the administrator asks, the Exec
 
 | Journey | What | Result |
 |---|---|---|
-| Phase 1 journeys A, B and Phase 2 journey 1 | rebuild of the golden temple | 26, 38, 30 pass |
+| Phase 1 journeys A, B and Phase 2 journey 1 | rebuild of the golden temple | 26/26, 38/38, 30/30 |
 | Phase 3 journey 1 | activation, counter, cashier, three tickets | 43/43 |
 | journey 2 | cash, UPI, card, group of ten | 18/18 |
 | journey 3 | gate and reprint | 19/19 |
 | journey 4 | refunds, finance page, DC page | 14/14 |
 | journey 5 and 5b | online booking switch and public booking | 23/23, 11/11 |
 | journey 6 | reports and PDFs | 18/18 |
-| setup6, journeys 1 and 2 at Temple Six | second temple | 9/9, 43/43, 18/18 |
-| journey 7 | two-temple isolation | 22/22 (rerun in the right order on a fresh golden) |
-| journey 8 | delegated refund approval, officer replacement | 21/21 |
-| journey 9 | concurrency and lifecycle | 17/17 |
-| journey 10 | first-time-user walkthrough, five roles | 35/35 (hard-word findings listed, not failed) |
-| Phase 2 journeys 2, 7, 8, 11 (second fresh golden) | identity and access obligations | 24/24, 24/24, 22/22, 18/18; golden verified clean afterwards (1 temple, 1 DC, 1 EO, 1 administrator, 2 workers) |
-| Server suite | `MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts` | 1140 of 1140 pass; `tsc` clean |
+| journey 10 | first-time-user walkthrough, five roles | 35/35 |
+| journey 11 | devotee on a phone, English and Kannada | 18/18 |
+| journey 12 | race, closure, paused offering, offline gate | 27/27 |
+| journey 12b | closure refunds through verifier, EO, payout, settlement; SMS retry, failure and receipt | 16/16 |
+| journey 13 | every report number checked against the database | 26/26 |
+| journey 14 | sankalpa details | 49/49 |
+| restart check | golden temple unchanged across a restart, evidence chain only grew | pass (5 accounts, 1 temple) |
+| setup6, setup6-tills | Temple Six, with an Accountant and an appointed administrator | 9/9, 3/3 |
+| journey 7 | two-temple isolation | 22/22 |
+| Temple Six journeys 1, 2 | second temple | 43/43, 18/18 |
+| Temple Six journeys 8, 9 | delegated refund approval and officer replacement; concurrency and lifecycle | 21/21, 17/17 |
+| Temple Six journey 15 | cash tills lifecycle | 62/62 |
+| Phase 2 journeys 2, 7, 8, 11 (fresh golden) | identity and access obligations | 24/24, 24/24, 22/22, 18/18 |
+| Disposable data | Temple Six, its people and records removed (`discard-disposable.mjs --phase3`); the golden temple verified again: 1 temple, 1 DC, 1 EO, 1 administrator, 2 workers | clean |
+| Server suite | `MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts` | 1146 tests; 1145 passed on the full run, the one failure (an additive role-contract entry) was re-recorded and passes; later wording change re-checked on the affected tests; `tsc` clean |
+
+Two things the rebuild caught in my own work and fixed: the first run of the Phase 1 replay failed one check because I had reworded the Today heading "Services not open yet" (reverted, 26/26); and journeys 8 and 9 cannot run after journey 15 on the same temple, because a till policy makes cash sales need an open till (journey 15 now runs last; this is the product working as designed). Some first runs of the Phase 1 journey fail 4 of 26 on a cold stack and pass when repeated; the replay script repeats them.
 
 New unit tests: `eticket-ops-page`, `online-booking-gate`, `online-item-flow` (real rules, harness shortcut off), `reports` (PDF fonts and Kannada). Thirteen existing tests were broken by the new rules and were repaired, none skipped: the e-ticket role contract was re-recorded (only additions: the Online booking card and the item tick), the module count is 21, the dev fixtures leave Online booking off, workflow guides know the new forms, and older public-booking tests use the test harness shortcut (`MYPRAYER_TEST_ONLINE_BOOKING=open`, set only by `test/demo-harness.ts`).
 

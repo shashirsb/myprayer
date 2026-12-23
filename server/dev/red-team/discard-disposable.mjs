@@ -5,9 +5,23 @@
 import { MongoClient } from 'mongodb';
 const confirm = process.argv.includes('--confirm-red-team-local');
 const phase2 = process.argv.includes('--phase2');
+const phase3 = process.argv.includes('--phase3');
 const client = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true');
 const db = client.db('myprayer_local_redteam');
 if (!confirm || db.databaseName !== 'myprayer_local_redteam') { console.error('Refusing: pass --confirm-red-team-local (isolated Red Team stack only).'); process.exit(2); }
+if (phase3) {
+  // Phase 3 (E-ticketing): disposable Temple Six (kar-tm999806): its people (syn-six-*), their credentials and limits, and every record of that temple except the append-only
+  // audit trail. The golden temple is never touched.
+  const gone = {}; const six = /^syn-six-/;
+  for (const [coll, filter] of [['staff_accounts', { id: six }], ['staff_credentials', { login: six }], ['staff_auth_limits', { _id: /syn-six-/ }], ['temple_registry', { id: 'kar-tm999806' }]]) gone[coll] = (await db.collection(coll).deleteMany(filter).catch(() => ({ deletedCount: 0 }))).deletedCount;
+  for (const n of (await db.listCollections().toArray()).map(x => x.name)) {
+    if (/evidence|audit|event|outbox|^system\./i.test(n) || n === 'staff_accounts' || n === 'temple_registry') continue;
+    const c = (await db.collection(n).deleteMany({ $or: [{ institution: 'kar-tm999806' }, { templeId: 'kar-tm999806' }, { subjectAccountId: six }, { requestedBy: six }] }).catch(() => ({ deletedCount: 0 }))).deletedCount;
+    if (c) gone[n] = c;
+  }
+  const left = await db.collection('temple_registry').countDocuments(); await db.collection('temple_registry_counters').updateMany({ seq: { $gt: left } }, { $set: { seq: left } });
+  console.log(JSON.stringify({ discarded: gone, templesLeft: left })); await client.close(); process.exit(0);
+}
 if (phase2) {
   // Phase 2 (journey5): the throwaway worker and its requests. Only the exact login syn-test-leaver; the audit trail is kept.
   const gone = {};

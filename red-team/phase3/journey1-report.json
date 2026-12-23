@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-23T14:54:51.594Z",
+ "ranAt": "2026-12-23T21:23:51.016Z",
  "results": [
   {
    "name": "A1 a worker (Lakshmi) is not offered \"Ask to open\"",
@@ -86,11 +86,11 @@
    "ok": true
   },
   {
-   "name": "C8 General darshan: day 2026-12-23 added (limit 20)",
+   "name": "C8 General darshan: day 2026-12-24 added (limit 20)",
    "ok": true
   },
   {
-   "name": "C8 General darshan: day 2026-12-24 added (no limit)",
+   "name": "C8 General darshan: day 2026-12-25 added (no limit)",
    "ok": true
   },
   {
@@ -126,11 +126,11 @@
    "ok": true
   },
   {
-   "name": "C8 Archana: day 2026-12-23 added (limit 20)",
+   "name": "C8 Archana: day 2026-12-24 added (limit 20)",
    "ok": true
   },
   {
-   "name": "C8 Archana: day 2026-12-24 added (no limit)",
+   "name": "C8 Archana: day 2026-12-25 added (no limit)",
    "ok": true
   },
   {
@@ -166,11 +166,11 @@
    "ok": true
   },
   {
-   "name": "C8 Abhisheka: day 2026-12-23 added (limit 20)",
+   "name": "C8 Abhisheka: day 2026-12-24 added (limit 20)",
    "ok": true
   },
   {
-   "name": "C8 Abhisheka: day 2026-12-24 added (no limit)",
+   "name": "C8 Abhisheka: day 2026-12-25 added (no limit)",
    "ok": true
   }
  ],

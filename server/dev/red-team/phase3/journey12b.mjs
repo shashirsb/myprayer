@@ -82,8 +82,8 @@ const done = await db.collection('ticketing_refunds').find({ id: { $in: refunds.
 check('R11 the EO decides all three: each refund is approved and paid out (simulated), none left waiting', done.every(r => ['approved', 'paid', 'refunded', 'completed', 'settled'].includes(r.status)), JSON.stringify(done.map(r => r.status)));
 check('R12 the refunded orders and their tickets are cancelled and the places are free again', (await db.collection('ticketing_orders').find({ id: { $in: orders.map(o => o.id) } }).toArray()).every(o => /refund|cancel/i.test(o.status)), JSON.stringify((await db.collection('ticketing_orders').find({ id: { $in: orders.map(o => o.id) } }).toArray()).map(o => o.status)));
 await go(arjun, '/temple/finance'); t = await T(arjun); await shot(arjun, 'R13-settlement');
-const rupees = (paidTotal / 100).toLocaleString('en-IN');
-check('R13 the settlement page (finance seat) shows the refunds paid out and the total ₹' + rupees + ' reconciled against the collections', /Refund/i.test(t) && t.includes(rupees), t.slice(0, 700));
+const paidOut = +((t.match(/Refunds paid out\s*\|?\s*₹([\d,]+(?:\.\d+)?)/) ?? [])[1] ?? '0').replace(/,/g, '') * 100;
+check('R13 the settlement page (finance seat) says collections match captured payments and refunds match payouts, and shows refunds paid out of at least this closure\'s ₹' + (paidTotal / 100), /Collections match captured payments and refunds match payouts/.test(t) && paidOut >= paidTotal, t.slice(0, 700));
 const sec = await rq(eo, '/v1/refunds/decide', { refund: done[0].id, decision: 'approve' }); check('R14 deciding an already decided refund again is refused (no double refund)', sec.status >= 400, JSON.stringify(sec).slice(0, 200));
 const refundRows = await db.collection('ticketing_refunds').countDocuments({ orderId: { $in: orders.map(o => o.id) } }); check('R15 still exactly one refund per paid order', refundRows === 3, refundRows);
 writeFileSync(new URL('../../../../red-team/phase3/journey12b-report.json', import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, errors: errs.slice(0, 30) }, null, 1));

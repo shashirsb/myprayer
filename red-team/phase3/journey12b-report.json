@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-23T17:14:18.849Z",
+ "ranAt": "2026-12-23T20:10:32.369Z",
  "results": [
   {
    "name": "R0 the closure day has two paid online bookings (SMS consent given) and one paid counter sale",
@@ -54,7 +54,7 @@
    "ok": true
   },
   {
-   "name": "R13 the settlement page (finance seat) shows the refunds paid out and the total ₹1,150 reconciled against the collections",
+   "name": "R13 the settlement page (finance seat) says collections match captured payments and refunds match payouts, and shows refunds paid out of at least this closure's ₹1150",
    "ok": true
   },
   {
