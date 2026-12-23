@@ -76,7 +76,8 @@ export function readEntry(config: SankalpaConfig | undefined | null, body: Recor
     if (names.some(n => !textPattern.test(n))) return { invalid: 'sankalpa_family_invalid' };
     if (names.length) entry.family = names;
   }
-  return { entry };
+  // Nothing given for an optional set of fields: nothing is stored.
+  return Object.keys(entry).length ? { entry } : {};
 }
 // Plain text of one entry for a ticket or list (English labels; the Kannada page shows the same values).
 export function describe(entry: SankalpaEntry | undefined): string[] {

@@ -237,7 +237,9 @@ function template(role: string, eoFinal = false, singleLine = false): readonly s
     if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','staff.invite','staff.account.create','oversight.flag.respond',
       'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions, ...escalatedDecisions,
       // RS-1 (Shashi 2026-12-20): the EO signs off a repair that its own giver may not (src/assets.ts signOff).
-      'work.order.certify'];
+      'work.order.certify',
+      // Sankalpa details (Red Team Phase 3): the EO reads the priest's list.
+      'sankalpa.read'];
     // A set: an administrator (MA-1) can hold a preparation permission in its own template too; a duplicate makes a grant proposal fail.
     // ED-1 (Shashi 2026-12-19 "only EO can do this work"): ticket reprints, gate exceptions and room blocks are the EO's alone, whoever asks.
     return [...new Set([...roles[role].filter(p => !templeDecisions.has(p) && !escalatedDecisions.includes(p)), ...(preparation[role] ?? [])])];

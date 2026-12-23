@@ -38,6 +38,13 @@ function render(box, result) {
     dl.append(el('dt', k === 'number' ? numberLabel : label), el('dd', k === 'status' ? v.replaceAll('_', ' ') : v, { ['data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())]: String(result[k]) }));
   }
   if (Array.isArray(result.free) && result.free.length) dl.append(el('dt', 'Free places'), el('dd', result.free.map(f => f.category + ' × ' + f.count).join(', '), { 'data-free': '' }));
+  // The sankalpa details the devotee gave, shown back so they can check them (text only).
+  const sk = result.sankalpa;
+  if (sk && typeof sk === 'object') {
+    const lines = [sk.name, sk.gothra && 'Gothra: ' + sk.gothra, sk.nakshatra && 'Nakshatra: ' + sk.nakshatra, sk.rashi && 'Rashi: ' + sk.rashi,
+      ...(sk.unknown ?? []).map(f => f[0].toUpperCase() + f.slice(1) + ': not known'), sk.family?.length && 'With: ' + sk.family.join(', ')].filter(Boolean);
+    dl.append(el('dt', 'Sankalpa'), el('dd', lines.join(' · '), { 'data-sankalpa-shown': '' }));
+  }
   const parts = [dl];
   // Plain words for the three things a devotee most needs to be told: it failed, it is held, it ran out.
   const plain = result.callback && result.callback !== 'booked' && result.status === 'awaiting_payment' ? 'Payment did not go through. No money was taken. You can pay again below, or book again.' :

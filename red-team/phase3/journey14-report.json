@@ -1,0 +1,204 @@
+{
+ "journey": "sankalpa details",
+ "generated": "2026-12-23T16:30:45.117Z",
+ "passed": 49,
+ "total": 49,
+ "results": [
+  {
+   "name": "A1 by default nothing is asked: the offering says \"Not asked\" and the administrator may ask for sankalpa details",
+   "ok": true
+  },
+  {
+   "name": "A2 the administrator asks: it shows as waiting for the Executive Officer and then the District Commissioner, and nothing is asked of devotees yet",
+   "ok": true
+  },
+  {
+   "name": "A3 the administrator cannot approve their own request",
+   "ok": true
+  },
+  {
+   "name": "A4 the Executive Officer sees the request and can approve or reject it",
+   "ok": true
+  },
+  {
+   "name": "A5 after the Executive Officer alone it is still not asked",
+   "ok": true
+  },
+  {
+   "name": "A6 the District Commissioner sees the request with the Executive Officer's approval and what it asks for",
+   "ok": true
+  },
+  {
+   "name": "A7 after the District Commissioner the setting is in force (name, gothra, nakshatra, rashi optional; family allowed)",
+   "ok": true
+  },
+  {
+   "name": "A8 Abhisheka: the same three steps put name and gothra as required, with booking for another person and family members allowed",
+   "ok": true
+  },
+  {
+   "name": "A9 a request the District Commissioner rejects changes nothing (family names still asked)",
+   "ok": true
+  },
+  {
+   "name": "A10 a cashier cannot ask for it",
+   "ok": true
+  },
+  {
+   "name": "A11 Archana and Abhisheka can be booked online (their own online ticks), General darshan was enabled earlier",
+   "ok": true
+  },
+  {
+   "name": "B1 an ordinary darshan asks for no sankalpa details at the counter",
+   "ok": true
+  },
+  {
+   "name": "B2 Archana asks name, gothra, nakshatra and rashi, none required, and family members (no \"another person\" box because it is not allowed)",
+   "ok": true
+  },
+  {
+   "name": "B3 the Archana sale (two people, Kannada name, gothra \"not known\") is paid and its two tickets print",
+   "ok": true
+  },
+  {
+   "name": "B4 the details are kept with the receipt exactly as given: Kannada name, gothra not known, nakshatra, two family members",
+   "ok": true
+  },
+  {
+   "name": "B5 each printed ticket shows the details in both languages and the QR carries none of them",
+   "ok": true
+  },
+  {
+   "name": "B6 Abhisheka marks name and gothra as required, offers \"booked for another person\" and family members, and the form will not submit while they are empty",
+   "ok": true
+  },
+  {
+   "name": "B7 pressing Take payment with the required details empty creates no hold and takes no money",
+   "ok": true
+  },
+  {
+   "name": "B8 even if the form were bypassed the server refuses a sale without the required details and says which one",
+   "ok": true
+  },
+  {
+   "name": "B9 markup in a name is refused",
+   "ok": true
+  },
+  {
+   "name": "B10 a group of four for another person: paid, four tickets, details kept once for the sale with \"on behalf\" and three family members",
+   "ok": true
+  },
+  {
+   "name": "B11 every ticket of the group prints the details; the family and \"on behalf\" lines are there",
+   "ok": true
+  },
+  {
+   "name": "B12 details sent for an ordinary darshan are ignored and never stored",
+   "ok": true
+  },
+  {
+   "name": "C1 choosing Abhisheka on the booking page shows only its sankalpa fields, name and gothra required, an \"I do not know\" box for gothra, nakshatra and rashi, and the \"another person\" box",
+   "ok": true
+  },
+  {
+   "name": "C2 the page will not send the booking while the required details are empty",
+   "ok": true
+  },
+  {
+   "name": "C3 ticking \"I do not know\" for the gothra lets a devotee who does not know it go on",
+   "ok": true
+  },
+  {
+   "name": "C4 the booking is made and the page repeats the details back (name in Kannada, gothra not known)",
+   "ok": true
+  },
+  {
+   "name": "C5 after the simulated payment the receipt holds the same details (online and counter bookings are kept the same way)",
+   "ok": true
+  },
+  {
+   "name": "C6 recovering the booking with the booking number and mobile number shows the sankalpa details again",
+   "ok": true
+  },
+  {
+   "name": "C7 the Kannada page asks in Kannada (name, gothra, nakshatra, rashi, family) and nothing is required for Archana",
+   "ok": true
+  },
+  {
+   "name": "C8 an optional offering can be booked online with no details at all, and keeps none",
+   "ok": true
+  },
+  {
+   "name": "C9 General darshan, chosen on the same page, shows no sankalpa fields",
+   "ok": true
+  },
+  {
+   "name": "C10 the public API also refuses a missing required detail",
+   "ok": true
+  },
+  {
+   "name": "D1 the approved duplicate of one ticket prints with the same sankalpa details (name, gothra, family) and is marked as a duplicate",
+   "ok": true
+  },
+  {
+   "name": "E1 the E-ticket administrator opens the priest's list for the day and sees name, gothra, rashi, family and \"booked for another person\"",
+   "ok": true
+  },
+  {
+   "name": "E2 a day with an Archana sale lists the Kannada name, the unknown gothra and the family",
+   "ok": true
+  },
+  {
+   "name": "E3 the online Abhisheka booking is on its day's list once paid",
+   "ok": true
+  },
+  {
+   "name": "E4 the Executive Officer can read the list too",
+   "ok": true
+  },
+  {
+   "name": "E5 the cashier, the gate worker and the District Commissioner cannot open the list and see none of the details",
+   "ok": true
+  },
+  {
+   "name": "E6 the gate screen shows the scan result but none of the sankalpa details",
+   "ok": true
+  },
+  {
+   "name": "E7 the public ticket check of a QR never carries the details",
+   "ok": true
+  },
+  {
+   "name": "E8 the Ministry pages and the transaction report carry none of the personal details",
+   "ok": true
+  },
+  {
+   "name": "E9 the audit trail records who asked for, approved and rejected the setting, and who opened the priest's list",
+   "ok": true
+  },
+  {
+   "name": "F1 Abhisheka no longer asks for details after a second approved change",
+   "ok": true
+  },
+  {
+   "name": "F2 the earlier bookings keep the details they were made with, and the setting that was in force then",
+   "ok": true
+  },
+  {
+   "name": "F3 the priest's list still shows the earlier booking",
+   "ok": true
+  },
+  {
+   "name": "F4 a new Abhisheka booking asks for nothing any more",
+   "ok": true
+  },
+  {
+   "name": "F5 the General darshan was never asked anything in the whole journey",
+   "ok": true
+  },
+  {
+   "name": "F6 no console or network errors from the pages during the journey",
+   "ok": true
+  }
+ ]
+}
