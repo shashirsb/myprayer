@@ -1,6 +1,8 @@
 // Pre-GCP batch 6: public devotee pages (no sign-in). Server-rendered forms whose script (assets/public/devotee.js) posts JSON to the public
 // endpoints and shows only what they return. The pages carry no personal data. English wording; a Kannada version awaits departmental
 // language review like the complaint page (GR-8).
+import { fieldLabels, isActive, mayBeUnknown, sankalpaFields } from './sankalpa.ts';
+import type { SankalpaConfig } from './sankalpa.ts';
 import { escapeHtml as e } from './drawer.ts';
 import { slotTimeLabel } from './slots.ts';
 // A real limit is at most 10,000 places; more means the day has no limit (src/slots.ts NO_LIMIT).
@@ -41,7 +43,7 @@ const pilot = (source: string) => source === 'approved' ? '' : '<p class="note" 
 type Availability = { scheduled?: string[]; upiPay?: boolean; temple: { registryCode: string; name: string }; date: string; open: boolean; closures?: { cause: string; reason: string; from: string; to: string; offerings?: string }[];
   prices?: { name: string; kind: string; description?: string; durationMinutes?: number; amountMinor: number; effectiveOn: string; upcoming: { effectiveOn: string; amountMinor: number }[] }[];
   rules: { maxPerBooking: number; groupMax: number; freeCategories: string[]; maxFreePerBooking: number; holdMinutes: number; childAgeLimit: number; proofAtGate: boolean; policy: string };
-  slots: { slot: string; name: string; kind: string; start: string; end: string; remaining: number; onlineRemaining: number; amountMinor: number; waitlist?: boolean }[] };
+  slots: { slot: string; name: string; kind: string; start: string; end: string; remaining: number; onlineRemaining: number; amountMinor: number; waitlist?: boolean; sankalpa?: SankalpaConfig }[] };
 
 // M03-01 / M03-04: the temple's public ticket page for one day: slots with places left, booking (paid, free entitlement and group places),
 // payment through the simulator, status, ticket recovery and (when a slot is full) the waitlist.
@@ -69,9 +71,25 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
     : empty;
   const freeFields = a.rules.freeCategories.length ? `<fieldset class="inline"><legend>Free places (up to ${a.rules.maxFreePerBooking}${a.rules.proofAtGate ? '; proof is checked at the gate' : ''})</legend>` +
     a.rules.freeCategories.map(c => `<label>${e(entitlementLabels.find(([k]) => k === c)?.[1] ?? c)}${c === 'child' ? ` (under ${a.rules.childAgeLimit})` : ''} <input name="free.${e(c)}" type="number" min="0" max="10" value="0" data-number></label>`).join('') + '</fieldset>' : '';
+  // Sankalpa details: one block per offering that asks for them; the page shows the block of the chosen slot only.
+  const kn = lang === 'kn';
+  const skText = { legend: kn ? 'ಸಂಕಲ್ಪ ವಿವರಗಳು' : 'Sankalpa details', optional: kn ? 'ಐಚ್ಛಿಕ' : 'optional', unknown: kn ? 'ನನಗೆ ಗೊತ್ತಿಲ್ಲ' : 'I do not know',
+    behalf: kn ? 'ಬೇರೆಯವರ ಪರವಾಗಿ ಬುಕ್ ಮಾಡುತ್ತಿದ್ದೇನೆ' : 'I am booking for another person', family: kn ? 'ಜೊತೆ ಬರುವ ಕುಟುಂಬದವರ ಹೆಸರುಗಳು (ಅಲ್ಪವಿರಾಮದಿಂದ ಬೇರ್ಪಡಿಸಿ)' : 'Family members who join (names separated by commas)',
+    hint: kn ? 'ಪೂಜಾರಿಗಳು ಸಂಕಲ್ಪದಲ್ಲಿ ಇವನ್ನು ಹೇಳುತ್ತಾರೆ. ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ "ನನಗೆ ಗೊತ್ತಿಲ್ಲ" ಆಯ್ಕೆಮಾಡಿ.' : 'The priest says these in the sankalpa. If you do not know one, tick “I do not know”.' };
+  const sankalpaBlocks = a.slots.filter(s => isActive(s.sankalpa)).map(s => {
+    const c = s.sankalpa!;
+    const fields = sankalpaFields.filter(f => c[f] !== 'off').map(f => {
+      const label = fieldLabels[f][kn ? 'kn' : 'en'] + (c[f] === 'optional' ? ` (${skText.optional})` : '');
+      return `<p data-sankalpa-field="${f}"><label>${e(label)} <input name="sk_${f}" maxlength="80" autocomplete="off" ${c[f] === 'mandatory' ? 'required data-required' : ''}></label>` +
+        (mayBeUnknown(f) ? ` <label class="check"><input type="checkbox" name="sk_${f}_unknown" data-unknown-for="sk_${f}"> ${e(skText.unknown)}</label>` : '') + '</p>';
+    }).join('');
+    return `<fieldset data-sankalpa-for="${e(s.slot)}" hidden disabled><legend>${e(skText.legend)}</legend><p class="hint">${e(skText.hint)}</p>${fields}` +
+      (c.onBehalf ? `<p class="check"><label><input type="checkbox" name="sk_behalf"> ${e(skText.behalf)}</label></p>` : '') +
+      (c.family ? `<label>${e(skText.family)} <textarea name="sk_family" maxlength="400" rows="2"></textarea></label>` : '') + '</fieldset>';
+  }).join('');
   const book = `<form id="book" data-public data-form="book" data-endpoint="${e(base)}/book" data-result-target="[data-result]">${hiddenField('requestKey')}` +
     `<p class="hint">Choose a slot above. Up to ${a.rules.maxPerBooking} places per booking; groups up to ${a.rules.groupMax} with a group leader. Unpaid places return after ${a.rules.holdMinutes} minutes.</p>` +
-    `<label>Paid places <input name="paid" type="number" min="0" max="${a.rules.groupMax}" value="1" data-number></label>${freeFields}` +
+    `<label>Paid places <input name="paid" type="number" min="0" max="${a.rules.groupMax}" value="1" data-number></label>${freeFields}${sankalpaBlocks}` +
     `<p class="check"><label><input type="checkbox" name="group"> This is a group booking</label></p>${field('Group leader (for group bookings)', 'leader', 'maxlength="80" autocomplete="off"')}` +
     `${field('Mobile number (to find your ticket again)', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"')}` +
     `<p class="check"><label><input type="checkbox" name="consent"> Send me SMS updates about this booking (optional)</label></p>` +

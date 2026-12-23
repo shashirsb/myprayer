@@ -46,7 +46,7 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
 export const title = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : administratorLabel(value) ?? value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
-export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
+export type TempleCaps = { reports?: boolean; sevaList?: boolean; verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
   exceptions: boolean; refunds: boolean; finance: boolean; selling?: boolean; assignTickets?: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean; upi?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean; fundHeads?: boolean;
@@ -116,6 +116,7 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   const daily: NavLink[] = [
     ...(caps.counter ? [{ label: caps.selling ? 'Sell tickets' : 'Find a sale', href: '/temple/counter', match: [] }] : []),
     ...(caps.reprints ? [{ label: 'Reprints', href: '/temple/reprints' }] : []),
+    ...(caps.sevaList ? [{ label: 'Seva list', href: '/temple/seva-list' }] : []),
   ];
   const sections = ([['Set up', setup], ['Counters', counters], ['Every day', daily]] as const).filter(([, l]) => l.length);
   const ticketLinks = sections.flatMap(([title, l]) => l.map((link, i) => i === 0 && sections.length > 1 ? { ...link, section: title } : link));
@@ -340,8 +341,10 @@ export function templeShell(active: Active, caps: TempleCaps, displayName: strin
 
 function scopeLine(active: Active) {
   return [['Jurisdiction', active.jurisdiction], ['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
-    .filter(([, v]) => v).map(([k, v]) => `${k}: <strong>${escapeHtml(v!)}</strong>`).join(' · ');
+    .filter(([, v]) => v).map(([k, v]) => `<span${scopeHelp[k!] ? ` title="${scopeHelp[k!]}" data-term-help` : ''}>${k}${scopeHelp[k!] ? ' (?)' : ''}: <strong>${escapeHtml(v!)}</strong></span>`).join(' · ');
 }
+// Official words stay; each one says what it means where it is first met.
+const scopeHelp: Record<string, string> = { Jurisdiction: 'The district whose officers oversee this temple.', Station: 'The counter or gate you work at today.', Shift: 'The part of the day you are on duty.' };
 
 // Overview: hero, next steps for this role (links, no permission counts), and illustrated cards for the built modules it can reach.
 const overviewGroups = [

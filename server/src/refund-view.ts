@@ -69,7 +69,7 @@ export function settlementDrawer(report: Report, canRequest = false) {
   const range = `<form class="filters filters-inline" method="get" action="/temple/finance" data-settlement-range><label>From (IST) <input type="date" name="from" value="${escapeHtml(report.from)}"></label>` +
     `<label>To (IST) <input type="date" name="to" value="${escapeHtml(report.to)}"></label><button type="submit" class="btn-secondary">Show statement</button></form>`;
   return drawer({ id: 'settlement-title', title: 'Settlement', subtitle: `${report.from}${report.to !== report.from ? ' to ' + report.to : ''} (IST business days)`, close: '/temple', body:
-    range + (canRequest && (ex.unfulfilledNotRefunded.length || ex.refundsOpen.length)
+    '<p class="hint" data-plain-terms><b>In plain words:</b> Settlement is the check that the money the temple recorded matches the money the payment provider actually took. The <b>ledger</b> is the temple\'s own record of every rupee in and out. <b>Reconciling</b> means lining the two up, line by line, and explaining any difference.</p>' + range + (canRequest && (ex.unfulfilledNotRefunded.length || ex.refundsOpen.length)
       ? '<p><a href="#payment-exceptions">Check unresolved payments</a> · <a href="/temple/refunds">Track refund requests</a></p>' : '') +
     `<dl class="settlement-totals" data-settlement-totals data-gross="${report.totals.gross}" data-refunds="${report.totals.refunds}" data-net="${report.totals.net}">` +
     `<dt>Gross collections</dt><dd>${money(report.totals.gross)}</dd><dt>Refunds paid out</dt><dd>${money(report.totals.refunds)}</dd><dt>Net</dt><dd><strong>${money(report.totals.net)}</strong></dd></dl>` +

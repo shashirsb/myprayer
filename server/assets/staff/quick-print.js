@@ -226,6 +226,8 @@ export function mountSales(desk) {
       quantity.type = 'hidden'; quantity.name = 'quantity'; quantity.value = String(qty);
       form.querySelector('label').replaceWith(quantity);
       form.querySelector('output').remove();
+      // Sankalpa details, only for an offering whose approved setting asks for them (the priest says them aloud).
+      if (selected.dataset.sankalpa) sankalpaFields(form, JSON.parse(selected.dataset.sankalpa));
       submit.disabled = blocked || printer !== 'true' || !open(selected);
       submit.textContent = submit.disabled ? 'Refresh status' : 'Take payment · ' + money(total);
       if (submit.disabled) {
@@ -249,6 +251,31 @@ export function mountSales(desk) {
     if (choices.length) expiry = setTimeout(() => {
       if (!busy() && !sale && workspace.isConnected) start();
     }, Math.min(...choices.map(f => Date.parse(f.dataset.saleEnd))) - Date.now() + 50);
+  }
+
+  // The fields the offering asks for, inside the sale form (names sk_*; the server checks them against the approved setting).
+  function sankalpaFields(form, config) {
+    const box = make('fieldset', '', 'qp-sankalpa');
+    box.setAttribute('data-sankalpa-fields', '');
+    box.append(make('legend', 'Sankalpa details'));
+    const names = { name: 'Name for the sankalpa', gothra: 'Gothra', nakshatra: 'Nakshatra', rashi: 'Rashi' };
+    for (const key of ['name', 'gothra', 'nakshatra', 'rashi']) {
+      if (config[key] === 'off') continue;
+      const row = make('p'); row.setAttribute('data-sankalpa-field', key);
+      const label = make('label', names[key] + (config[key] === 'optional' ? ' (optional)' : '') + ' ');
+      const input = make('input'); input.name = 'sk_' + key; input.maxLength = 80; input.autocomplete = 'off';
+      if (config[key] === 'mandatory') { input.required = true; input.dataset.required = ''; }
+      label.append(input); row.append(label);
+      if (key !== 'name') {
+        const unknown = make('label', ' Not known', 'qp-unknown'); const tick = make('input'); tick.type = 'checkbox'; tick.name = 'sk_' + key + '_unknown';
+        tick.onchange = () => { if (tick.checked) { input.value = ''; input.required = false; } else if ('required' in input.dataset) input.required = true; input.disabled = tick.checked; };
+        unknown.prepend(tick); row.append(unknown);
+      }
+      box.append(row);
+    }
+    if (config.onBehalf) { const l = make('label', ' Booked for another person'); const c = make('input'); c.type = 'checkbox'; c.name = 'sk_behalf'; l.prepend(c); box.append(make('p', '')); box.lastChild.append(l); }
+    if (config.family) { const l = make('label', 'Family members who join (names, comma separated) '); const t = make('textarea'); t.name = 'sk_family'; t.rows = 2; t.maxLength = 400; l.append(t); box.append(l); }
+    form.querySelector('button').before(box);
   }
 
   // A long notice (photo needed, printer missing) shows its first line; the full steps open under "What to do".

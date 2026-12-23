@@ -9,7 +9,7 @@ const submenus = {
   accommodation: { 'Front desk':'Stay|Booking cancellation|Guest identity|Room deposit|Printed slip', Housekeeping:'Housekeeping|Room maintenance', 'Setup and rates':'Room setup|Rate|Room block' },
   prasada: { 'Counter and slots':'Meal service|Coupon cancellation|Meal availability', 'Kitchen production':'Kitchen|Kitchen stock|Meal dispatch' },
   oversight: { 'Red flags':'Oversight|Oversight escalation', 'Follow-up visits':'Visit', 'Evidence exports':'Evidence export' },
-  eticketing: { 'Setup and catalogue':'Offering|Ticket slot|Offering revision|Offering settings|Online booking of an offering', 'Registry and modules':'Temple profile|Module activation|Module change', 'Statewide definitions':'Statewide catalogue' },
+  eticketing: { 'Setup and catalogue':'Offering|Ticket slot|Offering revision|Offering settings|Online booking of an offering|Sankalpa details of an offering', 'Registry and modules':'Temple profile|Module activation|Module change', 'Statewide definitions':'Statewide catalogue' },
   counter: { 'Sell tickets':'Ticket sale|Release reservation', 'Find a sale':'Ticket sale|Reprint', Counter:'Ticket sale|Release reservation', 'Cash tills':'Cash handover', 'Reprint approvals':'Reprint' },
   refunds: { Refunds:'Refund', Settlement:'Bank settlement' },
   identity: { 'Staff and roster':'Staff access|Worker induction|Staff departure|Temporary access|Organisation structure|Officer succession|Delegation', 'Your access':'Access review', 'My assignment':'Workspace' },

@@ -102,6 +102,6 @@ export async function mongoOfferings(db: Db, evidence: Awaited<ReturnType<typeof
       });
     },
     // Local offerings awaiting a review decision, and offerings whose online-booking request has passed the EO and waits for the District Commissioner.
-    submitted: templeIds => items.find({ institution: { $in: templeIds }, $or: [{ 'review.status': 'submitted' }, { 'pendingOnline.eo': { $exists: true } }, { 'pendingOnline.resume': true }] }, hidden).limit(500).toArray(),
+    submitted: templeIds => items.find({ institution: { $in: templeIds }, $or: [{ 'review.status': 'submitted' }, { 'pendingOnline.eo': { $exists: true } }, { 'pendingOnline.resume': true }, { 'pendingSankalpa.eo': { $exists: true } }] }, hidden).limit(500).toArray(),
   };
 }

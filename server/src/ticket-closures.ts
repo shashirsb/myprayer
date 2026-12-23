@@ -19,11 +19,12 @@ import { redactText } from './evidence.ts';
 import type { FundAccess } from './fund-core.ts';
 import { Refusal, Retry, addDays, keyPattern, text, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityStore } from './hospitality-store.ts';
+import type { DevoteeNotices } from './devotee-notices.ts';
 import type { TicketLink } from './public-tickets.ts';
 import { policyVersion } from './roles.ts';
 import { istDay } from './settlement.ts';
 
-export type ClosureOptions = DevoteeOptions & { tickets?: TicketLink };
+export type ClosureOptions = DevoteeOptions & { tickets?: TicketLink; notices?: DevoteeNotices };
 const fingerprint = (v: object) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 32);
 const entry = (by: string, at: string, action: string, detail?: Record<string, string | number | boolean>) => ({ at, by, action, ...(detail ? { detail } : {}) });
 const PROPOSE = 'slot.configure', CONFIRM = 'tariff.approve';
@@ -98,6 +99,9 @@ export function makeTicketClosures(store: HospitalityStore, access: FundAccess, 
           if (!await tx.update('ticketBookings', b.id, { version: b.version, status: b.status }, { status: 'cancelled', reason: 'temple_closure', version: b.version + 1,
             history: [...b.history, entry(by.personId, now, 'cancelled', { closure: c.number })] }, ['live'])) return false;
           await tx.append(ev('ticketing.online.cancel', b.id, { number: b.number, reason: 'temple_closure' }) as never);
+          // A devotee who agreed to SMS updates is told at once (the notice is queued in this same step, once per booking).
+          if (options.notices && b.contact?.consentKey) await options.notices.queue(tx, { consentKey: b.contact!.consentKey!, purpose: 'service-updates', module: 'devotee', kind: 'ticket_closure_cancelled', tag: b.id + ':' + c.number,
+            title: 'Ticket booking cancelled', body: `${b.number}: the temple is closed on ${slot.date}, so your unpaid booking is cancelled. ${c.publicMessage}`.slice(0, 300), subject: { id: b.id, number: b.number }, ...(by.synthetic ? { synthetic: true } : {}) });
           return true;
         });
         if (done) applied.bookingsCancelled++;
@@ -109,6 +113,11 @@ export function makeTicketClosures(store: HospitalityStore, access: FundAccess, 
           const r = await t.refunds.requestForTempleCancellation({ orderId: o.id, institution: c.institution, reason: `Temple closure ${c.number}: ${c.reason}`.slice(0, 300), requestedBy: by.personId,
             requestedRole: by.role, synthetic: by.synthetic, source: c.number, origin: 'devotee.closure' });
           const rec = 'refundId' in r ? { orderId: o.id, refundId: r.refundId } : { orderId: o.id, error: r.error };
+          if ('refundId' in r && options.notices) {
+            const paid = (await store.find('ticketBookings', { slotId: slot.id }, 1000)).find(x => x.orderId === o.id && x.contact?.consentKey);
+            if (paid) await store.transact(async tx => { await options.notices!.queue(tx, { consentKey: paid.contact!.consentKey!, purpose: 'service-updates', module: 'devotee', kind: 'ticket_closure_refund', tag: paid.id + ':' + c.number,
+              title: 'Ticket refund requested', body: `${paid.number}: the temple is closed on ${slot.date}. A full refund has been requested for your booking. ${c.publicMessage}`.slice(0, 300), subject: { id: paid.id, number: paid.number }, ...(by.synthetic ? { synthetic: true } : {}) }); return true; });
+          }
           const i = applied.refunds.findIndex(x => x.orderId === o.id);
           if (i >= 0) applied.refunds[i] = rec; else applied.refunds.push(rec);
         }

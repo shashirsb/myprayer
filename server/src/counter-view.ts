@@ -1,4 +1,5 @@
 import { cashierCount, cashSteps } from './till-view.ts';
+import type { SankalpaConfig } from './sankalpa.ts';
 import type { CashCheck } from './counter-tills.ts';
 
 // Counter page: open slots of the cashier's own temple with remaining places, a hold form per slot, and the temple's active holds.
@@ -16,7 +17,7 @@ type Board = {
   needsPrintEnrollment?: boolean;
   station?: string; cashier?: string; printer?: boolean; restricted?: boolean;
   today: string;
-  slots: { ongoing?: boolean; endsAt?: string; slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean }[];
+  slots: { ongoing?: boolean; endsAt?: string; slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean; sankalpa?: SankalpaConfig }[];
   holds: { id: string; mine?: boolean; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string }; imageRequired?: boolean }[];
   paid?: {id:string;service:string;amount:number;at:string}[];
   holdSeconds: number;
@@ -39,7 +40,7 @@ function holdForm(slot: Board['slots'][number]) {
   const max = Math.min(10, slot.remaining);
   if (max < 1) return chip('Sold out', 'warn');
   const options = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
-  return `<form class="inline-form" data-drawer-form data-form="hold-create" data-slot="${escapeHtml(slot.slot)}" data-name="${escapeHtml(slot.name)}" data-kind="${escapeHtml(slot.kind)}" data-time="${escapeHtml(isWholeDay(slot) ? 'Whole day' : slot.start + ' – ' + slot.end)}" data-remaining="${slot.remaining}" data-no-limit="${isNoLimit(slot.capacity)}" data-photo="${!!slot.imageRequired}" data-sale-end="${escapeHtml(slot.endsAt ?? '')}" action="/v1/ticketing/holds" method="post">` +
+  return `<form class="inline-form" data-drawer-form data-form="hold-create" data-slot="${escapeHtml(slot.slot)}" data-name="${escapeHtml(slot.name)}" data-kind="${escapeHtml(slot.kind)}" data-time="${escapeHtml(isWholeDay(slot) ? 'Whole day' : slot.start + ' – ' + slot.end)}" data-remaining="${slot.remaining}" data-no-limit="${isNoLimit(slot.capacity)}" data-photo="${!!slot.imageRequired}"${slot.sankalpa ? ` data-sankalpa="${escapeHtml(JSON.stringify(slot.sankalpa))}"` : ''} data-sale-end="${escapeHtml(slot.endsAt ?? '')}" action="/v1/ticketing/holds" method="post">` +
     `<input type="hidden" name="slot" value="${escapeHtml(slot.slot)}"><input type="hidden" name="requestKey" value="${key()}">` +
     `<label><span class="sr-only">Places for ${escapeHtml(slot.name)} ${escapeHtml(slot.date)} ${escapeHtml(slot.start)}</span><select name="quantity">${options}</select></label>` +
     `<output data-unit-minor="${slot.unitAmountMinor}" aria-label="Total for selected quantity">${money(slot.unitAmountMinor)}</output>` +
@@ -72,7 +73,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
   const pending = board.holds.filter(h => !h.expired).length;
   const available = board.slots.some(s => s.remaining > 0);
   const launcher = quick ? `<div data-sale-board hidden data-place="${escapeHtml(templeName + ' · ' + (counterLabel(board) ?? 'Counter') + (board.cashier ? ' · ' + board.cashier : ''))}" data-printer="${!!board.printer}" data-cash="${cash === null ? 'Check till' : cash?.blocker ? 'Cash paused' : cash?.till ? 'Till open' : 'Cash available'}">` +
-    '<template data-quick-info>' + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the E-ticket administrator to open E-tickets › Counters › Open this counter › What it sells.</small>' : '') + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
+    '<template data-quick-info>' + (!board.paid?.length ? '<p class="qp-first" data-first-sale><b>To sell a ticket:</b> 1. Tap the ticket. 2. Type how many people on the number pad. 3. Choose Cash, UPI or Card, then Take payment. 4. For cash, press Received once the money is in. Then check your face and the tickets print. If something is missing, this page says who to ask.</p>' : '') + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the E-ticket administrator to open E-tickets › Counters › Open this counter › What it sells.</small>' : '') + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
     (!board.printer ? '<p>Ask the E-ticket administrator to give this counter a working printer under E-tickets › Counters › Open this counter › Printer before taking payment.</p>' : '') +
     (contact && (!board.printer || !available) ? '<p>Contact ' + escapeHtml(contact) + '</p>' : '') +
     '</template><template data-quick-cash>' + (cash?.blocker ? cashSteps({ ...cash.blocker, counter: board.station ?? cash.blocker.counter }, contact) : cash === null ? '<p>Till status unavailable. Check Cash tills before accepting cash.</p>' : '') + '</template></div>' : '';

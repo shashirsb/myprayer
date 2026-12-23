@@ -1646,3 +1646,9 @@ body.app .first-welcome-counts dd{margin:2px 0 0;font-size:26px;font-weight:700}
 body.app .first-welcome-next h3{margin:0 0 4px;font-size:18px}
 body.app .first-welcome-next .button{display:inline-block;margin-top:10px}
 /* RT1-D6 */ body.app .first-welcome-next h3:not(:first-child){margin-top:14px}
+body.app .today-closed>summary{cursor:pointer;list-style:none}
+body.app .today-closed>summary::-webkit-details-marker{display:none}
+body.app .today-closed>summary h2{display:inline;margin:0}
+body.app .today-closed>summary::before{content:"▸ ";color:#1a1a1a}
+body.app .today-closed[open]>summary::before{content:"▾ "}
+body.app .qp-first{margin:8px 0;padding:8px 10px;background:#fff3c4;border-left:4px solid #c8102e;font-size:14px}

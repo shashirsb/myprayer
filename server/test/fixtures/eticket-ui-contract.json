@@ -525,6 +525,66 @@
      }
     },
     {
+     "action": "/v1/ticketing/items/sankalpa",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      },
+      "name": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "gothra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "nakshatra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "rashi": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "onBehalf": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      },
+      "family": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
      "fixed": {
@@ -611,6 +671,66 @@
        "type": "textarea",
        "required": true,
        "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/sankalpa",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      },
+      "name": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "gothra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "nakshatra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "rashi": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "onBehalf": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      },
+      "family": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
       }
      }
     },
@@ -705,6 +825,66 @@
      }
     },
     {
+     "action": "/v1/ticketing/items/sankalpa",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      },
+      "name": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "gothra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "nakshatra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "rashi": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "onBehalf": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      },
+      "family": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
      "fixed": {
@@ -777,6 +957,66 @@
        "type": "textarea",
        "required": true,
        "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/sankalpa",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      },
+      "name": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "gothra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "nakshatra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "rashi": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "onBehalf": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      },
+      "family": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
       }
      }
     },
@@ -1807,6 +2047,66 @@
      }
     },
     {
+     "action": "/v1/ticketing/items/sankalpa",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      },
+      "name": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "gothra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "nakshatra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "rashi": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "onBehalf": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      },
+      "family": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
      "fixed": {
@@ -1899,6 +2199,66 @@
        "type": "textarea",
        "required": true,
        "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/sankalpa",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      },
+      "name": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "gothra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "nakshatra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "rashi": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "onBehalf": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      },
+      "family": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
       }
      }
     },
@@ -1998,6 +2358,66 @@
      }
     },
     {
+     "action": "/v1/ticketing/items/sankalpa",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      },
+      "name": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "gothra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "nakshatra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "rashi": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "onBehalf": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      },
+      "family": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
      "fixed": {
@@ -2075,6 +2495,66 @@
        "type": "textarea",
        "required": true,
        "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/sankalpa",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      },
+      "name": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "gothra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "nakshatra": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "rashi": {
+       "type": "select",
+       "choices": [
+        "off",
+        "optional",
+        "mandatory"
+       ]
+      },
+      "onBehalf": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
+      },
+      "family": {
+       "type": "select",
+       "choices": [
+        "no",
+        "yes"
+       ]
       }
      }
     },

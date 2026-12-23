@@ -82,7 +82,7 @@ const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   // estate.lease.approve: lease activation (module 9, pilot mapping LR-3); estate.rent.collect on the accountant records rent receipts (LR-5).
   'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'staff.budget.propose', 'purchase.request.approve', 'estate.lease.approve', 'verify.refunds'],
-  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.budget.approve', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve'],
+  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.budget.approve', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve', 'sankalpa.read'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -95,8 +95,8 @@ const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'vendor-roster-sponsor': ['roster.propose'],
   'temple-sponsor': ['roster.confirm'],
   'module-supervisor': ['module.tasks.read', 'module.tasks.assign'],
-  'ritual-lead': ['ritual.schedule.propose', 'ritual.work.read', 'ritual.fulfil'],
-  'ritual-worker': ['ritual.work.read', 'ritual.fulfil'],
+  'ritual-lead': ['ritual.schedule.propose', 'ritual.work.read', 'ritual.fulfil', 'sankalpa.read'],
+  'ritual-worker': ['ritual.work.read', 'ritual.fulfil', 'sankalpa.read'],
   // device.register / device.diagnostics.read: the retired device support role (RS-1); the supervisor registers counters, printers and gate devices.
   'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end', 'device.manage', 'device.register', 'device.diagnostics.read', 'admission.exception.approve'],
   // donation.receipt.issue: the counter clerk also issues donation receipts at their own counter (retired donation counter worker, RS-3).

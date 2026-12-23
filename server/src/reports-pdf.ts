@@ -1,6 +1,6 @@
 // Printable reports (Reports & Analytics) as a PDF: A4 landscape, tables with a header row repeated on every page, subtotal and total rows,
 // "Page x of y" footers and signature lines for the register. pdfkit lays the text out; text with Kannada letters is set in Noto Sans Kannada
-// (embedded and shaped), everything else in Helvetica, run by run, so a line may mix both. The rupee sign is written "Rs." in Helvetica.
+// (embedded and shaped), everything else in Helvetica, run by run, so a line may mix both. The rupee sign and the amount after it use the embedded font (Helvetica has no rupee sign).
 // Every page carries the Kannada banner of the department's receipts (ಕರ್ನಾಟಕ ಸರ್ಕಾರ ...), as the print sheet does.
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
@@ -15,7 +15,7 @@ const W = 842, H = 595, M = 30, ROW = 15, FONT = 8;
 const asset = (name: string) => fileURLToPath(new URL('../assets/' + name, import.meta.url));
 const KN = asset('fonts/NotoSansKannada-Regular.ttf'), KN_BOLD = asset('fonts/NotoSansKannada-Bold.ttf');
 const hasKannada = (s: string) => /[\u0C80-\u0CFF]/.test(s);
-const clean = (s: string) => s.replaceAll('₹', 'Rs.').replaceAll('–', '-').replaceAll('—', '-').replaceAll('×', 'x').replaceAll('·', '-').replace(/[^\x20-\x7e\xa0-\xff\u0C80-\u0CFF\u200c\u200d]/g, '?');
+const clean = (s: string) => s.replaceAll('–', '-').replaceAll('—', '-').replaceAll('×', 'x').replaceAll('·', '-').replace(/[^\x20-\x7e\xa0-\xff\u0C80-\u0CFF\u200c\u200d\u20b9]/g, '?');
 // The banner of the department's receipts, in Kannada: state, department.
 const BANNER = ['ಕರ್ನಾಟಕ ಸರ್ಕಾರ', 'ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ'];
 const kannadaSignatures: Record<string, string> = { 'Prepared by (name, date)': 'ತಯಾರಿಸಿದವರು', 'Checked by accountant': 'ಲೆಕ್ಕಾಧಿಕಾರಿ ಪರಿಶೀಲನೆ', 'Executive Officer': 'ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿ' };
@@ -24,7 +24,8 @@ type Doc = InstanceType<typeof PDFDocument>;
 // Runs of text: Kannada letters (with the joiners and the marks inside a word) against everything else.
 const runs = (s: string): { t: string; kn: boolean }[] => {
   const out: { t: string; kn: boolean }[] = [];
-  for (const m of clean(s).matchAll(/[\u0C80-\u0CFF\u200c\u200d]+(?:[ ][\u0C80-\u0CFF\u200c\u200d]+)*|[^\u0C80-\u0CFF\u200c\u200d]+/g)) out.push({ t: m[0], kn: hasKannada(m[0]) });
+  // An amount ("₹1,250.00") is drawn whole in the embedded font, which has the rupee sign (Helvetica does not).
+  for (const m of clean(s).matchAll(/\u20b9[\d,.\u00a0]*|[\u0C80-\u0CFF\u200c\u200d]+(?:[ ][\u0C80-\u0CFF\u200c\u200d]+)*|[^\u0C80-\u0CFF\u200c\u200d\u20b9]+/g)) out.push({ t: m[0], kn: hasKannada(m[0]) || m[0].startsWith('\u20b9') });
   return out;
 };
 const face = (kn: boolean, bold: boolean) => kn ? (bold ? 'kn-bold' : 'kn') : (bold ? 'Helvetica-Bold' : 'Helvetica');

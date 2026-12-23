@@ -3,6 +3,7 @@ import { ticketingRefusal } from './registry.ts';
 import type { TicketingSettings } from './registry.ts';
 import type { CatalogueEntry, Tariff } from './ticketing.ts';
 import { onlineStatus } from './ticketing.ts';
+import { configLine, fieldLabels, isActive, modeLabel, modes, noSankalpa, sankalpaFields } from './sankalpa.ts';
 import { catalogueForm, eligibilityBlock, reviewHistory } from './catalogue-drawer.ts';
 import { reviewOf } from './offerings.ts';
 import { reviewLabel } from './catalogue-drawer.ts';
@@ -268,6 +269,21 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     (po ? `<p data-online-pending="${po.enable ? 'enable' : 'disable'}">${po.resume ? 'Resume' : po.enable ? 'Enable' : 'Stop'} requested by ${escapeHtml(po.proposedBy)} · ${escapeHtml(po.reason)}<br>${who}</p>` : '') +
     (item.online?.suspended ? `<p data-online-paused>Paused by ${escapeHtml(item.online.suspended.by)} · ${escapeHtml(item.online.suspended.reason)}</p>` : '') +
     onlineAsk + onlineDecide + onlinePause + onlineResume + '</section>';
+  // Sankalpa details this offering asks for (default: none). Administrator asks, the EO approves, then the District Commissioner.
+  const sk = item.sankalpa, ps = item.pendingSankalpa;
+  const skCurrent = { ...noSankalpa, ...(sk ?? {}) };
+  const modeSelect = (name: string, current: string) => `<select name="${name}">${modes.map(m => `<option value="${m}"${m === current ? ' selected' : ''}>${modeLabel[m]}</option>`).join('')}</select>`;
+  const skAsk = propose && open && !ps ? form('items/sankalpa', itemField + '<p class="note">What the devotee is asked when booking this offering.</p>' +
+    sankalpaFields.map(f => `<label>${fieldLabels[f].en} ${modeSelect(f, skCurrent[f])}</label>`).join('') +
+    `<label>Booking for another person <select name="onBehalf"><option value="no"${skCurrent.onBehalf ? '' : ' selected'}>Not allowed</option><option value="yes"${skCurrent.onBehalf ? ' selected' : ''}>Allowed</option></select></label>` +
+    `<label>Family members who join <select name="family"><option value="no"${skCurrent.family ? '' : ' selected'}>Not asked</option><option value="yes"${skCurrent.family ? ' selected' : ''}>Asked</option></select></label>` + reasonField,
+    'Ask the Executive Officer to change these details') : '';
+  const skDecide = ps && !ps.eo && open && permissions.includes('tariff.approve') && ps.proposedBy !== extras?.team?.me ? ['approve', 'reject'].map(decision => form('items/sankalpa/decide',
+    itemField + `<input type="hidden" name="decision" value="${decision}">` + reasonField, decision === 'approve' ? 'Approve sankalpa details' : 'Reject sankalpa details')).join('') : '';
+  const sankalpaSection = `<section class="sankalpa-setting" data-sankalpa-setting="${isActive(sk) ? 'asked' : 'none'}${ps ? ' pending' : ''}"><div class="tariff-heading"><h3>Sankalpa details</h3>${chip(isActive(sk) ? 'Asked at booking' : 'Not asked', isActive(sk) ? 'ok' : 'neutral')}</div>` +
+    `<p class="note">The priest says these in the sankalpa. They appear on the seva ticket and the priest’s list, not at the gate. A booking keeps the details it was made with.</p><p data-sankalpa-now>Now: ${escapeHtml(configLine(sk))}</p>` +
+    (ps ? `<p data-sankalpa-pending>Requested by ${escapeHtml(ps.proposedBy)}: ${escapeHtml(configLine(ps.config))} · ${escapeHtml(ps.reason)}<br>${ps.eo ? 'Waiting for the District Commissioner.' : 'Waiting for the Executive Officer, then the District Commissioner.'}</p>` : '') +
+    skAsk + skDecide + '</section>';
   const status = reviewOf(item).status;
   const submit = permissions.includes('catalogue.offering.submit') && (!extras?.team?.eoFinal || (item.tariffs.some(t=>t.approval) && item.createdBy !== extras.team.me)) && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
     ? catalogueForm('offerings/submit', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + reasonField, 'Submit for Ministry review', 'submit') : '';
@@ -283,6 +299,6 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
       `<div class="tariff-grid">${pastNotice}${revisions.map(r => `<div class="rate-review"${r.anchor}>${r.summary}${r.decisionCard}</div>`).join('')}` +
       `<div class="rate-review"${last?.anchor ?? ''}><div class="rate-stack">${last?.summary ?? ''}` +
       `<div class="rate-followup">${activeRate}${proposal}<p>${link(itemUrl(item.id) + '/slots', 'Slots and capacity')}</p></div></div>` +
-      `<div class="rate-stack">${last?.decisionCard ?? ''}<div class="rate-policies">${settingSection}${onlineSection}${offering}</div></div></div></div>`,
+      `<div class="rate-stack">${last?.decisionCard ?? ''}<div class="rate-policies">${settingSection}${onlineSection}${sankalpaSection}${offering}</div></div></div></div>`,
     close, back: catalogueUrl, backLabel: 'Tickets and prices' });
 }

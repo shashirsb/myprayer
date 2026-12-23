@@ -15,7 +15,7 @@ function body(form) {
     at[parts.at(-1)] = value;
   };
   for (const f of form.elements) {
-    if (!f.name || f.disabled || f.type === 'submit' || (f.name === 'leader' && f.closest('label')?.hidden)) continue;
+    if (!f.name || f.matches(':disabled') || f.type === 'submit' || (f.name === 'leader' && f.closest('label')?.hidden)) continue;
     if (f.name.endsWith('[]')) { const n = f.name.slice(0, -2); out[n] ??= []; if (f.checked) out[n].push(f.value); continue; }
     if (f.type === 'checkbox') { put(f.name, f.checked); continue; }
     if (f.type === 'radio') { if (f.checked) put(f.name, f.value); continue; }
@@ -62,11 +62,21 @@ function ticketEstimate(root) {
   const refresh = () => {
     leader.closest('label').hidden = !group.checked;
     const slot = root.querySelector('input[form="book"]:checked');
+    // The sankalpa block of the chosen offering only (its fields are not sent for any other).
+    for (const fs of book.querySelectorAll('[data-sankalpa-for]')) { const on = !!slot && fs.dataset.sankalpaFor === slot.value; fs.hidden = !on; fs.disabled = !on; }
     const count = book.elements.namedItem('paid').valueAsNumber;
     estimate.textContent = !slot ? 'Select a slot to see the estimated total.' :
       !Number.isSafeInteger(count) || count < 0 || count > Number(book.elements.namedItem('paid').max) ? 'Check the number of paid places.' :
       'Estimated total · ' + money(Number(slot.dataset.priceMinor) * count);
   };
+  // "I do not know" clears the field and stops it being required.
+  book.addEventListener('change', event => {
+    const box = event.target;
+    if (!(box instanceof HTMLInputElement) || !box.dataset.unknownFor) return;
+    const input = book.elements.namedItem(box.dataset.unknownFor);
+    if (box.checked) { input.value = ''; input.removeAttribute('required'); } else if (input.hasAttribute('data-required')) input.setAttribute('required', '');
+    input.disabled = box.checked;
+  });
   root.addEventListener('input', refresh);
   refresh();
 }

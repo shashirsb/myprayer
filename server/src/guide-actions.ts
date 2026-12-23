@@ -975,6 +975,10 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Decision', kind: 'Review', anyOf: ['tariff.approve', 'catalogue.offering.review'] },
     { label: 'Pause or resume', kind: 'Modify', anyOf: ['tariff.approve'] },
   ],
+  'Sankalpa details of an offering': [
+    { label: 'Propose', kind: 'Create', anyOf: ['tariff.propose'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['tariff.approve', 'catalogue.offering.review'] },
+  ],
   'Statewide catalogue': [
     { label: 'Publish', kind: 'Create', anyOf: ['catalogue.definition.publish'] },
     { label: 'Adopt', kind: 'Modify', anyOf: ['catalogue.offering.submit'] },

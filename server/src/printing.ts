@@ -36,6 +36,8 @@ export type Ticket = {
   id: string; institution: string; jurisdiction?: string; receiptId: string; bookingId: string; orderId: string; receiptNumber: string;
   index: number; of: number; number: string; registryCode: string; templeName: string; offeringName: string; kind: string;
   slot: Receipt['slot']; unitAmountMinor: number; batchId: string;
+  // Sankalpa details of the sale (src/sankalpa.ts), shown on the seva ticket only; the gate scan and the public check never carry them.
+  sankalpa?: Receipt['sankalpa'];
   copy: number; copyId: string; qr: string; copies: TicketCopy[]; issuedAt: string;
 };
 export type PrintBatch = {
@@ -283,7 +285,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
           tickets.push({ ...base, ...(receipt.ticketRange ? { offeringId: receipt.ticketRange.offeringId, serial: base.number.slice(base.number.lastIndexOf('/') + 1) } : {}),
             institution: receipt.institution, jurisdiction: receipt.jurisdiction, receiptId: receipt.id, bookingId: receipt.bookingId,
             orderId: receipt.orderId, receiptNumber: receipt.number, index, of: receipt.quantity, templeName: receipt.templeName, offeringName: receipt.offeringName,
-            kind: receipt.kind, slot: receipt.slot, unitAmountMinor: receipt.unitAmountMinor, batchId, copy: 1, copyId, qr: qrFor(base, 1, copyId),
+            kind: receipt.kind, slot: receipt.slot, unitAmountMinor: receipt.unitAmountMinor, batchId, ...(receipt.sankalpa ? { sankalpa: receipt.sankalpa } : {}), copy: 1, copyId, qr: qrFor(base, 1, copyId),
             copies: [{ copy: 1, copyId, source: 'original', issuedAt: at, issuedBy: op.actor.personId }], issuedAt: at });
         }
         const batch: PrintBatch = { id: batchId, institution: receipt.institution, jurisdiction: receipt.jurisdiction, receiptId: receipt.id, orderId: receipt.orderId,

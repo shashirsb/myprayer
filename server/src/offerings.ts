@@ -267,7 +267,7 @@ export function makeOfferings(store: OfferingStore, items: Pick<TicketingStore, 
       if (detailId) {
         const item = await items.item(detailId);
         const temple = item && temples.find(t => t.id === item.institution);
-        if (!item || !temple || !(['submitted', 'approved', 'rejected'].includes(reviewOf(item).status) || item.pendingOnline)) return [];
+        if (!item || !temple || !(['submitted', 'approved', 'rejected'].includes(reviewOf(item).status) || item.pendingOnline || item.pendingSankalpa)) return [];
         await store.record(event(op, 'allowed', undefined, item.id, { count: 1 }));
         return [{ item, temple }];
       }

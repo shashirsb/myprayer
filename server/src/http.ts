@@ -71,6 +71,7 @@ import { eticketOpsPage } from './eticket-ops-page.ts';
 import { devicesDrawer, devicesUrl, ticketAssignments } from './device-view.ts';
 import type { makeGateDevices } from './gate-devices.ts';
 import { exceptionsDrawer, exceptionsUrl } from './exception-view.ts';
+import { sevaListPanel } from './seva-list-view.ts';
 import { lineageLookup, lineagePage } from './lineage-view.ts';
 import type { MartRow } from './evidence.ts';
 import { refundSection, refundsDrawer, refundsUrl, settlementDrawer } from './refund-view.ts';
@@ -440,6 +441,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       devotee: !!hospitality && has('ticket.issue', 'ticket.lookup', 'slot.configure', 'tariff.read', 'tariff.approve', 'policy.approve', 'room.booking.read', 'meal.shift.read', 'donation.receipt.issue', 'finance.reconcile', 'catalogue.offering.submit', 'temple.operations.read', 'support.request.read'),
       registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), tills: !!hospitality && has('ticket.issue', 'staff.session.end', 'finance.reconcile', 'adjustment.approve'), reprints: !!printing && has('ticket.reprint.approve'),
       gate: !!admission && groups.has('admission') && has('admission.redeem'),
+      sevaList: !!bookings && groups.has('ticket') && has('sankalpa.read'),
       exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
       refunds: !!refunds && has('refund.approve', 'refund.request', 'verify.refunds'), finance: !!refunds && has('finance.reconcile'),
       selling: has('ticket.issue'), assignTickets: !!deviceAdmin && !!ticketing && has('device.manage'), devices: !!deviceAdmin && has('device.register', 'device.manage'), audit: !!evidence && has('audit.read'),
@@ -1892,6 +1894,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24),active.station,contacts) : '',
             order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '', expired, caps.tills, contact, cash, upiInfo), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
         }
+        if (a === 'seva-list' && !b) {
+          if (!bookings || !active.permissions.includes('sankalpa.read')) return notFound();
+          const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), day = query.get('date') ?? '';
+          const view = await bookings.sankalpaList(session, /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : today);
+          return page(sevaListPanel(view, today));
+        }
         if (a === 'reprints' && !b) {
           if (!printing || !t.groups.has('ticket')) return notFound();
           const rq = await printing.reprintQueue(session);
@@ -1941,7 +1949,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             // Two levels at every temple (roles cleanup, PR 77): the finance approver or appointed administrator checks, the Executive Officer approves.
             what: 'refund request', whats: 'refund requests', decider: 'executive-officer', asker: ['cashier', 'ticketing-administrator', 'ticketing-supervisor'], emptyAction: sales ? { href: '/temple/counter#find-sale', label: 'Find a sale to refund' } : undefined,
             checker: active.eoFinal ? ['workflow-verifier'] : ['finance-approver', 'appointed-administrator'],
-            note: active.eoFinal ? 'Two steps: a Workflow Verifier checks it first, then the Executive Officer approves.' : 'Two steps: the finance approver or appointed administrator checks it first, then the Executive Officer approves. With nobody else to check, it goes straight to the Executive Officer.' }),
+            note: active.eoFinal ? 'Two steps: a Workflow Verifier checks it first, then the Executive Officer approves. A Workflow Verifier is a second person at the temple who looks at a request before the Executive Officer decides: they check that the sale is real, the amount is right and the reason makes sense. They cannot approve it themselves.' : 'Two steps: the finance approver or appointed administrator checks it first, then the Executive Officer approves. With nobody else to check, it goes straight to the Executive Officer.' }),
             // At an EO-final temple the E-ticket administrator is the one who checks first (the verification queue), so name that person.
             await ticketPeople().then(p => active.eoFinal && !p['workflow-verifier']?.length && p['ticketing-administrator']?.length ? { ...p, 'workflow-verifier': p['ticketing-administrator'] } : p)));
         }
@@ -3789,6 +3797,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           const result = await (path.endsWith('/decide') ? ticketing.decideSetting(session, body) : ticketing.changeSetting(session, body));
           return respond(res, 200, { setting: result, drawerUrl: itemUrl(result.id) });
+        }
+        case '/v1/ticketing/items/sankalpa':
+        case '/v1/ticketing/items/sankalpa/decide': {
+          if (!ticketing) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = await (path.endsWith('/decide') ? ticketing.decideSankalpa(session, body) : ticketing.proposeSankalpa(session, body));
+          return respond(res, 200, { sankalpa: result, drawerUrl: itemUrl(result.id) });
         }
         case '/v1/ticketing/items/online':
         case '/v1/ticketing/items/online/decide':

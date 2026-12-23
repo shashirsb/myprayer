@@ -229,9 +229,9 @@ export function todayWork(work: TodayWork, setup: SetupStep[] = [], first?: stri
       '<section class="today-checks"><h2>Your checklist</h2><div data-live="day"></div></section></div>',
     recent: log ? `<section class="today-recent" data-group="moving"><h2>What you did lately</h2><ol class="today-log">${log}</ol>` +
       (moving.length ? `<details class="today-fold"><summary>See every step and its record</summary>${moving.map(t => threadHtml(t, used, true)).join('')}</details>` : '') + '</section>' : '',
-    closed: total ? `<section class="today-closed" id="not-open" data-group="closed"><h2>Services not open yet (${total})</h2><p class="today-note">Press one to see its steps and who does each.</p>` +
+    closed: total ? `<details class="today-closed" id="not-open" data-group="closed"><summary><h2>Other services, not open yet (${total})</h2></summary><p class="today-note">Not part of today's work. Press one to see its steps and who does each.</p>` +
       (yours ? `<h3>Your step is next (${yours})</h3><nav class="today-open" aria-label="Your setup tasks">${mine.map(c => closedHtml(c, mineOf(c.key))).join('')}${extraHtml}</nav>` : '') +
-      (others.length ? `${yours ? `<h3>With someone else (${others.length})</h3>` : ''}<div class="today-open">${others.map(c => closedHtml(c)).join('')}</div>` : '') + '</section>' : '',
+      (others.length ? `${yours ? `<h3>With someone else (${others.length})</h3>` : ''}<div class="today-open">${others.map(c => closedHtml(c)).join('')}</div>` : '') + '</details>' : '',
     parts: `<section class="today-parts" data-group="quiet"><details class="today-fold"><summary>What you do in each service${quiet.length ? ` (${quiet.length})` : ''}</summary>` +
       (quiet.length ? `<div class="today-quiet">${quiet.map(t => threadHtml(t, used, false)).join('')}</div>` : '') +
       `<p class="today-note"><strong>What this view can do</strong><br>Today arranges the work of your current assignment. It uses the same permissions and server checks, and it decides nothing itself. ` +

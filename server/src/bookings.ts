@@ -40,6 +40,8 @@ export type PaymentEvent = {
 export type Booking = {
   id: string; institution: string; jurisdiction?: string; orderId: string; holdId: string; slotId: string; itemId: string; quantity: number;
   unit: PriceSnapshot; totalMinor: number; slot: Hold['slot']; offering: Hold['offering']; status: 'confirmed'; confirmedAt: string;
+  // Sankalpa details given at booking (src/sankalpa.ts); never changed afterwards.
+  sankalpa?: Hold['sankalpa'];
 };
 // Decimal strings keep BSON int64 serials exact in JSON receipts.
 export type TicketRange = { offeringId: string; code: string; first: string };
@@ -63,6 +65,8 @@ export type Receipt = {
   free?: { category: string; count: number }[];
   // M03-01: issued from an online booking (src/public-tickets.ts) rather than at a counter.
   channel?: 'online' | 'assisted';
+  // Sankalpa details given at booking, copied from the hold; printed on the seva ticket and listed for the priest.
+  sankalpa?: Hold['sankalpa'];
 };
 // `key`: the durable, opaque object key in private object storage (src/object-store.ts). No image bytes are ever stored in MongoDB.
 export type ReceiptImage = { key: string; version: number; contentType: 'image/jpeg'; size: number; width: number; height: number; sha256: string;
@@ -218,11 +222,11 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
           const initialCode = (hold.offering.kind === 'darshan' ? 'D' : 'S') + series.slice(4) + '-' + seq;
           const ticketRange = await tx.reserveTickets(order.institution, hold.itemId, initialCode, hold.quantity);
           await tx.insertBooking({ id: bookingId, institution: hold.institution, jurisdiction: hold.jurisdiction, orderId: order.id, holdId: hold.id, slotId: hold.slotId,
-            itemId: hold.itemId, quantity: hold.quantity, unit: hold.unit, totalMinor: hold.totalMinor, slot: hold.slot, offering: hold.offering, status: 'confirmed', confirmedAt: at });
+            itemId: hold.itemId, quantity: hold.quantity, unit: hold.unit, totalMinor: hold.totalMinor, slot: hold.slot, offering: hold.offering, status: 'confirmed', confirmedAt: at, ...(hold.sankalpa ? { sankalpa: hold.sankalpa } : {}) });
           await tx.insertReceipt({ id: receiptId, institution: hold.institution, jurisdiction: hold.jurisdiction, bookingId, orderId: order.id, registryCode, templeName: temple!.name,
             series, seq, number, ticketRange, qr: qrFor(registryCode, number, receiptId), issuedAt: at, quantity: hold.quantity, unitAmountMinor: hold.unit.amountMinor,
             totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot, ...(hold.offering.imageRequired ? { imageRequired: true } : {}),
-            ...(hold.free?.length ? { free: hold.free } : {}), ...(order.channel ? { channel: order.channel } : {}) });
+            ...(hold.free?.length ? { free: hold.free } : {}), ...(order.channel ? { channel: order.channel } : {}), ...(hold.sankalpa ? { sankalpa: hold.sankalpa } : {}) });
           if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'paid', updatedAt: at, bookingId, receiptId, reason: undefined })) throw new Retry();
           await tx.insertLedger(collection('booked', number));
           await tx.append({ actor: source, action: 'ticketing.receipt.issue', outcome: 'allowed', at: now, policyVersion, institution: hold.institution,
@@ -396,6 +400,23 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       const { assignment, personId } = op.actor;
       return order && assignment && roleDecision(assignment, 'ticket.lookup', { institution: order.institution, jurisdiction: order.jurisdiction,
         ...(assignment.station ? { station: assignment.station } : {}) }, personId, op.at) ? order.holdId : null;
+    },
+
+    // The priest's list for one day (sankalpa.read): every paid, not refunded sale of that day whose offering asked for sankalpa details.
+    // Reading it is audited. The details never appear in the gate scan, the Ministry reports or the public ticket check.
+    async sankalpaList(session: string, date: string) {
+      const op = await operation(session, 'ticketing.sankalpa.list');
+      const { assignment, personId } = op.actor;
+      const place = assignment && { id: assignment.institution, jurisdiction: assignment.jurisdiction };
+      if (!assignment || !roleDecision(assignment, 'sankalpa.read', { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, personId, op.at)) {
+        return refuse(op, !assignment ? 'assignment_required' : 'permission_denied', 403, place);
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return refuse(op, 'invalid_date', 400, place);
+      const rows = (await store.receipts(assignment.institution)).filter(r => r.slot.date === date && r.sankalpa && r.status !== 'refunded')
+        .sort((a, b) => a.offeringName.localeCompare(b.offeringName) || a.number.localeCompare(b.number))
+        .map(r => ({ receipt: r.number, offering: r.offeringName, kind: r.kind, quantity: r.quantity, slot: r.slot, sankalpa: r.sankalpa! }));
+      await store.record(event(op, 'allowed', place, undefined, { date, count: rows.length }));
+      return { date, rows, temple: assignment.institution };
     },
 
     // Retrieve only this cashier’s recent sales at this station. Never show the expected till balance.

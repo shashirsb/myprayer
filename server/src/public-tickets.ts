@@ -13,6 +13,7 @@
 // at the DS-1 limit. The number is stored only as a keyed digest, erased after the visit plus the retention days (sweep).
 // Evidence: every public action (allowed and refused) is evidenced on the temple's own chain under the anonymous actor `public:online`; the
 // assisted channel is evidenced under the staff member.
+import { isActive, readEntry } from './sankalpa.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { BookingStore, Order, Receipt } from './bookings.ts';
@@ -30,7 +31,7 @@ import { offeringEligibility } from './offerings.ts';
 import { qrSvg } from './qr-image.ts';
 import type { TempleRecord } from './registry.ts';
 import type { Hold, Slot, SlotStore } from './slots.ts';
-import { isWholeDay, slotStart, slotTimeLabel } from './slots.ts';
+import { isWholeDay, sankalpaOf, slotStart, slotTimeLabel } from './slots.ts';
 import type { CatalogueItem, Tariff } from './ticketing.ts';
 import { localDay, onlineBookable } from './ticketing.ts';
 
@@ -98,7 +99,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     const receipt = b.receiptId ? await link().bookings.receipt(b.receiptId) : null;
     return { booking: b.id, number: b.number, status: b.status, offering: b.offeringName, kind: b.kind, date: b.slot.date, start: b.slot.start, end: b.slot.end,
       quantity: b.quantity, paidCount: b.paidCount, free: b.free, amountMinor: b.amountMinor, expiresAt: b.expiresAt, ...(b.group ? { group: { size: b.group.size } } : {}),
-      ...(b.assistance?.length ? { assistance: b.assistance } : {}), ...(b.reason ? { reason: b.reason } : {}),
+      ...(b.assistance?.length ? { assistance: b.assistance } : {}), ...(b.reason ? { reason: b.reason } : {}), ...(b.sankalpa ? { sankalpa: b.sankalpa } : {}),
       ...(receipt && b.status === 'confirmed' ? { receiptNumber: receipt.number, qr: receipt.qr, qrSvg: qrSvg(receipt.qr, 'QR code for ticket ' + receipt.number), receiptStatus: receipt.status ?? 'confirmed' } : {}) };
   }
   // Brings a booking up to date with its order (paid → confirmed; captured too late → failed, refund due; hold lapsed → expired).
@@ -122,6 +123,8 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     return (ok ? await store.get('ticketBookings', b.id) : await store.get('ticketBookings', b.id)) ?? b;
   }
 
+  // The sankalpa part of a request as sent (for the idempotency fingerprint).
+  const sankalpaInput = (body: Record<string, unknown>) => body.sankalpa && typeof body.sankalpa === 'object' ? body.sankalpa : Object.fromEntries(Object.entries(body).filter(([k, v]) => k.startsWith('sk_') && v !== '' && v !== false));
   // Parse paid places, free entitlements and the group fields against DS-1/DS-2.
   function parseRequest(body: Record<string, unknown>, s: DevoteeSettings) {
     const paid = intIn(body.paid ?? body.quantity, 0, 500);
@@ -170,7 +173,8 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     if (assistance.some(a => !s.settings.assistedNeeds.includes(a))) return refuse('invalid_assistance', 400, slot.id);
     const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : '';
     if (!requestKey) return refuse('request_key_required', 400, slot.id);
-    const print = fingerprint({ slot: slot.id, paid: parsed.paid, free: parsed.free, group: parsed.group ?? null, phone: dc.digest('ticket-phone', phone), assistance });
+    const print = fingerprint({ slot: slot.id, paid: parsed.paid, free: parsed.free, group: parsed.group ?? null, phone: dc.digest('ticket-phone', phone), assistance,
+      ...(sankalpaInput(body) ? { sankalpa: sankalpaInput(body) } : {}) });
     const [earlier] = await store.find('ticketBookings', { institution: temple.id, requestKey }, 1);
     if (earlier) {
       if (earlier.fingerprint !== print) return refuse('request_key_reused', 409, earlier.id);
@@ -186,6 +190,8 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     if (!item || !elig?.eligible) return refuse('offering_not_eligible', 409, slot.id, { reasons: (elig?.reasons ?? ['offering_not_found']).join(',') });
     // Online booking is per offering: only an item approved for it (and not paused by the EO) is bookable by a devotee. Counters are unaffected.
     if (!staff && !onlineBookable(item)) return refuse('offering_not_online', 409, slot.id);
+    const sk = readEntry(item.sankalpa, body);
+    if (sk.invalid) return refuse(sk.invalid, 400, slot.id, { field: sk.invalid });
     const tariff = elig.tariff!;
     const id = randomUUID();
     const expiresAt = new Date(Math.min(now.getTime() + s.settings.publicHoldMinutes * 60_000, Date.parse(startsAt))).toISOString();
@@ -212,7 +218,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
         id, institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, number: `${temple.registryCode}/WEB/${String(seq).padStart(6, '0')}`, seq,
         requestKey, fingerprint: print, channel, slotId: slot!.id, itemId: item!.id, offeringName: item!.name, kind: item!.kind, slot: { date: slot!.date, start: slot!.start, end: slot!.end },
         quantity: parsed.quantity!, paidCount: parsed.paid!, free: parsed.free!, ...(parsed.group ? { group: parsed.group } : {}), ...(assistance.length ? { assistance } : {}),
-        unitAmountMinor: tariff.amountMinor, amountMinor: tariff.amountMinor * parsed.paid!, status: 'reserving', live: true,
+        unitAmountMinor: tariff.amountMinor, amountMinor: tariff.amountMinor * parsed.paid!, status: 'reserving', live: true, ...(sk.entry ? { sankalpa: sk.entry } : {}),
         contact: { digest: dc.digest('ticket-phone', phone), masked: maskPhone(phone) }, recovery: { failures: 0 },
         createdBy: staff?.actor.personId ?? PUBLIC_ACTOR, createdAt: at, expiresAt, retainUntil: addDays(slot!.date, s.settings.contactRetentionDays),
         ...(staff ? { counter: staff.actor.assignment?.station ?? 'helpdesk' } : {}), ...(wl ? { waitlistId: wl.id } : {}),
@@ -240,8 +246,9 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       unit: { tariffId: tariff.id, amountMinor: tariff.amountMinor, effectiveOn: tariff.effectiveOn, approvedBy: tariff.approval!.by, approvedAt: tariff.approval!.at,
         rule: 'approved_at_hold_effective_on_or_before_slot_date' },
       slot: { date: slot.date, start: slot.start, end: slot.end },
-      offering: { name: item.name, kind: item.kind, source: item.source ?? 'local', ...(item.imageAttachmentRequired ? { imageRequired: true } : {}),
+      offering: { name: item.name, kind: item.kind, source: item.source ?? 'local', ...(item.imageAttachmentRequired ? { imageRequired: true } : {}), ...(isActive(item.sankalpa) ? { sankalpa: sankalpaOf(item.sankalpa) } : {}),
         ...(item.definitionId ? { definitionId: item.definitionId, definitionVersion: item.definitionVersion } : {}) },
+      ...(booking.sankalpa ? { sankalpa: booking.sankalpa } : {}),
       createdBy: booking.createdBy, createdAt: at, expiresAt, ...(free.length ? { free } : {}),
     };
     const holdEvent: EvidenceInput = staff ? { ...dc.event(staff, 'allowed', place, hold.id, { slotId: slot.id, quantity: hold.quantity, totalMinor: hold.totalMinor, channel, booking: booking.id }), action: 'ticketing.hold.create' }
@@ -327,7 +334,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
           scheduled.add(date);
           const remaining = await remainingOf(slot, at);
           const online = Math.max(0, Math.min(remaining, onlineLimit(slot, s.settings) - await onlineUsed(store, slot.id, at) - await offeredHeld(store, slot.id, at)));
-          out.push({ slot: slot.id, name: item.name, kind: item.kind, date: slot.date, start: slot.start, end: slot.end, remaining, onlineRemaining: online, amountMinor: pe.tariff.amountMinor });
+          out.push({ slot: slot.id, name: item.name, kind: item.kind, date: slot.date, start: slot.start, end: slot.end, remaining, onlineRemaining: online, amountMinor: pe.tariff.amountMinor, ...(isActive(item.sankalpa) ? { sankalpa: sankalpaOf(item.sankalpa) } : {}) });
         }
       }
       const upiPay = !options.production && !!(await options.tickets.upi?.()?.available(temple.id));
@@ -475,7 +482,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       for (const b of await store.find('ticketBookings', { status: 'awaiting_payment' }, 500)) if (b.expiresAt <= at && (await refresh(b)).status !== 'awaiting_payment') settled++;
       for (const b of (await store.find('ticketBookings', {}, 5000)).filter(x => x.contact && x.retainUntil < today)) {
         const done = await store.transact(async tx => {
-          const ok = await tx.update('ticketBookings', b.id, { version: b.version }, { contactErasedAt: at, version: b.version + 1 }, ['contact']);
+          const ok = await tx.update('ticketBookings', b.id, { version: b.version }, { contactErasedAt: at, version: b.version + 1 }, ['contact', 'sankalpa']);
           if (ok) await tx.append({ ...dc.publicEvent('ticketing.online.contact_erase', 'allowed', { id: b.institution, jurisdiction: b.jurisdiction }, b.id, { number: b.number, retainUntil: b.retainUntil }), actor: 'system:retention', actorType: 'service' });
           return ok;
         });

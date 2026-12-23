@@ -264,7 +264,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   // Pre-GCP batch 6: devotee services. Mobile-number digests use the grievance key (32 bytes outside development).
   const devoteeBase = { ...base, contactKey: options.grievanceKey, tickets: options.tickets ? { ...options.tickets, notices: options.ritualDelivery ? notices : undefined } : undefined };
-  const ticketClosures = makeTicketClosures(store, access, devoteeBase);
+  const ticketClosures = makeTicketClosures(store, access, { ...devoteeBase, notices });
   const publicTickets = makePublicTickets(store, access, { ...devoteeBase, closureNotices: ticketClosures.publicNotices });
   const ticketWaitlist = makeTicketWaitlist(store, access, { ...devoteeBase, publicTickets });
   const queueTokens = makeQueueTokens(store, access, devoteeBase);

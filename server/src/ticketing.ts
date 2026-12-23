@@ -1,4 +1,6 @@
 import { testOnlineOpen } from './test-switches.ts';
+import { isActive, readConfig, sameConfig } from './sankalpa.ts';
+import type { SankalpaConfig } from './sankalpa.ts';
 import { randomUUID } from 'node:crypto';
 import { moduleFor } from './module-approvers.ts';
 import { tariffCheck } from './verification-rules.ts';
@@ -34,6 +36,9 @@ export type CatalogueItem = TempleScope & {
   // evidence trail); resuming needs the DC. A pending or rejected request never changes the approved value.
   online?: { enabled: boolean; decidedAt?: string; suspended?: { by: string; at: string; reason: string } };
   pendingOnline?: { enable: boolean; resume?: boolean; proposedBy: string; proposedAt: string; reason: string; eo?: { by: string; at: string; reason: string } };
+  // Sankalpa details asked at booking (src/sankalpa.ts): off until approved by the EO and then the DC; a pending or rejected request changes nothing.
+  sankalpa?: SankalpaConfig & { decidedAt?: string };
+  pendingSankalpa?: { config: SankalpaConfig; proposedBy: string; proposedAt: string; reason: string; eo?: { by: string; at: string; reason: string } };
   pendingSetting?: { imageAttachmentRequired: boolean; proposedBy: string; proposedAt: string; reason: string; eventId?: string };
 };
 export type OnlineStatus = 'counter_only' | 'approval_pending' | 'enabled' | 'suspended';
@@ -322,6 +327,56 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, base, base.id);
       return { id: base.id, decision, stage, next: decision === 'approve' && stage === 'eo' ? 'district-commissioner' : null,
         status: decision === 'approve' && stage === 'dc' ? (pending.enable ? 'enabled' : 'counter_only') : onlineStatus(base) };
+    },
+    // ---- Sankalpa details for one offering: administrator proposes, the EO approves, the DC approves. ----
+    async proposeSankalpa(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.sankalpa.propose');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const { resource: item } = await permit(op, 'tariff.propose', itemId ? await store.item(itemId) : null, itemId);
+      const config = readConfig(body), reason = clean(body.reason, 250);
+      if (!config) return refuse(op, 'invalid_setting', 400, item, item.id);
+      if (!reason) return refuse(op, 'invalid_setting_reason', 400, item, item.id);
+      if (item.pendingSankalpa) return refuse(op, 'sankalpa_change_pending', 409, item, item.id);
+      if (sameConfig(config, item.sankalpa)) return refuse(op, 'setting_unchanged', 409, item, item.id);
+      await gate(op, item, item.kind, item.id);
+      const audit = event(op, 'allowed', item, item.id, { kind: item.kind, sankalpa: JSON.stringify(config), decisionReason: redactText(reason) });
+      const patch: Partial<CatalogueItem> = { pendingSankalpa: { config, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), reason } };
+      const written = await persist(audit, () => store.settings(item, patch, audit, item.kind));
+      if (written === 'closed') return closed(op, item, item.kind, item.id);
+      if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
+      return { id: item.id, pending: config, next: 'executive-officer' };
+    },
+    async decideSankalpa(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.sankalpa.decide');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const found = itemId ? await store.item(itemId) : null;
+      const pending = found?.pendingSankalpa;
+      const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
+      const reason = clean(body.reason, 250);
+      const stage = pending?.eo ? 'dc' : 'eo';
+      let resource: (CatalogueItem & { initiatorPersonId?: string; amountMinor?: number }) | null = found && { ...found, initiatorPersonId: pending?.proposedBy ?? 'none', amountMinor: 0 };
+      let permission = 'tariff.approve';
+      if (stage === 'dc' && found) {
+        const stateScope = (await modules.settings(found.institution) as { stateScope?: string } | null)?.stateScope ?? op.actor.assignment?.institution ?? '';
+        resource = { ...found, institution: stateScope, initiatorPersonId: pending?.proposedBy ?? 'none', amountMinor: 0 } as typeof resource;
+        permission = 'catalogue.offering.review';
+      }
+      const { decision: authority } = await permit(op, permission, resource, itemId);
+      const base = found!;
+      if (!decision || !reason) return refuse(op, 'invalid_approval_reason', 400, base, base.id);
+      if (!pending) return refuse(op, 'no_sankalpa_change_pending', 409, base, base.id);
+      await gate(op, base, base.kind, base.id);
+      const audit = event(op, 'allowed', base, base.id, { kind: base.kind, stage, decision, sankalpa: JSON.stringify(pending.config), proposedBy: pending.proposedBy,
+        authorityReference: redactText((authority as { authorityReference?: string }).authorityReference ?? ''), decisionReason: redactText(reason) });
+      const at = op.at.toISOString();
+      const patch: Partial<CatalogueItem> = decision === 'reject' ? { pendingSankalpa: undefined }
+        : stage === 'eo' ? { pendingSankalpa: { ...pending, eo: { by: op.actor.personId, at, reason } } }
+        : { pendingSankalpa: undefined, sankalpa: { ...pending.config, decidedAt: at } };
+      const written = await persist(audit, () => store.settings(base, patch, audit, base.kind));
+      if (written === 'closed') return closed(op, base, base.kind, base.id);
+      if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, base, base.id);
+      return { id: base.id, decision, stage, next: decision === 'approve' && stage === 'eo' ? 'district-commissioner' : null,
+        status: decision === 'approve' && stage === 'dc' ? (isActive(pending.config) ? 'asked' : 'not_asked') : stage === 'dc' || decision === 'reject' ? 'unchanged' : 'waiting' };
     },
     // The EO stops online sales of one offering at once (audited; the DC reads it in the trail and on the item). Resuming goes to the DC.
     async suspendOnline(session: string, body: Record<string, unknown>) {

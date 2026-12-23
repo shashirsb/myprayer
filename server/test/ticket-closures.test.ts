@@ -19,7 +19,7 @@ test('closure: proposed, confirmed by a second person, closes slots, releases ho
   const order = await w.order('a', paidHold.id);
   assert.equal((await w.capture('a', order)).json().outcome, 'booked');
   await w.hold('a', 1);
-  const online = (await h.request(`/v1/public/temples/${code}/tickets/book`, '', { slot: w.slot.a, paid: 1, phone: '9876500011', requestKey: rk() })).json();
+  const online = (await h.request(`/v1/public/temples/${code}/tickets/book`, '', { slot: w.slot.a, paid: 1, phone: '9876500011', requestKey: rk(), consent: true })).json();
   assert.equal(online.status, 'awaiting_payment');
   const bHold = await w.hold('b', 1);
   assert.equal((await w.capture('b', await w.order('b', bHold.id))).json().outcome, 'booked');
@@ -52,10 +52,15 @@ test('closure: proposed, confirmed by a second person, closes slots, releases ho
   const refund = [...h.refundStore.refundsById.values()].find(r => r.orderId === order.id)!;
   assert.deepEqual([refund.status, refund.amountMinor], ['pending', order.amountMinor]);
   assert.equal([...h.refundStore.refundsById.values()].filter(r => r.institution === 'syn-temple-b').length, 0);
+  // A devotee who agreed to SMS updates is told once that the unpaid booking was cancelled (queued with the cancellation; a re-run adds nothing).
+  const told = await h.hospitalityStore.find('ritualNotifications', { kind: 'ticket_closure_cancelled' }, 10);
+  assert.equal(told.length, 1, JSON.stringify(told.map(n => n.kind)));
+  assert.match(told[0].body, new RegExp(online.number.replace(/[/]/g, '\\/') + ': the temple is closed on ' + date));
   // Re-running the effect changes nothing (idempotent).
   const again = (await h.request('/v1/ticketing/closures/resume', w.officer.a, { closure: c.id })).json().closure.applied;
   assert.deepEqual([again.holdsReleased, again.bookingsCancelled, again.refunds.length], [2, 1, 1]);
   assert.equal([...h.refundStore.refundsById.values()].filter(r => r.orderId === order.id).length, 1);
+  assert.equal((await h.hospitalityStore.find('ritualNotifications', { kind: 'ticket_closure_cancelled' }, 10)).length, 1, 'a re-run queues no second notice');
   // The devotee's unpaid online booking is cancelled; the public page shows the notice and no bookable slot; new holds are refused.
   assert.equal((await h.request(`/v1/public/temples/${code}/tickets/status`, '', { booking: online.booking })).json().status, 'cancelled');
   const avail = (await h.request(`/v1/public/temples/${code}/tickets?date=${date}`)).json();

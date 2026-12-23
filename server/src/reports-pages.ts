@@ -264,7 +264,7 @@ export function transactionsDoc(t: Transactions): PdfReport {
     tables: [{ columns: [{ label: 'Date', width: 50 }, { label: 'Time', width: 28 }, { label: 'Type', width: 60 }, { label: tw.item, width: 104 }, { label: tw.number, width: 104 },
       { label: 'Ticket numbers', width: 182 }, { label: 'Qty', width: 28, align: 'right' }, { label: tdir === 'out' ? 'Bill' : 'Amount', width: 56, align: 'right' }, { label: tdir === 'out' ? 'Paid' : 'Net', width: 56, align: 'right' },
       { label: 'Mode', width: 44 }, { label: 'Status', width: 50 }], rows }],
-    notes: [tdir === 'out' ? `Deductions kept back (TDS, retention): Rs. ${rs(t.totals.refundMinor)}. Paid = bill less deductions.` : `Refunded: Rs. ${rs(t.totals.refundMinor)}. Net = amount less refunds; cancelled and voided receipts collect nothing.`, ...(t.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
+    notes: [tdir === 'out' ? `Deductions kept back (TDS, retention): ₹ ${rs(t.totals.refundMinor)}. Paid = bill less deductions.` : `Refunded: ₹ ${rs(t.totals.refundMinor)}. Net = amount less refunds; cancelled and voided receipts collect nothing.`, ...(t.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
     signatures, footer: `${t.temple.name} (${t.temple.registryCode}) - ${tw.list.toLowerCase()} ${t.from} to ${t.to}` };
 }
 
