@@ -1,0 +1,90 @@
+# Red Team Phase 3: E-ticketing
+
+Branch `red-team/phase3-e-ticketing`, built on main 70d3dba. One PR. Not deployed, not merged. Everything below used synthetic data only, in the isolated Red Team stack
+(MongoDB 27117, ClickHouse 8223, SeaweedFS 8333, server 8231, TLS 8232). Journeys are in `server/dev/red-team/phase3/`; every report, screenshot, generated ticket and PDF is in this folder.
+
+Model log: Sonnet 5.5 did the research, build and browser testing (the plan said Fable for research; Shashi's standing rule of 2026-12-20 makes Sonnet the default). ChatGPT (Red Team Lead) approved the plan, each new piece of work before it started, and the order of the final plan.
+
+## What E-ticketing can do now (all through the real approval workflow)
+
+Only E-ticketing was opened, by the real chain: the administrator asks, the Executive Officer asks the District Commissioner, the District Commissioner approves, the administrator sets up counters, printers and offerings, the Ministry approves the offerings, the Executive Officer approves the prices. Nothing else was activated at the golden temple.
+
+| Area | Result |
+|---|---|
+| Counter sale | Cash, UPI (simulated) and card, single tickets and a group of ten; quick-print tiles and number pad; "Received" for cash; print after the face check; receipt and ticket documents saved and their QR codes read back |
+| Gate | First scan lets in, second scan refused as already used, made-up code refused, two gates at the same instant admit one person, recent scans list |
+| Reprints | Cashier asks, the Executive Officer alone decides (ED-1), the old QR stops at once, the new copy is marked duplicate, no new revenue |
+| Refunds | Whole order only (owner decision), finance check then Executive Officer; delegated approval, take-back, expiry; role ownership when the officer is replaced |
+| Online booking | Temple switch (EO asks, DC approves) plus a tick on each offering (administrator proposes, EO approves, DC approves; EO may pause at once, resuming needs the DC). Counter sales are not affected. Existing tickets and payments in progress keep working when the switch is off |
+| Other paid public pages | Donations, deity booking, paid prasada, stays and amenity booking FAIL CLOSED: every new paid reservation is refused until each gets its own tick (DD-31) |
+| Reports | Collection register (summary, transactions, CSV, A4 print sheet, downloadable PDF with Kannada banner and signature labels), Ministry roll-up, and a new E-ticket operations page (below) |
+| Two temples | One person (Ravi Kumar) works at both; Temple Six has no counter or gate, its pages say "not open yet", its public pages refuse, a golden sale page is unreachable from Six's EO |
+| Concurrency | Two cashiers race for the last place (5 rounds, one winner each time), double tap, four simultaneous "Received", three simultaneous UPI confirmations, payment after the hold ended, price change mid-booking, restart with a UPI payment outstanding, slot that has ended, serials gapless and unique |
+
+## New in this phase (product code)
+
+* Online booking module and per-offering tick (`ticketing.ts`, `devotee-http.ts`, `public-tickets.ts`, `module-catalogue.ts`), fail-closed public pages for the modules without a tick yet.
+* **E-ticket operations report** at `/temple/ticket-reports` (`eticket-ops-page.ts`, three read-only service methods, a link on Reports today). Sections: admission and footfall by day (refused scans with the reason, offline admissions, by gate), days and places (limit, taken, held, left, used), counters and payment methods (both splits add up to the collection register, stated on the page), gate exceptions, reprints with what happened to the old copy. Checked on real sales: 4 receipts, ₹5,600, cash 2 / card 1 / UPI 1, matching the register. Screenshot: `shots/eticket-operations-report.png`.
+* **Register PDF in Kannada** (`reports-pdf.ts`, pdfkit with embedded Noto Sans Kannada): banner, signature labels, header on every page, page x of y. Looked at as an image: `reports/eticket-register-page1.png`. Journey 6 check B4b now asserts it (the earlier finding ET-R2 is closed).
+* Registry fix found by journey 8: an expired hand-over seat counted as the Executive Officer and blocked replacing the officer; hand-over seats no longer count as incumbent, and the outgoing officer's hand-overs end when the officer is replaced.
+* Ticket serial exhaustion: MongoDB refuses a counter increment past the end of the range and leaves the counter unchanged (proved on the real database, `serial-overflow-probe.mjs`); the service now reports it as `ticket_serial_exhausted`. No wrap, no repeat.
+* Smaller fixes: invisible tick on the Today header (white on black now), the Ministry "Offering revisions" page crashed on the Red Team stack (`catalogueWrite` was not wired in `dev/local-stack.ts`; main.ts and demo.ts were fine), guides and workflow entries for the online-booking forms and the new report.
+
+## Results (final clean rebuilds)
+
+| Journey | What | Result |
+|---|---|---|
+| Phase 1 journeys A, B and Phase 2 journey 1 | rebuild of the golden temple | 26, 38, 30 pass |
+| Phase 3 journey 1 | activation, counter, cashier, three tickets | 43/43 |
+| journey 2 | cash, UPI, card, group of ten | 18/18 |
+| journey 3 | gate and reprint | 19/19 |
+| journey 4 | refunds, finance page, DC page | 14/14 |
+| journey 5 and 5b | online booking switch and public booking | 23/23, 11/11 |
+| journey 6 | reports and PDFs | 18/18 |
+| setup6, journeys 1 and 2 at Temple Six | second temple | 9/9, 43/43, 18/18 |
+| journey 7 | two-temple isolation | __J7__ |
+| journey 8 | delegated refund approval, officer replacement | 21/21 |
+| journey 9 | concurrency and lifecycle | 17/17 |
+| journey 10 | first-time-user walkthrough, five roles | __J10__ |
+| Phase 2 journeys 2, 7, 8, 11 (second fresh golden) | identity and access obligations | __P2__ |
+| Server suite | `MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts` | __SUITE__ |
+
+New unit tests: `eticket-ops-page`, `online-booking-gate`, `online-item-flow` (real rules, harness shortcut off), `reports` (PDF fonts and Kannada). Thirteen existing tests were broken by the new rules and were repaired, none skipped: the e-ticket role contract was re-recorded (only additions: the Online booking card and the item tick), the module count is 21, the dev fixtures leave Online booking off, workflow guides know the new forms, and older public-booking tests use the test harness shortcut (`MYPRAYER_TEST_ONLINE_BOOKING=open`, set only by `test/demo-harness.ts`).
+
+## First-time-user walkthrough (journey 10)
+
+Five people (administrator, cashier, gate worker, Executive Officer, District Commissioner) each signed in on a clean browser profile and opened every link of their own menu, one click each, no typed addresses. Measured per page: it opens, has something to do, no colour outside black, white, red and yellow (0 found), readable contrast (0 faint after the tick fix), one type family (Plus Jakarta Sans). Findings, with where they are:
+
+1. **Hard words** on pages a first-time person meets: "Workflow Verifier" (Refunds), "instrument" and "provisional" (Policies, Devotee), "jurisdiction" (Today for cashier, gate worker, EO; Ministry registry pages), "reconcile" (Today), "ledger" (Finance). These are the department's vocabulary, so they are listed, not renamed (DD-19 covers the officer title).
+2. The cashier lands straight on a sell screen with no explanation text. Fast for the practised cashier; a first-day cashier has only the words "Ready to sell".
+3. Hidden prerequisite: a cashier cannot sell until an administrator has registered and assigned a printer to the counter. The page says "Check counter setup" but not who does it.
+4. Support dependency: sign-in needs a photo enrolled by the Executive Officer first, and the temporary password needs an administrator.
+5. The Executive Officer's Today board still nags "Ask to open Donations and hundi" at a temple that only opened E-tickets.
+6. The Ministry "Offering revisions" page crashed on the Red Team stack (fixed, see above).
+
+## Known gaps and what was not done
+
+* Refund is whole order only (accepted by the owner: no cancel policy).
+* Online-versus-counter race for the last place was not run as a browser race; the online share is a percentage of the capacity, covered by journeys 5/5b and the existing slot tests.
+* Tills-enabled temples were not exercised in the browser this phase (existing tests `counter-tills`; the tills browser test hangs on main, a known open item).
+* Emergency closure, a suspended offering allowing reprints of paid tickets, and offline gate reconciliation are covered by existing unit tests (`ticket-closures`, `gate-devices`, `admission`, `gate-exceptions`) in the full suite, not re-driven in the browser.
+* Per-item online ticks for donations, deity booking and paid prasada are deferred; those pages fail closed (DD-31).
+* Physical thermal printer and real face 2FA are deferred by agreement.
+* The Register PDF prints the rupee as "Rs." (the Latin font has no rupee sign); DD-33.
+
+## Decisions recorded
+
+DD-26 to DD-33 in `red-team/DEPARTMENTAL-DECISIONS.md`: no tills by default, no cancel policy, Executive Officer alone decides reprints and gate exceptions, the online booking switch and the per-offering tick, other paid public pages closed, the operations report, the Kannada PDF. ChatGPT's provisional policies that the owner declined (devotee self-cancel before cutoff, per-ticket cancel, tills enabled by default) were not built.
+
+## How to run
+
+```
+red-team/start.sh                       # stack (MONGOD, CLICKHOUSE, WEED env as in red-team/README)
+node server/dev/red-team/phase3/warmup.mjs
+MYPRAYER_MINISTRY_APPROVALS=cascade node server/dev/red-team/phase3/journey1.mjs ... journey6.mjs
+node server/dev/red-team/phase3/setup6.mjs
+node server/dev/red-team/phase3/journey7.mjs          # right after setup6, BEFORE Temple Six journey 1 opens E-tickets there
+TEMPLE=six node server/dev/red-team/phase3/journey1.mjs ... journey2.mjs, journey8.mjs, journey9.mjs
+node server/dev/red-team/phase3/journey10.mjs
+```
+Re-running the Phase 1 and 2 journeys rewrites their evidence: `git checkout -- red-team/phase1 red-team/phase2` before committing.

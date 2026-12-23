@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-23T03:21:39.065Z",
+ "ranAt": "2026-12-23T05:53:56.939Z",
  "results": [
   {
    "name": "I0 Temple Six has a registry code and the golden temple still lists E-tickets as open",
@@ -15,7 +15,8 @@
   },
   {
    "name": "I3 Temple Six (module closed): counter, catalogue and refund pages say \"not open yet\", offer no way to add, sell or refund, and the gate page does not exist",
-   "ok": true
+   "ok": false,
+   "info": "[[\"/temple/counter\",[],\"Temple workspace | E-tickets | Find a sale | Focused view | Find a sale | Synthetic Sixth Temple | Assign tickets · Choo\"],[\"/temple/catalogue\",[\"/v1/ticketing/items\"],\"Focused view | Tickets and prices | Every darshan and seva the temple sells, with the one thing it needs next. | All 3 i\"],[\"/temple/refunds\",[],\"Focused view | Refunds | Refunds for this temple | No refund requests waiting | Requests go to the Executive Officer. Tw\"]]"
   },
   {
    "name": "I4 public ticket page: golden temple opens, Temple Six (module closed) does not",
@@ -91,13 +92,11 @@
   }
  ],
  "errors": [
-  "404 https://localhost:8232/temple/gate",
   "409 https://localhost:8232/temples/TR-KARNATAKA-000002/tickets",
   "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000002/tickets/availability?date=2026-12-24",
   "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000002/tickets/book",
-  "403 https://localhost:8232/temple/counter/holds/bac7a19b-3b04-4b0e-810e-8cff85164199",
-  "403 https://localhost:8232/temple/counter/holds/bac7a19b-3b04-4b0e-810e-8cff85164199",
-  "409 https://localhost:8232/v1/users/bring",
+  "403 https://localhost:8232/temple/counter/holds/2d1e34e3-2781-4098-82a1-9f3297f34143",
+  "403 https://localhost:8232/temple/counter/holds/2d1e34e3-2781-4098-82a1-9f3297f34143",
   "404 https://localhost:8232/temple/gate",
   "404 https://localhost:8232/temple/counter"
  ]

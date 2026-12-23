@@ -40,7 +40,8 @@ check('B3 the PDF has lines for the preparer, the accountant and the Executive O
 await go(eo, `/temple/reports/register?report=summary&${q}`);
 const sheet = await eo.evaluate(() => { const e = document.querySelector('.rc-sheet'); return e ? { kn: (e.textContent.match(/[\u0C80-\u0CFF]/g) ?? []).length, text: e.textContent.replace(/\s+/g, ' ') } : null; });
 check('B4 the A4 print sheet carries the department heading in Kannada and "Prepared by" names the person, not a login', !!sheet && sheet.kn > 50 && /Prepared by\s*Meera Rao/.test(sheet.text), sheet ? sheet.text.slice(0, 300) : 'no sheet');
-check('B4b (finding ET-R2) the plain Register (PDF) download on Reports today is English only; Kannada is on the print sheet (embedding a Kannada font in the dependency-free writer is not built)', !/[\u0C80-\u0CFF]/.test(txt), 'the PDF now has Kannada');
+let fontsOut = ''; try { fontsOut = execFileSync('pdffonts', [out + 'eticket-register.pdf']).toString(); } catch (e) { fontsOut = String(e); }
+check('B4b (finding ET-R2, fixed) the downloadable Register PDF carries the Kannada heading in an embedded Kannada font, and the English figures stay readable', (txt.match(/[\u0C80-\u0CFF]/g) ?? []).length > 30 && /NotoSansKannada/.test(fontsOut) && /5,750\.00/.test(txt), fontsOut + ' ' + txt.slice(0, 200));
 const csv = await fetchFile(eo, `/temple/reports/report.csv?report=summary&${q}`); const csvText = Buffer.from(csv.b64, 'base64').toString('utf8'); writeFileSync(out + 'eticket-register.csv', csvText);
 check('B5 the CSV opens in Excel: header row, one row per offering, same totals as the page', csv.status === 200 && /Abhisheka/.test(csvText) && /5750|5,750/.test(csvText.replace(/"/g, '')) && csvText.split('\n').length >= 5, csvText.slice(0, 400));
 const pdf2 = await fetchFile(eo, `/temple/reports/report.pdf?report=transactions&${q}`); writeFileSync(out + 'eticket-transactions.pdf', Buffer.from(pdf2.b64, 'base64'));
