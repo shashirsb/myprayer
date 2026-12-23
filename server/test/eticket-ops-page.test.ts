@@ -9,7 +9,7 @@ test('both reconciliation splits add up to the register total, refunds included'
   const rows = [row('cash', 'Counter 1', 10000, 0, 2), row('upi', 'Counter 1', 5000), row('cash', 'Counter 2', 2500, 2500), row('card', '', 7000)];
   const { body } = eticketOpsPage(data({ rows }));
   assert.match(body, /data-ops-reconcile="4:22000"/);
-  const totals = [...body.matchAll(/<tr class="report-total"><th scope="row">Total<\/th>((?:<td class="num">[^<]*<\/td>){5})/g)].map(m => [...m[1].matchAll(/>([^<]*)</g)].map(x => x[1]));
+  const totals = [...body.matchAll(/<tr class="report-total"><th scope="row">Total<\/th>((?:<td class="num">[^<]*<\/td>){5})/g)].map(m => [...m[1].matchAll(/<td class="num">([^<]*)<\/td>/g)].map(x => x[1]));
   assert.equal(totals.length, 2);
   for (const t of totals) assert.deepEqual(t, ['4', '5', '₹245', '₹25', '₹220']);
   assert.match(body, /Online or assisted/);
