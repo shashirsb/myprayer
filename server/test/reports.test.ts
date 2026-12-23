@@ -134,6 +134,7 @@ test('the PDF writer makes a valid multi-page document with the Kannada font emb
   assert.equal(s.slice(0, 5), '%PDF-');
   const pages = Number(/\/Count (\d+)/.exec(s)![1]);
   assert.ok(pages >= 3, 'rows flow onto further pages');
+  assert.ok(pdfHas(pdf, 'Page 1 of ' + pages), 'every page has its number out of the total');
   assert.ok(pdfFonts(pdf).some(f => /NotoSansKannada-Regular/.test(f)), 'the Kannada font is embedded (the banner and Kannada text)');
   assert.ok(pdfFonts(pdf).some(f => /NotoSansKannada-Bold/.test(f)));
   const xref = Number(/startxref\n(\d+)/.exec(s)![1]);

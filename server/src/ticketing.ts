@@ -1,3 +1,4 @@
+import { testOnlineOpen } from './test-switches.ts';
 import { randomUUID } from 'node:crypto';
 import { moduleFor } from './module-approvers.ts';
 import { tariffCheck } from './verification-rules.ts';
@@ -38,8 +39,8 @@ export type CatalogueItem = TempleScope & {
 export type OnlineStatus = 'counter_only' | 'approval_pending' | 'enabled' | 'suspended';
 export const onlineStatus = (item: Pick<CatalogueItem, 'online' | 'pendingOnline'>): OnlineStatus =>
   item.online?.enabled ? (item.online.suspended ? 'suspended' : 'enabled') : item.pendingOnline?.enable ? 'approval_pending' : 'counter_only';
-// The test harness (test/demo-harness.ts) treats every item as approved for online so older tests need not repeat the proposal, EO and DC steps; a real stack never sets this.
-export const onlineBookable = (item: Pick<CatalogueItem, 'online'>) => process.env.MYPRAYER_TEST_ONLINE_BOOKING === 'open' || (!!item.online?.enabled && !item.online.suspended);
+// Automated tests may arm a shortcut (src/test-switches.ts) so older tests need not repeat the proposal, EO and DC steps; no running server can arm it.
+export const onlineBookable = (item: Pick<CatalogueItem, 'online'>) => testOnlineOpen() || (!!item.online?.enabled && !item.online.suspended);
 export type Tariff = TempleScope & {
   workflowCheck?:Stamp;
   id: string; itemId: string; amountMinor: number; effectiveOn: string; proposedBy: string; proposedAt: string;

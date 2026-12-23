@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-process.env.MYPRAYER_ONLINE_ITEM_AREAS = '';   // a real stack's setting, whatever the harness default
+import { armTestSwitches } from '../src/test-switches.ts';
+armTestSwitches({});   // real rules, whatever the harness default
 const { devoteePublicGet, devoteePublicPost } = await import('../src/devotee-http.ts');
 
 const world = (open: boolean) => { const calls: string[] = [];
@@ -40,4 +41,15 @@ test('fail closed: giving, stays and amenity bookings are refused even with the 
     const p: any = await devoteePublicGet(h, `/temples/T1/${area}`, new URLSearchParams()); assert.equal(p?.status, 409); assert.match(p.html, /Not available online yet/);
   }
   assert.deepEqual(calls, []);
+});
+
+test('no environment variable can switch the test shortcuts on: only test code can arm them', async () => {
+  process.env.MYPRAYER_TEST_ONLINE_BOOKING = 'open'; process.env.MYPRAYER_ONLINE_ITEM_AREAS = 'giving,stays,amenity-booking';
+  try {
+    const { onlineBookable } = await import('../src/ticketing.ts');
+    assert.equal(onlineBookable({}), false);
+    const { h } = world(true);
+    assert.equal((await devoteePublicPost(h, '/v1/public/temples/T1/giving/give', {}) as any).body.error, 'offering_not_online');
+    const closed = await (await import('../src/hospitality-services.ts')).makeHospitalityServices ? true : false; assert.ok(closed);
+  } finally { delete process.env.MYPRAYER_TEST_ONLINE_BOOKING; delete process.env.MYPRAYER_ONLINE_ITEM_AREAS; }
 });

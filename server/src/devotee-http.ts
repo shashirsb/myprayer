@@ -1,6 +1,7 @@
 // Pre-GCP batch 6: HTTP surface of the devotee-services features. http.ts calls these at four points: public GET pages and reads, public POST
 // actions (same portal origin, JSON only, anonymous), the staff POST routes (spread into hospitalityRoutes) and the temple pages under
 // /temple/devotee. Every service authorizes and evidences; this file only maps paths to calls.
+import { testOnlineAreas } from './test-switches.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
@@ -22,8 +23,8 @@ export const queueUrl = devoteeUrl + '/queue';
 // Online booking is item by item: an item (a ticket, a gift, a stay, a service) is offered online only when its own "Enable for online booking" tick was
 // proposed, approved by the EO and approved by the DC. Only tickets have that tick so far. Until the others get theirs, the public giving, stays and
 // amenity endpoints FAIL CLOSED: they refuse every new paid reservation, whatever the temple-wide switch says (Red Team Phase 3, ChatGPT 2026-12-23).
-// Test worlds and previews that exercise those services directly may list more areas in MYPRAYER_ONLINE_ITEM_AREAS; a real stack never sets it.
-const onlineItemAreas = { has: (area: string) => area === 'tickets' || (process.env.MYPRAYER_ONLINE_ITEM_AREAS ?? '').split(',').includes(area) };
+// Test code may arm more areas (src/test-switches.ts); no running server can.
+const onlineItemAreas = { has: (area: string) => area === 'tickets' || testOnlineAreas().includes(area) };
 const notOnlineYet = (page: boolean) => page ? { status: 409, html: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not available online yet</title><main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Not available online yet</h1><p>This is not offered for online booking at this temple yet. Please ask at the temple.</p></main>' } : { status: 409, json: { error: 'offering_not_online' } };
 
 const onlineClosedPage = (code: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Online booking is not open</title><main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Online booking is not open</h1><p>This temple has not opened online booking yet. Please book at the temple counter.</p><p><small>${code.replace(/[<>&"]/g, '')}</small></p></main>`;

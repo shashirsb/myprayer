@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-process.env.MYPRAYER_TEST_ONLINE_BOOKING = 'real';
+import { armTestSwitches } from '../src/test-switches.ts';
 const { eticketWorld } = await import('./eticket-world.ts');
+armTestSwitches({});   // the world's harness armed the shortcuts; this test needs the real rules
 const { onlineBookable, onlineStatus } = await import('../src/ticketing.ts');
 
 test('an offering is counter-only until the administrator proposes, the EO approves and the DC approves; then it can be paused and resumed', async () => {
