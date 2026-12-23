@@ -1,0 +1,20 @@
+{
+ "ranAt": "2026-12-23T16:46:54.306Z",
+ "results": [
+  {
+   "name": "T0 The Temple Six EO signs in",
+   "ok": true
+  },
+  {
+   "name": "S4 Priya Nair (syn-six-priya) exists with seat(s) accountant",
+   "ok": true
+  },
+  {
+   "name": "S4 Suresh Iyer (syn-six-suresh) exists with seat(s) appointed-administrator",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/users/add"
+ ]
+}

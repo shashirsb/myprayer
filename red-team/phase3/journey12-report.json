@@ -1,0 +1,31 @@
+{
+ "ranAt": "2026-12-23T15:08:13.166Z",
+ "note": "local payment simulator only",
+ "results": [
+  {
+   "name": "D0 the gate phone is enrolled with a one-time code from the administrator",
+   "ok": true
+  },
+  {
+   "name": "D1 with no connection a scan is held as PENDING and nobody is admitted",
+   "ok": true
+  },
+  {
+   "name": "D2 three scans (one ticket twice) wait on the phone",
+   "ok": true
+  },
+  {
+   "name": "D3 after reconnecting, the pending scans are confirmed: A and B admitted once, the repeat of A and the one admitted elsewhere (C) are refused",
+   "ok": true
+  },
+  {
+   "name": "D4 no ticket was admitted twice anywhere (one admission per ticket)",
+   "ok": true
+  },
+  {
+   "name": "D5 the operations report counts the offline-confirmed admissions and the refused repeats (gate exceptions section)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

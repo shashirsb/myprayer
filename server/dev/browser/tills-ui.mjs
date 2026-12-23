@@ -1,4 +1,6 @@
 // Chrome journey for M04-02 ticket-counter cash tills (pre-GCP batch 2) against its own local demo (synthetic roster, synthetic payments;
+// NOTE (Red Team Phase 3): the 30 s "hang" this script used to show was an unanswered beforeunload dialog (the drawer's unsaved-form guard), now answered in as().
+// Its selectors predate the CR-1/CR-2 till page redesign (cards th-*); the browser coverage of the whole till lifecycle now lives in dev/red-team/phase3/journey15.mjs.
 // isolated development only). Setup through the APIs (two-person module activation, an approved darshan with a slot in temples A and B), then
 // in the browser: the supervisor issues a float on the tills page (self-issue and over-limit refused in the form) → the cashier sees the float
 // blind, miscounts (disputed) → the supervisor cancels and issues again → the cashier accepts → cash sales from the hold drawer (cash chosen,
@@ -28,11 +30,14 @@ const check = async (name, fn) => { try { await fn(); results.push({ name, ok: t
 }
 const ist = n => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + n * 86400000));
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
-const errors = [], shotsTaken = [];
+const errors = [], shotsTaken = [], dialogs = [];
 async function as(login, assignment) {
   const page = await (await browser.createBrowserContext()).newPage();
   await page.setViewport({ width: 1440, height: 900 });
   page.on('pageerror', e => errors.push(login + ': ' + String(e)));
+  // The drawer warns before leaving a form with unsaved entries (a beforeunload dialog). A person would answer it; the test answers "leave", because an
+  // unanswered dialog freezes the page and the navigation waits for ever (which looked like a crashed Chrome).
+  page.on('dialog', dialog => { dialogs.push(login + ': ' + dialog.type()); dialog.accept().catch(() => {}); });
   await page.goto(base + '/staff/sign-in', { waitUntil: 'load' });
   for (let i = 0; i < 3; i++) {
     const s = await page.evaluate(async (l, p) => (await fetch('/v1/dev/sign-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: l, password: p }) })).status, login, password);

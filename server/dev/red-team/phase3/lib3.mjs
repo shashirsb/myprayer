@@ -17,8 +17,8 @@ export const as = async (b, who, errs = []) => { const p = await newPage(b, errs
 export const links = p => p.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href') + ' | ' + a.innerText.trim().slice(0, 40)).filter(x => !/^#/.test(x)));
 export const jsClick = (p, sel) => p.$eval(sel, e => e.click());
 
-export const sixPw = { dc: dcPassword, eo: 'Quartz-Lantern-Harbor-6001a!', arjun: 'Quartz-Lantern-Harbor-6002b!', lakshmi: 'Quartz-Lantern-Harbor-6003c!', ravi: 'Quartz-Lantern-Harbor-6004d!', kavya: 'Quartz-Lantern-Harbor-6005e!' };
-export const sixLogins = { dc: 'syn-girish-bhat', eo: 'syn-six-eo', arjun: 'syn-six-arjun', lakshmi: 'syn-six-lakshmi', ravi: 'syn-six-ravi', kavya: 'syn-six-kavya' };
+export const sixPw = { dc: dcPassword, eo: 'Quartz-Lantern-Harbor-6001a!', arjun: 'Quartz-Lantern-Harbor-6002b!', lakshmi: 'Quartz-Lantern-Harbor-6003c!', ravi: 'Quartz-Lantern-Harbor-6004d!', kavya: 'Quartz-Lantern-Harbor-6005e!', priya: 'Quartz-Lantern-Harbor-6006f!', suresh: 'Quartz-Lantern-Harbor-6007g!' };
+export const sixLogins = { dc: 'syn-girish-bhat', eo: 'syn-six-eo', arjun: 'syn-six-arjun', lakshmi: 'syn-six-lakshmi', ravi: 'syn-six-ravi', kavya: 'syn-six-kavya', priya: 'syn-six-priya', suresh: 'syn-six-suresh' };
 export const pw = six ? sixPw : pw0;
 export const logins = six ? sixLogins : logins0;
 export const SIX = six;

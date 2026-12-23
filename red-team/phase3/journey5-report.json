@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-23T13:17:58.183Z",
+ "ranAt": "2026-12-23T14:59:17.057Z",
  "results": [
   {
    "name": "A1 Online booking is off by default: the public page says it is not open (no generic error)",
@@ -98,7 +98,7 @@
   "409 https://localhost:8232/temples/TR-KARNATAKA-000001/tickets",
   "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets",
   "403 https://localhost:8232/temple/modules",
-  "403 https://localhost:8232/temple/catalogue/items/c75c6ed1-6c34-4ca5-b84f-7020d4edb05b",
-  "403 https://localhost:8232/temple/catalogue/items/c75c6ed1-6c34-4ca5-b84f-7020d4edb05b"
+  "403 https://localhost:8232/temple/catalogue/items/ee7f2f1d-189a-4bd3-8f38-1d24f8d8230d",
+  "403 https://localhost:8232/temple/catalogue/items/ee7f2f1d-189a-4bd3-8f38-1d24f8d8230d"
  ]
 }

@@ -1,0 +1,120 @@
+{
+ "ranAt": "2026-12-23T15:32:13.183Z",
+ "truth": {
+  "receipts": 19,
+  "gross": 1225000,
+  "tickets": 24,
+  "admitted": 8,
+  "refused": 7,
+  "offlineAdmitted": 2,
+  "unused": 16,
+  "reprints": 1
+ },
+ "results": [
+  {
+   "name": "A1 the register page shows the day's gross collections exactly as the receipts add up",
+   "ok": true
+  },
+  {
+   "name": "A2 the CSV adds up to the same gross collected as the receipts",
+   "ok": true
+  },
+  {
+   "name": "A3 the PDF shows the same gross collected as the CSV and the records",
+   "ok": true
+  },
+  {
+   "name": "A4 the PDF carries the temple name, registry code, period and the person who generated it",
+   "ok": true
+  },
+  {
+   "name": "A5 the PDF has page numbers (\"Page 1 of N\") and a footer on each page",
+   "ok": true
+  },
+  {
+   "name": "A6 the PDF states that amounts are in rupees (₹ sign where the font carries it)",
+   "ok": true
+  },
+  {
+   "name": "A7 the Kannada font is embedded and the heading renders in Kannada",
+   "ok": true
+  },
+  {
+   "name": "A8 temple identity: the logo appears on the PDF whenever the temple has one (this temple has none, so the PDF shows the name and code only)",
+   "ok": true
+  },
+  {
+   "name": "A9 the every-transaction PDF is paginated \"Page n of N\" for all pages and its rows equal the receipts of the day",
+   "ok": true
+  },
+  {
+   "name": "B1 footfall: admitted equals the admissions recorded",
+   "ok": true
+  },
+  {
+   "name": "B2 footfall: the refused count equals the refused scans, and offline admissions are counted apart",
+   "ok": true
+  },
+  {
+   "name": "B3 reconciliation: counter x payment-method totals equal the register (receipt count and net)",
+   "ok": true
+  },
+  {
+   "name": "B4 each payment method on the page matches the orders paid with it",
+   "ok": true
+  },
+  {
+   "name": "B5 the counter lines add up to the same total as the method lines",
+   "ok": true
+  },
+  {
+   "name": "B6 slot utilisation lists the offerings of the day with places used, and no row uses more than its limit",
+   "ok": true
+  },
+  {
+   "name": "B7 issued, used and unused tickets: issued equals the tickets recorded and unused = issued - admitted",
+   "ok": true
+  },
+  {
+   "name": "B8 reprints and invalidated QR: each reprint on record is listed with its ticket number",
+   "ok": true
+  },
+  {
+   "name": "B9 gate exceptions on record are listed",
+   "ok": true
+  },
+  {
+   "name": "B10 the operations report offers a download (CSV) or says it is a page only",
+   "ok": true
+  },
+  {
+   "name": "C1 the A4 print sheet shows the department heading in Kannada and signature lines, and names the preparer",
+   "ok": true
+  },
+  {
+   "name": "C2 the print sheet shows the period and the rupee sign",
+   "ok": true
+  },
+  {
+   "name": "D1 the District Commissioner reports page opens and lists this temple",
+   "ok": true
+  },
+  {
+   "name": "D2 a request naming another temple's code still returns only this temple's figures",
+   "ok": true
+  },
+  {
+   "name": "D3 the audit trail holds the sale, print, gate scan and refund-request events for the day",
+   "ok": true
+  },
+  {
+   "name": "D4 lineage: every paid order of the day traces to a hold and a receipt, and every ticket to a receipt, order and slot",
+   "ok": true
+  },
+  {
+   "name": "D5 payment telemetry: payment events are recorded for card/UPI/online payments (count shown)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}
