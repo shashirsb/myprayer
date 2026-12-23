@@ -2043,6 +2043,7 @@ body.app .page-head .module-line[data-tone=warn]{border-color:#e2c36b;background
 body.app .page-head .module-line strong{font-weight:650}
 body.app .page-head .module-line a{color:inherit;font-weight:600;text-underline-offset:2px;margin-left:4px}
 body.app .page-head .module-line .module-tick{display:inline;width:auto;height:auto;background:none;color:inherit;border:0;font-size:12px}
+.thread-head .module-line .module-tick{color:#fff}
 body.app .page-head .module-line span{color:inherit;opacity:.85}
 body.app .page-head .module-line{margin:10px 0 0}
 /* Drawers: the same help pills; an open one expands in place. */

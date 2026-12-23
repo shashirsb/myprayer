@@ -238,6 +238,23 @@
      "method": "post",
      "fixed": {
       "requestKey": "{key}",
+      "module": "onlinebooking",
+      "to": "active"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      }
+     }
+    },
+    {
+     "action": "/v1/modules/requests",
+     "method": "post",
+     "fixed": {
+      "requestKey": "{key}",
       "module": "oversight",
       "to": "active"
      },
@@ -493,6 +510,21 @@
    "status": 200,
    "forms": [
     {
+     "action": "/v1/ticketing/items/online",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}",
+      "enable": "yes"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
      "fixed": {
@@ -558,6 +590,21 @@
      "method": "post",
      "fixed": {
       "item": "{item no price}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/online",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}",
+      "enable": "yes"
      },
      "fields": {
       "reason": {
@@ -643,6 +690,21 @@
      }
     },
     {
+     "action": "/v1/ticketing/items/online",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}",
+      "enable": "yes"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
      "fixed": {
@@ -703,6 +765,21 @@
   "/temple/catalogue/items/{item with the Ministry}": {
    "status": 200,
    "forms": [
+    {
+     "action": "/v1/ticketing/items/online",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}",
+      "enable": "yes"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
     {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
@@ -1301,6 +1378,7 @@
     "/temple/catalogue/items/{item no price}",
     "/temple/catalogue/items/{item no price}/slots",
     "/temple/catalogue/items/{item price asked}",
+    "/temple/catalogue/items/{item price asked}#pending-tariff",
     "/temple/catalogue/items/{item price asked}/slots",
     "/temple/catalogue/items/{item with the Ministry}",
     "/temple/catalogue/items/{item with the Ministry}/slots",
@@ -1714,6 +1792,21 @@
    "status": 200,
    "forms": [
     {
+     "action": "/v1/ticketing/items/online",
+     "method": "post",
+     "fixed": {
+      "item": "{item approved}",
+      "enable": "yes"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
      "fixed": {
@@ -1785,6 +1878,21 @@
      "method": "post",
      "fixed": {
       "item": "{item no price}"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/ticketing/items/online",
+     "method": "post",
+     "fixed": {
+      "item": "{item no price}",
+      "enable": "yes"
      },
      "fields": {
       "reason": {
@@ -1875,6 +1983,21 @@
      }
     },
     {
+     "action": "/v1/ticketing/items/online",
+     "method": "post",
+     "fixed": {
+      "item": "{item price asked}",
+      "enable": "yes"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
+    {
      "action": "/v1/ticketing/items/setting",
      "method": "post",
      "fixed": {
@@ -1940,6 +2063,21 @@
   "/temple/catalogue/items/{item with the Ministry}": {
    "status": 200,
    "forms": [
+    {
+     "action": "/v1/ticketing/items/online",
+     "method": "post",
+     "fixed": {
+      "item": "{item with the Ministry}",
+      "enable": "yes"
+     },
+     "fields": {
+      "reason": {
+       "type": "textarea",
+       "required": true,
+       "maxlength": "250"
+      }
+     }
+    },
     {
      "action": "/v1/ticketing/items/setting",
      "method": "post",

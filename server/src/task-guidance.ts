@@ -25,6 +25,7 @@ const topics: Record<string, string> = {
   'counter/tickets': 'Choose a counter and save the tickets its cashier can sell. Other counters stay unchanged.',
   'counter/tills': 'Check the counter and shift. The opening float is the cash handed to the cashier before sales.',
   reprints: 'Match the original ticket to the request and check why a replacement is needed.',
+  'ticket-reports': 'Pick the days, then read who was let in, how many places were used, what each counter collected, and any gate exceptions and reprints. Every figure is a count of the records of this temple only.',
   gate: 'Check the ticket and time slot. Wait for the admission result before admitting anyone.',
   'gate/exceptions': 'Compare the scan result with the reason for the exception.',
   refunds: 'Match the request to its payment and check whether money has already been returned.',

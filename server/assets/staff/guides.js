@@ -89,7 +89,7 @@ export function shiftExample(n){
 
 // Navigation IDs select existing workflows. Names are checked against the action registry in tests.
 export const topics = {
-  'eticketing': ['Offering', 'Ticket slot', 'Offering revision', 'Offering settings', 'Statewide catalogue', 'Ticketing activation', 'Module activation', 'Temple profile', 'Module change'],
+  'eticketing': ['Offering', 'Ticket slot', 'Offering revision', 'Offering settings', 'Online booking of an offering', 'Statewide catalogue', 'Ticketing activation', 'Module activation', 'Temple profile', 'Module change'],
   'activation': ['Module activation', 'Module change'],
   'counter': ['Ticket sale', 'Cash handover', 'Reprint', 'Release reservation'],
   'gate': ['Admission exception', 'Gate enrolment', 'Gate access'],
@@ -661,6 +661,10 @@ export const stageNotes = {
   'Stock transfer':{Receive:'At the destination, count the items by lot. Record the actual quantity received and check the destination stock balance.'},
   'Works bill':{'Release if approved':'Match the approved amount to the measurements and bill. Check for a prior release, then verify the payment reference.'},
   'Temporary access':{Delegate:'Confirm the person, scope and expiry. Delegate only duties you hold and verify when the temporary assignment ends.'},
+  'Online booking of an offering':{
+    Propose:'Open the offering and tick Enable for online booking with a reason. It stays counter-only until the Executive Officer and then the District Commissioner approve.',
+    Decision:'Check the offering and the reason. The Executive Officer decides first, then the District Commissioner; check the status shows Online enabled.',
+    'Pause or resume':'The Executive Officer can pause an offering online at once; resuming needs the Executive Officer to ask and the District Commissioner to approve.'},
   'Offering settings':{
     Propose:'Open the offering and compare the existing setting with the proposed change. Include the reason and check the proposal is pending.',
     Decision:'Compare the proposed setting with the active version. Record the independent decision and check which version is in use.'},

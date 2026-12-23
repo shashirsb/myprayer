@@ -36,7 +36,7 @@ async function world() {
 test('M02-01: the executive officer sees every module with dependencies, setup, rules, commitments and a preview, requests one, and the Ministry forwards it', async () => {
   const g = await world(), { w, h } = g;
   const cat = await w.ok(h.request('/v1/modules/catalogue', g.eoA), 200);
-  assert.equal(cat.viewer, 'temple'); assert.equal(cat.modules.length, hospitalityModules.length); assert.equal(hospitalityModules.length, 20);
+  assert.equal(cat.viewer, 'temple'); assert.equal(cat.modules.length, hospitalityModules.length); assert.equal(hospitalityModules.length, 21);
   const acc = cat.modules.find((m: { module: string }) => m.module === 'accommodation'), fest = cat.modules.find((m: { module: string }) => m.module === 'festivals');
   assert.equal(acc.state, 'active'); assert.deepEqual(acc.next, ['suspended', 'retired']);
   assert.equal(fest.state, 'not_requested');
