@@ -1213,7 +1213,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (r) return respond(res, r.status, r.json ?? {});
       }
-      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js' || path === '/public/devotee.js' || path === '/public/devotee.css')) {
+      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js' || path === '/public/devotee.js' || path === '/public/kn.js' || path === '/public/devotee.css')) {
         const content = await readFile(new URL('../assets/public/' + path.slice('/public/'.length), import.meta.url));
         res.writeHead(200, { 'content-type': (path.endsWith('.js') ? 'text/javascript' : 'text/css') + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         return res.end(content);

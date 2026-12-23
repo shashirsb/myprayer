@@ -43,11 +43,13 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
   if (m[2] !== 'queue' && !(await h.onlineBookingOpen(code))) return { status: 409, ...(page ? { html: onlineClosedPage(code) } : { json: { error: 'online_booking_not_open' } }) };
   const now = h.publicTickets.ctx.clock();
   if (m[2] === 'tickets') {
-    const date = query.get('date') ?? localDay(now);
+    let date = query.get('date') ?? localDay(now);
     const days = page ? nextDays(now, 7) : undefined;
-    const a = await h.publicTickets.availability(code, date, days);
+    let a = await h.publicTickets.availability(code, date, days);
     if (!a) return { status: 404, json: { error: 'not_found' } };
-    return days ? { status: 200, html: ticketsPage(a, days, h.publicTickets.simulator()) } : { status: 200, json: a };
+    // A devotee who just opens the page lands on the first day that has places, not on an empty today.
+    if (page && !query.get('date') && !a.slots.length) { const next = a.scheduled?.find(d => d >= date); if (next && next !== date) { date = next; a = (await h.publicTickets.availability(code, date, days)) ?? a; } }
+    return days ? { status: 200, html: ticketsPage(a, days, h.publicTickets.simulator(), query.get('lang') === 'kn' ? 'kn' : 'en') } : { status: 200, json: a };
   }
   if (m[2] === 'giving') {
     const g = await h.onlineGiving.publicInfo(code);

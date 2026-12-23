@@ -25,8 +25,9 @@ test('public booking: online share of the shared slot, paid and free places, pay
   assert.ok(html.includes(`<time datetime="${date}"`));
   assert.match(html, /aria-current="date"><time[^>]*>.*?<small data-scheduled>Slots/);
   const today = (await h.request(`/temples/${code}/tickets`)).text;
-  assert.ok(today.includes(`<a href="?date=${date}">View slots on`));
-  assert.doesNotMatch(today, /data-form="book"/);
+  // Round 2 (phone usability): with no date given and nothing today, the page opens on the first day that has places instead of an empty page.
+  assert.ok(today.includes(`<strong aria-current="date"><time datetime="${date}"`));
+  assert.match(today, /data-form="book"/);
   assert.match(html, /data-price-minor="3000" required/);
   assert.match(html, /data-estimate aria-live="polite"/);
   assert.doesNotMatch(html, /<form[^>]* data-result=/);

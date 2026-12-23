@@ -1,0 +1,83 @@
+{
+ "ranAt": "2026-12-23T14:27:32.075Z",
+ "note": "local payment simulator only; not live payment-provider certification",
+ "results": [
+  {
+   "name": "M1 opening the page lands on the first day that has places, not on an empty today",
+   "ok": true
+  },
+  {
+   "name": "M2 no sideways scrolling on a 390 px phone",
+   "ok": true
+  },
+  {
+   "name": "M3 every button, link and field is at least 40 px tall with text of at least 15 px",
+   "ok": true
+  },
+  {
+   "name": "M4 the page uses plain words: no department codes or rule numbers",
+   "ok": true
+  },
+  {
+   "name": "M5 the estimated total updates as soon as places are chosen (2 x ₹50)",
+   "ok": true
+  },
+  {
+   "name": "M6 booking gives a booking number and says how long the places are held",
+   "ok": true
+  },
+  {
+   "name": "M7 after a failed payment the page says so in plain words and what to do next, with the booking kept",
+   "ok": true
+  },
+  {
+   "name": "M8 no ticket and no receipt exist after the failed payment",
+   "ok": true
+  },
+  {
+   "name": "M9 paying again works and the page confirms the booking and shows the ticket number",
+   "ok": true
+  },
+  {
+   "name": "M10 coming back with only the booking number and mobile number finds the paid booking and its tickets",
+   "ok": true
+  },
+  {
+   "name": "M11 a wrong mobile number is refused with a clear message and reveals nothing",
+   "ok": true
+  },
+  {
+   "name": "M12 a hold that ran out says the places were released and to book again (and a late payment makes no ticket)",
+   "ok": true
+  },
+  {
+   "name": "M13 the Kannada page is mostly Kannada (headings, buttons, labels) and still fits the phone",
+   "ok": true
+  },
+  {
+   "name": "M14 booking in Kannada: the result and the payment buttons are in Kannada",
+   "ok": true
+  },
+  {
+   "name": "M15 paying in Kannada confirms in Kannada",
+   "ok": true
+  },
+  {
+   "name": "M16 a mistake in the Kannada form gets a Kannada message",
+   "ok": true
+  },
+  {
+   "name": "M17 donations stay closed to devotees (fail closed) with a clear page, not an error",
+   "ok": true
+  },
+  {
+   "name": "M18 no script errors on the phone pages",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets/recover",
+  "404 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets/recover",
+  "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/giving"
+ ]
+}
