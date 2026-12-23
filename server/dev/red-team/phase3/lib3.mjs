@@ -8,7 +8,12 @@ const pw0 = { dc: dcPassword, eo: 'Synthetic-EO-Pass-2026!', arjun: 'Banyan-Copp
 const logins0 = { dc: 'syn-girish-bhat', eo: 'syn-meera-rao', arjun: 'syn-arjun-hegde', lakshmi: 'syn-lakshmi-gowda', ravi: 'syn-ravi-kumar' };
 export const shot = (p, n) => p.screenshot({ path: OUT + n + '.png' });
 export const fill = (p, sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
-export const as = async (b, who, errs = []) => { const p = await newPage(b, errs); p.on('dialog', d => d.accept()); const s = await signIn(p, logins[who], pw[who]); if (!s.camera) throw new Error('sign-in failed for ' + who + ' ' + JSON.stringify(s).slice(0, 200)); return p; };
+export const as = async (b, who, errs = []) => { const p = await newPage(b, errs); p.on('dialog', d => d.accept()); const s = await signIn(p, logins[who], pw[who]); if (!s.camera) throw new Error('sign-in failed for ' + who + ' ' + JSON.stringify(s).slice(0, 200));
+  // a person with seats at two temples is asked which temple to work in
+  if (!/\/temple|\/ministry/.test(p.url()) || (await p.$('[data-temple-picker], form[data-form=choose-temple]'))) { const name = SIX ? 'Synthetic Sixth Temple' : 'Sri Vishnu Saraswathy Temple';
+    await p.evaluate(n => { const c = [...document.querySelectorAll('button, a, label, [role=button], li, div')].filter(e => e.innerText && e.innerText.includes(n) && !e.innerText.includes('Open workspace')); c.sort((a, b) => a.innerText.length - b.innerText.length); c[0]?.click(); }, name); await wait(600);
+    await p.evaluate(() => [...document.querySelectorAll('button')].find(e => /Open workspace/.test(e.innerText))?.click()); await wait(2800); }
+  return p; };
 export const links = p => p.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href') + ' | ' + a.innerText.trim().slice(0, 40)).filter(x => !/^#/.test(x)));
 export const jsClick = (p, sel) => p.$eval(sel, e => e.click());
 

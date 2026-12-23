@@ -562,6 +562,18 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       return a4ReceiptPage({ receipt, image: receipt.image, tickets, printedAt: op.at.toISOString(), printedBy: op.actor.personId });
     },
 
+    // Reprints and invalidated tickets of a period (IST days): each request with who asked, who decided, and whether the old code was replaced (a reprint
+    // invalidates the earlier QR). Read-only, for the people who read the temple's reports.
+    async reprintReport(session: string, from: string, to: string) {
+      const op = await operation(session, 'ticketing.reprint.report');
+      const assignment = op.actor.assignment;
+      const perms = assignment ? grantedPermissions(assignment) : [];
+      if (!assignment || !['temple.operations.read', 'finance.reconcile', 'adjustment.approve'].some(x => perms.includes(x))) return refuse(op, 'permission_denied', 403);
+      const day = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+      const list = (await store.reprints({ institution: assignment.institution })).filter(r => day(r.requestedAt) >= from && day(r.requestedAt) <= to);
+      return list.map(r => ({ ticketNumber: r.ticketNumber, reason: r.reason, requestedBy: r.requestedBy, requestedAt: r.requestedAt, status: r.status, decidedBy: r.decidedBy, decidedAt: r.decidedAt, note: r.note, fromCopy: r.fromCopy, toCopy: r.toCopy, printed: r.dispatched, amountMinor: r.amountMinor }));
+    },
+
     async reprintQueue(session: string) {
       const op = await operation(session, 'ticketing.reprint.queue');
       const assignment = op.actor.assignment;

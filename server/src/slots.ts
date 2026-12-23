@@ -135,6 +135,18 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const item = await own(op, 'tariff.read', idPattern.test(itemId) ? await items.item(itemId) : null, itemId);
       return { item, slots: (await store.slots(item.institution, item.id)).map(s => effectiveSlot(s, op.at.toISOString())), now: op.at.toISOString(), through: localDay(op.at) };
     },
+    // Places and use of every day in a period (IST days), per offering: limit, places taken, held now, left. Read-only, for the people who read the temple's reports.
+    async utilisationReport(session: string, from: string, to: string) {
+      const op = await operation(session, 'ticketing.slot.report');
+      const assignment = op.actor.assignment;
+      const perms = assignment ? grantedPermissions(assignment) : [];
+      if (!assignment || !['temple.operations.read', 'finance.reconcile', 'adjustment.approve'].some(x => perms.includes(x))) return refuse(op, 'permission_denied', 403);
+      const now = op.at.toISOString();
+      const all = (await store.slots(assignment.institution)).filter(s => s.date >= from && s.date <= to).map(s => effectiveSlot(s, now));
+      const names = new Map<string, string>(); for (const id of new Set(all.map(s => s.itemId))) names.set(id, (await items.item(id))?.name ?? 'Offering');
+      return all.sort((a, b) => a.date.localeCompare(b.date) || (names.get(a.itemId) ?? '').localeCompare(names.get(b.itemId) ?? ''))
+        .map(s => ({ date: s.date, offering: names.get(s.itemId) ?? 'Offering', kind: s.kind, capacity: s.capacity, booked: s.booked ?? 0, held: s.held, status: s.status }));
+    },
     async slotDetail(session: string, slotId: string) {
       const op = await operation(session, 'ticketing.slot.read');
       const slot = await own(op, 'tariff.read', idPattern.test(slotId) ? await store.slot(slotId) : null, slotId);

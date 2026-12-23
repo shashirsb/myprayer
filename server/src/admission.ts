@@ -413,6 +413,21 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
       const place = await gate(op);
       return { station: place.station, institution: place.institution, scans: await store.recent(place.institution, 15) };
     },
+    // Admission and footfall of a period (IST days), and the gate exceptions asked in it: read-only, for the people who read the temple's reports.
+    async activityReport(session: string, from: string, to: string) {
+      const op = await operation(session, 'ticketing.admission.report');
+      const { assignment } = op.actor;
+      const perms = assignment ? grantedPermissions(assignment) : [];
+      if (!assignment || !['temple.operations.read', 'finance.reconcile', 'adjustment.approve'].some(x => perms.includes(x))) {
+        await store.record({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', correlation: op.correlation, at: op.at, policyVersion }), reason: assignment ? 'permission_denied' : 'assignment_required' });
+        throw new AccessError(403, 'permission_denied');
+      }
+      const inRange = (iso: string) => { const d = localDay(new Date(iso)); return d >= from && d <= to; };
+      const scans = (await store.recent(assignment.institution, 20000)).filter(x => inRange(x.scannedAt));
+      const exceptions = (await store.exceptions(assignment.institution, 1000)).filter(x => inRange(x.requestedAt));
+      return { institution: assignment.institution, scans: scans.map(x => ({ day: localDay(new Date(x.scannedAt)), at: x.scannedAt, gate: x.gate, mode: x.mode, outcome: x.outcome, reason: x.reason, ticketNumber: x.ticketNumber, flags: x.flags })),
+        exceptions: exceptions.map(x => ({ ticketNumber: x.ticketNumber, gate: x.gate, windowState: x.windowState, reason: x.reason, requestedBy: x.requestedBy, requestedAt: x.requestedAt, status: x.status.valueOf(), decidedBy: x.decidedBy, decidedAt: x.decidedAt, note: x.note })) };
+    },
     // Whether the caller works a gate (for the temple workspace).
     async isGate(session: string) {
       const { assignment } = await access.activeActor(session);

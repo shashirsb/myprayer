@@ -67,6 +67,7 @@ import { martTotals, traceReceipt } from './lineage.ts';
 import type { makeDeviceAdmin } from './device-admin.ts';
 import { countersPage } from './counters-page.ts';
 import { eticketTodayPage } from './eticket-today.ts';
+import { eticketOpsPage } from './eticket-ops-page.ts';
 import { devicesDrawer, devicesUrl, ticketAssignments } from './device-view.ts';
 import type { makeGateDevices } from './gate-devices.ts';
 import { exceptionsDrawer, exceptionsUrl } from './exception-view.ts';
@@ -1897,6 +1898,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(guided(reprintsDrawer(rq), queueGuide({ id: 'reprints', kicker: 'E-ticketing · Reprints', pending: rq.pending.length, canDecide: rq.pending.some(r => !r.waitingFor && r.requestedBy !== rq.personId) || !rq.pending.length,
             what: 'reprint request', whats: 'reprint requests', decider: active.eoFinal ? 'executive-officer' : 'ticketing-administrator', asker: ['cashier'], moreLabel: 'Recent decisions',
             note: active.eoFinal ? (holdsRole(active, 'executive-officer') ? 'Every reprint request comes to you: only the Executive Officer approves reprints.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
+        }
+        // E-ticket operations report (admission and footfall, days and places, counters and payment methods, gate exceptions, reprints): read-only.
+        if (a === 'ticket-reports' && !b) {
+          if (!hospitality || !slots || !admission || !printing || !t.groups.has('ticket')) return notFound();
+          const istDayOf = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+          const realDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+          const today = istDayOf(new Date());
+          const to = realDay(query.get('to')) ? query.get('to')! : today, from = realDay(query.get('from')) ? query.get('from')! : istDayOf(new Date(Date.parse(to + 'T00:00:00Z') - 6 * 86400e3));
+          if (from > to || Date.parse(to) - Date.parse(from) > 92 * 86400e3) throw new AccessError(400, 'invalid_period');
+          const [util, act, reps, tx] = await Promise.all([slots.utilisationReport(session, from, to), admission.activityReport(session, from, to), printing.reprintReport(session, from, to),
+            hospitality.reports.transactions(session, { module: 'eticket', from, to })]);
+          const ops = eticketOpsPage({ temple: tx.temple.name, from, to, util, scans: act.scans.map(x => ({ ...x, reason: x.reason })), exceptions: act.exceptions, reprints: reps, rows: tx.rows, truncated: tx.truncated });
+          return page(panel({ id: 'page-title', title: ops.title, subtitle: ops.subtitle, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body: ops.body }));
         }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();
