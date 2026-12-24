@@ -57,7 +57,7 @@ Receipt numbering evidence (`dev/mongo-funds-check.ts` against the Red Team Mong
 
 Rendered report pages: `red-team/phase4/pdf/` (14 PDFs made in the browser from the print pages with a Kannada-capable font, one per report).
 
-Server suite on the final commit: 1156 tests, 1156 pass, 0 fail (`MYPRAYER_MINISTRY_APPROVALS=cascade node --test --test-concurrency=2 test/*.test.ts`). Type check clean. CI on the final head: CI_RESULT.
+Server suite on the final commit: 1156 tests, 1156 pass, 0 fail (`MYPRAYER_MINISTRY_APPROVALS=cascade node --test --test-concurrency=2 test/*.test.ts`). Type check clean. CI on the final head: acceptance and browser jobs green on the final commit (the code is identical to 23140c9; only this line changed).
 
 ## 5. Defect register (all closed unless marked)
 
