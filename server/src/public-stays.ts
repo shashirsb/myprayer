@@ -20,8 +20,10 @@ import type { Coupon, HospitalityStore, RoomBooking } from './hospitality-store.
 import type { Prasada } from './prasada.ts';
 import type { TempleRecord } from './registry.ts';
 import { addDays } from './hospitality-core.ts';
+import type { StayGovernance } from './stay-governance.ts';
+import { testOnlineAreas, testOnlineOpen, testStayGate } from './test-switches.ts';
 
-export type StaysOptions = DevoteeOptions & { accommodation: Accommodation; prasada: Prasada; notices?: DevoteeNotices;
+export type StaysOptions = DevoteeOptions & { accommodation: Accommodation; governance: StayGovernance; prasada: Prasada; notices?: DevoteeNotices;
   // UPI on the temple's own merchant for the online payment order (src/upi-payments.ts kind 'hospitality').
   upi?: () => Pick<import('./upi-payments.ts').UpiPayments, 'startQr' | 'checkOne' | 'link' | 'available' | 'qrImage'> | undefined;
   // Development only: deliver a synthetic provider callback for an order (signed with the local secret).
@@ -89,13 +91,19 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
     });
   }
 
+  // Phase 5: a kind of room is offered online only after its own approval (administrator asks, EO approves, DC approves; src/stay-governance.ts). Meals wait for Phase 6.
+  const onlineRooms = async (temple: TempleRecord) => testOnlineOpen() && !testStayGate() ? null : new Set(await options.governance.onlineRoomTypes(temple.id));
+  const mealsOpen = () => testOnlineAreas().includes('stays');
+
   return {
     async info(code: string, from: string | null) {
       const temple = await dc.byCode(code);
       if (!temple) return null;
       const s = await dc.templeSettings(temple.id);
-      const rooms = s.settings.publicRooms ? await options.accommodation.publicAvailability(code, from, temple) : null;
-      const meals = s.settings.publicMeals ? await options.prasada.publicAvailability(code, from, temple) : null;
+      const gate = await onlineRooms(temple);
+      const allRooms = s.settings.publicRooms ? await options.accommodation.publicAvailability(code, from, temple) : null;
+      const rooms = allRooms && gate ? { ...allRooms, roomTypes: allRooms.roomTypes.filter(r => gate.has(r.id)) } : allRooms;
+      const meals = s.settings.publicMeals && mealsOpen() ? await options.prasada.publicAvailability(code, from, temple) : null;
       return { temple: { registryCode: temple.registryCode, name: temple.name }, rooms, meals, rules: { maxNights: s.settings.publicMaxNights, maxRooms: s.settings.publicMaxRooms, maxCoupons: s.settings.publicMaxCoupons,
         notices: s.settings.publicNotices && !!options.notices, policy: s.policy.source }, simulator: !!options.simulate && !options.production,
         upiPay: !!await upiPort()?.available(temple.id) };
@@ -112,6 +120,8 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
       const invalid = !requestKey ? 'request_key_required' : nights > s.settings.publicMaxNights ? 'too_many_nights' : !Number.isInteger(rooms) || rooms > s.settings.publicMaxRooms ? 'too_many_rooms'
         : !phonePattern.test(phone) ? 'phone_required' : !text(body.name, 2, 80) ? 'guest_name_required' : null;
       if (invalid) return dc.publicRefuse(action, invalid, 400, temple);
+      const gate = await onlineRooms(temple);
+      if (gate && !(typeof body.roomType === 'string' && gate.has(body.roomType))) return dc.publicRefuse(action, 'not_available_online', 409, temple);
       const consentKey = await consentOf(temple, phone, body, s);
       const r = await options.accommodation.bookPublic(publicOp(action), temple, { roomType: body.roomType, checkIn, checkOut, rooms, guests: body.guests, guest: { name: body.name, phone }, requestKey: 'web-' + requestKey });
       await mark(temple, 'booking', r.booking, phone, consentKey);
@@ -121,6 +131,7 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
       const action = 'prasada.public.book';
       const temple = await templeOf(code, action);
       const s = await precheck(temple, action, 'meals');
+      if (!mealsOpen()) return dc.publicRefuse(action, 'not_available_online', 409, temple);
       const quantity = Number(body.quantity);
       const phone = typeof body.phone === 'string' ? body.phone.replace(/[\s-]/g, '') : '';
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;

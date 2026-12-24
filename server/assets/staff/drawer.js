@@ -1644,6 +1644,7 @@ const formErrors = {
   code_taken: 'That code is already used at this temple.',
   invalid_code: 'The short code can only have letters, digits and dashes (2 to 24, no spaces). For example LADDU or ANNA-1.',
   invalid_name: 'Enter a name (at least 3 characters).',
+  name_taken: 'That name is already in use here. Choose a different name.',
   invalid_units: 'Enter a whole number of rooms.',
   invalid_max_guests: 'Enter the number of guests per room (1 to 20).',
   invalid_charge: 'Choose free or paid.',

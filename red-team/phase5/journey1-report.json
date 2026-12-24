@@ -1,0 +1,43 @@
+{
+ "ranAt": "2026-12-24T21:34:36.102Z",
+ "results": [
+  {
+   "name": "A8 DC sees who asked (Arjun Hegde) and the EO approval (Meera Rao)",
+   "ok": true
+  },
+  {
+   "name": "A9 DC declines with a reason (rejection path)",
+   "ok": true
+  },
+  {
+   "name": "A10 the administrator sees the decline and the reason, Accommodation is still not open",
+   "ok": false,
+   "info": "Temple workspace\nModules\nFocused view\nModules\n\nSri Vishnu Saraswathy Temple · 2026-12-25 (IST)\n\nHow it works\nWho can help me?\nWho can approve or review?\n\nCheck the requested change, dependencies and outstanding approvals for the temple.\n\n2\nOpen\n0\nWaiting for the EO\n0\nWith the District Commissioner\n2"
+  },
+  {
+   "name": "A11 administrator asks again (resubmission)",
+   "ok": true
+  },
+  {
+   "name": "A12 EO approves the resubmission",
+   "ok": true
+  },
+  {
+   "name": "A13 DC approves; Accommodation opens",
+   "ok": true
+  },
+  {
+   "name": "A14 Accommodation menu appears for the administrator",
+   "ok": true
+  },
+  {
+   "name": "A15 EO modules page shows Accommodation open",
+   "ok": true
+  },
+  {
+   "name": "A16 the cashier desk does not show Accommodation tools she was not given",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

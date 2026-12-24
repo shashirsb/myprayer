@@ -96,6 +96,9 @@ export function templeModulesBody(v: Catalogue, people: Record<string, Holder[]>
       : !admin ? `${eoWho} asks, then ${dcWho} decides`
       : holders.length ? `${holders[0]} asks first, then ${eoWho} and ${dcWho}`
       : `Give someone the ${adminLabel} role first (Users & Roles)`;
+    // The last answer to a request that was turned down stays visible until a new request is made (Red Team Phase 5 defect P5-D01).
+    const last = !r ? v.requests.find(x => x.module === m.module) : undefined;
+    const turnedDown = last && last.status === 'declined' && last.declined ? `<br><small class="ma-declined" data-ma-declined="${e(m.module)}">${last.declined.eo ? 'The EO sent it back' : 'The District Commissioner declined it'} on ${e(last.declined.at.slice(0, 10))}: “${e(last.declined.note)}”. Fix what was asked and ask again.</small>` : '';
     const to = isOpen ? 'suspended' : 'active';
     const askLabel = isOpen ? 'Ask to close' : v.eo && !holders.some(h => h.endsWith('(you)')) ? 'Ask to open yourself' : 'Ask to open';
     const ask = !r && mine && m.next.includes(to) ? `<details class="ma-ask" data-ma-ask="${e(m.module)}"><summary>${e(askLabel)}</summary>` + form('/v1/modules/requests', isOpen ? 'module-close-request' : 'module-open-request', hidden('requestKey', key('mr')) + hidden('module', m.module) + hidden('to', to) +
@@ -104,7 +107,7 @@ export function templeModulesBody(v: Catalogue, people: Record<string, Holder[]>
     const approve = r?.status === 'awaiting_eo' && v.eo ? `<a href="#ma-eo-${e(m.module)}">Approve or send back</a>` : '';
     const go = isOpen && moduleHome[m.module] && (!reach || reach.has(moduleHome[m.module])) ? `<a href="${e(moduleHome[m.module])}">Open it</a>` : '';
     const users = admin && !holders.length && !isOpen && !r && v.eo ? `<a href="/temple/users">Users &amp; Roles</a>` : '';
-    return { r, html: `<tr data-ma-module="${e(m.module)}:${e(m.state)}"${r?.status === 'awaiting_eo' && v.eo ? ' class="ma-row-now"' : ''}><td><strong>${e(m.label)}</strong><br><small>${e(m.does)}</small></td><td>${status}</td><td>${who}</td><td><small>${e(next)}</small></td><td class="ma-actions">${approve}${go}${ask}${withdraw}${users}</td></tr>` };
+    return { r, html: `<tr data-ma-module="${e(m.module)}:${e(m.state)}"${r?.status === 'awaiting_eo' && v.eo ? ' class="ma-row-now"' : ''}><td><strong>${e(m.label)}</strong><br><small>${e(m.does)}</small></td><td>${status}</td><td>${who}</td><td><small>${e(next)}</small>${turnedDown}</td><td class="ma-actions">${approve}${go}${ask}${withdraw}${users}</td></tr>` };
   });
   // Requests in flight first, then open modules, then the rest (the order the person acts on).
   const rank = (x: typeof body[number], i: number) => (x.r?.status === 'awaiting_eo' ? 0 : x.r ? 1 : rows[i].state === 'active' ? 2 : 3);

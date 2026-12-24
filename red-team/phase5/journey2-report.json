@@ -1,0 +1,85 @@
+{
+ "ranAt": "2026-12-24T21:38:54.880Z",
+ "results": [
+  {
+   "name": "S1 the receptionist (Lakshmi, cashier) cannot set up rooms",
+   "ok": true
+  },
+  {
+   "name": "S2 administrator adds guest house Saraswathy Guest House",
+   "ok": true
+  },
+  {
+   "name": "S2 administrator adds guest house Vishnu Pilgrim Lodge",
+   "ok": true
+  },
+  {
+   "name": "S3 a duplicate guest house name is refused",
+   "ok": true
+  },
+  {
+   "name": "S4 administrator adds kind of room Saraswathy Guest House / Standard (4 x 2)",
+   "ok": true
+  },
+  {
+   "name": "S4 administrator adds kind of room Saraswathy Guest House / Family (2 x 4)",
+   "ok": true
+  },
+  {
+   "name": "S4 administrator adds kind of room Vishnu Pilgrim Lodge / Basic (3 x 2)",
+   "ok": true
+  },
+  {
+   "name": "S4 administrator adds kind of room Vishnu Pilgrim Lodge / Dormitory (1 x 8)",
+   "ok": true
+  },
+  {
+   "name": "S5 invalid capacity (rooms 0, guests 2) is refused",
+   "ok": true
+  },
+  {
+   "name": "S5 invalid capacity (rooms 3, guests 0) is refused",
+   "ok": true
+  },
+  {
+   "name": "S6 administrator numbers the Standard rooms (101,102,103,104)",
+   "ok": true
+  },
+  {
+   "name": "S6 administrator numbers the Family rooms (201,202)",
+   "ok": true
+  },
+  {
+   "name": "S6 administrator numbers the Basic rooms (1,2,3)",
+   "ok": true
+  },
+  {
+   "name": "S6 administrator numbers the Dormitory rooms (D1)",
+   "ok": true
+  },
+  {
+   "name": "S7 setup page shows every kind of room with its price status",
+   "ok": true
+  },
+  {
+   "name": "P1 administrator proposes ₹300 per night for Standard",
+   "ok": true
+  },
+  {
+   "name": "P1 administrator proposes ₹600 per night for Family",
+   "ok": true
+  },
+  {
+   "name": "P1 administrator proposes ₹200 per night for Basic",
+   "ok": true
+  },
+  {
+   "name": "P1 administrator proposes ₹800 per night for Dormitory",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/accommodation/setup",
+  "400 https://localhost:8232/v1/accommodation/facilities"
+ ]
+}
