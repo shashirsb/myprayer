@@ -95,15 +95,17 @@ export function imageSection(o: { kind: 'donation' | 'hundi'; id: string; number
 }
 
 // ---------------- Corrections ----------------
-const correctionLabel: Record<Correction['kind'], string> = { donation_void: 'Cancel receipt', donation_reissue: 'Correct receipt', hundi_adjustment: 'Correct count' };
+const correctionLabel: Record<Correction['kind'], string> = { donation_void: 'Cancel receipt', donation_reissue: 'Correct receipt', hundi_adjustment: 'Correct count', payment_return: 'Payment returned or reversed' };
 const correctionChip = (c: Correction) => c.status === 'pending' ? chip('Waiting for a decision', 'warn') : c.status === 'approved' ? chip('Approved', 'ok') : chip('Rejected', 'neutral');
-const fieldWords: Record<string, string> = { amount: 'amount', mode: 'payment', fund: 'fund', paymentReference: 'payment number', donorDetails: 'donor’s details', count: 'notes and coins', donorKind: 'name on the receipt', status: 'cancelled' };
+const returnWords: Record<string, string> = { returned_cheque: 'Returned cheque', payment_reversal: 'Payment reversal', chargeback: 'Card chargeback' };
+const fieldWords: Record<string, string> = { returnedAmount: 'amount that came back', amount: 'amount', mode: 'payment', fund: 'fund', paymentReference: 'payment number', donorDetails: 'donor’s details', count: 'notes and coins', donorKind: 'name on the receipt', status: 'cancelled' };
 function decideForms(c: Correction) {
   return `<div class="decide-act">` + form('/v1/funds/corrections/decide', 'correction-approve', hidden('correction', c.id) + hidden('decision', 'approve') + '<label>Your reason <input name="reason" minlength="5" maxlength="300" required placeholder="For example: checked with the donor’s slip"></label>', 'Approve the correction') +
     `<details class="decide-back"><summary>Reject it instead</summary>${form('/v1/funds/corrections/decide', 'correction-reject', hidden('correction', c.id) + hidden('decision', 'reject') + '<label>Why not <input name="reason" minlength="5" maxlength="300" required placeholder="Tell the person who asked what is wrong"></label>', 'Reject it', true)}</details></div>`;
 }
 export function correctionItem(c: Correction & { canDecide?: boolean }, personId: string, people: People = {}) {
-  const change = c.donation ? `${e(c.donation.fund.name)}, ${money(c.donation.amountMinor)}, ${e(modeLabel[c.donation.mode])}, donor ${e(c.donation.donorDisplay)}`
+  const change = c.payment ? `${e(returnWords[c.payment.type])}: ${money(c.payment.amountMinor)} on ${e(c.payment.effectiveOn)}, bank or provider reference ${e(c.payment.reference)}, evidence ${e(c.payment.evidenceRef)}${c.payment.replacement ? ', replaced by receipt ' + e(c.payment.replacement.number) : ''}`
+    : c.donation ? `${e(c.donation.fund.name)}, ${money(c.donation.amountMinor)}, ${e(modeLabel[c.donation.mode])}, donor ${e(c.donation.donorDisplay)}`
     : c.hundi ? `${money(c.hundi.totalMinor)} (${c.hundi.deltaMinor > 0 ? '+' : ''}${money(c.hundi.deltaMinor)})${c.hundi.evidenceRefs.length ? ', evidence ' + c.hundi.evidenceRefs.map(e).join(', ') : ''}` : '';
   const row = (k: string, v: string) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
   const detail = `<h3>${e(correctionLabel[c.kind])} ${e(plainNumber(c.targetNumber))}</h3><p class="work-state">${correctionChip(c)}</p><dl>${row('Number', e(c.targetNumber))}${row('What changes', e(c.changedFields.map(f => fieldWords[f] ?? words(f)).join(', ')))}${row(c.kind === 'donation_void' ? 'Receipt' : 'Change to', change)}${row('Reason given', e(c.reason))}${row('Asked by', `${e(nameOf(people, c.requestedBy))}, ${e(ist(c.requestedAt))}`)}` +
@@ -127,12 +129,36 @@ export function correctionsPage(view: Awaited<ReturnType<FundCorrections['list']
         (done.length ? `<ul class="links" data-corrections-decided>${done.map(c => correctionItem(c, view.personId, people)).join('')}</ul>` : '<p class="empty">None.</p>'), 'More details: decided corrections') });
 }
 // The "Modify" part of the donation receipt drawer: request a void, or a corrected receipt (void and reissue).
+
+// Money that came back after a receipt was issued: the realised amount, the history, the replacement link and the request form.
+function returnSection(r: DonationReceipt, corrections: Correction[], canRequest: boolean, personId: string, people: People) {
+  const returned = r.returnedMinor ?? 0, left = r.amountMinor - returned;
+  const returns = corrections.filter(c => c.payment);
+  const pending = returns.find(c => c.status === 'pending') ?? corrections.find(c => c.status === 'pending');
+  const summary = returned ? `<dl data-realised><dt>Received</dt><dd>${money(r.amountMinor)}</dd><dt>Came back</dt><dd data-returned-minor="${returned}">${money(returned)}</dd><dt>Realised</dt><dd data-realised-minor="${left}"><strong>${money(left)}</strong></dd></dl>`
+    + `<ul data-return-history>${(r.returns ?? []).map(x => `<li>${e(returnWords[x.type])} of ${money(x.amountMinor)} on ${e(x.effectiveOn)}, reference ${e(x.reference)}${x.afterBanking ? ', after it was banked' : ''}. Approved by ${e(nameOf(people, x.approvedBy))}.</li>`).join('')}</ul>` : '';
+  const afterReturn = r.afterReturn ? `<p data-after-return>This receipt is for a new payment after ${e(r.afterReturn.originalNumber)} came back.</p>` : '';
+  const open = returns.filter(c => c.status === 'approved' && !c.payment!.replacement);
+  const link = canRequest && open.length ? open.map(c => form('/v1/funds/returns/link', 'return-link', hidden('correction', c.id) + `<h3>The donor paid again</h3><label>Number of the new receipt <input name="number" required maxlength="80" autocomplete="off" placeholder="The full receipt number"></label>`, 'Link the new receipt')).join('') : '';
+  const modes: Record<string, [string, string][]> = { cheque: [['returned_cheque', 'Cheque returned by the bank']], demand_draft: [['returned_cheque', 'Draft returned by the bank']], card: [['chargeback', 'Card payment charged back']],
+    upi: [['payment_reversal', 'Payment reversed']], bank_transfer: [['payment_reversal', 'Payment reversed']] };
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const reasonBlocked = r.status === 'voided' || r.certificateId || left <= 0 || r.mode === 'cash' || !modes[r.mode] || pending;
+  const formHtml = canRequest && !reasonBlocked ? `<details data-return-form><summary>Did the money come back?</summary>` + form('/v1/funds/returns', 'return-request', hidden('receipt', r.id)
+    + select('type', 'What happened', modes[r.mode]) + `<label>Amount that came back (₹) <input name="amount" inputmode="decimal" required value="${(left / 100).toFixed(2)}"></label>`
+    + `<label>Date the bank or provider returned it <input type="date" name="effectiveOn" required value="${today}" min="${e(r.businessDay)}"></label>`
+    + `<label>Bank or provider reference <input name="reference" required maxlength="64" autocomplete="off" spellcheck="false"></label>`
+    + `<label>Evidence (photo or scan number) <input name="evidenceRef" required maxlength="64" autocomplete="off" spellcheck="false"></label>`
+    + `<label>What happened? <input name="reason" minlength="10" maxlength="300" required placeholder="At least 10 letters"></label>`, 'Ask the Executive Officer to record it')
+    + `<p class="note">The receipt and its bank deposit stay on record. The Executive Officer decides, and the books show the money that came back as a separate entry.</p></details>` : '';
+  return afterReturn + summary + link + formHtml;
+}
 export function donationCorrectionSection(r: DonationReceipt, policy: FundPolicy, corrections: Correction[], canRequest: boolean, personId: string, donor?: DonorDetail | null, people: People = {}) {
   const pending = corrections.find(c => c.status === 'pending');
   const history = corrections.length ? `<ul data-receipt-corrections>${corrections.map(c => correctionItem(c, personId, people)).join('')}</ul>` : '';
   const lineage = (r.replaces ? `<p data-replaces>Replaces voided receipt <strong>${e(r.replaces.number)}</strong>.</p>` : '') + (r.replacedBy ? `<p data-replaced-by>Voided and replaced by <strong>${e(r.replacedBy.number)}</strong>.</p>` : '')
     + (r.status === 'voided' && r.voided ? `<p data-voided>Voided ${e(ist(r.voided.at))} after approval: ${e(r.voided.reason)}</p>` : '');
-  const blocked = r.status === 'voided' ? 'This receipt is cancelled.' : r.certificateId ? 'A certificate was given for this receipt. It must be taken back before a correction.'
+  const blocked = r.status === 'voided' ? 'This receipt is cancelled.' : r.returnedMinor ? 'Part of this payment came back, so the receipt cannot be cancelled or reissued. Its history is below.' : r.certificateId ? 'A certificate was given for this receipt. It must be taken back before a correction.'
     : r.remittanceId && !r.reconciledAt ? 'Its bank deposit is being checked. Corrections wait for that decision.' : pending ? 'A correction is already waiting for a decision.' : '';
   const remitted = !!r.remittanceId;
   const reissue = form('/v1/funds/corrections', 'correction-reissue', hidden('receipt', r.id) + hidden('action', 'reissue') + '<h3>The details are wrong</h3>' +
@@ -148,7 +174,7 @@ export function donationCorrectionSection(r: DonationReceipt, policy: FundPolicy
   const cancel = !remitted ? form('/v1/funds/corrections', 'correction-void', hidden('receipt', r.id) + hidden('action', 'void') + `<h3>It should not exist</h3><label>Why cancel it? <input name="reason" minlength="10" maxlength="300" required placeholder="For example: entered twice by mistake"></label>`, 'Ask to cancel this receipt', true) : '';
   const rules = `<p class="note">The first receipt stays on record and its number is never used again. Someone else decides your request. ${remitted ? 'The corrected receipt stays in the same bank deposit.' : 'Once a receipt is banked, its amount and payment cannot change and it cannot be cancelled. Other details can still be corrected.'}</p>`;
   const forms = canRequest && !blocked ? `<details data-correction-forms open><summary>What went wrong?</summary>${workCols(reissue, cancel + rules)}</details>` : blocked && canRequest ? `<p data-correction-blocked>${e(blocked)}</p>` : '';
-  return lineage + history + forms;
+  return lineage + history + returnSection(r, corrections, canRequest, personId, people) + forms;
 }
 export function adjustmentSection(o: HundiOpening, corrections: Correction[], canRequest: boolean, personId: string, people: People = {}) {
   const adj = o.adjustments?.length ? `<h3>Approved corrections</h3><ul data-adjustments>${o.adjustments.map(a => `<li>${e(ist(a.at))}: total ${money(a.totalMinor)} (${a.deltaMinor > 0 ? '+' : ''}${money(a.deltaMinor)}). Asked by ${e(nameOf(people, a.requestedBy))}, approved by ${e(nameOf(people, a.approvedBy))}. ${e(a.reason)}</li>`).join('')}</ul>` +

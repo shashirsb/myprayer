@@ -34,7 +34,7 @@ export function scheduleSection(v: View, people: People) {
         '<label>Schedule <select name="enabled"><option value="yes">Opening every few days</option><option value="no">No schedule</option></select></label>' +
         '<label>Opening interval in days <input name="intervalDays" inputmode="numeric" maxlength="3" value="' + e(String(s?.current?.intervalDays ?? 30)) + '"></label>' +
         '<label>First opening due on <input name="firstDue" type="date" value="' + e(s?.current?.firstDue ?? v.today) + '" min="' + e(v.today) + '"></label>' +
-        '<label>Responsible <select name="custodianRole">' + scheduleRoles.map(x => `<option value="${x}"${x === (s?.current?.custodianRole ?? 'hundi-counter') ? ' selected' : ''}>${e(roleWords[x])}</option>`).join('') + '</select></label>' + reasonField('Why?'),
+        '<label>Responsible <select name="custodianRole">' + scheduleRoles.map(x => `<option value="${x}"${x === (s?.current?.custodianRole ?? 'hundi-counter') ? ' selected' : ''}>${e(roleWords[x])}</option>`).join('') + '</select></label>' + reasonField('Why?') + (v.can.eo ? '<label class="yes-no"><input type="checkbox" name="confirmOwn" value="yes" required> I am the Executive Officer. I confirm this change myself, and it is recorded as my own approval.</label>' : ''),
         v.can.eo ? 'Set the schedule' : 'Send to the Executive Officer') + '</details>' : '';
     return `<li class="fund-box" data-schedule-box="${e(r.box.code)}" data-schedule-state="${r.status.state}"><div><b>Box ${e(r.box.code)}</b><small>${e(r.box.location)}</small><small>${e(valueWords(s ?? undefined))}</small>` +
       `<span class="fund-box-state">${e(scheduleWords(r.status))}</span>${r.status.lastOpened ? `<small>Last opened on ${e(r.status.lastOpened)}</small>` : ''}</div><div class="fund-box-act">${stateChip(r.status.state)}` +
@@ -43,7 +43,7 @@ export function scheduleSection(v: View, people: People) {
   const b = v.banking;
   const bankForm = v.can.propose && !b?.pending ? '<details><summary>Change the banking deadline</summary>' + form('/v1/hundi/schedule', 'banking-propose', hidden('scope', 'banking') +
     '<label>Money must be banked <select name="sameDay"><option value="no"' + (b?.current?.sameDay ? '' : ' selected') + '>Within a number of hours</option><option value="yes"' + (b?.current?.sameDay ? ' selected' : '') + '>The same day</option></select></label>' +
-    '<label>Hours (24 to 720) <input name="hours" inputmode="numeric" maxlength="3" value="' + e(String(b?.current?.hours ?? defaultBankingHours)) + '"></label>' + reasonField('Why?'), v.can.eo ? 'Set the deadline' : 'Send to the Executive Officer') + '</details>' : '';
+    '<label>Hours (24 to 720) <input name="hours" inputmode="numeric" maxlength="3" value="' + e(String(b?.current?.hours ?? defaultBankingHours)) + '"></label>' + reasonField('Why?') + (v.can.eo ? '<label class="yes-no"><input type="checkbox" name="confirmOwn" value="yes" required> I am the Executive Officer. I confirm this change myself, and it is recorded as my own approval.</label>' : ''), v.can.eo ? 'Set the deadline' : 'Send to the Executive Officer') + '</details>' : '';
   return `<section class="fund-section" data-hundi-schedule><h2>Opening schedule and banking deadline</h2>` +
     `<p class="muted">A schedule says when a box should be opened. It never opens a box by itself. The administrator proposes, the Executive Officer approves. Boxes with no approved schedule are not checked.</p>` +
     (rows ? `<ul class="fund-boxes">${rows}</ul>` : '<p class="muted">No box yet.</p>') +

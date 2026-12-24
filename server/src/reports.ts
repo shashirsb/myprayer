@@ -159,10 +159,10 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     if (p.types.includes('donation')) {
       const list = await options.funds.find('donations', { institution, businessDay: { $gte: p.from, $lte: p.to } }, sourceLimit);
       truncated ||= list.length >= sourceLimit;
-      for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: d.status === 'voided' ? 'Donation receipts: voided (not counted in money)' : d.replaces ? 'Donation receipts: reissued after a correction' : 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
-        status: d.status === 'voided' ? 'voided' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
+      for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: d.status === 'voided' ? 'Donation receipts: voided (not counted in money)' : d.returnedMinor ? (d.returnedMinor >= d.amountMinor ? 'Donation receipts: payment reversed (not realised)' : 'Donation receipts: part of the payment returned') : d.replaces ? 'Donation receipts: reissued after a correction' : 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
+        refundMinor: d.status === 'voided' ? 0 : d.returnedMinor ?? 0, status: d.status === 'voided' ? 'voided' : d.returnedMinor && d.returnedMinor >= d.amountMinor ? 'refunded' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
         fund: d.fund.name, party: d.donorKind === 'anonymous' ? 'Anonymous donor' : d.donorDisplay, reference: d.paymentReference, photoHref: d.image ? '/temple/donations/receipts/' + encodeURIComponent(d.id) + '/image?v=' + d.image.version : undefined, recordHref: '/temple/donations/receipts/' + encodeURIComponent(d.id),
-        note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
+        note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', ...(d.returns ?? []).map(x => 'Returned ₹' + (x.amountMinor / 100).toFixed(2) + ' on ' + x.effectiveOn + ' (' + x.type.replace('_', ' ') + ', ref ' + x.reference + ')'), d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
     }
     if (p.types.includes('hundi')) {
       const list = await options.funds.find('openings', { institution, openedAt: { $gte: istStart(p.from), $lte: istEnd(p.to) } }, sourceLimit);

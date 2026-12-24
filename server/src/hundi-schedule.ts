@@ -112,6 +112,8 @@ export function makeHundiSchedule(store: FundStore, access: FundAccess, options:
       if (typeof value === 'string') return refuse(op, value, 400, place, temple.id, { field: value });
       const id = scope === 'banking' ? bankingKey(temple.id) : scheduleKey(box!.id);
       const eo = seats.find(s => s.role === fundDeciderRole);
+      // The Executive Officer's own change is approved at once only after an explicit, recorded confirmation (the sole-officer rule); without it nothing is changed.
+      if (eo && !['yes', 'true', true].includes(body.confirmOwn as never)) return refuse(op, 'eo_confirmation_required', 400, place, temple.id);
       const at = op.at.toISOString(), by = op.actor.personId;
       return guarded(op, place, id, async tx => {
         await core.activeIn(tx, temple.id);
@@ -119,7 +121,7 @@ export function makeHundiSchedule(store: FundStore, access: FundAccess, options:
         if (cur?.pending) throw new FundRefusal('setting_change_pending', 409);
         if (same(cur?.current, value)) throw new FundRefusal('setting_unchanged', 409);
         const what = scope === 'banking' ? 'proposed a banking deadline' : `proposed an opening schedule for box ${box!.code}`;
-        const entry = { at, by, what: what + (eo ? ' (Executive Officer, approved at once)' : ''), reason: redactText(reason), value };
+        const entry = { at, by, what: what + (eo ? ' (Executive Officer confirmed this as their own change and approved it at once)' : ''), reason: redactText(reason), value };
         const pending = { value, proposedBy: by, proposedAt: at, reason, ...(eo ? { own: true as const } : {}) };
         let doc: FundSetting;
         if (!cur) {
@@ -131,7 +133,7 @@ export function makeHundiSchedule(store: FundStore, access: FundAccess, options:
           if (!eo && !await tx.update('fundSettings', id, { version: cur.version }, { pending, version: cur.version + 1, history: [...cur.history, entry] })) throw new FundRefusal('concurrent_change', 409);
         }
         if (eo) await applyValue(tx, id, doc, value, at, by, reason, true);
-        await tx.append(event(op, 'allowed', place, id, { scope, ...(box ? { box: box.code } : {}), decisionReason: redactText(reason), approvedAtOnce: !!eo, value: JSON.stringify(value) }));
+        await tx.append(event(op, 'allowed', place, id, { scope, ...(box ? { box: box.code } : {}), decisionReason: redactText(reason), approvedAtOnce: !!eo, ...(eo ? { soleOfficerConfirmed: true } : {}), value: JSON.stringify(value) }));
         return { id, scope, status: eo ? 'approved' : 'waiting_for_executive_officer' };
       });
     },

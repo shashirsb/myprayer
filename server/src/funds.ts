@@ -260,7 +260,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
       if (!r) return { valid: false as const };
       const place = await options.registry.temple(r.institution);
       return { valid: true as const, temple: r.templeName, district: place?.jurisdiction ?? '', number: r.number, issuedOn: r.issuedAt.slice(0, 10),
-        status: r.status === 'issued' ? 'valid' as const : r.replacedBy ? 'superseded' as const : 'voided' as const, replaces: !!r.replaces, synthetic: !!r.synthetic };
+        status: r.status === 'issued' ? (r.returnedMinor ? (r.returnedMinor >= r.amountMinor ? 'reversed' as const : 'adjusted' as const) : 'valid' as const) : r.replacedBy ? 'superseded' as const : 'voided' as const, replaces: !!r.replaces, synthetic: !!r.synthetic };
     },
 
     // Receipt as staff of its temple see it (donor masked). Missing and other-temple receipts are refused alike (404-equivalent 403).

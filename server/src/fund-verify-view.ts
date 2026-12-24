@@ -2,8 +2,8 @@
 import { escapeHtml as e } from './drawer.ts';
 
 export const receiptVerifyUrl = (ref: string) => '/verify/receipt/' + encodeURIComponent(ref);
-export type Verified = { valid: true; temple: string; district: string; number: string; issuedOn: string; status: 'valid' | 'voided' | 'superseded'; replaces: boolean; synthetic: boolean } | { valid: false } | { limited: true };
-const words: Record<string, string> = { valid: 'Valid', voided: 'Cancelled', superseded: 'Replaced by a newer receipt' };
+export type Verified = { valid: true; temple: string; district: string; number: string; issuedOn: string; status: 'valid' | 'voided' | 'superseded' | 'reversed' | 'adjusted'; replaces: boolean; synthetic: boolean } | { valid: false } | { limited: true };
+const words: Record<string, string> = { valid: 'Valid', voided: 'Cancelled', superseded: 'Replaced by a newer receipt', reversed: 'Not valid: payment reversed', adjusted: 'Valid, adjusted after a part of the payment came back' };
 const shell = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${e(title)}</title>`
   + `<link rel="stylesheet" href="/public/grievance.css"></head><body><main><h1>${e(title)}</h1>${body}</main></body></html>`;
 export function receiptVerifyPage(v: Verified) {

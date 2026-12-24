@@ -59,7 +59,8 @@ test('the administrator proposes, the EO approves; overdue boxes raise one alert
   assert.equal((await h.request('/v1/hundi/schedule/decide', eo, { id: 'box:' + b1, decision: 'approve', reason: 'Looks fine to me' })).status, 200);
   assert.equal(settingOf(b1).current?.intervalDays, 7); assert.equal(settingOf(b1).history.length, 2);
   // An EO's own proposal is approved at once. Box 2 is due today.
-  assert.equal((await propose(eo, { box: b2, ...ok, firstDue: day(0), reason: 'EO sets it' })).json().schedule.status, 'approved');
+  assert.equal((await propose(eo, { box: b2, ...ok, firstDue: day(0), reason: 'EO forgot to confirm' })).json().error, 'eo_confirmation_required');
+  assert.equal((await propose(eo, { confirmOwn: 'yes', box: b2, ...ok, firstDue: day(0), reason: 'EO sets it' })).json().schedule.status, 'approved');
   // Early opening of box 1 (due in 3 days): a reason is required and recorded.
   const openBody = (box: string, key: string, extra: Record<string, unknown> = {}) => ({ box, requestKey: key, sealFound: box === b1 ? 'SL-300001' : 'SL-300002', sealIntact: 'yes', ...extra });
   const noReason = await h.request('/v1/hundi/openings', w.hundi.a, openBody(b1, 'hun-early-1'));

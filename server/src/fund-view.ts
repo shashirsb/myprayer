@@ -47,7 +47,7 @@ const select = (name: string, label: string, options: [string, string][], requir
   `<label>${e(label)} <select name="${e(name)}"${required ? ' required' : ''}>${options.map(([v, l]) => `<option value="${e(v)}"${v === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>`;
 const modeLabel: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', cheque: 'Cheque', demand_draft: 'Demand draft', bank_transfer: 'Bank transfer' };
 const moduleBanner = (state: string) => state === 'active' ? '' : `<p class="note" data-funds-module="${e(state)}">Fund collection is <strong>${e(state.replace('_', ' '))}</strong> for this temple: records can be read, but new receipts, counts and remittances are refused until the Ministry activates the module.</p>`;
-const receiptState = (r: DonationReceipt) => r.status === 'voided' ? chip(r.replacedBy ? 'Voided · replaced' : 'Voided', 'neutral') : r.reconciledAt ? chip('Reconciled', 'ok') : r.remittanceId ? chip('In remittance review', 'warn') : chip('Not yet remitted', 'neutral');
+const receiptState = (r: DonationReceipt) => r.status === 'voided' ? chip(r.replacedBy ? 'Voided · replaced' : 'Voided', 'neutral') : r.returnedMinor ? chip(r.returnedMinor >= r.amountMinor ? 'Payment reversed' : 'Adjusted', 'warn') : r.reconciledAt ? chip('Reconciled', 'ok') : r.remittanceId ? chip('In remittance review', 'warn') : chip('Not yet remitted', 'neutral');
 
 // ---------------- Donations ----------------
 type CounterView = Awaited<ReturnType<ReturnType<typeof makeFunds>['counterView']>>;
@@ -208,6 +208,7 @@ export function remittanceDrawer(r: Remittance, receipts: DonationReceipt[], can
       `<dt>Status</dt><dd>${statusChip(r.status)}</dd><dt>Recorded</dt><dd>${e(ist(r.createdAt))} by ${e(nameOf(people, r.createdBy))}</dd>${r.review ? `<dt>Decision</dt><dd>${e(r.review.decision === 'accept' ? 'Accepted' : 'Sent back')}: ${e(r.review.reason)}, ${e(ist(r.review.at))}</dd>` : ''}</dl>` +
       (recorder ? peopleCards({ [recorder]: people[recorder]!.filter(p => p.login === r.createdBy) }, [recorder], 'Recorded the deposit') : '') +
       `<h3>${receipts.length} receipt${receipts.length === 1 ? '' : 's'} in this deposit</h3><ul class="work-lines">${receipts.map(x => `<li><span>${e(x.number)}<small>${e(modeLabel[x.mode])}${x.replacedBy ? ', replaced by ' + e(x.replacedBy.number) : ''}</small></span><strong>${money(x.amountMinor)}</strong></li>`).join('')}</ul>` +
+      (r.adjustments?.length ? `<h3>Money that came back after this deposit</h3><ul data-remittance-adjustments>${r.adjustments.map(x => `<li>${e(x.receiptNumber.split('/').pop() ?? x.receiptNumber)}: ${e(rupees(x.amountMinor))} (${e(x.type.replace('_', ' '))}, reference ${e(x.reference)}), ${e(ist(x.at))}. The deposit itself is unchanged.</li>`).join('')}</ul>` : '') +
       (r.substitutions?.length ? `<h3>Corrected receipts</h3><ul data-substitutions>${r.substitutions.map(x => `<li>${e(x.fromNumber)} → ${e(x.toNumber)}, ${e(ist(x.at))}</li>`).join('')}</ul>` : ''), decision)) });
 }
 

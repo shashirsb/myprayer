@@ -32,6 +32,9 @@ export type DonationReceipt = {
   status: 'issued' | 'voided'; remittanceId?: string; reconciledAt?: string;
   image?: FundImage;
   voided?: { at: string; by: string; correctionId: string; reason: string };
+  // Approved returns and reversals of the payment (append-only). `returnedMinor` is their total; the receipt itself is never edited or deleted.
+  afterReturn?: { correctionId: string; originalNumber: string };
+  returnedMinor?: number; returns?: { correctionId: string; type: PaymentReturnType; amountMinor: number; reference: string; effectiveOn: string; at: string; approvedBy: string; afterBanking: boolean }[];
   // Void-and-reissue lineage (both directions). A replacement keeps the original's counter, cashier and business day.
   replaces?: { id: string; number: string }; replacedBy?: { id: string; number: string }; reissuedBy?: string; correctionId?: string;
   // Sample statutory certificate covering this receipt (one active certificate per receipt).
@@ -53,6 +56,8 @@ export type Remittance = {
   // decided through the opening's exception, not the donation review.
   source?: 'hundi'; openingId?: string;
   review?: { by: string; at: string; decision: 'accept' | 'reject'; reason: string; authorityReference?: string };
+  // Returned cheques, reversals and chargebacks of receipts in this deposit (append-only; the deposit itself is never edited).
+  adjustments?: { correctionId: string; receiptId: string; receiptNumber: string; type: PaymentReturnType; amountMinor: number; reference: string; at: string }[];
   // Receipts replaced through an approved correction after reconciliation (append-only; receiptIds stays as recorded).
   substitutions?: { from: string; fromNumber: string; to: string; toNumber: string; at: string; correctionId: string }[];
   synthetic?: boolean;
@@ -198,14 +203,18 @@ export type HeritageIncident = {
 
 // Corrections: void or void-and-reissue of a donation receipt, or an adjustment of a finalized hundi count. Requested by one person,
 // decided by an independent approver; the original record is never edited beyond its voided/adjusted marker.
-export type CorrectionKind = 'donation_void' | 'donation_reissue' | 'hundi_adjustment';
+export type CorrectionKind = 'donation_void' | 'donation_reissue' | 'hundi_adjustment' | 'payment_return';
+// A payment that came back after the receipt was issued (a cheque dishonoured after banking, an electronic payment reversed, a card charged back). Partial when the amount is
+// less than what is left. The receipt and its bank deposit stay as they were; an approved return adds a linked adjustment and the books post a reversing entry.
+export type PaymentReturnType = 'returned_cheque' | 'payment_reversal' | 'chargeback';
+export type PaymentReturn = { type: PaymentReturnType; amountMinor: number; reference: string; evidenceRef: string; effectiveOn: string; remittanceId?: string; replacement?: { id: string; number: string; by: string; at: string } };
 export type DonationProposal = { fund: { id: string; name: string; kind: 'general' | 'designated' }; amountMinor: number; mode: PaymentMode; paymentReference?: string;
   donorKind: 'named' | 'anonymous'; donorDisplay: string };
 export type Correction = {
   id: string; institution: string; jurisdiction?: string; kind: CorrectionKind; target: string; targetNumber: string;
   status: 'pending' | 'approved' | 'rejected'; pending?: true; requestedBy: string; requestedRole: string; requestedAt: string; reason: string;
   changedFields: string[]; donation?: DonationProposal; donorId?: string;
-  hundi?: { lines: Record<string, number>; totalMinor: number; deltaMinor: number; evidenceRefs: string[] };
+  hundi?: { lines: Record<string, number>; totalMinor: number; deltaMinor: number; evidenceRefs: string[] }; payment?: PaymentReturn;
   decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; result?: { id: string; number: string };
   synthetic?: boolean;
 };

@@ -69,6 +69,10 @@ export const postings = {
   // An accepted variance leaves suspense for the accepted-variance account (income if more was deposited, a shortfall otherwise).
   varianceAccept: (p: FundPolicy, sourceKey: string, varianceMinor: number, refs: Record<string, string>, memo: string, b: Base): Draft => ({ ...meta(b), policy: p, sourceKey,
     kind: 'variance.accept', refs, memo, lines: [signed(acct(p, 'varianceSuspense'), varianceMinor), signed(acct(p, 'varianceAccepted'), -varianceMinor)] }),
+  // A payment that came back (returned cheque, reversed payment, chargeback): income falls by the amount; the money leaves where it sits now (the bank once banked).
+  paymentReturn: (p: FundPolicy, r: DonationReceipt, amountMinor: number, correctionId: string, banked: boolean, b: Base): Draft => ({ ...meta(b), policy: p,
+    sourceKey: `donation:${r.id}:return:${correctionId}`, kind: 'donation.return', refs: { receipt: r.id, number: r.number, correction: correctionId },
+    memo: `Payment returned or reversed for receipt ${r.number}`, lines: [dr(fundAcct(p, r.fund), amountMinor), cr(acct(p, banked ? 'bank' : holdingKey(r.mode)), amountMinor)] }),
   hundiFinalize: (p: FundPolicy, o: HundiOpening, b: Base): Draft => ({ ...meta(b), policy: p, sourceKey: `hundi:${o.id}:finalize`, kind: 'hundi.finalize',
     refs: { opening: o.id, number: o.number }, memo: `Hundi count ${o.number} (box ${o.boxCode})`,
     lines: [dr(acct(p, 'hundiCash'), o.count?.totalMinor ?? 0), cr(acct(p, 'hundiIncome', o.fund.id), o.count?.totalMinor ?? 0)] }),

@@ -292,6 +292,14 @@ function respond(res: ServerResponse, status: number, body: object, cookies: str
 
 // The body is read once per request: the UPI guard reads it before the endpoint does (same object, so the guard's verified amount reaches it).
 const parsedBodies = new WeakMap<IncomingMessage, Record<string, unknown>>();
+// Red Team Phase 4: a money request that names another temple than the one the session works in is refused, never silently recorded at the session's temple.
+const foreignTempleFields = ['institution', 'templeId', 'temple'] as const;
+async function refuseForeignTemple(access: { activeActor(session: string): Promise<{ assignment?: { institution?: string } }> }, session: string, body: Record<string, unknown>) {
+  const named = foreignTempleFields.map(k => body[k]).filter((v): v is string => typeof v === 'string' && v !== '');
+  if (!named.length) return;
+  const mine = (await access.activeActor(session)).assignment?.institution;
+  if (mine && named.some(v => v !== mine)) throw new AccessError(409, 'temple_mismatch');
+}
 async function json(req: IncomingMessage, limit = 16384) {
   const seen = parsedBodies.get(req);
   if (seen) return seen;
@@ -4001,6 +4009,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Red Team Phase 4 round 2: opening schedule per box and the banking deadline (src/hundi-schedule.ts): administrator proposes, EO decides.
           if (!funds?.schedule) throw new AccessError(404, 'not_found');
           const body = await json(req);
+          await refuseForeignTemple(access, session, body);
           const result = path === '/v1/hundi/schedule' ? await funds.schedule.propose(session, body) : await funds.schedule.decide(session, body);
           return respond(res, 200, { schedule: result, drawerUrl: hundiUrl });
         }
@@ -4030,6 +4039,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/funds/remittances/review': {
           if (!funds) throw new AccessError(404, 'not_found');
           const body = await json(req);
+          if (path.startsWith('/v1/funds/donations') || path.startsWith('/v1/funds/remittances')) await refuseForeignTemple(access, session, body);
           const f = funds.donations;
           if (path === '/v1/funds/module/propose') return respond(res, 201, { change: await f.proposeModule(session, body), drawerUrl: ministryFundsUrl });
           if (path === '/v1/funds/module/decide') return respond(res, 200, { change: await f.decideModule(session, body), drawerUrl: ministryFundsUrl });
@@ -4105,6 +4115,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/hundi/valuables/custody': {
           if (!funds) throw new AccessError(404, 'not_found');
           const body = await json(req);
+          await refuseForeignTemple(access, session, body);
           const h = funds.hundi;
           if (path === '/v1/hundi/boxes') return respond(res, 201, { box: await h.registerBox(session, body), drawerUrl: hundiUrl });
           if (path === '/v1/hundi/openings') {
@@ -4190,6 +4201,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             contentType: result.image.contentType }, replayed: result.replayed, drawerUrl: kind === 'donation' ? receiptUrl(result.id) : openingUrl(result.id) });
         }
         case '/v1/funds/corrections':
+        case '/v1/funds/returns':
+        case '/v1/funds/returns/link':
         case '/v1/funds/corrections/decide':
         case '/v1/hundi/adjustments':
         case '/v1/hundi/boxes/update':
@@ -4206,6 +4219,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/dev/funds/alerts/sweep': {
           if (!funds) throw new AccessError(404, 'not_found');
           const body = await json(req);
+          if (path !== '/v1/dev/funds/alerts/sweep') await refuseForeignTemple(access, session, body);
           const sweep = async () => { await funds.alerts?.sweep().catch(() => undefined); };
           const need = <T>(service: T | undefined): T => { if (!service) throw new AccessError(404, 'not_found'); return service; };
           if (path === '/v1/dev/funds/alerts/sweep') {
@@ -4215,6 +4229,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return respond(res, 200, await funds.alerts.sweep());
           }
           if (path === '/v1/funds/corrections') { const c = await need(funds.corrections).requestDonation(session, body); return respond(res, 201, { correction: c, drawerUrl: receiptUrl(c.target) }); }
+          if (path === '/v1/funds/returns') { const c = await need(funds.corrections).requestReturn(session, body); return respond(res, 201, { correction: c, drawerUrl: receiptUrl(c.target) }); }
+          if (path === '/v1/funds/returns/link') { const c = await need(funds.corrections).linkReplacement(session, body); return respond(res, 200, { correction: c, drawerUrl: receiptUrl(c.target) }); }
           if (path === '/v1/hundi/adjustments') { const c = await need(funds.corrections).requestAdjustment(session, body); return respond(res, 201, { correction: c, drawerUrl: openingUrl(c.target) }); }
           if (path === '/v1/funds/corrections/decide') {
             const c = await need(funds.corrections).decide(session, body);
