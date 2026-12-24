@@ -1,0 +1,85 @@
+{
+ "results": [
+  {
+   "name": "A0 a third box is registered for the Goshala fund",
+   "ok": true
+  },
+  {
+   "name": "A1 opening a box whose seal does not match is allowed but raises a seal discrepancy that needs a note",
+   "ok": true
+  },
+  {
+   "name": "A2 the counter can still count (1,250) while the discrepancy waits for a decision",
+   "ok": true
+  },
+  {
+   "name": "A3 the hundi administrator signs as witness",
+   "ok": true
+  },
+  {
+   "name": "A4 the box cannot be resealed and closed while the seal discrepancy is undecided",
+   "ok": true
+  },
+  {
+   "name": "A5 the counter has no way to accept the exception",
+   "ok": true
+  },
+  {
+   "name": "A5b the hundi administrator cannot decide it either",
+   "ok": true
+  },
+  {
+   "name": "A6 the EO sees the seal discrepancy with the seal found",
+   "ok": true
+  },
+  {
+   "name": "A7 the EO accepts the discrepancy with a reason",
+   "ok": true
+  },
+  {
+   "name": "A8 after the decision the counter reseals and closes the count",
+   "ok": true
+  },
+  {
+   "name": "B1 a second count (2,250) is saved",
+   "ok": true
+  },
+  {
+   "name": "B2 the witness who got a different total disputes the count with a reason",
+   "ok": true
+  },
+  {
+   "name": "B3 after a dispute the counter cannot reseal or sign anything: the EO decides what happens next",
+   "ok": true
+  },
+  {
+   "name": "B4 the EO sees the disputed count with a decision form",
+   "ok": true
+  },
+  {
+   "name": "B5 the EO orders a recount with a reason",
+   "ok": true
+  },
+  {
+   "name": "B6 the counter can now count again",
+   "ok": true
+  },
+  {
+   "name": "B7 the recount (2,150) is saved",
+   "ok": true
+  },
+  {
+   "name": "B8 the administrator attests the recount",
+   "ok": true
+  },
+  {
+   "name": "B9 the counter reseals and closes the recounted box",
+   "ok": true
+  },
+  {
+   "name": "B10 the history keeps the first count, the dispute and the recount (nothing overwritten)",
+   "ok": true
+  }
+ ],
+ "errs": []
+}

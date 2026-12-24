@@ -29,7 +29,7 @@ check('A6 a second box for Annadana', ok(p, /hundi\/boxes$/), JSON.stringify(p).
 await go(arjun, '/temple/hundi'); const at = await text(arjun);
 check('A7 the administrator and the EO see both boxes (and their fund) but no register form', /MAIN-01/.test(at) && /ANNA-01/.test(at) && !(await arjun.$('a[href$="/boxes/new"]')), at.slice(0, 300));
 // B. Open and count MAIN-01 with the right seal
-const boxLink = async (pg, code) => pg.evaluate(code => { const a = [...document.querySelectorAll('a[href*="/boxes/"][href$="/open"]')].find(a => a.closest('section,article,div,li')?.innerText.includes(code)); return a?.getAttribute('href'); }, code);
+const boxLink = async (pg, code) => pg.evaluate(code => { const links = [...document.querySelectorAll('a[href*="/boxes/"][href$="/open"]')]; for (const a of links) { let n = a; while (n.parentElement && n.parentElement.querySelectorAll('a[href$="/open"]').length === 1) n = n.parentElement; const t = n.innerText; if (new RegExp('Box ' + code + '(?![A-Z0-9-])').test(t)) return a.getAttribute('href'); } return null; }, code);
 await go(lakshmi, '/temple/hundi'); const mainOpen = await boxLink(lakshmi, 'MAIN-01' + SFX), annaOpen = await boxLink(lakshmi, 'ANNA-01' + SFX);
 check('B1 each box has an "Open box" link', !!mainOpen && !!annaOpen, JSON.stringify([mainOpen, annaOpen]));
 await go(lakshmi, mainOpen);
