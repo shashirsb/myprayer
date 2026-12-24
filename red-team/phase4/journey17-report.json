@@ -1,0 +1,138 @@
+{
+ "results": [
+  {
+   "name": "A1 a cash, a cheque, a UPI, a card and a bank-transfer gift are receipted",
+   "ok": true
+  },
+  {
+   "name": "B1 the cheque is banked in its own deposit",
+   "ok": true
+  },
+  {
+   "name": "B2 the UPI, card and transfer receipts are settled together",
+   "ok": true
+  },
+  {
+   "name": "C1 a cash receipt offers no \"money came back\" form",
+   "ok": true
+  },
+  {
+   "name": "C2 the cheque receipt offers only \"Cheque returned by the bank\"",
+   "ok": true
+  },
+  {
+   "name": "C3 refused: no evidence, no bank reference, more than the receipt, a type that does not fit, a future date, and cash",
+   "ok": true
+  },
+  {
+   "name": "C4 the cashier asks for ₹4,000 of the banked cheque to be recorded as returned",
+   "ok": true
+  },
+  {
+   "name": "C5 while it waits, the receipt is still valid and nothing is realised or reduced yet (the request only shows as waiting)",
+   "ok": true
+  },
+  {
+   "name": "C6 the public check still says valid, with no amount",
+   "ok": true
+  },
+  {
+   "name": "C7 the cashier cannot decide the request she made",
+   "ok": true
+  },
+  {
+   "name": "C8 a second request on the same receipt waits behind the first (no duplicate)",
+   "ok": true
+  },
+  {
+   "name": "D1 the Executive Officer sees \"Payment returned or reversed\", the amount, the bank reference and the evidence",
+   "ok": true
+  },
+  {
+   "name": "D2 the EO approves",
+   "ok": true
+  },
+  {
+   "name": "D3 the receipt now shows received ₹10,017, came back ₹4,000, realised ₹6,017 and who approved it; its number and amount are unchanged",
+   "ok": true
+  },
+  {
+   "name": "D4 the public check says adjusted, without an amount or a reference",
+   "ok": true
+  },
+  {
+   "name": "D5 the bank deposit shows the returned amount as a separate line; the deposit itself still reads ₹10,017.00",
+   "ok": true
+  },
+  {
+   "name": "E1 a part-returned receipt cannot be cancelled",
+   "ok": true
+  },
+  {
+   "name": "E2 the same bank reference cannot be used twice on this receipt",
+   "ok": true
+  },
+  {
+   "name": "E3 more than the remaining ₹6,017 is refused",
+   "ok": true
+  },
+  {
+   "name": "E4 the EO rejects the second request: the receipt stays as it was (₹6,017 realised)",
+   "ok": true
+  },
+  {
+   "name": "E5 the rest is approved: realised ₹0, both returns listed with their references",
+   "ok": true
+  },
+  {
+   "name": "E6 the public check says \"Not valid: payment reversed\", with no amount",
+   "ok": true
+  },
+  {
+   "name": "F1 the EO sees the UPI reversal and the card chargeback as separate kinds",
+   "ok": true
+  },
+  {
+   "name": "F2 the card receipt is realised ₹2,017 of ₹3,017; the UPI one is fully reversed",
+   "ok": true
+  },
+  {
+   "name": "G1 the new receipt is its own receipt and is linked to the reversed one",
+   "ok": true
+  },
+  {
+   "name": "G2 the new receipt is valid (a payment confirmed again), the old one stays reversed",
+   "ok": true
+  },
+  {
+   "name": "H1 the journal is balanced and shows the returns as new entries (the original entries are not changed)",
+   "ok": true
+  },
+  {
+   "name": "H2 the register separates \"payment reversed (not realised)\" from \"part of the payment returned\" and names the reference",
+   "ok": true
+  },
+  {
+   "name": "H3 the summary shows what was refunded or returned and the net realised",
+   "ok": true
+  },
+  {
+   "name": "H4 the CSV carries the returned amount and net for the reversed cheque",
+   "ok": true
+  },
+  {
+   "name": "I1 a gate worker cannot ask for a return",
+   "ok": true
+  },
+  {
+   "name": "I2 a request that names another temple is refused outright (nothing is recorded anywhere)",
+   "ok": true
+  }
+ ],
+ "errs": [
+  "400 https://localhost:8232/v1/funds/returns",
+  "400 https://localhost:8232/v1/funds/returns",
+  "400 https://localhost:8232/v1/funds/returns",
+  "400 https://localhost:8232/v1/funds/returns"
+ ]
+}
