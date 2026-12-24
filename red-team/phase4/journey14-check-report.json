@@ -1,0 +1,41 @@
+{
+ "results": [
+  {
+   "name": "R1 after the restart \"count\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"total\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"verify\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"openings\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"photo\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"hundiBoxes\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"unbanked\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"onlineOn\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"balanced\" is the same",
+   "ok": true
+  }
+ ],
+ "errs": []
+}

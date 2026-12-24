@@ -1,0 +1,81 @@
+{
+ "results": [
+  {
+   "name": "A0 the golden temple has a receipt and a count to test against",
+   "ok": true
+  },
+  {
+   "name": "A1 an unfinished sign-in (no enrolled photo) gives no access to the golden temple",
+   "ok": true
+  },
+  {
+   "name": "B1 a golden receipt: the other temple's officer gets nothing",
+   "ok": true
+  },
+  {
+   "name": "B1 a golden receipt print page: the other temple's officer gets nothing",
+   "ok": true
+  },
+  {
+   "name": "B1 a golden receipt photo: the other temple's officer gets nothing",
+   "ok": true
+  },
+  {
+   "name": "B1 a golden hundi count: the other temple's officer gets nothing",
+   "ok": true
+  },
+  {
+   "name": "B1 a golden hundi count photo: the other temple's officer gets nothing",
+   "ok": true
+  },
+  {
+   "name": "B1 a golden deposit: the other temple's officer gets nothing",
+   "ok": true
+  },
+  {
+   "name": "B1 the golden funds page data: the other temple's officer gets nothing",
+   "ok": true
+  },
+  {
+   "name": "B1 the golden hundi list: the other temple's officer gets nothing",
+   "ok": true
+  },
+  {
+   "name": "B2 witness a golden count: refused",
+   "ok": true
+  },
+  {
+   "name": "B2 finalize a golden count: refused",
+   "ok": true
+  },
+  {
+   "name": "B2 accept a golden deposit difference: refused",
+   "ok": true
+  },
+  {
+   "name": "B2 propose a fund change at the golden temple: refused",
+   "ok": true
+  },
+  {
+   "name": "B2 approve online giving at the golden temple: refused",
+   "ok": true
+  },
+  {
+   "name": "B2 issue a receipt on the golden temple: refused",
+   "ok": true
+  },
+  {
+   "name": "B3 a public check of an invented reference says nothing about any temple",
+   "ok": true
+  },
+  {
+   "name": "C1 the golden temple shows no receipt from the intruder attempts",
+   "ok": true
+  },
+  {
+   "name": "C2 no \"Intruder fund\" appears at the golden temple",
+   "ok": true
+  }
+ ],
+ "errs": []
+}
