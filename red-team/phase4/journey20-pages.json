@@ -1,0 +1,482 @@
+[
+ {
+  "role": "cashier",
+  "login": "lakshmi",
+  "path": "/temple/donations",
+  "status": 200,
+  "heading": "Donations",
+  "issues": []
+ },
+ {
+  "role": "cashier",
+  "login": "lakshmi",
+  "path": "/temple/donations/corrections",
+  "status": 200,
+  "heading": "Corrections",
+  "issues": []
+ },
+ {
+  "role": "cashier",
+  "login": "lakshmi",
+  "path": "/temple/hundi",
+  "status": 200,
+  "heading": "Hundi",
+  "issues": []
+ },
+ {
+  "role": "cashier",
+  "login": "lakshmi",
+  "path": "/temple/hundi/valuables",
+  "status": 200,
+  "heading": "Valuables",
+  "issues": []
+ },
+ {
+  "role": "cashier",
+  "login": "lakshmi",
+  "path": "/temple/donations?milestones=1",
+  "status": 200,
+  "heading": "Donations and hundi",
+  "issues": []
+ },
+ {
+  "role": "hundi custodian and counting employee",
+  "login": "lakshmi",
+  "path": "/temple/donations",
+  "status": 200,
+  "heading": "Donations",
+  "issues": []
+ },
+ {
+  "role": "hundi custodian and counting employee",
+  "login": "lakshmi",
+  "path": "/temple/donations/corrections",
+  "status": 200,
+  "heading": "Corrections",
+  "issues": []
+ },
+ {
+  "role": "hundi custodian and counting employee",
+  "login": "lakshmi",
+  "path": "/temple/hundi",
+  "status": 200,
+  "heading": "Hundi",
+  "issues": []
+ },
+ {
+  "role": "hundi custodian and counting employee",
+  "login": "lakshmi",
+  "path": "/temple/hundi/valuables",
+  "status": 200,
+  "heading": "Valuables",
+  "issues": []
+ },
+ {
+  "role": "hundi custodian and counting employee",
+  "login": "lakshmi",
+  "path": "/temple/donations?milestones=1",
+  "status": 200,
+  "heading": "Donations and hundi",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/modules",
+  "status": 200,
+  "heading": "Modules",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/donations",
+  "status": 200,
+  "heading": "Donations",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/donations/reconcile",
+  "status": 200,
+  "heading": "Bank deposits",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/donations/corrections",
+  "status": 200,
+  "heading": "Corrections",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/donations/certificates",
+  "status": 200,
+  "heading": "Donor certificates",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/donations/ledger",
+  "status": 200,
+  "heading": "Accounts",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/donations/funds",
+  "status": 200,
+  "heading": "Funds",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/hundi",
+  "status": 200,
+  "heading": "Hundi",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/hundi/valuables",
+  "status": 200,
+  "heading": "Valuables",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/reports",
+  "status": 200,
+  "heading": "Reports today",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/reports/register",
+  "status": 200,
+  "heading": "Collection register",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/reports/tickets",
+  "status": 200,
+  "heading": "Seva and darshan tickets",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/reports/transactions",
+  "status": 200,
+  "heading": "Every transaction",
+  "issues": []
+ },
+ {
+  "role": "accountant and fund administrator",
+  "login": "arjun",
+  "path": "/temple/reports/payments",
+  "status": 200,
+  "heading": "Money out",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/modules",
+  "status": 200,
+  "heading": "Modules",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/donations",
+  "status": 200,
+  "heading": "Donations",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/donations/reconcile",
+  "status": 200,
+  "heading": "Bank deposits",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/donations/corrections",
+  "status": 200,
+  "heading": "Corrections",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/donations/certificates",
+  "status": 200,
+  "heading": "Donor certificates",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/donations/ledger",
+  "status": 200,
+  "heading": "Accounts",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/donations/funds",
+  "status": 200,
+  "heading": "Funds",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/hundi",
+  "status": 200,
+  "heading": "Hundi",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/hundi/valuables",
+  "status": 200,
+  "heading": "Valuables",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/reports",
+  "status": 200,
+  "heading": "Reports today",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/reports/register",
+  "status": 200,
+  "heading": "Collection register",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/reports/tickets",
+  "status": 200,
+  "heading": "Seva and darshan tickets",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/reports/transactions",
+  "status": 200,
+  "heading": "Every transaction",
+  "issues": []
+ },
+ {
+  "role": "witness and verifier",
+  "login": "arjun",
+  "path": "/temple/reports/payments",
+  "status": 200,
+  "heading": "Money out",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/modules",
+  "status": 200,
+  "heading": "Modules",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/donations",
+  "status": 200,
+  "heading": "Donations",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/donations/reconcile",
+  "status": 200,
+  "heading": "Bank deposits",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/donations/corrections",
+  "status": 200,
+  "heading": "Corrections",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/donations/certificates",
+  "status": 200,
+  "heading": "Donor certificates",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/donations/ledger",
+  "status": 200,
+  "heading": "Accounts",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/donations/funds",
+  "status": 200,
+  "heading": "Funds",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/hundi",
+  "status": 200,
+  "heading": "Hundi",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/hundi/valuables",
+  "status": 200,
+  "heading": "Valuables",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/reports",
+  "status": 200,
+  "heading": "Reports today",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/reports/register",
+  "status": 200,
+  "heading": "Collection register",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/reports/tickets",
+  "status": 200,
+  "heading": "Seva and darshan tickets",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/reports/transactions",
+  "status": 200,
+  "heading": "Every transaction",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/reports/payments",
+  "status": 200,
+  "heading": "Money out",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/hundi/openings/af1f1c3e-18e6-468a-aa12-e8096e733720#approval-f7edb426-be70-4327-b68d-35663dd678c3",
+  "status": 200,
+  "heading": "Hundi",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/donations?milestones=1",
+  "status": 200,
+  "heading": "Donations and hundi",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/reports",
+  "status": 200,
+  "heading": "Reports and analytics",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/funds",
+  "status": 200,
+  "heading": "Donations and hundi",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules/inspections",
+  "status": 200,
+  "heading": "Inspections",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules/finance",
+  "status": 200,
+  "heading": "Finance oversight",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules/governance",
+  "status": 200,
+  "heading": "Governance cases",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules/performance",
+  "status": 200,
+  "heading": "Service performance",
+  "issues": []
+ }
+]

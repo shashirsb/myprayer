@@ -14,7 +14,7 @@ export const isFundReportKind = (k: string | null): k is FundReportKind => fundR
 
 export type FundReportData = {
   temple: { name: string; registryCode: string }; from: string; to: string; generatedAt: string; today: string;
-  donations: DonationReceipt[]; openings: HundiOpening[]; boxes: HundiBox[]; remittances: Remittance[]; valuables: Valuable[]; alerts: FundAlert[];
+  donations: DonationReceipt[]; adj: { d: DonationReceipt; amountMinor: number; effectiveOn: string }[]; openings: HundiOpening[]; boxes: HundiBox[]; remittances: Remittance[]; valuables: Valuable[]; alerts: FundAlert[];
   names: (idOrLogin: string) => string; counters: (id: string) => string; truncated?: boolean;
 };
 export type FundReport = { kind: FundReportKind; title: string; lead: string; columns: { label: string; num?: boolean }[]; rows: string[][]; total?: string[]; note: string; empty: string;
@@ -36,31 +36,37 @@ const group = <T>(list: T[], key: (x: T) => string) => { const m = new Map<strin
 
 export function buildFundReport(kind: FundReportKind, d: FundReportData): FundReport {
   const title = fundReportKinds.find(k => k[0] === kind)![1];
-  const money = (list: DonationReceipt[]) => { const g = sumBy(list, counted), r = sumBy(list, returned); return { n: list.filter(x => x.status !== 'voided').length, g, r, net: g - r, v: sumBy(list.filter(x => x.status === 'voided'), x => x.amountMinor) }; };
-  const split = (label: string, list: DonationReceipt[]) => { const m = money(list); return [label, String(m.n), inr(m.g), inr(m.r), inr(m.net)]; };
-  const totalRow = (label: string, list: DonationReceipt[]) => split(label, list);
+  // The money of a period is a list of events: each receipt made in the period (collected, or cancelled) and each return that took effect in the period (whatever day its receipt was made).
+  type Ev = { d: DonationReceipt; day: string; n: number; g: number; v: number; r: number };
+  const events: Ev[] = [...d.donations.map(x => ({ d: x, day: x.businessDay, n: x.status === 'voided' ? 0 : 1, g: counted(x), v: x.status === 'voided' ? x.amountMinor : 0, r: 0 })),
+    ...(d.adj ?? []).filter(a => a.d.status !== 'voided').map(a => ({ d: a.d, day: a.effectiveOn, n: 0, g: 0, v: 0, r: a.amountMinor }))];
+  const money = (list: Ev[]) => { const g = sumBy(list, e => e.g), r = sumBy(list, e => e.r); return { n: sumBy(list, e => e.n), g, r, net: g - r, v: sumBy(list, e => e.v) }; };
+  const split = (label: string, list: Ev[]) => { const m = money(list); return [label, String(m.n), inr(m.g), inr(m.r), inr(m.net)]; };
+  const totalRow = (label: string, list: Ev[]) => split(label, list);
+  const retIn = (x: DonationReceipt) => sumBy((d.adj ?? []).filter(a => a.d.id === x.id), a => a.amountMinor);
   const cols4 = [num('Receipts'), num('Collected'), num('Returned'), num('Net realised')];
   const base = { kind, title, note: '', empty: 'Nothing was recorded in this period.' };
   const nonVoid = d.donations;
   switch (kind) {
     case 'daily': {
-      const days = group(nonVoid, x => x.businessDay), hundi = group(d.openings.filter(o => o.count), o => dayOf(o.openedAt));
+      const days = group(events, x => x.day), hundi = group(d.openings.filter(o => o.count), o => dayOf(o.openedAt));
       const all = [...new Set([...days.map(x => x[0]), ...hundi.map(x => x[0])])].sort();
       const rows = all.map(day => { const m = money(days.find(x => x[0] === day)?.[1] ?? []); const h = sumBy(hundi.find(x => x[0] === day)?.[1] ?? [], effectiveTotal); return [day, String(m.n), inr(m.g), inr(m.v), inr(m.r), inr(m.net), inr(h)]; });
-      const m = money(nonVoid), h = sumBy(d.openings.filter(o => o.count), effectiveTotal);
+      const m = money(events), h = sumBy(d.openings.filter(o => o.count), effectiveTotal);
       return { ...base, lead: 'For each day: valid donation receipts, what was collected, what was cancelled, what came back and the net realised, and the hundi counted that day.', columns: [txt('Day'), num('Receipts'), num('Collected'), num('Cancelled'), num('Returned'), num('Net realised'), num('Hundi counted')],
         rows, total: rows.length ? ['Total', String(m.n), inr(m.g), inr(m.v), inr(m.r), inr(m.net), inr(h)] : undefined, note: 'A cancelled receipt is not counted in the receipts or the money; its amount is shown in its own column and it is listed in the receipts report.' };
     }
     case 'funds': return { ...base, lead: 'Each fund: receipts, collected, returned and net realised.', columns: [txt('Fund'), ...cols4],
-      rows: group(nonVoid, x => x.fund.name).map(([k, l]) => split(k, l)), total: nonVoid.length ? totalRow('Total', nonVoid) : undefined, note: 'Hundi money is counted by box, not by fund, in the hundi reports.' };
+      rows: group(events, x => x.d.fund.name).map(([k, l]) => split(k, l)), total: events.length ? totalRow('Total', events) : undefined, note: 'Hundi money is counted by box, not by fund, in the hundi reports.' };
     case 'counters': return { ...base, lead: 'Each counter: receipts, collected, returned and net realised.', columns: [txt('Counter'), ...cols4],
-      rows: group(nonVoid, x => d.counters(x.counter)).map(([k, l]) => split(k, l)), total: nonVoid.length ? totalRow('Total', nonVoid) : undefined, note: 'Online gifts are on the "Online booking" line.' };
+      rows: group(events, x => d.counters(x.d.counter)).map(([k, l]) => split(k, l)), total: events.length ? totalRow('Total', events) : undefined, note: 'Online gifts are on the "Online booking" line.' };
     case 'methods': return { ...base, lead: 'Each way of paying: receipts, collected, returned and net realised.', columns: [txt('Paid by'), ...cols4],
-      rows: group(nonVoid, x => modeWords[x.mode] ?? x.mode).map(([k, l]) => split(k, l)), total: nonVoid.length ? totalRow('Total', nonVoid) : undefined, note: 'Cash, cheques and drafts are banked as deposits; UPI, card and transfers are matched to settlements.' };
-    case 'receipts': return { ...base, lead: 'Every receipt of the period with its state: valid, cancelled, replaced by a correction, or money returned.', columns: [txt('Receipt'), txt('Day'), txt('Fund'), txt('Paid by'), txt('Reference'), num('Amount'), txt('State'), num('Returned'), num('Realised'), txt('Counter')],
-      links: [...nonVoid].sort((a, b) => a.number.localeCompare(b.number)).map(x => '/temple/donations/receipts/' + x.id),
-      rows: [...nonVoid].sort((a, b) => a.number.localeCompare(b.number)).map(x => [x.number, x.businessDay, x.fund.name, modeWords[x.mode] ?? x.mode, x.paymentReference ?? '', inr(x.amountMinor), status(x), inr(returned(x)), inr(counted(x) - returned(x)), d.counters(x.counter)]),
-      note: 'Receipt numbers are never reused. A cancelled receipt shows what replaced it.' };
+      rows: group(events, x => modeWords[x.d.mode] ?? x.d.mode).map(([k, l]) => split(k, l)), total: events.length ? totalRow('Total', events) : undefined, note: 'Cash, cheques and drafts are banked as deposits; UPI, card and transfers are matched to settlements.' };
+    case 'receipts': { const earlier = [...new Map((d.adj ?? []).filter(a => !nonVoid.some(x => x.id === a.d.id)).map(a => [a.d.id, a.d])).values()]; const all = [...nonVoid, ...earlier].sort((a, b) => a.number.localeCompare(b.number)); const inPeriod = (x: DonationReceipt) => nonVoid.some(y => y.id === x.id);
+      return { ...base, lead: 'Every receipt of the period with its state, and any earlier receipt whose money came back in this period. Collected and returned are shown for this period only.', columns: [txt('Receipt'), txt('Day'), txt('Fund'), txt('Paid by'), txt('Reference'), num('Amount'), txt('State'), num('Returned in period'), num('Realised in period'), txt('Counter')],
+        links: all.map(x => '/temple/donations/receipts/' + x.id),
+        rows: all.map(x => [x.number, x.businessDay, x.fund.name, modeWords[x.mode] ?? x.mode, x.paymentReference ?? '', inr(x.amountMinor), (inPeriod(x) ? '' : 'Earlier receipt: ') + status(x), inr(retIn(x)), inr((inPeriod(x) ? counted(x) : 0) - retIn(x)), d.counters(x.counter)]),
+        note: 'Receipt numbers are never reused. A cancelled receipt shows what replaced it. Money that came back counts in the period it took effect; the receipt itself is never changed.' }; }
     case 'hundi': return { ...base, lead: 'Every hundi box: where it is, which fund, its seal, how often it was opened in the period and what was counted.', columns: [txt('Box'), txt('Place'), txt('Fund'), txt('Seal'), txt('State'), num('Openings'), num('Counted'), txt('Last opened')],
       rows: d.boxes.sort((a, b) => a.code.localeCompare(b.code)).map(b => { const os = d.openings.filter(o => o.boxId === b.id && o.count); return [b.code, b.location, b.fund.name, b.seal.number, b.status === 'retired' ? 'Retired' : b.openOpeningId ? 'Open' : 'Sealed', String(os.length), inr(sumBy(os, effectiveTotal)), os.length ? when(os.map(o => o.openedAt).sort().pop()) : ''] ; }),
       note: 'Opening schedules and overdue boxes are on the hundi page.', empty: 'No hundi box is registered.' };
@@ -97,14 +103,15 @@ export function buildFundReport(kind: FundReportKind, d: FundReportData): FundRe
         columns: [txt('Slip or reference'), txt('Day'), txt('Of'), num('Receipts'), num('In the bank'), num('Receipts total'), num('Difference'), txt('State'), txt('Returned after')], rows, note: 'A deposit is never edited. Money that comes back later is shown beside it.', empty: 'No deposit was recorded in this period.' };
     }
     case 'reconciliation': {
-      const modes = group(d.donations.filter(x => x.status === 'issued'), x => modeWords[x.mode] ?? x.mode);
-      const rows = modes.map(([k, l]) => { const g = sumBy(l, x => x.amountMinor), banked = sumBy(l.filter(x => x.remittanceId), x => x.amountMinor), r = sumBy(l, returned); return [k, String(l.length), inr(g), inr(banked), inr(g - banked), inr(r), inr(g - r)]; });
-      const all = d.donations.filter(x => x.status === 'issued'), g = sumBy(all, x => x.amountMinor), b = sumBy(all.filter(x => x.remittanceId), x => x.amountMinor), r = sumBy(all, returned);
-      return { ...base, lead: 'For each way of paying: what was receipted, what is in a deposit or settlement, what is still to be banked, what came back and the net realised. Cancelled receipts are left out.', columns: [txt('Paid by'), num('Receipts'), num('Receipted'), num('Banked or settled'), num('Not yet banked'), num('Returned'), num('Net realised')],
-        rows, total: rows.length ? ['Total', String(all.length), inr(g), inr(b), inr(g - b), inr(r), inr(g - r)] : undefined, note: 'Hundi money is reconciled count by count in the counts and bank deposit reports.' };
+      const live = events.filter(e => e.d.status === 'issued'), modes = group(live, e => modeWords[e.d.mode] ?? e.d.mode);
+      const mine = (l: Ev[]) => { const col = l.filter(e => e.n === 1); const g = sumBy(col, e => e.g), banked = sumBy(col.filter(e => e.d.remittanceId), e => e.g), r = sumBy(l, e => e.r); return { n: col.length, g, banked, r }; };
+      const rows = modes.map(([k, l]) => { const m = mine(l); return [k, String(m.n), inr(m.g), inr(m.banked), inr(m.g - m.banked), inr(m.r), inr(m.g - m.r)]; });
+      const t = mine(live);
+      return { ...base, lead: 'For each way of paying: what was receipted in the period, what is in a deposit or settlement, what is still to be banked, what came back in the period and the net realised. Cancelled receipts are left out.', columns: [txt('Paid by'), num('Receipts'), num('Receipted'), num('Banked or settled'), num('Not yet banked'), num('Returned'), num('Net realised')],
+        rows, total: rows.length ? ['Total', String(t.n), inr(t.g), inr(t.banked), inr(t.g - t.banked), inr(t.r), inr(t.g - t.r)] : undefined, note: 'Hundi money is reconciled count by count in the counts and bank deposit reports.' };
     }
     case 'ministry': {
-      const m = money(nonVoid), open = d.alerts.filter(a => a.status !== 'resolved'), exc = d.openings.flatMap(o => o.exceptions).filter(x => x.status === 'open').length + d.remittances.filter(r => r.status === 'variance_review').length;
+      const m = money(events), open = d.alerts.filter(a => a.status !== 'resolved'), exc = d.openings.flatMap(o => o.exceptions).filter(x => x.status === 'open').length + d.remittances.filter(r => r.status === 'variance_review').length;
       const rows = [['Receipts in the period', String(m.n)], ['Collected', inr(m.g)], ['Cancelled (not counted)', inr(m.v)], ['Returned or reversed', inr(m.r)], ['Net realised', inr(m.net)], ['Hundi counted', inr(sumBy(d.openings.filter(o => o.count), effectiveTotal))],
         ['Receipts not yet banked', String(d.donations.filter(x => x.status === 'issued' && !x.remittanceId).length)], ['Differences waiting for a decision', String(exc)], ['Open alerts', String(open.length)],
         ['Valuables in custody', String(d.valuables.filter(v => v.status === 'in_custody').length)], ['Valuables waiting for a custodian', String(d.valuables.filter(v => v.status === 'awaiting_custody').length)]];

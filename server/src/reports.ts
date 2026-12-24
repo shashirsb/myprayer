@@ -450,6 +450,9 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const [donations, openings, boxes, remittances, valuables, alerts] = await Promise.all([
         f.find('donations', { ...inst, businessDay: { $gte: from, $lte: to } }, sourceLimit), f.find('openings', { ...inst, openedAt: { $gte: istStart(from), $lte: istEnd(to) } }, sourceLimit),
         f.find('boxes', inst, 2000), f.find('remittances', { ...inst, depositedOn: { $gte: from, $lte: to } }, sourceLimit), f.find('valuables', inst, sourceLimit), f.find('alerts', inst, 5000)]);
+      // Money that came back is counted in the period it took effect, whatever day the receipt was made (a later adjustment never rewrites an earlier period).
+      const withReturns = await f.find('donations', { ...inst, returnedMinor: { $gte: 1 } }, sourceLimit);
+      const adj = withReturns.flatMap(d => (d.returns ?? []).filter(r => r.effectiveOn >= from && r.effectiveOn <= to).map(r => ({ d, amountMinor: r.amountMinor, effectiveOn: r.effectiveOn })));
       // Names for people and counters (never a login or a counter code).
       const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'ticketing-administrator', 'hundi-administrator', 'cashier', 'accountant', 'finance-approver', 'hundi-counter', 'asset-custodian', 'access-administrator']).catch(() => ({} as Record<string, { name: string; personId?: string; login?: string }[]>)) ?? {};
       const people = new Map<string, string>();
@@ -459,7 +462,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
         const c = await options.devices?.counter(t.id, id).catch(() => null);
         if (c) counterNames.set(id, c.name.replace(/\b(?:syn-)?counter-0*(\d+)(?:-[a-z][a-z0-9-]*)?\b/gi, 'Counter $1'));
       }
-      const data: FundReportData = { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: op.at.toISOString(), today: istDay(op.at), donations, openings, boxes, remittances,
+      const data: FundReportData = { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: op.at.toISOString(), today: istDay(op.at), donations, adj, openings, boxes, remittances,
         valuables: valuables.filter(v => v.recordedAt >= istStart(from) && v.recordedAt <= istEnd(to) || ['in_custody', 'transfer_pending', 'awaiting_custody'].includes(v.status)), alerts,
         names: id => people.get(id) ?? 'A staff member', counters: id => id === 'online' ? 'Online booking' : counterNames.get(id) ?? id, truncated: donations.length >= sourceLimit };
       const report = buildFundReport(kind, data);

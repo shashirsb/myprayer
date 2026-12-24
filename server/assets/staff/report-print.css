@@ -13,3 +13,5 @@ th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-al
 th { background: #fbe6e9; }
 .bar { margin: 0 0 10px; }
 @media print { .bar { display: none; } }
+/* Money and counts never break across lines in a printed report (a wrapped amount is hard to read); the cell grows instead. */
+[data-fund-report-table] th.n, [data-fund-report-table] td.n { white-space: nowrap; }

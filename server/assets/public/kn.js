@@ -26,12 +26,23 @@ const kn = {
   'Your places are held. Pay before the time shown, or they go back for others.': 'ನಿಮ್ಮ ಸ್ಥಳಗಳನ್ನು ಕಾದಿರಿಸಲಾಗಿದೆ. ತೋರಿಸಿದ ಸಮಯದೊಳಗೆ ಪಾವತಿಸಿ, ಇಲ್ಲದಿದ್ದರೆ ಇತರರಿಗೆ ಹೋಗುತ್ತದೆ.',
   'Paid. Keep your booking number; show it or the ticket at the temple.': 'ಪಾವತಿಯಾಗಿದೆ. ನಿಮ್ಮ ಬುಕಿಂಗ್ ಸಂಖ್ಯೆಯನ್ನು ಇಟ್ಟುಕೊಳ್ಳಿ; ದೇವಾಲಯದಲ್ಲಿ ತೋರಿಸಿ.',
   'These places were not paid for in time and have been released. Please book again.': 'ಸಮಯಕ್ಕೆ ಪಾವತಿಯಾಗದ ಕಾರಣ ಈ ಸ್ಥಳಗಳನ್ನು ಬಿಡುಗಡೆ ಮಾಡಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಕಾಯ್ದಿರಿಸಿ.',
+  // Online giving (Red Team Phase 4): provisional wording, awaiting the department's language review.
+  'Give online': 'ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ದೇಣಿಗೆ ನೀಡಿ', 'Give to a fund': 'ನಿಧಿಗೆ ದೇಣಿಗೆ ನೀಡಿ', 'New pledge': 'ಹೊಸ ಸಂಕಲ್ಪ', 'Pay a pledge': 'ಸಂಕಲ್ಪದ ಕಂತು ಪಾವತಿಸಿ', 'Sponsor': 'ಸೇವಾರ್ಥ', 'Giving options': 'ದೇಣಿಗೆಯ ಆಯ್ಕೆಗಳು',
+  'Make a monthly pledge': 'ಮಾಸಿಕ ಸಂಕಲ್ಪ ಮಾಡಿ', 'Pay an existing pledge': 'ಇರುವ ಸಂಕಲ್ಪದ ಕಂತು ಪಾವತಿಸಿ', 'Fund': 'ನಿಧಿ', 'Amount in rupees': 'ಮೊತ್ತ (ರೂಪಾಯಿ)', 'Your name (printed masked on lists)': 'ನಿಮ್ಮ ಹೆಸರು (ಪಟ್ಟಿಗಳಲ್ಲಿ ಮರೆಮಾಡಿ ತೋರಿಸಲಾಗುತ್ತದೆ)',
+  'Give anonymously': 'ಹೆಸರಿಲ್ಲದೆ ನೀಡಿ', 'Give': 'ನೀಡಿ', 'Mobile number': 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', 'Make a pledge': 'ಸಂಕಲ್ಪ ಮಾಡಿ', 'Pay the next part': 'ಮುಂದಿನ ಕಂತು ಪಾವತಿಸಿ', 'Pledge number': 'ಸಂಕಲ್ಪ ಸಂಖ್ಯೆ', 'Book the sponsorship': 'ಸೇವಾರ್ಥ ಕಾಯ್ದಿರಿಸಿ', 'Sponsorship': 'ಸೇವಾರ್ಥ', 'Date': 'ದಿನಾಂಕ',
+  'Payment and receipt': 'ಪಾವತಿ ಮತ್ತು ರಸೀದಿ', 'Online giving is not open at this temple right now. Please give at the counter.': 'ಈ ದೇವಾಲಯದಲ್ಲಿ ಆನ್‌ಲೈನ್ ದೇಣಿಗೆ ಈಗ ತೆರೆದಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೌಂಟರ್‌ನಲ್ಲಿ ನೀಡಿ.',
+  'No fund of this temple is open for online giving right now. Please give at the temple counter.': 'ಈ ದೇವಾಲಯದ ಯಾವುದೇ ನಿಧಿ ಆನ್‌ಲೈನ್ ದೇಣಿಗೆಗೆ ಈಗ ತೆರೆದಿಲ್ಲ. ದಯವಿಟ್ಟು ದೇವಾಲಯದ ಕೌಂಟರ್‌ನಲ್ಲಿ ನೀಡಿ.',
+  'Pay with any UPI app. The money goes to the temple\'s own bank account.': 'ಯಾವುದೇ UPI ಆ್ಯಪ್‌ನಿಂದ ಪಾವತಿಸಿ. ಹಣ ದೇವಾಲಯದ ಸ್ವಂತ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಹೋಗುತ್ತದೆ.', 'Local payment simulator (no money moves).': 'ಸ್ಥಳೀಯ ಅಣಕು ಪಾವತಿ (ಹಣ ಚಲಿಸುವುದಿಲ್ಲ).',
+  'Enter the donor name or select anonymous giving.': 'ದಾನಿಯ ಹೆಸರನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಹೆಸರಿಲ್ಲದ ದೇಣಿಗೆ ಆಯ್ಕೆಮಾಡಿ.', 'Check the amount limits. For a pledge, each instalment must meet the minimum.': 'ಮೊತ್ತದ ಮಿತಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಸಂಕಲ್ಪದಲ್ಲಿ ಪ್ರತಿ ಕಂತೂ ಕನಿಷ್ಠ ಮೊತ್ತವನ್ನು ತಲುಪಬೇಕು.',
+  'Check the pledge number and the mobile number used to create it.': 'ಸಂಕಲ್ಪ ಸಂಖ್ಯೆ ಮತ್ತು ಅದನ್ನು ಮಾಡಲು ಬಳಸಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.', 'This request could not be completed. Check your details or contact the temple counter.': 'ಈ ವಿನಂತಿ ಪೂರ್ಣಗೊಳ್ಳಲಿಲ್ಲ. ನಿಮ್ಮ ವಿವರಗಳನ್ನು ನೋಡಿ ಅಥವಾ ದೇವಾಲಯದ ಕೌಂಟರ್ ಸಂಪರ್ಕಿಸಿ.',
+  'Too many attempts. Wait before trying again.': 'ಹಲವು ಪ್ರಯತ್ನಗಳಾಗಿವೆ. ಸ್ವಲ್ಪ ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', 'Pilot version: the amounts and kinds shown are proposals awaiting departmental approval (rule DS-7). Payments are simulated; no money moves.': 'ಪ್ರಾಯೋಗಿಕ ಆವೃತ್ತಿ: ತೋರಿಸಿದ ಮೊತ್ತ ಮತ್ತು ವಿಧಗಳು ಇಲಾಖೆಯ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿರುವ ಪ್ರಸ್ತಾವಗಳು. ಪಾವತಿ ಅಣಕು; ಹಣ ಚಲಿಸುವುದಿಲ್ಲ.',
 };
 const patterns = [
   [/^Slots on (.+)$/, m => 'ಸ್ಲಾಟ್‌ಗಳು: ' + m[1]], [/^View slots on (.+)$/, m => m[1] + ' ರ ಸ್ಲಾಟ್‌ಗಳನ್ನು ನೋಡಿ'], [/^Offerings and prices on (.+)$/, m => 'ಸೇವೆಗಳು ಮತ್ತು ಬೆಲೆಗಳು: ' + m[1]],
   [/^Estimated total · (.+)$/, m => 'ಅಂದಾಜು ಒಟ್ಟು · ' + m[1]], [/^Unpaid places return after (\d+) minutes\.$/, m => 'ಪಾವತಿಸದ ಸ್ಥಳಗಳು ' + m[1] + ' ನಿಮಿಷಗಳ ನಂತರ ಹಿಂತಿರುಗುತ್ತವೆ.'],
   [/^Choose a slot above\. Up to (\d+) places per booking; groups up to (\d+) with a group leader\. (Unpaid places return after (\d+) minutes\.)$/, m => 'ಮೇಲೆ ಸ್ಲಾಟ್ ಆಯ್ಕೆಮಾಡಿ. ಒಂದು ಕಾಯ್ದಿರಿಸುವಿಕೆಗೆ ' + m[1] + ' ಸ್ಥಳಗಳು; ಗುಂಪಿಗೆ ' + m[2] + ' ವರೆಗೆ. ಪಾವತಿಸದ ಸ್ಥಳಗಳು ' + m[4] + ' ನಿಮಿಷಗಳ ನಂತರ ಹಿಂತಿರುಗುತ್ತವೆ.'],
   [/^since (.+)$/, m => m[1] + ' ರಿಂದ'],
+  [/^Amount in rupees \((.+)\)$/, m => 'ಮೊತ್ತ ರೂಪಾಯಿಗಳಲ್ಲಿ (' + m[1].replace(' to ', ' ರಿಂದ ') + ')'], [/^Total promised \((.+)\)$/, m => 'ಒಟ್ಟು ಸಂಕಲ್ಪ (' + m[1].replace(' to ', ' ರಿಂದ ') + ')'], [/^Monthly parts \(2 to (\d+)\)$/, m => 'ಮಾಸಿಕ ಕಂತುಗಳು (2 ರಿಂದ ' + m[1] + ')'],
 ];
 const tr = s => { const t = s.trim(); if (!t) return s; const hit = kn[t] ?? kn[t.replace(/\s+/g, ' ')] ?? (() => { for (const [re, f] of patterns) { const m = re.exec(t); if (m) return f(m); } return null; })(); return hit ? s.replace(t, hit) : s; };
 let busy = false;
