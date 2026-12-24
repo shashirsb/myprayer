@@ -73,9 +73,10 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
       return next!.seq;
     },
     async reserveTickets(institution, offeringId, initialCode, quantity) {
+      // MongoDB refuses a $inc that would pass 2^63-1 (nothing is written and the counter keeps its value), so the series can neither wrap nor repeat a number.
       const counter = await ticketCounters.findOneAndUpdate({ _id: { institution, offeringId } },
         { $inc: { last: Long.fromNumber(quantity) }, $setOnInsert: { code: initialCode } },
-        { upsert: true, returnDocument: 'after', promoteLongs: false, session });
+        { upsert: true, returnDocument: 'after', promoteLongs: false, session }).catch(error => { throw /Failed to apply \$inc/.test(String((error as Error)?.message)) ? new Error('ticket_serial_exhausted') : error; });
       if (!counter || counter.last.isNegative()) throw new Error('ticket_serial_exhausted');
       return { offeringId, code: counter.code, first: (counter.last.toBigInt() - BigInt(quantity) + 1n).toString() };
     },

@@ -22,7 +22,7 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
   const temples = db.collection<TempleRecord>('temple_registry');
   const changes = db.collection<RegistryChange>('temple_registry_changes');
   const accounts = db.collection<Account>('staff_accounts');
-  const incumbent = (institution: string, role = 'executive-officer') => ({ enabled: true, assignments: { $elemMatch: { institution, role, revoked: { $ne: true } } } });
+  const incumbent = (institution: string, role = 'executive-officer') => ({ enabled: true, assignments: { $elemMatch: { institution, role, revoked: { $ne: true }, delegation: { $exists: false } } } });
   const documents = db.collection<IssuedDocument>('registry_documents');
   const counters = db.collection<{ _id: string; seq: number }>('temple_registry_counters');
   // Records written before itmsCodes existed: derive it from their external IDs so the unique index covers them.
@@ -127,6 +127,9 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
             // The outgoing officer's executive-officer seat here ends and their open sessions end with it; nothing else of theirs is touched.
             if (outgoing) await accounts.updateOne({ personId: outgoing }, { $set: { 'assignments.$[a].revoked': true }, $inc: { sessionEpoch: 1 } },
               { session, arrayFilters: [{ 'a.institution': change.templeId, 'a.role': 'executive-officer', 'a.revoked': { $ne: true } }] });
+            // What the outgoing officer handed over (acting seats, expired or not) goes with them: the new officer decides what to hand over.
+            if (outgoing) await accounts.updateMany({ 'assignments.delegation.fromPersonId': outgoing }, { $set: { 'assignments.$[a].revoked': true }, $inc: { sessionEpoch: 1 } },
+              { session, arrayFilters: [{ 'a.institution': change.templeId, 'a.delegation.fromPersonId': outgoing, 'a.revoked': { $ne: true } }] });
             const granted = await accounts.updateOne({ personId, enabled: true }, { $push: { assignments: officerAssignment({ ...change, decision }, at) } }, { session });
             if (!granted.modifiedCount) throw new Abort('stale' as const);
           } else {

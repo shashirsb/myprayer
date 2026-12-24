@@ -15,7 +15,7 @@ function body(form) {
     at[parts.at(-1)] = value;
   };
   for (const f of form.elements) {
-    if (!f.name || f.disabled || f.type === 'submit' || (f.name === 'leader' && f.closest('label')?.hidden)) continue;
+    if (!f.name || f.matches(':disabled') || f.type === 'submit' || (f.name === 'leader' && f.closest('label')?.hidden)) continue;
     if (f.name.endsWith('[]')) { const n = f.name.slice(0, -2); out[n] ??= []; if (f.checked) out[n].push(f.value); continue; }
     if (f.type === 'checkbox') { put(f.name, f.checked); continue; }
     if (f.type === 'radio') { if (f.checked) put(f.name, f.value); continue; }
@@ -38,7 +38,19 @@ function render(box, result) {
     dl.append(el('dt', k === 'number' ? numberLabel : label), el('dd', k === 'status' ? v.replaceAll('_', ' ') : v, { ['data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())]: String(result[k]) }));
   }
   if (Array.isArray(result.free) && result.free.length) dl.append(el('dt', 'Free places'), el('dd', result.free.map(f => f.category + ' × ' + f.count).join(', '), { 'data-free': '' }));
+  // The sankalpa details the devotee gave, shown back so they can check them (text only).
+  const sk = result.sankalpa;
+  if (sk && typeof sk === 'object') {
+    const lines = [sk.name, sk.gothra && 'Gothra: ' + sk.gothra, sk.nakshatra && 'Nakshatra: ' + sk.nakshatra, sk.rashi && 'Rashi: ' + sk.rashi,
+      ...(sk.unknown ?? []).map(f => f[0].toUpperCase() + f.slice(1) + ': not known'), sk.family?.length && 'With: ' + sk.family.join(', ')].filter(Boolean);
+    dl.append(el('dt', 'Sankalpa'), el('dd', lines.join(' · '), { 'data-sankalpa-shown': '' }));
+  }
   const parts = [dl];
+  // Plain words for the three things a devotee most needs to be told: it failed, it is held, it ran out.
+  const plain = result.callback && result.callback !== 'booked' && result.status === 'awaiting_payment' ? 'Payment did not go through. No money was taken. You can pay again below, or book again.' :
+    result.status === 'awaiting_payment' && (result.booking || result.number) ? 'Your places are held. Pay before the time shown, or they go back for others.' :
+    result.status === 'expired' ? 'These places were not paid for in time and have been released. Please book again.' : '';
+  if (plain) parts.unshift(el('p', plain, { 'data-plain-status': '', role: 'status', class: 'plain-status' }));
   if (Array.isArray(result.schedule)) {
     const list = el('ol');
     for (const part of result.schedule) list.append(el('li', money(part.amountMinor) + ' · ' + part.dueOn + ' · ' + part.status));
@@ -57,11 +69,21 @@ function ticketEstimate(root) {
   const refresh = () => {
     leader.closest('label').hidden = !group.checked;
     const slot = root.querySelector('input[form="book"]:checked');
+    // The sankalpa block of the chosen offering only (its fields are not sent for any other).
+    for (const fs of book.querySelectorAll('[data-sankalpa-for]')) { const on = !!slot && fs.dataset.sankalpaFor === slot.value; fs.hidden = !on; fs.disabled = !on; }
     const count = book.elements.namedItem('paid').valueAsNumber;
     estimate.textContent = !slot ? 'Select a slot to see the estimated total.' :
       !Number.isSafeInteger(count) || count < 0 || count > Number(book.elements.namedItem('paid').max) ? 'Check the number of paid places.' :
       'Estimated total · ' + money(Number(slot.dataset.priceMinor) * count);
   };
+  // "I do not know" clears the field and stops it being required.
+  book.addEventListener('change', event => {
+    const box = event.target;
+    if (!(box instanceof HTMLInputElement) || !box.dataset.unknownFor) return;
+    const input = book.elements.namedItem(box.dataset.unknownFor);
+    if (box.checked) { input.value = ''; input.removeAttribute('required'); } else if (input.hasAttribute('data-required')) input.setAttribute('required', '');
+    input.disabled = box.checked;
+  });
   root.addEventListener('input', refresh);
   refresh();
 }

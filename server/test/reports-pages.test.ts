@@ -164,7 +164,7 @@ test('Every transaction: each row opens its details in the right drawer; every t
       if (type === 'room') assert.match(r.text, /class="rc-barcode"[\s\S]*ವಸತಿ ರಸೀದಿ - Room Booking Receipt[\s\S]*RUPEES ONLY[\s\S]*ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿಗಳ ಪರವಾಗಿ/, 'devotee receipt format');
       if (type === 'room') assert.doesNotMatch(r.text, /ಕಾಣಿಕೆ ರಸೀದಿ/, 'a room receipt is not a donation (kanike) receipt');
       if (type === 'rent' || type === 'hundi') assert.match(r.text, /class="txn-sheet rc-sheet rc-record"[\s\S]*ಕಾರ್ಯ ನಿರ್ವಾಹಕ ಅಧಿಕಾರಿಗಳ ಪರವಾಗಿ/, 'administrative format');
-      if (type === 'hundi') assert.match(r.text, /ಹುಂಡಿ ಪರ್ಖಾವಣೆ ನಡವಳಿ[\s\S]*ನೋಟುಗಳು[\s\S]*ನಾಣ್ಯಗಳು[\s\S]*Rs\. 500 x/, 'hundi count sheet');
+      if (type === 'hundi') assert.match(r.text, /ಹುಂಡಿ ಪರ್ಖಾವಣೆ ನಡವಳಿ[\s\S]*ನೋಟುಗಳು[\s\S]*ನಾಣ್ಯಗಳು[\s\S]*₹ 500 x/, 'hundi count sheet');
     }
     seen.set(type, l);
   }

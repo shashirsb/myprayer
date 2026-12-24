@@ -10,6 +10,8 @@ import type { AppliedPolicy, HistoryEntry } from './hospitality-store.ts';
 export type TicketBooking = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; number: string; seq: number; requestKey: string; fingerprint: string;
   channel: 'online' | 'assisted'; slotId: string; itemId: string; offeringName: string; kind: 'darshan' | 'seva'; slot: { date: string; start: string; end: string };
+  // Sankalpa details given at booking (src/sankalpa.ts); erased with the contact when the retention period ends.
+  sankalpa?: import('./sankalpa.ts').SankalpaEntry;
   quantity: number; paidCount: number; free: { category: string; count: number }[]; group?: { leader: string; size: number }; assistance?: string[];
   unitAmountMinor: number; amountMinor: number; holdId?: string; orderId?: string; receiptId?: string; receiptNumber?: string;
   status: 'reserving' | 'awaiting_payment' | 'confirmed' | 'failed' | 'expired' | 'cancelled'; live?: true; reason?: string;

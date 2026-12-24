@@ -4,6 +4,8 @@
 //   - check-in asks the guest ID service whether the approved rule makes an ID mandatory;
 //   - prasada fulfilment draws from kitchen batches (inside src/prasada.ts) and every money movement posts to the hospitality journal.
 // Online payments exist only when a provider secret and a refund provider are given; the payment option in the forms appears only then.
+import { testOnlineOpen } from './test-switches.ts';
+import { moduleKey } from './hospitality-store.ts';
 import { makeAccommodation } from './accommodation.ts';
 import type { FundAccess } from './fund-core.ts';
 import { makeGuestIds } from './guest-id.ts';
@@ -262,7 +264,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   // Pre-GCP batch 6: devotee services. Mobile-number digests use the grievance key (32 bytes outside development).
   const devoteeBase = { ...base, contactKey: options.grievanceKey, tickets: options.tickets ? { ...options.tickets, notices: options.ritualDelivery ? notices : undefined } : undefined };
-  const ticketClosures = makeTicketClosures(store, access, devoteeBase);
+  const ticketClosures = makeTicketClosures(store, access, { ...devoteeBase, notices });
   const publicTickets = makePublicTickets(store, access, { ...devoteeBase, closureNotices: ticketClosures.publicNotices });
   const ticketWaitlist = makeTicketWaitlist(store, access, { ...devoteeBase, publicTickets });
   const queueTokens = makeQueueTokens(store, access, devoteeBase);
@@ -296,7 +298,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // SH-01 (pre-GCP batch 11): shared bank-statement reconciliation across the module journals (src/bank-settlement.ts).
     bankSettlement: makeBankSettlement(store, access, base),
     // Reports & Analytics: every module's transactions and collection summaries by period (read only, src/reports.ts).
-    reports: makeReports(store, access, { ...base, funds: options.heritageFunds, bookings: options.tickets?.bookingStore, ticketLedger: options.ticketLedger }),
+    reports: makeReports(store, access, { ...base, devices: options.devices, funds: options.heritageFunds, bookings: options.tickets?.bookingStore, ticketLedger: options.ticketLedger }),
     // SH-05 (pre-GCP batch 11): provisional assistive helpers with labelled local fixtures and staff review (src/assistive-helpers.ts).
     assistive: makeAssistiveHelpers(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
@@ -339,6 +341,15 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
     // Pre-GCP batch 6: devotee services.
+    // The Online booking switch (only the EO asks, the DC approves): devotee tickets, giving, deity and paid prasada bookings are open to the
+    // public only while the temple's 'onlinebooking' module is active. Unknown temples answer true so the pages keep their own not-found.
+    async onlineBookingOpen(code: string): Promise<boolean> {
+      // Only test code can arm this (src/test-switches.ts), so older module tests need not repeat the EO-asks, DC-approves journey.
+      if (testOnlineOpen() && !options.production) return true;
+      const temple = await options.registry?.byCode?.(code);
+      if (!temple) return true;
+      return (await store.get('modules', moduleKey(temple.id, 'onlinebooking')))?.state === 'active';
+    },
     publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints, publicStays, guestDocuments, stayOperations, amenityPrebooking,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.

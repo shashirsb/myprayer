@@ -70,9 +70,11 @@ export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof
       return transaction(async session => {
         await fence(item.institution, kind, session);
         const version = item.settingsVersion ?? 0;
-        const { pendingSetting, ...set } = patch;
+        // A key set to undefined is removed from the item (pendingSetting, pendingOnline); every other key is set.
+        const set: Record<string, unknown> = {}, unset: Record<string, ''> = {};
+        for (const [key, value] of Object.entries(patch)) { if (value === undefined) unset[key] = ''; else set[key] = value; }
         const updated = await items.updateOne({ id: item.id, institution: item.institution, ...(version ? { settingsVersion: version } : { $or: [{ settingsVersion: 0 }, { settingsVersion: { $exists: false } }] }) },
-          { $set: { ...set, ...(pendingSetting ? { pendingSetting } : {}), settingsVersion: version + 1 }, ...('pendingSetting' in patch && !pendingSetting ? { $unset: { pendingSetting: '' } } : {}) }, { session });
+          { $set: { ...set, settingsVersion: version + 1 }, ...(Object.keys(unset).length ? { $unset: unset } : {}) }, { session });
         if (!updated.modifiedCount) return 'conflict';
         await evidence.append(event, session);
         return 'saved' as const;

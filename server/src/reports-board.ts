@@ -34,7 +34,7 @@ const dayQuery = (day: string, to = day) => `from=${day}&to=${to}`;
 export function todayPage(v: Today) {
   const inT = v.incoming.today, outT = v.outgoing.today;
   const tiles = `<div class="pa-tiles" data-pa="tiles" data-reports-today="${inT.receipts}:${inT.netMinor}:${outT.receipts}:${outT.netMinor}">` +
-    tile('Collected today', money(inT), count(inT.receipts, 'receipt'), `${viewUrl('register')}?report=summary&module=all&${dayQuery(v.today)}`) +
+    tile('Collected today, after refunds', money(inT), count(inT.receipts, 'receipt'), `${viewUrl('register')}?report=summary&module=all&${dayQuery(v.today)}`) +
     tile('Seva tickets today', v.tickets.seva.quantity, `${rupees(v.tickets.seva.netMinor)} from ${count(v.tickets.seva.receipts, 'receipt')}`, `${viewUrl('tickets')}?report=summary&module=eticket&type=seva&${dayQuery(v.today)}`) +
     tile('Darshan tickets today', v.tickets.darshan.quantity, `${rupees(v.tickets.darshan.netMinor)} from ${count(v.tickets.darshan.receipts, 'receipt')}`, `${viewUrl('tickets')}?report=summary&module=eticket&type=darshan&${dayQuery(v.today)}`) +
     tile('Paid out today', money(outT), count(outT.receipts, 'bill or payout', 'bills and payouts'), `${viewUrl('payments')}?report=summary&module=all-out&${dayQuery(v.today)}`) +
@@ -45,6 +45,7 @@ export function todayPage(v: Today) {
     job('Seva and darshan tickets', viewInfo.tickets.lead, btn('Open the tickets', viewUrl('tickets'), false, 'data-open-view="tickets"')),
     job('Every transaction', viewInfo.transactions.lead, btn('Open the list', viewUrl('transactions'), false, 'data-open-view="transactions"')),
     job('Money out', viewInfo.payments.lead, btn('Open money out', viewUrl('payments'), false, 'data-open-view="payments"')),
+    job('E-ticket operations', 'Admission and footfall by day, the places each day offered and used, counters against payment methods, gate exceptions, and reprints with the tickets they replaced.', btn('Open the operations report', '/temple/ticket-reports', false, 'data-open-view="ticket-ops"')),
   ].join(''), 'data-pa="run"');
   const rows = (list: Today['incoming']['modules']) => list.filter(m => m.month.receipts > 0 || m.today.receipts > 0).map(m => {
     const view = m.direction === 'out' ? 'payments' : 'register';

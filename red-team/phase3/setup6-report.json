@@ -1,0 +1,42 @@
+{
+ "ranAt": "2026-12-23T20:50:22.433Z",
+ "results": [
+  {
+   "name": "S0 DC signs in",
+   "ok": true
+  },
+  {
+   "name": "S1 Temple Six is onboarded and approved",
+   "ok": true
+  },
+  {
+   "name": "S2 The Temple Six EO is appointed with a handover-able order and the ₹5,000 limit",
+   "ok": true
+  },
+  {
+   "name": "S3 The Temple Six EO signs in",
+   "ok": true
+  },
+  {
+   "name": "S4 Arjun Hegde (syn-six-arjun) exists with seat(s) ticketing-administrator, hundi-administrator",
+   "ok": true
+  },
+  {
+   "name": "S4 Lakshmi Gowda (syn-six-lakshmi) exists with seat(s) hundi-counter",
+   "ok": true
+  },
+  {
+   "name": "S4 Ravi Kumar (syn-six-ravi) exists with seat(s) gate-verifier, crowd-worker",
+   "ok": true
+  },
+  {
+   "name": "S4 Kavya Shetty (syn-six-kavya) exists with seat(s) hundi-counter",
+   "ok": true
+  },
+  {
+   "name": "S5 The Temple Six administrator signs in",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

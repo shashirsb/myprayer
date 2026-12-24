@@ -226,9 +226,11 @@ export async function startLocalStack(env: Env = process.env, seed: (db: Db, env
     ...(images ? { images } : {}), workforce: mongoWorkforce(db),
     // Module 15: jewellery and heritage extends the fund valuables register; the insurer is the local simulator (as in src/main.ts in development).
     heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(() => new Date()),
-    catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
+    catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) }, catalogueWrite: ticketingStore,
     // Module 11: cancellations close seva slots and request refunds (local synthetic refund provider); notifications use the local test delivery.
     ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore }), ritualDelivery: smsProvider,
+    // Public online ticketing (as src/main.ts wires it): the Red Team stack needs it for the Online booking journeys.
+    tickets: { slots: slotStore, expireDue: (filter: { slotId?: string }) => slots.expireDue(filter), items: ticketingStore, definition: (id: string) => offeringStore.definition(id), bookings, bookingStore, refunds },
     tillPolicies: policies, ticketLedger: (institution, from, to) => refundStore.ledger(institution, from, to),
     sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
   setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();

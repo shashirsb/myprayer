@@ -4,6 +4,8 @@
 // Price rule (documented): a hold's unit price is the latest tariff that is approved at the moment the hold is created and whose
 // effective date is on or before the slot's own date (IST). It is copied into the hold with the tariff ID, effective date and
 // approver, and is never recomputed: tariffs approved later, even for earlier dates, do not reprice existing holds.
+import { isActive, readEntry } from './sankalpa.ts';
+import type { SankalpaConfig, SankalpaEntry } from './sankalpa.ts';
 import { sellsAt, type DeviceStore } from './devices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
@@ -33,13 +35,19 @@ export type Hold = {
   slot: { date: string; start: string; end: string };
   offering: { name: string; kind: 'darshan' | 'seva'; source: 'local' | 'statewide'; definitionId?: string; definitionVersion?: number; approvedSubmission?: string;
     // "Image attachment required?" as in effect when the hold was made; the receipt keeps it (later catalogue changes do not apply).
-    imageRequired?: boolean };
+    imageRequired?: boolean;
+    // Sankalpa setting in force when the hold was made (src/sankalpa.ts); the receipt and tickets keep it whatever is changed later.
+    sankalpa?: SankalpaConfig };
+  // The sankalpa details given for this sale (one per sale), only when the offering asked for them.
+  sankalpa?: SankalpaEntry;
   createdBy: string; createdAt: string; expiresAt: string; closedAt?: string; closedBy?: string; closedReason?: string;
   // M03-01 (pre-GCP batch 6): free entitlement places included in `quantity` (not charged: totalMinor = unit x (quantity - free)).
   free?: { category: string; count: number }[];
 };
 export type HoldResult = { result: 'saved' } | { result: 'replay' | 'key_reused'; hold: Hold } | { result: 'sold_out' | 'slot_closed' | 'slot_started' | 'slot_ended' | 'closed' | 'definition_closed' };
 // IST is UTC+05:30 with no daylight saving.
+// The setting without its decision stamp.
+export const sankalpaOf = ({ decidedAt: _decidedAt, ...config }: SankalpaConfig & { decidedAt?: string }): SankalpaConfig => config;
 export const startInstant = (date: string, start: string) => new Date(`${date}T${start}:00+05:30`);
 export const slotStart = (slot: Pick<Slot, 'date' | 'start'> & { startsAt?: string }) => slot.startsAt ?? startInstant(slot.date, slot.start).toISOString();
 export const slotEnd = (slot: Pick<Slot, 'date' | 'end' | 'endsAt'>) => slot.endsAt ?? startInstant(slot.date, slot.end).toISOString();
@@ -134,6 +142,18 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const op = await operation(session, 'ticketing.slot.list');
       const item = await own(op, 'tariff.read', idPattern.test(itemId) ? await items.item(itemId) : null, itemId);
       return { item, slots: (await store.slots(item.institution, item.id)).map(s => effectiveSlot(s, op.at.toISOString())), now: op.at.toISOString(), through: localDay(op.at) };
+    },
+    // Places and use of every day in a period (IST days), per offering: limit, places taken, held now, left. Read-only, for the people who read the temple's reports.
+    async utilisationReport(session: string, from: string, to: string) {
+      const op = await operation(session, 'ticketing.slot.report');
+      const assignment = op.actor.assignment;
+      const perms = assignment ? grantedPermissions(assignment) : [];
+      if (!assignment || !['temple.operations.read', 'finance.reconcile', 'adjustment.approve'].some(x => perms.includes(x))) return refuse(op, 'permission_denied', 403);
+      const now = op.at.toISOString();
+      const all = (await store.slots(assignment.institution)).filter(s => s.date >= from && s.date <= to).map(s => effectiveSlot(s, now));
+      const names = new Map<string, string>(); for (const id of new Set(all.map(s => s.itemId))) names.set(id, (await items.item(id))?.name ?? 'Offering');
+      return all.sort((a, b) => a.date.localeCompare(b.date) || (names.get(a.itemId) ?? '').localeCompare(names.get(b.itemId) ?? ''))
+        .map(s => ({ date: s.date, offering: names.get(s.itemId) ?? 'Offering', kind: s.kind, capacity: s.capacity, booked: s.booked ?? 0, held: s.held, status: s.status }));
     },
     async slotDetail(session: string, slotId: string) {
       const op = await operation(session, 'ticketing.slot.read');
@@ -234,7 +254,7 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         const lapsed = (await store.dueHolds(now, 1000, slot.id)).reduce((sum, h) => sum + h.quantity, 0);
         rows.push({ ongoing: slotStart(slot) <= now, endsAt: slotEnd(slot), slot: slot.id, item: slot.itemId, name: item!.name, kind: slot.kind, date: slot.date, start: slot.start, end: slot.end,
           capacity: slot.capacity, remaining: Math.max(0, slot.capacity - slot.held - (slot.booked ?? 0) + lapsed), unitAmountMinor: e.tariff?.amountMinor ?? 0,
-          imageRequired: !!item!.imageAttachmentRequired });
+          imageRequired: !!item!.imageAttachmentRequired, ...(isActive(item!.sankalpa) ? { sankalpa: sankalpaOf(item!.sankalpa) } : {}) });
       }
       rows.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
       const holds = (await store.holds(assignment.institution)).filter(h => h.status === 'active')
@@ -265,7 +285,10 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const quantity = intIn(body.quantity, 1, 10);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : undefined;
       if (quantity === null || !requestKey) return refuse(op, 'invalid_hold', 400, place, slot.id);
-      const requestDigest = sha(JSON.stringify({ slot: slot.id, quantity }));
+      const item0 = await items.item(slot.itemId);
+      const sk = readEntry(item0?.sankalpa, body);
+      if (sk.invalid) return refuse(op, sk.invalid, 400, place, slot.id, { field: sk.invalid });
+      const requestDigest = sha(JSON.stringify({ slot: slot.id, quantity, ...(sk.entry ? { sankalpa: sk.entry } : {}) }));
       const keyRef = { requestKeyDigest: sha(slot.institution + ':' + requestKey).slice(0, 16) };
       const replay = async (hold: Hold) => {
         if (hold.requestDigest !== requestDigest) return refuse(op, 'request_key_reused', 409, place, hold.id, { ...keyRef, slotId: slot.id });
@@ -290,8 +313,9 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         unit: { tariffId: tariff.id, amountMinor: tariff.amountMinor, effectiveOn: tariff.effectiveOn, approvedBy: tariff.approval!.by, approvedAt: tariff.approval!.at,
           rule: 'approved_at_hold_effective_on_or_before_slot_date' },
         slot: { date: slot.date, start: slot.start, end: slot.end },
-        offering: { name: item.name, kind: item.kind, source: item.source ?? 'local', ...(item.imageAttachmentRequired ? { imageRequired: true } : {}), ...(item.definitionId ? { definitionId: item.definitionId, definitionVersion: item.definitionVersion } : {}),
+        offering: { name: item.name, kind: item.kind, source: item.source ?? 'local', ...(item.imageAttachmentRequired ? { imageRequired: true } : {}), ...(isActive(item.sankalpa) ? { sankalpa: sankalpaOf(item.sankalpa) } : {}), ...(item.definitionId ? { definitionId: item.definitionId, definitionVersion: item.definitionVersion } : {}),
           ...(item.review?.status === 'approved' ? { approvedSubmission: item.review.history.at(-1)?.submission } : {}) },
+        ...(sk.entry ? { sankalpa: sk.entry } : {}),
         // Expiry is capped at the slot's end: a hold never outlives the slot it reserves.
         createdBy: op.actor.personId, createdAt: at, expiresAt: new Date(Math.min(op.at.getTime() + holdSeconds * 1000, Date.parse(endsAt))).toISOString(),
       };

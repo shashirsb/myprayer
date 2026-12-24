@@ -1,0 +1,101 @@
+{
+ "ranAt": "2026-12-23T20:24:21.268Z",
+ "results": [
+  {
+   "name": "E0 there is a day open today for General darshan at Temple Six",
+   "ok": true
+  },
+  {
+   "name": "E0b three fresh cash sales are booked through the same service calls the counter uses",
+   "ok": true
+  },
+  {
+   "name": "E1 the cashier asks for two refunds",
+   "ok": true
+  },
+  {
+   "name": "E2 the Workflow Verifier checks both",
+   "ok": true
+  },
+  {
+   "name": "E3 the EO sees both at \"Step 2 of 2\"",
+   "ok": true
+  },
+  {
+   "name": "E4 before a hand-over the gate worker has no approve button",
+   "ok": true
+  },
+  {
+   "name": "E5 the verifier now holds an acting seat for refund approval only",
+   "ok": true
+  },
+  {
+   "name": "E6 the same person who checked a refund cannot also approve it (no approve button, or refused; nothing paid)",
+   "ok": true
+  },
+  {
+   "name": "E7 the EO takes it back: the acting seat ends at once and the open session loses the power",
+   "ok": true
+  },
+  {
+   "name": "E8 the colleague (not involved in the sale or the check) now has the approve form, and the page shows the order or limit",
+   "ok": true
+  },
+  {
+   "name": "E9 the colleague approves one refund: it is decided once, the decision names the colleague, and the other is still waiting for the EO",
+   "ok": true
+  },
+  {
+   "name": "E10 the server never errors on a malformed hand-over decision",
+   "ok": true
+  },
+  {
+   "name": "E11 a one-minute grant is accepted",
+   "ok": true
+  },
+  {
+   "name": "E12 while it lasts the approve form is offered; when the time passes it is gone, in the open session too",
+   "ok": true
+  },
+  {
+   "name": "E13 a decision sent straight to the server after the grant ended is refused (not applied)",
+   "ok": true
+  },
+  {
+   "name": "E14 one refund still waits for the Executive Officer (the officer is about to be replaced)",
+   "ok": true
+  },
+  {
+   "name": "E15 the post moves to the successor; the old officer is in the history",
+   "ok": true
+  },
+  {
+   "name": "E16 the old officer's open session is refused at once",
+   "ok": true
+  },
+  {
+   "name": "E17 the successor sees the waiting refund and can decide it (approvals belong to the role)",
+   "ok": true
+  },
+  {
+   "name": "E18 the successor's decision is recorded on exactly that refund, by the new officer, once",
+   "ok": true
+  },
+  {
+   "name": "E19 the old officer cannot reach the temple by signing in again",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/refunds",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "404 https://localhost:8232/temple/refunds",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1"
+ ]
+}

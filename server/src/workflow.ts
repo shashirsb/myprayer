@@ -16,6 +16,7 @@ const tasks: Record<string, string> = {
   '/temple/counter/tills': 'open close cash till opening float balance change money handover hand over start finish shift drawer supervisor collect accept payments',
   '/temple/reprints': 'review reprint requests duplicate tickets',
   '/temple/gate': 'scan admit verify tickets QR',
+  '/temple/seva-list': 'seva list priest sankalpa gothra nakshatra rashi names',
   '/temple/refunds': 'refund payment cancellation',
   '/temple/finance': 'reconcile payments settlement',
   '/temple/donations': 'record donation collect money receipt',

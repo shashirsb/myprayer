@@ -48,7 +48,7 @@ export function refundsDrawer(queue: Queue, sales?: {id:string; at:string; amoun
       : r.status === 'failed' || r.status === 'processing' ? form('/v1/refunds/retry', 'refund-retry', hidden('refund', r.id), 'Retry payout (safe: paid out at most once)') : '';
     const last = r.attempts.filter(a => a.outcome !== 'sent').at(-1);
     return `<li data-refund-item="${escapeHtml(r.id)}" data-refund-status="${r.status}"><dl><dt>Amount</dt><dd>${money(r.amountMinor)} (${r.kind === 'booking' ? 'booking ' + escapeHtml(r.receiptNumber ?? '') : 'captured payment without booking'})</dd>` +
-      `<dt>Status</dt><dd>${escapeHtml(r.status === 'pending' && r.waitingFor ? r.waitingFor : statusText[r.status])}${last?.error ? ' (' + escapeHtml(last.error) + ')' : ''}</dd><dt>Requested by</dt><dd>${own ? 'You' : escapeHtml(r.requestedBy)}</dd><dt>Reason</dt><dd>${escapeHtml(r.reason)}</dd>` +
+      `<dt>Status</dt><dd>${escapeHtml(r.status === 'pending' && r.waitingFor ? r.waitingFor : statusText[r.status])}${last?.error ? ' (' + escapeHtml(last.error) + ')' : ''}</dd><dt>Requested by</dt><dd>${own ? 'You' : r.requestedBy.startsWith('closure:') ? 'Temple closure ' + escapeHtml(r.requestedBy.slice(8).replace(/^.*\/CLO\//, 'CLO/')) : escapeHtml(r.requestedBy)}</dd><dt>Reason</dt><dd>${escapeHtml(r.reason)}</dd>` +
       `<dt>Requested</dt><dd>${escapeHtml(ist(r.requestedAt))} at ${escapeHtml(r.counter)}</dd></dl>${level}${actions && r.status === 'pending' ? '<p class="consequence">Approving cancels every ticket of this order and pays out the amount once; a refunded ticket is refused at the gate.</p>' : ''}${actions}</li>`;
   };
   const open = queue.refunds.filter(r => r.status === 'pending' || r.status === 'processing' || r.status === 'failed');
@@ -69,7 +69,7 @@ export function settlementDrawer(report: Report, canRequest = false) {
   const range = `<form class="filters filters-inline" method="get" action="/temple/finance" data-settlement-range><label>From (IST) <input type="date" name="from" value="${escapeHtml(report.from)}"></label>` +
     `<label>To (IST) <input type="date" name="to" value="${escapeHtml(report.to)}"></label><button type="submit" class="btn-secondary">Show statement</button></form>`;
   return drawer({ id: 'settlement-title', title: 'Settlement', subtitle: `${report.from}${report.to !== report.from ? ' to ' + report.to : ''} (IST business days)`, close: '/temple', body:
-    range + (canRequest && (ex.unfulfilledNotRefunded.length || ex.refundsOpen.length)
+    '<p class="hint" data-plain-terms><b>In plain words:</b> Settlement is the check that the money the temple recorded matches the money the payment provider actually took. The <b>ledger</b> is the temple\'s own record of every rupee in and out. <b>Reconciling</b> means lining the two up, line by line, and explaining any difference.</p>' + range + (canRequest && (ex.unfulfilledNotRefunded.length || ex.refundsOpen.length)
       ? '<p><a href="#payment-exceptions">Check unresolved payments</a> · <a href="/temple/refunds">Track refund requests</a></p>' : '') +
     `<dl class="settlement-totals" data-settlement-totals data-gross="${report.totals.gross}" data-refunds="${report.totals.refunds}" data-net="${report.totals.net}">` +
     `<dt>Gross collections</dt><dd>${money(report.totals.gross)}</dd><dt>Refunds paid out</dt><dd>${money(report.totals.refunds)}</dd><dt>Net</dt><dd><strong>${money(report.totals.net)}</strong></dd></dl>` +

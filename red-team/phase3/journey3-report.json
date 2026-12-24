@@ -1,0 +1,95 @@
+{
+ "ranAt": "2026-12-23T20:06:38.993Z",
+ "results": [
+  {
+   "name": "G0 ticket QR codes were read from the saved ticket documents",
+   "ok": true
+  },
+  {
+   "name": "G1 first scan of a valid ticket says Let in",
+   "ok": true
+  },
+  {
+   "name": "G2 the same ticket again is refused as already admitted",
+   "ok": true
+  },
+  {
+   "name": "G3 a made-up code is refused",
+   "ok": true
+  },
+  {
+   "name": "G4 one ticket scanned at two gates at the same moment admits exactly one person",
+   "ok": true
+  },
+  {
+   "name": "G5 recent scans lists the admitted and refused scans",
+   "ok": true
+  },
+  {
+   "name": "R0 the group sale is found in the cashier's sales list",
+   "ok": true
+  },
+  {
+   "name": "R1 the cashier can request a reprint for one ticket of the group",
+   "ok": true
+  },
+  {
+   "name": "R2 the request is recorded and waits for a decision",
+   "ok": true
+  },
+  {
+   "name": "R3 at this EO-final temple the administrator does not decide reprints (the EO does, ED-1) and is refused politely",
+   "ok": true
+  },
+  {
+   "name": "R4 the EO sees the reprint request with who asked and why",
+   "ok": true
+  },
+  {
+   "name": "R5 the EO approves the reprint; it is listed under recent decisions",
+   "ok": true
+  },
+  {
+   "name": "R6 as soon as the reprint is approved the earlier QR is refused at the gate (superseded)",
+   "ok": true
+  },
+  {
+   "name": "R7 the receipt lists copy 2 of that ticket (duplicate) and the originals stay original",
+   "ok": true
+  },
+  {
+   "name": "R8 the duplicate prints (test printer) after the face check",
+   "ok": true
+  },
+  {
+   "name": "R9 the printed document has one ticket, copy 2, with a new QR code, and says it is a duplicate",
+   "ok": true
+  },
+  {
+   "name": "R10 the new copy is let in",
+   "ok": true
+  },
+  {
+   "name": "R11 the new copy cannot be used twice",
+   "ok": true
+  },
+  {
+   "name": "R12 a reprint records no new sale or revenue (cashier's sales total unchanged)",
+   "ok": true
+  }
+ ],
+ "notes": [
+  {
+   "first": "Focused view | Gate | Admit one person per ticket, once | This device is not enrolled. Online scans work; offline scans can only be confirmed after enrollment. | Ask the E-ticket administrator for a one-time code for this gate. It expires in 10 minutes. You can still check tickets online. | Enrollment code | Enroll this device for gate gate-1 | Scan or enter the ticket QR | Check ticket | Connection lost (offline): record scans as pending; admit nobody until confirmed | Let in | S2026-4/00000000001 · ticket 1 of 10 · 2026-12-24 00:00–24:00 | Gate exceptions | Recent scans at this temple | No scans yet. | Who helps at gate gate-1 | Admit only when the screen says Let in. A refused ticket outs"
+  },
+  {
+   "eoForms": [
+    "reprint-approve https://localhost:8232/v1/ticketing/reprints/decide request,decision,note,",
+    "reprint-reject https://localhost:8232/v1/ticketing/reprints/decide request,decision,note,"
+   ]
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/reprints"
+ ]
+}

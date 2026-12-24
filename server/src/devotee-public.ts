@@ -1,6 +1,8 @@
 // Pre-GCP batch 6: public devotee pages (no sign-in). Server-rendered forms whose script (assets/public/devotee.js) posts JSON to the public
 // endpoints and shows only what they return. The pages carry no personal data. English wording; a Kannada version awaits departmental
 // language review like the complaint page (GR-8).
+import { fieldLabels, isActive, mayBeUnknown, sankalpaFields } from './sankalpa.ts';
+import type { SankalpaConfig } from './sankalpa.ts';
 import { escapeHtml as e } from './drawer.ts';
 import { slotTimeLabel } from './slots.ts';
 // A real limit is at most 10,000 places; more means the day has no limit (src/slots.ts NO_LIMIT).
@@ -21,39 +23,42 @@ export function serviceNav(code: string, active: Service, language: 'en' | 'kn' 
     services.map(([path, en, kannada]) => {
       const label = kn ? kannada : en;
       if (path === active) return `<span aria-current="page">${label}</span>`;
-      return `<a href="${e(base + path)}${path === 'grievances' ? '?lang=en' : ''}">${label}</a>`;
+      return `<a href="${e(base + path)}${path === 'grievances' ? (kn ? '?lang=kn' : '?lang=en') : kn ? '?lang=kn' : ''}">${label}</a>`;
     }).join('') + '</nav>';
 }
-export function publicShell(title: string, templeName: string, body: string, page: number | [string, Service]) {
+export function publicShell(title: string, templeName: string, body: string, page: number | [string, Service] | [string, Service, 'en' | 'kn']) {
   const refresh = typeof page === 'number' ? page : undefined;
-  const nav = typeof page === 'number' ? '' : serviceNav(...page);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(title)}</title>` +
+  const nav = typeof page === 'number' ? '' : serviceNav(page[0], page[1], page[2]);
+  const kn = typeof page !== 'number' && page[2] === 'kn';
+  return `<!doctype html><html lang="${kn ? 'kn' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(title)}</title>` +
     `<link rel="stylesheet" href="/public/devotee.css"></head><body${refresh ? ` data-refresh="${refresh}"` : ''}><a class="public-skip" href="#service-content">Skip to content</a><header><p class="temple">${e(templeName)}</p><h1>${e(title)}</h1>${nav}</header>` +
-    `<main id="service-content" tabindex="-1">${body}</main><script src="/public/devotee.js"></script></body></html>`;
+    `<main id="service-content" tabindex="-1">${body}</main>${kn ? '<script src="/public/kn.js"></script>' : ''}<script src="/public/devotee.js"></script></body></html>`;
 }
 export const publicForm = (name: string, endpoint: string, fields: string, button: string, result = '[data-result]') =>
   `<form data-public data-form="${e(name)}" data-endpoint="${e(endpoint)}" data-result-target="${e(result)}">${fields}<button type="submit">${e(button)}</button><p role="alert" data-form-error></p></form>`;
 export const field = (label: string, name: string, attrs = '') => `<label>${e(label)} <input name="${e(name)}" ${attrs}></label>`;
 export const hiddenField = (name: string, value = '') => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
-const pilot = (source: string) => source === 'approved' ? '' : '<p class="note" data-policy-note>Pilot version: the booking limits and entitlements shown are proposals awaiting departmental approval (DS rules). Payments are simulated; no money moves.</p>';
+const pilot = (source: string) => source === 'approved' ? '' : '<p class="note" data-policy-note>Practice version: payments here are simulated and no money moves.</p>';
 
 type Availability = { scheduled?: string[]; upiPay?: boolean; temple: { registryCode: string; name: string }; date: string; open: boolean; closures?: { cause: string; reason: string; from: string; to: string; offerings?: string }[];
   prices?: { name: string; kind: string; description?: string; durationMinutes?: number; amountMinor: number; effectiveOn: string; upcoming: { effectiveOn: string; amountMinor: number }[] }[];
   rules: { maxPerBooking: number; groupMax: number; freeCategories: string[]; maxFreePerBooking: number; holdMinutes: number; childAgeLimit: number; proofAtGate: boolean; policy: string };
-  slots: { slot: string; name: string; kind: string; start: string; end: string; remaining: number; onlineRemaining: number; amountMinor: number; waitlist?: boolean }[] };
+  slots: { slot: string; name: string; kind: string; start: string; end: string; remaining: number; onlineRemaining: number; amountMinor: number; waitlist?: boolean; sankalpa?: SankalpaConfig }[] };
 
 // M03-01 / M03-04: the temple's public ticket page for one day: slots with places left, booking (paid, free entitlement and group places),
 // payment through the simulator, status, ticket recovery and (when a slot is full) the waitlist.
-export function ticketsPage(a: Availability, dates: string[], simulator: boolean) {
+export function ticketsPage(a: Availability, dates: string[], simulator: boolean, lang: 'en' | 'kn' = 'en') {
+  const lq = lang === 'kn' ? '&lang=kn' : '';
   const code = a.temple.registryCode, base = `/v1/public/temples/${encodeURIComponent(code)}/tickets`;
   const closures = (a.closures ?? []).map(c => `<p class="banner" data-closure="${e(c.from)}:${e(c.to)}">${c.offerings === 'some' ? 'Some offerings are closed' : 'Ticketing is closed'} from ${e(c.from)} to ${e(c.to)} (${e(c.cause)}): ${e(c.reason)}. Paid bookings on closed slots are refunded in full.</p>`).join('');
-  const format = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  const locale = lang === 'kn' ? 'kn-IN' : 'en-IN';
+  const format = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
   const dateLabel = (day: string) => {
     const stamp = new Date(day + 'T00:00:00+05:30');
     return Number.isNaN(stamp.getTime()) ? e(day) : format.format(stamp);
   };
   const other = a.scheduled?.find(d => d > a.date) ?? a.scheduled?.find(d => d !== a.date);
-  const empty = other ? `<p data-no-slots>No slots on this date. <a href="?date=${e(other)}">View slots on ${dateLabel(other)}</a></p>`
+  const empty = other ? `<p data-no-slots>No slots on this date. <a href="?date=${e(other)}${lq}">View slots on ${dateLabel(other)}</a></p>`
     : '<p data-no-slots>' + (a.scheduled && dates.includes(a.date) ? 'No slots scheduled for the next seven days. Please check again later.' : 'No open slots on this day. Choose another date above.') + '</p>';
   const prices = a.prices?.length ? `<section><h2>Offerings and prices on ${dateLabel(a.date)}</h2><table data-prices><thead><tr><th>Offering</th><th>Per person</th><th>Approved price changes</th></tr></thead><tbody>` +
     a.prices.map(p => `<tr data-price="${e(p.name)}"><td>${e(p.name)}${p.description ? `<br><span class="muted">${e(p.description)}</span>` : ''}${p.durationMinutes ? `<br><span class="muted">About ${p.durationMinutes} minutes</span>` : ''}</td>` +
@@ -66,15 +71,32 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
     : empty;
   const freeFields = a.rules.freeCategories.length ? `<fieldset class="inline"><legend>Free places (up to ${a.rules.maxFreePerBooking}${a.rules.proofAtGate ? '; proof is checked at the gate' : ''})</legend>` +
     a.rules.freeCategories.map(c => `<label>${e(entitlementLabels.find(([k]) => k === c)?.[1] ?? c)}${c === 'child' ? ` (under ${a.rules.childAgeLimit})` : ''} <input name="free.${e(c)}" type="number" min="0" max="10" value="0" data-number></label>`).join('') + '</fieldset>' : '';
+  // Sankalpa details: one block per offering that asks for them; the page shows the block of the chosen slot only.
+  const kn = lang === 'kn';
+  const skText = { legend: kn ? 'ಸಂಕಲ್ಪ ವಿವರಗಳು' : 'Sankalpa details', optional: kn ? 'ಐಚ್ಛಿಕ' : 'optional', unknown: kn ? 'ನನಗೆ ಗೊತ್ತಿಲ್ಲ' : 'I do not know',
+    behalf: kn ? 'ಬೇರೆಯವರ ಪರವಾಗಿ ಬುಕ್ ಮಾಡುತ್ತಿದ್ದೇನೆ' : 'I am booking for another person', family: kn ? 'ಜೊತೆ ಬರುವ ಕುಟುಂಬದವರ ಹೆಸರುಗಳು (ಅಲ್ಪವಿರಾಮದಿಂದ ಬೇರ್ಪಡಿಸಿ)' : 'Family members who join (names separated by commas)',
+    hint: kn ? 'ಪೂಜಾರಿಗಳು ಸಂಕಲ್ಪದಲ್ಲಿ ಇವನ್ನು ಹೇಳುತ್ತಾರೆ. ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ "ನನಗೆ ಗೊತ್ತಿಲ್ಲ" ಆಯ್ಕೆಮಾಡಿ.' : 'The priest says these in the sankalpa. If you do not know one, tick “I do not know”.' };
+  const sankalpaBlocks = a.slots.filter(s => isActive(s.sankalpa)).map(s => {
+    const c = s.sankalpa!;
+    const fields = sankalpaFields.filter(f => c[f] !== 'off').map(f => {
+      const label = fieldLabels[f][kn ? 'kn' : 'en'] + (c[f] === 'optional' ? ` (${skText.optional})` : '');
+      return `<p data-sankalpa-field="${f}"><label>${e(label)} <input name="sk_${f}" maxlength="80" autocomplete="off" ${c[f] === 'mandatory' ? 'required data-required' : ''}></label>` +
+        (mayBeUnknown(f) ? ` <label class="check"><input type="checkbox" name="sk_${f}_unknown" data-unknown-for="sk_${f}"> ${e(skText.unknown)}</label>` : '') + '</p>';
+    }).join('');
+    return `<fieldset data-sankalpa-for="${e(s.slot)}" hidden disabled><legend>${e(skText.legend)}</legend><p class="hint">${e(skText.hint)}</p>${fields}` +
+      (c.onBehalf ? `<p class="check"><label><input type="checkbox" name="sk_behalf"> ${e(skText.behalf)}</label></p>` : '') +
+      (c.family ? `<label>${e(skText.family)} <textarea name="sk_family" maxlength="400" rows="2"></textarea></label>` : '') + '</fieldset>';
+  }).join('');
   const book = `<form id="book" data-public data-form="book" data-endpoint="${e(base)}/book" data-result-target="[data-result]">${hiddenField('requestKey')}` +
     `<p class="hint">Choose a slot above. Up to ${a.rules.maxPerBooking} places per booking; groups up to ${a.rules.groupMax} with a group leader. Unpaid places return after ${a.rules.holdMinutes} minutes.</p>` +
-    `<label>Paid places <input name="paid" type="number" min="0" max="${a.rules.groupMax}" value="1" data-number></label>${freeFields}` +
+    `<label>Paid places <input name="paid" type="number" min="0" max="${a.rules.groupMax}" value="1" data-number></label>${freeFields}${sankalpaBlocks}` +
     `<p class="check"><label><input type="checkbox" name="group"> This is a group booking</label></p>${field('Group leader (for group bookings)', 'leader', 'maxlength="80" autocomplete="off"')}` +
     `${field('Mobile number (to find your ticket again)', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"')}` +
     `<p class="check"><label><input type="checkbox" name="consent"> Send me SMS updates about this booking (optional)</label></p>` +
     '<output data-estimate aria-live="polite">Select a slot to see the estimated total.</output>' +
     `<button type="submit">Book</button><p role="alert" data-form-error></p></form>`;
-  const pay = simulator ? publicForm('pay', base + '/pay', hiddenField('booking') + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)') : '';
+  const pay = simulator ? publicForm('pay', base + '/pay', hiddenField('booking') + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)') +
+    publicForm('pay-fails', base + '/pay', hiddenField('booking') + hiddenField('outcome', 'failed'), 'Practice: make the payment fail') : '';
   // UPI: only where the temple has an approved set-up (its own Razorpay account).
   const upiPay = a.upiPay ? publicForm('pay-upi', base + '/upi', hiddenField('booking') + '<p class="hint">Pay with any UPI app. The money goes to the temple\'s own bank account.</p>', 'Pay by UPI') : '';
   const status = publicForm('status', base + '/status', hiddenField('booking'), 'Refresh status');
@@ -89,13 +111,13 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
     publicForm('waitlist-status', wl + '/status', hiddenField('entry') + phoneAgain, 'Check my place', '[data-waitlisted]') +
     publicForm('waitlist-accept', wl + '/accept', hiddenField('entry') + hiddenField('requestKey') + phoneAgain, 'Take the offered places', '[data-result]') +
     publicForm('waitlist-leave', wl + '/leave', hiddenField('entry') + phoneAgain, 'Leave the waitlist', '[data-waitlisted]') + '</div>';
-  const dayFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'Asia/Kolkata' });
-  const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+  const dayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'Asia/Kolkata' });
+  const dateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
   const days = dates.map(d => {
     const date = new Date(d + 'T00:00:00+05:30');
     const text = `<time datetime="${e(d)}"><span>${dayFormat.format(date)}</span>${dateFormat.format(date)}</time>`;
     const schedule = a.open && a.scheduled ? (a.scheduled.includes(d) ? '<small data-scheduled>Slots</small>' : '<small>No slots</small>') : '';
-    return d === a.date ? `<strong aria-current="date">${text}${schedule}</strong>` : `<a href="?date=${e(d)}">${text}${schedule}</a>`;
+    return d === a.date ? `<strong aria-current="date">${text}${schedule}</strong>` : `<a href="?date=${e(d)}${lq}">${text}${schedule}</a>`;
   }).join('');
   const canBook = a.open && a.slots.some(slot => slot.onlineRemaining > 0);
   const canWait = a.open && a.slots.some(slot => slot.onlineRemaining === 0);
@@ -111,7 +133,8 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
     (canBook ? `<section><h2>Book</h2>${book}</section>` : '') +
     (canWait ? `<section><h2>Waitlist for a full slot</h2>${waitlist}<div data-waitlisted hidden></div>${waitFollow}</section>` : '') +
     (canBook || canWait ? `<section class="ticket-result"><h2>Booking and payment</h2><div data-result hidden></div>${upiPay}${pay}${status}</section>` : '') +
-    prices + `<p class="queue-link"><a href="/temples/${e(encodeURIComponent(code))}/queue?area=tickets">Ticket counter queue</a></p></div><section id="recover"><h2>Find my ticket</h2>${recover}<div data-recovered hidden></div></section></div></div>`, [code, 'tickets']);
+    prices + `<p class="queue-link"><a href="/temples/${e(encodeURIComponent(code))}/queue?area=tickets">Ticket counter queue</a></p></div><section id="recover"><h2>Find my ticket</h2>${recover}<div data-recovered hidden></div></section></div>` +
+    `<p class="lang-switch">${lang === 'kn' ? `<a href="?date=${e(a.date)}">English</a> · <strong>ಕನ್ನಡ</strong> <span class="muted">(ಕರಡು ಅನುವಾದ)</span>` : `<strong>English</strong> · <a href="?date=${e(a.date)}&lang=kn" lang="kn">ಕನ್ನಡ</a>`}</p></div>`, [code, 'tickets', lang]);
 
 }
 

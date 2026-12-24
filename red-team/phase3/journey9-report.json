@@ -1,0 +1,74 @@
+{
+ "ranAt": "2026-12-23T20:29:01.623Z",
+ "results": [
+  {
+   "name": "K0 a second counter (Counter 2) with a test printer exists",
+   "ok": true
+  },
+  {
+   "name": "K1 Kavya is a cashier at Counter 2, Lakshmi at Counter 1 (two cashiers, two counters)",
+   "ok": true
+  },
+  {
+   "name": "L0 five one-place days added for the race (limit 1)",
+   "ok": true
+  },
+  {
+   "name": "L1 two cashiers at two counters ask for the last place at the same moment, five times: exactly one wins each time, never both, never neither",
+   "ok": true
+  },
+  {
+   "name": "L1b the refused cashier is told the day is full (not an error page)",
+   "ok": true
+  },
+  {
+   "name": "L2 two cashiers each ask for both places of a two-place day: one wins, places held never exceed the limit",
+   "ok": true
+  },
+  {
+   "name": "L3 the same request sent twice at once (double tap) makes one hold, the second answer replays the first",
+   "ok": true
+  },
+  {
+   "name": "L4 \"Received\" pressed four times at the same moment: one receipt, one booking, every press answered",
+   "ok": true
+  },
+  {
+   "name": "L5 three different payment confirmations for one UPI order arrive together: one receipt, one booking (the extra confirmations change nothing)",
+   "ok": true
+  },
+  {
+   "name": "L6 a payment that arrives after the hold ended is not turned into tickets: no receipt, no extra place used, and the order says what happened",
+   "ok": true
+  },
+  {
+   "name": "L7 a price changed while a booking was open: the booking keeps the price it was held at (hold, order and booking agree); a new hold for the same day after approval uses the new price",
+   "ok": true
+  },
+  {
+   "name": "L8 a counter sale for a day that has ended is refused with a clear reason",
+   "ok": true
+  },
+  {
+   "name": "L9 the server was stopped and started while a UPI payment was outstanding: the order and hold survived, and the payment that arrived afterwards made exactly one receipt",
+   "ok": true
+  },
+  {
+   "name": "L10 no day anywhere in the temple has more places used than its limit",
+   "ok": true
+  },
+  {
+   "name": "L11 serial numbers: no duplicate, every offering has its own series, each series runs without gaps from 1",
+   "ok": true
+  },
+  {
+   "name": "L12 tickets issued never exceed the places paid for (per sale)",
+   "ok": true
+  },
+  {
+   "name": "L13 every ticket has its own QR (no duplicate codes)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

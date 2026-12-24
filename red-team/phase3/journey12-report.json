@@ -1,0 +1,117 @@
+{
+ "ranAt": "2026-12-23T19:03:23.664Z",
+ "note": "local payment simulator only",
+ "results": [
+  {
+   "name": "A1 an online devotee and a counter cashier ask for the last place together, four times: exactly one wins each time, never both",
+   "ok": true
+  },
+  {
+   "name": "A2 never more places used than the limit, never more than one receipt and one paid order for the single place (no double charge)",
+   "ok": true
+  },
+  {
+   "name": "A3 pay pressed three times together on a phone: one receipt, one paid order, every press answered",
+   "ok": true
+  },
+  {
+   "name": "A4 a full day shows no places left online and offers the waitlist instead of an error",
+   "ok": true
+  },
+  {
+   "name": "B0 closure day set up: 2 paid online bookings, 1 unpaid online, 2 paid counter sales and 1 open counter hold",
+   "ok": true
+  },
+  {
+   "name": "B2 the administrator proposes the closure and nothing changes yet (a second person must confirm)",
+   "ok": true
+  },
+  {
+   "name": "B3 the EO confirms and the page reports slots closed, holds released, unpaid cancelled and refunds requested",
+   "ok": true
+  },
+  {
+   "name": "B4 both days are closed to new sales",
+   "ok": true
+  },
+  {
+   "name": "B5 the open counter hold was released and the unpaid online booking cancelled",
+   "ok": true
+  },
+  {
+   "name": "B6 every paid booking has a refund request, and refunds requested equal the collections for those days (reconciled)",
+   "ok": true
+  },
+  {
+   "name": "B7 devotees who agreed to SMS updates are told: one notice for the cancelled booking, one for each refunded online booking",
+   "ok": true
+  },
+  {
+   "name": "B8 the public page shows the closure message for that day and cannot be booked",
+   "ok": true
+  },
+  {
+   "name": "B9 a booking attempt for the closed day is refused with a reason",
+   "ok": true
+  },
+  {
+   "name": "B10 the counter also cannot sell the closed day",
+   "ok": true
+  },
+  {
+   "name": "B11 the four refund requests carry the closure reference and wait on the refunds page for the verifier and EO",
+   "ok": true
+  },
+  {
+   "name": "B12 reopening is proposed by the administrator and confirmed by the EO; the days open again for sale (refunded bookings stay refunded)",
+   "ok": true
+  },
+  {
+   "name": "C0 a paid, printed General darshan ticket exists today",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO pauses online sales of General darshan",
+   "ok": true
+  },
+  {
+   "name": "C2 while paused, an already paid ticket is still let in at the gate",
+   "ok": true
+  },
+  {
+   "name": "C3 while paused, a devotee can still find a paid booking and its tickets by number and mobile",
+   "ok": true
+  },
+  {
+   "name": "C4 resumed after the DC approves (the golden temple is left as it was)",
+   "ok": true
+  },
+  {
+   "name": "D0 the gate phone is enrolled with a one-time code from the administrator",
+   "ok": true
+  },
+  {
+   "name": "D1 with no connection a scan is held as PENDING and nobody is admitted",
+   "ok": true
+  },
+  {
+   "name": "D2 three scans (one ticket twice) wait on the phone",
+   "ok": true
+  },
+  {
+   "name": "D3 after reconnecting, the pending scans are confirmed: A and B admitted once, the repeat of A and the one admitted elsewhere (C) are refused",
+   "ok": true
+  },
+  {
+   "name": "D4 no ticket was admitted twice anywhere (one admission per ticket)",
+   "ok": true
+  },
+  {
+   "name": "D5 the operations report counts the offline-confirmed admissions and the refused repeats (gate exceptions section)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/catalogue/items/d40ea755-54e6-435a-892c-8bc76a55c96c"
+ ]
+}

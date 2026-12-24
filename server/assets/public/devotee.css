@@ -151,3 +151,17 @@ figure.qr svg{max-width:100%;height:auto;aspect-ratio:1}
   .ticket-page .public-jumps a{flex:1 1 auto;justify-content:center}
   .ticket-page form button{white-space:normal}
 }
+
+/* Phone comfort (Red Team Phase 3): 16px text in fields (no zoom on iPhone), 44px taps, no sideways scrolling, a quiet language switch. */
+.ticket-page input,.ticket-page select,.ticket-page button{font-size:16px;min-height:44px}
+.service-nav a,.service-nav span,.ticket-page .public-jumps a{font-size:15px;min-height:44px;display:inline-flex;align-items:center}
+.ticket-page small{font-size:13px}
+.ticket-page table{display:block;overflow-x:auto}
+.lang-switch{margin:24px 0 8px;font-size:15px;text-align:center}
+.lang-switch a,.lang-switch strong{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
+html[lang=kn] body{font-family:"Noto Sans Kannada","Plus Jakarta Sans",system-ui,sans-serif;line-height:1.6}
+/* Phone comfort, round 2: date tiles with no places stay readable; the queue link is a full-size tap target; plain status line */
+nav[data-days] a, nav[data-days] span { font-size:15px; }
+.queue-link a { display:inline-block; padding-block:12px; min-height:44px; }
+.plain-status { margin:0 0 12px; padding:12px 14px; background:#fff3c4; border-left:4px solid #c8102e; font-size:16px; font-weight:600; }
+@media (max-width:560px){ [data-days]{ grid-template-columns:repeat(4,minmax(0,1fr)); } [data-days] :is(a,strong){ font-size:15px; padding:10px 4px; min-height:48px; } [data-days] small{ display:block; font-size:12px; font-weight:400; } }

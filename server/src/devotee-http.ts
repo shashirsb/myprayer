@@ -1,6 +1,7 @@
 // Pre-GCP batch 6: HTTP surface of the devotee-services features. http.ts calls these at four points: public GET pages and reads, public POST
 // actions (same portal origin, JSON only, anonymous), the staff POST routes (spread into hospitalityRoutes) and the temple pages under
 // /temple/devotee. Every service authorizes and evidences; this file only maps paths to calls.
+import { testOnlineAreas } from './test-switches.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
@@ -19,6 +20,14 @@ export const waitlistUrl = devoteeUrl + '/waitlist';
 export const givingUrl = devoteeUrl + '/giving';
 export const queueUrl = devoteeUrl + '/queue';
 
+// Online booking is item by item: an item (a ticket, a gift, a stay, a service) is offered online only when its own "Enable for online booking" tick was
+// proposed, approved by the EO and approved by the DC. Only tickets have that tick so far. Until the others get theirs, the public giving, stays and
+// amenity endpoints FAIL CLOSED: they refuse every new paid reservation, whatever the temple-wide switch says (Red Team Phase 3, ChatGPT 2026-12-23).
+// Test code may arm more areas (src/test-switches.ts); no running server can.
+const onlineItemAreas = { has: (area: string) => area === 'tickets' || testOnlineAreas().includes(area) };
+const notOnlineYet = (page: boolean) => page ? { status: 409, html: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not available online yet</title><main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Not available online yet</h1><p>This is not offered for online booking at this temple yet. Please ask at the temple.</p></main>' } : { status: 409, json: { error: 'offering_not_online' } };
+
+const onlineClosedPage = (code: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Online booking is not open</title><main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Online booking is not open</h1><p>This temple has not opened online booking yet. Please book at the temple counter.</p><p><small>${code.replace(/[<>&"]/g, '')}</small></p></main>`;
 const codeOf = (path: string, prefix: string) => decodeURIComponent(path.slice(prefix.length).split('/')[0]);
 const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => localDay(new Date(from.getTime() + i * 86_400_000)));
 
@@ -29,13 +38,18 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
   const m = page ?? api;
   if (!m) return null;
   const code = decodeURIComponent(m[1]);
+  // Online booking switch: tickets, giving, stays (deity and prasada) and amenity booking close with it; the queue display stays public.
+  if (m[2] !== 'queue' && !onlineItemAreas.has(m[2])) return notOnlineYet(!!page);
+  if (m[2] !== 'queue' && !(await h.onlineBookingOpen(code))) return { status: 409, ...(page ? { html: onlineClosedPage(code) } : { json: { error: 'online_booking_not_open' } }) };
   const now = h.publicTickets.ctx.clock();
   if (m[2] === 'tickets') {
-    const date = query.get('date') ?? localDay(now);
+    let date = query.get('date') ?? localDay(now);
     const days = page ? nextDays(now, 7) : undefined;
-    const a = await h.publicTickets.availability(code, date, days);
+    let a = await h.publicTickets.availability(code, date, days);
     if (!a) return { status: 404, json: { error: 'not_found' } };
-    return days ? { status: 200, html: ticketsPage(a, days, h.publicTickets.simulator()) } : { status: 200, json: a };
+    // A devotee who just opens the page lands on the first day that has places, not on an empty today.
+    if (page && !query.get('date') && !a.slots.length) { const next = a.scheduled?.find(d => d >= date); if (next && next !== date) { date = next; a = (await h.publicTickets.availability(code, date, days)) ?? a; } }
+    return days ? { status: 200, html: ticketsPage(a, days, h.publicTickets.simulator(), query.get('lang') === 'kn' ? 'kn' : 'en') } : { status: 200, json: a };
   }
   if (m[2] === 'giving') {
     const g = await h.onlineGiving.publicInfo(code);
@@ -65,6 +79,11 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
   const m = /^\/v1\/public\/temples\/([^/]+)\/([a-z-]+)\/([a-z-]+)$/.exec(path);
   if (!m) return null;
   const code = decodeURIComponent(m[1]), area = m[2], verb = m[3];
+  // New reservations stop with the switch; paying or checking a reservation already made, recovering a receipt and leaving a waitlist keep working
+  // (a payment already under way must settle, never be dropped).
+  const opens = ['book', 'give', 'pledge', 'pledge-pay', 'sponsor', 'book-room', 'book-meal', 'tonsure', 'vehicle', 'join', 'accept'];
+  if (opens.includes(verb) && !['join', 'accept'].includes(verb) && !onlineItemAreas.has(area)) return ok(409, { error: 'offering_not_online', message: 'This is not offered for online booking at this temple yet. Please ask at the temple.' });
+  if (opens.includes(verb) && !(await h.onlineBookingOpen(code))) return ok(409, { error: 'online_booking_not_open', message: 'Online booking is not open at this temple. Please book at the temple counter.' });
   if (area === 'tickets') {
     if (verb === 'book') { const r = await h.publicTickets.publicBook(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'pay') return ok(200, await h.publicTickets.publicPay(code, body));

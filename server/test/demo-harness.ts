@@ -1,4 +1,5 @@
 // Shared in-process harness for the ticketing journey tests: the real demo HTTP handler without binding a port.
+import { armTestSwitches } from '../src/test-switches.ts';
 import assert from 'node:assert/strict';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
@@ -7,6 +8,8 @@ import { createDemo, demoRegistryApprover, demoRegistryOperator } from '../dev/d
 const origin = 'http://localhost:8090';
 // `advance(ms)` moves the demo clock forward (hold expiry tests); by default it follows real time.
 // `freeze(ms)` pins the clock to an exact instant (start-boundary tests); `startAt` starts the whole demo frozen at that instant.
+// Older module tests use the public giving, stays and amenity pages and the temple switch without the EO and DC steps: arm the test-only shortcuts (src/test-switches.ts).
+armTestSwitches({ onlineOpen: true, areas: ['giving', 'stays', 'amenity-booking'] });
 export async function harness(options: { startAt?: number; agentTimings?: object; env?: Record<string, string> } = {}) {
   let offset = 0;
   let fixed: number | undefined = options.startAt;

@@ -1,0 +1,256 @@
+{
+ "ranAt": "2026-12-23T20:59:21.002Z",
+ "results": [
+  {
+   "name": "A1 before any policy the temple has no till and no till policy version of its own",
+   "ok": true
+  },
+  {
+   "name": "A2 the cashier can open the counter without any till (cash needs no till when the temple has none)",
+   "ok": true
+  },
+  {
+   "name": "B1 the Accountant sees the policies page with the counter till proposal form",
+   "ok": true
+  },
+  {
+   "name": "B2 the proposal is saved as \"proposed\" with the chosen values and the Accountant as proposer",
+   "ok": true
+  },
+  {
+   "name": "B3 the proposer sees no Approve button on her own proposal",
+   "ok": true
+  },
+  {
+   "name": "B4 deciding her own proposal by a direct call is refused",
+   "ok": true
+  },
+  {
+   "name": "B5 the appointed administrator sees the proposal and has no Approve button (one approval line: the EO decides)",
+   "ok": true
+  },
+  {
+   "name": "B6 the appointed administrator cannot approve by a direct call either",
+   "ok": true
+  },
+  {
+   "name": "B7 arjun can neither approve nor propose a till policy",
+   "ok": true
+  },
+  {
+   "name": "B7 lakshmi can neither approve nor propose a till policy",
+   "ok": true
+  },
+  {
+   "name": "B7 ravi can neither approve nor propose a till policy",
+   "ok": true
+  },
+  {
+   "name": "B9 the Executive Officer approves: the version is approved by a different person than the proposer",
+   "ok": true
+  },
+  {
+   "name": "B10 the policies page now shows the approved till policy with ₹2,000 as the highest float",
+   "ok": true
+  },
+  {
+   "name": "B11 the golden temple has no till policy and no tills",
+   "ok": true
+  },
+  {
+   "name": "C1 with the policy on, the counter strip says \"Cash paused\" and choosing Cash explains how to get starting cash from the E-ticket administrator",
+   "ok": true
+  },
+  {
+   "name": "C2 accepting a float that does not exist is refused",
+   "ok": true
+  },
+  {
+   "name": "D1 the E-ticket administrator sees the \"Give a cashier starting cash\" form with the assigned cashier",
+   "ok": true
+  },
+  {
+   "name": "D2 a float above the approved limit (₹5,000 against ₹2,000) is refused",
+   "ok": true
+  },
+  {
+   "name": "D3 the cashier cannot give herself starting cash",
+   "ok": true
+  },
+  {
+   "name": "D4 the Accountant cannot issue starting cash",
+   "ok": true
+  },
+  {
+   "name": "D5 the gate worker cannot issue starting cash",
+   "ok": true
+  },
+  {
+   "name": "D6 starting cash of ₹1,000 is issued once; the same request sent twice does not make a second till",
+   "ok": true
+  },
+  {
+   "name": "D7 the till is \"issued\" and waits for the cashier to count",
+   "ok": true
+  },
+  {
+   "name": "E1 the cashier sees the float card with a count box and no figure for the expected amount (blind count)",
+   "ok": true
+  },
+  {
+   "name": "E2 counting ₹900 for ₹1,000 marks the float as disputed",
+   "ok": true
+  },
+  {
+   "name": "E3 the administrator cancels the disputed float with a reason",
+   "ok": true
+  },
+  {
+   "name": "E4 the administrator issues the float again",
+   "ok": true
+  },
+  {
+   "name": "E5 the right count (₹1,000) opens the till",
+   "ok": true
+  },
+  {
+   "name": "F1 a cash sale with the open till asks the cashier to count the cash",
+   "ok": true
+  },
+  {
+   "name": "F2 cash sale (2 darshan, ₹100) is booked and printed",
+   "ok": true
+  },
+  {
+   "name": "F3 UPI sale (simulated payment, 1 Archana ₹250) is booked and printed",
+   "ok": true
+  },
+  {
+   "name": "F4 card sale (simulated payment, 1 Archana ₹250) is booked and printed",
+   "ok": true
+  },
+  {
+   "name": "F5 after the cashier's session ended and she signed in again the same till is still open with the cash sales counted",
+   "ok": true
+  },
+  {
+   "name": "F6 \"My sales\" lists the day's sales by ticket and tender, and the drawer adds up: starting cash ₹1,000 + cash since the till opened ₹100 + any cash taken earlier today before the till opened (shown separately) = what should be in the drawer",
+   "ok": true
+  },
+  {
+   "name": "G1 the cashier cannot receive her own handover",
+   "ok": true
+  },
+  {
+   "name": "G2 the cashier closes by denomination (the counted drawer, ₹6200) and the till waits for handover",
+   "ok": true
+  },
+  {
+   "name": "G3 the gate worker cannot receive the cash",
+   "ok": true
+  },
+  {
+   "name": "G3 the accountant cannot receive the cash",
+   "ok": true
+  },
+  {
+   "name": "G4 the administrator counts the same drawer and receives it: the till is closed with no difference",
+   "ok": true
+  },
+  {
+   "name": "G5 receiving the same handover twice is refused",
+   "ok": true
+  },
+  {
+   "name": "H1 a shortage of ₹5 (inside the ₹10 tolerance) is recorded and needs no finance approver",
+   "ok": true
+  },
+  {
+   "name": "H2 a shortage of ₹50 (beyond tolerance) goes to variance review, not closed",
+   "ok": true
+  },
+  {
+   "name": "H3 the administrator who received the cash sees \"Waiting for an independent finance decision\" and no Accept button",
+   "ok": true
+  },
+  {
+   "name": "H4 the receiver cannot accept the variance herself/himself",
+   "ok": true
+  },
+  {
+   "name": "H5 the cashier cannot accept her own shortage",
+   "ok": true
+  },
+  {
+   "name": "H6 the appointed administrator (no finance approver seat) cannot decide it",
+   "ok": true
+  },
+  {
+   "name": "H7 the Executive Officer, as the independent finance approver, sees the Accept variance form",
+   "ok": true
+  },
+  {
+   "name": "H8 the EO accepts the shortage with a written reason",
+   "ok": true
+  },
+  {
+   "name": "H9 an excess of ₹30 (₹1,030 counted for ₹1,000) goes to variance review as well",
+   "ok": true
+  },
+  {
+   "name": "H10 the excess is accepted by the EO with a reason",
+   "ok": true
+  },
+  {
+   "name": "H11 when the receiver counts ₹950 and the cashier ₹1,000 the handover is disputed and goes to the finance approver",
+   "ok": true
+  },
+  {
+   "name": "H12 the disputed handover is settled by the EO with a reason",
+   "ok": true
+  },
+  {
+   "name": "I1 the gate worker cannot close a till",
+   "ok": true
+  },
+  {
+   "name": "I2 the Accountant cannot cancel a till",
+   "ok": true
+  },
+  {
+   "name": "I3 the gate worker's till page offers no till forms",
+   "ok": true
+  },
+  {
+   "name": "I4 the Accountant has no till forms either",
+   "ok": true
+  },
+  {
+   "name": "I5 an unknown till reference is refused",
+   "ok": true
+  },
+  {
+   "name": "J1 the e-ticket report opens and shows the day's sales",
+   "ok": true
+  },
+  {
+   "name": "J2 the audit history holds issue, accept, close, receive, cancel and variance decisions",
+   "ok": true
+  },
+  {
+   "name": "J3 the refused attempts (self-issue, over limit, wrong roles) are in the audit history too",
+   "ok": true
+  },
+  {
+   "name": "J4 the till board for the day lists the five tills with their end states (closed, accepted differences)",
+   "ok": true
+  },
+  {
+   "name": "J5 the golden temple still has no tills and no till policy",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/counter/tills"
+ ]
+}

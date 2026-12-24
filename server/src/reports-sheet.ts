@@ -46,7 +46,7 @@ const devoteeTypes = new Set(['donation', 'hall', 'goshala']);
 export const isDevoteeReceipt = (r: ReportRow) => devoteeTypes.has(r.type) || (devoteeModules.has(r.module) && r.type !== 'hundi');
 
 const dmy = (day: string) => day.split('-').reverse().join('-');
-const money = (m: number) => 'Rs. ' + (m / 100).toLocaleString('en-IN', { minimumFractionDigits: m % 100 ? 2 : 0, maximumFractionDigits: 2 });
+const money = (m: number) => '₹ ' + (m / 100).toLocaleString('en-IN', { minimumFractionDigits: m % 100 ? 2 : 0, maximumFractionDigits: 2 });
 type Temple = { name: string; registryCode: string; place?: string };
 const header = (temple: Temple, number: string, withBarcode: boolean) =>
   `<img class="rc-watermark" src="/staff/art/karnataka-emblem" alt="">` +
@@ -99,14 +99,14 @@ export function transactionSheet(r: ReportRow, ctx: { temple: Temple; printed: s
   if (hundi) {
     const notes = r.counted!.filter(c => /note$/.test(c.label)), coins = r.counted!.filter(c => /coin$/.test(c.label));
     const sum = (list: typeof notes) => list.reduce((n, c) => n + c.paise * c.pieces, 0);
-    const lines = (list: typeof notes) => `<table class="rc-ledger rc-denom"><thead><tr><th>Denomination</th><th class="n">Pieces</th><th class="n">Rs.</th></tr></thead><tbody>${list.map(c => `<tr><td>Rs. ${c.paise / 100}</td><td class="n">${c.pieces}</td><td class="n">${(c.paise * c.pieces) / 100}</td></tr>`).join('')}</tbody></table>`;
+    const lines = (list: typeof notes) => `<table class="rc-ledger rc-denom"><thead><tr><th>Denomination</th><th class="n">Pieces</th><th class="n">₹</th></tr></thead><tbody>${list.map(c => `<tr><td>₹ ${c.paise / 100}</td><td class="n">${c.pieces}</td><td class="n">${(c.paise * c.pieces) / 100}</td></tr>`).join('')}</tbody></table>`;
     body = `<table class="rc-ledger"><thead><tr><th>ಹುಂಡಿ ಇರಿಸಿದ ಸ್ಥಳ</th><th>ಹುಂಡಿ ಇರಿಸಿದ ಸಂಖ್ಯೆ</th><th>ಹುಂಡಿ ತೆರೆದ ದಿನಾಂಕ</th><th>Reference</th></tr></thead><tbody><tr><td>${e(ctx.temple.name)}</td><td>${e(r.place ?? r.item)}</td><td>${e(dmy(r.openedDay ?? r.day))}</td><td>${e(r.reference ?? '')}</td></tr></tbody></table>` +
       `<p class="rc-sub">ಹುಂಡಿಯಲ್ಲಿ ದೊರೆತ ಹಣದ ವಿವರ</p><div class="rc-denoms"><div><h3>ನೋಟುಗಳು</h3>${lines(notes)}<p class="rc-subtotal">ನೋಟುಗಳ ಒಟ್ಟು <b>${e(money(sum(notes)))}</b></p></div>` +
       `<div><h3>ನಾಣ್ಯಗಳು</h3>${lines(coins)}<p class="rc-subtotal">ನಾಣ್ಯಗಳ ಒಟ್ಟು <b>${e(money(sum(coins)))}</b></p></div></div>` +
       `<table class="rc-ledger rc-totalonly">${total('ಒಟ್ಟು ಮೊತ್ತ / Total counted')}</table>${words}${r.note ? `<p class="rc-note">${e(r.note)}</p>` : ''}${photo}`;
   } else {
     const rows = ctx.fields.filter(([k]) => !['Date', 'Time', 'Temple', 'Notes', 'Amount', 'Item'].includes(k) && !/number$/i.test(k) || k === 'Ticket or serial numbers') as [string, string][];
-    body = `<table class="rc-ledger"><thead><tr><th>Particulars</th><th>Details</th><th class="n">Qty</th><th class="n">Amount (Rs.)</th></tr></thead><tbody>` +
+    body = `<table class="rc-ledger"><thead><tr><th>Particulars</th><th>Details</th><th class="n">Qty</th><th class="n">Amount (₹)</th></tr></thead><tbody>` +
       `<tr><td>${e(r.typeLabel)}</td><td>${e(r.item)}</td><td class="n">${r.quantity}</td><td class="n">${e((r.netMinor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</td></tr>` +
       rows.filter(([, v]) => v).map(([k, v]) => `<tr><td>${e(k)}</td><td colspan="3">${e(v)}</td></tr>`).join('') + `</tbody>${total('ಒಟ್ಟು ಮೊತ್ತ / Total')}</table>${words}` + (r.note ? `<p class="rc-note"><b>Note</b> ${e(r.note)}</p>` : '') + photo;
   }

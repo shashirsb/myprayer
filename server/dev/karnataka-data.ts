@@ -67,7 +67,8 @@ export async function karnatakaData(now: Date, secrets?: { paymentSecret: string
   };
   collect(hospitalityCollections,d.hospitalityStore.data);
   collect(fundCollections,d.fundStore.data);
-  for (const m of hospitalityModules) if(!data.get(hospitalityCollections.modules)?.some(r=>r.module===m && r.state==='active' && r.templeId===live.id))
+  // Online booking is switched on only by the Executive Officer's request and the District Commissioner's approval, so the fixtures leave it off.
+  for (const m of hospitalityModules) if(m!=='onlinebooking' && !data.get(hospitalityCollections.modules)?.some(r=>r.module===m && r.state==='active' && r.templeId===live.id))
     throw Error('Inactive module '+m);
   for(const kind of Object.keys(constraints) as (keyof typeof constraints)[]){
     const rows=data.get(hospitalityCollections[kind])??[];

@@ -44,6 +44,8 @@ export function recommend(nav: NavGroup[], queues: Map<string, Step[]>, ready: M
       : { label: 'Your counter', detail: 'Check upcoming slots and existing bookings before starting a sale.', href: '/temple/counter', action: 'Check availability' };
   }
   let dependency: HomeAction | undefined;
+  // Once the temple runs at least one service, "Ask to open another one" is not the day's job: it lives on the Modules page, not on Today.
+  const running = [...ready.values()].some(r => r.open);
   for (const group of groups) {
     const href = group.href ?? group.links?.[0]?.href;
     if (!href) continue;
@@ -53,7 +55,7 @@ export function recommend(nav: NavGroup[], queues: Map<string, Step[]>, ready: M
       const step = nextMilestone(r);
       if (!step) continue;
       if (step.roles.includes(role)) {
-        if (!step.action || !step.href || (step.id === 'request' && !permissions.includes('registry.module.request'))) continue;
+        if (!step.action || !step.href || (step.id === 'request' && (running || !permissions.includes('registry.module.request')))) continue;
         return { label: r.label, detail: step.title, href, action: 'Continue setup' };
       }
       // A cashier bound to an open amenity counter works there while ticket sales are not open (src/amenities-desk.ts "My counter").

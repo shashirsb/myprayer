@@ -1,5 +1,6 @@
 import { slotTimeLabel, isWholeDay } from './slots.ts';
 // Printing views: the printing section of the counter's hold drawer, the reprint approval drawer, and the one-time printable ticket page.
+import { fieldLabels } from './sankalpa.ts';
 import { escalationNote } from './escalation.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Receipt, ReceiptImage } from './bookings.ts';
@@ -152,6 +153,15 @@ function watermark(copy: number, at: string) {
   const rows = Array.from({ length: 9 }, (_, i) => `<text x="-200" y="${i * 80 + 40}" transform="rotate(-30 200 300)">${line}</text>`).join('');
   return `<svg class="watermark" data-watermark aria-hidden="true" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice"><g fill="#000" fill-opacity="0.13" font-family="sans-serif" font-size="26" font-weight="700" letter-spacing="2">${rows}</g></svg>`;
 }
+// Sankalpa lines for a seva ticket (both languages for the labels; the devotee's own words are printed as given).
+function sankalpaBlock(t: Ticket) {
+  const k = t.sankalpa;
+  if (!k) return '';
+  const row = (label: string, value: string) => `<dt>${label}</dt><dd>${escapeHtml(value)}</dd>`;
+  const f = (key: 'gothra' | 'nakshatra' | 'rashi') => k[key] ? row(`${fieldLabels[key].en} · ${fieldLabels[key].kn}`, k[key]!) : k.unknown?.includes(key) ? row(`${fieldLabels[key].en} · ${fieldLabels[key].kn}`, 'not known') : '';
+  return `<dl class="sankalpa" data-ticket-sankalpa>${k.name ? row('Sankalpa · ಸಂಕಲ್ಪ', k.name) : ''}${f('gothra')}${f('nakshatra')}${f('rashi')}` +
+    (k.onBehalf ? row('Booked on behalf', 'Yes') : '') + (k.family?.length ? row('With · ಜೊತೆ', k.family.join(', ')) : '') + '</dl>';
+}
 function ticketCard(t: Ticket) {
   const current = t.copies.find(c => c.copy === t.copy)!;
   const duplicate = t.copy > 1;
@@ -160,7 +170,7 @@ function ticketCard(t: Ticket) {
     (duplicate ? `<p class="duplicate-label" data-duplicate-label>DUPLICATE · copy ${t.copy} · reprinted ${escapeHtml(ist(current.issuedAt))} · earlier copies are void</p>` : '') +
     `<h1>${escapeHtml(t.offeringName)}</h1><dl><dt>Date and time</dt><dd>${escapeHtml(t.slot.date)} · ${escapeHtml(slotTimeLabel(t.slot))}${isWholeDay(t.slot) ? '' : ' IST'}</dd>` +
     `<dt>Admits</dt><dd>1 person · ticket ${t.index} of ${t.of}</dd><dt>Price</dt><dd>${money(t.unitAmountMinor)}</dd>` +
-    `<dt>Ticket number</dt><dd class="number">${escapeHtml(t.number)}</dd><dt>Receipt</dt><dd>${escapeHtml(t.receiptNumber)}</dd></dl>` +
+    `<dt>Ticket number</dt><dd class="number">${escapeHtml(t.number)}</dd><dt>Receipt</dt><dd>${escapeHtml(t.receiptNumber)}</dd></dl>` + sankalpaBlock(t) +
     `<figure class="qr" data-qr-content="${escapeHtml(t.qr)}">${qrSvg(t.qr, 'QR code for ticket ' + t.number)}<figcaption>Scan to verify · valid only for this copy</figcaption></figure></div></article>`;
 }
 // The document sent to the printer: one ticket per page (105 x 148 mm). In development the local test printer keeps it for viewing.

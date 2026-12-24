@@ -148,7 +148,7 @@ export function mountSales(desk) {
     body.replaceChildren(left, mid, right);
     desk.querySelector('.sales-tools').hidden = false;
     strip();
-    let selected = choices.length===1 ? choices[0] : null, qty = 1, filter = 'All';
+    let selected = choices.length===1 ? choices[0] : null, qty = 1, filter = 'All', typed = false; // typed: the number pad has started a number (the panel is drawn again after every key)
     const titles = ['All','Darshan','Seva'];
     function renderGrid() {
       const matching = kind => choices.filter(f => kind === 'All' || f.dataset.kind === kind.toLowerCase());
@@ -160,7 +160,7 @@ export function mountSales(desk) {
       for (const f of matching(filter)) {
         const d = f.dataset;
         if (!d.name.toLowerCase().includes(search.value.trim().toLowerCase())) continue;
-        const card = button('', () => { selected = f; qty = 1; renderGrid(); summary(); }, selected === f);
+        const card = button('', () => { selected = f; qty = 1; typed = false; renderGrid(); summary(); }, selected === f);
         // Mockup F14 (approved 2026-12-19): a plain yellow tile per ticket: name, price and day, places left. No picture.
         card.className = 'qp-card qp-tile';
         card.append(make('b', d.name), make('small', money(f.querySelector('output').dataset.unitMinor) + ' · ' + d.time + (d.photo === 'true' ? ' · photo needed' : '')),
@@ -189,10 +189,15 @@ export function mountSales(desk) {
       const keys = make('div','','qp-keys');
       keys.setAttribute('role','group'); keys.setAttribute('aria-label','Number pad');
       for (const k of ['1','2','3','4','5','6','7','8','9','C','0','⌫']) {
-        const next = k === 'C' ? 1 : k === '⌫' ? Math.max(1, Math.floor(qty / 10)) : Number((qty === 1 && !keys.dataset.typed ? '' : String(qty)) + k);
-        const key = button(k, () => { qty = Math.min(most, Math.max(1, next || 1)); summary(); });
+        // Worked out when the key is pressed, not when it is drawn: 1 then 0 makes 10 (the limit of one sale), and a first 0 changes nothing.
+        const key = button(k, () => {
+          let next = k === 'C' ? 1 : k === '⌫' ? Math.max(1, Math.floor(qty / 10)) : Number((typed ? String(qty) : '') + k);
+          if (/\d/.test(k) && next > most) next = Number(k); // too big to continue the number: this key starts a new one
+          if (k === 'C') typed = false; else if (/\d/.test(k) && next >= 1) typed = true;
+          qty = Math.min(most, Math.max(1, next || 1)); summary();
+        });
         if (k === 'C') key.setAttribute('aria-label','Clear'); if (k === '⌫') key.setAttribute('aria-label','Delete');
-        if (/\d/.test(k) && (next > most || next < 1)) key.disabled = true;
+        if (/[1-9]/.test(k) && Number(k) > most) key.disabled = true;
         keys.append(key);
       }
       count.append(shown, keys, make('small', most < 10 ? 'Up to ' + most + ' (places left).' : 'Up to 10 people in one sale.'));
@@ -221,6 +226,8 @@ export function mountSales(desk) {
       quantity.type = 'hidden'; quantity.name = 'quantity'; quantity.value = String(qty);
       form.querySelector('label').replaceWith(quantity);
       form.querySelector('output').remove();
+      // Sankalpa details, only for an offering whose approved setting asks for them (the priest says them aloud).
+      if (selected.dataset.sankalpa) sankalpaFields(form, JSON.parse(selected.dataset.sankalpa));
       submit.disabled = blocked || printer !== 'true' || !open(selected);
       submit.textContent = submit.disabled ? 'Refresh status' : 'Take payment · ' + money(total);
       if (submit.disabled) {
@@ -244,6 +251,31 @@ export function mountSales(desk) {
     if (choices.length) expiry = setTimeout(() => {
       if (!busy() && !sale && workspace.isConnected) start();
     }, Math.min(...choices.map(f => Date.parse(f.dataset.saleEnd))) - Date.now() + 50);
+  }
+
+  // The fields the offering asks for, inside the sale form (names sk_*; the server checks them against the approved setting).
+  function sankalpaFields(form, config) {
+    const box = make('fieldset', '', 'qp-sankalpa');
+    box.setAttribute('data-sankalpa-fields', '');
+    box.append(make('legend', 'Sankalpa details'));
+    const names = { name: 'Name for the sankalpa', gothra: 'Gothra', nakshatra: 'Nakshatra', rashi: 'Rashi' };
+    for (const key of ['name', 'gothra', 'nakshatra', 'rashi']) {
+      if (config[key] === 'off') continue;
+      const row = make('p'); row.setAttribute('data-sankalpa-field', key);
+      const label = make('label', names[key] + (config[key] === 'optional' ? ' (optional)' : '') + ' ');
+      const input = make('input'); input.name = 'sk_' + key; input.maxLength = 80; input.autocomplete = 'off';
+      if (config[key] === 'mandatory') { input.required = true; input.dataset.required = ''; }
+      label.append(input); row.append(label);
+      if (key !== 'name') {
+        const unknown = make('label', ' Not known', 'qp-unknown'); const tick = make('input'); tick.type = 'checkbox'; tick.name = 'sk_' + key + '_unknown';
+        tick.onchange = () => { if (tick.checked) { input.value = ''; input.required = false; } else if ('required' in input.dataset) input.required = true; input.disabled = tick.checked; };
+        unknown.prepend(tick); row.append(unknown);
+      }
+      box.append(row);
+    }
+    if (config.onBehalf) { const l = make('label', ' Booked for another person'); const c = make('input'); c.type = 'checkbox'; c.name = 'sk_behalf'; l.prepend(c); box.append(make('p', '')); box.lastChild.append(l); }
+    if (config.family) { const l = make('label', 'Family members who join (names, comma separated) '); const t = make('textarea'); t.name = 'sk_family'; t.rows = 2; t.maxLength = 400; l.append(t); box.append(l); }
+    form.querySelector('button').before(box);
   }
 
   // A long notice (photo needed, printer missing) shows its first line; the full steps open under "What to do".

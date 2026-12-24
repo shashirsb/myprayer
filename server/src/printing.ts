@@ -36,6 +36,8 @@ export type Ticket = {
   id: string; institution: string; jurisdiction?: string; receiptId: string; bookingId: string; orderId: string; receiptNumber: string;
   index: number; of: number; number: string; registryCode: string; templeName: string; offeringName: string; kind: string;
   slot: Receipt['slot']; unitAmountMinor: number; batchId: string;
+  // Sankalpa details of the sale (src/sankalpa.ts), shown on the seva ticket only; the gate scan and the public check never carry them.
+  sankalpa?: Receipt['sankalpa'];
   copy: number; copyId: string; qr: string; copies: TicketCopy[]; issuedAt: string;
 };
 export type PrintBatch = {
@@ -283,7 +285,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
           tickets.push({ ...base, ...(receipt.ticketRange ? { offeringId: receipt.ticketRange.offeringId, serial: base.number.slice(base.number.lastIndexOf('/') + 1) } : {}),
             institution: receipt.institution, jurisdiction: receipt.jurisdiction, receiptId: receipt.id, bookingId: receipt.bookingId,
             orderId: receipt.orderId, receiptNumber: receipt.number, index, of: receipt.quantity, templeName: receipt.templeName, offeringName: receipt.offeringName,
-            kind: receipt.kind, slot: receipt.slot, unitAmountMinor: receipt.unitAmountMinor, batchId, copy: 1, copyId, qr: qrFor(base, 1, copyId),
+            kind: receipt.kind, slot: receipt.slot, unitAmountMinor: receipt.unitAmountMinor, batchId, ...(receipt.sankalpa ? { sankalpa: receipt.sankalpa } : {}), copy: 1, copyId, qr: qrFor(base, 1, copyId),
             copies: [{ copy: 1, copyId, source: 'original', issuedAt: at, issuedBy: op.actor.personId }], issuedAt: at });
         }
         const batch: PrintBatch = { id: batchId, institution: receipt.institution, jurisdiction: receipt.jurisdiction, receiptId: receipt.id, orderId: receipt.orderId,
@@ -560,6 +562,18 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       await store.record(event(op, 'allowed', place, receipt.id, { receiptNumber: receipt.number, imageVersion: receipt.image.version,
         imageDigest: receipt.image.sha256.slice(0, 16), tickets: tickets.length, copies: tickets.map(t => String(t.copy)) }));
       return a4ReceiptPage({ receipt, image: receipt.image, tickets, printedAt: op.at.toISOString(), printedBy: op.actor.personId });
+    },
+
+    // Reprints and invalidated tickets of a period (IST days): each request with who asked, who decided, and whether the old code was replaced (a reprint
+    // invalidates the earlier QR). Read-only, for the people who read the temple's reports.
+    async reprintReport(session: string, from: string, to: string) {
+      const op = await operation(session, 'ticketing.reprint.report');
+      const assignment = op.actor.assignment;
+      const perms = assignment ? grantedPermissions(assignment) : [];
+      if (!assignment || !['temple.operations.read', 'finance.reconcile', 'adjustment.approve'].some(x => perms.includes(x))) return refuse(op, 'permission_denied', 403);
+      const day = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+      const list = (await store.reprints({ institution: assignment.institution })).filter(r => day(r.requestedAt) >= from && day(r.requestedAt) <= to);
+      return list.map(r => ({ ticketNumber: r.ticketNumber, reason: r.reason, requestedBy: r.requestedBy, requestedAt: r.requestedAt, status: r.status, decidedBy: r.decidedBy, decidedAt: r.decidedAt, note: r.note, fromCopy: r.fromCopy, toCopy: r.toCopy, printed: r.dispatched, amountMinor: r.amountMinor }));
     },
 
     async reprintQueue(session: string) {

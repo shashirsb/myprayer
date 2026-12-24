@@ -68,7 +68,7 @@ export function policiesPage(templeName: string, view: View): Panel {
     empty: 'No temple versions yet. See the current policy for each service above.',
   });
   return panel({ id: 'page-title', title: 'Refund, gate-exception and counter till policies', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: `<p class="note">A version is proposed by the executive officer and approved by an independent appointed administrator with a current authority instrument. ` +
+    body: `<p class="note">A version is prepared by the appointed administrator or the accountant (the executive officer where the temple has neither) and approved by an independent decider: the executive officer at a temple with one approval line, otherwise an appointed administrator with a current authority instrument. ` +
       `It takes effect at its start or at approval, whichever is later, and never retroactively. Requests keep the version they were made under. ` +
       `No version here is production signed off: that sign-off is a separate authorized decision.</p>` +
       `<div class="policy-grid">${current}</div><h3>Versions</h3>${versions}` + (view.canPropose ? `<h3>Propose a new version</h3>${proposeForms(view)}` : '') });

@@ -42,7 +42,7 @@ test('Karnataka development fixtures keep one temple clean and populate every mo
   for(const [name,rows] of data) if(!['staff_accounts','temple_registry','ministry_temple_summary'].includes(name))
     assert.doesNotMatch(JSON.stringify(rows),/syn-temple-b|syn-kab-|TR-SYN-STATE-000002/,name);
   assert.equal(temples[1].ticketing.state,'not_requested');
-  assert.equal(data.get('hospitality_module_settings')!.length,hospitalityModules.length);
+  assert.equal(data.get('hospitality_module_settings')!.length,hospitalityModules.filter(m=>m!=='onlinebooking').length);   // Online booking stays off until the EO asks and the DC approves
   for(const name of ['ticketing_receipts','accommodation_bookings','prasada_coupons','kitchen_production_batches','fund_donation_receipts','asset_work_orders','procurement_orders','maintenance_bills','staff_shifts','tenders','hundi_boxes'])
     assert.ok(data.get(name)?.length,name);
   const sales=data.get('ticketing_receipts')!;

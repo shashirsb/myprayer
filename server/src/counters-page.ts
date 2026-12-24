@@ -57,8 +57,10 @@ function now(c: Counter) {
   if (till) return till.status === 'closing' ? chip('Closed, cash to count', 'warn') + '<small>' + e(till.number) + '</small>'
     : till.status === 'open' ? chip('Selling', 'neutral') + '<small>cash till open</small>'
     : till.status === 'float_disputed' ? chip('Starting cash not accepted', 'danger') : chip('Starting cash given', 'warn') + '<small>worker to count it</small>';
-  if (!c.staff.length) return chip('Free', 'neutral');
-  return c.printers.some(p => p.status === 'active') ? chip('Ready to start', 'ok') : chip('Needs a printer', 'warn');
+  // Say exactly what is missing, who sets it right, and where (first-time administrators and cashiers).
+  if (!c.staff.length) return chip('Needs a cashier', 'warn') + '<small>Missing: a worker. The E-ticket administrator opens this counter and picks a cashier; a new person is added by the Executive Officer first.</small>';
+  return c.printers.some(p => p.status === 'active') ? chip('Ready to start', 'ok') + '<small>The cashier can sell now.</small>'
+    : chip('Needs a printer', 'warn') + '<small>Missing: a printer. The E-ticket administrator adds one on the Printers tab, then picks it when this counter is opened.</small>';
 }
 
 function printerCell(c: Counter) {
