@@ -30,3 +30,12 @@ export const finish = async (b, results, errs, report, expected = []) => {
   _write(new URL('../../../../red-team/phase4/' + report, import.meta.url), JSON.stringify({ results, errs: unexpected }, null, 1));
   console.log(`${results.filter(x => x.ok).length}/${results.length} passed; ${unexpected.length} unexpected console/network errors`);
 };
+
+// Face check before a witness signs (the drawer's step-up): start the camera, capture front and turned frames.
+export async function faceCheck(p) {
+  await p.waitForSelector('[data-step-up-start]', { visible: true, timeout: 8000 });
+  await p.click('[data-step-up-start]'); await _wait(900);
+  for (let i = 0; i < 3; i++) { await p.click('[data-step-up-capture]').catch(() => {}); await _wait(i === 0 ? 1500 : 700); }
+  await _wait(1500);
+  return p.evaluate(() => document.querySelector('[data-step-up]')?.getAttribute('data-step-up-state') ?? 'none');
+}

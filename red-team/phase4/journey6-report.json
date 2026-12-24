@@ -1,0 +1,105 @@
+{
+ "results": [
+  {
+   "name": "A1 the hundi counter is invited to register the first box",
+   "ok": true
+  },
+  {
+   "name": "A2 the gate verifier has no hundi page and sees a plain pointer, not a dead end",
+   "ok": true
+  },
+  {
+   "name": "A3 a lowercase code with spaces is refused",
+   "ok": true
+  },
+  {
+   "name": "A3 no location is refused",
+   "ok": true
+  },
+  {
+   "name": "A3 a seal with symbols is refused",
+   "ok": true
+  },
+  {
+   "name": "A4 the hundi counter registers box MAIN-01 for the general fund with its seal number",
+   "ok": true
+  },
+  {
+   "name": "A5 registering the same box code again is refused (409)",
+   "ok": true
+  },
+  {
+   "name": "A6 a second box for Annadana",
+   "ok": true
+  },
+  {
+   "name": "A7 the administrator and the EO see both boxes (and their fund) but no register form",
+   "ok": true
+  },
+  {
+   "name": "B1 each box has an \"Open box\" link",
+   "ok": true
+  },
+  {
+   "name": "B2 opening with the seal that is on record starts the count",
+   "ok": true
+  },
+  {
+   "name": "B3 a second opening of the same box while it is being counted is refused or goes back to the same count",
+   "ok": true
+  },
+  {
+   "name": "B4 the person who counts has no \"sign as witness\" form on their own count",
+   "ok": true
+  },
+  {
+   "name": "B5 the count (3 x 500, 10 x 100, 20 x 10, 4 x 5) is saved as 2,720 and waits for a witness",
+   "ok": true
+  },
+  {
+   "name": "B6 the page says Waiting for a witness and names who can sign (not the counter)",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO sees the witness form",
+   "ok": true
+  },
+  {
+   "name": "C2 a witness who typed a different total than the count is not let through (or must dispute)",
+   "ok": true
+  },
+  {
+   "name": "C3 the EO signs as witness with the right total",
+   "ok": true
+  },
+  {
+   "name": "C4 the count now lists the witness by name with the time",
+   "ok": true
+  },
+  {
+   "name": "C5 nobody can sign twice: no witness form is left once the count is witnessed",
+   "ok": true
+  },
+  {
+   "name": "D1 resealing with the old seal number is refused",
+   "ok": true
+  },
+  {
+   "name": "D2 resealing with a new seal number closes the count",
+   "ok": true
+  },
+  {
+   "name": "D3 the counter cannot bank their own count (no deposit form)",
+   "ok": true
+  },
+  {
+   "name": "D4 the bank deposit of exactly 2,720 is saved",
+   "ok": true
+  },
+  {
+   "name": "D5 the count shows In the bank with the slip, the same amount and no difference",
+   "ok": true
+  }
+ ],
+ "errs": []
+}
