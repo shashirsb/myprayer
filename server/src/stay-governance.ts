@@ -94,6 +94,21 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         can: { propose: seatsWith(op, temple.id, stayProposerRoles).length > 0, eo: isEo, dc } };
     },
 
+    // For the District Commissioner: changes the EO approved that wait for the DC, in this person's jurisdiction, never their own asks.
+    async dcQueue(session: string) {
+      const op = await operation(session, 'stay.governance.read');
+      const waiting = await store.find('stayChanges', { status: 'eo_approved' }, 500);
+      const out: (ReturnType<typeof view> & { templeName: string; subjectName: string })[] = [];
+      for (const c of waiting) {
+        const temple = await options.registry?.temple?.(c.institution);
+        if (!temple) continue;
+        if (!core.decide(op, 'registry.approve', { id: temple.stateScope, jurisdiction: temple.jurisdiction }, { initiatorPersonId: c.proposedBy, amountMinor: 0 })) continue;
+        const rt = c.kind === 'online' || c.kind === 'complimentary' ? await store.get('roomTypes', c.kind === 'online' ? c.subject : String(c.payload.roomType ?? '')) : null;
+        out.push({ ...view(c), templeName: temple.name, subjectName: rt?.name ?? '' });
+      }
+      return out;
+    },
+
     // Ask for a change. Every kind starts off or unchanged; nothing applies until it is approved.
     async propose(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'stay.governance.propose');

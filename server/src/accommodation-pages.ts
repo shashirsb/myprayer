@@ -75,7 +75,7 @@ export function frontDeskPage(v: View, hk: HkView | null, crew: Crew, templeName
   const types = v.roomTypes.filter(t => t.status === 'active');
   const priced = (id: string) => v.currentRates.some(r => r.roomType === id && r.rate);
   const actions = [v.can.book && active && types.length ? button('+ Book a room', bookRoomUrl(), 'primary', 'data-book-room') : '',
-    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : ''].join('');
+    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : '', button('Online rooms and rules', governanceUrl, 'secondary', 'data-governance-link')].join('');
   const decide = decisionsBoard({ rates: v.rates, blocks: v.blocks, canRate: v.can.decideRate, canBlock: v.can.approveBlock, personId: v.personId, crew, today: v.today,
     rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'accommodation' });
   const waiting = waitingOnOthers({ rates: v.rates, blocks: v.blocks, personId: v.personId, crew, today: v.today, module: 'accommodation' });
@@ -395,3 +395,66 @@ function stayRequests(stay: HousekeepingTask[], hk: StayWork | null, crew: Crew)
   }).join('')}</ul>`;
 }
 // Points a task drawer at the booking page when the work belongs to a stay.
+
+// ---------------- Governance: online rooms, cancellation policy, complimentary stays (Phase 5) ----------------
+type GovView = Awaited<ReturnType<import('./stay-governance.ts').StayGovernance['view']>>;
+type GovChange = GovView['changes'][number];
+export const governanceUrl = '/temple/accommodation/governance';
+const changeState = (c: GovChange) => c.status === 'proposed' ? tag('Waiting for the Executive Officer', 'wait') : c.status === 'eo_approved' ? tag('Waiting for the District Commissioner', 'wait')
+  : c.status === 'approved' ? tag('Approved', 'ok') : c.status === 'rejected' ? tag('Turned down', 'danger') : c.status === 'used' ? tag('Used for a booking', 'info') : tag(c.status === 'withdrawn' ? 'Withdrawn' : 'Replaced', 'neutral');
+const ruleWords = (r: GovView['policy']['rules']) => [`Before the arrival day: ${r.beforeArrivalDay === 'full' ? 'full refund' : 'no refund'}`, `On the arrival day: ${r.arrivalDay === 'full' ? 'full refund' : 'no refund'}`,
+  `No-show: ${r.noShow === 'full' ? 'full refund' : 'no refund'}`, 'Temple cancels before check-in: full refund', 'Temple ends a stay early: unused nights refunded',
+  r.ladderEnabled ? 'Refund ladder: ' + r.ladder.map(l => `${l.minDaysBefore}+ days before ${l.refundPercent}%`).join(', ') : 'No refund ladder'];
+const decideForms = (c: GovChange, returnTo?: string) => ['approve', 'reject'].map(d => post('/v1/accommodation/governance/decide', `stay-change-${d}`, hidden('change', c.id) + hidden('decision', d) + (returnTo ? hidden('returnTo', returnTo) : '') +
+  field('reason', d === 'approve' ? 'Why you approve' : 'Why you turn it down', 'required minlength="5" maxlength="250"'), d === 'approve' ? 'Approve' : 'Turn down', { secondary: d === 'reject' })).join('');
+const changeLine = (c: GovChange, crew: Crew, name: string) => {
+  const p = c.payload as Record<string, unknown>;
+  const what = c.kind === 'online' ? `${p.enable ? (p.resume ? 'Open again for online booking' : 'Open for online booking') : 'Stop online booking'}: ${name}`
+    : c.kind === 'cancel_policy' ? `New cancellation rules from ${c.effectiveFrom}` : c.kind === 'comp_limits' ? `Limits for free stays: ${p.maxNights} nights, ${rupees(Number(p.maxValueMinor))}`
+    : `Free or concession stay: ${name}, ${p.checkIn} to ${p.checkOut}`;
+  return `<li data-stay-change="${e(c.kind)}" data-status="${e(c.status)}"><b>${e(what)}</b> ${changeState(c)}<br><small>Asked by ${e(person(crew, c.proposedBy))}: ${e(c.reason)}` +
+    (c.rejected ? ` · Turned down by ${e(person(crew, c.rejected.by))}: "${e(c.rejected.reason)}". Fix what was asked and ask again.` : '') + '</small></li>';
+};
+export function dcStayCards(changes: { id: string; kind: string; status: string; payload: Record<string, unknown>; reason: string; proposedBy: string; effectiveFrom?: string; templeName: string; subjectName: string }[], crew: Crew) {
+  if (!changes.length) return '';
+  return card('Accommodation changes waiting for you', `<ul class="acc-list" data-dc-stay-changes>` + changes.map(c => `<li><b>${e(c.templeName)}</b>: ${e(changeLine(c as unknown as GovChange, crew, c.subjectName).replace(/<[^>]+>/g, ''))}` +
+    decideForms(c as unknown as GovChange, 'ministry') + '</li>').join('') + '</ul>');
+}
+export function governancePage(v: GovView, crew: Crew, templeName: string) {
+  const rt = (id: string) => v.roomTypes.find(r => r.id === id)?.name ?? '';
+  const online = v.roomTypes.map(t => {
+    const st = t.online.enabled ? (t.online.suspended ? 'Paused by the Executive Officer' : 'Open online') : 'Counter only';
+    const forms = !t.online.enabled || t.online.suspended
+      ? (v.can.propose ? post('/v1/accommodation/governance/propose', 'stay-online-open', hidden('kind', 'online') + hidden('roomType', t.id) + hidden('enable', 'true') + hidden('requestKey', key('stay')) +
+        field('reason', t.online.suspended ? 'Why open it again' : 'Why open it online', 'required minlength="5" maxlength="250"'), t.online.suspended ? 'Ask to open again' : 'Ask to open online', { secondary: true }) : '')
+      : (v.can.eo ? post('/v1/accommodation/governance/suspend-online', 'stay-online-suspend', hidden('roomType', t.id) + field('reason', 'Why pause it now', 'required minlength="5" maxlength="250"'), 'Pause at once', { secondary: true }) : '') +
+        (v.can.propose ? post('/v1/accommodation/governance/propose', 'stay-online-close', hidden('kind', 'online') + hidden('roomType', t.id) + hidden('enable', 'false') + hidden('requestKey', key('stay')) +
+        field('reason', 'Why stop online booking', 'required minlength="5" maxlength="250"'), 'Ask to stop online', { secondary: true }) : '');
+    return `<li data-online-kind="${e(t.id)}"><b>${e(t.name)}</b> · ${e(t.facility)} ${tag(st, t.online.enabled && !t.online.suspended ? 'ok' : 'neutral')}${forms}</li>`; }).join('');
+  const pending = v.changes.filter(c => c.status === 'proposed' || c.status === 'eo_approved');
+  const mine = (c: GovChange) => c.proposedBy === v.personId;
+  const waiting = pending.map(c => `${changeLine(c, crew, rt(c.kind === 'online' ? c.subject : String((c.payload as { roomType?: string }).roomType ?? '')))}` +
+    ((c.status === 'proposed' && v.can.eo && !mine(c)) || (c.status === 'eo_approved' && v.can.dc && !mine(c)) ? decideForms(c) : '') +
+    (mine(c) ? post('/v1/accommodation/governance/withdraw', 'stay-change-withdraw', hidden('change', c.id), 'Withdraw this ask', { secondary: true }) : '')).join('');
+  const history = v.changes.filter(c => !pending.includes(c)).slice(0, 20).map(c => changeLine(c, crew, rt(c.kind === 'online' ? c.subject : String((c.payload as { roomType?: string }).roomType ?? '')))).join('');
+  const r = v.policy.rules;
+  const choice = (name: string, label: string, cur: string) => choose(name, label, [['full', 'Full refund'], ['none', 'No refund']], cur);
+  const policy = card('Cancellation rules', `<p data-policy-version="${v.policy.version}">In force now: ${v.policy.version ? 'version ' + v.policy.version : 'the starting rules (nothing approved yet)'}. A booking keeps the rules it was made under.</p><ul class="acc-list">${ruleWords(r).map(x => `<li>${e(x)}</li>`).join('')}</ul>` +
+    (v.can.propose ? `<details class="acc-inline" data-propose-policy><summary>Ask for new rules</summary>` + post('/v1/accommodation/governance/propose', 'stay-policy', hidden('kind', 'cancel_policy') + hidden('requestKey', key('stay')) +
+      choice('rules.beforeArrivalDay', 'Cancelled before the arrival day', r.beforeArrivalDay) + choice('rules.arrivalDay', 'Cancelled on the arrival day', r.arrivalDay) + choice('rules.noShow', 'Guest does not come', r.noShow) +
+      choose('rules.earlyDeparture', 'Guest leaves early', [['none', 'No refund'], ['unused', 'Unused nights refunded']], r.earlyDeparture) + hidden('rules.templeBeforeCheckIn', 'full') + hidden('rules.templeInterrupt', 'unused') + hidden('rules.ladderEnabled', 'false') +
+      field('effectiveFrom', 'Starts on', `type="date" required min="${v.today}"`) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  const comp = card('Free and concession stays', `<p data-comp-limits>The Executive Officer can approve a free stay up to ${v.limits.maxNights} nights and ${rupees(v.limits.maxValueMinor)}. Above this, or for the Executive Officer's own ask, the District Commissioner decides.</p>` +
+    (v.can.propose ? `<details class="acc-inline" data-propose-limits><summary>Ask to change these limits</summary>` + post('/v1/accommodation/governance/propose', 'stay-limits', hidden('kind', 'comp_limits') + hidden('requestKey', key('stay')) +
+      field('maxNights', 'Most nights', `type="number" min="1" max="30" required value="${v.limits.maxNights}"`) + field('maxValueRupees', 'Most value (rupees)', `type="number" min="0" required value="${v.limits.maxValueMinor / 100}"`) +
+      field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : '') +
+    (v.can.propose && v.roomTypes.length ? `<details class="acc-inline" data-propose-comp><summary>Ask for a free or concession stay</summary>` + post('/v1/accommodation/governance/propose', 'stay-complimentary', hidden('kind', 'complimentary') + hidden('requestKey', key('stay')) +
+      choose('roomType', 'Kind of room', v.roomTypes.map(t => [t.id, `${t.name} · ${t.facility}`])) + field('checkIn', 'Check in', `type="date" required min="${v.today}"`) + field('checkOut', 'Check out', `type="date" required min="${v.today}"`) +
+      field('rooms', 'Rooms', 'type="number" min="1" max="4" value="1" required') + field('guests', 'Guests', 'type="number" min="1" required') + field('guestName', 'Guest name', 'required maxlength="80"') + field('guestPhone', 'Guest phone', 'required') +
+      choose('concessionKind', 'Kind', [['free', 'Free'], ['concession', 'Concession']]) + field('concessionPercent', 'Concession percent (if concession)', 'type="number" min="1" max="99"') +
+      field('beneficiary', 'Who benefits and why', 'required minlength="3" maxlength="120"') + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  return accPage({ id: 'page-title', title: 'Online rooms and rules', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
+    body: card('Waiting for a decision', pending.length ? `<ul class="acc-list" data-stay-waiting>${waiting}</ul>` : '<p data-stay-none>Nothing is waiting.</p>') +
+      card('Which rooms devotees can book online', v.roomTypes.length ? `<p>Every kind of room starts as counter only. Opening one online is asked by the administrator, approved by the Executive Officer, then the District Commissioner. The Executive Officer can pause it at once.</p><ul class="acc-list" data-online-list>${online}</ul>` : '<p>No kinds of room yet.</p>') +
+      policy + comp + (history ? card('Earlier decisions', `<ul class="acc-list">${history}</ul>`) : '') });
+}
