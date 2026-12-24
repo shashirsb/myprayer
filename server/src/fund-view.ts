@@ -19,7 +19,7 @@ import { effectiveTotal } from './funds-store.ts';
 import type { makeHundi } from './hundi.ts';
 import { chip, countLinks, section, table } from './layout.ts';
 import { alertLabel } from './fund-extra-view.ts';
-import { copyNumber, custodians, deciders, facts, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, recorders, stageStrip, things, witnessesAt, work, workCols, workQueue } from './fund-ux.ts';
+import { copyNumber, custodians, deciders, facts, fold, jobCard, money, moreDetails, nameOf, needHelp, peopleCards, plainNumber, recorders, stageStrip, things, witnessesAt, bankersAt, work, workCols, workQueue } from './fund-ux.ts';
 import type { People, QueueItem } from './fund-ux.ts';
 import { roleLabel } from './module-milestones.ts';
 import { districtName } from './district-name.ts';
@@ -218,7 +218,7 @@ const openingStatus: Record<HundiOpening['status'], string> = { counting: 'Being
 // Who acts next on a count, by its status: a witness, the counter (reseal), the accountant (bank it), nobody (banked).
 const nextOnCount = (o: HundiOpening, people: People = {}): { roles: string[]; text: string } => o.status === 'counting' ? { roles: ['hundi-counter'], text: o.draft ? money(o.draft.totalMinor) + ' so far, saved ' + time(o.draft.savedAt) : 'Being counted' }
   : o.status === 'awaiting_witness' ? { roles: witnessesAt(people), text: 'Waiting for a witness' } : o.status === 'ready' ? { roles: ['hundi-counter'], text: 'Witnessed · reseal the box' }
-  : o.status === 'finalized' ? { roles: ['accountant'], text: 'Counted · waiting to be banked' } : { roles: [], text: 'Banked' };
+  : o.status === 'finalized' ? { roles: bankersAt(people), text: people.accountant?.length || people['hundi-administrator']?.length ? 'Counted · waiting to be banked' : 'Counted · waiting to be banked. Nobody can bank it yet: the Executive Officer adds an accountant under Users and roles' } : { roles: [], text: 'Banked' };
 export function hundiPage(view: HundiOverview, templeName: string, extra = '', guidance?: string, people: People = {}, viewer: { witness?: boolean; review?: boolean; bank?: boolean; audit?: boolean } = {}) {
   const active = view.moduleState === 'active';
   const counter = view.canRecord && active;
@@ -227,7 +227,7 @@ export function hundiPage(view: HundiOverview, templeName: string, extra = '', g
   const openingOf = (id?: string) => id ? view.openings.find(o => o.id === id) : undefined;
   const boxCard = (b: HundiOverview['boxes'][number]) => {
     const o = openingOf(b.openOpeningId);
-    const next = o ? nextOnCount(o) : null;
+    const next = o ? nextOnCount(o, people) : null;
     const button = b.status === 'retired' ? '<span class="chip chip-neutral">No longer used</span>'
       : o ? `<a class="button${o.status === 'awaiting_witness' && !counter ? '' : o.status === 'awaiting_witness' ? ' btn-secondary' : ''}" href="${e(openingUrl(o.id))}" data-opens-drawer>${o.status === 'counting' ? 'Continue the count' : o.status === 'awaiting_witness' ? 'See the count' : o.status === 'ready' ? 'Reseal the box' : 'See the count'}</a>`
       : counter ? `<a class="button" data-opens-drawer href="${e(openBoxUrl(b.id))}" data-open-box="${e(b.code)}">Open box</a>` : chip('Sealed', 'ok');

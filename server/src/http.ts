@@ -241,6 +241,10 @@ function errorPage(req: IncomingMessage, status: number, code: string) {
   if (/^\/(temple|ministry)\/estate/.test(req.url ?? '') && (code === 'not_found' || code === 'permission_denied')) {
     [title, words] = ['Not available', 'This property, lease or month is not in your temple’s records, or your jobs do not include Property and leases. It is for the estate team: ask the property administrator or the Executive Officer if you need it.'];
   }
+  // Donations and hundi: say what the page is for and whom to ask (never reveals whether a record exists elsewhere).
+  if (/^\/(temple|ministry)\/(donations|hundi)/.test(req.url ?? '') && (code === 'not_found' || code === 'permission_denied')) {
+    [title, words] = ['Not available to your job', 'Donations and hundi are for the temple’s donation, hundi and finance team. Your job here does not include them, or this record is not at your temple. Ask the Executive Officer or the hundi administrator if you need it. Your own work is on the home page.'];
+  }
   let back = '/temple';
   // Same site only: compare host names (a proxy in front may pass the host without its port).
   try { const r = new URL(String(req.headers.referer ?? '')); const host = String(req.headers.host ?? '').replace(/:\d+$/, '');

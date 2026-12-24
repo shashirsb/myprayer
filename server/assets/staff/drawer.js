@@ -2032,7 +2032,7 @@ document.addEventListener('submit', async event => {
         return;
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
-      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : (['request-create', 'indent-raise'].includes(form.dataset.form) && purchaseErrors[result.error]) || (formErrors[result.error] ?? recovery(response.status, result.error));
+      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : (['request-create', 'indent-raise'].includes(form.dataset.form) && purchaseErrors[result.error]) || (form.dataset.form === 'hundi-witness' && /^(fresh|stale)_verification/.test(result.error) && 'Show your face to the camera first: press Start camera above, look at the camera and turn your head slowly. Then press Sign as witness again. You do not need to reload the page.') || (formErrors[result.error] ?? recovery(response.status, result.error));
       // Field-level: when the server names the field, mark it and say it beside the field as well.
       // Some services name the refusal instead of the field (field: 'invalid_code'): the field is then the name after "invalid_".
       const named = name => form.querySelector(`[name="${CSS.escape(name)}"]`);

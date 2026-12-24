@@ -341,7 +341,7 @@ export function templeShell(active: Active, caps: TempleCaps, displayName: strin
 
 function scopeLine(active: Active) {
   return [['Jurisdiction', active.jurisdiction], ['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
-    .filter(([, v]) => v).map(([k, v]) => `<span${scopeHelp[k!] ? ` title="${scopeHelp[k!]}" data-term-help` : ''}>${k}${scopeHelp[k!] ? ' (?)' : ''}: <strong>${escapeHtml(v!)}</strong></span>`).join(' · ');
+    .filter(([, v]) => v).map(([k, v]) => `<span${scopeHelp[k!] ? ` title="${scopeHelp[k!]}" data-term-help` : ''}>${k}: <strong>${escapeHtml(v!)}</strong>${scopeHelp[k!] ? ` <small class="scope-note">(${scopeHelp[k!].replace(/\.$/, '').toLowerCase()})</small>` : ''}</span>`).join(' · ');
 }
 // Official words stay; each one says what it means where it is first met.
 const scopeHelp: Record<string, string> = { Jurisdiction: 'The district whose officers oversee this temple.', Station: 'The counter or gate you work at today.', Shift: 'The part of the day you are on duty.' };

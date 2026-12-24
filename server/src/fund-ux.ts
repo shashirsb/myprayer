@@ -18,6 +18,8 @@ export const witnessRoles = ['executive-officer', 'appointed-administrator', 'ac
 // The roles of a list that somebody at this temple holds, so a screen never sends people to an empty role; with nobody, the fallback role.
 const held = (people: People, roles: string[], fallback: string) => { const some = roles.filter(r => people[r]?.length); return some.length ? some : [fallback]; };
 export const witnessesAt = (people: People) => held(people, witnessRoles, 'executive-officer');
+// Who banks a count or a deposit (finance.reconcile): the accountant, or the hundi administrator where the temple has no accountant; else the Executive Officer decides who.
+export const bankersAt = (people: People) => held(people, ['accountant', 'hundi-administrator'], 'executive-officer');
 // Who may take valuables into custody (asset.custody.record), and the people a custodian can hand an item to: never themselves or the person who recorded the find.
 export const custodianRoles = ['asset-custodian', 'hundi-administrator', 'heritage-administrator', 'maintenance-administrator'];
 export const custodians = (people: People) => held(people, custodianRoles, 'asset-custodian');

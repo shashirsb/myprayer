@@ -159,7 +159,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     if (p.types.includes('donation')) {
       const list = await options.funds.find('donations', { institution, businessDay: { $gte: p.from, $lte: p.to } }, sourceLimit);
       truncated ||= list.length >= sourceLimit;
-      for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
+      for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: d.status === 'voided' ? 'Donation receipts: voided (not counted in money)' : d.replaces ? 'Donation receipts: reissued after a correction' : 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
         status: d.status === 'voided' ? 'voided' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
         fund: d.fund.name, party: d.donorKind === 'anonymous' ? 'Anonymous donor' : d.donorDisplay, reference: d.paymentReference, photoHref: d.image ? '/temple/donations/receipts/' + encodeURIComponent(d.id) + '/image?v=' + d.image.version : undefined, recordHref: '/temple/donations/receipts/' + encodeURIComponent(d.id),
         note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
