@@ -548,6 +548,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Funds': [
     { label: 'Propose', kind: 'Create', anyOf: ['finance.reconcile', 'temple.operations.read'] },
     { label: 'EO decision', kind: 'Review', anyOf: ['temple.operations.read'] },
+    { label: 'District Commissioner decision', kind: 'Review', anyOf: ['registry.approve'] },
   ],
   'Hundi register': [
     { label: 'Register box', kind: 'Create', anyOf: ['hundi.count.record'] },
