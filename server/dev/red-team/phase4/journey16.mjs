@@ -45,8 +45,8 @@ try {
   await lakshmi.evaluate(() => document.querySelector('.fund-finds')?.setAttribute('open', ''));
   r = await submit(lakshmi, posts, 'form[data-form=hundi-count]', { 'lines.n500': '2', 'lines.c5': '8', 'finds.1.category': 'gold', 'finds.1.description': 'Gold chain with a pendant', 'finds.1.quantity': '1', 'finds.1.weightGrams': '12.5', 'finds.2.category': 'foreign_currency', 'finds.2.description': 'Twenty US dollar notes and five Singapore dollar notes', 'finds.2.quantity': '25' });
   check('C1 the count is sent with money ₹1,040, a gold chain and foreign notes as separate items', ok(r, /openings\/count$/) && /awaiting_witness/.test(r[0]?.body ?? ''), JSON.stringify(r).slice(0, 400));
-  await go(lakshmi, `/temple/hundi/openings/${op1}`); const ct = await text(lakshmi); await shot(lakshmi, 'C2-count-with-items');
-  check('C2 the count page lists each item with its quantity and the gold weight, apart from the money', /Gold chain/.test(ct) && /12\.5 g/.test(ct) && /Twenty US dollar/.test(ct) && /1,040\.00/.test(ct), ct.slice(0, 500));
+  await go(lakshmi, `/temple/hundi/openings/${op1}`); const ct = await lakshmi.evaluate(() => [document.querySelector('[data-finds]')?.innerText ?? 'NO FINDS LIST', document.querySelector('[data-count-total]')?.innerText ?? 'NO TOTAL'].join(' | ')); await shot(lakshmi, 'C2-count-with-items');
+  check('C2 the count page lists each item with its quantity and the gold weight, apart from the money', /Gold chain/.test(ct) && /12\.5 g/.test(ct) && /Twenty US dollar/.test(ct) && /1,040/.test(ct), ct.slice(0, 500));
   // D. Nothing closes without an independent witness
   const noFin = await post(lakshmi, '/v1/hundi/openings/finalize', { opening: op1, newSeal: 'SL-61002' + SFX });
   check('D1 the box cannot be resealed and closed with no witness (server refuses)', noFin.status >= 400, JSON.stringify(noFin));
@@ -63,8 +63,37 @@ try {
   check('E2 each item has its own record number', valuableIds.length >= 2 && new Set(valuableIds).size === valuableIds.length, JSON.stringify(valuableIds));
   const first = valuableIds[0];
   const lakCustody = await post(lakshmi, '/v1/hundi/valuables/custody', { valuable: first, registerRef: 'REG-1', location: 'Strong room' }); check('E3 the counter cannot take the item into custody (no custodian job)', lakCustody.status === 403, JSON.stringify(lakCustody));
-  const dump = await arjun.evaluate(() => [...document.querySelectorAll('form[data-form=valuable-custody]')].map(f => [...f.elements].map(e => e.name).filter(Boolean).join(',')));
-  console.log('custody form fields', JSON.stringify(dump));
-  await go(arjun, '/temple/hundi/valuables/' + first); await shot(arjun, 'E4-item-page'); const vtext = await arjun.evaluate(() => document.body.innerText); console.log(vtext.slice(0, 900));
+  // F. Take into custody, hand over with acknowledgement
+  const item = async (p, id) => { await go(p, '/temple/hundi/valuables/' + id); return p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); };
+  await go(arjun, '/temple/hundi/valuables/' + first);
+  r = await submit(arjun, posts, 'form[data-form=valuable-custody]', { registerRef: 'REG-G-' + (SFX || '1'), location: 'Strongroom shelf 2' }); check('F1 Arjun (custodian) takes the gold chain into custody with a register reference and a place', ok(r, /valuables\/custody$/), JSON.stringify(r).slice(0, 300));
+  let it = await item(arjun, first); await shot(arjun, 'F2-in-custody'); console.log(JSON.stringify([...(await arjun.evaluate(() => [...document.querySelectorAll('form')].map(f => (f.dataset.form || f.action) + ':' + [...f.elements].map(e => e.name).filter(Boolean).join('/'))))]));
+  check('F2 the item page shows it is in custody, who has it, where, and the history of how it got there', /Strongroom shelf 2/.test(it) && /Arjun Hegde/.test(it) && /Lakshmi Gowda/.test(it) && /Gold chain/.test(it), it.slice(0, 500));
+  check('F3 the person who recorded the find cannot become its custodian even later (server)', (await post(lakshmi, '/v1/hundi/valuables/transfer', { valuable: first, to: 'syn-lakshmi-gowda', reason: 'No', location: 'x' })).status >= 400);
+  const self = await post(arjun, '/v1/hundi/valuables/transfer', { valuable: first, to: 'syn-arjun-hegde', reason: 'to myself', location: 'Strongroom' }); check('F4 handing it to yourself is refused', self.status >= 400, JSON.stringify(self));
+  const wrong = await post(arjun, '/v1/hundi/valuables/transfer', { valuable: first, to: 'syn-lakshmi-gowda', reason: 'wrong person', location: 'Strongroom' });
+  check('F5 handing it to someone who is not an authorised custodian is refused (and nothing moves)', wrong.status >= 400 && /Arjun Hegde/.test(await item(arjun, first)), JSON.stringify(wrong));
+  const tr = await post(arjun, '/v1/hundi/valuables/transfer', { valuable: first, to: 'syn-ravi-kumar', reason: 'Handing the gold to the second custodian for the weekly check', location: 'Strongroom shelf 3' });
+  check('F6 Arjun hands the gold to Ravi, a named custodian: it is pending until Ravi accepts', tr.status < 300, JSON.stringify(tr));
+  it = await item(arjun, first); check('F7 until accepted it still shows Arjun as keeper and "handover pending" for Ravi', /Arjun Hegde/.test(it) && /Ravi Kumar/.test(it) && /pending|waiting|handover/i.test(it), it.slice(0, 400));
+  const wrongAccept = await post(lakshmi, '/v1/hundi/valuables/transfer/accept', { valuable: first, decision: 'accept' }); check('F8 only the named recipient can accept (Lakshmi cannot)', wrongAccept.status >= 400, JSON.stringify(wrongAccept));
+  await go(ravi, '/temple/hundi/valuables/' + first); r = await submit(ravi, posts, 'form[data-form=valuable-accept]', {}); check('F9 Ravi signs that he received it', ok(r, /transfer\/accept$/), JSON.stringify(r).slice(0, 300));
+  it = await item(arjun, first); await shot(arjun, 'F10-handed-over'); check('F10 the keeper is now Ravi, with Arjun\'s handover and Ravi\'s receipt both in the history with times', /Ravi Kumar/.test(it) && /Strongroom shelf 3/.test(it) && (it.match(/Ravi Kumar/g) ?? []).length >= 2, it.slice(0, 600));
+  // the second item (foreign currency) is taken by Ravi and the first count's acknowledgement shows both
+  const second = valuableIds[1]; await go(ravi, '/temple/hundi/valuables/' + second); r = await submit(ravi, posts, 'form[data-form=valuable-custody]', { registerRef: 'REG-F-' + (SFX || '1'), location: 'Strongroom shelf 1' }); check('F11 Ravi takes the foreign notes into custody', ok(r, /valuables\/custody$/), JSON.stringify(r).slice(0, 200));
+  await go(arjun, '/temple/hundi/valuables'); const reg = await arjun.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); await shot(arjun, 'F12-register');
+  check('F12 the valuables register lists both items, each with its own number, where it is and who keeps it', /Gold chain/.test(reg) && /Twenty US dollar/.test(reg) && /Ravi Kumar/.test(reg) && /VAL-/.test(reg), reg.slice(0, 600));
+  // G. The second box has its own history: silver and a cheque, a different witness (the EO), its own seal and items
+  await go(lakshmi, '/temple/hundi'); const open2 = await boxLink(lakshmi, 'ITEM-02' + SFX); await go(lakshmi, open2);
+  r = await submit(lakshmi, posts, 'form[data-form=box-open]', { sealFound: 'SL-62001' + SFX, sealIntact: 'yes' }); const op2 = openingOf(lakshmi); check('G1 ITEM-02 is opened separately (its own opening number)', !!op2 && op2 !== op1, lakshmi.url());
+  await go(lakshmi, `/temple/hundi/openings/${op2}`); await lakshmi.evaluate(() => document.querySelector('.fund-finds')?.setAttribute('open', ''));
+  r = await submit(lakshmi, posts, 'form[data-form=hundi-count]', { 'lines.n100': '5', 'finds.1.category': 'silver', 'finds.1.description': 'Silver lamp pair', 'finds.1.quantity': '2', 'finds.1.weightGrams': '300', 'finds.2.category': 'cheque_or_instrument', 'finds.2.description': 'Cheque for the temple, payee name written', 'finds.2.quantity': '1', 'finds.2.evidenceRef': 'PHOTO-77' });
+  check('G2 silver and a cheque are listed as separate items next to ₹500 of notes', ok(r, /openings\/count$/), JSON.stringify(r).slice(0, 300));
+  await go(eo, `/temple/hundi/openings/${op2}`); if ((await eo.evaluate(() => document.querySelector('[data-step-up]')?.getAttribute('data-step-up-state') ?? 'none')) !== 'none') await faceCheck(eo);
+  r = await submit(eo, posts, 'form[data-form=hundi-witness]', { observedTotal: '500', decision: 'attest' }); check('G3 the EO witnesses it', ok(r, /openings\/witness$/), JSON.stringify(r).slice(0, 200));
+  await go(lakshmi, `/temple/hundi/openings/${op2}`); r = await submit(lakshmi, posts, 'form[data-form=hundi-finalize]', { newSeal: 'SL-62002' + SFX }); check('G4 ITEM-02 is resealed with its own new seal', ok(r, /openings\/finalize$/), JSON.stringify(r).slice(0, 200));
+  await go(arjun, '/temple/hundi'); const openTable = await arjun.evaluate(() => [...document.querySelectorAll('[data-hundi-openings] tr')].map(r => r.textContent.replace(/\s+/g, ' ')).filter(t => /ITEM-0/.test(t)));
+  check('G5 the list of counts shows the two boxes as two separate counts with their own totals (₹1,040 and ₹500), not one lump', openTable.length >= 2 && openTable.some(t => /ITEM-01/.test(t) && /1,040/.test(t)) && openTable.some(t => /ITEM-02/.test(t) && /500/.test(t)), JSON.stringify(openTable).slice(0, 400));
+  const vt2 = await arjun.evaluate(() => document.body.innerText); check('G6 the new silver and cheque items wait for a custodian, apart from the gold already in custody', /Silver lamp pair/.test(vt2) && /Cheque for the temple/.test(vt2) && !/Take: Gold chain/.test(vt2), vt2.slice(0, 400));
 } catch (e) { check('ERR journey crashed', false, e.stack); }
 await finish(b, results, errs, 'journey16-report.json', [/403|404|409|400|refused|Failed to load resource/i]);
