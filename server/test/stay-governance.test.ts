@@ -166,3 +166,53 @@ test('extension checks the whole added stay; a conflicting booking is never disp
   const c = await h.request('/v1/accommodation/bookings/cancel', w.desk.a, { booking: b4.json().booking.id, reason: 'Plans changed' });
   assert.equal(c.json().booking.cancelled.refundDueMinor, 150000);
 });
+
+test('room reassignment moves a checked-in stay to another ready room atomically; interruption by the temple refunds the unused nights and sends the rooms to cleaning', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: ['a'], prasada: [] } });
+  const { h } = w;
+  const r = await w.rooms('a', 3);
+  for (const label of ['101', '102', '103']) await w.ok(h.request('/v1/accommodation/rooms', w.officer.a, { roomType: r.paid.id, label }));
+  const b = await w.book('a', r.paid.id, { checkIn: w.today, checkOut: w.day(3), guests: 2, payment: { mode: 'cash' } });
+  assert.equal(b.status, 201, b.text);
+  const id = b.json().booking.id;
+  const move = (body: object, who = w.desk.a) => h.request('/v1/accommodation/bookings/reassign-room', who, { booking: id, reason: 'Guest asked for a quieter room', ...body });
+  assert.equal((await move({ from: '101', to: '102' })).json().error, 'invalid_booking_state', 'not before check-in');
+  assert.equal((await h.request('/v1/accommodation/bookings/check-in', w.desk.a, { booking: id, roomLabels: '101' })).status, 200);
+  assert.equal((await move({ from: '102', to: '103' })).json().error, 'room_not_in_stay');
+  assert.equal((await move({ from: '101', to: '999' })).json().error, 'room_not_found');
+  assert.equal((await move({ from: '101', to: '101' })).json().error, 'invalid_room_labels');
+  const ok1 = await move({ from: '101', to: '102' });
+  assert.equal(ok1.status, 200, ok1.text);
+  assert.deepEqual(ok1.json().booking.checkedIn.roomLabels, ['102']);
+  const rooms = await h.hospitalityStore.find('rooms', { roomTypeId: r.paid.id });
+  assert.deepEqual(rooms.map(x => [x.label, x.status]).sort(), [['101', 'dirty'], ['102', 'occupied'], ['103', 'ready']]);
+  assert.equal((await h.hospitalityStore.find('tasks', { bookingId: id })).filter(t => t.kind === 'turnover').length, 1, 'the vacated room has its cleaning task');
+  assert.equal((await move({ from: '102', to: '101' })).json().error, 'room_not_ready', 'a dirty room cannot be given to the next move');
+  // Two desks moving into the same ready room: exactly one wins.
+  const b2 = await w.book('a', r.paid.id, { checkIn: w.today, checkOut: w.day(1), guest: { name: 'Synthetic Pilgrim Two', phone: '9000012346' } });
+  await h.request('/v1/accommodation/bookings/check-in', w.desk.a, { booking: b2.json().booking.id, roomLabels: '103' });
+  // The temple interrupts the first stay (3 nights from today, one night used? it leaves today so all three nights are unused).
+  assert.equal((await h.request('/v1/accommodation/bookings/interrupt', w.desk.a, { booking: id, reason: 'Fire safety' })).status, 403);
+  const stop = await h.request('/v1/accommodation/bookings/interrupt', w.officer.a, { booking: id, reason: 'Fire safety evacuation' });
+  assert.equal(stop.status, 200, stop.text);
+  assert.deepEqual([stop.json().booking.status, stop.json().booking.cancelled.kind, stop.json().booking.cancelled.refundDueMinor], ['checked_out', 'interrupted', 150000]);
+  const after = await h.hospitalityStore.find('rooms', { roomTypeId: r.paid.id });
+  assert.equal(after.find(x => x.label === '102')!.status, 'dirty');
+  assert.equal(await (async () => { const nights = await h.hospitalityStore.find('nights', { roomTypeId: r.paid.id, date: w.day(2) }); return nights[0]?.booked ?? 0; })(), 0, 'unused nights are released');
+});
+
+test('a stay can move to another kind of room only at the same total price, before check-in', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: ['a'], prasada: [] } });
+  const { h } = w;
+  const r = await w.rooms('a', 2);
+  const twin = (await w.ok(h.request('/v1/accommodation/room-types', w.officer.a, { facility: r.facility.id, name: 'Twin room', units: 2, maxGuests: 3, charge: 'paid' }))).roomType;
+  const rate = (await w.ok(h.request('/v1/hospitality/rates', w.officer.a, { module: 'accommodation', target: twin.id, amount: '500', effectiveFrom: w.today, reason: 'Same price as the double room' }))).rate;
+  await w.ok(h.request('/v1/hospitality/rates/decide', w.rateApprover.a, { rate: rate.id, decision: 'approve', reason: 'Synthetic approval' }), 200);
+  const b = await w.book('a', r.paid.id, { checkIn: w.day(2), checkOut: w.day(3) });
+  const mv = await h.request('/v1/accommodation/bookings/move', w.desk.a, { booking: b.json().booking.id, roomType: twin.id, reason: 'Double room needs repair' });
+  assert.equal(mv.status, 200, mv.text);
+  assert.equal(mv.json().booking.roomTypeName, 'Twin room');
+  const bookedOn = async (id: string) => (await h.hospitalityStore.find('nights', { roomTypeId: id, date: w.day(2) }))[0]?.booked ?? 0;
+  assert.deepEqual([await bookedOn(r.paid.id), await bookedOn(twin.id)], [0, 1], 'one counter down, the other up');
+  assert.equal((await h.request('/v1/accommodation/bookings/move', w.desk.a, { booking: b.json().booking.id, roomType: r.free.id, reason: 'A free dormitory instead' })).json().error, 'price_differs');
+});

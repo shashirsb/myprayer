@@ -352,8 +352,24 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
   if (b.status === 'cancelled') main.push(card(b.cancelled?.kind === 'no_show' ? 'Marked as a no-show' : 'Cancelled', `<p class="acc-lead">${b.cancelled?.refundDueMinor ? `${rupees(b.cancelled.refundDueMinor)} is due back to the guest. It goes through the temple's refund approval before it is paid.` : 'Nothing is due back to the guest.'}</p>`));
   // The stay at a glance, with less used actions (ID reveal, payment, slip, cancel, history) folded away.
   const cancel = d.can.cancel ? `<details class="acc-inline"><summary>Cancel or no-show</summary>` + post('/v1/accommodation/bookings/cancel', 'booking-cancel', hidden('booking', b.id) +
-    `<p class="consequence">${today < b.checkIn ? (b.payment ? `Before arrival: ${rupees(b.amountMinor)} becomes refundable.` : 'Before arrival.') : 'On or after the arrival date this is recorded as a no-show; nothing is refunded.'}</p>` +
+    `<p class="consequence" data-refund-preview="${d.refund.refundMinor}">${b.payment ? `${e(d.refund.rule)}. ${d.refund.refundMinor ? rupees(d.refund.refundMinor) + ' becomes refundable' : 'Nothing is refundable'} (${d.refund.percent}% of ${rupees(b.amountMinor)}, policy version ${d.refund.policyVersion || 'built-in'}).` : e(d.refund.rule) + '. Nothing was paid.'}</p>` +
     field('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Cancel booking', { secondary: true }) + '</details>' : '';
+  // Phase 5: later check-out, another kind of room at the same price, another ready room during the stay, and the temple's own cancellation or interruption.
+  const moveRooms = (hk?.readyRooms ?? []);
+  const nextDay = (day: string) => new Date(Date.parse(day + 'T12:00:00Z') + 86_400_000).toISOString().slice(0, 10);
+  const changes = [
+    d.can.extend ? `<details class="acc-inline" data-stay-change="extend"><summary>Stay longer</summary>` + post('/v1/accommodation/bookings/extend', 'booking-extend', hidden('booking', b.id) +
+      `<p class="consequence">The new check-out date must have the rooms free for every added night and an approved price. The added amount is paid now${b.payment || b.amountMinor ? '' : ' (nothing to pay for a free stay)'}.</p>` +
+      field('checkOut', 'New check-out date', `type="date" required min="${nextDay(b.checkOut)}" value="${nextDay(b.checkOut)}"`) + (b.charge === 'paid' ? choose('payment.mode', 'Paid by', [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']]) + field('payment.reference', 'UPI or card reference (not for cash)', 'maxlength="40"') : ''), 'Stay longer', { secondary: true }) + '</details>' : '',
+    d.can.move ? `<details class="acc-inline" data-stay-change="move"><summary>Move to another kind of room</summary>` + post('/v1/accommodation/bookings/move', 'booking-move', hidden('booking', b.id) +
+      `<p class="consequence">Only kinds of room at the same total price are listed. For a different price, cancel and book again.</p>` + choose('roomType', 'Move to', d.moveTargets.map(t => [t.id, `${t.name} · ${t.facility}`])) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Move', { secondary: true }) + '</details>' : '',
+    d.can.reassign && moveRooms.length ? `<details class="acc-inline" data-stay-change="reassign"><summary>Give another room</summary>` + post('/v1/accommodation/bookings/reassign-room', 'booking-reassign', hidden('booking', b.id) +
+      `<p class="consequence">The room the guest leaves goes to cleaning.</p>` + choose('from', 'Guest leaves room', roomLabels.map(l => [l, l])) + choose('to', 'Guest moves to room', moveRooms.map(r => [r.label, r.label])) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Move the guest', { secondary: true }) + '</details>' : '',
+    d.can.templeCancel ? `<details class="acc-inline" data-stay-change="temple-cancel"><summary>The temple cancels this booking</summary>` + post('/v1/accommodation/bookings/temple-cancel', 'booking-temple-cancel', hidden('booking', b.id) +
+      `<p class="consequence">The temple cancelled before arrival: ${b.payment ? rupees(b.amountMinor) + ' is refunded in full' : 'nothing was paid'}. The rooms are released.</p>` + field('reason', 'Reason (for example closure or repair)', 'required minlength="5" maxlength="250"'), 'Cancel for the temple', { secondary: true }) + '</details>' : '',
+    d.can.interrupt ? `<details class="acc-inline" data-stay-change="interrupt"><summary>The temple ends this stay today</summary>` + post('/v1/accommodation/bookings/interrupt', 'booking-interrupt', hidden('booking', b.id) +
+      `<p class="consequence">The guest leaves today. The nights not used are refunded and the rooms go to cleaning.</p>` + field('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'End the stay', { secondary: true }) + '</details>' : '',
+  ].join('');
   const aside = `<aside class="acc-card acc-facts" data-booking-number="${e(b.number)}" data-booking-status="${e(b.status)}"><h2>Stay details</h2><dl>` +
     `<dt>Guest</dt><dd><b>${e(guest)}</b>${d.guestDetails && b.guest.phone ? ' · ' + e(b.guest.phone) : ''}</dd>` +
     `<dt>Room</dt><dd>${e(b.roomTypeName)} · ${e(b.facilityName)}${roomLabels.length ? ' · <b>' + e(roomLabels.join(', ')) + '</b>' : ''}</dd>` +
@@ -361,7 +377,7 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
     `<dt>Amount</dt><dd><b>${money(b.amountMinor)}</b>${b.payment ? ' · ' + e(b.payment.mode === 'online' ? 'online' : b.payment.mode) + (b.payment.reference ? ' ref ' + e(b.payment.reference) : '') : ''}</dd>` +
     `<dt>Booked</dt><dd>${e(nameOf(crew.people, b.bookedBy))}, ${e(shortDay(b.bookedAt.slice(0, 10)))} ${e(time(b.bookedAt))}</dd>` +
     (gid?.record ? `<dt>ID</dt><dd data-guest-id="${e(gid.record.status)}">${e(gid.record.masked)}</dd>` : '') + '</dl>' +
-    cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
+    changes + cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
   return accPage({ id: 'page-title', title, subtitle: `Booking ${b.number} · ${templeName}`, status, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
     body: stepper(stage) + `<div class="acc-split"><div class="acc-main">${main.join('')}</div>${aside}</div>` });
 }

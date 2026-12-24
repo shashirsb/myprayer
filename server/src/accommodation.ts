@@ -322,9 +322,27 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const guestDetails = P.booking.read.some(p => can(op, p, place));
       await store.record(event(op, 'allowed', place, booking.id, { number: booking.number, guestDetails }));
       const today = istDay(op.at);
+      // Phase 5: what cancelling now would refund (by the booking's own policy version), kinds of room it could move to at the same price, and the changes this person may make.
+      const refund = refundFor(booking.cancelPolicy?.rules ?? defaultCancelRules, 'cancel', today, booking.checkIn, booking.payment ? booking.amountMinor : 0, 0);
+      const live = booking.status === 'confirmed' || booking.status === 'checked_in';
+      let moveTargets: { id: string; name: string; facility: string }[] = [];
+      if (booking.status === 'confirmed' && can(op, P.booking.write, place)) {
+        const oldFull = booking.nightlyRates.reduce((s, n) => s + n.amountMinor, 0);
+        const facilities = await store.find('facilities', { institution: booking.institution }, 500);
+        for (const t of await store.find('roomTypes', { institution: booking.institution, status: 'active' }, 500)) {
+          if (t.id === booking.roomTypeId || booking.guests > booking.rooms * t.maxGuests) continue;
+          let total = 0, priced = true;
+          for (const d of booking.nights) { const r = await core.rateOn(store, t.id, d); if (t.charge === 'paid' && !r) { priced = false; break; } if (r && t.charge === 'paid') total += r.amountMinor * booking.rooms; }
+          if (priced && total === oldFull) moveTargets.push({ id: t.id, name: t.name, facility: facilities.find(f => f.id === t.facilityId)?.name ?? '' });
+        }
+      }
       return { booking: guestDetails ? booking : { ...booking, guest: { name: booking.guestDisplay, phone: '' } }, guestDetails, today,
+        refund: { percent: refund.percent, refundMinor: refund.refundMinor, rule: refund.rule, policyVersion: booking.cancelPolicy?.version ?? 0 }, moveTargets,
         can: { checkIn: booking.status === 'confirmed' && can(op, P.booking.checkIn, place) && today >= booking.checkIn && today < booking.checkOut,
-          checkOut: booking.status === 'checked_in' && can(op, P.booking.checkOut, place), cancel: booking.status === 'confirmed' && can(op, P.booking.write, place) } };
+          checkOut: booking.status === 'checked_in' && can(op, P.booking.checkOut, place), cancel: booking.status === 'confirmed' && can(op, P.booking.write, place),
+          extend: live && !booking.complimentary && can(op, P.booking.write, place), move: booking.status === 'confirmed' && can(op, P.booking.write, place) && moveTargets.length > 0,
+          reassign: booking.status === 'checked_in' && !!booking.roomIds?.length && can(op, P.booking.checkIn, place),
+          templeCancel: booking.status === 'confirmed' && can(op, P.configure, place), interrupt: booking.status === 'checked_in' && can(op, P.configure, place) } };
     },
     // Lookup by booking number, or by the last 4+ digits of the guest phone (front-desk roles only; the query itself is not recorded).
     async lookup(session: string, q: string) {
@@ -481,7 +499,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       if (!target || target.institution !== booking.institution || target.status !== 'active') return refuse(op, 'room_type_not_found', 404, place, booking.id);
       if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
       if (booking.guests > booking.rooms * target.maxGuests) return refuse(op, 'guests_exceed_capacity', 400, place, booking.id);
-      return transition(op, booking, place, 'confirmed', 'confirmed', 'moved_kind', async (tx, b, today, at) => {
+      return transition(op, booking, place, 'confirmed', 'confirmed', 'moved_kind:' + target.id, async (tx, b, today, at) => {
         if (b.roomTypeId === target.id) throw new Refusal('same_room_type', 409);
         const rates: RoomBooking['nightlyRates'] = [];
         if (b.charge === 'paid' || target.charge === 'paid') for (const date of b.nights) { const rate = await core.rateOn(tx, target.id, date); if (target.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { date }); if (rate) rates.push({ date, amountMinor: rate.amountMinor * b.rooms, rateId: rate.id }); }
