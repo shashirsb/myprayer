@@ -1,0 +1,34 @@
+{
+ "ranAt": "2026-12-24T07:36:54.708Z",
+ "results": [
+  {
+   "name": "S0 the DC signs in",
+   "ok": true
+  },
+  {
+   "name": "S1.7 temple kar-tm999807 exists",
+   "ok": true
+  },
+  {
+   "name": "S1.8 temple kar-tm999808 exists",
+   "ok": true
+  },
+  {
+   "name": "S2 both Executive Officers sign in",
+   "ok": true
+  },
+  {
+   "name": "S3 the employee is created through the Executive Officer with three seats at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "S4 the same account (one person) now has seats at both temples",
+   "ok": true
+  },
+  {
+   "name": "S5 the employee signs in normally (face check done)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

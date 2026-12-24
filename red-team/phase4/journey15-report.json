@@ -1,0 +1,221 @@
+{
+ "results": [
+  {
+   "name": "I00 the District Commissioner signs in",
+   "ok": true
+  },
+  {
+   "name": "I01 the employee with seats at two temples gets the temple selector automatically, listing exactly Seven and Eight",
+   "ok": true
+  },
+  {
+   "name": "I02 the single-temple officers get no selector",
+   "ok": true
+  },
+  {
+   "name": "I03 Fund Collection is closed at both temples: the pages and the receipt endpoint refuse",
+   "ok": true
+  },
+  {
+   "name": "I04 the administrator at Seven asks to open Donations and hundi",
+   "ok": true
+  },
+  {
+   "name": "I05 Eight's Executive Officer sees nothing of Seven's ask",
+   "ok": true
+  },
+  {
+   "name": "I06 Seven's Executive Officer approves and sends it to the DC",
+   "ok": true
+  },
+  {
+   "name": "I07 the DC sees only Seven's ask (with the employee's name), not Eight's",
+   "ok": true
+  },
+  {
+   "name": "I08 the DC approves; Fund Collection opens at Seven",
+   "ok": true
+  },
+  {
+   "name": "I09 the module record exists for Seven only",
+   "ok": true
+  },
+  {
+   "name": "I10 same person, same session: Seven's donation pages open, Eight's stay closed and Eight's receipt endpoint refuses",
+   "ok": true
+  },
+  {
+   "name": "I11 the closed page at Eight tells the employee what to do (no bare error)",
+   "ok": true
+  },
+  {
+   "name": "I12 the employee creates a counter at Seven",
+   "ok": true
+  },
+  {
+   "name": "I14 the administrator proposes a category at Seven",
+   "ok": true
+  },
+  {
+   "name": "I15 Seven's EO approves it",
+   "ok": true
+  },
+  {
+   "name": "I13 Seven's EO gives the employee the Cashier job at Seven's counter",
+   "ok": true
+  },
+  {
+   "name": "I13b a new job reaches the employee at the next sign-in (the selector still lists both temples)",
+   "ok": true
+  },
+  {
+   "name": "I16 Seven's donation form offers Seven's own category",
+   "ok": true
+  },
+  {
+   "name": "I17 the employee issues two receipts at Seven",
+   "ok": true
+  },
+  {
+   "name": "I18 both receipts belong to Seven in the records and carry Seven's temple code",
+   "ok": true
+  },
+  {
+   "name": "I19 the employee registers a hundi box at Seven",
+   "ok": true
+  },
+  {
+   "name": "I20 the employee opens and starts counting the box at Seven",
+   "ok": true
+  },
+  {
+   "name": "I21 a count photo is attached to Seven's opening",
+   "ok": true
+  },
+  {
+   "name": "I22 the same employee, in Eight, asks to open Donations and hundi there",
+   "ok": true
+  },
+  {
+   "name": "I23 Seven's EO sees nothing of Eight's ask",
+   "ok": true
+  },
+  {
+   "name": "I24 Eight's EO approves",
+   "ok": true
+  },
+  {
+   "name": "I25 the DC approves; Eight opens",
+   "ok": true
+  },
+  {
+   "name": "I27 a proposal at Eight is invisible to Seven's EO (queues are per temple)",
+   "ok": true
+  },
+  {
+   "name": "I28 Eight's EO sees it waiting",
+   "ok": true
+  },
+  {
+   "name": "I29 Eight's EO approves the category",
+   "ok": true
+  },
+  {
+   "name": "I26 Eight has its own counter and the employee becomes its cashier too",
+   "ok": true
+  },
+  {
+   "name": "I30 Eight's donation form offers Eight's category and none of Seven's",
+   "ok": true
+  },
+  {
+   "name": "I31 and Seven's form offers none of Eight's",
+   "ok": true
+  },
+  {
+   "name": "I32 the employee issues two receipts at Eight",
+   "ok": true
+  },
+  {
+   "name": "I33 receipt numbers run on independently per temple, each under its own temple code",
+   "ok": true
+  },
+  {
+   "name": "I34 the same box code is allowed at Eight (codes are per temple)",
+   "ok": true
+  },
+  {
+   "name": "I35 Eight's hundi page shows only Eight's box (location Eight sanctum, not Seven's)",
+   "ok": true
+  },
+  {
+   "name": "I36 Eight's box opens with Eight's own seal number",
+   "ok": true
+  },
+  {
+   "name": "I37 Seven's count photo cannot be fetched through Eight's session (not served), and the opening page of Seven is not shown",
+   "ok": true
+  },
+  {
+   "name": "I38 a photo cannot be attached to Seven's opening through Eight",
+   "ok": true
+  },
+  {
+   "name": "I39 a request that names Seven while the session is in Eight is not acted on for Seven: Seven still has 2 receipts and the receipt lands at Eight, the temple of the session",
+   "ok": true
+  },
+  {
+   "name": "I40 Seven's fund id is refused at Eight (a receipt in a fund that Eight does not have)",
+   "ok": true
+  },
+  {
+   "name": "I41 with no sign-in, the pages, the evidence image and the report download are all refused",
+   "ok": true
+  },
+  {
+   "name": "I42 Seven's report and download hold Seven's money and Eight's hold Eight's, never the other's",
+   "ok": true
+  },
+  {
+   "name": "I43 the receipt numbers of one temple are absent from the other's journal page",
+   "ok": true
+  },
+  {
+   "name": "I44 each EO's home carries only its own temple name and counts",
+   "ok": true
+  },
+  {
+   "name": "I45 the DC's funds page lists both temples in its district, each by name",
+   "ok": true
+  },
+  {
+   "name": "I46 the DC cannot issue a receipt (a Ministry seat has no counter): the receipt endpoint refuses",
+   "ok": true
+  },
+  {
+   "name": "I47 the old Seven tab is refused after the session moved to Eight: no receipt appears at either temple, and the page says what happened",
+   "ok": true
+  },
+  {
+   "name": "I48 Seven's EO pauses the employee's seat(s) at Seven only: Eight's seats untouched, account not suspended",
+   "ok": true
+  },
+  {
+   "name": "I49 the selector goes away and the employee keeps working at Eight; a receipt is issued at Eight",
+   "ok": true
+  },
+  {
+   "name": "I50 no way back into Seven: a fresh sign-in still lands in Eight, and Seven's receipt count did not move",
+   "ok": true
+  },
+  {
+   "name": "I51 a Seven-only worker cannot see Eight's opening or its photo",
+   "ok": true
+  }
+ ],
+ "errs": [
+  "401 https://localhost:8232/temple/donations",
+  "401 https://localhost:8232/temple/hundi/openings/b9a761eb-3bcd-43c0-928e-8f5b742a829b/image",
+  "401 https://localhost:8232/temple/reports/report.csv?report=summary&module=donations"
+ ]
+}
