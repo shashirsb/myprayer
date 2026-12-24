@@ -18,6 +18,10 @@ export type FundModuleChange = {
 export type DonationReceipt = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; series: string; seq: number; number: string;
   requestKey: string; fingerprint: string;
+  // Red Team Phase 4: the non-guessable reference printed on the receipt for public verification (/verify/receipt/{ref}); no donor data is behind it.
+  verifyRef?: string;
+  // Red Team Phase 4: how many times the A4 receipt was printed. The first is the original; every later print is a marked DUPLICATE and earns nothing.
+  printCount?: number;
   fund: { id: string; name: string; kind: 'general' | 'designated' };
   amountMinor: number; currency: 'INR'; mode: PaymentMode; paymentReference?: string; paymentSource: 'recorded_offline' | 'simulated' | 'gateway';
   donorKind: 'named' | 'anonymous'; donorDisplay: string; donorId?: string;
@@ -28,6 +32,9 @@ export type DonationReceipt = {
   status: 'issued' | 'voided'; remittanceId?: string; reconciledAt?: string;
   image?: FundImage;
   voided?: { at: string; by: string; correctionId: string; reason: string };
+  // Approved returns and reversals of the payment (append-only). `returnedMinor` is their total; the receipt itself is never edited or deleted.
+  afterReturn?: { correctionId: string; originalNumber: string };
+  returnedMinor?: number; returns?: { correctionId: string; type: PaymentReturnType; amountMinor: number; reference: string; effectiveOn: string; at: string; approvedBy: string; afterBanking: boolean }[];
   // Void-and-reissue lineage (both directions). A replacement keeps the original's counter, cashier and business day.
   replaces?: { id: string; number: string }; replacedBy?: { id: string; number: string }; reissuedBy?: string; correctionId?: string;
   // Sample statutory certificate covering this receipt (one active certificate per receipt).
@@ -49,6 +56,8 @@ export type Remittance = {
   // decided through the opening's exception, not the donation review.
   source?: 'hundi'; openingId?: string;
   review?: { by: string; at: string; decision: 'accept' | 'reject'; reason: string; authorityReference?: string };
+  // Returned cheques, reversals and chargebacks of receipts in this deposit (append-only; the deposit itself is never edited).
+  adjustments?: { correctionId: string; receiptId: string; receiptNumber: string; type: PaymentReturnType; amountMinor: number; reference: string; at: string }[];
   // Receipts replaced through an approved correction after reconciliation (append-only; receiptIds stays as recorded).
   substitutions?: { from: string; fromNumber: string; to: string; toNumber: string; at: string; correctionId: string }[];
   synthetic?: boolean;
@@ -62,6 +71,18 @@ export type HundiBox = {
   history?: { at: string; by: string; reason: string; from: { location: string; fund: string; status: string }; to: { location: string; fund: string; status: string } }[];
   synthetic?: boolean;
 };
+// Hundi opening schedule (one per box) and the temple's banking deadline (one per temple): a value in force, a pending proposal, a versioned history.
+// The Hundi administrator proposes with a reason, the Executive Officer approves or sends back (an EO's own proposal is approved at once and marked). A pending
+// proposal never changes the value in force. A schedule never opens a box; it only says when an opening is expected.
+export type ScheduleValue = { enabled: boolean; intervalDays: number; firstDue: string; custodianRole: string };
+export type BankingValue = { sameDay: boolean; hours: number };
+export type FundSettingValue = Partial<ScheduleValue> & Partial<BankingValue>;
+export type FundSetting = {
+  id: string; institution: string; jurisdiction?: string; scope: 'hundi_schedule' | 'banking'; boxId?: string; boxCode?: string;
+  current?: FundSettingValue; since?: string; carryDue?: string; version: number;
+  pending?: { value: FundSettingValue; proposedBy: string; proposedAt: string; reason: string; own?: true };
+  history: { at: string; by: string; what: string; reason?: string; value?: FundSettingValue }[]; synthetic?: boolean;
+};
 export type HundiExceptionKind = 'seal_discrepancy' | 'witness_dispute' | 'remittance_variance';
 export type HundiException = {
   id: string; kind: HundiExceptionKind; status: 'open' | 'accepted' | 'recount' | 'rejected' | 'superseded' | 'resolved'; raisedBy: string; raisedAt: string; detail: string;
@@ -73,13 +94,15 @@ export type HundiStatus = 'counting' | 'awaiting_witness' | 'ready' | 'finalized
 export type HundiOpening = {
   id: string; institution: string; jurisdiction?: string; series: string; seq: number; number: string; requestKey: string;
   boxId: string; boxCode: string; fund: HundiBox['fund'];
-  preparedBy: string; preparedRole: string; openedAt: string; expectedSeal: string; sealFound: string; sealIntact: boolean; evidenceRefs: string[];
+  preparedBy: string; preparedRole: string; openedAt: string; expectedSeal: string; sealFound: string; sealIntact: boolean; evidenceRefs: string[]; early?: { reason: string; dueOn: string };
   status: HundiStatus; open?: true; recounts: number;
   count?: { lines: Record<string, number>; totalMinor: number; finds: HundiFind[]; countedAt: string; countedBy: string };
   // A count saved part-way (Save draft) while the box is being counted, so the counting team can close the drawer and carry on later.
   // It is only a working copy: it never reaches the witness, the books or the totals, and it is cleared when the count is sent.
   draft?: { lines: Record<string, number>; totalMinor: number; finds: HundiFind[]; savedAt: string; savedBy: string };
   witnesses: HundiWitness[]; exceptions: HundiException[];
+  // Red Team Phase 4: a recount never overwrites the first count: each superseded count is kept here with who signed it and why it was set aside.
+  countHistory?: { lines: Record<string, number>; totalMinor: number; countedAt: string; countedBy: string; witnesses: HundiWitness[]; supersededAt: string; reason: string }[];
   finalizedAt?: string; finalizedBy?: string; newSeal?: string;
   remittance?: { reference: string; depositedOn: string; amountMinor: number; varianceMinor: number; status: 'matched' | 'variance_review' | 'variance_accepted'; by: string; at: string };
   // Stable identifier of the printable count and remittance acknowledgement, assigned at finalization.
@@ -180,14 +203,18 @@ export type HeritageIncident = {
 
 // Corrections: void or void-and-reissue of a donation receipt, or an adjustment of a finalized hundi count. Requested by one person,
 // decided by an independent approver; the original record is never edited beyond its voided/adjusted marker.
-export type CorrectionKind = 'donation_void' | 'donation_reissue' | 'hundi_adjustment';
+export type CorrectionKind = 'donation_void' | 'donation_reissue' | 'hundi_adjustment' | 'payment_return';
+// A payment that came back after the receipt was issued (a cheque dishonoured after banking, an electronic payment reversed, a card charged back). Partial when the amount is
+// less than what is left. The receipt and its bank deposit stay as they were; an approved return adds a linked adjustment and the books post a reversing entry.
+export type PaymentReturnType = 'returned_cheque' | 'payment_reversal' | 'chargeback';
+export type PaymentReturn = { type: PaymentReturnType; amountMinor: number; reference: string; evidenceRef: string; effectiveOn: string; remittanceId?: string; replacement?: { id: string; number: string; by: string; at: string } };
 export type DonationProposal = { fund: { id: string; name: string; kind: 'general' | 'designated' }; amountMinor: number; mode: PaymentMode; paymentReference?: string;
   donorKind: 'named' | 'anonymous'; donorDisplay: string };
 export type Correction = {
   id: string; institution: string; jurisdiction?: string; kind: CorrectionKind; target: string; targetNumber: string;
   status: 'pending' | 'approved' | 'rejected'; pending?: true; requestedBy: string; requestedRole: string; requestedAt: string; reason: string;
   changedFields: string[]; donation?: DonationProposal; donorId?: string;
-  hundi?: { lines: Record<string, number>; totalMinor: number; deltaMinor: number; evidenceRefs: string[] };
+  hundi?: { lines: Record<string, number>; totalMinor: number; deltaMinor: number; evidenceRefs: string[] }; payment?: PaymentReturn;
   decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; result?: { id: string; number: string };
   synthetic?: boolean;
 };
@@ -203,7 +230,7 @@ export type TaxCertificate = {
 // Variance and exception alerts, raised and escalated locally (temple reviewer first, then Ministry finance oversight).
 export type FundAlert = {
   id: string; institution: string; jurisdiction?: string; sourceKey: string;
-  source: { kind: 'remittance_variance' | 'seal_discrepancy' | 'witness_dispute' | 'hundi_remittance_variance' | 'valuable_missing'; id: string; ref: string; exceptionId?: string };
+  source: { kind: 'remittance_variance' | 'seal_discrepancy' | 'witness_dispute' | 'hundi_remittance_variance' | 'valuable_missing' | 'receipt_sequence_gap' | 'receipt_out_of_sequence' | 'deposit_overdue' | 'hundi_deposit_overdue' | 'hundi_opening_overdue'; id: string; ref: string; exceptionId?: string };
   amountMinor?: number; level: 'temple' | 'ministry'; status: 'open' | 'acknowledged' | 'resolved'; open?: true;
   raisedAt: string; escalatedAt?: string; acknowledged?: { by: string; at: string; note: string }; resolvedAt?: string; synthetic?: boolean;
 };
@@ -232,12 +259,19 @@ export type FundHeadRequest = {
   decidedBy?: string; decidedAt?: string; decisionNote?: string; eoOwn?: true; synthetic?: boolean;
 };
 
+// Red Team Phase 4: online giving of one fund (src/fund-online.ts). Off until the Executive Officer and the District Commissioner approve.
+export type FundOnline = {
+  id: string; institution: string; jurisdiction?: string; fundId: string; enabled: boolean; version: number; decidedAt?: string;
+  pending?: { enable: boolean; resume?: true; proposedBy: string; proposedAt: string; reason: string; eo?: { by: string; at: string; reason: string; own?: true } };
+  suspended?: { by: string; at: string; reason: string }; history: { at: string; by: string; what: string }[]; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: FundModule; changes: FundModuleChange; donations: DonationReceipt; donors: DonorDetail; remittances: Remittance;
   boxes: HundiBox; openings: HundiOpening; valuables: Valuable;
   corrections: Correction; certificates: TaxCertificate; alerts: FundAlert; journal: JournalEntry; imageObjects: FundImageObject; ledgerExports: FundLedgerExport;
   heritageIssues: HeritageIssue; heritageInspections: HeritageInspection; heritageDiscrepancies: HeritageDiscrepancy; heritageCoverages: HeritageCoverage; heritageIncidents: HeritageIncident;
-  fundHeads: FundHead; fundHeadRequests: FundHeadRequest;
+  fundHeads: FundHead; fundHeadRequests: FundHeadRequest; fundOnline: FundOnline; fundSettings: FundSetting;
 };
 export type Kind = keyof Kinds;
 // Natural key of each kind (the `id` field, except module settings, keyed by temple).
@@ -245,13 +279,13 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   modules: 'templeId', changes: 'id', donations: 'id', donors: 'id', remittances: 'id', boxes: 'id', openings: 'id', valuables: 'id',
   corrections: 'id', certificates: 'id', alerts: 'id', journal: 'id', imageObjects: 'key', ledgerExports: 'id',
   heritageIssues: 'id', heritageInspections: 'id', heritageDiscrepancies: 'id', heritageCoverages: 'id', heritageIncidents: 'id',
-  fundHeads: 'id', fundHeadRequests: 'id',
+  fundHeads: 'id', fundHeadRequests: 'id', fundOnline: 'id', fundSettings: 'id',
 };
 // Unique field sets. A set applies only to records that have every field (partial index semantics).
 export const uniqueSets: { [K in Kind]: string[][] } = {
   modules: [['templeId']],
   changes: [['id'], ['templeId', 'pending']],
-  donations: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  donations: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['verifyRef']],
   donors: [['id'], ['receiptId']],
   // A reference is used by at most one active remittance (a rejected one frees it for the corrected entry).
   remittances: [['id'], ['institution', 'reference', 'active']],
@@ -276,6 +310,8 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   // TF-1: one fund per id and income account per temple; one pending request per fund.
   fundHeads: [['id'], ['institution', 'incomeCode']],
   fundHeadRequests: [['id'], ['institution', 'fundId', 'pending']],
+  fundOnline: [['id']],
+  fundSettings: [['id']],
 };
 // Conditions: field equals value; an array means "one of"; null means "absent".
 export type Expect = Record<string, unknown>;

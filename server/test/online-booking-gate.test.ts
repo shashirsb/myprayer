@@ -32,11 +32,11 @@ test('switch on: tickets book (the offering itself must also be approved for onl
   assert.equal((await devoteePublicGet(h, '/v1/public/temples/T1/tickets', new URLSearchParams()))?.status, 200);
 });
 
-test('fail closed: giving, stays and amenity bookings are refused even with the switch on, and nothing is created', async () => {
+test('fail closed: stays and amenity (giving is gated per fund since Phase 4) bookings are refused even with the switch on, and nothing is created', async () => {
   const { h, calls } = world(true);
-  const verbs: [string, string][] = [['giving', 'give'], ['giving', 'pledge'], ['giving', 'pledge-pay'], ['giving', 'sponsor'], ['stays', 'book-room'], ['stays', 'book-meal'], ['amenity-booking', 'tonsure'], ['amenity-booking', 'vehicle']];
+  const verbs: [string, string][] = [['stays', 'book-room'], ['stays', 'book-meal'], ['amenity-booking', 'tonsure'], ['amenity-booking', 'vehicle']];
   for (const [area, verb] of verbs) { const r: any = await devoteePublicPost(h, `/v1/public/temples/T1/${area}/${verb}`, {}); assert.equal(r?.status, 409, `${area}/${verb}`); assert.equal(r.body.error, 'offering_not_online'); }
-  for (const area of ['giving', 'stays', 'amenity-booking']) {
+  for (const area of ['stays', 'amenity-booking']) {
     const j: any = await devoteePublicGet(h, `/v1/public/temples/T1/${area}`, new URLSearchParams()); assert.equal(j?.status, 409); assert.equal(j.json.error, 'offering_not_online');
     const p: any = await devoteePublicGet(h, `/temples/T1/${area}`, new URLSearchParams()); assert.equal(p?.status, 409); assert.match(p.html, /Not available online yet/);
   }
@@ -49,7 +49,7 @@ test('no environment variable can switch the test shortcuts on: only test code c
     const { onlineBookable } = await import('../src/ticketing.ts');
     assert.equal(onlineBookable({}), false);
     const { h } = world(true);
-    assert.equal((await devoteePublicPost(h, '/v1/public/temples/T1/giving/give', {}) as any).body.error, 'offering_not_online');
+    assert.equal((await devoteePublicPost(h, '/v1/public/temples/T1/stays/book-room', {}) as any).body.error, 'offering_not_online');
     const closed = await (await import('../src/hospitality-services.ts')).makeHospitalityServices ? true : false; assert.ok(closed);
   } finally { delete process.env.MYPRAYER_TEST_ONLINE_BOOKING; delete process.env.MYPRAYER_ONLINE_ITEM_AREAS; }
 });

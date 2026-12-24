@@ -1,0 +1,16 @@
+// The public receipt verification page (anonymous): temple, receipt number, issue date and status. No donor, amount or payment detail; nothing to download.
+import { escapeHtml as e } from './drawer.ts';
+
+export const receiptVerifyUrl = (ref: string) => '/verify/receipt/' + encodeURIComponent(ref);
+export type Verified = { valid: true; temple: string; district: string; number: string; issuedOn: string; status: 'valid' | 'voided' | 'superseded' | 'reversed' | 'adjusted'; replaces: boolean; synthetic: boolean } | { valid: false } | { limited: true };
+const words: Record<string, string> = { valid: 'Valid', voided: 'Cancelled', superseded: 'Replaced by a newer receipt', reversed: 'Not valid: payment reversed', adjusted: 'Valid, adjusted after a part of the payment came back' };
+const shell = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${e(title)}</title>`
+  + `<link rel="stylesheet" href="/public/grievance.css"></head><body><main><h1>${e(title)}</h1>${body}</main></body></html>`;
+export function receiptVerifyPage(v: Verified) {
+  if ('limited' in v) return shell('Please wait a little', `<p data-receipt-verified="limited" role="status">Too many checks were made from this device. Please try again in a minute.</p>`);
+  if (!v.valid) return shell('Receipt not verified', `<p data-receipt-verified="no" role="status"><strong>Not verified.</strong> No receipt with this reference is in the temple's records. Please contact the temple office.</p>`);
+  return shell('Receipt verified', `<p data-receipt-verified="${e(v.status)}" role="status"><strong>${e(words[v.status])}.</strong> This donation receipt is in the temple's records.</p>`
+    + `<dl><dt>Temple</dt><dd>${e(v.temple)}</dd><dt>Receipt</dt><dd>${e(v.number)}</dd><dt>Issue date</dt><dd>${e(v.issuedOn)}</dd><dt>Status</dt><dd>${e(words[v.status])}</dd></dl>`
+    + (v.replaces ? '<p>This receipt replaces an earlier one that was cancelled.</p>' : '')
+    + `<p>Donor and payment details are protected and are not shown here.</p>` + (v.synthetic ? '<p><strong>Synthetic demo record: not a real receipt.</strong></p>' : ''));
+}

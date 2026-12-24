@@ -38,7 +38,7 @@ const moduleName = (id: string) => id === allModules ? 'All money in (every modu
 // Words that change with the direction of the money: collections (in) or payments (out).
 export const words = (d: Direction) => d === 'out'
   ? { collected: 'Bill amount', refunded: 'Deductions', net: 'Paid', netLong: 'paid out', item: 'Payee', number: 'Bill number', by: 'Released by', summary: 'Payments summary', list: 'Payments', unit: 'bills or payouts', qty: 'Quantity' }
-  : { collected: 'Collected', refunded: 'Refunded', net: 'Net collection', netLong: 'net collection', item: 'Item', number: 'Receipt number', by: 'Recorded by', summary: 'Collection summary', list: 'Transactions', unit: 'transactions', qty: 'Tickets or items' };
+  : { collected: 'Collected', refunded: 'Refunded or returned', net: 'Net collection', netLong: 'net collection', item: 'Item', number: 'Receipt number', by: 'Recorded by', summary: 'Collection summary', list: 'Transactions', unit: 'transactions', qty: 'Tickets or items' };
 
 // A short page (register, tickets, transactions, money out) only changes what a query that says nothing opens with.
 export function queryOf(q: URLSearchParams, view?: View): ReportQuery & { report: Kind } {

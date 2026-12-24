@@ -1,0 +1,57 @@
+{
+ "results": [
+  {
+   "name": "A1 a cash donation of ₹1,500 is received against the wrong fund (General)",
+   "ok": true
+  },
+  {
+   "name": "A2 the cashier can ask for a correction from the receipt, with a reason",
+   "ok": true
+  },
+  {
+   "name": "A3 a correction without a reason is refused",
+   "ok": true
+  },
+  {
+   "name": "A4 the cashier asks for a reissue under Annadana with the reason",
+   "ok": true
+  },
+  {
+   "name": "A5 while the request waits nothing changes: same receipts and total",
+   "ok": true
+  },
+  {
+   "name": "A6 the cashier cannot decide their own request",
+   "ok": true
+  },
+  {
+   "name": "A7 the hundi administrator cannot decide it either",
+   "ok": true
+  },
+  {
+   "name": "B1 the EO sees the request with who asked and why",
+   "ok": true
+  },
+  {
+   "name": "B2 the EO approves the reissue",
+   "ok": true
+  },
+  {
+   "name": "B3 the donation is counted once: same total as before the request; one more receipt than the start",
+   "ok": true
+  },
+  {
+   "name": "B4 the old receipt now says it was replaced and names the new one",
+   "ok": true
+  },
+  {
+   "name": "B5 the public check of the old receipt says superseded and names the replacement",
+   "ok": true
+  },
+  {
+   "name": "B6 the list shows the replacement under Annadana and the original as replaced, never deleted",
+   "ok": true
+  }
+ ],
+ "errs": []
+}

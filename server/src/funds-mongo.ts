@@ -1,6 +1,6 @@
 // MongoDB fund-collection store. Every write runs in a replica-set transaction with its evidence (src/evidence-mongo.ts); uniqueness is
 // enforced by partial unique indexes from the shared declaration in funds-store.ts, so concurrent duplicates lose with error 11000.
-import { MongoServerError } from 'mongodb';
+import { Long, MongoServerError } from 'mongodb';
 import type { ClientSession, Collection, Db, Document } from 'mongodb';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { keyField, uniqueSets } from './funds-store.ts';
@@ -13,7 +13,7 @@ export const fundCollections: Record<Kind, string> = {
   boxes: 'hundi_boxes', openings: 'hundi_openings', valuables: 'hundi_valuables',
   corrections: 'fund_corrections', certificates: 'fund_tax_certificates', alerts: 'fund_alerts', journal: 'fund_journal', imageObjects: 'fund_image_objects', ledgerExports: 'fund_ledger_exports',
   heritageIssues: 'heritage_issues', heritageInspections: 'heritage_inspections', heritageDiscrepancies: 'heritage_discrepancies', heritageCoverages: 'heritage_coverages', heritageIncidents: 'heritage_incidents',
-  fundHeads: 'fund_heads', fundHeadRequests: 'fund_head_requests',
+  fundHeads: 'fund_heads', fundHeadRequests: 'fund_head_requests', fundOnline: 'fund_online', fundSettings: 'fund_settings',
 };
 const hidden = { projection: { _id: 0 } };
 // Shared filter semantics (funds-store.ts `matches`): arrays are "one of", null is "absent", {$gte,$lte} is a range.
@@ -70,8 +70,14 @@ export async function mongoFunds(db: Db, evidence: Awaited<ReturnType<typeof mon
       return (await coll(kind).updateMany(filter, change, { session })).matchedCount;
     },
     async nextNumber(institution, series) {
-      const next = await counters.findOneAndUpdate({ _id: institution + '|' + series }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session });
-      return next!.seq;
+      // The counter is a 64-bit integer. MongoDB refuses an $inc that would pass 2^63-1 (nothing is written), and a number above 2^53-1 is
+      // refused here, so a series can neither wrap nor repeat; the failed issue rolls back with its transaction and the counter keeps its value.
+      const next = await counters.findOneAndUpdate({ _id: institution + '|' + series }, { $inc: { seq: Long.fromNumber(1) } },
+        { upsert: true, returnDocument: 'after', promoteLongs: false, session }).catch(error => { throw /Failed to apply \$inc/.test(String((error as Error)?.message)) ? new Error('receipt_series_exhausted') : error; });
+      const seq = next!.seq as unknown;
+      const value = Long.isLong(seq) ? seq.toBigInt() : BigInt(seq as number);
+      if (value < 1n || value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('receipt_series_exhausted');
+      return Number(value);
     },
     async append(event) { await evidence.append(event, session); },
   });

@@ -12,13 +12,13 @@
 //  - Hundi box modification (location, fund for future openings, retirement) with a reason; previous values kept in the box history.
 import { createHash, randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
-import { FundRefusal, Retry, fundCore, maskName, refPattern, text, uuidPattern } from './fund-core.ts';
+import { FundRefusal, Retry, dayPattern, fundCore, maskName, newVerifyRef, refPattern, text, uuidPattern } from './fund-core.ts';
 import type { FundAccess, FundOptions, Operation, Place } from './fund-core.ts';
 import { post, postings, reverse } from './fund-ledger.ts';
-import { denominations, rupees } from './fund-policy.ts';
+import { denominations, rupees, toPaise } from './fund-policy.ts';
 import type { FundPolicy } from './fund-policy.ts';
 import { parseDonation } from './funds.ts';
-import type { Correction, DonationReceipt, FundStore, FundTx, HundiException, HundiOpening } from './funds-store.ts';
+import type { Correction, DonationReceipt, FundStore, FundTx, HundiException, HundiOpening, PaymentReturnType } from './funds-store.ts';
 import { effectiveTotal } from './funds-store.ts';
 import { parseCount } from './hundi.ts';
 import { istDay } from './settlement.ts';
@@ -56,7 +56,7 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
       const action = body.action === 'void' || body.action === 'reissue' ? body.action : null;
       const reason = text(body.reason, 10, 300);
       if (!action || !reason) return refuse(op, 'correction_reason_required', 400, place!, r.id, { number: r.number });
-      const state = r.status === 'voided' ? 'receipt_voided' : r.certificateId ? 'certificate_issued' : r.remittanceId && !r.reconciledAt ? 'receipt_in_review'
+      const state = r.status === 'voided' ? 'receipt_voided' : r.returnedMinor ? 'receipt_has_returns' : r.certificateId ? 'certificate_issued' : r.remittanceId && !r.reconciledAt ? 'receipt_in_review'
         : action === 'void' && r.remittanceId ? 'receipt_already_remitted' : null;
       if (state) return refuse(op, state, 409, place!, r.id, { number: r.number });
       let proposal: Correction['donation'], donor: { name?: string; phone?: string; address?: string } | undefined, changed: string[] = ['status'];
@@ -88,6 +88,70 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
         await tx.append(event(op, 'allowed', place!, r.id, { number: r.number, correction: id, kind: correction.kind, changedFields: changed, reason: redactText(reason!, 300),
           ...(proposal ? { proposedAmountMinor: proposal.amountMinor, proposedFund: proposal.fund.id, proposedMode: proposal.mode } : {}) }));
         return correction;
+      });
+    },
+
+
+    // ---- Donation: a payment that came back after banking or confirmation (returned cheque, reversed payment, chargeback; whole or part) ----
+    async requestReturn(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'funds.correction.request');
+      const receipt = typeof body.receipt === 'string' && uuidPattern.test(body.receipt) ? await store.get('donations', body.receipt) : null;
+      const place = receipt ? placeOf(receipt) : null;
+      const policy = place ? await policyOrRefuse(op, place) : null;
+      await require(op, policy ? requesters(policy, 'donation') : ['donation.receipt.issue', 'finance.reconcile'], place, receipt?.id);
+      const r = receipt!;
+      const base = { number: r.number };
+      const allowedTypes: Record<string, PaymentReturnType[]> = { cheque: ['returned_cheque'], demand_draft: ['returned_cheque'], card: ['chargeback'], upi: ['payment_reversal'], bank_transfer: ['payment_reversal'] };
+      const type = typeof body.type === 'string' ? body.type as PaymentReturnType : null;
+      const reason = text(body.reason, 10, 300), reference = typeof body.reference === 'string' ? body.reference.trim() : '', evidenceRef = typeof body.evidenceRef === 'string' ? body.evidenceRef.trim() : '';
+      const effectiveOn = typeof body.effectiveOn === 'string' ? body.effectiveOn.trim() : '';
+      if (r.mode === 'cash') return refuse(op, 'return_not_for_cash', 409, place!, r.id, base);
+      if (!type || !(allowedTypes[r.mode] ?? []).includes(type)) return refuse(op, 'return_type_not_for_payment', 400, place!, r.id, { ...base, mode: r.mode });
+      if (!reason) return refuse(op, 'correction_reason_required', 400, place!, r.id, base);
+      if (!refPattern.test(reference)) return refuse(op, 'bank_reference_required', 400, place!, r.id, base);
+      if (!refPattern.test(evidenceRef)) return refuse(op, 'evidence_required', 400, place!, r.id, base);
+      if (!dayPattern.test(effectiveOn) || effectiveOn > istDay(op.at) || effectiveOn < r.businessDay) return refuse(op, 'invalid_effective_date', 400, place!, r.id, { ...base, businessDay: r.businessDay });
+      const left = r.amountMinor - (r.returnedMinor ?? 0);
+      const amountMinor = body.amount === undefined || body.amount === '' ? left : toPaise(body.amount);
+      if (!amountMinor || amountMinor < 1) return refuse(op, 'invalid_amount', 400, place!, r.id, base);
+      if (r.status === 'voided') return refuse(op, 'receipt_voided', 409, place!, r.id, base);
+      if (r.certificateId) return refuse(op, 'certificate_issued', 409, place!, r.id, base);
+      if (amountMinor > left) return refuse(op, 'exceeds_reversible_amount', 409, place!, r.id, { ...base, remainingMinor: left });
+      const earlier = await store.find('corrections', { target: r.id }, 100);
+      if (earlier.some(c => c.payment && c.status !== 'rejected' && c.payment.reference.toLowerCase() === reference.toLowerCase())) return refuse(op, 'duplicate_return_reference', 409, place!, r.id, base);
+      const id = randomUUID();
+      const correction: Correction = { id, institution: r.institution, jurisdiction: r.jurisdiction, kind: 'payment_return', target: r.id, targetNumber: r.number, status: 'pending', pending: true,
+        requestedBy: op.actor.personId, requestedRole: op.actor.assignment!.role, requestedAt: op.at.toISOString(), reason: reason!, changedFields: ['returnedAmount'],
+        payment: { type, amountMinor, reference, evidenceRef, effectiveOn, ...(r.remittanceId ? { remittanceId: r.remittanceId } : {}) }, ...(op.actor.synthetic ? { synthetic: true } : {}) };
+      return guarded(op, place!, r.id, async tx => {
+        await activeIn(tx, r.institution);
+        const fresh = await tx.get('donations', r.id);
+        if (!fresh || fresh.status !== 'issued' || amountMinor > fresh.amountMinor - (fresh.returnedMinor ?? 0)) throw new FundRefusal('exceeds_reversible_amount', 409, base);
+        if (await tx.insert('corrections', correction) === 'duplicate') throw new FundRefusal('correction_already_pending', 409, base);
+        await tx.append(event(op, 'allowed', place!, r.id, { ...base, correction: id, kind: 'payment_return', type, amountMinor, effectiveOn, evidenceRefCount: 1, reason: redactText(reason!, 300) }));
+        return correction;
+      });
+    },
+
+    // ---- Link the replacement payment's new receipt to an approved return (the donor paid again) ----
+    async linkReplacement(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'funds.correction.request');
+      const c = typeof body.correction === 'string' && uuidPattern.test(body.correction) ? await store.get('corrections', body.correction) : null;
+      const place = c ? placeOf(c) : null;
+      const policy = place ? await policyOrRefuse(op, place) : null;
+      await require(op, policy ? requesters(policy, 'donation') : ['donation.receipt.issue', 'finance.reconcile'], place, c?.target);
+      const k = c!, number = typeof body.number === 'string' ? body.number.trim() : '';
+      if (k.kind !== 'payment_return' || k.status !== 'approved') return refuse(op, 'return_not_approved', 409, place!, k.target, { number: k.targetNumber });
+      if (k.payment!.replacement) return refuse(op, 'replacement_already_linked', 409, place!, k.target, { number: k.targetNumber });
+      const [fresh] = number ? await store.find('donations', { institution: k.institution, number }, 1) : [];
+      if (!fresh || fresh.id === k.target || fresh.status !== 'issued' || fresh.afterReturn) return refuse(op, 'replacement_receipt_not_found', 404, place!, k.target, { number: k.targetNumber });
+      return guarded(op, place!, k.target, async tx => {
+        await activeIn(tx, k.institution);
+        const at = tx.now().toISOString();
+        if (!await tx.update('donations', fresh.id, { status: 'issued', afterReturn: null }, { afterReturn: { correctionId: k.id, originalNumber: k.targetNumber } })) throw new Retry();
+        if (!await tx.update('corrections', k.id, { status: 'approved' }, { payment: { ...k.payment!, replacement: { id: fresh.id, number: fresh.number, by: op.actor.personId, at } } })) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, k.target, { number: k.targetNumber, correction: k.id, replacement: fresh.number }));
+        return { ...k, payment: { ...k.payment!, replacement: { id: fresh.id, number: fresh.number, by: op.actor.personId, at } } };
       });
     },
 
@@ -130,7 +194,7 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
       const place = probe ? placeOf(probe) : null;
       const policy = place ? await policyOrRefuse(op, place) : null;
       const permission = policy?.corrections.approverPermission ?? 'adjustment.approve';
-      const amountMinor = Math.abs(probe?.hundi?.deltaMinor ?? probe?.donation?.amountMinor ?? 0);
+      const amountMinor = Math.abs(probe?.hundi?.deltaMinor ?? probe?.payment?.amountMinor ?? probe?.donation?.amountMinor ?? 0);
       const extra = { initiatorPersonId: probe?.requestedBy, amountMinor };
       if (probe && (await involvedIn(probe)).has(op.actor.personId) && can(op, permission, place!, { ...extra, initiatorPersonId: op.actor.personId + ':other' })) {
         return refuse(op, 'self_review_refused', 403, place!, probe.target, { correction: probe.id });
@@ -155,6 +219,8 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
           if (c.donorId) await tx.update('donors', c.donorId, { receiptId: 'correction:' + c.id }, { name: '[withdrawn]' }, ['phone', 'address']);
         } else if (c.kind === 'hundi_adjustment') {
           result = await applyAdjustment(tx, op, c, p, now);
+        } else if (c.kind === 'payment_return') {
+          result = await applyReturn(tx, op, c, p, now);
         } else {
           result = await applyDonation(tx, op, c, p, now);
         }
@@ -173,7 +239,7 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
       const all = await store.find('corrections', { institution: temple.id }, 500);
       const me = op.actor.personId;
       const decidable = await Promise.all(all.map(async c => c.status === 'pending' && !(await involvedIn(c)).has(me)
-        && can(op, policy.corrections.approverPermission, place, { initiatorPersonId: c.requestedBy, amountMinor: Math.abs(c.hundi?.deltaMinor ?? c.donation?.amountMinor ?? 0) })));
+        && can(op, policy.corrections.approverPermission, place, { initiatorPersonId: c.requestedBy, amountMinor: Math.abs(c.hundi?.deltaMinor ?? c.payment?.amountMinor ?? c.donation?.amountMinor ?? 0) })));
       return { corrections: all.map((c, i) => ({ ...c, canDecide: decidable[i] })).sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.requestedAt.localeCompare(a.requestedAt)), personId: me };
     },
     async forTarget(target: string) { return (await store.find('corrections', { target }, 50)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)); },
@@ -212,6 +278,7 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
     const r = await tx.get('donations', c.target);
     if (!r || r.status !== 'issued') throw new FundRefusal('receipt_voided', 409);
     if (r.certificateId) throw new FundRefusal('certificate_issued', 409);
+    if (r.returnedMinor) throw new FundRefusal('receipt_has_returns', 409);
     if (r.remittanceId && !r.reconciledAt) throw new FundRefusal('receipt_in_review', 409);
     if (c.kind === 'donation_void' && r.remittanceId) throw new FundRefusal('receipt_already_remitted', 409);
     const at = now.toISOString();
@@ -231,7 +298,7 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
     const id = randomUUID();
     const number = `${temple?.registryCode ?? r.registryCode}/${series}/${String(seq).padStart(6, '0')}`;
     const replacement: DonationReceipt = {
-      id, institution: r.institution, jurisdiction: r.jurisdiction, registryCode: r.registryCode, templeName: r.templeName, series, seq, number, requestKey: 'correction-' + c.id,
+      id, institution: r.institution, jurisdiction: r.jurisdiction, registryCode: r.registryCode, templeName: r.templeName, series, seq, number, requestKey: 'correction-' + c.id, verifyRef: newVerifyRef(),
       fingerprint: fingerprintOf({ correction: c.id, ...d }), fund: { ...d.fund }, amountMinor: d.amountMinor, currency: 'INR', mode: d.mode,
       ...(d.paymentReference ? { paymentReference: d.paymentReference } : {}), paymentSource: r.paymentSource, donorKind: d.donorKind, donorDisplay: d.donorDisplay,
       ...(c.donorId ? { donorId: c.donorId } : {}),
@@ -251,6 +318,26 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
       memo: `Receipt ${r.number} replaced by ${number} (reversal)` }, p);
     await post(tx, postings.donationIssue(p, replacement, base));
     return { id, number };
+  }
+
+
+  // An approved return or reversal inside the decision transaction: the receipt keeps its number and facts and gains an append-only return record; the bank deposit is
+  // not touched (the adjustment is linked to it); the journal posts a new reversing entry for exactly the returned amount, once.
+  async function applyReturn(tx: FundTx, op: Operation, c: Correction, p: FundPolicy, now: Date) {
+    const r = await tx.get('donations', c.target), pay = c.payment!;
+    if (!r || r.status !== 'issued') throw new FundRefusal('receipt_voided', 409);
+    if (r.certificateId) throw new FundRefusal('certificate_issued', 409);
+    const done = r.returnedMinor ?? 0;
+    if (done + pay.amountMinor > r.amountMinor) throw new FundRefusal('exceeds_reversible_amount', 409, { remainingMinor: r.amountMinor - done });
+    const at = now.toISOString(), banked = !!r.remittanceId;
+    const entry = { correctionId: c.id, type: pay.type, amountMinor: pay.amountMinor, reference: pay.reference, effectiveOn: pay.effectiveOn, at, approvedBy: op.actor.personId, afterBanking: banked };
+    if (!await tx.update('donations', r.id, { status: 'issued', returnedMinor: r.returnedMinor ?? null }, { returnedMinor: done + pay.amountMinor, returns: [...(r.returns ?? []), entry] })) throw new Retry();
+    if (r.remittanceId) {
+      const rem = await tx.get('remittances', r.remittanceId);
+      if (rem && !await tx.update('remittances', rem.id, { status: rem.status }, { adjustments: [...(rem.adjustments ?? []), { correctionId: c.id, receiptId: r.id, receiptNumber: r.number, type: pay.type, amountMinor: pay.amountMinor, reference: pay.reference, at }] })) throw new Retry();
+    }
+    await post(tx, postings.paymentReturn(p, r, pay.amountMinor, c.id, banked, { ...ledgerBase(op, r, now), businessDay: pay.effectiveOn }));
+    return { id: c.id, number: r.number };
   }
 
   // Approved count adjustment inside the decision transaction.

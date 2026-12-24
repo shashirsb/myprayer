@@ -1,0 +1,41 @@
+{
+ "results": [
+  {
+   "name": "W-cashier the cashier follows 5 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-hundi-custodian-and-counting-employee the hundi custodian and counting employee follows 5 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-accountant-and-fund-administrator the accountant and fund administrator follows 14 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-witness-and-verifier the witness and verifier follows 14 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-Executive-Officer the Executive Officer follows 16 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-District-Commissioner the District Commissioner follows 5 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-refused a gate worker who opens the bank-deposit page is told in words whose job it is (no bare Forbidden)",
+   "ok": true
+  },
+  {
+   "name": "W-donor-en the online donor page in English fits a phone, has a heading and a way to give, and uses only palette colours",
+   "ok": true
+  },
+  {
+   "name": "W-donor-kn the Kannada version shows Kannada headings, labels and buttons (the main giving form is in Kannada) and fits the phone",
+   "ok": true
+  }
+ ],
+ "errs": []
+}

@@ -1,0 +1,11 @@
+import { launch, as, wait, base, go, submit, watchPosts, faceCheck } from './lib4.mjs';
+const b = await launch(), errs = [], posts = []; const lak = await as(b, 'lakshmi', errs), eo = await as(b, 'eo', errs), ar = await as(b, 'arjun', errs); for (const p of [lak, eo, ar]) watchPosts(posts)(p);
+const forms = async p => JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('form[data-form]')].map(f => f.getAttribute('data-form') + ' {' + [...f.querySelectorAll('input,select,textarea')].filter(i => i.type !== 'hidden').map(i => i.name + (i.required ? '*' : '') + ':' + i.type + (i.type === 'radio' ? '=' + i.value : '')).join(',') + '}')));
+const show = async (n, p, path) => { await go(p, path); console.log('##', n, p.url().replace(base, '')); console.log(await forms(p)); console.log((await p.evaluate(() => (document.querySelector('[data-drawer],aside,main').innerText))).slice(0, 1500)); };
+await go(lak, '/temple/hundi'); const open = await lak.evaluate(() => [...document.querySelectorAll('a[href$="/open"]')].map(a => a.getAttribute('href')).filter(Boolean));
+console.log(open);
+const target = open.find(h => true); await go(lak, open[open.length - 1]);
+const r = await submit(lak, posts, 'form[data-form=box-open]', { sealFound: 'SL-555555', sealIntact: 'no', note: 'Seal looked cut and a different number was on it.' }); console.log(JSON.stringify(r).slice(0, 1200));
+const id = lak.url().match(/openings\/([0-9a-f-]{36})/)?.[1]; console.log('opening', id);
+await show('lak', lak, `/temple/hundi/openings/${id}`); await show('eo', eo, `/temple/hundi/openings/${id}`); await show('arjun', ar, `/temple/hundi/openings/${id}`);
+await b.close();

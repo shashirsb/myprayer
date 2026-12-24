@@ -2,7 +2,7 @@
 // policy, evidence for every allowed and refused action (same tenant rule as every other module), the fund-module gate and transactions with
 // bounded retry on optimistic-concurrency conflicts.
 import { moduleFor } from './module-approvers.ts';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import type { EvidenceInput } from './evidence.ts';
@@ -57,6 +57,9 @@ const explicit = new Set(['not_module_administrator', 'crew_not_engaged', 'not_r
   // M04-02 ticket-counter tills: another cashier's till, a supervisor receiving their own till, a float issued to oneself.
   'not_till_cashier', 'till_receiver_not_independent', 'till_self_issue_refused']);
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+// The public verification reference of a receipt: 144 random bits, not derived from the number, never a sequence.
+export const newVerifyRef = () => randomBytes(18).toString('base64url');
+export const verifyRefPattern = /^[A-Za-z0-9_-]{24}$/;
 export const keyPattern = /^[A-Za-z0-9_-]{8,80}$/;
 export const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 export const text = (value: unknown, min: number, max: number) => typeof value === 'string' && value.trim().length >= min && value.trim().length <= max ? value.trim().replace(/\s+/g, ' ') : null;

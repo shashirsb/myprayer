@@ -62,6 +62,8 @@ import { makeFundCertificates } from '../src/fund-certificates.ts';
 import { makeFundValuables } from '../src/fund-valuables.ts';
 import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks } from '../src/fund-books.ts';
+import { makeFundOnline } from '../src/fund-online.ts';
+import { makeHundiSchedule } from '../src/hundi-schedule.ts';
 import { makeFundHeads } from '../src/fund-heads.ts';
 import { demoFundSeedAllowed, seedFunds, syntheticCameraVerifier } from './fund-demo.ts';
 import { memoryHospitality } from './hospitality.ts';
@@ -585,7 +587,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, images: imageObjects }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, { ...fundOptions, destination: fundSandbox }), heads: makeFundHeads(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, { ...fundOptions, destination: fundSandbox }), heads: makeFundHeads(fundStore, access, fundOptions), online: makeFundOnline(fundStore, access, fundOptions), schedule: makeHundiSchedule(fundStore, access, fundOptions),
     demoSeedHint: true, devAlertSweep: true };
   // Opt-in seeded demo (never in tests): temple A activated through the real two-person Ministry decision, with sample records.
   if (demoFundSeedAllowed(env)) {
@@ -622,7 +624,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     // Pre-GCP batch 6: public and assisted ticket booking over the same slot inventory, orders and receipts (synthetic payments only).
     catalogueWrite: ticketingStore,
     upiCollect: () => upiCollect,
-    giving: { funds: id => funds.donations.core.policy(id)?.funds ?? [], moduleActive: async id => (await funds.donations.module(id)).state === 'active',
+    giving: { funds: id => funds.online.openFunds(id), moduleActive: async id => (await funds.donations.module(id)).state === 'active',
       issue: (input, evidence) => funds.donations.issueSystemDonation(input, evidence) },
     tickets: { slots: slotStore, expireDue: filter => slots.expireDue(filter), items: ticketingStore, definition: id => offeringStore.definition(id), bookings, bookingStore, refunds, upi: () => upi },
     heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock), sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider },

@@ -27,7 +27,7 @@ const statusChip = (f: Fund) => f.pending ? chip(f.pending.type === 'stop' ? 'St
   : f.state === 'active' ? chip('In use', 'neutral') : chip('Stopped', 'danger');
 const link = (href: string, label: string, data: string) => `<a href="${e(href)}" data-opens-drawer data-${data}>${e(label)}</a>`;
 
-export function fundsPage(v: View, templeName: string, people: People) {
+export function fundsPage(v: View, templeName: string, people: People, extra = '') {
   const can = v.can;
   const eoCards = peopleCards(people, ['executive-officer'], 'Who decides');
   const rows = v.funds.map(f => [
@@ -50,7 +50,7 @@ export function fundsPage(v: View, templeName: string, people: People) {
       `<p class="fund-lead">Each fund has its own income account in the books. ${can.decide ? 'The Hundi administrator proposes funds; you approve them before staff can pick them. A fund you add yourself is in use at once.' : can.propose ? 'You propose a fund; the Executive Officer approves it before staff can pick it.' : 'The Hundi administrator proposes funds and the Executive Officer approves them.'}</p>` +
       (can.propose && !can.decide ? eoCards : '') +
       table({ caption: 'Funds', head: ['Fund', 'Income account', 'Boxes', 'This year (' + v.financialYear + ')', 'Status', ''], rows, numeric: [2, 3], empty: 'No funds.', attrs: 'data-funds-list' }) +
-      pilotNote +
+      extra + pilotNote +
       (done.length ? `<details class="path-more fund-more"><summary>Earlier fund changes</summary><div class="path-more-body">` +
         table({ caption: 'Earlier fund changes', head: ['Change', 'Asked by', 'When', 'Result'], rows: done, empty: 'None yet.', attrs: 'data-fund-history' }) + `</div></details>` : '')) });
 }

@@ -1,0 +1,145 @@
+{
+ "results": [
+  {
+   "name": "A1 the EO gives syn-arjun-hegde the custodian job through the Users page",
+   "ok": true
+  },
+  {
+   "name": "A1 the EO gives syn-ravi-kumar the custodian job through the Users page",
+   "ok": true
+  },
+  {
+   "name": "B1 two more boxes are registered (their own seals and places)",
+   "ok": true
+  },
+  {
+   "name": "B2 box ITEM-01 is opened and counting starts",
+   "ok": true
+  },
+  {
+   "name": "B3 \"Save and finish later\" keeps a part-way count (no witness is asked yet)",
+   "ok": true
+  },
+  {
+   "name": "B4 after signing in again the counter finds the saved part-way count (notes, coins and the gold item) and carries on",
+   "ok": true
+  },
+  {
+   "name": "B5 the EO sees the box as still being counted and no witness form (a saved draft is not a count)",
+   "ok": true
+  },
+  {
+   "name": "C1 the count is sent with money ₹1,040, a gold chain and foreign notes as separate items",
+   "ok": true
+  },
+  {
+   "name": "C2 the count page lists each item with its quantity and the gold weight, apart from the money",
+   "ok": true
+  },
+  {
+   "name": "D1 the box cannot be resealed and closed with no witness (server refuses)",
+   "ok": true
+  },
+  {
+   "name": "D2 an independent person (the administrator, after a face check) signs as witness",
+   "ok": true
+  },
+  {
+   "name": "D3 the same person cannot witness twice, and the counter cannot witness their own count",
+   "ok": true
+  },
+  {
+   "name": "D4 the counter reseals with a new seal number and the count closes",
+   "ok": true
+  },
+  {
+   "name": "D5 ITEM-01 shows the new seal and ITEM-02 is untouched (still sealed with its own seal and place)",
+   "ok": true
+  },
+  {
+   "name": "E1 the Hundi page lists the two items waiting for a custodian, each on its own line",
+   "ok": true
+  },
+  {
+   "name": "E2 each item has its own record number",
+   "ok": true
+  },
+  {
+   "name": "E3 the counter cannot take the item into custody (no custodian job)",
+   "ok": true
+  },
+  {
+   "name": "F1 Arjun (custodian) takes the gold chain into custody with a register reference and a place",
+   "ok": true
+  },
+  {
+   "name": "F2 the item page shows it is in custody, who has it, where, and the history of how it got there",
+   "ok": true
+  },
+  {
+   "name": "F3 the person who recorded the find cannot become its custodian even later (server)",
+   "ok": true
+  },
+  {
+   "name": "F4 handing it to yourself is refused",
+   "ok": true
+  },
+  {
+   "name": "F5 handing it to someone who is not an authorised custodian is refused (and nothing moves)",
+   "ok": true
+  },
+  {
+   "name": "F6 Arjun hands the gold to Ravi, a named custodian: it is pending until Ravi accepts",
+   "ok": true
+  },
+  {
+   "name": "F7 until accepted it still shows Arjun as keeper and \"handover pending\" for Ravi",
+   "ok": true
+  },
+  {
+   "name": "F8 only the named recipient can accept (Lakshmi cannot)",
+   "ok": true
+  },
+  {
+   "name": "F9 Ravi signs that he received it",
+   "ok": true
+  },
+  {
+   "name": "F10 the keeper is now Ravi, with Arjun's handover and Ravi's receipt both in the history with times",
+   "ok": true
+  },
+  {
+   "name": "F11 Ravi takes the foreign notes into custody",
+   "ok": true
+  },
+  {
+   "name": "F12 the valuables register lists both items, each with its own number, where it is and who keeps it",
+   "ok": true
+  },
+  {
+   "name": "G1 ITEM-02 is opened separately (its own opening number)",
+   "ok": true
+  },
+  {
+   "name": "G2 silver and a cheque are listed as separate items next to ₹500 of notes",
+   "ok": true
+  },
+  {
+   "name": "G3 the EO witnesses it",
+   "ok": true
+  },
+  {
+   "name": "G4 ITEM-02 is resealed with its own new seal",
+   "ok": true
+  },
+  {
+   "name": "G5 the list of counts shows the two boxes as two separate counts with their own totals (₹1,040 and ₹500), not one lump",
+   "ok": true
+  },
+  {
+   "name": "G6 the new silver and cheque items wait for a custodian, apart from the gold already in custody",
+   "ok": true
+  }
+ ],
+ "errs": []
+}

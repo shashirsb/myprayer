@@ -51,6 +51,8 @@ import { makeFundCertificates } from './fund-certificates.ts';
 import { makeFundValuables } from './fund-valuables.ts';
 import { makeFundAlerts } from './fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from './fund-books.ts';
+import { makeFundOnline } from './fund-online.ts';
+import { makeHundiSchedule } from './hundi-schedule.ts';
 import { loadHeads, makeFundHeads } from './fund-heads.ts';
 import { makeHundi } from './hundi.ts';
 import { mongoHospitality, mongoWorkforce } from './hospitality-mongo.ts';
@@ -175,7 +177,7 @@ async function launch() {
     const funds = fundStore ? { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
       corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
       certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-      alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions) } : undefined;
+      alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions), online: makeFundOnline(fundStore, access, fundOptions), schedule: makeHundiSchedule(fundStore, access, fundOptions) } : undefined;
     if (fundStore && funds) {
       // Records written before this release get journal entries, acknowledgement and register numbers (idempotent; safe to rerun).
       console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
@@ -223,7 +225,7 @@ async function launch() {
       catalogueWrite: ticketingStore,
       // Pre-GCP batch 6 (M03-01/03/04): public and assisted booking, closures and waitlists over the same slot inventory (only where bookings exist).
       // Pre-GCP batch 6 (M05-01): online gifts issue fund-collection receipts (only where fund collection is enabled).
-      ...(funds ? { giving: { funds: (id: string) => funds.donations.core.policy(id)?.funds ?? [], moduleActive: async (id: string) => (await funds.donations.module(id)).state === 'active',
+      ...(funds ? { giving: { funds: (id: string) => funds.online.openFunds(id), moduleActive: async (id: string) => (await funds.donations.module(id)).state === 'active',
         issue: (input: Parameters<typeof funds.donations.issueSystemDonation>[0], evidence: Parameters<typeof funds.donations.issueSystemDonation>[1]) => funds.donations.issueSystemDonation(input, evidence) } } : {}),
       ...(bookings && bookingStore ? { tickets: { slots: slotStore, expireDue: (filter: { slotId?: string }) => slots.expireDue(filter), items: ticketingStore, definition: (id: string) => offeringStore.definition(id), bookings, bookingStore, ...(refunds ? { refunds } : {}) } } : {}) }) : undefined;
     if (hospitality) templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);

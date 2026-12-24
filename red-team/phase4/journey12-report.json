@@ -1,0 +1,81 @@
+{
+ "results": [
+  {
+   "name": "A1 donations in the collection register equal the donation page total, to the rupee",
+   "ok": true
+  },
+  {
+   "name": "A2 the register total equals donations plus hundi counted",
+   "ok": true
+  },
+  {
+   "name": "A3 the Ministry page shows the same donations total as the temple",
+   "ok": true
+  },
+  {
+   "name": "A4 the Ministry page shows the same hundi counted as the register",
+   "ok": true
+  },
+  {
+   "name": "A5 the journal states that the books balance",
+   "ok": true
+  },
+  {
+   "name": "B1 the CSV downloads with a file name and opens in Excel (UTF-8)",
+   "ok": true
+  },
+  {
+   "name": "B2 the CSV lists receipts by fund with their first and last numbers",
+   "ok": true
+  },
+  {
+   "name": "B3 the print page (A4, save as PDF) opens with the totals and a place for the preparer, accountant and EO",
+   "ok": true
+  },
+  {
+   "name": "B4 the gate verifier cannot open the register",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO home lists hundi counts waiting for a witness",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO home lists hundi counts in progress",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO home lists hundi counts needing a decision",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO home lists donations not yet banked",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO home lists approvals waiting for the EO (services to open, deposit differences, corrections)",
+   "ok": true
+  },
+  {
+   "name": "C2 the administrator sees what is waiting to be banked and the deposits being checked",
+   "ok": true
+  },
+  {
+   "name": "C3 the DC page shows donations not banked",
+   "ok": true
+  },
+  {
+   "name": "C3 the DC page shows hundi counted",
+   "ok": true
+  },
+  {
+   "name": "C3 the DC page shows counts needing a witness",
+   "ok": true
+  },
+  {
+   "name": "C3 the DC page shows open problems",
+   "ok": true
+  }
+ ],
+ "errs": []
+}

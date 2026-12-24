@@ -1,0 +1,204 @@
+{
+ "results": [
+  {
+   "name": "A1 the Reports page links to the donation and hundi reports",
+   "ok": true
+  },
+  {
+   "name": "B-daily the \"daily\" report opens with a table of 1 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-daily the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-funds the \"funds\" report opens with a table of 3 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-funds the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-counters the \"counters\" report opens with a table of 2 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-counters the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-methods the \"methods\" report opens with a table of 5 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-methods the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-receipts the \"receipts\" report opens with a table of 41 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-receipts the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-hundi the \"hundi\" report opens with a table of 6 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-hundi the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-counts the \"counts\" report opens with a table of 6 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-counts the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-discrepancies the \"discrepancies\" report opens with a table of 5 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-discrepancies the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-valuables the \"valuables\" report opens with a table of 4 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-valuables the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-custody the \"custody\" report opens with a table of 9 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-custody the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-banking the \"banking\" report opens with a table of 5 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-banking the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-settlement the \"settlement\" report opens with a table of 2 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-settlement the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-reconciliation the \"reconciliation\" report opens with a table of 5 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-reconciliation the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "B-ministry the \"ministry\" report opens with a table of 11 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "ok": true
+  },
+  {
+   "name": "C-ministry the CSV downloads as a file, opens in Excel (UTF-8 mark), and has a header line and as many data lines as the table",
+   "ok": true
+  },
+  {
+   "name": "D1 funds, counters, payment methods and daily collections all add up to the same receipts, collected and net realised",
+   "ok": true
+  },
+  {
+   "name": "D2 reconciliation agrees with the funds report: same receipted total, same returned, same net realised",
+   "ok": true
+  },
+  {
+   "name": "E1 amounts use Indian grouping with the rupee sign (₹10,017.00, never 10017 or ₹10,017)",
+   "ok": true
+  },
+  {
+   "name": "E2 a cancelled, a part-returned and a fully reversed receipt each read differently in the receipts report",
+   "ok": true
+  },
+  {
+   "name": "E3 the first cell of a receipt row opens that receipt (drill-down)",
+   "ok": true
+  },
+  {
+   "name": "F1 a period with nothing in it says so plainly (no empty table, no error)",
+   "ok": true
+  },
+  {
+   "name": "F2 a period that ends before it starts is refused",
+   "ok": true
+  },
+  {
+   "name": "F3 an unknown report name falls back to the first report (no error page)",
+   "ok": true
+  },
+  {
+   "name": "G1 the print page has the temple logo (loaded), the Kannada department heading, the temple name and code, a footer, a header row, and the page-number stylesheet",
+   "ok": true
+  },
+  {
+   "name": "G2 saving the print page as a PDF works, has several columns on A4 landscape and embeds a Kannada-capable font",
+   "ok": true
+  },
+  {
+   "name": "G3 a second report prints the same way",
+   "ok": true
+  },
+  {
+   "name": "G4 the receipts report does not scroll sideways on a normal screen",
+   "ok": true
+  },
+  {
+   "name": "G5 on a phone the page itself does not scroll sideways (a wide table scrolls inside its own box)",
+   "ok": true
+  },
+  {
+   "name": "H1 a gate worker is refused both the page and the CSV",
+   "ok": true
+  },
+  {
+   "name": "H2 the administrator who banks the money can read the banking report",
+   "ok": true
+  },
+  {
+   "name": "H3 naming another temple in the address changes nothing: the page shows this temple only",
+   "ok": true
+  },
+  {
+   "name": "I1 the bank deposit report lists deposits with the amount returned afterwards beside the deposit (the deposit is not edited)",
+   "ok": true
+  },
+  {
+   "name": "I2 the hundi boxes report lists the boxes made in the earlier journeys with their seals",
+   "ok": true
+  },
+  {
+   "name": "I3 the valuables report lists the gold chain, the foreign notes and the silver lamps with their keepers",
+   "ok": true
+  },
+  {
+   "name": "I4 the custody report lists who holds what: counter cash not yet banked, counted hundi cash, and valuables with their keepers",
+   "ok": true
+  }
+ ],
+ "errs": [
+  "404 https://localhost:8232/temple/fund-reports?kind=receipts&from=2026-12-01&to=2026-12-24",
+  "404 https://localhost:8232/temple/fund-reports?kind=receipts&from=2026-12-01&to=2026-12-24&format=csv"
+ ]
+}

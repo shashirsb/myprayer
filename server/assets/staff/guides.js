@@ -513,7 +513,7 @@ export const stageButtons = {
   "Housekeeping": {"Assign": ["Claim this task", "Assign"], "Start": ["Start cleaning"], "Clean": ["Mark cleaned"], "Inspect": ["Pass inspection", "Fail inspection"], "Release": ["Release as ready"]},
   "Hundi": {"Open": ["Open box and start count"], "Count": ["Submit count for witnessing"], "Witness": ["Sign as witness"], "Finalise": ["Finalize count and reseal box"], "Deposit": ["Record remittance"]},
   "Hundi register": {"Update box": ["Save box changes"], "Register box": ["Register box"]},
-  "Funds": {"Propose": ["Propose a new fund", "Send to EO for approval"], "EO decision": ["Approve fund", "Send back with reason"]},
+  "Funds": {"Propose": ["Propose a new fund", "Send to EO for approval", "Ask to turn online giving on or off for a fund"], "EO decision": ["Approve fund", "Send back with reason", "Approve online giving for a fund"], "District Commissioner decision": ["Approve online giving for a fund", "Send back with reason"]},
   "Incident": {"Report": ["Report incident"], "Acknowledge": ["Acknowledge"], "Resolve": ["Resolve"]},
   "Inspection findings": {"Finding": ["Record objection"], "Respond": ["Send answer"], "Review closure": ["Record"], "Inspection": ["Record inspection"]},
   "Invoice": {"Record": ["Record invoice"], "Review": ["Record decision"], "Release if approved": ["Release payment"]},

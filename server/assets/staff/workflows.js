@@ -88,7 +88,7 @@ export function registerWorkflows(path) {
   path('Festival review', 'Compare the plan with what happened. Attach findings and track each follow-up to completion.',
     ['Draft','festival-review-save'], ['Submit','festival-review-submit'], ['Review','festival-review-decide'], ['Close finding','festival-finding-done']);
   path('Funds', 'Funds: the Hundi administrator proposes a new fund, a new name, stopping a fund or using it again. The Executive Officer approves or sends it back. Stopped funds keep their records and income account.',
-    ['Propose','fund-propose fund-rename fund-stop fund-restart fund-withdraw'], ['EO decision','fund-approve fund-send-back']);
+    ['Propose','fund-propose fund-rename fund-stop fund-restart fund-withdraw online-ask-on online-ask-off online-suspend online-resume'], ['EO decision','fund-approve fund-send-back online-eo-approve online-eo-reject'], ['District Commissioner decision','online-dc-approve online-dc-reject']);
   path('Hundi register', 'Confirm the box code, seal and location before changing the register.',
     ['Register box','box-register'], ['Update box','box-update']);
   path('Count discrepancy', 'Compare the original count, witness record and reason before accepting a variance or requesting a recount.',

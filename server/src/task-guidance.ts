@@ -26,6 +26,7 @@ const topics: Record<string, string> = {
   'counter/tills': 'Check the counter and shift. The opening float is the cash handed to the cashier before sales.',
   'seva-list': 'Pick the day, then read each devotee’s name, gothra, nakshatra and rashi for the sankalpa. These are personal details: use them for the sankalpa only.',
   reprints: 'Match the original ticket to the request and check why a replacement is needed.',
+  'fund-reports': 'Pick a report and the days, then read the figures. Print it for the file or download it for Excel. Every figure comes from the records of this temple only; no donor is named.',
   'ticket-reports': 'Pick the days, then read who was let in, how many places were used, what each counter collected, and any gate exceptions and reprints. Every figure is a count of the records of this temple only.',
   gate: 'Check the ticket and time slot. Wait for the admission result before admitting anyone.',
   'gate/exceptions': 'Compare the scan result with the reason for the exception.',

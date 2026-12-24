@@ -1551,7 +1551,7 @@ const formErrors = {
   rituals_module_not_active: 'The ritual calendar module is not active at this temple. The Ministry activates it.',
   invalid_parameters: 'One of the rule parameters is not valid. Check the highlighted values.',
   // Temple property and lease revenue (module 9).
-  authority_limit_exceeded: 'Your authority instrument does not cover this rent. An approver with a higher limit must decide.',
+  authority_limit_exceeded: 'This is more than the Ministry\'s order lets you decide. Someone whose order has a higher limit must decide it, or the District Commissioner can raise the limit.',
   demand_already_paid: 'This demand is already fully received.',
   demand_already_raised: 'A demand for this month has already been raised for this lease.',
   invalid_due_day: 'Choose a due day from 1 to 28.',
@@ -1697,6 +1697,7 @@ const formErrors = {
   remittance_reference_required: 'Enter the deposit slip or settlement reference.',
   remittance_reference_used: 'That reference is already used by another remittance.',
   receipts_required: 'Select at least one receipt.',
+  receipt_series_exhausted: 'This year\'s receipt numbers have run out. No receipt was issued. Tell the Executive Officer, who can ask the Ministry to open a new series.',
   receipt_already_remitted: 'One of these receipts is already in another remittance. Reload the page.',
   mode_not_in_remittance_kind: 'Bank deposits take cash, cheque and DD receipts; settlements take UPI, card and transfer receipts.',
   invalid_deposit_date: 'Choose the deposit or settlement date (not in the future).',
@@ -1734,6 +1735,19 @@ const formErrors = {
   correction_reason_required: 'Give a reason of at least 10 characters.',
   remitted_receipt_amount_locked: 'The money for this receipt is already remitted: the amount and payment mode cannot change.',
   no_change: 'Nothing was changed. Change at least one detail, or close the form.',
+  receipt_has_returns: 'Part of this payment already came back, so the receipt cannot be cancelled or reissued.',
+  return_not_for_cash: 'Cash cannot be returned this way. If the receipt is wrong, ask for a correction instead.',
+  return_type_not_for_payment: 'That kind of return does not fit how this was paid. Choose from the list.',
+  bank_reference_required: 'Enter the bank or payment provider reference (3 to 64 letters and numbers).',
+  evidence_required: 'Enter the number of the photo or scan that shows the return.',
+  invalid_effective_date: 'Enter the date the bank or provider returned it: not in the future and not before the receipt.',
+  exceeds_reversible_amount: 'That is more than the amount still left on this receipt.',
+  duplicate_return_reference: 'This bank or provider reference was already used for this receipt.',
+  return_not_approved: 'Only an approved return can be linked to a new receipt.',
+  replacement_already_linked: 'A new receipt is already linked to this return.',
+  replacement_receipt_not_found: 'No such valid receipt at this temple, or it is already linked.',
+  eo_confirmation_required: 'Tick the box to confirm this change is yours. It is recorded as your own approval.',
+  temple_mismatch: 'This request names a different temple from the one you are working in. Open the right temple and try again.',
   correction_already_pending: 'A correction for this record is already awaiting decision.',
   correction_already_decided: 'This correction has already been decided. Reload the page.',
   opening_changed_since_request: 'The count changed after this adjustment was requested. Reject it and request a new one.',
@@ -2032,7 +2046,7 @@ document.addEventListener('submit', async event => {
         return;
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
-      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : (['request-create', 'indent-raise'].includes(form.dataset.form) && purchaseErrors[result.error]) || (formErrors[result.error] ?? recovery(response.status, result.error));
+      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : (['request-create', 'indent-raise'].includes(form.dataset.form) && purchaseErrors[result.error]) || (form.dataset.form === 'hundi-witness' && /^(fresh|stale)_verification/.test(result.error) && 'Show your face to the camera first: press Start camera above, look at the camera and turn your head slowly. Then press Sign as witness again. You do not need to reload the page.') || (formErrors[result.error] ?? recovery(response.status, result.error));
       // Field-level: when the server names the field, mark it and say it beside the field as well.
       // Some services name the refusal instead of the field (field: 'invalid_code'): the field is then the name after "invalid_".
       const named = name => form.querySelector(`[name="${CSS.escape(name)}"]`);

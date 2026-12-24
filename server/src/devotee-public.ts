@@ -163,7 +163,7 @@ type GivingInfo = { temple: { registryCode: string; name: string }; open: boolea
 function serviceDate(name: 'day' | 'from', day: string, today: string, lastDay?: string) {
   return `<div class="service-date"><label>Visit date (IST) <input type="date" data-service-date="${name}" required value="${e(day)}" min="${e(today)}"${lastDay ? ' max="' + e(lastDay) + '"' : ''}></label><button type="button" data-show-day>Check availability</button><p role="status" data-date-note hidden>Check availability to load the selected date, or restore the previous date to keep these options.</p></div>`;
 }
-export function givingPage(g: GivingInfo, today = '') {
+export function givingPage(g: GivingInfo, today = '', lang: 'en' | 'kn' = 'en') {
   const base = `/v1/public/temples/${encodeURIComponent(g.temple.registryCode)}/giving`;
   const fundSelect = `<label>Fund <select name="fund">${g.funds.map(f => `<option value="${e(f.id)}">${e(f.name)}</option>`).join('')}</select></label>`;
   const donor = field('Your name (printed masked on lists)', 'name', 'maxlength="80" autocomplete="name"') + '<p class="check"><label><input type="checkbox" name="anonymous"> Give anonymously</label></p>';
@@ -184,11 +184,13 @@ export function givingPage(g: GivingInfo, today = '') {
   const donation = g.funds.length ? `<section id="fund"><h2>Give to a fund</h2>${give}</section>` : '';
   const plan = g.funds.length ? `<section id="pledge"><h2>Make a monthly pledge</h2>${pledge}<div data-pledged hidden></div></section>` : '';
   const payment = `<section class="service-result" hidden><h2>Payment and receipt</h2><div data-result hidden></div>${pay}${status}</section>`;
-  return publicShell('Give online', g.temple.name, pilotNote + (g.open ?
+  const noFund = g.open && !g.funds.length ? '<p class="banner" data-no-online-fund>No fund of this temple is open for online giving right now. Please give at the temple counter.</p>' : '';
+  return publicShell('Give online', g.temple.name, pilotNote + noFund + (g.open ?
     `<div class="service-page"><nav class="public-jumps" aria-label="Giving options">${donation ? '<a href="#fund">Give to a fund</a><a href="#pledge">New pledge</a>' : ''}<a href="#instalment">Pay a pledge</a>${sponsor ? '<a href="#sponsor">Sponsor</a>' : ''}</nav>` +
     `<div class="service-grid">${donation}${plan}<section id="instalment"><h2>Pay an existing pledge</h2>${pledgePay}</section>` +
     (sponsor ? `<section id="sponsor"><h2>Sponsor</h2>${sponsor}</section>` : '') + `</div>${payment}</div>`
-    : '<p class="banner" data-closed>Online giving is not open at this temple right now. Please give at the counter.</p>'), [g.temple.registryCode, 'giving']);
+    : '<p class="banner" data-closed>Online giving is not open at this temple right now. Please give at the counter.</p>') +
+    `<p class="lang-switch">${lang === 'kn' ? `<a href="?lang=en">English</a> · <strong>ಕನ್ನಡ</strong> <span class="muted">(ಕರಡು ಅನುವಾದ)</span>` : `<strong>English</strong> · <a href="?lang=kn">ಕನ್ನಡ</a>`}</p>`, [g.temple.registryCode, 'giving', lang]);
 }
 
 type StaysInfo = { temple: { registryCode: string; name: string };

@@ -1,0 +1,65 @@
+{
+ "results": [
+  {
+   "name": "A0 a box with an open count exists for the photo tests",
+   "ok": true
+  },
+  {
+   "name": "B1 a real photo of the count is accepted",
+   "ok": true
+  },
+  {
+   "name": "B2 a second photo is also handled (new version or replay), never an error",
+   "ok": true
+  },
+  {
+   "name": "B3 a text file sent as a JPEG is refused",
+   "ok": true
+  },
+  {
+   "name": "B4 an SVG with a script is refused",
+   "ok": true
+  },
+  {
+   "name": "B5 a picture over 5 MB is refused (413) without being stored",
+   "ok": true
+  },
+  {
+   "name": "B6 a truncated JPEG header is refused",
+   "ok": true
+  },
+  {
+   "name": "B7 a photo for a count that does not exist is refused",
+   "ok": true
+  },
+  {
+   "name": "B8 the gate verifier cannot add a photo to a count",
+   "ok": true
+  },
+  {
+   "name": "C1 the counter can see the photo; it is a JPEG re-encoded by the server and not cached publicly",
+   "ok": true
+  },
+  {
+   "name": "C1 the administrator can see the photo; it is a JPEG re-encoded by the server and not cached publicly",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO can see the photo; it is a JPEG re-encoded by the server and not cached publicly",
+   "ok": true
+  },
+  {
+   "name": "C2 the gate verifier cannot see it",
+   "ok": true
+  },
+  {
+   "name": "C3 someone who is not signed in cannot see it (redirected or refused)",
+   "ok": true
+  },
+  {
+   "name": "C4 the count page shows the photo is attached",
+   "ok": true
+  }
+ ],
+ "errs": []
+}

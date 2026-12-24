@@ -26,6 +26,8 @@ import { istDay } from './settlement.ts';
 import { amenityKindLabels } from './amenities-policy.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import type { TempleRecord } from './registry.ts';
+import { buildFundReport } from './fund-reports.ts';
+import type { FundReport, FundReportData, FundReportKind } from './fund-reports.ts';
 
 // Temple-side read powers: EO and administrator (operations), accountant (reconcile), finance approver (approval, read rule). Audit powers are
 // case-bound in the role policy, so auditors read through their audit case, not here.
@@ -159,10 +161,10 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     if (p.types.includes('donation')) {
       const list = await options.funds.find('donations', { institution, businessDay: { $gte: p.from, $lte: p.to } }, sourceLimit);
       truncated ||= list.length >= sourceLimit;
-      for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
-        status: d.status === 'voided' ? 'voided' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
+      for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: d.status === 'voided' ? 'Donation receipts: voided (not counted in money)' : d.returnedMinor ? (d.returnedMinor >= d.amountMinor ? 'Donation receipts: payment reversed (not realised)' : 'Donation receipts: part of the payment returned') : d.replaces ? 'Donation receipts: reissued after a correction' : 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
+        refundMinor: d.status === 'voided' ? 0 : d.returnedMinor ?? 0, status: d.status === 'voided' ? 'voided' : d.returnedMinor && d.returnedMinor >= d.amountMinor ? 'refunded' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
         fund: d.fund.name, party: d.donorKind === 'anonymous' ? 'Anonymous donor' : d.donorDisplay, reference: d.paymentReference, photoHref: d.image ? '/temple/donations/receipts/' + encodeURIComponent(d.id) + '/image?v=' + d.image.version : undefined, recordHref: '/temple/donations/receipts/' + encodeURIComponent(d.id),
-        note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
+        note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', ...(d.returns ?? []).map(x => 'Returned ₹' + (x.amountMinor / 100).toFixed(2) + ' on ' + x.effectiveOn + ' (' + x.type.replace('_', ' ') + ', ref ' + x.reference + ')'), d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
     }
     if (p.types.includes('hundi')) {
       const list = await options.funds.find('openings', { institution, openedAt: { $gte: istStart(p.from), $lte: istEnd(p.to) } }, sourceLimit);
@@ -435,6 +437,37 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, lines: groups.lines.length, netMinor: totals.netMinor, truncated, ministry }));
       return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: await preparer(session, t.id, op.actor.personId), ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
+    },
+    // Donation and hundi reports (src/fund-reports.ts): one read of the temple's own fund records for a period; temple staff only (the Ministry reads figures through its own page).
+    async fundReport(session: string, kind: FundReportKind, from: string, to: string): Promise<{ report: FundReport; data: FundReportData; by: string }> {
+      const op = await operation(session, 'reports.funds.read');
+      const a = op.actor.assignment;
+      if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      const f = options.funds;
+      if (!f) return refuse(op, 'not_available', 404, place);
+      const inst = { institution: t.id };
+      const [donations, openings, boxes, remittances, valuables, alerts] = await Promise.all([
+        f.find('donations', { ...inst, businessDay: { $gte: from, $lte: to } }, sourceLimit), f.find('openings', { ...inst, openedAt: { $gte: istStart(from), $lte: istEnd(to) } }, sourceLimit),
+        f.find('boxes', inst, 2000), f.find('remittances', { ...inst, depositedOn: { $gte: from, $lte: to } }, sourceLimit), f.find('valuables', inst, sourceLimit), f.find('alerts', inst, 5000)]);
+      // Money that came back is counted in the period it took effect, whatever day the receipt was made (a later adjustment never rewrites an earlier period).
+      const withReturns = await f.find('donations', { ...inst, returnedMinor: { $gte: 1 } }, sourceLimit);
+      const adj = withReturns.flatMap(d => (d.returns ?? []).filter(r => r.effectiveOn >= from && r.effectiveOn <= to).map(r => ({ d, amountMinor: r.amountMinor, effectiveOn: r.effectiveOn })));
+      // Names for people and counters (never a login or a counter code).
+      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'ticketing-administrator', 'hundi-administrator', 'cashier', 'accountant', 'finance-approver', 'hundi-counter', 'asset-custodian', 'access-administrator']).catch(() => ({} as Record<string, { name: string; personId?: string; login?: string }[]>)) ?? {};
+      const people = new Map<string, string>();
+      for (const list of Object.values(holders)) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
+      const counterNames = new Map<string, string>();
+      for (const id of new Set(donations.map(x => x.counter).filter(c => c && c !== 'online'))) {
+        const c = await options.devices?.counter(t.id, id).catch(() => null);
+        if (c) counterNames.set(id, c.name.replace(/\b(?:syn-)?counter-0*(\d+)(?:-[a-z][a-z0-9-]*)?\b/gi, 'Counter $1'));
+      }
+      const data: FundReportData = { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: op.at.toISOString(), today: istDay(op.at), donations, adj, openings, boxes, remittances,
+        valuables: valuables.filter(v => v.recordedAt >= istStart(from) && v.recordedAt <= istEnd(to) || ['in_custody', 'transfer_pending', 'awaiting_custody'].includes(v.status)), alerts,
+        names: id => people.get(id) ?? 'A staff member', counters: id => id === 'online' ? 'Online booking' : counterNames.get(id) ?? id, truncated: donations.length >= sourceLimit };
+      const report = buildFundReport(kind, data);
+      await store.record(core.event(op, 'allowed', place, t.id, { kind, from, to, rows: report.rows.length }));
+      return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
     },
     // Reports today: what came in and went out today and so far this month, per module, with the seva and darshan tickets of the day. Temple staff only (a
     // Ministry officer reads the summary of one temple at a time, never the day's lines). One evidenced read with counts and totals.

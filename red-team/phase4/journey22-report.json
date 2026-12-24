@@ -1,0 +1,113 @@
+{
+ "results": [
+  {
+   "name": "A1 on day D (the fund clock is set forward) a ₹7,777 transfer is receipted",
+   "ok": true
+  },
+  {
+   "name": "A2 on day D+1 the bank reverses it and the Executive Officer approves",
+   "ok": true
+  },
+  {
+   "name": "A3-funds funds report: day D collected 7,777.00 and returned 0; day D+1 collected 0 and returned 7,777.00 (net negative); D to D+1 returned 7,777.00 and net 0",
+   "ok": true
+  },
+  {
+   "name": "A3-methods methods report: day D collected 7,777.00 and returned 0; day D+1 collected 0 and returned 7,777.00 (net negative); D to D+1 returned 7,777.00 and net 0",
+   "ok": true
+  },
+  {
+   "name": "A3-counters counters report: day D collected 7,777.00 and returned 0; day D+1 collected 0 and returned 7,777.00 (net negative); D to D+1 returned 7,777.00 and net 0",
+   "ok": true
+  },
+  {
+   "name": "A4 the daily report shows the two days apart: collected on D, returned on D+1",
+   "ok": true
+  },
+  {
+   "name": "A5 the receipts report for D+1 lists the earlier receipt, says it is an earlier receipt whose payment was reversed, with 7,777.00 returned and 0 collected in the period",
+   "ok": true
+  },
+  {
+   "name": "A6 reconciliation and the Ministry summary agree for D+1: returned 7,777.00, net −7,777.00",
+   "ok": true
+  },
+  {
+   "name": "A7 the receipts of day D add up to the collected figure of the funds report (ties to source records)",
+   "ok": true
+  },
+  {
+   "name": "B0 a hundi box with a very long place name is registered",
+   "ok": true
+  },
+  {
+   "name": "B-daily the \"daily\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-funds the \"funds\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-counters the \"counters\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-methods the \"methods\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-receipts the \"receipts\" report saves as a PDF of 5 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-hundi the \"hundi\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-counts the \"counts\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-discrepancies the \"discrepancies\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-valuables the \"valuables\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-custody the \"custody\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-banking the \"banking\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-settlement the \"settlement\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-reconciliation the \"reconciliation\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B-ministry the \"ministry\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, a page-number footer, a Kannada-capable embedded font, and no cell clipped",
+   "ok": true
+  },
+  {
+   "name": "B15 the very long place name is printed in full (wrapped, not cut off)",
+   "ok": true
+  },
+  {
+   "name": "B16 a wide period runs to several pages for the receipts report, each page with the header row, footer and page number",
+   "ok": true
+  },
+  {
+   "name": "B17 the header row is repeated on every page of a multi-page report",
+   "ok": true
+  }
+ ],
+ "errs": []
+}
