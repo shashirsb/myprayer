@@ -1,0 +1,82 @@
+{
+ "results": [
+  {
+   "name": "A0 a count is open for the outage test",
+   "ok": true
+  },
+  {
+   "name": "A1 the object store is stopped",
+   "ok": true
+  },
+  {
+   "name": "A2 the photo upload is refused with a clear error (not a success), and nothing is recorded as attached",
+   "ok": true
+  },
+  {
+   "name": "A3 the count page does not claim a photo and still works (the count can go on without it)",
+   "ok": true
+  },
+  {
+   "name": "A4 the object store is running again",
+   "ok": true
+  },
+  {
+   "name": "A5 the retry after recovery works and attaches the photo",
+   "ok": true
+  },
+  {
+   "name": "A6 repeating the same upload adds no second photo: exactly one stored photo for this count, and the attempt made during the outage left nothing behind (removed)",
+   "ok": false,
+   "info": "[1,[\"deleting\",\"referenced\"],200]"
+  },
+  {
+   "name": "B1 a gift is requested and waits for payment: no receipt exists yet",
+   "ok": true
+  },
+  {
+   "name": "B2 a confirmation for a payment that does not exist is refused and issues nothing",
+   "ok": true
+  },
+  {
+   "name": "B3 the late confirmation issues one receipt; repeated confirmations return the same receipt and add none",
+   "ok": true
+  },
+  {
+   "name": "B4 a payment that failed issues no receipt, and a confirmation arriving after the failure issues none either",
+   "ok": true
+  },
+  {
+   "name": "B5 the same request key again returns the same payment request, not a second one",
+   "ok": true
+  },
+  {
+   "name": "C1 the connection dropped after sending; the retry with the same key gives the receipt (made once, or made now) and repeating it gives the same number, never a second receipt",
+   "ok": true
+  },
+  {
+   "name": "C2 with the network off the page says what happened (no false success) and no receipt is made",
+   "ok": true
+  },
+  {
+   "name": "D1 a payment return is waiting for the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "D2 after the restart the request is either still waiting with nothing posted, or decided with the money posted exactly once",
+   "ok": true
+  },
+  {
+   "name": "D3 deciding again after the restart ends with approved and exactly one journal entry (no lost entry, no duplicate)",
+   "ok": true
+  },
+  {
+   "name": "D4 the receipt shows the amount that came back once (2,231.00), not twice",
+   "ok": true
+  },
+  {
+   "name": "D5 a further repeat is refused or replayed and changes nothing",
+   "ok": true
+  }
+ ],
+ "errs": []
+}
