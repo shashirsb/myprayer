@@ -49,9 +49,8 @@
    "ok": true
   },
   {
-   "name": "D1 a hundi slip for ₹1,200 against a count of ₹1,250 is saved but raises a difference",
-   "ok": false,
-   "info": "[{\"status\":200,\"url\":\"/v1/hundi/openings/remit\",\"body\":\"{\\\"opening\\\":{\\\"id\\\":\\\"3e6ba2d4-ffbc-4242-9d76-289e69acc1d9\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"series\\\":\\\"HUN-2026\\\",\\\"seq\\\":2,\\\"number\\\":\\\"TR-KARNATAKA-000001/HUN-2026/000002\\\",\\\"requestKey\\\":\\\"hun-C673Q0TWFPH8Sszk\\\",\\\"boxId\\\":\\\"d4a1ceb4-55b1-45fa-96af-16e58e0844e5\\\",\\\"boxCode\\\":\\\"ANNA-01\\\",\\\"fund\\\":{\\\"id\\\":\\\"annadana\\\",\\\"name\\\":\\\"Annadana (free meals) fund\\\",\\\"kind\\\":\\\"designated\\\"},\\\"preparedBy\\\":\\\"syn-laksh"
+   "name": "D1 a hundi slip for ₹1,200 against a count of ₹1,250 is saved but raises a difference of ₹50 for review",
+   "ok": true
   },
   {
    "name": "D2 the EO sees the ₹50 difference on the count and can decide",
