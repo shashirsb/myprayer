@@ -3377,6 +3377,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           } catch (error) { if (error instanceof UpiCollectRefusal) throw new AccessError(error.status, error.message); throw error; }
         }
       }
+      // Not configured here (no UPI collection service): the donation form asks first, so answer plainly instead of a 404 in the browser console.
+      if (!upiCollect && path === '/v1/upi/collect/ready' && req.method === 'POST') return respond(res, 200, { available: false, forms: [] });
       if (upiCollect && path?.startsWith('/v1/upi/collect')) {
         const actor = await access.activeActor(session);
         const institution = actor.assignment?.institution;

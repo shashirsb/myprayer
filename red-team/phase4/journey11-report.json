@@ -1,0 +1,165 @@
+{
+ "results": [
+  {
+   "name": "A1 a negative amount is refused",
+   "ok": true
+  },
+  {
+   "name": "A1 a zero amount is refused",
+   "ok": true
+  },
+  {
+   "name": "A1 text for an amount is refused",
+   "ok": true
+  },
+  {
+   "name": "A1 a fraction of a paisa is refused",
+   "ok": true
+  },
+  {
+   "name": "A1 an absurd amount is refused",
+   "ok": true
+  },
+  {
+   "name": "A1 an unknown fund is refused",
+   "ok": true
+  },
+  {
+   "name": "A1 an unknown payment mode is refused",
+   "ok": true
+  },
+  {
+   "name": "A1 a stopped fund id with odd characters is refused",
+   "ok": true
+  },
+  {
+   "name": "B1 forged number, status and time in the request are ignored or refused",
+   "ok": true
+  },
+  {
+   "name": "C1 gate verifier issues a donation: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 gate verifier banks a deposit: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 cashier banks a deposit: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 cashier decides a correction: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 administrator approves a fund online ask: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 cashier suspends online giving: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 cashier proposes a new fund: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 gate verifier registers a hundi box: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 cashier witnesses a count: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 cashier reviews a hundi exception: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 cashier proposes UPI merchant setup: refused",
+   "ok": true
+  },
+  {
+   "name": "C1 administrator decides UPI merchant setup: refused",
+   "ok": true
+  },
+  {
+   "name": "D1 confirming payment for an intent that does not exist is refused",
+   "ok": true
+  },
+  {
+   "name": "D2 a gift without a request key is refused",
+   "ok": true
+  },
+  {
+   "name": "D3 a new online gift waits for payment and has no receipt",
+   "ok": true
+  },
+  {
+   "name": "D4 a receipt number is not accepted as a verification reference",
+   "ok": true
+  },
+  {
+   "name": "D5 a payment confirmation cannot carry its own receipt number or amount",
+   "ok": true
+  },
+  {
+   "name": "E1 a receipt id that does not exist gives a clean refusal (404, or 403 that does not reveal whether it exists), never a 500",
+   "ok": true
+  },
+  {
+   "name": "E1 an id with script characters gives a clean refusal (404, or 403 that does not reveal whether it exists), never a 500",
+   "ok": true
+  },
+  {
+   "name": "E1 an opening id that does not exist gives a clean refusal (404, or 403 that does not reveal whether it exists), never a 500",
+   "ok": true
+  },
+  {
+   "name": "E1 a remittance id that does not exist gives a clean refusal (404, or 403 that does not reveal whether it exists), never a 500",
+   "ok": true
+  },
+  {
+   "name": "E2 the gate verifier cannot get the journal export",
+   "ok": true
+  },
+  {
+   "name": "E2 the gate verifier cannot get the collection register CSV",
+   "ok": true
+  },
+  {
+   "name": "E2 the gate verifier cannot get donation reports",
+   "ok": true
+  },
+  {
+   "name": "E2 the gate verifier cannot get the hundi page",
+   "ok": true
+  },
+  {
+   "name": "E2 the gate verifier cannot get the funds page",
+   "ok": true
+  },
+  {
+   "name": "E3 the District Commissioner cannot issue a donation receipt at a temple",
+   "ok": true
+  },
+  {
+   "name": "F1 many verification attempts in a minute are slowed down (429)",
+   "ok": true
+  },
+  {
+   "name": "G1 twenty gifts at the same instant all succeed with twenty different numbers",
+   "ok": true
+  },
+  {
+   "name": "G2 receipt numbers on the page have no gaps and no repeats",
+   "ok": true
+  },
+  {
+   "name": "G3 after all the refused attempts the only new receipts are the 20 concurrent ones",
+   "ok": true
+  }
+ ],
+ "errs": []
+}
