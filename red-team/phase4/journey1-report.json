@@ -1,0 +1,29 @@
+{
+ "results": [
+  {
+   "name": "B15 Donations and hundi now shows Open",
+   "ok": true
+  },
+  {
+   "name": "C1 the administrator now has Donations and hundi pages",
+   "ok": true
+  },
+  {
+   "name": "C2 Accommodation, Food and prasada and the other modules are still not open",
+   "ok": true
+  },
+  {
+   "name": "C3 the Donations page opens and says what to do next (guided setup)",
+   "ok": true
+  },
+  {
+   "name": "C4 a worker without a fund role does not get the donation pages",
+   "ok": true
+  },
+  {
+   "name": "D1 no unexpected console or network errors",
+   "ok": true
+  }
+ ],
+ "errs": []
+}

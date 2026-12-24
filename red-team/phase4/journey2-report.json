@@ -1,0 +1,86 @@
+{
+ "results": [
+  {
+   "name": "A1 the Funds page lists the starter funds with their purpose, income account and status",
+   "ok": true
+  },
+  {
+   "name": "A2 General fund cannot be stopped (no stop link on it)",
+   "ok": true
+  },
+  {
+   "name": "A3 the Online giving section starts with every fund at the counter only",
+   "ok": true
+  },
+  {
+   "name": "B1 the Hundi administrator proposes \"Vidya fund\"",
+   "ok": true
+  },
+  {
+   "name": "B2 the new fund shows \"waiting for EO\" and is not offered to counter staff yet",
+   "ok": true
+  },
+  {
+   "name": "B3 a second fund with the same name (different spacing and case) is refused",
+   "ok": true
+  },
+  {
+   "name": "B4 a fund with an income account already in use is refused",
+   "ok": true
+  },
+  {
+   "name": "B5 the administrator cannot approve (API refused)",
+   "ok": true
+  },
+  {
+   "name": "B6 the EO sees the waiting request with who asked",
+   "ok": true
+  },
+  {
+   "name": "B7 the EO approves the new fund",
+   "ok": true
+  },
+  {
+   "name": "B8 counter staff are now offered \"vidya\" in the donation form",
+   "ok": true
+  },
+  {
+   "name": "C1 the administrator asks to rename Annadana",
+   "ok": true
+  },
+  {
+   "name": "C2 the EO approves the new name",
+   "ok": true
+  },
+  {
+   "name": "C3 the administrator asks to stop Goshala",
+   "ok": true
+  },
+  {
+   "name": "C4 the EO approves the stop",
+   "ok": true
+  },
+  {
+   "name": "C5 staff no longer see the stopped fund, and see the renamed one",
+   "ok": true
+  },
+  {
+   "name": "C6 the Funds page shows Goshala stopped and the earlier changes (history kept)",
+   "ok": true
+  },
+  {
+   "name": "C7 Goshala can be used again after the EO approves",
+   "ok": true
+  },
+  {
+   "name": "C8 a cashier cannot propose a fund (API refused)",
+   "ok": true
+  }
+ ],
+ "errs": [
+  "409 https://localhost:8232/v1/funds/heads",
+  "409 https://localhost:8232/v1/funds/heads",
+  "403 https://localhost:8232/v1/funds/heads/decide",
+  "403 https://localhost:8232/v1/funds/heads"
+ ]
+}
