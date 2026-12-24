@@ -35,9 +35,8 @@ path('Refund', 'Match the payment and refund amount. Every refund needs a financ
 path('Admission exception', 'Compare the scan time with the booked window. A held scan still needs a decision.', ['Review scan','exception-approve exception-reject'], ['Resolve held scan if needed','quarantine-resolve']);
 path('Bank settlement', 'Compare the statement reference and amount with the movement before confirming or excluding a line.', ['Import','bank-import'], ['Match','bank-match bank-rematch bank-exclude'], ['Confirm','bank-confirm bank-reject']);
 path('Donation', 'Match the receipt, fund and deposit reference. Check the remittance decision before closing the collection.', ['Receipt','donation-issue donation-print'], ['Deposit','remittance-record'], ['Review','remittance-accept remittance-reject']);
-path('Receipt correction', 'Find the original receipt and check earlier corrections before replacing or voiding it.', ['Request','correction-reissue correction-void return-request'], ['Decision','correction-approve correction-reject'], ['Link a new payment','return-link']);
-path('Hundi', 'Check the box seal and opening reference. Confirm the witness status before finalising the count.', ['Open','box-open'], ['Count','hundi-count'], ['Witness','hundi-witness'], ['Finalise','hundi-finalize'], ['Deposit','hundi-remit']);
-path('Hundi schedule', 'Check the box, the interval and the first date. A schedule only says when a box should be opened; it never opens one.', ['Propose','schedule-propose banking-propose'], ['Decision','schedule-approve schedule-reject']);
+path('Receipt correction', 'Find the original receipt and check earlier corrections before replacing or voiding it.', ['Request','correction-reissue correction-void return-request'], ['Decision','correction-approve correction-reject return-link']);
+path('Hundi', 'Check the box seal and opening reference. Confirm the witness status before finalising the count.', ['Open','box-open schedule-propose banking-propose schedule-approve schedule-reject'], ['Count','hundi-count'], ['Witness','hundi-witness'], ['Finalise','hundi-finalize'], ['Deposit','hundi-remit']);
 path('Valuables', 'Match the register entry to the item, custodian and latest valuation.', ['Custody','valuable-custody'], ['Value','valuable-value'], ['Verification','valuable-verify']);
 path('Room setup', 'Check the facility, room capacity and nightly rate before making a room bookable.', ['Facility','facility-create'], ['Room type','roomtype-create roomtype-update'], ['Rooms','room-register']);
 path('Rate', 'Compare the amount and effective date with the previous rate before reviewing the proposal.', ['Proposal','rate-propose'], ['Review','rate-approve rate-reject rate-decide']);
@@ -810,7 +809,6 @@ const states = {
   Hundi: { counting:[1,1], awaiting_witness:[2,2], ready:[3,3], finalized:[4,4], remitted:[5,null] },
   'Heritage custody': { requested:[1,1], authorised:[2,2], handed_over:[3,3], issued:[4,4], return_offered:[5,5], returned:[6,null] },
   'Receipt correction': { pending:[1,1], approved:[2,null], rejected:[2,null] },
-  'Hundi schedule': { pending:[1,1], approved:[2,null], rejected:[2,null] },
   'Temple policy': { pending:[1,1], approved:[2,null], rejected:[2,null] },
   Reprint: { pending:[1,1], approved:[2,2], rejected:[2,null] },
   Refund: { pending:[1,1], processing:[3,null], refunded:[4,null], rejected:[3,null] },
@@ -837,7 +835,7 @@ const statusFields = {
   'Cash handover':'till-status', Stay:'booking-status', Housekeeping:'task-status', Supplies:'request-detail request-status kitchen-issue-status',
   'Ticket sale':'printing', 'Counter setup':'counter-status', 'Meal service':'coupon-status', Kitchen:'plan-status',
   'Temple policy':'policy-status', 'Receipt correction':'correction-status', 'Donation certificate':'certificate-status',
-  Donation:'remittance-status', Hundi:'opening-status', 'Hundi schedule':'schedule-status', Valuables:'valuable-status', 'Fund alerts':'alert-status',
+  Donation:'remittance-status', Hundi:'opening-status', Valuables:'valuable-status', 'Fund alerts':'alert-status',
   'Heritage custody':'issue-status', 'Heritage register':'heritage-status', 'Heritage inspection':'inspection-status',
   'Heritage discrepancy':'discrepancy-status', 'Admission exception':'exception-status quarantine-status', Reprint:'reprint-status',
   Refund:'refund-status', Complaint:'grievance-status grievance-detail ministry-grievance-detail', 'Lost property':'found-status',

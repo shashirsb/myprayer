@@ -1,6 +1,14 @@
 {
  "results": [
   {
+   "name": "R1 after the restart \"schedule\" is the same",
+   "ok": true
+  },
+  {
+   "name": "R1 after the restart \"fundReports\" is the same",
+   "ok": true
+  },
+  {
    "name": "R1 after the restart \"count\" is the same",
    "ok": true
   },
