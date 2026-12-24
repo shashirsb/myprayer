@@ -41,6 +41,12 @@ check('B3 the print page (A4, save as PDF) opens with the totals and a place for
 const noAccess = await ravi.evaluate(async url => (await fetch(url, { credentials: 'same-origin' })).status, `/temple/reports/register?report=summary&module=donations&${month}`);
 check('B4 the gate verifier cannot open the register', noAccess >= 400 || noAccess === 302, noAccess);
 // C. Who sees what is waiting
+// Leave a count waiting for a witness so the EO's list has something to show.
+{ const lak = await as(b, 'lakshmi', errs); await go(lak, '/temple/hundi');
+  const href = await lak.evaluate(() => { for (const a of document.querySelectorAll('a[href$="/open"]')) { let n = a; while (n.parentElement && n.parentElement.querySelectorAll('a[href$="/open"]').length === 1) n = n.parentElement; if (/Box MAIN-01(?![A-Z0-9-])/.test(n.innerText)) return a.getAttribute('href'); } return null; });
+  if (href) { await go(lak, href); const posts = []; const { submit, watchPosts } = await import('./lib4.mjs'); watchPosts(posts)(lak);
+    await submit(lak, posts, 'form[data-form=box-open]', { sealFound: (await lak.evaluate(() => document.body.innerText.match(/Seal on record: (SL-[0-9A-Z]+)/)?.[1] ?? '')), sealIntact: 'yes' });
+    await submit(lak, posts, 'form[data-form=hundi-count]', { 'lines.n100': '3' }); } }
 await go(eo, '/temple'); await shot(eo, 'C1-eo-home'); const home = await body(eo);
 for (const [label, re] of [['hundi counts waiting for a witness', /Hundi counts awaiting witness/], ['hundi counts in progress', /Hundi counts in progress/], ['hundi counts needing a decision', /Hundi counts needing a decision/], ['donations not yet banked', /Unremitted donations/], ['approvals waiting for the EO (services to open, deposit differences, corrections)', /Do this first|Also waiting for you/]]) check(`C1 the EO home lists ${label}`, re.test(home), home.slice(0, 300));
 await go(arjun, '/temple/donations/reconcile'); const rt = await body(arjun);

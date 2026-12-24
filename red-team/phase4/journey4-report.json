@@ -90,8 +90,7 @@
   },
   {
    "name": "C5 an anonymous gift is accepted and paid",
-   "ok": false,
-   "info": ""
+   "ok": true
   },
   {
    "name": "C6 an amount below the minimum is refused with a plain message",
@@ -103,8 +102,7 @@
   },
   {
    "name": "D1 a failed payment issues no receipt; retrying and paying issues one; a duplicate callback adds none",
-   "ok": false,
-   "info": "{\"f1\":\"failed\",\"same\":true}"
+   "ok": true
   },
   {
    "name": "E1 the EO stops online giving of Annadana at once",

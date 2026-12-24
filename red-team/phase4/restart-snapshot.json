@@ -1,19 +1,19 @@
 {
- "count": "55",
- "total": "21,475.00",
+ "count": "34",
+ "total": "21,155.00",
  "verify": {
   "status": "valid",
-  "number": "TR-KARNATAKA-000001/DON-2026/000056",
+  "number": "TR-KARNATAKA-000001/DON-2026/000035",
   "valid": true
  },
- "openings": 15,
+ "openings": 4,
  "photo": {
-  "id": "607f0e0f-dc8e-4034-8e52-565ed9a1b329",
+  "id": "839a49f4-42b3-4f43-bc69-bba0bcdb1ceb",
   "status": 200,
   "size": 2917
  },
- "hundiBoxes": 32,
- "unbanked": "Bank 43 donations|not banked yet|not banked yet",
+ "hundiBoxes": 6,
+ "unbanked": "Bank 22 donations|not banked yet|not banked yet",
  "onlineOn": 3,
  "balanced": true
 }

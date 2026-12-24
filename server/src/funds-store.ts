@@ -84,6 +84,8 @@ export type HundiOpening = {
   // It is only a working copy: it never reaches the witness, the books or the totals, and it is cleared when the count is sent.
   draft?: { lines: Record<string, number>; totalMinor: number; finds: HundiFind[]; savedAt: string; savedBy: string };
   witnesses: HundiWitness[]; exceptions: HundiException[];
+  // Red Team Phase 4: a recount never overwrites the first count: each superseded count is kept here with who signed it and why it was set aside.
+  countHistory?: { lines: Record<string, number>; totalMinor: number; countedAt: string; countedBy: string; witnesses: HundiWitness[]; supersededAt: string; reason: string }[];
   finalizedAt?: string; finalizedBy?: string; newSeal?: string;
   remittance?: { reference: string; depositedOn: string; amountMinor: number; varianceMinor: number; status: 'matched' | 'variance_review' | 'variance_accepted'; by: string; at: string };
   // Stable identifier of the printable count and remittance acknowledgement, assigned at finalization.

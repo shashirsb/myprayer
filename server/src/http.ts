@@ -1175,7 +1175,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return res.end(page);
       }
       // Red Team Phase 4: donation receipt verification by the private reference printed on the receipt (no donor or amount; rate limited).
-      if (req.method === 'GET' && funds && path && (/^\/verify\/receipt\/[^/]+$/.test(path) || path === '/v1/public/receipts/verify')) {
+      if (req.method === 'GET' && funds && path && (/^\/verify\/receipt\/[^/]+$/.test(path) || (path === '/v1/public/receipts/verify' && new URLSearchParams(req.url?.split('?')[1]).has('ref')))) {
         const ref = path === '/v1/public/receipts/verify' ? (new URLSearchParams(req.url?.split('?')[1]).get('ref') ?? '') : decodeURIComponent(path.split('/')[3]);
         const v = await funds.donations.verifyPublic(ref.slice(0, 80), req.socket?.remoteAddress ?? '');
         const status = 'limited' in v ? 429 : v.valid ? 200 : 404, headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...('limited' in v ? { 'retry-after': '60' } : {}) };

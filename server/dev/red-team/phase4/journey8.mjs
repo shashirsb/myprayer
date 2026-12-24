@@ -61,7 +61,8 @@ check('D0 a counted hundi box is waiting to be banked', !!target);
 if (target) {
   const day = new Date().toISOString().slice(0, 10);
   pp = await submit(arjun, posts, 'form[data-form=hundi-remit]', { reference: 'HSLIP-' + Date.now(), depositedOn: day, amount: '1200' });
-  check('D1 a hundi slip for ₹1,200 against a count of ₹1,250 is saved but raises a difference', pp.some(x => x.status < 300) && /varian|differ/i.test(JSON.stringify(pp)), JSON.stringify(pp).slice(0, 500));
+  await go(arjun, target); const rem = await arjun.evaluate(() => { const d = document.querySelector('[data-hundi-remittance]'); return d ? d.getAttribute('data-hundi-remittance') + ' ' + d.getAttribute('data-variance') : 'none'; });
+  check('D1 a hundi slip for ₹1,200 against a count of ₹1,250 is saved but raises a difference of ₹50 for review', pp.some(x => x.status < 300) && rem === 'variance_review -5000', rem);
   await go(eo, target); const ht = await body(eo);
   check('D2 the EO sees the ₹50 difference on the count and can decide', /50/.test(ht) && (await eo.$('form[data-form=exception-accept],form[data-form=hundi-variance-accept],form[data-form=exception-recount]')) != null, ht.slice(-700));
   console.log('D2 forms', JSON.stringify(await eo.evaluate(() => [...document.querySelectorAll('form[data-form]')].map(f => f.getAttribute('data-form')))));

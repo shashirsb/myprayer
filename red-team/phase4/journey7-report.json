@@ -78,7 +78,8 @@
   },
   {
    "name": "B10 the history keeps the first count, the dispute and the recount (nothing overwritten)",
-   "ok": true
+   "ok": false,
+   "info": "to be banked\nAccountant\nMore details: all counts, alerts, rules, valuables register\n\nmytemple · Karnataka HRI&CE · local synthetic build\n\n‹\n1 of 2\n›\n×\nBox GOSH-01\n\nClosed, not banked yet\n\nOpen\nCount\nWitness\nReseal\nBank\nLakshmi Gowda counted\n\n₹2,150\n\nCount\nNote or coin\tHow many\tValue\n₹500 note\t4\t₹2,000\n₹100 note\t1\t₹100\n₹10 note\t5\t₹50\nCount\nHUN-2026/000003 Copy\nNow\nClosed, not banked yet\nOpened\n24 Dec 2026, 9:09 am IST by Lakshmi Gowda\nSeal\nSL-300100, whole\nCounted again\n1 time\nNew seal\nSL-300200\n"
   }
  ],
  "errs": []

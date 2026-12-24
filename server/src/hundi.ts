@@ -282,7 +282,8 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
         const exceptions = o.exceptions.map(x => x.id === e.id ? decided : x);
         if (e.kind === 'witness_dispute' && decision === 'recount') {
           if (o.status !== 'awaiting_witness' && o.status !== 'ready') throw new FundRefusal('invalid_opening_state', 409, { status: o.status });
-          await save(tx, o, { exceptions, status: 'counting', witnesses: [], recounts: o.recounts + 1 }, ['count']);
+          await save(tx, o, { exceptions, status: 'counting', witnesses: [], recounts: o.recounts + 1,
+            countHistory: [...(o.countHistory ?? []), ...(o.count ? [{ lines: o.count.lines, totalMinor: o.count.totalMinor, countedAt: o.count.countedAt, countedBy: o.count.countedBy, witnesses: o.witnesses, supersededAt: at, reason: reason! }] : [])] }, ['count']);
         } else if (e.kind === 'remittance_variance') {
           if (o.status !== 'finalized' || !o.remittance) throw new FundRefusal('invalid_opening_state', 409, { status: o.status });
           const remittanceId = await remittanceFor(tx, o);

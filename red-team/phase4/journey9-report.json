@@ -53,7 +53,5 @@
    "ok": true
   }
  ],
- "errs": [
-  "404 https://localhost:8232/v1/upi/collect/ready"
- ]
+ "errs": []
 }

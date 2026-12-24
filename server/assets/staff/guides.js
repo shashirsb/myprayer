@@ -94,7 +94,7 @@ export const topics = {
   'counter': ['Ticket sale', 'Cash handover', 'Reprint', 'Release reservation'],
   'gate': ['Admission exception', 'Gate enrolment', 'Gate access'],
   'refunds': ['Refund', 'Bank settlement'],
-  'funds': ['Donation', 'Hundi', 'Hundi register', 'Funds', 'Receipt correction', 'Valuables', 'Count discrepancy', 'Donation certificate', 'Valuable transfer', 'Valuable disposal', 'Fund alerts', 'Endowment', 'Appraisal evidence', 'Ornament photos'],
+  'funds': ['Donation', 'Hundi', 'Hundi register', 'Funds', 'Online giving', 'Receipt correction', 'Valuables', 'Count discrepancy', 'Donation certificate', 'Valuable transfer', 'Valuable disposal', 'Fund alerts', 'Endowment', 'Appraisal evidence', 'Ornament photos'],
   'accommodation': ['Stay', 'Housekeeping', 'Room setup', 'Rate', 'Room maintenance', 'Guest identity', 'Room block', 'Room deposit', 'Booking cancellation', 'Printed slip', 'Test payment'],
   'prasada': ['Meal service', 'Rate', 'Kitchen', 'Kitchen stock', 'Meal availability', 'Meal dispatch', 'Coupon cancellation', 'Printed slip', 'Test payment'],
   'stores': ['Supplies', 'Purchase', 'Invoice', 'Stock transfer', 'Stock count', 'Stock quality', 'Vendor register'],

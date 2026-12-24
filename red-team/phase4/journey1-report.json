@@ -90,11 +90,8 @@
   },
   {
    "name": "D1 no unexpected console or network errors",
-   "ok": false,
-   "info": "[\"403 https://localhost:8232/temple/modules\"]"
+   "ok": true
   }
  ],
- "errs": [
-  "403 https://localhost:8232/temple/modules"
- ]
+ "errs": []
 }

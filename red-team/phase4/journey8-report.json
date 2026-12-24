@@ -6,8 +6,7 @@
   },
   {
    "name": "A2 a cash deposit of ₹2,000 against cash receipts totalling more is saved but flagged as different",
-   "ok": false,
-   "info": "{\"n\":0,\"p\":[{\"status\":400,\"url\":\"/v1/funds/remittances\",\"body\":\"{\\\"error\\\":\\\"receipts_required\\\"}\"}],\"kindEls\":[\"select-one:bank_deposit\"]}"
+   "ok": true
   },
   {
    "name": "A3 those cash receipts leave the \"not banked\" list once they are in a deposit",
@@ -35,8 +34,7 @@
   },
   {
    "name": "C1 one settlement of ₹14,205 for the UPI, card and transfer receipts is saved with no difference",
-   "ok": false,
-   "info": "{\"n\":7,\"p\":[{\"status\":201,\"url\":\"/v1/funds/remittances\",\"body\":\"{\\\"remittance\\\":{\\\"id\\\":\\\"82b22d9b-327a-46bd-945e-7a877cbe3169\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"reference\\\":\\\"STL-1798080103683\\\",\\\"kind\\\":\\\"settlement\\\",\\\"depositedOn\\\":\\\"2026-12-24\\\",\\\"amountMinor\\\":1420500,\\\"receiptIds\\\":[\\\"9f530550-89dc-4eb7-9c4f-dd803f7e9ea7\\\",\\\"556f6b18-a5fa-454a-829d-477fa309fd52\\\",\\\"5db11b32-b126-4c12-9d4d-5873ed877167\\\",\\\"2e857785-43f6-4f5c-a855-c36dfea25b92\\\",\\\"f18e57b8-faaa"
+   "ok": true
   },
   {
    "name": "C2 the cheque deposit of ₹3,100 is saved",
@@ -53,7 +51,7 @@
   {
    "name": "D1 a hundi slip for ₹1,200 against a count of ₹1,250 is saved but raises a difference",
    "ok": false,
-   "info": "[{\"status\":200,\"url\":\"/v1/hundi/openings/remit\",\"body\":\"{\\\"opening\\\":{\\\"id\\\":\\\"5b20ffe3-9284-45aa-bfbf-ebffc73ead16\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"series\\\":\\\"HUN-2026\\\",\\\"seq\\\":14,\\\"number\\\":\\\"TR-KARNATAKA-000001/HUN-2026/000014\\\",\\\"requestKey\\\":\\\"hun-rs3ZQLT_MWC5PLrN\\\",\\\"boxId\\\":\\\"8d2a3464-c392-4726-be1f-9c860c4e9c9a\\\",\\\"boxCode\\\":\\\"GOSH-01T\\\",\\\"fund\\\":{\\\"id\\\":\\\"goshala\\\",\\\"name\\\":\\\"Goshala fund\\\",\\\"kind\\\":\\\"designated\\\"},\\\"preparedBy\\\":\\\"syn-lakshmi-gowda\\\",\\\""
+   "info": "[{\"status\":200,\"url\":\"/v1/hundi/openings/remit\",\"body\":\"{\\\"opening\\\":{\\\"id\\\":\\\"3e6ba2d4-ffbc-4242-9d76-289e69acc1d9\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"series\\\":\\\"HUN-2026\\\",\\\"seq\\\":2,\\\"number\\\":\\\"TR-KARNATAKA-000001/HUN-2026/000002\\\",\\\"requestKey\\\":\\\"hun-C673Q0TWFPH8Sszk\\\",\\\"boxId\\\":\\\"d4a1ceb4-55b1-45fa-96af-16e58e0844e5\\\",\\\"boxCode\\\":\\\"ANNA-01\\\",\\\"fund\\\":{\\\"id\\\":\\\"annadana\\\",\\\"name\\\":\\\"Annadana (free meals) fund\\\",\\\"kind\\\":\\\"designated\\\"},\\\"preparedBy\\\":\\\"syn-laksh"
   },
   {
    "name": "D2 the EO sees the ₹50 difference on the count and can decide",
