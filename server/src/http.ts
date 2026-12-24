@@ -33,7 +33,7 @@ import { assignTicketsGuide, catalogueGuide, devicesGuide, escalatedNote, gateGu
 import type { CatalogueViewer } from './eticket-pages.ts';
 import type { Readiness } from './module-milestones.ts';
 import type { TempleCaps } from './temple.ts';
-import type { Panel } from './drawer.ts';
+import { Panel } from './drawer.ts';
 import { firstHiresPage, firstHiresUrl } from './first-hires.ts';
 import { verificationPage } from './workflow-verification.ts';
 import { drawer as panel, drawer as buildPanel, escapeHtml } from './drawer.ts';
@@ -81,6 +81,8 @@ import { createHash, randomUUID as printKey } from 'node:crypto';
 import type { makeFunds } from './funds.ts';
 import { traceFund } from './funds.ts';
 import type { makeHundi } from './hundi.ts';
+import type { FundOnlineService } from './fund-online.ts';
+import { onlineSection, onlineDcCards } from './fund-online-view.ts';
 import type { FundCorrections } from './fund-corrections.ts';
 import type { FundImages } from './fund-images.ts';
 import type { FundCertificates } from './fund-certificates.ts';
@@ -391,7 +393,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>, printAgents?: ReturnType<typeof makePrintAgents>,
   // Fund collection (docs/modules/fund-collection.md): donations, reconciliation, hundi. Off when not wired.
   funds?: { donations: ReturnType<typeof makeFunds>; hundi: ReturnType<typeof makeHundi>; corrections?: FundCorrections; images?: FundImages; certificates?: FundCertificates;
-    valuables?: FundValuables; alerts?: FundAlerts; books?: ReturnType<typeof makeFundBooks>; heads?: FundHeads;
+    valuables?: FundValuables; alerts?: FundAlerts; books?: ReturnType<typeof makeFundBooks>; heads?: FundHeads; online?: FundOnlineService;
     // Local demo only: show how to start with seeded sample data, and allow tests to run the alert sweep on demand.
     demoSeedHint?: boolean; devAlertSweep?: boolean },
   // Accommodation and food/prasada (docs/modules/accommodation-prasada.md). Off when not wired.
@@ -1970,7 +1972,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (b === 'funds' && funds.heads && caps.fundHeads && (!d || ['rename', 'stop', 'restart'].includes(d)) && !e) {
             const v = await funds.heads.view(session);
             const people = await fundPeople(session, { id: v.temple.id, stateScope: '', jurisdiction: v.temple.jurisdiction ?? '' }, !!active.eoFinal);
-            const main = fundsPage(v, name, people);
+            const online = funds.online && v.can.propose || funds.online && v.can.decide ? await funds.online.view(session).catch(() => null) : null;
+            const main = fundsPage(v, name, people, online ? onlineSection(online, people) : '');
             if (!c) return page(main);
             if (c === 'new' && !d) return v.can.propose ? page(main, newFundDrawer(v, people)) : page(main);
             const fund = v.funds.find(x => x.id === decodeURIComponent(c));
@@ -2751,7 +2754,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const view = await funds.donations.ministryView(session, institution => funds.hundi.openingsFor(institution));
           const escalated = funds.alerts ? await Promise.all(view.rows.map(async r => ({ temple: r.temple.name, alerts: await funds.alerts!.escalated(r.temple.id) }))) : [];
           const peopleFor = Object.fromEntries(await Promise.all(view.rows.slice(0, 50).map(async r => [r.temple.id, await fundPeople(session, { id: r.temple.id, stateScope: view.scope.stateScope, jurisdiction: r.temple.jurisdiction })] as const)));
-          return page(ministryFundsPage(view, escalated, active.permissions.includes('finance.oversight.read'), peopleFor));
+          const dcWaiting = funds.online ? await funds.online.waitingForDc(session).catch(() => []) : [];
+          const dcCards = onlineDcCards(dcWaiting.map(o => ({ ...o, templeName: view.rows.find(r => r.temple.id === o.institution)?.temple.name })), Object.assign({}, ...Object.values(peopleFor)));
+          const ministryHtml = ministryFundsPage(view, escalated, active.permissions.includes('finance.oversight.read'), peopleFor);
+          return page(dcCards ? new Panel({ ...ministryHtml.options, body: ministryHtml.options.body.replace('<div class="fund-temples">', dcCards + '<div class="fund-temples">') }) : ministryHtml);
         }
         if (a === 'hospitality' && b === 'rules') {
           if (!hospitality || !caps.hospitality) return notFound();
@@ -3958,6 +3964,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!funds?.books) throw new AccessError(404, 'not_found');
           const r = await funds.books.exportLedger(session, await json(req));
           return respond(res, r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/donations/ledger' });
+        }
+        case '/v1/funds/online':
+        case '/v1/funds/online/decide':
+        case '/v1/funds/online/suspend': {
+          // Red Team Phase 4: online giving per fund (src/fund-online.ts): administrator asks, EO approves, DC decides; the EO may stop one fund at once.
+          if (!funds?.online) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = path === '/v1/funds/online' ? await funds.online.propose(session, body) : path.endsWith('/decide') ? await funds.online.decide(session, body) : await funds.online.suspend(session, body);
+          return respond(res, 200, { online: result, drawerUrl: fundsListUrl });
         }
         case '/v1/funds/heads':
         case '/v1/funds/heads/decide':

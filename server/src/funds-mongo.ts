@@ -13,7 +13,7 @@ export const fundCollections: Record<Kind, string> = {
   boxes: 'hundi_boxes', openings: 'hundi_openings', valuables: 'hundi_valuables',
   corrections: 'fund_corrections', certificates: 'fund_tax_certificates', alerts: 'fund_alerts', journal: 'fund_journal', imageObjects: 'fund_image_objects', ledgerExports: 'fund_ledger_exports',
   heritageIssues: 'heritage_issues', heritageInspections: 'heritage_inspections', heritageDiscrepancies: 'heritage_discrepancies', heritageCoverages: 'heritage_coverages', heritageIncidents: 'heritage_incidents',
-  fundHeads: 'fund_heads', fundHeadRequests: 'fund_head_requests',
+  fundHeads: 'fund_heads', fundHeadRequests: 'fund_head_requests', fundOnline: 'fund_online',
 };
 const hidden = { projection: { _id: 0 } };
 // Shared filter semantics (funds-store.ts `matches`): arrays are "one of", null is "absent", {$gte,$lte} is a range.

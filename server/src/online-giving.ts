@@ -27,7 +27,8 @@ import type { TempleRecord } from './registry.ts';
 import { istDay } from './settlement.ts';
 
 export type GivingLink = {
-  funds(institution: string): { id: string; name: string; kind: 'general' | 'designated' }[];
+  // Only funds approved for online giving and not stopped (src/fund-online.ts).
+  funds(institution: string): Promise<{ id: string; name: string; kind: 'general' | 'designated' }[]>;
   moduleActive(institution: string): Promise<boolean>;
   issue(input: { institution: string; fund: string; amountMinor: number; reference: string; source?: 'simulated' | 'gateway'; donorKind: 'named' | 'anonymous'; name?: string; phone?: string; by: string; requestKey: string; synthetic?: boolean },
     evidence: (receipt: DonationReceipt) => EvidenceInput): Promise<{ receipt: DonationReceipt; replayed: boolean } | { error: string }>;
@@ -153,7 +154,7 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
       const s = await dc.templeSettings(temple.id);
       const taken = (await store.find('sponsorships', { institution: temple.id, live: true }, 2000)).map(x => ({ kind: x.kind, on: x.on }));
       return { temple: { registryCode: temple.registryCode, name: temple.name }, open: s.settings.eHundi && await link().moduleActive(temple.id) && (!options.production || s.productionReady),
-        funds: link().funds(temple.id), rules: { minRupees: s.settings.givingMinRupees, maxRupees: s.settings.givingMaxRupees, pledgeMaxInstalments: s.settings.pledgeMaxInstalments, policy: s.policy.source },
+        funds: await link().funds(temple.id), rules: { minRupees: s.settings.givingMinRupees, maxRupees: s.settings.givingMaxRupees, pledgeMaxInstalments: s.settings.pledgeMaxInstalments, policy: s.policy.source },
         sponsorshipKinds: sponsorshipKindLabels.filter(([k]) => s.settings.sponsorshipKinds.includes(k)).map(([k, label]) => ({ kind: k, label })), taken, simulator: !!options.simulator && !options.production,
         upiPay: !options.production && !!(await options.upi?.()?.ready({ personId: PUBLIC_ACTOR, institution: temple.id }))?.available };
     },
@@ -162,7 +163,7 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
       const action = 'giving.online.give';
       const temple = await templeOf(code, action);
       const s = await precheck(temple, action);
-      const fund = link().funds(temple.id).find(f => f.id === body.fund);
+      const fund = (await link().funds(temple.id)).find(f => f.id === body.fund);
       const amount = rupees(body.amount);
       const { donorKind, name } = donorOf(body);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
@@ -241,7 +242,7 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
       const action = 'giving.pledge.create';
       const temple = await templeOf(code, action);
       const s = await precheck(temple, action);
-      const fund = link().funds(temple.id).find(f => f.id === body.fund);
+      const fund = (await link().funds(temple.id)).find(f => f.id === body.fund);
       const total = rupees(body.total), parts = rupees(body.instalments);
       const phone = typeof body.phone === 'string' ? body.phone.replace(/[\s-]/g, '') : '';
       const { donorKind, name } = donorOf(body);
@@ -306,7 +307,7 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
       const { donorKind, name } = donorOf(body);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       const today = istDay(dc.clock());
-      const funds = link().funds(temple.id);
+      const funds = await link().funds(temple.id);
       const fund = kind ? (funds.find(f => f.id === sponsorshipFund[kind]) ?? funds.find(f => f.kind === 'general'))! : null;
       const invalid = !requestKey ? 'request_key_required' : !kind ? 'invalid_kind' : !on || on <= today || on > addDays(today, 366) ? 'invalid_date'
         : amount === null || !amountIn(s.settings, amount * 100) ? 'amount_out_of_range'
@@ -339,7 +340,7 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
       const { temple, place } = await dc.ownTemple(op, [PROPOSE]);
       await dc.require(op, [PROPOSE], place);
       const s = await dc.templeSettings(temple.id);
-      const fund = link().funds(temple.id).find(f => f.id === body.fund);
+      const fund = (await link().funds(temple.id)).find(f => f.id === body.fund);
       const corpus = rupees(body.corpus);
       const name = text(body.donorName, 2, 80);
       const obligationText = text(body.obligation, 5, 200);
@@ -427,7 +428,7 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
       const s = await dc.templeSettings(temple.id);
       await store.record(dc.event(op, 'allowed', place, undefined, { intents: intents.length, pledges: pledges.length, endowments: endowments.length }));
       const today = istDay(op.at);
-      return { personId: op.actor.personId, canPropose: dc.can(op, PROPOSE, place), canAccept: dc.can(op, ACCEPT, place, { initiatorPersonId: 'endowment:view', amountMinor: 0 }), funds: options.giving ? link().funds(temple.id) : [],
+      return { personId: op.actor.personId, canPropose: dc.can(op, PROPOSE, place), canAccept: dc.can(op, ACCEPT, place, { initiatorPersonId: 'endowment:view', amountMinor: 0 }), funds: options.giving ? await link().funds(temple.id) : [],
         sources: s.sources, settings: s.settings, simulator: !!options.simulator && !options.production,
         intents: intents.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 200).map(({ donorName: _n, contactDigest: _c, ...g }) => g),
         pledges: pledges.map(({ contactDigest: _c, ...p }) => ({ ...p, overdue: p.status === 'active' && p.schedule.some(x => x.status === 'due' && x.dueOn < today) })),

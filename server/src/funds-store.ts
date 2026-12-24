@@ -232,12 +232,19 @@ export type FundHeadRequest = {
   decidedBy?: string; decidedAt?: string; decisionNote?: string; eoOwn?: true; synthetic?: boolean;
 };
 
+// Red Team Phase 4: online giving of one fund (src/fund-online.ts). Off until the Executive Officer and the District Commissioner approve.
+export type FundOnline = {
+  id: string; institution: string; jurisdiction?: string; fundId: string; enabled: boolean; version: number; decidedAt?: string;
+  pending?: { enable: boolean; resume?: true; proposedBy: string; proposedAt: string; reason: string; eo?: { by: string; at: string; reason: string; own?: true } };
+  suspended?: { by: string; at: string; reason: string }; history: { at: string; by: string; what: string }[]; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: FundModule; changes: FundModuleChange; donations: DonationReceipt; donors: DonorDetail; remittances: Remittance;
   boxes: HundiBox; openings: HundiOpening; valuables: Valuable;
   corrections: Correction; certificates: TaxCertificate; alerts: FundAlert; journal: JournalEntry; imageObjects: FundImageObject; ledgerExports: FundLedgerExport;
   heritageIssues: HeritageIssue; heritageInspections: HeritageInspection; heritageDiscrepancies: HeritageDiscrepancy; heritageCoverages: HeritageCoverage; heritageIncidents: HeritageIncident;
-  fundHeads: FundHead; fundHeadRequests: FundHeadRequest;
+  fundHeads: FundHead; fundHeadRequests: FundHeadRequest; fundOnline: FundOnline;
 };
 export type Kind = keyof Kinds;
 // Natural key of each kind (the `id` field, except module settings, keyed by temple).
@@ -245,7 +252,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   modules: 'templeId', changes: 'id', donations: 'id', donors: 'id', remittances: 'id', boxes: 'id', openings: 'id', valuables: 'id',
   corrections: 'id', certificates: 'id', alerts: 'id', journal: 'id', imageObjects: 'key', ledgerExports: 'id',
   heritageIssues: 'id', heritageInspections: 'id', heritageDiscrepancies: 'id', heritageCoverages: 'id', heritageIncidents: 'id',
-  fundHeads: 'id', fundHeadRequests: 'id',
+  fundHeads: 'id', fundHeadRequests: 'id', fundOnline: 'id',
 };
 // Unique field sets. A set applies only to records that have every field (partial index semantics).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -276,6 +283,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   // TF-1: one fund per id and income account per temple; one pending request per fund.
   fundHeads: [['id'], ['institution', 'incomeCode']],
   fundHeadRequests: [['id'], ['institution', 'fundId', 'pending']],
+  fundOnline: [['id']],
 };
 // Conditions: field equals value; an array means "one of"; null means "absent".
 export type Expect = Record<string, unknown>;

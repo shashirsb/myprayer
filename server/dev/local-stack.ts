@@ -18,6 +18,7 @@ import { makeFundCertificates } from '../src/fund-certificates.ts';
 import { makeFundValuables } from '../src/fund-valuables.ts';
 import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from '../src/fund-books.ts';
+import { makeFundOnline } from '../src/fund-online.ts';
 import { loadHeads, makeFundHeads } from '../src/fund-heads.ts';
 import { makeHundi } from '../src/hundi.ts';
 import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
@@ -211,7 +212,7 @@ export async function startLocalStack(env: Env = process.env, seed: (db: Db, env
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions), online: makeFundOnline(fundStore, access, fundOptions),
     devAlertSweep: true };
   console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
   await loadHeads(fundStore);
