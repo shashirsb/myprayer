@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import { MongoClient } from 'mongodb';
 import type { Account } from '../src/access.ts';
-import { roleTemplate } from '../src/roles.ts';
+import { planGrant, applyPlan } from './grant-plan.ts';
 
 const env = process.env;
 const uri = 'mongodb://myprayer-laptop-mongo:27017/?directConnection=true';
@@ -20,27 +20,19 @@ const backup = at > 0 ? process.argv[at + 1] : '/tmp/sankalpa-read-backup-' + ne
 const now = new Date();
 const wanted = ['sankalpa.read'];
 const roles = ['ticketing-administrator', 'executive-officer', 'ritual-lead', 'ritual-worker'];
-const live = (s: Account['assignments'][number]) => !s.revoked && s.validFrom <= now && (!s.validUntil || s.validUntil > now);
 
 const client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
 try {
   await client.connect();
   const accounts = client.db('myprayer_laptop').collection<Account>('staff_accounts');
   const rows = await accounts.find({ synthetic: true, 'assignments.role': { $in: roles } }).toArray();
-  const plan = rows.map(row => {
-    const seats = row.assignments.filter(s => live(s) && roles.includes(s.role)).map(s => {
-      const allowed = roleTemplate(s.role, s.eoFinal, s.singleLine);
-      return { id: s.id, add: wanted.filter(p => allowed.includes(p) && !s.permissions.includes(p)) };
-    }).filter(s => s.add.length);
-    return { row, seats };
-  }).filter(p => p.seats.length);
+  const plan = planGrant(rows, roles, wanted, now);
   for (const { row, seats } of plan) console.log(row.staffLogin ?? row.id, '→ adds', seats.map(s => s.add.join(' ')).join('; '));
   if (!apply) { console.log('Dry run:', plan.length, 'people. Add --apply to write.'); process.exit(0); }
   writeFileSync(backup, JSON.stringify(plan.map(p => p.row), null, 1), { mode: 0o600 });
   console.log('Backup:', backup);
   for (const { row, seats } of plan) {
-    const adds = new Map(seats.map(s => [s.id, s.add]));
-    const assignments = row.assignments.map(s => adds.has(s.id) ? { ...s, permissions: [...s.permissions, ...adds.get(s.id)!] } : s);
+    const assignments = applyPlan(row, seats);
     const result = await accounts.updateOne({ _id: row._id, assignments: row.assignments }, { $set: { assignments }, $inc: { sessionEpoch: 1 } });
     if (result.modifiedCount !== 1) throw Error('Account changed during the update: ' + row.id);
   }
