@@ -10,6 +10,7 @@ import { redactText } from './evidence.ts';
 import { FundRefusal, fundCore, text, uuidPattern } from './fund-core.ts';
 import type { FundAccess, FundOptions } from './fund-core.ts';
 import type { FundAlert, FundStore, FundTx } from './funds-store.ts';
+import { bankingOverdue, scheduleStatus, istDate } from './hundi-schedule.ts';
 import { assignmentWorkspace, grantedPermissions, policyVersion } from './roles.ts';
 
 type Source = Pick<FundAlert, 'institution' | 'jurisdiction' | 'sourceKey' | 'source' | 'amountMinor' | 'synthetic'> & { since: string };
@@ -23,7 +24,6 @@ export function makeFundAlerts(store: FundStore, access: FundAccess, options: Fu
     at, policyVersion, detail: { sourceKind: a.source.kind, ref: a.source.ref, level: a.level, ...(a.amountMinor !== undefined ? { amountMinor: a.amountMinor } : {}), ...detail } });
   const deliver = (line: Record<string, unknown>) => options.alertLog?.({ event: 'funds_alert', ...line });
   // Every source that should have an open alert now.
-  const depositOverdueHours = 72;
   async function openSources(): Promise<Source[]> {
     const [remittances, openings] = await Promise.all([store.find('remittances', { status: 'variance_review', source: null }, 5000),
       store.find('openings', { status: ['counting', 'awaiting_witness', 'ready', 'finalized'] }, 5000)]);
@@ -52,19 +52,32 @@ export function makeFundAlerts(store: FundStore, access: FundAccess, options: Fu
       }
     }
     // Money that waits too long: donation receipts with no bank deposit, and finalized hundi counts with no bank slip (FX-2: 72 hours is provisional until the department sets it).
-    const cutoff = core.clock().getTime() - depositOverdueHours * 3_600_000;
+    const now = core.clock();
+    const settings = await store.find('fundSettings', {}, 5000);
+    const banking = new Map(settings.filter(x => x.scope === 'banking').map(x => [x.institution, x]));
     const overdue: Source[] = [];
     const late = new Map<string, typeof donations>();
-    for (const d of donations) if (d.status === 'issued' && !d.remittanceId && Date.parse(d.issuedAt) < cutoff) (late.get(d.institution) ?? late.set(d.institution, []).get(d.institution)!).push(d);
+    for (const d of donations) if (d.status === 'issued' && !d.remittanceId && bankingOverdue(banking.get(d.institution), d.issuedAt, now)) (late.get(d.institution) ?? late.set(d.institution, []).get(d.institution)!).push(d);
     for (const [institution, list] of late) {
       const oldest = list.reduce((a, d) => d.issuedAt < a.issuedAt ? d : a);
       overdue.push({ institution, jurisdiction: oldest.jurisdiction, sourceKey: 'deposit-overdue:' + institution, source: { kind: 'deposit_overdue' as const, id: institution, ref: `${list.length} receipt${list.length > 1 ? 's' : ''} not banked since ${oldest.businessDay}` },
         since: oldest.issuedAt, synthetic: oldest.synthetic });
     }
-    for (const o of openings) if (o.status === 'finalized' && !o.remittance && o.finalizedAt && Date.parse(o.finalizedAt) < cutoff) overdue.push({ institution: o.institution, jurisdiction: o.jurisdiction, sourceKey: 'hundi-overdue:' + o.id,
+    for (const o of openings) if (o.status === 'finalized' && !o.remittance && o.finalizedAt && bankingOverdue(banking.get(o.institution), o.finalizedAt, now)) overdue.push({ institution: o.institution, jurisdiction: o.jurisdiction, sourceKey: 'hundi-overdue:' + o.id,
       source: { kind: 'hundi_deposit_overdue' as const, id: o.id, ref: o.number }, since: o.finalizedAt, synthetic: o.synthetic });
+    // A box with an approved opening schedule that has not been opened by its due date (the alert stays on record, resolved, when the box is opened).
+    const [boxes, allOpenings] = await Promise.all([store.find('boxes', { status: 'active' }, 5000), store.find('openings', {}, 50000)]);
+    const dueSources: Source[] = [];
+    for (const setting of settings.filter(x => x.scope === 'hundi_schedule' && x.current?.enabled)) {
+      const box = boxes.find(b => b.id === setting.boxId);
+      if (!box) continue;
+      const st = scheduleStatus(setting, box, allOpenings.filter(o => o.boxId === box.id), now);
+      if (st.state === 'overdue' && st.nextDue) dueSources.push({ institution: box.institution, jurisdiction: box.jurisdiction, sourceKey: `hundi-due:${box.id}:${st.nextDue}`,
+        source: { kind: 'hundi_opening_overdue' as const, id: box.id, ref: `Box ${box.code}, due ${st.nextDue}` }, since: new Date(Date.parse(st.nextDue + 'T00:00:00Z') - 5.5 * 3_600_000).toISOString(), synthetic: box.synthetic });
+    }
+    void istDate;
     return [
-      ...numbers, ...overdue,
+      ...numbers, ...overdue, ...dueSources,
       ...remittances.map(r => ({ institution: r.institution, jurisdiction: r.jurisdiction, sourceKey: 'remittance:' + r.id, source: { kind: 'remittance_variance' as const, id: r.id, ref: r.reference },
         amountMinor: r.varianceMinor, since: r.createdAt, synthetic: r.synthetic })),
       ...openings.flatMap(o => o.exceptions.filter(e => e.status === 'open').map(e => ({ institution: o.institution, jurisdiction: o.jurisdiction, sourceKey: `hundi:${o.id}:${e.id}`,

@@ -13,6 +13,7 @@ import { FundRefusal, Retry, dayPattern, fundCore, keyPattern, refPattern, text,
 import type { FundAccess, FundOptions, Operation, Place } from './fund-core.ts';
 import { denominations, findCategories, rupees, toPaise } from './fund-policy.ts';
 import type { FindCategory, FundPolicy } from './fund-policy.ts';
+import { scheduleKey, scheduleStatus } from './hundi-schedule.ts';
 import type { FundStore, FundTx, HundiBox, HundiException, HundiFind, HundiOpening, Remittance, Valuable } from './funds-store.ts';
 import { effectiveTotal } from './funds-store.ts';
 import { istDay } from './settlement.ts';
@@ -137,6 +138,11 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
         const fresh = await tx.get('boxes', box!.id);
         if (!fresh || fresh.status !== 'active') throw new FundRefusal('box_not_active', 409);
         if (fresh.openOpeningId) throw new FundRefusal('box_already_open', 409);
+        // A box with an approved opening schedule that is not yet due may still be opened (an exceptional early opening) but the reason is recorded and shown to the EO.
+        const sched = await tx.get('fundSettings', scheduleKey(box!.id));
+        const st = scheduleStatus(sched, fresh, await tx.find('openings', { boxId: box!.id }), now);
+        const earlyReason = st.state === 'on_schedule' && typeof body.earlyReason === 'string' ? text(body.earlyReason, 5, 250) : null;
+        if (st.state === 'on_schedule' && !earlyReason) throw new FundRefusal('early_opening_reason_required', 400);
         const series = 'HUN-' + istDay(now).slice(0, 4);
         const seq = await tx.nextNumber(box!.institution, series);
         const exceptions: HundiException[] = discrepancy ? [{ id: randomUUID(), kind: 'seal_discrepancy', status: 'open', raisedBy: op.actor.personId, raisedAt: at,
@@ -146,6 +152,7 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
           requestKey: requestKey!, boxId: box!.id, boxCode: box!.code, fund: { ...box!.fund }, preparedBy: op.actor.personId, preparedRole: op.actor.assignment!.role, openedAt: at,
           expectedSeal: fresh.seal.number, sealFound: sealFound!, sealIntact: sealIntact!, evidenceRefs: refs, status: 'counting', open: true, recounts: 0,
           witnesses: [], exceptions, version: 1, policy: { version: policy.version, source: policy.source }, ...(op.actor.synthetic ? { synthetic: true } : {}),
+          ...(earlyReason ? { early: { reason: earlyReason, dueOn: st.nextDue ?? '' } } : {}),
         };
         if (await tx.insert('openings', opening) === 'duplicate') throw new Retry();
         if (!await tx.update('boxes', box!.id, { version: fresh.version, openOpeningId: null }, { openOpeningId: opening.id, version: fresh.version + 1 })) throw new Retry();

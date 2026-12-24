@@ -3,6 +3,7 @@
 // Checks the temple selector, records, evidence images, reports and downloads, queues and counts, stale tabs, seat suspension and server fail-closed. Removed by discard-disposable.mjs --phase4.
 // Usage: MYPRAYER_MINISTRY_APPROVALS=cascade node dev/red-team/phase4/journey15.mjs   Writes red-team/phase4/journey15-report.json
 import { MongoClient } from 'mongodb';
+import { writeFileSync, rmSync } from 'node:fs';
 import { launch, newPage, signIn, dcPassword, base, wait, makeCheck, watchPosts, submit, ok, finish, shot as shot0 } from './lib4.mjs';
 const T7 = 'kar-tm999807', T8 = 'kar-tm999808';
 const P = { eo7: ['syn-iso-eo7', 'Quartz-Lantern-Harbor-9701a!'], eo8: ['syn-iso-eo8', 'Quartz-Lantern-Harbor-9702b!'], s: ['syn-iso-shared', 'Pepper-Violet-Dune-9703c!'], c7: ['syn-iso-cash7', 'Pepper-Violet-Dune-9704d!'] };
@@ -14,6 +15,7 @@ const go = async (p, path) => { await p.goto(path.startsWith('http') ? path : ba
 const inOk = r => !!r.camera && /\/(temple|ministry|staff)/.test(r.url);
 const body = p => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
 const fill = (p, sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+const allText = p => p.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
 const opts = p => p.evaluate(() => { const s = document.querySelector('[data-temple-switcher] select'); return s ? [...s.options].map(o => [o.value, o.textContent.trim(), o.selected]) : null; });
 const here = async p => { const o = await opts(p); return o?.find(x => x[2])?.[1] ?? null; };
 const switchTo = async (p, label) => { await go(p, '/temple'); const o = await opts(p); const t = o?.find(x => x[1].includes(label)); if (!t) return false; await p.select('[data-temple-switcher] select', t[0]); await wait(3000); return (await here(p))?.includes(label); };
@@ -84,6 +86,48 @@ try {
   await go(eo7, '/temple/donations/funds'); check('I27 a proposal at Eight is invisible to Seven\'s EO (queues are per temple)', !/Eight Library/.test(await body(eo7)) && !(await eo7.$('[data-fund-decisions] form[data-form=fund-approve]')));
   await go(eo8, '/temple/donations/funds'); check('I28 Eight\'s EO sees it waiting', /Eight Library/.test(await body(eo8)) && !!(await eo8.$('[data-fund-decisions] form[data-form=fund-approve]')));
   r = await submit(eo8, posts, '[data-fund-decisions] form[data-form=fund-approve]', {}); check('I29 Eight\'s EO approves the category', ok(r, /funds/), JSON.stringify(r).slice(0, 200));
+  // ---- D2. Hundi opening schedule and banking deadline at Eight (the administrator proposes, the EO approves; the fund clock is moved with a file, dev only)
+  const CLOCK = new URL('../../../../red-team/.local/fund-clock-days', import.meta.url).pathname; const setClock = d => writeFileSync(CLOCK, String(d));
+  const today8 = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10), plus = n => new Date(Date.now() + 5.5 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+  try {
+    await switchTo(s, 'Iso Eight');
+    for (const [code, seal] of [['SCH-01', 'SL-9101'], ['SCH-02', 'SL-9102']]) { await go(s, '/temple/hundi/boxes/new'); r = await submit(s, posts, 'form[data-form=box-register]', { code, location: 'Eight schedule ' + code, fund: 'general', seal }); }
+    await go(s, '/temple/hundi'); let ht = await body(s); await shot(s, 'D2-1-schedule-section');
+    check('I60 the Hundi page has an opening-schedule section; boxes with no schedule say so', !!(await s.$('[data-hundi-schedule]')) && (await s.$$eval('[data-schedule-state=not_scheduled]', e => e.length)) >= 2, ht.slice(0, 200));
+    const F = c => `[data-schedule-box="${c}"] form[data-form=schedule-propose]`;
+    await s.evaluate(() => document.querySelectorAll('[data-hundi-schedule] details').forEach(d => d.open = true));
+    r = await submit(s, posts, F('SCH-01'), { enabled: 'yes', intervalDays: '7', firstDue: plus(3), custodianRole: 'hundi-counter', reason: 'Open this box every week' });
+    check('I61 the administrator proposes a weekly schedule for SCH-01 (goes to the EO)', ok(r, /hundi\/schedule/), JSON.stringify(r).slice(0, 300));
+    await go(s, '/temple/hundi'); ht = await body(s);
+    check('I62 while it waits, SCH-01 is still "Not scheduled" and the page says the schedule in force does not change; the administrator has no approve button', /Waiting for the Executive Officer/.test(ht) && (await s.$$eval('[data-schedule-box="SCH-01"][data-schedule-state=not_scheduled]', e => e.length)) === 1 && !(await s.$('form[data-form=schedule-approve]')), ht.slice(0, 200));
+    r = await submit(s, posts, F('SCH-01'), { enabled: 'yes', intervalDays: '9', firstDue: plus(3), custodianRole: 'hundi-counter', reason: 'A second proposal' }).catch(e => [{ status: 0, body: String(e) }]);
+    check('I63 a second proposal while one waits is not possible (the form is gone)', r.length === 1 && r[0].status === 0 || !r.some(x => x.status < 300), JSON.stringify(r).slice(0, 200));
+    await go(eo8, '/temple/hundi'); await shot(eo8, 'D2-2-eo-sees-proposal'); const e8 = await body(eo8);
+    check('I64 the EO sees the proposal with its reason and the asker\'s name and can approve or send back', /Open this box every week/.test(e8) && !!(await eo8.$('form[data-form=schedule-approve]')) && !!(await eo8.$('form[data-form=schedule-reject]')), e8.slice(0, 200));
+    r = await submit(eo8, posts, 'form[data-form=schedule-approve]', { reason: 'Weekly is right for this box' }); check('I65 the EO approves', ok(r, /schedule\/decide/), JSON.stringify(r).slice(0, 200));
+    await go(s, '/temple/hundi'); ht = await body(s); check('I66 SCH-01 is now "On schedule" with the next opening in 3 days, the interval and the responsible role', await s.$eval('[data-schedule-box="SCH-01"]', e => e.dataset.scheduleState === 'on_schedule' && /Next opening in 3 days/.test(e.innerText) && /Every 7 days/.test(e.innerText) && /Hundi counter responsible/.test(e.innerText)).catch(() => false));
+    await go(eo8, '/temple/hundi'); await eo8.evaluate(() => document.querySelectorAll('[data-hundi-schedule] details').forEach(d => d.open = true));
+    r = await submit(eo8, posts, '[data-schedule-box="SCH-02"] form[data-form=schedule-propose]', { enabled: 'yes', intervalDays: '5', firstDue: today8, custodianRole: 'hundi-administrator', reason: 'EO sets this box' });
+    await go(eo8, '/temple/hundi'); check('I67 the EO\'s own proposal is approved at once; SCH-02 is due today', ok(r, /hundi\/schedule/) && await eo8.$eval('[data-schedule-box="SCH-02"]', e => e.dataset.scheduleState === 'due').catch(() => false), JSON.stringify(r).slice(0, 200));
+    // early opening of SCH-01 (not due for 3 days): reason required, recorded
+    await go(s, '/temple/hundi'); const open1 = await s.evaluate(() => [...document.querySelectorAll('a[href$="/open"]')].map(a => [a.getAttribute('href'), a.closest('li')?.innerText ?? '']).find(x => /SCH-01/.test(x[1]))?.[0]);
+    await go(s, open1); check('I68 opening a box that is not yet due shows the due date and asks for a reason', !!(await s.$('[data-early-opening] input[name=earlyReason]')), await body(s).then(t => t.slice(0, 200)));
+    r = await submit(s, posts, 'form[data-form=box-open]', { sealFound: 'SL-9101', sealIntact: 'yes', earlyReason: 'Festival crowd, the box is full' });
+    check('I69 the early opening starts and the opening page says it was opened early, with the reason', ok(r, /hundi\/openings$/) && /Opened early/.test(await body(s)) && /Festival crowd/.test(await body(s)), JSON.stringify(r).slice(0, 200));
+    // move the fund clock: SCH-02 (due today) becomes overdue; one alert; the change keeps it overdue; opening it clears the alert
+    setClock(1.2); await wait(70000); await go(eo8, '/temple/hundi'); const ov = await allText(eo8); await shot(eo8, 'D2-3-overdue');
+    check('I70 a day later SCH-02 shows overdue, the EO sees one alert "A hundi has not been opened when it was due" and the My work count', await eo8.$eval('[data-schedule-box="SCH-02"]', e => e.dataset.scheduleState === 'overdue' && /1 day overdue/.test(e.innerText)).catch(() => false) && (ov.match(/has not been opened when it was due/g) ?? []).length === 1, ov.slice(0, 300));
+    await go(eo8, '/temple'); const home = await body(eo8); check('I71 the EO\'s home lists the overdue box', /overdue for opening/i.test(home), home.slice(0, 300));
+    await eo8.evaluate(() => 0); await go(eo8, '/temple/hundi'); await eo8.evaluate(() => document.querySelectorAll('[data-hundi-schedule] details').forEach(d => d.open = true));
+    r = await submit(eo8, posts, '[data-schedule-box="SCH-02"] form[data-form=schedule-propose]', { enabled: 'yes', intervalDays: '30', firstDue: plus(40), custodianRole: 'hundi-counter', reason: 'Monthly from now on' }); await go(eo8, '/temple/hundi');
+    check('I72 a schedule change made while the box is overdue does not hide the overdue: it stays overdue and the alert stays', await eo8.$eval('[data-schedule-box="SCH-02"]', e => e.dataset.scheduleState === 'overdue').catch(() => false) && /Monthly from now on|Every 30 days/.test(await body(eo8)), JSON.stringify(r).slice(0, 200));
+    await go(s, '/temple/hundi'); const open2 = await s.evaluate(() => [...document.querySelectorAll('a[href$="/open"]')].map(a => [a.getAttribute('href'), a.closest('li')?.innerText ?? '']).find(x => /SCH-02/.test(x[1]))?.[0]);
+    await go(s, open2); check('I73 an overdue box opens with no reason asked', !(await s.$('[data-early-opening]')));
+    r = await submit(s, posts, 'form[data-form=box-open]', { sealFound: 'SL-9102', sealIntact: 'yes' }); check('I74 the overdue box is opened', ok(r, /hundi\/openings$/), JSON.stringify(r).slice(0, 200));
+    await wait(65000); await go(eo8, '/temple/hundi'); const ov2 = await allText(eo8);
+    check('I75 once opened, the overdue alert is resolved (no open alert) and the box shows opening in progress', (await rec('fund_alerts', { institution: T8, 'source.kind': 'hundi_opening_overdue', open: true })) === 0 && await eo8.$eval('[data-schedule-box="SCH-02"]', e => e.dataset.scheduleState === 'in_progress').catch(() => false), ov2.slice(0, 300));
+    check('I76 the alert and the schedule changes stay on record (history list and the resolved alert)', (await rec('fund_alerts', { institution: T8, 'source.kind': 'hundi_opening_overdue', status: 'resolved' })) === 1 && /Monthly from now on/.test(await eo8.evaluate(() => [...document.querySelectorAll('[data-schedule-history]')].map(x => x.textContent).join(' '))));
+  } finally { setClock(0); try { rmSync(CLOCK); } catch {} }
   r = await grantCashier(eo8, P.s[0], counter8); check('I26 Eight has its own counter and the employee becomes its cashier too', !!counter8 && ok(r, /users\/roles/), JSON.stringify(r).slice(0, 200));
   await resign();
   await switchTo(s, 'Iso Eight'); const f8 = await fundOpts(s); check('I30 Eight\'s donation form offers Eight\'s category and none of Seven\'s', f8.some(x => /Eight Library/.test(x)) && !f8.some(x => /Seven Annadana/.test(x)), JSON.stringify(f8));
@@ -137,6 +181,18 @@ try {
   const s2 = await mk(); await signIn(s2, ...P.s); await wait(1200); await go(s2, '/temple/donations'); const reDo = await postJson(s2, '/v1/funds/donations', { amount: '5', mode: 'cash', donorKind: 'anonymous', fund: 'general', requestKey: 'iso-after-suspend' });
   check('I50 no way back into Seven: a fresh sign-in still lands in Eight, and Seven\'s receipt count did not move', (await rec('fund_donation_receipts', { institution: T7 })) === 2 && /Iso Eight/.test(await body(s2)), JSON.stringify([reDo.status, await rec('fund_donation_receipts', { institution: T7 })]));
   const c7p = await mk(); await signIn(c7p, ...P.c7); await wait(1200); await go(c7p, '/temple/donations'); const o7 = await status(c7p, '/temple/hundi/openings/' + op8); check('I51 a Seven-only worker cannot see Eight\'s opening or its photo', o7.status !== 200 && (await status(c7p, imgUrl(op8))).status !== 200, JSON.stringify([o7.status]));
+  // ---- K. banking deadline (receipts exist at Eight by now)
+  const CLOCK2 = new URL('../../../../red-team/.local/fund-clock-days', import.meta.url).pathname; const setClock2 = d => writeFileSync(CLOCK2, String(d));
+  try {
+    // banking deadline: default 72 hours; the EO sets the same day; a receipt from the day before is then overdue though not 72 hours old
+    setClock2(0); await wait(2000); await go(eo8, '/temple/hundi'); await wait(800); await eo8.evaluate(() => document.querySelectorAll('[data-hundi-schedule] details').forEach(d => d.open = true));
+    check('I77 the banking deadline starts at the pilot 72 hours', /Within 72 hours/.test(await body(eo8)));
+    r = await submit(eo8, posts, 'form[data-form=banking-propose]', { sameDay: 'yes', reason: 'The temple banks every evening' }); await go(eo8, '/temple/hundi');
+    check('I78 the EO sets the banking deadline to the same day', ok(r, /hundi\/schedule/) && /The same day/.test(await body(eo8)), JSON.stringify(r).slice(0, 200));
+    setClock2(1.2); await wait(70000); await go(eo8, '/temple/hundi'); const bk = await allText(eo8); await shot(eo8, 'D2-4-banking-overdue');
+    check('I79 a day later the EO sees the "not banked in time" alert for the day-old receipts (72 hours have not passed)', (await rec('fund_alerts', { institution: T8, 'source.kind': 'deposit_overdue', open: true })) >= 1 && /not been banked|not banked/i.test(bk), bk.slice(0, 300));
+  } finally { setClock2(0); try { rmSync(CLOCK2); } catch {} }
+  await wait(65000); await go(eo8, '/temple/hundi'); check('I80 with the clock back, the banking alert resolves by itself', (await rec('fund_alerts', { institution: T8, 'source.kind': 'deposit_overdue', open: true })) === 0);
 } catch (e) { check('ERR journey crashed', false, e.stack); }
 await shot0(await newPage(b, errs), 'j15-end').catch(() => {});
 await finish(b, results, errs, 'journey15-report.json', [/403|404|409|400|refused|Failed to load resource/i]); await client.close();

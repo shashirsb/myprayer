@@ -121,6 +121,74 @@
    "ok": true
   },
   {
+   "name": "I60 the Hundi page has an opening-schedule section; boxes with no schedule say so",
+   "ok": true
+  },
+  {
+   "name": "I61 the administrator proposes a weekly schedule for SCH-01 (goes to the EO)",
+   "ok": true
+  },
+  {
+   "name": "I62 while it waits, SCH-01 is still \"Not scheduled\" and the page says the schedule in force does not change; the administrator has no approve button",
+   "ok": true
+  },
+  {
+   "name": "I63 a second proposal while one waits is not possible (the form is gone)",
+   "ok": true
+  },
+  {
+   "name": "I64 the EO sees the proposal with its reason and the asker's name and can approve or send back",
+   "ok": true
+  },
+  {
+   "name": "I65 the EO approves",
+   "ok": true
+  },
+  {
+   "name": "I66 SCH-01 is now \"On schedule\" with the next opening in 3 days, the interval and the responsible role",
+   "ok": true
+  },
+  {
+   "name": "I67 the EO's own proposal is approved at once; SCH-02 is due today",
+   "ok": true
+  },
+  {
+   "name": "I68 opening a box that is not yet due shows the due date and asks for a reason",
+   "ok": true
+  },
+  {
+   "name": "I69 the early opening starts and the opening page says it was opened early, with the reason",
+   "ok": true
+  },
+  {
+   "name": "I70 a day later SCH-02 shows overdue, the EO sees one alert \"A hundi has not been opened when it was due\" and the My work count",
+   "ok": true
+  },
+  {
+   "name": "I71 the EO's home lists the overdue box",
+   "ok": true
+  },
+  {
+   "name": "I72 a schedule change made while the box is overdue does not hide the overdue: it stays overdue and the alert stays",
+   "ok": true
+  },
+  {
+   "name": "I73 an overdue box opens with no reason asked",
+   "ok": true
+  },
+  {
+   "name": "I74 the overdue box is opened",
+   "ok": true
+  },
+  {
+   "name": "I75 once opened, the overdue alert is resolved (no open alert) and the box shows opening in progress",
+   "ok": true
+  },
+  {
+   "name": "I76 the alert and the schedule changes stay on record (history list and the resolved alert)",
+   "ok": true
+  },
+  {
    "name": "I26 Eight has its own counter and the employee becomes its cashier too",
    "ok": true
   },
@@ -211,11 +279,27 @@
   {
    "name": "I51 a Seven-only worker cannot see Eight's opening or its photo",
    "ok": true
+  },
+  {
+   "name": "I77 the banking deadline starts at the pilot 72 hours",
+   "ok": true
+  },
+  {
+   "name": "I78 the EO sets the banking deadline to the same day",
+   "ok": true
+  },
+  {
+   "name": "I79 a day later the EO sees the \"not banked in time\" alert for the day-old receipts (72 hours have not passed)",
+   "ok": true
+  },
+  {
+   "name": "I80 with the clock back, the banking alert resolves by itself",
+   "ok": true
   }
  ],
  "errs": [
   "401 https://localhost:8232/temple/donations",
-  "401 https://localhost:8232/temple/hundi/openings/b9a761eb-3bcd-43c0-928e-8f5b742a829b/image",
+  "401 https://localhost:8232/temple/hundi/openings/bb41de61-6c7d-414b-8a42-fc0ab89262de/image",
   "401 https://localhost:8232/temple/reports/report.csv?report=summary&module=donations"
  ]
 }

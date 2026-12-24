@@ -48,5 +48,6 @@ MONGODB_URI='mongodb://127.0.0.1:27117/?replicaSet=rs0&directConnection=true' MO
 CLICKHOUSE_URL=http://127.0.0.1:8223 CLICKHOUSE_USER=default PORT=8231 PORTAL_ORIGIN=https://localhost:8232 \
 MYPRAYER_OBJECT_STORE_ENDPOINT=http://127.0.0.1:8333 MYPRAYER_OBJECT_STORE_BUCKET="$s3_bucket" MYPRAYER_OBJECT_STORE_ACCESS_KEY_ID="$s3_key" \
 MYPRAYER_OBJECT_STORE_SECRET_ACCESS_KEY="$s3_secret" MYPRAYER_OBJECT_STORE_ALLOW_INSECURE_HTTP=development-only \
+MYPRAYER_FUNDS_CLOCK_FILE="$local_dir/fund-clock-days" \
 DEMO_PASSWORD="$(cat "$local_dir/login-password")" \
 exec node dev/red-team/stack.ts

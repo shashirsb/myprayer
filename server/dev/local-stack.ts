@@ -19,11 +19,12 @@ import { makeFundValuables } from '../src/fund-valuables.ts';
 import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from '../src/fund-books.ts';
 import { makeFundOnline } from '../src/fund-online.ts';
+import { makeHundiSchedule } from '../src/hundi-schedule.ts';
 import { loadHeads, makeFundHeads } from '../src/fund-heads.ts';
 import { makeHundi } from '../src/hundi.ts';
 import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { MongoClient } from 'mongodb';
 import type { Db } from 'mongodb';
 import { idleSessionSeconds, makeAccess } from '../src/access.ts';
@@ -208,11 +209,14 @@ export async function startLocalStack(env: Env = process.env, seed: (db: Db, env
   };
   // Fund collection over MongoDB transactions (same wiring as the demo; synthetic policy fixtures).
   const fundStore = routedFunds(await mongoFunds(db, evidence),access.verificationStaff);
-  const fundOptions = { registry: registryStore, policies: fundPolicyFixtures };
+  // Red Team and local only: a file holding a number of days moves the fund clock forward, so schedules and banking deadlines can be exercised in a browser without waiting.
+  const clockFile = env.MYPRAYER_FUNDS_CLOCK_FILE;
+  const fundClock = clockFile ? () => { let days = 0; try { days = Number(readFileSync(clockFile, 'utf8').trim()) || 0; } catch { /* no file: real time */ } return new Date(Date.now() + days * 86_400_000); } : undefined;
+  const fundOptions = { registry: registryStore, policies: fundPolicyFixtures, ...(fundClock ? { clock: fundClock } : {}) };
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions), online: makeFundOnline(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions), heads: makeFundHeads(fundStore, access, fundOptions), online: makeFundOnline(fundStore, access, fundOptions), schedule: makeHundiSchedule(fundStore, access, fundOptions),
     devAlertSweep: true };
   console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
   await loadHeads(fundStore);

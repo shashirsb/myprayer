@@ -96,6 +96,8 @@ import type { FundAlerts } from './fund-alerts.ts';
 import type { makeFundBooks } from './fund-books.ts';
 import { abilitiesFor, acknowledgementPage, adjustmentSection, alertsSection, boxEditDrawer, certificatePrintPage, certificateSection, certificatesPage, correctionsPage,
   donationCorrectionSection, imageSection, ledgerPage, moduleGuidance, valuableDrawer, valuablesPage } from './fund-extra-view.ts';
+import { scheduleSection } from './hundi-schedule-view.ts';
+import type { HundiScheduleService } from './hundi-schedule.ts';
 import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage, ministryFundsUrl, newBoxDrawer, newDonationDrawer, openBoxDrawer, openingDrawer, openingUrl,
   receiptDrawer, receiptPrintPage, receiptUrl, reconcilePage, reconcileUrl, remittanceDrawer } from './fund-view.ts';
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
@@ -399,7 +401,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>, printAgents?: ReturnType<typeof makePrintAgents>,
   // Fund collection (docs/modules/fund-collection.md): donations, reconciliation, hundi. Off when not wired.
   funds?: { donations: ReturnType<typeof makeFunds>; hundi: ReturnType<typeof makeHundi>; corrections?: FundCorrections; images?: FundImages; certificates?: FundCertificates;
-    valuables?: FundValuables; alerts?: FundAlerts; books?: ReturnType<typeof makeFundBooks>; heads?: FundHeads; online?: FundOnlineService;
+    valuables?: FundValuables; alerts?: FundAlerts; books?: ReturnType<typeof makeFundBooks>; heads?: FundHeads; online?: FundOnlineService; schedule?: HundiScheduleService;
     // Local demo only: show how to start with seeded sample data, and allow tests to run the alert sweep on demand.
     demoSeedHint?: boolean; devAlertSweep?: boolean },
   // Accommodation and food/prasada (docs/modules/accommodation-prasada.md). Off when not wired.
@@ -1519,6 +1521,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               for (const i of disposals) notify('Valuable to dispose of · ' + (i.registerNumber ?? i.description ?? 'item'), approvalLink('/temple/hundi/valuables/' + encodeURIComponent(i.id), i.id));
               add(disposals.length, 'Valuables awaiting a disposal decision', 'due', 'Review');
             }, has('adjustment.approve'));
+            if (funds.schedule) { const sch = funds.schedule; read('/temple/hundi', async (add, notify) => {
+              const waiting = await sch.waitingForEo(session);
+              for (const r of waiting) notify('Hundi schedule or banking deadline', approvalLink('/temple/hundi', r.id));
+              add(waiting.length, 'Hundi schedule changes for your approval');
+              const v = await sch.view(session);
+              add(v.rows.filter(r => r.status.state === 'overdue').length, 'Hundi boxes overdue for opening', 'due', 'Review');
+              add(v.rows.filter(r => r.status.state === 'due').length, 'Hundi boxes due for opening today');
+            }, has('adjustment.approve')); }
             read('/temple/hundi', async (add, notify) => {
               const v = await funds.hundi.overview(session);
               for (const x of v.toReview) notify((x.kind === 'seal_discrepancy' ? 'Hundi seal problem · ' : x.kind === 'witness_dispute' ? 'Hundi count disputed · ' : 'Hundi deposit difference · ') + x.number,
@@ -2062,13 +2072,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const view = await h.overview(session);
           const alerts = funds.alerts ? await funds.alerts.forTemple(session) : null;
           const people = await fundPeople(session, view.temple, !!active.eoFinal);
-          const main = hundiPage(view, name, alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : '', moduleGuidance(view.moduleState, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people), people,
-            { witness: view.policy.hundi.witnessPermissions.some(x => active.permissions.includes(x)), review: active.permissions.includes('adjustment.approve'), bank: active.permissions.includes('finance.reconcile'), audit: active.permissions.includes('audit.read') });
+          const schedule = funds.schedule && caps.hundi ? scheduleSection(await funds.schedule.view(session), people) : '';
+          const main = hundiPage(view, name, (alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : ''), moduleGuidance(view.moduleState, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people), people,
+            { witness: view.policy.hundi.witnessPermissions.some(x => active.permissions.includes(x)), review: active.permissions.includes('adjustment.approve'), bank: active.permissions.includes('finance.reconcile'), audit: active.permissions.includes('audit.read') }, schedule);
           if (!b) return page(main);
           if (b === 'boxes' && c === 'new' && !d) return view.canRecord ? page(main, newBoxDrawer(view.policy)) : page(main);
           if (b === 'boxes' && c && d === 'open' && !e) {
             const box = view.boxes.find(x => x.id === decodeURIComponent(c));
-            return !box ? notFound() : view.canRecord ? page(main, openBoxDrawer(box)) : page(main);
+            if (!box) return notFound();
+            const sch = funds.schedule ? await funds.schedule.statusOf(box as never, new Date()) : null;
+            return view.canRecord ? page(main, openBoxDrawer(box, sch?.status.state === 'on_schedule' && sch.status.nextDue ? { dueOn: sch.status.nextDue } : undefined)) : page(main);
           }
           if (b === 'boxes' && c && d === 'edit' && !e) {
             const box = view.boxes.find(x => x.id === decodeURIComponent(c));
@@ -3982,6 +3995,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!funds?.books) throw new AccessError(404, 'not_found');
           const r = await funds.books.exportLedger(session, await json(req));
           return respond(res, r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/donations/ledger' });
+        }
+        case '/v1/hundi/schedule':
+        case '/v1/hundi/schedule/decide': {
+          // Red Team Phase 4 round 2: opening schedule per box and the banking deadline (src/hundi-schedule.ts): administrator proposes, EO decides.
+          if (!funds?.schedule) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = path === '/v1/hundi/schedule' ? await funds.schedule.propose(session, body) : await funds.schedule.decide(session, body);
+          return respond(res, 200, { schedule: result, drawerUrl: hundiUrl });
         }
         case '/v1/funds/online':
         case '/v1/funds/online/decide':

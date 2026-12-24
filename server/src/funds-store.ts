@@ -66,6 +66,18 @@ export type HundiBox = {
   history?: { at: string; by: string; reason: string; from: { location: string; fund: string; status: string }; to: { location: string; fund: string; status: string } }[];
   synthetic?: boolean;
 };
+// Hundi opening schedule (one per box) and the temple's banking deadline (one per temple): a value in force, a pending proposal, a versioned history.
+// The Hundi administrator proposes with a reason, the Executive Officer approves or sends back (an EO's own proposal is approved at once and marked). A pending
+// proposal never changes the value in force. A schedule never opens a box; it only says when an opening is expected.
+export type ScheduleValue = { enabled: boolean; intervalDays: number; firstDue: string; custodianRole: string };
+export type BankingValue = { sameDay: boolean; hours: number };
+export type FundSettingValue = Partial<ScheduleValue> & Partial<BankingValue>;
+export type FundSetting = {
+  id: string; institution: string; jurisdiction?: string; scope: 'hundi_schedule' | 'banking'; boxId?: string; boxCode?: string;
+  current?: FundSettingValue; since?: string; carryDue?: string; version: number;
+  pending?: { value: FundSettingValue; proposedBy: string; proposedAt: string; reason: string; own?: true };
+  history: { at: string; by: string; what: string; reason?: string; value?: FundSettingValue }[]; synthetic?: boolean;
+};
 export type HundiExceptionKind = 'seal_discrepancy' | 'witness_dispute' | 'remittance_variance';
 export type HundiException = {
   id: string; kind: HundiExceptionKind; status: 'open' | 'accepted' | 'recount' | 'rejected' | 'superseded' | 'resolved'; raisedBy: string; raisedAt: string; detail: string;
@@ -77,7 +89,7 @@ export type HundiStatus = 'counting' | 'awaiting_witness' | 'ready' | 'finalized
 export type HundiOpening = {
   id: string; institution: string; jurisdiction?: string; series: string; seq: number; number: string; requestKey: string;
   boxId: string; boxCode: string; fund: HundiBox['fund'];
-  preparedBy: string; preparedRole: string; openedAt: string; expectedSeal: string; sealFound: string; sealIntact: boolean; evidenceRefs: string[];
+  preparedBy: string; preparedRole: string; openedAt: string; expectedSeal: string; sealFound: string; sealIntact: boolean; evidenceRefs: string[]; early?: { reason: string; dueOn: string };
   status: HundiStatus; open?: true; recounts: number;
   count?: { lines: Record<string, number>; totalMinor: number; finds: HundiFind[]; countedAt: string; countedBy: string };
   // A count saved part-way (Save draft) while the box is being counted, so the counting team can close the drawer and carry on later.
@@ -209,7 +221,7 @@ export type TaxCertificate = {
 // Variance and exception alerts, raised and escalated locally (temple reviewer first, then Ministry finance oversight).
 export type FundAlert = {
   id: string; institution: string; jurisdiction?: string; sourceKey: string;
-  source: { kind: 'remittance_variance' | 'seal_discrepancy' | 'witness_dispute' | 'hundi_remittance_variance' | 'valuable_missing' | 'receipt_sequence_gap' | 'receipt_out_of_sequence' | 'deposit_overdue' | 'hundi_deposit_overdue'; id: string; ref: string; exceptionId?: string };
+  source: { kind: 'remittance_variance' | 'seal_discrepancy' | 'witness_dispute' | 'hundi_remittance_variance' | 'valuable_missing' | 'receipt_sequence_gap' | 'receipt_out_of_sequence' | 'deposit_overdue' | 'hundi_deposit_overdue' | 'hundi_opening_overdue'; id: string; ref: string; exceptionId?: string };
   amountMinor?: number; level: 'temple' | 'ministry'; status: 'open' | 'acknowledged' | 'resolved'; open?: true;
   raisedAt: string; escalatedAt?: string; acknowledged?: { by: string; at: string; note: string }; resolvedAt?: string; synthetic?: boolean;
 };
@@ -250,7 +262,7 @@ export type Kinds = {
   boxes: HundiBox; openings: HundiOpening; valuables: Valuable;
   corrections: Correction; certificates: TaxCertificate; alerts: FundAlert; journal: JournalEntry; imageObjects: FundImageObject; ledgerExports: FundLedgerExport;
   heritageIssues: HeritageIssue; heritageInspections: HeritageInspection; heritageDiscrepancies: HeritageDiscrepancy; heritageCoverages: HeritageCoverage; heritageIncidents: HeritageIncident;
-  fundHeads: FundHead; fundHeadRequests: FundHeadRequest; fundOnline: FundOnline;
+  fundHeads: FundHead; fundHeadRequests: FundHeadRequest; fundOnline: FundOnline; fundSettings: FundSetting;
 };
 export type Kind = keyof Kinds;
 // Natural key of each kind (the `id` field, except module settings, keyed by temple).
@@ -258,7 +270,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   modules: 'templeId', changes: 'id', donations: 'id', donors: 'id', remittances: 'id', boxes: 'id', openings: 'id', valuables: 'id',
   corrections: 'id', certificates: 'id', alerts: 'id', journal: 'id', imageObjects: 'key', ledgerExports: 'id',
   heritageIssues: 'id', heritageInspections: 'id', heritageDiscrepancies: 'id', heritageCoverages: 'id', heritageIncidents: 'id',
-  fundHeads: 'id', fundHeadRequests: 'id', fundOnline: 'id',
+  fundHeads: 'id', fundHeadRequests: 'id', fundOnline: 'id', fundSettings: 'id',
 };
 // Unique field sets. A set applies only to records that have every field (partial index semantics).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -290,6 +302,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   fundHeads: [['id'], ['institution', 'incomeCode']],
   fundHeadRequests: [['id'], ['institution', 'fundId', 'pending']],
   fundOnline: [['id']],
+  fundSettings: [['id']],
 };
 // Conditions: field equals value; an array means "one of"; null means "absent".
 export type Expect = Record<string, unknown>;

@@ -219,7 +219,7 @@ const openingStatus: Record<HundiOpening['status'], string> = { counting: 'Being
 const nextOnCount = (o: HundiOpening, people: People = {}): { roles: string[]; text: string } => o.status === 'counting' ? { roles: ['hundi-counter'], text: o.draft ? money(o.draft.totalMinor) + ' so far, saved ' + time(o.draft.savedAt) : 'Being counted' }
   : o.status === 'awaiting_witness' ? { roles: witnessesAt(people), text: 'Waiting for a witness' } : o.status === 'ready' ? { roles: ['hundi-counter'], text: 'Witnessed · reseal the box' }
   : o.status === 'finalized' ? { roles: bankersAt(people), text: people.accountant?.length || people['hundi-administrator']?.length ? 'Counted · waiting to be banked' : 'Counted · waiting to be banked. Nobody can bank it yet: the Executive Officer adds an accountant under Users and roles' } : { roles: [], text: 'Banked' };
-export function hundiPage(view: HundiOverview, templeName: string, extra = '', guidance?: string, people: People = {}, viewer: { witness?: boolean; review?: boolean; bank?: boolean; audit?: boolean } = {}) {
+export function hundiPage(view: HundiOverview, templeName: string, extra = '', guidance?: string, people: People = {}, viewer: { witness?: boolean; review?: boolean; bank?: boolean; audit?: boolean } = {}, schedule = '') {
   const active = view.moduleState === 'active';
   const counter = view.canRecord && active;
   const actions = counter ? `<a class="button btn-secondary" data-opens-drawer href="${newBoxUrl}">Register box</a>` : '';
@@ -265,7 +265,7 @@ export function hundiPage(view: HundiOverview, templeName: string, extra = '', g
     `<span data-opening-status="${o.status}">${chip(openingStatus[o.status], o.status === 'remitted' ? 'ok' : o.status === 'awaiting_witness' ? 'warn' : 'neutral')}</span>`, o.count ? rupees(effectiveTotal(o)) : '—', `${o.witnesses.length}/${view.policy.hundi.witnessesRequired}`,
     String(o.exceptions.filter(x => x.status === 'open').length), o.remittance ? rupees(o.remittance.varianceMinor) : '—']);
   return drawer({ id: 'page-title', title: 'Hundi', subtitle: templeName + ' · offering boxes', close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: (active ? workQueue(things(mine.length, 'box needs', 'boxes need'), mine) : guidance ?? moduleBanner(view.moduleState)) + card + waitList + custodyBlock +
+    body: (active ? workQueue(things(mine.length, 'box needs', 'boxes need'), mine) : guidance ?? moduleBanner(view.moduleState)) + card + (active ? schedule : '') + waitList + custodyBlock +
       moreDetails(extra + countLinks('Hundi activity', [[live.length, 'Boxes in use', 'boxes'], [view.openings.filter(o => o.status === 'awaiting_witness').length, 'Waiting for a witness', 'openings'],
           [view.openings.filter(o => o.status === 'finalized').length, 'Waiting to be banked', 'openings'], [awaiting.length, 'Finds to take into custody', 'custody']]) +
         `<p class="note">Hundi money is anonymous: no donor receipt is given and its totals are kept apart from donation receipts. Every count needs ${view.policy.hundi.witnessesRequired} witness${view.policy.hundi.witnessesRequired > 1 ? 'es' : ''} who did not count it, before the box is resealed. Rules version ${e(view.policy.version)}.</p>` +
@@ -279,12 +279,13 @@ export function newBoxDrawer(policy: FundPolicy) {
       `<label>Number on the seal <input name="seal" required maxlength="40" autocomplete="off" spellcheck="false"></label></div>`, 'Save the box')) });
 }
 const countSteps = (current: number) => stageStrip(['Open', 'Count', 'Witness', 'Reseal', 'Bank'], current, 'Where this count is');
-export function openBoxDrawer(box: { id: string; code: string; seal: { number: string; appliedAt: string } }) {
+export function openBoxDrawer(box: { id: string; code: string; seal: { number: string; appliedAt: string } }, early?: { dueOn: string }) {
   return drawer({ id: 'box-open-title', title: 'Open box ' + box.code, subtitle: 'Check the seal before you break it, with your witness beside you', close: hundiUrl,
     body: work(countSteps(0) + form('/v1/hundi/openings', 'box-open', hidden('box', box.id) + hidden('requestKey', 'hun-' + key()) +
         `<div class="work-a"><p>Seal on record: <strong data-expected-seal>${e(box.seal.number)}</strong>, put on ${e(ist(box.seal.appliedAt))}</p><label class="work-amount">Number on the seal you found <input name="sealFound" required maxlength="40" autocomplete="off" spellcheck="false"></label>` +
         `<fieldset class="yes-no"><legend>Is the seal whole?</legend><label><input type="radio" name="sealIntact" value="yes" checked> Yes, whole</label><label><input type="radio" name="sealIntact" value="no"> No, broken</label></fieldset>` +
-        `<label>What did you see? (needed if something is wrong) <input name="note" maxlength="300"></label></div>` +
+        `<label>What did you see? (needed if something is wrong) <input name="note" maxlength="300"></label>` +
+        (early ? `<div class="note" data-early-opening><p><b>This box is not due until ${e(early.dueOn)}.</b> You may still open it early if there is a reason. The Executive Officer will see the reason.</p><label>Why open it early? <input name="earlyReason" required minlength="5" maxlength="250" autocomplete="off"></label></div>` : '') + `</div>` +
         `<div class="work-b"><div class="hundi-photo-pick" data-open-photo><p><b>Photo of the seal (optional)</b><span>Most useful when the seal looks wrong. JPEG or PNG, up to 5 MB.</span></p>` +
         `<label class="btn btn-secondary file-pick">Take or choose a photo<input type="file" accept="image/jpeg,image/png,image/*" capture="environment" data-open-photo-file></label>` +
         `<p class="hundi-photo-chosen" data-open-photo-name aria-live="polite"></p></div>` +
@@ -334,6 +335,7 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
     table({ caption: 'Count', head: ['Note or coin', 'How many', 'Value'], rows: lines, numeric: [1, 2], empty: 'No money in the box.' }) : '';
   const finds = o.count?.finds.length ? `<dt>Other items</dt><dd><ul data-finds>${o.count.finds.map(f => `<li>${f.quantity} ${e(f.description)}${f.weightMilligrams !== undefined ? ', ' + f.weightMilligrams / 1000 + ' g' : ''} (${e((categoryWords[f.category] ?? f.category).toLowerCase())})</li>`).join('')}</ul></dd>` : '';
   const purpose = 'hundi-witness:' + o.id;
+  const earlyNote = o.early ? `<p class="note" data-early-note>Opened early, before ${e(o.early.dueOn)}: ${e(o.early.reason)}</p>` : '';
   const stepUpBox = p.hundi.witnessStepUp && stepUp && !stepUp.fresh ? `<div class="step-up" data-step-up data-purpose="${e(purpose)}" data-step-up-state="required"><p><strong>First, show your face</strong><br>Look at the camera, then turn your head slowly. Simple sign-ins used for testing skip this check.</p>` +
     `<button type="button" data-step-up-start>Start camera</button><div data-step-up-panel hidden><video data-step-up-preview playsinline muted aria-label="Live camera preview"></video><p data-step-up-instruction aria-live="polite"></p>` +
     `<button type="button" data-step-up-capture>Start camera</button></div><p role="alert" data-step-up-error></p></div>` : '';
@@ -368,7 +370,7 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
   const problems = exc ? `<ul class="links" data-exceptions>${exc}</ul>` : '';
   const counting = o.status === 'counting' && c.count;
   return drawer({ id: 'opening-title', title, subtitle: `${title.includes(o.boxCode) ? '' : 'Box ' + o.boxCode + '. '}${lead}`, close: hundiUrl,
-    body: work(countSteps(stage) + (counting ? problems + countForm + fold('Seal and opening details', facts)
+    body: work(countSteps(stage) + earlyNote + (counting ? problems + countForm + fold('Seal and opening details', facts)
       : workCols(countSummary + facts + valuables + photo, (deciding ? problems + witnessForm : witnessForm + problems) + finalize + remit + remittance + whoActs + (o.count ? witnesses : '') + ack)) + fold('Found a mistake in this count?', extra, 'data-count-fix')) });
 }
 
