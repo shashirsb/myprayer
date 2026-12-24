@@ -207,7 +207,7 @@ export type TaxCertificate = {
 // Variance and exception alerts, raised and escalated locally (temple reviewer first, then Ministry finance oversight).
 export type FundAlert = {
   id: string; institution: string; jurisdiction?: string; sourceKey: string;
-  source: { kind: 'remittance_variance' | 'seal_discrepancy' | 'witness_dispute' | 'hundi_remittance_variance' | 'valuable_missing' | 'receipt_sequence_gap' | 'receipt_out_of_sequence'; id: string; ref: string; exceptionId?: string };
+  source: { kind: 'remittance_variance' | 'seal_discrepancy' | 'witness_dispute' | 'hundi_remittance_variance' | 'valuable_missing' | 'receipt_sequence_gap' | 'receipt_out_of_sequence' | 'deposit_overdue' | 'hundi_deposit_overdue'; id: string; ref: string; exceptionId?: string };
   amountMinor?: number; level: 'temple' | 'ministry'; status: 'open' | 'acknowledged' | 'resolved'; open?: true;
   raisedAt: string; escalatedAt?: string; acknowledged?: { by: string; at: string; note: string }; resolvedAt?: string; synthetic?: boolean;
 };

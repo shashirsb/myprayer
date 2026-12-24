@@ -23,6 +23,7 @@ export function makeFundAlerts(store: FundStore, access: FundAccess, options: Fu
     at, policyVersion, detail: { sourceKind: a.source.kind, ref: a.source.ref, level: a.level, ...(a.amountMinor !== undefined ? { amountMinor: a.amountMinor } : {}), ...detail } });
   const deliver = (line: Record<string, unknown>) => options.alertLog?.({ event: 'funds_alert', ...line });
   // Every source that should have an open alert now.
+  const depositOverdueHours = 72;
   async function openSources(): Promise<Source[]> {
     const [remittances, openings] = await Promise.all([store.find('remittances', { status: 'variance_review', source: null }, 5000),
       store.find('openings', { status: ['counting', 'awaiting_witness', 'ready', 'finalized'] }, 5000)]);
@@ -50,8 +51,20 @@ export function makeFundAlerts(store: FundStore, access: FundAccess, options: Fu
         }
       }
     }
+    // Money that waits too long: donation receipts with no bank deposit, and finalized hundi counts with no bank slip (FX-2: 72 hours is provisional until the department sets it).
+    const cutoff = core.clock().getTime() - depositOverdueHours * 3_600_000;
+    const overdue: Source[] = [];
+    const late = new Map<string, typeof donations>();
+    for (const d of donations) if (d.status === 'issued' && !d.remittanceId && Date.parse(d.issuedAt) < cutoff) (late.get(d.institution) ?? late.set(d.institution, []).get(d.institution)!).push(d);
+    for (const [institution, list] of late) {
+      const oldest = list.reduce((a, d) => d.issuedAt < a.issuedAt ? d : a);
+      overdue.push({ institution, jurisdiction: oldest.jurisdiction, sourceKey: 'deposit-overdue:' + institution, source: { kind: 'deposit_overdue' as const, id: institution, ref: `${list.length} receipt${list.length > 1 ? 's' : ''} not banked since ${oldest.businessDay}` },
+        since: oldest.issuedAt, synthetic: oldest.synthetic });
+    }
+    for (const o of openings) if (o.status === 'finalized' && !o.remittance && o.finalizedAt && Date.parse(o.finalizedAt) < cutoff) overdue.push({ institution: o.institution, jurisdiction: o.jurisdiction, sourceKey: 'hundi-overdue:' + o.id,
+      source: { kind: 'hundi_deposit_overdue' as const, id: o.id, ref: o.number }, since: o.finalizedAt, synthetic: o.synthetic });
     return [
-      ...numbers,
+      ...numbers, ...overdue,
       ...remittances.map(r => ({ institution: r.institution, jurisdiction: r.jurisdiction, sourceKey: 'remittance:' + r.id, source: { kind: 'remittance_variance' as const, id: r.id, ref: r.reference },
         amountMinor: r.varianceMinor, since: r.createdAt, synthetic: r.synthetic })),
       ...openings.flatMap(o => o.exceptions.filter(e => e.status === 'open').map(e => ({ institution: o.institution, jurisdiction: o.jurisdiction, sourceKey: `hundi:${o.id}:${e.id}`,

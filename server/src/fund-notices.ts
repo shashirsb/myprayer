@@ -26,7 +26,7 @@ export type FundNoticeOptions = HospitalityOptions & { funds: FundStore; deliver
 const systemActor = 'system:fund-notices';
 export const alertKindLabels: Record<FundAlert['source']['kind'], string> = {
   remittance_variance: 'Remittance variance', hundi_remittance_variance: 'Hundi deposit variance', seal_discrepancy: 'Hundi seal discrepancy',
-  witness_dispute: 'Hundi witness dispute', valuable_missing: 'Valuable not found at verification', receipt_sequence_gap: 'Receipt number missing from the series', receipt_out_of_sequence: 'Receipt number out of order',
+  witness_dispute: 'Hundi witness dispute', valuable_missing: 'Valuable not found at verification', receipt_sequence_gap: 'Receipt number missing from the series', deposit_overdue: 'Donations not banked in time', hundi_deposit_overdue: 'Hundi count not banked in time', receipt_out_of_sequence: 'Receipt number out of order',
 };
 const rupees = (minor: number) => '₹' + (Math.abs(minor) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // The temple-side readers of fund notices (the people who can be recipients, plus operations heads who see the delivery log).
