@@ -5,7 +5,7 @@
 // continues where it stopped and never posts or numbers anything twice.
 import { randomUUID } from 'node:crypto';
 import type { EvidenceInput } from './evidence.ts';
-import { dayPattern, fundCore } from './fund-core.ts';
+import { dayPattern, fundCore, newVerifyRef } from './fund-core.ts';
 import type { FundAccess, FundOptions } from './fund-core.ts';
 import { post, postings, reverse, trialBalance } from './fund-ledger.ts';
 import type { FundLedgerExport, FundStore, FundTx, ValuableEvent } from './funds-store.ts';
@@ -90,7 +90,7 @@ const sys = (action: string, institution: string, at: Date, detail: EvidenceInpu
 // Migration of fund records written before this release. `stopAfter` (tests) aborts after that many record transactions to prove a clean retry.
 export async function migrateFunds(store: FundStore, options: FundOptions, run: { stopAfter?: number } = {}) {
   const clock = options.clock ?? (() => new Date());
-  const counts = { journal: 0, acknowledgements: 0, valuables: 0, alreadyDone: 0 };
+  const counts = { journal: 0, acknowledgements: 0, valuables: 0, alreadyDone: 0, verifyRefs: 0 };
   let steps = 0;
   const once = async (work: (tx: FundTx) => Promise<number>) => {
     if (run.stopAfter !== undefined && steps >= run.stopAfter) throw new Error('migration_interrupted');
@@ -99,6 +99,10 @@ export async function migrateFunds(store: FundStore, options: FundOptions, run: 
   };
   const posted = (r: unknown) => r && r !== 'duplicate' ? 1 : 0;
   const temples = new Set<string>();
+  // Receipts written before public verification existed get their reference (Red Team Phase 4).
+  for (const r of await store.find('donations', { verifyRef: null }, 100000)) {
+    counts.verifyRefs += await once(async tx => (await tx.update('donations', r.id, { verifyRef: null }, { verifyRef: newVerifyRef() })) ? 1 : 0);
+  }
   // Donation receipts (issue, and the reversal of a voided one).
   for (const r of await store.find('donations', {}, 100000)) {
     const p = policyFor(r.institution, options.policies);

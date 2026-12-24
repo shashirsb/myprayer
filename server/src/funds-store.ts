@@ -18,6 +18,8 @@ export type FundModuleChange = {
 export type DonationReceipt = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; series: string; seq: number; number: string;
   requestKey: string; fingerprint: string;
+  // Red Team Phase 4: the non-guessable reference printed on the receipt for public verification (/verify/receipt/{ref}); no donor data is behind it.
+  verifyRef?: string;
   fund: { id: string; name: string; kind: 'general' | 'designated' };
   amountMinor: number; currency: 'INR'; mode: PaymentMode; paymentReference?: string; paymentSource: 'recorded_offline' | 'simulated' | 'gateway';
   donorKind: 'named' | 'anonymous'; donorDisplay: string; donorId?: string;
@@ -203,7 +205,7 @@ export type TaxCertificate = {
 // Variance and exception alerts, raised and escalated locally (temple reviewer first, then Ministry finance oversight).
 export type FundAlert = {
   id: string; institution: string; jurisdiction?: string; sourceKey: string;
-  source: { kind: 'remittance_variance' | 'seal_discrepancy' | 'witness_dispute' | 'hundi_remittance_variance' | 'valuable_missing'; id: string; ref: string; exceptionId?: string };
+  source: { kind: 'remittance_variance' | 'seal_discrepancy' | 'witness_dispute' | 'hundi_remittance_variance' | 'valuable_missing' | 'receipt_sequence_gap' | 'receipt_out_of_sequence'; id: string; ref: string; exceptionId?: string };
   amountMinor?: number; level: 'temple' | 'ministry'; status: 'open' | 'acknowledged' | 'resolved'; open?: true;
   raisedAt: string; escalatedAt?: string; acknowledged?: { by: string; at: string; note: string }; resolvedAt?: string; synthetic?: boolean;
 };
@@ -258,7 +260,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
 export const uniqueSets: { [K in Kind]: string[][] } = {
   modules: [['templeId']],
   changes: [['id'], ['templeId', 'pending']],
-  donations: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  donations: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['verifyRef']],
   donors: [['id'], ['receiptId']],
   // A reference is used by at most one active remittance (a rejected one frees it for the corrected entry).
   remittances: [['id'], ['institution', 'reference', 'active']],

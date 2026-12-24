@@ -12,7 +12,7 @@
 //  - Hundi box modification (location, fund for future openings, retirement) with a reason; previous values kept in the box history.
 import { createHash, randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
-import { FundRefusal, Retry, fundCore, maskName, refPattern, text, uuidPattern } from './fund-core.ts';
+import { FundRefusal, Retry, fundCore, maskName, newVerifyRef, refPattern, text, uuidPattern } from './fund-core.ts';
 import type { FundAccess, FundOptions, Operation, Place } from './fund-core.ts';
 import { post, postings, reverse } from './fund-ledger.ts';
 import { denominations, rupees } from './fund-policy.ts';
@@ -231,7 +231,7 @@ export function makeFundCorrections(store: FundStore, access: FundAccess, option
     const id = randomUUID();
     const number = `${temple?.registryCode ?? r.registryCode}/${series}/${String(seq).padStart(6, '0')}`;
     const replacement: DonationReceipt = {
-      id, institution: r.institution, jurisdiction: r.jurisdiction, registryCode: r.registryCode, templeName: r.templeName, series, seq, number, requestKey: 'correction-' + c.id,
+      id, institution: r.institution, jurisdiction: r.jurisdiction, registryCode: r.registryCode, templeName: r.templeName, series, seq, number, requestKey: 'correction-' + c.id, verifyRef: newVerifyRef(),
       fingerprint: fingerprintOf({ correction: c.id, ...d }), fund: { ...d.fund }, amountMinor: d.amountMinor, currency: 'INR', mode: d.mode,
       ...(d.paymentReference ? { paymentReference: d.paymentReference } : {}), paymentSource: r.paymentSource, donorKind: d.donorKind, donorDisplay: d.donorDisplay,
       ...(c.donorId ? { donorId: c.donorId } : {}),

@@ -26,7 +26,32 @@ export function makeFundAlerts(store: FundStore, access: FundAccess, options: Fu
   async function openSources(): Promise<Source[]> {
     const [remittances, openings] = await Promise.all([store.find('remittances', { status: 'variance_review', source: null }, 5000),
       store.find('openings', { status: ['counting', 'awaiting_witness', 'ready', 'finalized'] }, 5000)]);
+    // Receipt numbers: a missing number inside a series, or a number issued earlier than a lower one, is not explained by any void (a void keeps
+    // its number on record). Counted per temple and year series.
+    const donations = await store.find('donations', {}, 200000);
+    const bySeries = new Map<string, typeof donations>();
+    for (const d of donations) { const k = d.institution + '|' + d.series; (bySeries.get(k) ?? bySeries.set(k, []).get(k)!).push(d); }
+    const numbers: Source[] = [];
+    for (const list of bySeries.values()) {
+      list.sort((a, b) => a.seq - b.seq);
+      const first = list[0];
+      const have = new Set(list.map(d => d.seq));
+      const top = list[list.length - 1].seq;
+      if (have.size !== top) {
+        const gaps: number[] = [];
+        for (let n = 1; n <= top && gaps.length < 50; n++) if (!have.has(n)) gaps.push(n);
+        if (gaps.length) numbers.push({ institution: first.institution, jurisdiction: first.jurisdiction, sourceKey: `receipt-gap:${first.series}:${gaps[0]}`,
+          source: { kind: 'receipt_sequence_gap' as const, id: first.series, ref: `${first.series} no. ${gaps[0]}${gaps.length > 1 ? ' and ' + (gaps.length - 1) + ' more' : ''}` }, since: first.issuedAt, synthetic: first.synthetic });
+      }
+      for (let i = 1; i < list.length; i++) {
+        if (Date.parse(list[i].issuedAt) < Date.parse(list[i - 1].issuedAt) - 5 * 60_000 && list[i].seq === list[i - 1].seq + 1) {
+          numbers.push({ institution: list[i].institution, jurisdiction: list[i].jurisdiction, sourceKey: `receipt-order:${list[i].id}`,
+            source: { kind: 'receipt_out_of_sequence' as const, id: list[i].id, ref: list[i].number }, since: list[i].issuedAt, synthetic: list[i].synthetic });
+        }
+      }
+    }
     return [
+      ...numbers,
       ...remittances.map(r => ({ institution: r.institution, jurisdiction: r.jurisdiction, sourceKey: 'remittance:' + r.id, source: { kind: 'remittance_variance' as const, id: r.id, ref: r.reference },
         amountMinor: r.varianceMinor, since: r.createdAt, synthetic: r.synthetic })),
       ...openings.flatMap(o => o.exceptions.filter(e => e.status === 'open').map(e => ({ institution: o.institution, jurisdiction: o.jurisdiction, sourceKey: `hundi:${o.id}:${e.id}`,

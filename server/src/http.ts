@@ -82,6 +82,7 @@ import type { makeFunds } from './funds.ts';
 import { traceFund } from './funds.ts';
 import type { makeHundi } from './hundi.ts';
 import type { FundOnlineService } from './fund-online.ts';
+import { receiptVerifyPage } from './fund-verify-view.ts';
 import { onlineSection, onlineDcCards } from './fund-online-view.ts';
 import type { FundCorrections } from './fund-corrections.ts';
 import type { FundImages } from './fund-images.ts';
@@ -1171,6 +1172,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!page) return respond(res, 404, { error: 'not_found' });
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
         return res.end(page);
+      }
+      // Red Team Phase 4: donation receipt verification by the private reference printed on the receipt (no donor or amount; rate limited).
+      if (req.method === 'GET' && funds && path && (/^\/verify\/receipt\/[^/]+$/.test(path) || path === '/v1/public/receipts/verify')) {
+        const ref = path === '/v1/public/receipts/verify' ? (new URLSearchParams(req.url?.split('?')[1]).get('ref') ?? '') : decodeURIComponent(path.split('/')[3]);
+        const v = await funds.donations.verifyPublic(ref.slice(0, 80), req.socket?.remoteAddress ?? '');
+        const status = 'limited' in v ? 429 : v.valid ? 200 : 404, headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...('limited' in v ? { 'retry-after': '60' } : {}) };
+        if (path.startsWith('/v1/')) { res.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify(v)); }
+        res.writeHead(status, { ...headers, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': publicCsp });
+        return res.end(receiptVerifyPage(v));
       }
       // Pre-GCP batch 5 public pages: rent receipt verification (M09-03) and devotee support pages (M10). Each service evidences its reads.
       if (req.method === 'GET' && hospitality) {

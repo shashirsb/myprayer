@@ -288,7 +288,7 @@ export function valuableDrawer(view: Awaited<ReturnType<FundValuables['item']>>,
 
 // ---------------- Alerts ----------------
 export const alertLabel: Record<FundAlert['source']['kind'], string> = { remittance_variance: 'A donation deposit has a difference', seal_discrepancy: 'A hundi seal was wrong', witness_dispute: 'The witness does not agree with the count',
-  hundi_remittance_variance: 'A hundi deposit has a difference', valuable_missing: 'A valuable is missing' };
+  hundi_remittance_variance: 'A hundi deposit has a difference', valuable_missing: 'A valuable is missing', receipt_sequence_gap: 'A receipt number is missing', receipt_out_of_sequence: 'A receipt number is out of order' };
 export function alertsSection(alerts: FundAlert[], canAcknowledge: boolean) {
   // Pre-GCP batch 10 (M05-02): the notice inbox and delivery log of these alerts.
   const notices = '<p><a href="/temple/notices/funds" data-fund-notices-link>Alert notices and delivery log</a></p>';

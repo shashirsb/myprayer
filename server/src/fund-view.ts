@@ -6,6 +6,7 @@ import { guide } from './workflow.ts';
 // no physical printer dependency), the reconciliation page with remittance review drawers, the hundi page with box, opening and count
 // drawers, the Ministry fund oversight page and the auditor's funds lineage. Forms submit through drawer.js (JSON, server-authorized).
 import { randomBytes } from 'node:crypto';
+import { receiptVerifyUrl } from './fund-verify-view.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { EvidenceEvent } from './evidence.ts';
 import { denominations, findCategories, pendingConfirmation, rupees } from './fund-policy.ts';
@@ -115,7 +116,8 @@ export function receiptDrawer(view: ReceiptView, donor?: { donor: DonorDetail | 
     `<dl data-receipt-number="${e(r.number)}" data-receipt-amount="${r.amountMinor}"><dt>Number</dt><dd>${copyNumber(r.number)}</dd><dt>Fund</dt><dd>${e(r.fund.name)}${r.fund.kind === 'designated' ? ' (for a set purpose)' : ''}</dd>` +
     `<dt>Paid by</dt><dd>${e(modeLabel[r.mode])}${r.paymentReference ? ' · ref ' + e(r.paymentReference) : ''}</dd>` +
     `<dt>Donor</dt><dd>${e(r.donorKind === 'anonymous' ? 'Anonymous' : r.donorDisplay)}</dd><dt>Given</dt><dd>${e(ist(r.issuedAt))}, ${e(counterName(r.counter))}, ${e(r.shift)} shift</dd><dt>Bank</dt><dd>${e(receiptWords(r))}</dd>${remittance}` +
-    `<dt>Entry</dt><dd data-admission="none">None. A donation receipt is not a darshan or seva ticket.</dd></dl>` + reveal;
+    `<dt>Entry</dt><dd data-admission="none">None. A donation receipt is not a darshan or seva ticket.</dd>` +
+    (r.verifyRef ? `<dt>Check online</dt><dd data-verify-ref><a href="${e(receiptVerifyUrl(r.verifyRef))}" target="_blank" rel="noopener">${e(receiptVerifyUrl(r.verifyRef))}</a></dd>` : '') + `</dl>` + reveal;
   const right = `<div class="work-next">${view.canRevealDonor ? `<a class="button" href="${e(receiptPrintUrl(r.id))}" data-receipt-print>Print receipt</a>` : ''}` +
     (fresh ? `<a class="button btn-secondary" data-opens-drawer href="${newDonationUrl}">New donation</a>` : '') + `<a class="button btn-secondary" href="${donationsUrl}">Back to today’s list</a></div>` +
     fold('Photo of the cheque or slip', extra.photo ?? '') + fold('Certificate for the donor', extra.certificate ?? '');
@@ -133,6 +135,7 @@ export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, 
     (r.status === 'voided' ? `<p class="sample" data-voided-print>VOIDED${r.replacedBy ? ' · REPLACED BY ' + e(r.replacedBy.number) : ''} · NOT VALID AS A RECEIPT</p>` : '') +
     (r.replaces ? `<p class="note">Replaces voided receipt ${e(r.replaces.number)}.</p>` : '') +
     (r.image ? `<figure class="photo"><img src="/temple/donations/receipts/${encodeURIComponent(r.id)}/image?v=${r.image.version}" alt="Photo attached to receipt ${e(r.number)}"><figcaption>Receipt photo, version ${r.image.version}</figcaption></figure>` : '') +
+    (r.verifyRef ? `<p class="note" data-verify-ref>To check this receipt, open <b>${e(receiptVerifyUrl(r.verifyRef))}</b> on the temple website.</p>` : '') +
     `<p class="refunded" data-no-admission>This is a donation receipt. It confers no darshan, seva or any other admission.</p>` +
     `${a4Foot(true)}<footer><p>Printed ${e(ist(printedAt))} by ${e(printedBy)} · mytemple fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
 }

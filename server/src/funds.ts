@@ -15,7 +15,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
 import { redactText } from './evidence.ts';
-import { FundRefusal, Retry, dayPattern, fundCore, keyPattern, maskName, refPattern, text, uuidPattern } from './fund-core.ts';
+import { FundRefusal, Retry, dayPattern, fundCore, keyPattern, maskName, newVerifyRef, refPattern, text, uuidPattern, verifyRefPattern } from './fund-core.ts';
 import type { FundAccess, FundOptions, Operation, Place } from './fund-core.ts';
 import { paymentModes, pendingConfirmation, toPaise } from './fund-policy.ts';
 import type { FundPolicy, PaymentMode } from './fund-policy.ts';
@@ -23,7 +23,7 @@ import type { DonationReceipt, DonorDetail, FundModule, FundModuleChange, FundSt
 import { effectiveTotal } from './funds-store.ts';
 import { moduleStates } from './registry.ts';
 import type { ModuleState, RegistryScope, TempleRecord } from './registry.ts';
-import { assignmentWorkspace, grantedPermissions } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, policyVersion } from './roles.ts';
 import { istDay, shiftOf } from './settlement.ts';
 import { post, postings, reverse } from './fund-ledger.ts';
 import { pendingExternal } from './fund-policy.ts';
@@ -65,6 +65,7 @@ export function parseDonation(policy: FundPolicy, body: Record<string, unknown>)
     phone: donorKind === 'named' ? phone : undefined, address: donorKind === 'named' ? address ?? undefined : undefined };
 }
 
+const verifyCalls = new Map<string, number[]>();
 export function makeFunds(store: FundStore, access: FundAccess, options: FundOptions & { registry: FundOptions['registry'] & { list?(scope: RegistryScope): Promise<TempleRecord[]> } }) {
   const core = fundCore(store, access, options);
   const { operation, event, refuse, can, require, ownTemple, policyOrRefuse, activeIn, guarded, decide, readAs } = core;
@@ -172,7 +173,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
         const donorId = donorKind === 'named' ? randomUUID() : undefined;
         const receipt: DonationReceipt = {
           id, institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
-          number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey!, fingerprint: print,
+          number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey!, fingerprint: print, verifyRef: newVerifyRef(),
           fund: { ...fund! }, amountMinor: amountMinor!, currency: 'INR', mode: mode!, ...(reference ? { paymentReference: reference } : {}), paymentSource: 'recorded_offline',
           donorKind: donorKind!, donorDisplay: donorKind === 'named' ? maskName(name!) : 'Anonymous', ...(donorId ? { donorId } : {}),
           counter: station, cashier: op.actor.personId, shift: shiftOf(op.actor.assignment?.shift, now), businessDay: istDay(now), issuedAt: at,
@@ -220,7 +221,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
           const donorId = input.donorKind === 'named' ? randomUUID() : undefined;
           const receipt: DonationReceipt = {
             id, institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
-            number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: input.requestKey, fingerprint: print, fund: { ...fund }, amountMinor: input.amountMinor,
+            number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: input.requestKey, fingerprint: print, verifyRef: newVerifyRef(), fund: { ...fund }, amountMinor: input.amountMinor,
             currency: 'INR', mode: 'upi', paymentReference: input.reference, paymentSource: input.source ?? 'simulated', donorKind: input.donorKind,
             donorDisplay: input.donorKind === 'named' && input.name ? maskName(input.name) : 'Anonymous', ...(donorId ? { donorId } : {}),
             counter: 'online', cashier: input.by, shift: 'online', businessDay: istDay(now), issuedAt: at, admission: 'none', status: 'issued',
@@ -240,6 +241,26 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
         if (error instanceof Retry) return { error: 'concurrent_change_retry' };
         throw error;
       }
+    },
+
+    // ---- Public receipt verification (anonymous). The reference printed on the receipt is 144 random bits; nothing sequential can be searched. The answer
+    // is the temple, the receipt number, the issue date and a status; never a donor, an amount, a payment detail or a download. Rate limited per caller. ----
+    async verifyPublic(ref: string, address: string) {
+      const at = core.clock(), correlation = randomUUID();
+      const sys = (outcome: 'allowed' | 'denied', reason: string | undefined, receipt?: DonationReceipt) => ({ actor: 'public', actorType: 'anonymous' as const, action: 'funds.receipt.verify', outcome,
+        ...(reason ? { reason } : {}), ...(receipt ? { institution: receipt.institution, jurisdiction: receipt.jurisdiction, record: receipt.id } : {}), correlation, policyVersion, at,
+        detail: { channel: 'public-web', referenceDigest: createHash('sha256').update(ref.slice(0, 64)).digest('hex').slice(0, 16) } });
+      const now = at.getTime(), who = createHash('sha256').update(address || 'unknown').digest('hex').slice(0, 16);
+      const recent = (verifyCalls.get(who) ?? []).filter(t => now - t < 60_000);
+      if (recent.length >= 20) { verifyCalls.set(who, recent); await store.record(sys('denied', 'rate_limited')); return { limited: true as const }; }
+      recent.push(now); verifyCalls.set(who, recent);
+      if (verifyCalls.size > 20000) for (const [k, v] of verifyCalls) if (!v.some(t => now - t < 60_000)) verifyCalls.delete(k);
+      const r = verifyRefPattern.test(ref) ? (await store.find('donations', { verifyRef: ref }, 1))[0] : undefined;
+      await store.record(sys(r ? 'allowed' : 'denied', r ? undefined : 'not_verified', r));
+      if (!r) return { valid: false as const };
+      const place = await options.registry.temple(r.institution);
+      return { valid: true as const, temple: r.templeName, district: place?.jurisdiction ?? '', number: r.number, issuedOn: r.issuedAt.slice(0, 10),
+        status: r.status === 'issued' ? 'valid' as const : r.replacedBy ? 'superseded' as const : 'voided' as const, replaces: !!r.replaces, synthetic: !!r.synthetic };
     },
 
     // Receipt as staff of its temple see it (donor masked). Missing and other-temple receipts are refused alike (404-equivalent 403).
