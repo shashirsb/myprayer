@@ -85,6 +85,8 @@ import type { FundOnlineService } from './fund-online.ts';
 import { receiptVerifyPage } from './fund-verify-view.ts';
 import { onlineSection, onlineDcCards } from './fund-online-view.ts';
 import type { FundCorrections } from './fund-corrections.ts';
+import { fundReportCsv, fundReportKinds, isFundReportKind } from './fund-reports.ts';
+import type { FundReportKind } from './fund-reports.ts';
 import type { FundImages } from './fund-images.ts';
 import type { FundCertificates } from './fund-certificates.ts';
 import { certificateBlocker } from './fund-certificates.ts';
@@ -1955,6 +1957,40 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const ops = eticketOpsPage({ temple: tx.temple.name, from, to, util, scans: act.scans.map(x => ({ ...x, reason: x.reason })), exceptions: act.exceptions, reprints: reps, rows: tx.rows, truncated: tx.truncated });
           return page(panel({ id: 'page-title', title: ops.title, subtitle: ops.subtitle, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body: ops.body }));
         }
+        // Donation and hundi reports (Red Team Phase 4, round 2): fourteen read-only reports, a period filter, CSV and an A4 print with the temple's logo, header, footer and page numbers.
+        if (a === 'fund-reports' && !b && !c) {
+          if (!hospitality || !funds || !caps.reports) return notFound();
+          const kind = isFundReportKind(query.get('kind')) ? query.get('kind') as FundReportKind : 'daily';
+          const istDayOf = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+          const realDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+          const today = istDayOf(new Date());
+          const to = realDay(query.get('to')) ? query.get('to')! : today, from = realDay(query.get('from')) ? query.get('from')! : to.slice(0, 8) + '01';
+          if (from > to || Date.parse(to) - Date.parse(from) > 366 * 86400e3) throw new AccessError(400, 'invalid_period');
+          const { report, data, by } = await hospitality.reports.fundReport(session, kind, from, to);
+          const qs = `kind=${kind}&from=${from}&to=${to}`;
+          if (query.get('format') === 'csv') {
+            res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="fund-${kind}-${from}-to-${to}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(fundReportCsv(report, data));
+          }
+          const cell = (v: string, num?: boolean) => `<td${num ? ' class="n"' : ''}>${escapeHtml(v)}</td>`;
+          const table = report.rows.length ? `<div class="table-wrap"><table class="report-table" data-fund-report-table="${kind}"><thead><tr>${report.columns.map(c => `<th scope="col"${c.num ? ' class="n"' : ''}>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>` +
+            report.rows.map((r, ri) => `<tr>${r.map((v, i) => i === 0 ? `<th scope="row">${report.links?.[ri] ? `<a href="${escapeHtml(report.links[ri]!)}" data-fund-report-open>${escapeHtml(v)}</a>` : escapeHtml(v)}</th>` : cell(v, report.columns[i]?.num)).join('')}</tr>`).join('') + '</tbody>' +
+            (report.total ? `<tfoot><tr class="report-total">${report.total.map((v, i) => i === 0 ? `<th scope="row">${escapeHtml(v)}</th>` : cell(v, report.columns[i]?.num)).join('')}</tr></tfoot>` : '') + '</table></div>' : `<p class="muted" data-fund-report-empty>${escapeHtml(report.empty)}</p>`;
+          const generated = new Date(data.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+          if (query.get('format') === 'print') {
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(report.title)} · ${escapeHtml(data.temple.name)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body data-report-print data-fund-report-print="${kind}">` +
+              `<p class="bar"><button type="button" data-print>Print or save as PDF</button></p>` +
+              `<header><img src="/temple/logo" alt="" width="56" height="56"><div><p class="kn">ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</p><p>Period ${escapeHtml(from)} to ${escapeHtml(to)} · Prepared by ${escapeHtml(by)} · ${escapeHtml(generated)}</p><p class="muted">${escapeHtml(report.lead)}</p></div></header>` +
+              table + `<p class="muted">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+              `<footer class="foot"><span>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</span><span>Synthetic demonstration data where marked</span></footer><script src="/staff/report-print.js"></script></body></html>`);
+          }
+          const tabs = fundReportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/fund-reports?kind=${k[0]}&from=${from}&to=${to}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(k[1])}</a>`).join(' ');
+          const filter = `<form method="get" action="/temple/fund-reports" class="filters" data-fund-report-period><input type="hidden" name="kind" value="${kind}"><label>From <input type="date" name="from" value="${from}" required></label><label>To <input type="date" name="to" value="${to}" required></label><button class="btn" type="submit">Show</button></form>`;
+          const body = `<div data-fund-reports data-fund-report="${kind}"><nav class="chips" aria-label="Donation and hundi reports">${tabs}</nav>${filter}<p class="pa-lead">${escapeHtml(report.lead)}</p>${table}<p class="note">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+            `<p class="report-downloads"><a class="btn" href="/temple/fund-reports?${qs}&format=print" data-fund-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/fund-reports?${qs}&format=csv" data-fund-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
+          return page(panel({ id: 'page-title', title: 'Donation and hundi reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
+        }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();
           if (!caps.gate) {
@@ -2080,7 +2116,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const view = await h.overview(session);
           const alerts = funds.alerts ? await funds.alerts.forTemple(session) : null;
           const people = await fundPeople(session, view.temple, !!active.eoFinal);
-          const schedule = funds.schedule && caps.hundi ? scheduleSection(await funds.schedule.view(session), people) : '';
+          // People who may open the hundi page without a schedule power (a custodian, for one) simply do not see the schedule section.
+          const schedule = funds.schedule && caps.hundi ? await funds.schedule.view(session).then(v => scheduleSection(v, people), () => '') : '';
           const main = hundiPage(view, name, (alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : ''), moduleGuidance(view.moduleState, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people), people,
             { witness: view.policy.hundi.witnessPermissions.some(x => active.permissions.includes(x)), review: active.permissions.includes('adjustment.approve'), bank: active.permissions.includes('finance.reconcile'), audit: active.permissions.includes('audit.read') }, schedule);
           if (!b) return page(main);

@@ -46,6 +46,7 @@ export function todayPage(v: Today) {
     job('Every transaction', viewInfo.transactions.lead, btn('Open the list', viewUrl('transactions'), false, 'data-open-view="transactions"')),
     job('Money out', viewInfo.payments.lead, btn('Open money out', viewUrl('payments'), false, 'data-open-view="payments"')),
     job('E-ticket operations', 'Admission and footfall by day, the places each day offered and used, counters against payment methods, gate exceptions, and reprints with the tickets they replaced.', btn('Open the operations report', '/temple/ticket-reports', false, 'data-open-view="ticket-ops"')),
+    job('Donation and hundi reports', 'Fourteen reports: daily collections, by fund, counter and payment method, receipts (valid, cancelled, returned), hundi boxes and counts, differences, valuables, custody, bank deposits, settlements, reconciliation and the Ministry summary. Each prints on A4 and downloads for Excel.', btn('Open the donation and hundi reports', '/temple/fund-reports', false, 'data-open-view="fund-reports"')),
   ].join(''), 'data-pa="run"');
   const rows = (list: Today['incoming']['modules']) => list.filter(m => m.month.receipts > 0 || m.today.receipts > 0).map(m => {
     const view = m.direction === 'out' ? 'payments' : 'register';

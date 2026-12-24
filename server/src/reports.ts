@@ -26,6 +26,8 @@ import { istDay } from './settlement.ts';
 import { amenityKindLabels } from './amenities-policy.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import type { TempleRecord } from './registry.ts';
+import { buildFundReport } from './fund-reports.ts';
+import type { FundReport, FundReportData, FundReportKind } from './fund-reports.ts';
 
 // Temple-side read powers: EO and administrator (operations), accountant (reconcile), finance approver (approval, read rule). Audit powers are
 // case-bound in the role policy, so auditors read through their audit case, not here.
@@ -435,6 +437,34 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, lines: groups.lines.length, netMinor: totals.netMinor, truncated, ministry }));
       return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, place: t.location ? [t.location.revenue_village && t.location.revenue_village + ' ಗ್ರಾಮ', t.location.taluk && t.location.taluk + ' ತಾಲ್ಲೂಕು', t.location.district && t.location.district + ' ಜಿಲ್ಲೆ'].filter(Boolean).join(', ') : '' }, generatedAt: op.at.toISOString(), by: await preparer(session, t.id, op.actor.personId), ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
+    },
+    // Donation and hundi reports (src/fund-reports.ts): one read of the temple's own fund records for a period; temple staff only (the Ministry reads figures through its own page).
+    async fundReport(session: string, kind: FundReportKind, from: string, to: string): Promise<{ report: FundReport; data: FundReportData; by: string }> {
+      const op = await operation(session, 'reports.funds.read');
+      const a = op.actor.assignment;
+      if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      const f = options.funds;
+      if (!f) return refuse(op, 'not_available', 404, place);
+      const inst = { institution: t.id };
+      const [donations, openings, boxes, remittances, valuables, alerts] = await Promise.all([
+        f.find('donations', { ...inst, businessDay: { $gte: from, $lte: to } }, sourceLimit), f.find('openings', { ...inst, openedAt: { $gte: istStart(from), $lte: istEnd(to) } }, sourceLimit),
+        f.find('boxes', inst, 2000), f.find('remittances', { ...inst, depositedOn: { $gte: from, $lte: to } }, sourceLimit), f.find('valuables', inst, sourceLimit), f.find('alerts', inst, 5000)]);
+      // Names for people and counters (never a login or a counter code).
+      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'ticketing-administrator', 'hundi-administrator', 'cashier', 'accountant', 'finance-approver', 'hundi-counter', 'asset-custodian', 'access-administrator']).catch(() => ({} as Record<string, { name: string; personId?: string; login?: string }[]>)) ?? {};
+      const people = new Map<string, string>();
+      for (const list of Object.values(holders)) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
+      const counterNames = new Map<string, string>();
+      for (const id of new Set(donations.map(x => x.counter).filter(c => c && c !== 'online'))) {
+        const c = await options.devices?.counter(t.id, id).catch(() => null);
+        if (c) counterNames.set(id, c.name.replace(/\b(?:syn-)?counter-0*(\d+)(?:-[a-z][a-z0-9-]*)?\b/gi, 'Counter $1'));
+      }
+      const data: FundReportData = { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: op.at.toISOString(), today: istDay(op.at), donations, openings, boxes, remittances,
+        valuables: valuables.filter(v => v.recordedAt >= istStart(from) && v.recordedAt <= istEnd(to) || ['in_custody', 'transfer_pending', 'awaiting_custody'].includes(v.status)), alerts,
+        names: id => people.get(id) ?? 'A staff member', counters: id => id === 'online' ? 'Online booking' : counterNames.get(id) ?? id, truncated: donations.length >= sourceLimit };
+      const report = buildFundReport(kind, data);
+      await store.record(core.event(op, 'allowed', place, t.id, { kind, from, to, rows: report.rows.length }));
+      return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
     },
     // Reports today: what came in and went out today and so far this month, per module, with the seva and darshan tickets of the day. Temple staff only (a
     // Ministry officer reads the summary of one temple at a time, never the day's lines). One evidenced read with counts and totals.
