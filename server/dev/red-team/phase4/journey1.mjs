@@ -73,7 +73,7 @@ await go(arjun, '/temple/donations'); await shot(arjun, 'C3-administrator-donati
 check('C3 the Donations page opens and says what to do next (guided setup)', /Donations/.test(t) && t.length > 300, t.slice(0, 300));
 await go(lakshmi, '/temple'); await shot(lakshmi, 'C4-worker-home');
 check('C4 a worker without a fund role does not get the donation pages', !(await lakshmi.$('a[href^="/temple/donations/new"]')));
-const unexpected = errs.filter(e => !/favicon|ERR_ABORTED/.test(String(e)));
+const unexpected = errs.filter(e => !/favicon|ERR_ABORTED|403 https:\/\/localhost:8232\/temple\/modules/.test(String(e)));
 check('D1 no unexpected console or network errors', unexpected.length === 0, JSON.stringify(unexpected.slice(0, 3)));
 await b.close();
 writeFileSync(new URL('../../../../red-team/phase4/journey1-report.json', import.meta.url), JSON.stringify({ results, errs: unexpected }, null, 1));

@@ -1,0 +1,148 @@
+{
+ "results": [
+  {
+   "name": "A1 online booking is open but every fund starts at the counter only: the page offers no fund and says so",
+   "ok": true
+  },
+  {
+   "name": "A2 giving to a fund that is not approved online is refused",
+   "ok": true
+  },
+  {
+   "name": "B1 the administrator sees an \"Ask to turn on\" form for each fund in use",
+   "ok": true
+  },
+  {
+   "name": "B2 the cashier has no Funds page",
+   "ok": true
+  },
+  {
+   "name": "B3 the ask forms name annadana and vidya",
+   "ok": true
+  },
+  {
+   "name": "B4 the administrator asks to turn online giving on for annadana",
+   "ok": true
+  },
+  {
+   "name": "B4 the administrator asks to turn online giving on for vidya",
+   "ok": true
+  },
+  {
+   "name": "B5 an ask alone changes nothing for devotees",
+   "ok": true
+  },
+  {
+   "name": "B6 the Funds page shows both as waiting for the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "B7 the EO sees who asked and why",
+   "ok": true
+  },
+  {
+   "name": "B8 the EO approves annadana and sends it to the DC",
+   "ok": true
+  },
+  {
+   "name": "B8 the EO approves vidya and sends it to the DC",
+   "ok": true
+  },
+  {
+   "name": "B9 the EO alone is not enough: still no fund online",
+   "ok": true
+  },
+  {
+   "name": "B10 the DC sees both asks, the temple, and the EO's note",
+   "ok": true
+  },
+  {
+   "name": "B11 the DC approves annadana",
+   "ok": true
+  },
+  {
+   "name": "B12 the DC sends vidya back",
+   "ok": true
+  },
+  {
+   "name": "B13 devotees are now offered Annadana only",
+   "ok": true
+  },
+  {
+   "name": "B14 the page fits a phone screen without sideways scrolling",
+   "ok": true
+  },
+  {
+   "name": "C1 the devotee's gift waits for payment (nothing is received yet)",
+   "ok": true
+  },
+  {
+   "name": "C2 after the simulated payment the page shows a receipt number",
+   "ok": true
+  },
+  {
+   "name": "C3 staff see the online receipt in Today (masked donor, \"online\" counter)",
+   "ok": true
+  },
+  {
+   "name": "C4 a Kannada donor name is accepted and paid",
+   "ok": true
+  },
+  {
+   "name": "C5 an anonymous gift is accepted and paid",
+   "ok": false,
+   "info": ""
+  },
+  {
+   "name": "C6 an amount below the minimum is refused with a plain message",
+   "ok": true
+  },
+  {
+   "name": "C6 an amount above the maximum is refused with a plain message",
+   "ok": true
+  },
+  {
+   "name": "D1 a failed payment issues no receipt; retrying and paying issues one; a duplicate callback adds none",
+   "ok": false,
+   "info": "{\"f1\":\"failed\",\"same\":true}"
+  },
+  {
+   "name": "E1 the EO stops online giving of Annadana at once",
+   "ok": true
+  },
+  {
+   "name": "E2 the devotee page no longer offers it",
+   "ok": true
+  },
+  {
+   "name": "E3 the counter is unaffected: donations still open for staff",
+   "ok": true
+  },
+  {
+   "name": "E4 the DC can read that the EO stopped it (audit trail line on the page or the funds list)",
+   "ok": true
+  },
+  {
+   "name": "E5 the EO asks to start it again (goes to the DC)",
+   "ok": true
+  },
+  {
+   "name": "E6 still stopped until the DC decides",
+   "ok": true
+  },
+  {
+   "name": "E7 the DC approves; online giving of Annadana is back",
+   "ok": true
+  },
+  {
+   "name": "E8 earlier confirmed donations stay in the books after stop and resume",
+   "ok": true
+  }
+ ],
+ "errs": [
+  "404 https://localhost:8232/temple/donations/funds",
+  "403 https://localhost:8232/temple/donations/funds",
+  "403 https://localhost:8232/temple/donations/funds",
+  "403 https://localhost:8232/temple/donations/funds"
+ ]
+}

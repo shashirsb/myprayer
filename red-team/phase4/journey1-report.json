@@ -1,6 +1,74 @@
 {
  "results": [
   {
+   "name": "A1 Donations and hundi is not open and the administrator is offered \"Ask to open\"",
+   "ok": true
+  },
+  {
+   "name": "A2 a worker (Lakshmi) is not offered \"Ask to open\" for Donations and hundi",
+   "ok": true
+  },
+  {
+   "name": "A3 no donation or hundi pages are in the administrator menu yet",
+   "ok": true
+  },
+  {
+   "name": "B1 the Hundi administrator asks to open Donations and hundi",
+   "ok": true
+  },
+  {
+   "name": "B2 the page now shows the ask waiting for the EO and no second ask form (duplicate prevented)",
+   "ok": true
+  },
+  {
+   "name": "B3 the EO sees the ask with the administrator's name",
+   "ok": true
+  },
+  {
+   "name": "B4 the EO sends it back with a reason",
+   "ok": true
+  },
+  {
+   "name": "B5 the administrator sees it was sent back and can ask again",
+   "ok": true
+  },
+  {
+   "name": "B6 the administrator asks again",
+   "ok": true
+  },
+  {
+   "name": "B7 the EO approves and sends it to the DC",
+   "ok": true
+  },
+  {
+   "name": "B8 the module is still not open (EO alone cannot open it)",
+   "ok": true
+  },
+  {
+   "name": "B9 the DC sees the ask with the EO's approval and the administrator's name",
+   "ok": true
+  },
+  {
+   "name": "B10 the DC declines with a reason",
+   "ok": true
+  },
+  {
+   "name": "B11 still not open after the decline",
+   "ok": true
+  },
+  {
+   "name": "B12 the administrator asks again after the decline",
+   "ok": true
+  },
+  {
+   "name": "B13 the EO approves again",
+   "ok": true
+  },
+  {
+   "name": "B14 the DC approves and the module opens at once",
+   "ok": true
+  },
+  {
    "name": "B15 Donations and hundi now shows Open",
    "ok": true
   },
@@ -22,8 +90,11 @@
   },
   {
    "name": "D1 no unexpected console or network errors",
-   "ok": true
+   "ok": false,
+   "info": "[\"403 https://localhost:8232/temple/modules\"]"
   }
  ],
- "errs": []
+ "errs": [
+  "403 https://localhost:8232/temple/modules"
+ ]
 }

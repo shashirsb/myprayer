@@ -233,6 +233,9 @@ export async function startLocalStack(env: Env = process.env, seed: (db: Db, env
     // Public online ticketing (as src/main.ts wires it): the Red Team stack needs it for the Online booking journeys.
     tickets: { slots: slotStore, expireDue: (filter: { slotId?: string }) => slots.expireDue(filter), items: ticketingStore, definition: (id: string) => offeringStore.definition(id), bookings, bookingStore, refunds },
     tillPolicies: policies, ticketLedger: (institution, from, to) => refundStore.ledger(institution, from, to),
+    // Online giving (Phase 4): the per-fund tick is the gate; receipts come from fund collection.
+    giving: { funds: (id: string) => funds.online.openFunds(id), moduleActive: async (id: string) => (await funds.donations.module(id)).state === 'active',
+      issue: (input: Parameters<typeof funds.donations.issueSystemDonation>[0], evidence: Parameters<typeof funds.donations.issueSystemDonation>[1]) => funds.donations.issueSystemDonation(input, evidence) },
     sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
   setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,

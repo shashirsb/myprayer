@@ -77,10 +77,5 @@
    "ok": true
   }
  ],
- "errs": [
-  "409 https://localhost:8232/v1/funds/heads",
-  "409 https://localhost:8232/v1/funds/heads",
-  "403 https://localhost:8232/v1/funds/heads/decide",
-  "403 https://localhost:8232/v1/funds/heads"
- ]
+ "errs": []
 }

@@ -82,8 +82,7 @@
   },
   {
    "name": "F1 the receipt page shows number, fund, payment mode, masked donor and no admission",
-   "ok": false,
-   "info": "₹501\n\nNot banked yet. The accountant adds it to the next bank deposit.\n\nNumber\nDON-2026/000018 Copy\nFund\nGeneral fund\nPaid by\nCash\nDonor\nR••• S•••\nGiven\n24 Dec 2026, 7:02 am IST, counter-c75bcbed, morning shift\nBank\nNot banked yet\nEntry\nNone. A donation receipt is not a darshan or seva ticket.\nCheck online\n/verify/receipt/dRpO9nFNxMladT9Qc1a9XeZt\nShow donor details\nWhy do you need them?\nTo print the receipt\nTo check a bank deposit\nThe donor asked\nFor a tax certificate\nShow name, mobile and addre"
+   "ok": true
   },
   {
    "name": "F2 the receipt carries a private verification reference (not the receipt number)",
@@ -128,6 +127,6 @@
  ],
  "errs": [
   "404 https://localhost:8232/temple/donations",
-  "404 https://localhost:8232/temple/donations/receipts/f48c7d30-67ed-41f8-b8c9-aa106deec4fb"
+  "404 https://localhost:8232/temple/donations/receipts/4afe5399-2145-47be-8d2c-4aba5747662c"
  ]
 }
