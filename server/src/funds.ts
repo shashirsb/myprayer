@@ -66,6 +66,9 @@ export function parseDonation(policy: FundPolicy, body: Record<string, unknown>)
 }
 
 const verifyCalls = new Map<string, number[]>();
+// A receipt series that has reached the end of its range refuses the issue (409 receipt_series_exhausted) instead of wrapping or repeating a number.
+const nextReceiptNumber = (tx: { nextNumber(institution: string, series: string): Promise<number> }, institution: string, series: string) =>
+  tx.nextNumber(institution, series).catch(error => { throw (error as Error)?.message === 'receipt_series_exhausted' ? new FundRefusal('receipt_series_exhausted', 409, { series }) : error; });
 export function makeFunds(store: FundStore, access: FundAccess, options: FundOptions & { registry: FundOptions['registry'] & { list?(scope: RegistryScope): Promise<TempleRecord[]> } }) {
   const core = fundCore(store, access, options);
   const { operation, event, refuse, can, require, ownTemple, policyOrRefuse, activeIn, guarded, decide, readAs } = core;
@@ -168,7 +171,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
           return { receipt: existing, replayed: true };
         }
         const series = 'DON-' + istDay(now).slice(0, 4);
-        const seq = await tx.nextNumber(temple.id, series);
+        const seq = await nextReceiptNumber(tx, temple.id, series);
         const id = randomUUID();
         const donorId = donorKind === 'named' ? randomUUID() : undefined;
         const receipt: DonationReceipt = {
@@ -216,7 +219,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
             return { receipt: existing, replayed: true };
           }
           const series = 'DON-' + istDay(now).slice(0, 4);
-          const seq = await tx.nextNumber(temple.id, series);
+          const seq = await nextReceiptNumber(tx, temple.id, series);
           const id = randomUUID();
           const donorId = input.donorKind === 'named' ? randomUUID() : undefined;
           const receipt: DonationReceipt = {

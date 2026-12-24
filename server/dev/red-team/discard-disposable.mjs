@@ -7,7 +7,7 @@ const confirm = process.argv.includes('--confirm-red-team-local');
 const phase2 = process.argv.includes('--phase2');
 const phase4 = process.argv.includes('--phase4');
 const phase3 = process.argv.includes('--phase3') || phase4;
-const DISP = phase4 ? ['kar-tm999807', 'kar-tm999808'] : ['kar-tm999806']; const DISPRE = phase4 ? /^syn-iso-/ : /^syn-six-/;
+const DISP = phase4 ? ['kar-tm999807', 'kar-tm999808', 'kar-tm999809'] : ['kar-tm999806']; const DISPRE = phase4 ? /^syn-(iso|gov)-/ : /^syn-six-/;
 const client = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true');
 const db = client.db('myprayer_local_redteam');
 if (!confirm || db.databaseName !== 'myprayer_local_redteam') { console.error('Refusing: pass --confirm-red-team-local (isolated Red Team stack only).'); process.exit(2); }

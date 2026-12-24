@@ -1,0 +1,74 @@
+{"mongo":"9.0.9","replicaSet":"rs0","database":"myprayer_funds_check_1798114468887"}
+{
+ "results": [
+  {
+   "name": "module activation (two people) and the gate",
+   "ok": true
+  },
+  {
+   "name": "idempotent issue under concurrency: one receipt, gapless numbering, one donor record",
+   "ok": true
+  },
+  {
+   "name": "receipt series: boundaries, exhaustion without wrapping, independence per temple and from e-tickets (Red Team Phase 4)",
+   "ok": true
+  },
+  {
+   "name": "remittance race (forced interleaving): a receipt joins one remittance only",
+   "ok": true
+  },
+  {
+   "name": "variance review: the preparer is refused, an independent reviewer decides; evidence rolls back with refused transactions",
+   "ok": true
+  },
+  {
+   "name": "hundi: racing opens, witness rules, racing finalizations; one reseal; matched remittance",
+   "ok": true
+  },
+  {
+   "name": "corrections: void-and-reissue keeps the original; concurrent decisions apply once; the journal stays balanced",
+   "ok": true
+  },
+  {
+   "name": "hundi adjustment after finalization, independently approved, supersedes a variance",
+   "ok": true
+  },
+  {
+   "name": "sample certificate: concurrent requests leave one active certificate; independent issue numbers it per financial year",
+   "ok": true
+  },
+  {
+   "name": "valuables: numbered register, concurrent transfers take effect once, valuation and verification",
+   "ok": true
+  },
+  {
+   "name": "variance alerts: concurrent sweeps raise one alert per source; acknowledgement and resolution",
+   "ok": true
+  },
+  {
+   "name": "photos on MongoDB + private S3-compatible storage: key-only reference, metadata removed, replacement deleted, stale pending swept",
+   "ok": false,
+   "error": "Error: skipped: MYPRAYER_OBJECT_STORE_* not set\n    at file:///home/user/myprayer/server/dev/mongo-funds-check.ts:268:18\n    at check (file:///home/user/myprayer/server/dev/mongo-funds-check.ts:37:15)\n    at file:///home/user/myprayer/server/dev/mongo-funds-check.ts:267:7\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)"
+  },
+  {
+   "name": "migration from prior-release records: interrupted run, clean retry, idempotent rerun, unchanged balances",
+   "ok": true
+  },
+  {
+   "name": "journal read for finance staff (scoped) and Ministry escalations",
+   "ok": true
+  },
+  {
+   "name": "ledger export (pre-GCP batch 2, SH-02): four concurrent exports under different keys send every entry exactly once",
+   "ok": true
+  },
+  {
+   "name": "two-temple isolation and synthetic markers for cutover",
+   "ok": true
+  },
+  {
+   "name": "evidence chain verifies and no donor detail entered it",
+   "ok": true
+  }
+ ]
+}

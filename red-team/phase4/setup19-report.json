@@ -1,0 +1,38 @@
+{
+ "ranAt": "2026-12-24T13:17:02.939Z",
+ "results": [
+  {
+   "name": "G0 the DC signs in",
+   "ok": true
+  },
+  {
+   "name": "G1 the temple exists",
+   "ok": true
+  },
+  {
+   "name": "G2 the Executive Officer holds the order: handover allowed, limit 5,000 per decision",
+   "ok": true
+  },
+  {
+   "name": "G3 the officer signs in",
+   "ok": true
+  },
+  {
+   "name": "G4 the administrator signs in",
+   "ok": true
+  },
+  {
+   "name": "G5 two counters exist",
+   "ok": true
+  },
+  {
+   "name": "G6 both cashiers hold the Cashier job",
+   "ok": true
+  },
+  {
+   "name": "G7 Fund Collection is open at the governance temple",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

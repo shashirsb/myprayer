@@ -4,7 +4,7 @@
 // Covers what the in-memory store cannot show: unique indexes under real concurrency, transactions that abort with their evidence,
 // forced interleavings (a transaction paused before commit while a competitor runs), gapless numbering and the evidence chain.
 import assert from 'node:assert/strict';
-import { MongoClient } from 'mongodb';
+import { Long, MongoClient } from 'mongodb';
 import { AccessError } from '../src/access.ts';
 import { verifyChain } from '../src/evidence.ts';
 import type { EvidenceEvent } from '../src/evidence.ts';
@@ -111,6 +111,46 @@ await check('idempotent issue under concurrency: one receipt, gapless numbering,
   const second = await funds.issueDonation('counterA', { ...body, requestKey: 'mongo-key-00002' });
   assert.equal(second.receipt.seq, 2, 'no number burned by the retries');
   await refused(funds.issueDonation('counterA', { ...body, amount: '502' }), 'request_key_reused');
+});
+await check('receipt series: boundaries, exhaustion without wrapping, independence per temple and from e-tickets (Red Team Phase 4)', async () => {
+  const series = 'DON-' + istDay(new Date()).slice(0, 4);
+  const counter = db.collection('fund_receipt_counters');
+  const idA = A.institution + '|' + series, idB = B.institution + '|' + series;
+  const issue = (session: string, key: string) => funds.issueDonation(session, { requestKey: key, fund: 'general', amount: '10', mode: 'cash', donorKind: 'anonymous' });
+  const stored = async (id: string) => (await counter.findOne({ _id: id as never }, { promoteLongs: false })) as { seq: unknown } | null;
+  // 10 billion and beyond: the counter is a 64-bit integer, so the next number after 9,999,999,999 is 10,000,000,000 (11 digits, no truncation, no repeat).
+  await counter.updateOne({ _id: idA as never }, { $set: { seq: Long.fromNumber(9_999_999_998) } });
+  const a = (await issue('counterA', 'mongo-key-b0001')).receipt, b = (await issue('counterA', 'mongo-key-b0002')).receipt, c = (await issue('counterA', 'mongo-key-b0003')).receipt;
+  assert.deepEqual([a.seq, b.seq, c.seq], [9_999_999_999, 10_000_000_000, 10_000_000_001]);
+  assert.match(c.number, /\/DON-\d{4}\/10000000001$/);
+  // Another temple keeps its own series (this one has issued only the receipts of the checks above).
+  const other = (await issue('counterB', 'mongo-key-b0004')).receipt;
+  assert.ok(other.seq < 100, 'temple B is unaffected by the size of temple A\'s series');
+  assert.notEqual(other.number.split('/')[0], c.number.split('/')[0]);
+  // The end of the safe range: the last number is issued, the next is refused, nothing is written and the counter keeps its value.
+  await counter.updateOne({ _id: idA as never }, { $set: { seq: Long.fromNumber(Number.MAX_SAFE_INTEGER - 1) } });
+  const last = (await issue('counterA', 'mongo-key-b0005')).receipt;
+  assert.equal(last.seq, Number.MAX_SAFE_INTEGER);
+  const before = await db.collection(fundCollections.donations).countDocuments({});
+  await refused(issue('counterA', 'mongo-key-b0006'), 'receipt_series_exhausted');
+  assert.equal(await db.collection(fundCollections.donations).countDocuments({}), before, 'no receipt written when the series is exhausted');
+  // Past the 64-bit end MongoDB itself refuses the increment: no wrap to a negative or repeated number.
+  await counter.updateOne({ _id: idA as never }, { $set: { seq: Long.MAX_VALUE } });
+  await refused(issue('counterA', 'mongo-key-b0007'), 'receipt_series_exhausted');
+  const end = await stored(idA);
+  assert.ok(Long.isLong(end!.seq) && end!.seq.equals(Long.MAX_VALUE), 'counter keeps its value after the refused increment');
+  // A negative counter (corruption) is refused rather than issued from.
+  await counter.updateOne({ _id: idA as never }, { $set: { seq: Long.fromNumber(-5) } });
+  await refused(issue('counterA', 'mongo-key-b0008'), 'receipt_series_exhausted');
+  // Duplicate detection: the unique index refuses a second receipt with the same number even if a counter is set back.
+  await counter.updateOne({ _id: idA as never }, { $set: { seq: Long.fromNumber(9_999_999_999) } });
+  await refused(issue('counterA', 'mongo-key-b0009'), 'concurrent_change_retry');   // the unique number index refuses the repeat; nothing is written
+  assert.equal(await db.collection(fundCollections.donations).countDocuments({ number: a.number }), 1);
+  // Independent of e-tickets: tickets use their own counters (collections and keys), never the fund receipt counter.
+  assert.equal(await db.collection('ticket_counters').countDocuments({ '_id.offeringId': { $exists: true }, 'last': { $exists: true }, '_id.institution': A.institution, 'code': 'DON' }), 0);
+  assert.ok(await counter.findOne({ _id: idB as never }), 'temple B has its own counter document');
+  await counter.updateOne({ _id: idA as never }, { $set: { seq: Long.fromNumber(10_000_000_001) } });
+  await counter.updateOne({ _id: idB as never }, { $set: { seq: Long.fromNumber(2) } });
 });
 await check('remittance race (forced interleaving): a receipt joins one remittance only', async () => {
   const r = (await funds.issueDonation('counterA', { requestKey: 'mongo-key-00003', fund: 'general', amount: '300', mode: 'cash', donorKind: 'anonymous' })).receipt;

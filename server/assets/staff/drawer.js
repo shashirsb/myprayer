@@ -1551,7 +1551,7 @@ const formErrors = {
   rituals_module_not_active: 'The ritual calendar module is not active at this temple. The Ministry activates it.',
   invalid_parameters: 'One of the rule parameters is not valid. Check the highlighted values.',
   // Temple property and lease revenue (module 9).
-  authority_limit_exceeded: 'Your authority instrument does not cover this rent. An approver with a higher limit must decide.',
+  authority_limit_exceeded: 'This is more than the Ministry\'s order lets you decide. Someone whose order has a higher limit must decide it, or the District Commissioner can raise the limit.',
   demand_already_paid: 'This demand is already fully received.',
   demand_already_raised: 'A demand for this month has already been raised for this lease.',
   invalid_due_day: 'Choose a due day from 1 to 28.',
@@ -1697,6 +1697,7 @@ const formErrors = {
   remittance_reference_required: 'Enter the deposit slip or settlement reference.',
   remittance_reference_used: 'That reference is already used by another remittance.',
   receipts_required: 'Select at least one receipt.',
+  receipt_series_exhausted: 'This year\'s receipt numbers have run out. No receipt was issued. Tell the Executive Officer, who can ask the Ministry to open a new series.',
   receipt_already_remitted: 'One of these receipts is already in another remittance. Reload the page.',
   mode_not_in_remittance_kind: 'Bank deposits take cash, cheque and DD receipts; settlements take UPI, card and transfer receipts.',
   invalid_deposit_date: 'Choose the deposit or settlement date (not in the future).',

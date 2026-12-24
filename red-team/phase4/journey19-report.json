@@ -1,0 +1,177 @@
+{
+ "results": [
+  {
+   "name": "K00 the District Commissioner signs in",
+   "ok": true
+  },
+  {
+   "name": "K01 the officer, the administrator and both cashiers sign in",
+   "ok": true
+  },
+  {
+   "name": "K02 the cashiers issue five bank-transfer receipts (3,000 / 8,000 / 2,000 / 1,500 and the second cashier's 900)",
+   "ok": true
+  },
+  {
+   "name": "K03 five return requests are waiting for a decision",
+   "ok": true
+  },
+  {
+   "name": "K04 the Executive Officer decides the 1,500 return; the record names her",
+   "ok": true
+  },
+  {
+   "name": "K05 before any hand-over the second cashier cannot decide a return (refused by the server)",
+   "ok": true
+  },
+  {
+   "name": "K06 the officer herself cannot decide the 8,000 return: the Ministry order caps each decision at 5,000; nothing changes",
+   "ok": true
+  },
+  {
+   "name": "K07 the hand-over form offers the officer's return-approval power",
+   "ok": true
+  },
+  {
+   "name": "K08 the second cashier holds an acting seat: one power, ending tomorrow, the officer named, the order's 5,000 limit carried",
+   "ok": true
+  },
+  {
+   "name": "K09 after signing in again she holds the return-approval power next to her cashier job",
+   "ok": true
+  },
+  {
+   "name": "K10 she decides the 3,000 return within the limit: approved, and the record names her (not the officer)",
+   "ok": true
+  },
+  {
+   "name": "K11 the 8,000 return is refused for her too (above the limit); it stays waiting",
+   "ok": true
+  },
+  {
+   "name": "K12 she cannot decide the return she asked for herself, even holding the delegated power (self-approval refused)",
+   "ok": true
+  },
+  {
+   "name": "K13 the officer takes the hand-over back: the acting seat ends at once",
+   "ok": true
+  },
+  {
+   "name": "K14 her open session no longer works for decisions (refused, or signed out) and no longer lists the power",
+   "ok": true
+  },
+  {
+   "name": "K15 a very short hand-over is accepted",
+   "ok": true
+  },
+  {
+   "name": "K16 while it lasts she holds the power again",
+   "ok": true
+  },
+  {
+   "name": "K17 the hundi counter registers a hundi box",
+   "ok": true
+  },
+  {
+   "name": "K18 the first cashier (also a hundi counter) opens the box and starts the count",
+   "ok": true
+  },
+  {
+   "name": "K19 the officer suspends the first cashier while her donation form is open and her count is in progress",
+   "ok": true
+  },
+  {
+   "name": "K20 her open form is refused: no receipt is written and the page does not show a false success",
+   "ok": true
+  },
+  {
+   "name": "K21 she cannot sign in while suspended",
+   "ok": true
+  },
+  {
+   "name": "K22 the count stays on record as in progress and the officer's Hundi page still shows it, so the work can be picked up",
+   "ok": true
+  },
+  {
+   "name": "K23 after reinstatement she signs in again",
+   "ok": true
+  },
+  {
+   "name": "K24 she reopens her own count where it was (the opening page loads, same box, same seal)",
+   "ok": true
+  },
+  {
+   "name": "K25 her donations resume: a new receipt is issued normally and the count of receipts rose by exactly one for the first",
+   "ok": true
+  },
+  {
+   "name": "K26 the administrator proposes a weekly opening schedule (waits for the Executive Officer role)",
+   "ok": true
+  },
+  {
+   "name": "K27 and a new category (waits for the Executive Officer role)",
+   "ok": true
+  },
+  {
+   "name": "K28 the administrator banks the cash with a slip 100 short (a difference waits for the Executive Officer role)",
+   "ok": true
+  },
+  {
+   "name": "K29 the short hand-over has passed its end time and a second, longer one is in force",
+   "ok": true
+  },
+  {
+   "name": "K30 until the order is approved the officer keeps working; then the post moves to officer B and A is kept in the history",
+   "ok": true
+  },
+  {
+   "name": "K31 officer A's open session is refused at once, and a decision sent with it is refused",
+   "ok": true
+  },
+  {
+   "name": "K32 the hand-over A gave ends with A's post: the second cashier no longer holds the power (and is refused anyway on her own request)",
+   "ok": true
+  },
+  {
+   "name": "K33 earlier decisions keep their original actor: the 1,500 return is still A's decision, the 3,000 return still the acting cashier's",
+   "ok": true
+  },
+  {
+   "name": "K34 officer B signs in as the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "K35 officer B sees the return that was waiting for the Executive Officer role, with its reference and who asked",
+   "ok": true
+  },
+  {
+   "name": "K36 B decides it; the record names B",
+   "ok": true
+  },
+  {
+   "name": "K37 the 8,000 return is within the replacement order's limit of 20,000, so B can decide it (the cap belongs to the order, not the person)",
+   "ok": true
+  },
+  {
+   "name": "K38 B sees and approves the opening schedule that was waiting",
+   "ok": true
+  },
+  {
+   "name": "K39 B sees and approves the new category that was waiting",
+   "ok": true
+  },
+  {
+   "name": "K40 B sees the deposit difference that was waiting and decides it",
+   "ok": true
+  },
+  {
+   "name": "K41 nothing is left waiting for the Executive Officer role at the temple",
+   "ok": true
+  },
+  {
+   "name": "K42 the remaining 2,000 return is decided by B as well; the queue is empty",
+   "ok": true
+  }
+ ],
+ "errs": []
+}
