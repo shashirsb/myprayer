@@ -184,7 +184,8 @@ export function givingPage(g: GivingInfo, today = '') {
   const donation = g.funds.length ? `<section id="fund"><h2>Give to a fund</h2>${give}</section>` : '';
   const plan = g.funds.length ? `<section id="pledge"><h2>Make a monthly pledge</h2>${pledge}<div data-pledged hidden></div></section>` : '';
   const payment = `<section class="service-result" hidden><h2>Payment and receipt</h2><div data-result hidden></div>${pay}${status}</section>`;
-  return publicShell('Give online', g.temple.name, pilotNote + (g.open ?
+  const noFund = g.open && !g.funds.length ? '<p class="banner" data-no-online-fund>No fund of this temple is open for online giving right now. Please give at the temple counter.</p>' : '';
+  return publicShell('Give online', g.temple.name, pilotNote + noFund + (g.open ?
     `<div class="service-page"><nav class="public-jumps" aria-label="Giving options">${donation ? '<a href="#fund">Give to a fund</a><a href="#pledge">New pledge</a>' : ''}<a href="#instalment">Pay a pledge</a>${sponsor ? '<a href="#sponsor">Sponsor</a>' : ''}</nav>` +
     `<div class="service-grid">${donation}${plan}<section id="instalment"><h2>Pay an existing pledge</h2>${pledgePay}</section>` +
     (sponsor ? `<section id="sponsor"><h2>Sponsor</h2>${sponsor}</section>` : '') + `</div>${payment}</div>`

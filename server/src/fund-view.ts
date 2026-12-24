@@ -6,6 +6,7 @@ import { guide } from './workflow.ts';
 // no physical printer dependency), the reconciliation page with remittance review drawers, the hundi page with box, opening and count
 // drawers, the Ministry fund oversight page and the auditor's funds lineage. Forms submit through drawer.js (JSON, server-authorized).
 import { randomBytes } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { receiptVerifyUrl } from './fund-verify-view.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { EvidenceEvent } from './evidence.ts';
@@ -55,7 +56,11 @@ const receiptWords = (r: DonationReceipt) => r.status === 'voided' ? (r.replaced
   : r.reconciledAt ? 'Banked' : r.remittanceId ? 'Bank deposit being checked' : 'Not banked yet';
 const shortNumber = (n: string) => n.split('/').slice(-2).join('/');
 const time = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', timeStyle: 'short' }).format(new Date(iso));
-const counterName = (station?: string) => station?.replace(/^syn-counter-0*/, 'Counter ') ?? '';
+// Counter names by id are filled in by the page route (setCounterNames); an unknown id is shown as a plain word, never the internal id.
+const counterNamesOfRequest = new AsyncLocalStorage<Record<string, string>>();
+// Per request (async context), never shared between requests or temples.
+export const setCounterNames = (names: Record<string, string>) => counterNamesOfRequest.enterWith(names);
+const counterName = (station?: string) => !station ? '' : counterNamesOfRequest.getStore()?.[station] ?? (/^syn-counter-0*\d+$/.test(station) ? station.replace(/^syn-counter-0*/, 'Counter ') : /^counter-[0-9a-f]{6,}$/.test(station) ? 'a counter' : station);
 export function donationsPage(view: CounterView, templeName: string, guidance?: string, people: People = {}, audit = false) {
   const active = view.module.state === 'active';
   const canRecord = view.canIssue && active;
@@ -124,14 +129,15 @@ export function receiptDrawer(view: ReceiptView, donor?: { donor: DonorDetail | 
   return drawer({ id: 'donation-receipt-title', title: (fresh ? 'Receipt given: ' : 'Receipt ') + plainNumber(r.number), subtitle: r.number, close: donationsUrl,
     body: work(workCols(left, right) + fold('Fix a mistake', extra.corrections ?? '', 'data-receipt-fix')) });
 }
-export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, printedBy: string, printedAt: string) {
+export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, printedBy: string, printedAt: string, copy = 1) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Donation receipt ${e(r.number)} · mytemple</title>` +
     `<link rel="stylesheet" href="/staff/receipt-a4.css"></head><body data-donation-print="${e(r.number)}">` +
     `<div class="toolbar"><p>Donation receipt for a regular A4 printer, or Save as PDF. No thermal or physical printer integration is needed.</p><button type="button" data-a4-print>Print donation receipt (A4)</button><a href="${e(donationsUrl)}">Back to donations</a></div>` +
-    `<main class="sheet">${stateHeader}<header><div><p class="temple">${e(r.templeName)}</p><p class="code">Registry code ${e(r.registryCode)}</p></div><div class="title"><h1>Donation receipt</h1><p class="number">${e(r.number)}</p></div></header>` +
+    `<main class="sheet">${stateHeader}<header><div><p class="temple">${e(r.templeName)}</p><p class="code">Registry code ${e(r.registryCode)}</p></div><div class="title"><h1>Donation receipt${copy > 1 ? ' — DUPLICATE' : ''}</h1><p class="number">${e(r.number)}</p></div></header>` +
     `<section class="details"><dl><dt>Received from</dt><dd>${donor ? e(donor.name) : r.donorKind === 'anonymous' ? 'Anonymous donor' : e(r.donorDisplay)}</dd>` +
     `<dt>Fund</dt><dd>${e(r.fund.name)}</dd><dt>Amount</dt><dd class="total">${rupees(r.amountMinor)}</dd><dt>Payment</dt><dd>${e(modeLabel[r.mode])}${r.paymentReference ? ' · ' + e(r.paymentReference) : ''}</dd>` +
     `<dt>Issued</dt><dd>${e(ist(r.issuedAt))} · counter ${e(r.counter)}</dd></dl></section>` +
+    (copy > 1 ? `<p class="sample" data-duplicate-print>DUPLICATE · COPY ${copy} · the original was printed earlier · NOT A NEW RECEIPT · NO NEW PAYMENT</p>` : '') +
     (r.status === 'voided' ? `<p class="sample" data-voided-print>VOIDED${r.replacedBy ? ' · REPLACED BY ' + e(r.replacedBy.number) : ''} · NOT VALID AS A RECEIPT</p>` : '') +
     (r.replaces ? `<p class="note">Replaces voided receipt ${e(r.replaces.number)}.</p>` : '') +
     (r.image ? `<figure class="photo"><img src="/temple/donations/receipts/${encodeURIComponent(r.id)}/image?v=${r.image.version}" alt="Photo attached to receipt ${e(r.number)}"><figcaption>Receipt photo, version ${r.image.version}</figcaption></figure>` : '') +

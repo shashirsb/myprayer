@@ -1,0 +1,50 @@
+[
+ {
+  "number": "TR-KARNATAKA-000001/DON-2026/000018",
+  "amount": "501",
+  "mode": "cash",
+  "fund": "general"
+ },
+ {
+  "number": "TR-KARNATAKA-000001/DON-2026/000019",
+  "amount": "1001",
+  "mode": "upi",
+  "fund": "annadana"
+ },
+ {
+  "number": "TR-KARNATAKA-000001/DON-2026/000020",
+  "amount": "2500",
+  "mode": "card",
+  "fund": "vidya"
+ },
+ {
+  "number": "TR-KARNATAKA-000001/DON-2026/000021",
+  "amount": "10000",
+  "mode": "bank_transfer",
+  "fund": "general"
+ },
+ {
+  "number": "TR-KARNATAKA-000001/DON-2026/000022",
+  "amount": "251",
+  "mode": "cash",
+  "fund": "general"
+ },
+ {
+  "number": "TR-KARNATAKA-000001/DON-2026/000023",
+  "amount": "501",
+  "mode": "cash",
+  "fund": "general"
+ },
+ {
+  "number": "TR-KARNATAKA-000001/DON-2026/000024",
+  "amount": "3100",
+  "mode": "cheque",
+  "fund": "general"
+ },
+ {
+  "number": "TR-KARNATAKA-000001/DON-2026/000025",
+  "amount": "777",
+  "mode": "cash",
+  "fund": "general"
+ }
+]

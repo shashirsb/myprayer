@@ -90,6 +90,7 @@ import type { FundCertificates } from './fund-certificates.ts';
 import { certificateBlocker } from './fund-certificates.ts';
 import type { FundValuables } from './fund-valuables.ts';
 import type { FundHeads } from './fund-heads.ts';
+import { setCounterNames } from './fund-view.ts';
 import { fundChangeDrawer, fundsListUrl, fundsPage, newFundDrawer } from './fund-heads-view.ts';
 import type { FundAlerts } from './fund-alerts.ts';
 import type { makeFundBooks } from './fund-books.ts';
@@ -1974,6 +1975,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // ---- Fund collection pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
         if (a === 'donations' && funds) {
           const f = funds.donations;
+          setCounterNames(deviceAdmin && active.institution ? await deviceAdmin.counterNames(active.institution).catch(() => ({})) : {});
           const guidanceFor = (state: string, people?: People) => moduleGuidance(state, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people);
           const has = (...p: string[]) => p.some(x => active.permissions.includes(x));
           const links = `<nav aria-label="Donation tools" data-fund-links>${[caps.reconcile ? '<a href="/temple/donations/reconcile">Bank deposits</a>' : '', caps.corrections ? '<a href="/temple/donations/corrections">Corrections</a>' : '',
@@ -2010,11 +2012,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               return page(donationsPage(view, name, guidanceFor(view.module.state, people) + links, people, has('audit.read')), receiptDrawer(detail, donor, extra, people), ['/staff/receipt-image.js']);
             }
             if (b === 'receipts' && c && d === 'print' && !e) {
-              const { receipt, donor } = await f.donorDetail(session, { receipt: decodeURIComponent(c), purpose: 'receipt_print' });
+              const { receipt, donor, copy } = await f.donorDetail(session, { receipt: decodeURIComponent(c), purpose: 'receipt_print' });
               const { active: who } = await access.profile(session);
               res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
                 'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
-              return res.end(receiptPrintPage(receipt, donor, who?.role ?? '', new Date().toISOString()));
+              return res.end(receiptPrintPage(receipt, donor, who?.role ?? '', new Date().toISOString(), copy));
             }
           }
           if (b === 'certificates' && !c) {

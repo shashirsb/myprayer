@@ -20,6 +20,8 @@ export type DonationReceipt = {
   requestKey: string; fingerprint: string;
   // Red Team Phase 4: the non-guessable reference printed on the receipt for public verification (/verify/receipt/{ref}); no donor data is behind it.
   verifyRef?: string;
+  // Red Team Phase 4: how many times the A4 receipt was printed. The first is the original; every later print is a marked DUPLICATE and earns nothing.
+  printCount?: number;
   fund: { id: string; name: string; kind: 'general' | 'designated' };
   amountMinor: number; currency: 'INR'; mode: PaymentMode; paymentReference?: string; paymentSource: 'recorded_offline' | 'simulated' | 'gateway';
   donorKind: 'named' | 'anonymous'; donorDisplay: string; donorId?: string;

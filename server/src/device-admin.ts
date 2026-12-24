@@ -83,6 +83,10 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
     return items?.map(({ id, name, kind }) => ({ id, name, kind }));
   }
   return {
+    // Counter names by id for other modules' pages (receipts show "Counter 1", never an internal id). Names only; the caller has already authorised the page.
+    async counterNames(institution: string): Promise<Record<string, string>> {
+      return Object.fromEntries((await store.listCounters(institution)).map(c => [c.id, c.name]));
+    },
     // How many active counters, and active printers assigned to one, a temple has: two numbers for the e-ticketing milestones (src/module-milestones.ts),
     // which every role at the temple sees. Names, ids and staff stay behind overview().
     async counts(institution: string) {

@@ -280,13 +280,24 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
       await require(op, ['donation.receipt.issue', 'finance.reconcile'], place, receipt?.id);
       const purpose = typeof body.purpose === 'string' && (donorPurposes as readonly string[]).includes(body.purpose) ? body.purpose as DonorPurpose : null;
       if (!purpose) return refuse(op, 'donor_purpose_required', 403, place!, receipt!.id);
+      // A print counts itself (atomically): the first is the original, every later one is a DUPLICATE copy. Printing again never changes the money.
+      let copy = 0;
+      if (purpose === 'receipt_print') {
+        for (let attempt = 0; attempt < 5 && !copy; attempt++) {
+          const cur = (await store.get('donations', receipt!.id))!;
+          const next = (cur.printCount ?? 0) + 1;
+          if (await store.transact(tx => tx.update('donations', cur.id, { printCount: cur.printCount ?? null }, { printCount: next }))) copy = next;
+        }
+        if (!copy) return refuse(op, 'concurrent_change_retry', 409, place!, receipt!.id);
+      }
+      const printed = copy ? { copy, duplicate: copy > 1 } : {};
       if (receipt!.donorKind === 'anonymous' || !receipt!.donorId) {
-        await store.record(event(op, 'allowed', place!, receipt!.id, { purpose, number: receipt!.number, donorKind: 'anonymous' }));
-        return { receipt: receipt!, donor: null, purpose };
+        await store.record(event(op, 'allowed', place!, receipt!.id, { purpose, number: receipt!.number, donorKind: 'anonymous', ...printed }));
+        return { receipt: receipt!, donor: null, purpose, copy };
       }
       const donor = await store.get('donors', receipt!.donorId);
-      await store.record(event(op, 'allowed', place!, receipt!.id, { purpose, number: receipt!.number, donorKind: 'named', fieldsReturned: ['name', ...(donor?.phone ? ['phone'] : []), ...(donor?.address ? ['address'] : [])] }));
-      return { receipt: receipt!, donor, purpose };
+      await store.record(event(op, 'allowed', place!, receipt!.id, { purpose, number: receipt!.number, donorKind: 'named', fieldsReturned: ['name', ...(donor?.phone ? ['phone'] : []), ...(donor?.address ? ['address'] : [])], ...printed }));
+      return { receipt: receipt!, donor, purpose, copy };
     },
 
     // Counter view: this temple's receipts for an IST day (donors masked), totals by fund and mode.

@@ -1,0 +1,133 @@
+{
+ "results": [
+  {
+   "name": "A1 cash, general fund, named donor",
+   "ok": true
+  },
+  {
+   "name": "A1b the receipt number is DON-year and 6 digits under the temple code",
+   "ok": true
+  },
+  {
+   "name": "A2 UPI with reference, Annadana (a purpose fund), Kannada donor name",
+   "ok": true
+  },
+  {
+   "name": "A3 card with reference, the new Vidya fund",
+   "ok": true
+  },
+  {
+   "name": "A4 bank transfer with reference",
+   "ok": true
+  },
+  {
+   "name": "A5 anonymous cash donation (no donor details)",
+   "ok": true
+  },
+  {
+   "name": "A6 the same donor gives again: a second receipt",
+   "ok": true
+  },
+  {
+   "name": "A7 cheque with reference",
+   "ok": true
+  },
+  {
+   "name": "B1 zero amount refused",
+   "ok": true
+  },
+  {
+   "name": "B2 negative amount refused",
+   "ok": true
+  },
+  {
+   "name": "B3 an unusually large amount refused",
+   "ok": true
+  },
+  {
+   "name": "B4 UPI without a reference refused",
+   "ok": true
+  },
+  {
+   "name": "B6 a named donation without a name refused",
+   "ok": true
+  },
+  {
+   "name": "B7 a bad phone number refused",
+   "ok": true
+  },
+  {
+   "name": "B8 the refusal is explained on the page in plain words (not a bare code)",
+   "ok": true
+  },
+  {
+   "name": "C1 submitting the same donation twice gives one receipt (the second returns the first)",
+   "ok": true
+  },
+  {
+   "name": "C2 the same key with a different amount is refused",
+   "ok": true
+  },
+  {
+   "name": "D1 receipt numbers are unique and increasing without gaps",
+   "ok": true
+  },
+  {
+   "name": "E1 Today shows the right number of receipts",
+   "ok": true
+  },
+  {
+   "name": "E2 Today shows the right total (+₹18,631.00)",
+   "ok": true
+  },
+  {
+   "name": "F1 the receipt page shows number, fund, payment mode, masked donor and no admission",
+   "ok": false,
+   "info": "₹501\n\nNot banked yet. The accountant adds it to the next bank deposit.\n\nNumber\nDON-2026/000018 Copy\nFund\nGeneral fund\nPaid by\nCash\nDonor\nR••• S•••\nGiven\n24 Dec 2026, 7:02 am IST, counter-c75bcbed, morning shift\nBank\nNot banked yet\nEntry\nNone. A donation receipt is not a darshan or seva ticket.\nCheck online\n/verify/receipt/dRpO9nFNxMladT9Qc1a9XeZt\nShow donor details\nWhy do you need them?\nTo print the receipt\nTo check a bank deposit\nThe donor asked\nFor a tax certificate\nShow name, mobile and addre"
+  },
+  {
+   "name": "F2 the receipt carries a private verification reference (not the receipt number)",
+   "ok": true
+  },
+  {
+   "name": "F3 the print page shows the temple, number, donor and amount, the verification address, and says it confers no admission",
+   "ok": true
+  },
+  {
+   "name": "F4 a second print of the same receipt is marked as a copy (DUPLICATE) and creates no new receipt",
+   "ok": true
+  },
+  {
+   "name": "F5 reprinting changed neither the count nor the total",
+   "ok": true
+  },
+  {
+   "name": "F6 anyone can verify it with the reference: temple, number, date, status \"Valid\"; no donor name, no amount",
+   "ok": true
+  },
+  {
+   "name": "F7 the receipt number alone does not verify (not a search by number)",
+   "ok": true
+  },
+  {
+   "name": "G1 the gate verifier does not get the donation pages",
+   "ok": true
+  },
+  {
+   "name": "G2 the gate verifier cannot open a receipt",
+   "ok": true
+  },
+  {
+   "name": "G3 the EO sees the same count and total",
+   "ok": true
+  },
+  {
+   "name": "G4 a cash donation with a payment reference is refused by the server",
+   "ok": true
+  }
+ ],
+ "errs": [
+  "404 https://localhost:8232/temple/donations",
+  "404 https://localhost:8232/temple/donations/receipts/f48c7d30-67ed-41f8-b8c9-aa106deec4fb"
+ ]
+}
