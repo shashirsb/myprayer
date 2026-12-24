@@ -18,7 +18,10 @@ const snap = async () => {
   await go(arjun, '/temple/donations/reconcile'); const rec = await body(arjun);
   await go(eo, '/temple/donations/funds'); const funds = await body(eo);
   await go(eo, '/temple/donations/ledger'); const jr = await body(eo);
-  return { count: (t.match(/(\d+) receipts?/) ?? [])[1], total: (t.match(/Total\s*₹([\d,.]+)/) ?? [])[1], verify: ver && { status: ver.status, number: ver.number, valid: ver.valid }, openings: open.length, photo, hundiBoxes: (hundi.match(/Box [A-Z0-9-]+/g) ?? []).length,
+  const schedule = (await arjun.evaluate(() => document.querySelector('[data-hundi-schedule]')?.textContent ?? '')).replace(/\s+/g, ' ');
+  const day = new Date().toISOString().slice(0, 10), fr = {};
+  for (const k of ['receipts', 'methods', 'reconciliation', 'valuables', 'banking', 'ministry']) { await go(eo, `/temple/fund-reports?kind=${k}&from=${day.slice(0, 8)}01&to=${day}`); fr[k] = (await eo.evaluate(() => document.querySelector('[data-fund-report-table]')?.textContent ?? '')).replace(/\s+/g, ' ').slice(0, 4000); }
+  return { schedule, fundReports: fr, count: (t.match(/(\d+) receipts?/) ?? [])[1], total: (t.match(/Total\s*₹([\d,.]+)/) ?? [])[1], verify: ver && { status: ver.status, number: ver.number, valid: ver.valid }, openings: open.length, photo, hundiBoxes: (hundi.match(/Box [A-Z0-9-]+/g) ?? []).length,
     unbanked: (rec.match(/not banked yet|Bank \d+ donations/g) ?? []).join('|'), onlineOn: (funds.match(/Online[^\n]*\n[^\n]*/g) ?? []).length, balanced: /The books balance/.test(jr) };
 };
 const now = await snap();

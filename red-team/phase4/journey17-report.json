@@ -129,10 +129,5 @@
    "ok": true
   }
  ],
- "errs": [
-  "400 https://localhost:8232/v1/funds/returns",
-  "400 https://localhost:8232/v1/funds/returns",
-  "400 https://localhost:8232/v1/funds/returns",
-  "400 https://localhost:8232/v1/funds/returns"
- ]
+ "errs": []
 }

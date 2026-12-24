@@ -37,7 +37,7 @@
    "ok": true
   },
   {
-   "name": "B-receipts the \"receipts\" report opens with a table of 64 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "name": "B-receipts the \"receipts\" report opens with a table of 41 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
    "ok": true
   },
   {
@@ -45,7 +45,7 @@
    "ok": true
   },
   {
-   "name": "B-hundi the \"hundi\" report opens with a table of 12 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "name": "B-hundi the \"hundi\" report opens with a table of 6 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
    "ok": true
   },
   {
@@ -53,7 +53,7 @@
    "ok": true
   },
   {
-   "name": "B-counts the \"counts\" report opens with a table of 9 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "name": "B-counts the \"counts\" report opens with a table of 6 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
    "ok": true
   },
   {
@@ -61,7 +61,7 @@
    "ok": true
   },
   {
-   "name": "B-discrepancies the \"discrepancies\" report opens with a table of 7 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "name": "B-discrepancies the \"discrepancies\" report opens with a table of 5 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
    "ok": true
   },
   {
@@ -69,7 +69,7 @@
    "ok": true
   },
   {
-   "name": "B-valuables the \"valuables\" report opens with a table of 10 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "name": "B-valuables the \"valuables\" report opens with a table of 4 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
    "ok": true
   },
   {
@@ -77,7 +77,7 @@
    "ok": true
   },
   {
-   "name": "B-custody the \"custody\" report opens with a table of 18 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "name": "B-custody the \"custody\" report opens with a table of 9 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
    "ok": true
   },
   {
@@ -85,7 +85,7 @@
    "ok": true
   },
   {
-   "name": "B-banking the \"banking\" report opens with a table of 8 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "name": "B-banking the \"banking\" report opens with a table of 5 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
    "ok": true
   },
   {
@@ -93,7 +93,7 @@
    "ok": true
   },
   {
-   "name": "B-settlement the \"settlement\" report opens with a table of 5 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
+   "name": "B-settlement the \"settlement\" report opens with a table of 2 rows (or its empty message), a period filter, a Print and a CSV link, and all 14 report tabs",
    "ok": true
   },
   {

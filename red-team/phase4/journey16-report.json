@@ -134,8 +134,7 @@
   },
   {
    "name": "G5 the list of counts shows the two boxes as two separate counts with their own totals (₹1,040 and ₹500), not one lump",
-   "ok": false,
-   "info": "[]"
+   "ok": true
   },
   {
    "name": "G6 the new silver and cheque items wait for a custodian, apart from the gold already in custody",

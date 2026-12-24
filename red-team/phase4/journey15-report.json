@@ -229,7 +229,7 @@
    "ok": true
   },
   {
-   "name": "I39 a request that names Seven while the session is in Eight is not acted on for Seven: Seven still has 2 receipts and the receipt lands at Eight, the temple of the session",
+   "name": "I39 a request that names Seven while the session is in Eight is refused outright (409): Seven still has 2 receipts and nothing is recorded at Eight either",
    "ok": true
   },
   {
@@ -299,7 +299,7 @@
  ],
  "errs": [
   "401 https://localhost:8232/temple/donations",
-  "401 https://localhost:8232/temple/hundi/openings/bb41de61-6c7d-414b-8a42-fc0ab89262de/image",
+  "401 https://localhost:8232/temple/hundi/openings/f5c68504-3fa9-4ae5-9aab-99c31f3333fc/image",
   "401 https://localhost:8232/temple/reports/report.csv?report=summary&module=donations"
  ]
 }
