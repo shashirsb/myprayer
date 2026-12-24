@@ -26,8 +26,7 @@
   },
   {
    "name": "A6 repeating the same upload adds no second photo: exactly one stored photo for this count, and the attempt made during the outage left nothing behind (removed)",
-   "ok": false,
-   "info": "[1,[\"deleting\",\"referenced\"],200]"
+   "ok": true
   },
   {
    "name": "B1 a gift is requested and waits for payment: no receipt exists yet",

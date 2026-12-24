@@ -210,8 +210,9 @@ export async function startLocalStack(env: Env = process.env, seed: (db: Db, env
   // Fund collection over MongoDB transactions (same wiring as the demo; synthetic policy fixtures).
   // Red Team and local only: a file holding a number of days moves the fund clock forward, so schedules and banking deadlines can be exercised in a browser without waiting.
   const clockFile = env.MYPRAYER_FUNDS_CLOCK_FILE;
+  // MYPRAYER_FUNDS_CLOCK_STORE=1 also dates the stored records (receipt days, opening times) by that clock; without it only the operations' own time moves.
   const fundClock = clockFile ? () => { let days = 0; try { days = Number(readFileSync(clockFile, 'utf8').trim()) || 0; } catch { /* no file: real time */ } return new Date(Date.now() + days * 86_400_000); } : undefined;
-  const fundStore = routedFunds(await mongoFunds(db, evidence, fundClock),access.verificationStaff);
+  const fundStore = routedFunds(await mongoFunds(db, evidence, env.MYPRAYER_FUNDS_CLOCK_STORE ? fundClock : undefined),access.verificationStaff);
   const fundOptions = { registry: registryStore, policies: fundPolicyFixtures, ...(fundClock ? { clock: fundClock } : {}) };
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),

@@ -4,13 +4,17 @@
 // B. Every one of the fourteen reports is saved as a real PDF from its print page (A4 landscape): temple name and code, the Kannada department heading, a footer with page numbers and a repeated header row
 //    are read back out of the PDF; representative pages are rendered to pictures; a long place name is not cut off; a wide period runs to several pages.
 // Usage (golden, after journeys 1-3, 8, 17, 18): node dev/red-team/phase4/journey22.mjs   Writes red-team/phase4/pdf/*.pdf and *.png, journey22-report.json
-import { execSync } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { launch, as, wait, base, shot as shot0, makeCheck, watchPosts, go, submit, ok, finish } from './lib4.mjs';
 const results = [], errs = [], posts = []; const check = makeCheck(results); const shot = (p, n) => shot0(p, 'j22-' + n);
 const ROOT = new URL('../../../../', import.meta.url).pathname; const PDF = ROOT + 'red-team/phase4/pdf/'; mkdirSync(PDF, { recursive: true });
 const CLOCK = ROOT + 'red-team/.local/fund-clock-days'; const setClock = d => writeFileSync(CLOCK, String(d));
 const SFX = process.env.SFX ?? 'R1';
+const ENV = { ...process.env, MONGOD: process.env.MONGOD ?? '/home/user/tools/mongo/bin/mongod', CLICKHOUSE: process.env.CLICKHOUSE ?? '/home/user/tools/ch', WEED: process.env.WEED ?? '/home/user/tools/swfs/weed' }; delete ENV.MYPRAYER_MINISTRY_APPROVALS;
+const restart = async extra => { try { execSync(`kill -9 $(head -1 ${ROOT}red-team/.local/pids/server.pid)`); } catch {} execSync('sleep 3'); spawn('bash', ['-c', `cd ${ROOT} && nohup red-team/start.sh >> red-team/.local/stack.log 2>&1`], { env: { ...ENV, ...extra }, detached: true, stdio: 'ignore' }).unref(); await wait(8000); execSync(`${ROOT}red-team/wait-ready.sh 240`, { env: ENV, timeout: 260000 }); };
+// The stored records are dated by the moved clock only for this journey (a second switch on the dev stack); the server is started normally again at the end.
+await restart({ MYPRAYER_FUNDS_CLOCK_STORE: '1' });
 const b = await launch(); const eo = await as(b, 'eo', errs), lakshmi = await as(b, 'lakshmi', errs); for (const p of [eo, lakshmi]) watchPosts(posts)(p);
 const post = async (p, path, data) => { await p.goto(base + '/temple', { waitUntil: 'load' }); await wait(400); return p.evaluate(async (path, data) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), credentials: 'same-origin' }); return { status: r.status, text: (await r.text()).slice(0, 800) }; }, path, data); };
 const ist = off => new Date(Date.now() + 5.5 * 3600000 + off * 86400000).toISOString().slice(0, 10);
@@ -70,4 +74,5 @@ try {
   rmSync(CLOCK, { force: true });
 } catch (e) { check('ERR journey crashed', false, e.stack); }
 try { rmSync(CLOCK, { force: true }); } catch {}
+await restart({}).catch(() => {});
 await finish(b, results, errs, 'journey22-report.json', [/^40[0139] /, /Failed to load resource/]);

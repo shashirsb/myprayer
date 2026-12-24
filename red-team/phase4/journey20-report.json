@@ -21,7 +21,7 @@
    "ok": true
   },
   {
-   "name": "W-District-Commissioner the District Commissioner follows 6 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "name": "W-District-Commissioner the District Commissioner follows 5 menu pages; none has a bare error, raw code, dead end or off-palette colour",
    "ok": true
   },
   {
@@ -37,7 +37,5 @@
    "ok": true
   }
  ],
- "errs": [
-  "404 https://localhost:8232/temple/donations/reconcile"
- ]
+ "errs": []
 }

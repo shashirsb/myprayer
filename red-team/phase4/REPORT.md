@@ -1,124 +1,152 @@
-# Red Team Phase 4: Fund Collection (donations and hundi)
+# Red Team Phase 4: Fund Collection (donations and hundi), final acceptance report
 
-Branch `red-team/phase4-fund-collection`, baseline main `bd5fdd88` (PR 100). One PR. No deploy. Not merged until the Red Team Lead accepts.
+Branch `red-team/phase4-fund-collection`, baseline main `bd5fdd88` (PR 100). One PR (101). No deploy. Not merged until the Red Team Lead accepts. This report replaces every earlier version of the report and of the PR description; anything not listed here as open is closed.
 
-## Models used
+## 1. Models used
 
-Fable was planned for research and was not used: the market research and capability assessment were done by Sonnet (`CAPABILITY-ASSESSMENT.md`, approved by the Red Team Lead on 2026-12-24). Build, browser tests and this report: Sonnet 5.5 (the project default set by Shashi).
+Fable was planned for research and was not used: the market research and capability assessment (`CAPABILITY-ASSESSMENT.md`, approved by the Red Team Lead on 2026-12-24) were done by Sonnet. Build, browser tests and this report: Sonnet 5.5 (the project default set by Shashi). Recorded substitution.
 
-## The golden temple
+## 2. The golden temple
 
-Sri Vishnu Saraswathy Temple, five people (Girish Bhat DC, Meera Rao EO, Arjun Hegde administrator, Lakshmi Gowda cashier and hundi counter, Ravi Kumar gate). No tills. E-ticketing and Online booking stay on. Fund Collection was switched on through the real chain (administrator, EO, DC): journey 1. Nothing was written to the database directly. The second temple used for isolation was disposable and was removed (`discard-disposable.mjs`, then `verify-clean.mjs`).
+Sri Vishnu Saraswathy Temple, five people (Girish Bhat DC, Meera Rao EO, Arjun Hegde administrator, Lakshmi Gowda cashier and hundi counter, Ravi Kumar gate). No tills. E-ticketing and Online booking stay on. Fund Collection was switched on through the real chain (administrator, EO, DC): journey 1. Nothing was written to the database directly. Disposable temples (two for isolation, one for governance) and their logins were removed (`discard-disposable.mjs --phase4`, then `verify-clean.mjs`): the golden temple still has one temple, one District Commissioner, one Executive Officer and five people. All data is synthetic; simulated payments are not live certification.
 
-## What was built in this phase
+## 3. What was built in this phase
 
 | Area | Change |
 |---|---|
-| Online donations | One tick per fund: administrator asks, EO approves, DC approves, off by default; EO can stop one fund at once, starting again goes through the DC. The public giving page is now open when the temple's Online booking is on, and shows only approved funds. |
-| Receipt check | Private reference on every receipt, public page and JSON check showing temple, number, date, status (valid, voided, superseded) and nothing else; rate limited. |
-| Receipt numbers | Gap and out-of-order alerts per series. |
+| Online donations | One tick per fund: administrator asks, EO approves, DC approves, off by default; EO can stop one fund at once, starting again goes through the DC. The public giving page is open when the temple's Online booking is on and shows only approved funds; it now also reads in Kannada (`?lang=kn`, draft translation marked as such). |
+| Receipt check | Private reference on every receipt; public page and JSON check show temple, number, date and status (valid, voided, superseded, reversed, adjusted) and nothing else; rate limited. |
+| Receipt numbers | One atomic series per temple and year, independent of e-ticket numbers. Numbers never wrap or repeat: a series that cannot go on is refused (`receipt_series_exhausted`) and the counter keeps its value. Gap and out-of-order alerts per series. |
 | Reprints | Every print after the first is marked DUPLICATE and counted. |
-| Receipts | Counter shown by name, not by an internal id. |
-| Hundi | A recount keeps the earlier count, who counted it and why it was set aside. |
-| Alerts | Donations and hundi counts not banked for 72 hours raise an alert. |
-| Donation form | No console error when UPI collect is not set up on the stack. |
+| Hundi | A recount keeps the earlier count; per-box opening schedule (proposed by the administrator, approved by the EO); configurable banking deadline; custody and acknowledged handover; interrupted counts resume. |
+| Returned money | One mechanism for a returned cheque, reversed UPI or transfer, or card chargeback, whole or part: request with reference and evidence, EO decides, linked adjustment, reversing entry, public status. |
+| Reports | Fourteen reports (page, CSV, A4 print, PDF made from the print page with a Kannada font); returns count in the period they take effect, with the earlier receipt shown. |
+| Alerts | Donations and hundi counts not banked for the configured deadline raise an alert. |
 
-## Journeys (clean replay with `red-team/phase4/replay.sh`)
+## 4. Final results
 
-| Journey | Scope | Result in the clean replay |
+Clean replay on the final code (`red-team/phase4/replay.sh`, rebuilds the golden temple, replays Phases 1 to 3, then every Phase 4 journey, ends with the clean-state check):
+
+| Journey | Scope | Checks passed |
 |---|---|---|
-| J01 | Activation: Administrator, EO, DC (also send back and decline) | 23 pass |
-| J02 | Funds and categories, versioning, stop and restart | 19 pass |
-| J03 | Counter donations, modes, Kannada, duplicates, receipts, reprint, verification | 31 pass |
-| J04 and J05 | Online giving per fund, phone-sized page, failed payment and retry, duplicate callback, EO stop, DC resume | 34 pass |
-| J06 | Hundi custody: register, seal check, count, witness with face check, reseal, bank | 25 pass |
-| J07 | Hundi exceptions: wrong seal, witness dispute, recount | 20 pass |
-| J08 | Deposits: cash, cheque, settlement, deposit difference decided by the EO, hundi slip difference, books balance | 16 pass |
-| J09 | Corrections: void and reissue, superseded on the public check, counted once | 13 pass |
-| J10 | Images: valid photo, text as JPEG, script SVG, oversize, truncated, wrong role, signed out | 15 pass |
-| J11 | Security: bad amounts, forged fields, wrong roles, payment that never happened, tampered ids, rate limit, 20 concurrent receipts | 40 pass |
-| J12 | Reports and tie-out: donation page, register, Ministry page and books agree to the rupee; downloads; EO and DC lists | 19 pass (re-run on the final state after the replay) |
-| J13 | Isolation with a disposable second temple (removed afterwards) | 19 pass |
-| J14 | Restart persistence: receipts, totals, photo, public check, counts, books | 9 pass after restart |
+| Phase 1 | Temple onboarding | 26, 38 |
+| Phase 3 | E-ticketing | 43, 18, 23 |
+| J01 | Activation: Administrator, EO, DC (also send back and decline) | 23 |
+| J02 | Funds and categories, versioning, stop and restart | 19 |
+| J03 | Counter donations, modes, Kannada, duplicates, receipts, reprint, verification | 31 |
+| J04 and J05 | Online giving per fund, phone-sized page, failed payment and retry, duplicate callback, EO stop, DC resume | 34 |
+| J06 | Hundi custody: register, seal check, count, witness with face check, reseal, bank | 25 |
+| J07 | Hundi exceptions: wrong seal, witness dispute, recount | 20 |
+| J08 | Deposits, cheque, settlement, differences, books balance | 16 |
+| J09 | Corrections: void and reissue, superseded on public check | 13 |
+| J10 | Images: valid, text as JPEG, script SVG, oversize, truncated, wrong role | 15 |
+| J11 | Security: bad amounts, forged fields, wrong roles, tampered ids, rate limit, 20 concurrent receipts | 40 |
+| J12 | Tie-out: donation page, register, Ministry page and books agree to the rupee | 19 |
+| J13 | Isolation with a disposable second temple | 19 |
+| J14 | Restart persistence (schedule, deadline, returns, reports, receipts, photo, counts, books) | 1 saved, 11 after restart |
+| J15 | One person with seats at two temples (selector, per-temple funds, two tabs, stale tab, queues, DC scope, seat suspension, fails closed), opening schedule, banking deadline | 74 |
+| J16 | Hundi custody: interrupted count, valuables, handover, two boxes | 35 |
+| J17 | Returned money | 32 |
+| J18 | The fourteen reports: periods, empty states, drill-down, CSV, print, PDF, Kannada, phone, roles | 49 |
+| J19 | Financial governance and role continuity on a disposable temple (delegation within and above a limit, expiry, revoke, self-approval with several roles, staff suspension during live collection, EO replacement with returns, reconciliation and schedule decisions pending) | 43 |
+| J20 | First-time-user walk of every fund role including the online donor, 60 pages, plain-language and dead-end rules | 9 |
+| J21 | Outage and recovery: storage down and restored (no duplicate evidence), payment provider unavailable, late and repeated callbacks, network cut after submit, restart during an adjustment | 19 |
+| J22 | Report accuracy: every report reconciled on its own, a later return counted in its own period, gross, returned and net apart, 14 PDFs rendered | 27 |
 
-Phases 1 to 3 were replayed in the same run: Phase 1 journeys 26/26 and 38/38, Phase 3 journeys 43, 18 and 23 checks, all pass. Unit tests added: `fund-online`, `fund-verify`, `fund-overdue`; the online booking gate tests were updated because giving is no longer closed outright.
+Receipt numbering evidence (`dev/mongo-funds-check.ts` against the Red Team MongoDB, log in `red-team/phase4/evidence/mongo-funds-check.log`): numbers beyond 10,000,000,000; independent series per temple; end of the safe integer range and of the 64-bit range refused without wrapping; a damaged (negative) counter refused; a duplicate number refused by the unique index and retried; independence from e-ticket counters; legitimate gaps (voided and reissued, reprint) distinguishable from unexplained gaps; reprints never add revenue. Result: 16 ok, 1 skipped (object storage not configured for that check, covered by J10 and J21).
 
-## Defect register
+Rendered report pages: `red-team/phase4/pdf/` (14 PDFs made in the browser from the print pages with a Kannada-capable font, one per report).
+
+Server suite on the final commit: 1156 tests, 1156 pass, 0 fail (`MYPRAYER_MINISTRY_APPROVALS=cascade node --test --test-concurrency=2 test/*.test.ts`). Type check clean. CI on the final head: CI_RESULT.
+
+## 5. Defect register (all closed unless marked)
 
 | ID | Found in | Defect | Status |
 |---|---|---|---|
-| FC-01 | J03 | A second print of a receipt was not marked as a copy | Fixed, DUPLICATE banner and count |
-| FC-02 | J03 | Receipts showed an internal counter id | Fixed, counters shown by name |
-| FC-03 | J04 | Public giving page closed even with online booking on | Fixed, per-fund tick is the gate (DD-40) |
+| FC-01 | J03 | A second print of a receipt was not marked as a copy | Fixed |
+| FC-02 | J03 | Receipts showed an internal counter id | Fixed |
+| FC-03 | J04 | Public giving page closed even with online booking on | Fixed (DD-40) |
 | FC-04 | J04 | Red Team stack had no online giving link | Fixed (dev stack only) |
-| FC-05 | J03 | Donation form hit a 404 on every load when UPI collect is not set up | Fixed, plain "not available" answer |
+| FC-05 | J03 | Donation form hit a 404 on every load when UPI collect is not set up | Fixed |
 | FC-06 | scope | No public receipt check, no number-series alerts | Built (DD-41, DD-42) |
-| FC-07 | J07 | A recount replaced the first count, which was kept only in the audit trail | Fixed, history shown on the count (DD-45) |
-| FC-08 | J12 | Nothing flagged money left unbanked | Fixed, 72-hour alerts (DD-44, provisional) |
-| FC-09 | J06 | The gate verifier opening hundi or donation pages gets a bare "Not found" with no next step | Fixed: a plain page naming the job it needs and what to do next |
-| FC-10 | J06 | At a temple with no accountant, the count says "Accountant" is next without naming anyone, although the administrator can bank | Fixed: names the administrator who can bank, or says to ask the Executive Officer |
-| FC-11 | J06 | The first witness attempt can be refused for a missing fresh face check while the page shows no camera box until reload | Fixed: the face-check panel shows without a reload |
-| FC-12 | J12 | EO home shows "Jurisdiction (?)" | Fixed: wording removed |
-| FC-13 | J12 | Register counts a voided receipt in transactions but not in money | Fixed: the reports now label receipts as valid, cancelled, reissued or returned with their own counts and totals; DD-47 kept |
-| FC-14 | round 2 | A cheque returned after banking, a reversed UPI or transfer, or a card chargeback could not be recorded: a banked receipt could not be cancelled and there was no other path | Built: one mechanism, request with bank reference and evidence, Executive Officer decides, linked adjustment, new reversing entry, public status, partial amounts (DD-50, journey 17) |
-| FC-15 | round 2 | A money request that named another temple was silently recorded at the working temple | Fixed: refused with a clear message (DD-51) |
-| FC-16 | round 2 | The Executive Officer's own schedule change was approved without a recorded confirmation | Fixed: explicit tick, recorded as their own approval |
-| FC-17 | round 2 | The first version of the opening schedule was hidden inside a collapsed section; a custodian who may open the hundi page but not read schedules got a 403 on the page | Fixed in the same round (found by the browser journey and the unit suite) |
-| FC-18 | round 2 | No report set for the fund module beyond the register | Built: fourteen reports (page, CSV, A4 print), journey 18 |
+| FC-07 | J07 | A recount replaced the first count | Fixed (DD-45) |
+| FC-08 | J12 | Nothing flagged money left unbanked | Fixed (DD-44, DD-49) |
+| FC-09 | J06 | Gate verifier got a bare "Not found" on hundi pages | Fixed: plain page with the next step |
+| FC-10 | J06 | Count named "Accountant" next although none exists | Fixed: names the administrator who can bank or says to ask the EO |
+| FC-11 | J06 | Face-check panel for the witness needed a reload | Fixed |
+| FC-12 | J12 | EO home showed "Jurisdiction (?)" | Fixed |
+| FC-13 | J12 | Register counted a voided receipt in transactions but not money | Fixed: labelled counts and totals (DD-47) |
+| FC-14 | round 2 | A returned cheque, reversed payment or chargeback could not be recorded | Built (DD-50) |
+| FC-15 | round 2 | A money request naming another temple was recorded at the working temple | Fixed: refused (DD-51) |
+| FC-16 | round 2 | EO's own schedule change had no recorded confirmation | Fixed |
+| FC-17 | round 2 | Opening schedule hidden in a collapsed section; custodian got 403 | Fixed |
+| FC-18 | round 2 | No report set beyond the register | Built: fourteen reports |
+| FC-19 | J22 | A return was counted against the period of the original receipt, so a closed period changed | Fixed: events model, a return counts on its effective day and shows the earlier receipt |
+| FC-20 | J22 | Receipt business day ignored the test clock in the dev store | Fixed (dev stack only; now a switch only J22 uses) |
+| FC-21 | J22 | Amounts wrapped over two lines in printed reports | Fixed: print rule keeps amounts on one line |
+| FC-22 | J20 | Hundi valuables custody list showed a raw code ("cheque or_instrument") | Fixed |
+| FC-23 | J20 | No Kannada version of the public giving page | Built (needs department language review) |
+| FC-24 | J19 | "Authority limit exceeded" message talked about rent | Fixed: plain wording for any decision |
+| FC-25 | numbering | A receipt series at its limit could wrap or fail with an unexplained error | Fixed: refused with a clear message, counter keeps its value |
+| FC-26 | J15 | Test moved the clock 1.2 days, so after 19:00 IST it showed "2 days overdue" | Test fixed (whole day), not a product defect |
+| REL-1 | suite | `gate-exceptions` eligibility test failed once under parallel load; not reproduced in several runs and runs of the file | Open reliability issue in e-ticketing code, test kept, not claimed fixed |
 
-## Round 2 (Red Team Lead's second review)
+## 6. Capability assessment (final)
 
-| Item | What was done | Evidence |
-|---|---|---|
-| FC-09 to FC-13 | Fixed (see the register) | Replay |
-| Several temples, one person | Disposable employee with seats at two temples (selector, fund on at one temple only, different funds, two tabs, stale tab, images, reports and downloads, queues, DC scope, seat suspension, server fails closed). A request that names another temple is now refused, not recorded at the working temple (DD-51) | J15: 74 of 74 |
-| Opening schedule | Per box: interval, first date, responsible job, status on schedule, due, overdue, opening in progress; administrator proposes, Executive Officer approves (own change needs a recorded tick); pending never changes the schedule in force; overdue survives a schedule change; one alert per due date; early opening needs a recorded reason; never opens a box (DD-48) | J15 and unit test `hundi-schedule` |
-| Banking deadline | Configurable per temple (same day or 24 to 720 hours; 72 until set), same approval (DD-49) | J15, unit test |
-| Hundi custody | Interrupted count saved and resumed after signing in again; gold, silver, foreign currency and cheques as separate items; witness with face check; refusal to close without a witness; reseal; custody and an acknowledged handover between two custodians; self handover and wrong person refused; two boxes with their own histories | J16: 35 of 35 |
-| Money that came back | Returned cheque, UPI or transfer reversal, card chargeback, whole or part: request with reference, date and evidence, Executive Officer decides, linked adjustment on the receipt and its deposit, reversing journal entry, public status "not valid: payment reversed" or "adjusted", no void or reissue of a returned receipt, no duplicate, no excess, replacement payment linked (DD-50) | J17: 32 of 32, unit test `fund-returns` |
-| Reports | Fourteen reports (daily, by fund, counter and payment method, receipts valid/cancelled/reissued/returned, hundi boxes, counts, differences, valuables, custody, bank deposits, settlements, reconciliation, Ministry summary): period filter, empty-period message, drill-down to the record, CSV with UTF-8 mark, A4 print with logo, Kannada heading, temple code, header row, footer and page numbers, PDF made from the print page with a Kannada-capable font, phone width, role refusal | J18: 49 of 49 |
-| Restart | Schedule, banking deadline, returns and the fund reports are the same after a restart | J14 check: 11 of 11 |
+| Capability | Status |
+|---|---|
+| Activation (administrator, EO, DC) | Built and shown (J01) |
+| Counter donations, all modes, Kannada | Built and shown (J03) |
+| Funds and categories, versioned | Built (J02) |
+| Online giving per fund, EO stop, DC resume | Built (J04, J05); simulated payments only |
+| Public receipt check, numbering, alerts | Built (J03, J11, numbering evidence) |
+| Hundi custody, witness, valuables, handover, schedule, banking deadline | Built (J06, J07, J15, J16) |
+| Deposits, settlements, differences, returned money | Built (J08, J17) |
+| Corrections | Built (J09) |
+| Evidence images | Built (J10); outage handling shown (J21) |
+| Reports (14), Kannada print and PDF | Built (J12, J18, J22) |
+| Governance and role continuity | Shown (J19) |
+| Several temples, one person | Shown (J15) |
+| First-time use by every role | Walked (J20) |
+| Tax eligibility certificates | Sample only, no claim |
+| Bank feed, live payment gateway, CCTV, police | Not built: integration obligations below |
 
-Clean replay on the final code (`replay.sh`): Phase 1 26 and 38, Phase 3 43, 18 and 23, Phase 4 J01 23, J02 19, J03 31, J04 and J05 34, J06 25, J07 20, J08 16, J09 13, J10 15, J11 40, J12 19, J16 35, J17 32, J18 49, J13 19, J15 74 (after two expectations were corrected to the new refusal), J14 save 1 and check 11. Disposable data was removed and the golden temple still has one temple, one District Commissioner, one Executive Officer and five people.
-
-Server suite: 1155 tests. The second full run had three failures, all in the guide catalogue and caused by my new form names; they were fixed and the three test files pass. The `gate-exceptions` eligibility timing failure seen once earlier could not be reproduced in three parallel runs of the file or in two full runs; the test reads only the test clock, so I could not find the cause by inspection and I am not claiming it is fixed. It is e-ticketing code, not Phase 4.
-
-### Traceability (scope journeys to evidence)
+## 7. Traceability (scope to evidence)
 
 | Scope area | Evidence |
 |---|---|
 | Activation and online switch chain | J01, J04, J05 |
 | Funds, categories, versions | J02 |
 | Counter donations, modes, Kannada, duplicates, receipts | J03, J11 |
-| Hundi custody, exceptions, valuables | J06, J07, J16 |
+| Receipt numbering and verification | J03, J11, mongo-funds-check |
+| Hundi custody, exceptions, valuables, schedule | J06, J07, J15, J16 |
 | Deposits, settlements, variance, returned money | J08, J17 |
 | Corrections | J09, J17 |
-| Images | J10 |
-| Security and tampering | J11, J15 (temple named in a request) |
-| Reports | J12, J18 |
+| Images and storage outage | J10, J21 |
+| Payment provider outage, repeated callbacks | J04, J11, J21 |
+| Security and tampering | J11, J15 |
+| Reports and period accuracy | J12, J18, J22 |
+| Delegation, suspension, EO replacement | J19 |
+| First-time user, all roles, online donor, Kannada | J20 |
 | Isolation, several temples | J13, J15 |
-| Restart | J14 |
+| Restart and recovery | J14, J21 |
 
-### Not covered in this round, stated plainly
+## 8. Decisions still waiting for the department
 
-- Delegation of a financial decision (within and above a limit, expiry, revoke), staff suspension during a live collection, and Executive Officer replacement with decisions pending were not run as Fund Collection browser journeys. They are Phase 2 mechanisms, tested there; the new decisions (returns, schedules) use the same role checks, so I expect them to hold, but I have not shown it.
-- No first-time-user pass over every role was done for the new pages beyond the guide and workflow coverage tests.
-- Storage outage and payment-provider outage were not simulated. A failed online payment, a duplicate callback and a payment that never happened were (J04, J11).
-- The donor is not told automatically when a payment comes back (DD-50, provisional).
-- The Kannada PDF check for the new reports is a PDF made from the print page in the browser with a Kannada-capable font; the server-side PDF writer was not used for them.
+DD-40 to DD-51 in `red-team/DEPARTMENTAL-DECISIONS.md` are provisional synthetic policies, not real regulations. Most in need of a department answer: banking deadline default of 72 hours (DD-44, DD-49); opening schedule interval limits (DD-48); returned money rules and whether the donor must be told (DD-50, provisional); who may decide a reversal above the EO's limit; Kannada wording of the giving page and receipts (language review).
 
-## Evidence
+## 9. Integration obligations (not built, not claimed)
 
-Reports: `red-team/phase4/journey*-report.json`. Screenshots: `red-team/phase4/shots/`. Replay: `red-team/phase4/replay.sh`. Decisions: `red-team/DEPARTMENTAL-DECISIONS.md` (DD-40 to DD-51).
-
-## Not covered, stated plainly
-
-- Seats at several temples for the same person inside Fund Collection were not exercised in a browser; the two-temple unit tests cover it.
-- The isolation journey ran as an outsider with a password and no completed sign-in, because the disposable officer has no enrolled photo. Real two-seat isolation is covered by `funds`, `fund-heads`, `fund-online` and `funds-extended` tests.
-- Kannada PDF output was checked for the register print page only; the CSV and print page for the other reports were not individually opened.
-- Hundi bank slips and settlements are typed by the administrator; no bank feed is built. The UPI merchant setup was tested for who may propose and decide, not with a real gateway.
+- Live payment gateway and UPI merchant certification: payments here are simulated.
+- Bank statement feed: bank slips, settlements and returns are typed by the administrator.
+- Automatic notice to the donor when a payment comes back.
+- Server-side PDF writer for the new reports (PDFs here come from the browser print pages).
 - No CCTV or police integration (not requested).
 
-## Test suite
+## 10. Open reliability issue
 
-Server suite on the final code: 1151 tests, 1150 pass. One test (`gate-exceptions` eligibility) failed once under the parallel load and passes on its own (6 of 6); it is a timing flake in an e-ticketing test, not a Phase 4 area. Two real regressions found by the first full runs were fixed: the new receipt check shared a path with the e-ticket QR check, and the new online giving forms were not in the staff workflow and guide registers.
+`gate-exceptions` eligibility test (e-ticketing, Phase 3 code) failed once in a parallel full run. It reads only the test clock; it was not reproduced in repeated runs, so no cause was found and no fix is claimed. The test stays in the suite.
+
+## 11. Evidence
+
+Reports: `red-team/phase4/journey*-report.json`. Screenshots: `red-team/phase4/shots/`. PDFs: `red-team/phase4/pdf/`. Replay: `red-team/phase4/replay.sh`. Decisions: `red-team/DEPARTMENTAL-DECISIONS.md`. Market research: `CAPABILITY-ASSESSMENT.md`.

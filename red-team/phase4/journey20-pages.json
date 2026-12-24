@@ -418,7 +418,7 @@
  {
   "role": "Executive Officer",
   "login": "eo",
-  "path": "/temple/hundi/openings/af1f1c3e-18e6-468a-aa12-e8096e733720#approval-f7edb426-be70-4327-b68d-35663dd678c3",
+  "path": "/temple/hundi/openings/10224da2-ac70-4198-9ec1-70f8d0ac4620#approval-269a2497-85bf-4e3f-8ae4-467cd1281782",
   "status": 200,
   "heading": "Hundi",
   "issues": []
@@ -453,14 +453,6 @@
   "path": "/ministry/modules/inspections",
   "status": 200,
   "heading": "Inspections",
-  "issues": []
- },
- {
-  "role": "District Commissioner",
-  "login": "dc",
-  "path": "/ministry/modules/finance",
-  "status": 200,
-  "heading": "Finance oversight",
   "issues": []
  },
  {

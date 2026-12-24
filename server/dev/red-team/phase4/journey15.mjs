@@ -115,7 +115,7 @@ try {
     r = await submit(s, posts, 'form[data-form=box-open]', { sealFound: 'SL-9101', sealIntact: 'yes', earlyReason: 'Festival crowd, the box is full' });
     check('I69 the early opening starts and the opening page says it was opened early, with the reason', ok(r, /hundi\/openings$/) && /Opened early/.test(await body(s)) && /Festival crowd/.test(await body(s)), JSON.stringify(r).slice(0, 200));
     // move the fund clock: SCH-02 (due today) becomes overdue; one alert; the change keeps it overdue; opening it clears the alert
-    setClock(1.2); await wait(70000); await go(eo8, '/temple/hundi'); const ov = await allText(eo8); await shot(eo8, 'D2-3-overdue');
+    setClock(1); await wait(70000); await go(eo8, '/temple/hundi'); const ov = await allText(eo8); await shot(eo8, 'D2-3-overdue');
     check('I70 a day later SCH-02 shows overdue, the EO sees one alert "A hundi has not been opened when it was due" and the My work count', await eo8.$eval('[data-schedule-box="SCH-02"]', e => e.dataset.scheduleState === 'overdue' && /1 day overdue/.test(e.innerText)).catch(() => false) && (ov.match(/has not been opened when it was due/g) ?? []).length === 1, ov.slice(0, 300));
     await go(eo8, '/temple'); const home = await body(eo8); check('I71 the EO\'s home lists the overdue box', /overdue for opening/i.test(home), home.slice(0, 300));
     await eo8.evaluate(() => 0); await go(eo8, '/temple/hundi'); await eo8.evaluate(() => document.querySelectorAll('[data-hundi-schedule] details').forEach(d => d.open = true));
