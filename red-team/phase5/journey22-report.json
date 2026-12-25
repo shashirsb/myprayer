@@ -1,0 +1,54 @@
+{
+ "ranAt": "2026-12-25T16:26:18.074Z",
+ "results": [
+  {
+   "name": "A1 the rules page says how long and how many at the front desk, and that devotees online have the department's smaller limits",
+   "ok": true
+  },
+  {
+   "name": "A2 the Executive Officer asks for 10 nights and 4 rooms",
+   "ok": false,
+   "info": "{\"status\":409,\"text\":\"{\\\"error\\\":\\\"change_pending\\\"}\"}"
+  },
+  {
+   "name": "A3 until it is approved a 9-night booking is still refused",
+   "ok": true
+  },
+  {
+   "name": "A4 the officer cannot approve their own ask",
+   "ok": true
+  },
+  {
+   "name": "A5 the District Commissioner approves",
+   "ok": true
+  },
+  {
+   "name": "A6 now a 9-night booking is accepted at the front desk",
+   "ok": true
+  },
+  {
+   "name": "A7 eleven nights is still refused",
+   "ok": true
+  },
+  {
+   "name": "A8 the page now says 10 nights and 4 rooms and lists the decision",
+   "ok": true
+  },
+  {
+   "name": "A9 the devotee page still shows the department's own limit (3 nights, 2 rooms), not the front desk limit",
+   "ok": true
+  },
+  {
+   "name": "A10 after the limit is put back to 7 nights, 9 nights is refused again",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "400 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/governance/propose",
+  "400 https://localhost:8232/v1/accommodation/bookings",
+  "403 https://localhost:8232/v1/accommodation/governance/decide",
+  "400 https://localhost:8232/v1/accommodation/bookings",
+  "400 https://localhost:8232/v1/accommodation/bookings"
+ ]
+}

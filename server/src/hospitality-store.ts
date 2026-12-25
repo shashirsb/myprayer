@@ -64,7 +64,7 @@ export type RoomNight = { key: string; institution: string; roomTypeId: string; 
 export type CancelRules = { beforeArrivalDay: 'full' | 'none'; arrivalDay: 'full' | 'none'; noShow: 'full' | 'none'; templeBeforeCheckIn: 'full'; templeInterrupt: 'unused'; earlyDeparture: 'none' | 'unused';
   ladderEnabled: boolean; ladder: { minDaysBefore: number; refundPercent: number }[] };
 export const defaultCancelRules: CancelRules = { beforeArrivalDay: 'full', arrivalDay: 'none', noShow: 'none', templeBeforeCheckIn: 'full', templeInterrupt: 'unused', earlyDeparture: 'none', ladderEnabled: false, ladder: [] };
-export type StayChangeKind = 'online' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits';
+export type StayChangeKind = 'online' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits';
 export type StayChange = {
   id: string; institution: string; jurisdiction?: string; kind: StayChangeKind; subject: string; requestKey: string; payload: Record<string, unknown>;
   status: 'proposed' | 'eo_approved' | 'approved' | 'rejected' | 'withdrawn' | 'used' | 'superseded';

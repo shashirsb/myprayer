@@ -279,3 +279,23 @@ test('accommodation reports: every kind builds from the records, masks guests, r
   assert.equal(other.length, 2, 'temple B sees none of temple A');
   assert.equal((await get('', 'register', '&format=csv')).status === 200, false, 'no session, no report');
 });
+
+test('front desk limits (nights and rooms in one booking) are per temple, asked by the officer, decided by the District Commissioner, and apply to new bookings and extensions only at that temple', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: ['a', 'b'], prasada: [] } });
+  const { h } = w;
+  const r = await w.rooms('a', 4), rb = await w.rooms('b', 4);
+  assert.equal((await w.book('a', r.paid.id, { checkIn: w.day(5), checkOut: w.day(14) })).json().error, 'too_many_nights', 'seven nights is the provisional default');
+  const bad = await h.request('/v1/accommodation/governance/propose', w.officer.a, { kind: 'channel_limits', maxNights: 0, maxRooms: 4, reason: 'Nonsense', requestKey: rk() });
+  assert.equal(bad.json().error, 'invalid_limits');
+  assert.equal((await h.request('/v1/accommodation/governance/propose', w.officer.a, { kind: 'channel_limits', maxNights: 7, maxRooms: 4, reason: 'Same as now', requestKey: rk() })).json().error, 'setting_unchanged');
+  const p = await h.request('/v1/accommodation/governance/propose', w.officer.a, { kind: 'channel_limits', maxNights: 10, maxRooms: 4, reason: 'Pilgrims stay for a ten day festival', requestKey: rk() });
+  assert.equal(p.status, 201, p.text);
+  assert.equal((await w.book('a', r.paid.id, { checkIn: w.day(5), checkOut: w.day(14) })).json().error, 'too_many_nights', 'nothing changes until it is approved');
+  assert.equal((await h.request('/v1/accommodation/governance/decide', w.approver, { change: p.json().change.id, decision: 'approve', reason: 'Festival stays approved' })).status, 200);
+  const long = await w.book('a', r.paid.id, { checkIn: w.day(5), checkOut: w.day(14) });
+  assert.equal(long.status, 201, long.text);
+  assert.equal((await w.book('a', r.paid.id, { checkIn: w.day(20), checkOut: w.day(31) })).json().error, 'too_many_nights', 'eleven nights is still over the new limit');
+  assert.equal((await w.book('b', rb.paid.id, { checkIn: w.day(5), checkOut: w.day(14) })).json().error, 'too_many_nights', 'the other temple keeps its own limits');
+  const page = await h.request('/temple/accommodation/governance', w.officer.a);
+  assert.match(page.text, /10 nights and 4 rooms/);
+});

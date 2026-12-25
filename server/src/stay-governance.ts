@@ -19,7 +19,7 @@ export const stayProposerRoles = ['accommodation-administrator', 'accommodation-
 export const stayDeciderRole = 'executive-officer';
 export const defaultCompLimits = { maxNights: 3, maxValueMinor: 200_000 };
 export type CompLimits = typeof defaultCompLimits;
-const kinds: StayChangeKind[] = ['online', 'cancel_policy', 'comp_limits', 'complimentary', 'closure', 'deposits'];
+const kinds: StayChangeKind[] = ['online', 'cancel_policy', 'comp_limits', 'complimentary', 'closure', 'deposits', 'channel_limits'];
 const readPermissions = ['room.booking.read', 'room.booking.write', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read', 'registry.approve'];
 
 // The cancellation policy in force on an IST day: the newest approved version that has started; the built-in pilot default before any is approved.
@@ -33,6 +33,11 @@ export async function activeCancelPolicy(reader: Pick<HospitalityTx, 'find'>, in
 export async function activeDeposit(reader: Pick<HospitalityTx, 'find'>, institution: string): Promise<{ enabled: boolean; amountMinor: number; changeId: string | null }> {
   const approved = (await reader.find('stayChanges', { institution, kind: 'deposits', status: 'approved' })).sort((a, b) => (b.dc?.at ?? b.eo?.at ?? '').localeCompare(a.dc?.at ?? a.eo?.at ?? ''));
   return approved[0] ? { enabled: approved[0].payload.enabled === true, amountMinor: Number(approved[0].payload.amountMinor ?? 0), changeId: approved[0].id } : { enabled: false, amountMinor: 0, changeId: null };
+}
+// The most nights and rooms one booking can have at the front desk of this temple: the newest approved 'channel_limits' change, else the provisional defaults. (Devotees booking online have the department's own, smaller limits.)
+export async function activeChannelLimits(reader: Pick<HospitalityTx, 'find'>, institution: string, defaults: { maxNights: number; maxRooms: number }): Promise<{ maxNights: number; maxRooms: number; changeId: string | null }> {
+  const approved = (await reader.find('stayChanges', { institution, kind: 'channel_limits', status: 'approved' })).sort((a, b) => (b.dc?.at ?? '').localeCompare(a.dc?.at ?? ''));
+  return approved[0] ? { maxNights: Number(approved[0].payload.maxNights), maxRooms: Number(approved[0].payload.maxRooms), changeId: approved[0].id } : { ...defaults, changeId: null };
 }
 export async function activeCompLimits(reader: Pick<HospitalityTx, 'find'>, institution: string): Promise<CompLimits> {
   const approved = (await reader.find('stayChanges', { institution, kind: 'comp_limits', status: 'approved' })).sort((a, b) => (b.dc?.at ?? '').localeCompare(a.dc?.at ?? ''));
@@ -102,7 +107,8 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const isEo = decidesAsEo(op, temple.id, temple.jurisdiction, undefined, 0);
       const a = op.actor.assignment, dc = !!a && grantedPermissions(a).includes('registry.approve');
       const deposit = await activeDeposit(store, temple.id);
-      return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits, deposit, channelLimits: { counter: { maxNights: core.policy.accommodation.maxNights, maxRooms: core.policy.accommodation.maxRoomsPerBooking, advanceDays: core.policy.accommodation.advanceDays } },
+      const channel = await activeChannelLimits(store, temple.id, { maxNights: core.policy.accommodation.maxNights, maxRooms: core.policy.accommodation.maxRoomsPerBooking });
+      return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits, deposit, channelLimits: { counter: { maxNights: channel.maxNights, maxRooms: channel.maxRooms, advanceDays: core.policy.accommodation.advanceDays } },
         facilities: facilities.filter(f => f.status === 'active').map(f => ({ id: f.id, name: f.name })),
         roomTypes: roomTypes.filter(r => r.status === 'active').map(r => ({ id: r.id, name: r.name, facility: facilities.find(f => f.id === r.facilityId)?.name ?? '', online: r.online ?? { enabled: false }, charge: r.charge, maxGuests: r.maxGuests })),
         can: { propose: seatsWith(op, temple.id, stayProposerRoles).length > 0, eo: isEo, dc } };
@@ -156,6 +162,11 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         const maxNights = Number(body.maxNights), maxValueMinor = Math.round(Number(body.maxValueRupees) * 100);
         if (!Number.isInteger(maxNights) || maxNights < 1 || maxNights > 30 || !Number.isInteger(maxValueMinor) || maxValueMinor < 0 || maxValueMinor > 10_000_000) return refuse(op, 'invalid_limits', 400, place, temple.id);
         subject = 'limits'; payload = { maxNights, maxValueMinor };
+      } else if (kind === 'channel_limits') {
+        const maxNights = Number(body.maxNights), maxRooms = Number(body.maxRooms), cur = await activeChannelLimits(store, temple.id, { maxNights: core.policy.accommodation.maxNights, maxRooms: core.policy.accommodation.maxRoomsPerBooking });
+        if (!Number.isInteger(maxNights) || maxNights < 1 || maxNights > 30 || !Number.isInteger(maxRooms) || maxRooms < 1 || maxRooms > 20) return refuse(op, 'invalid_limits', 400, place, temple.id);
+        if (maxNights === cur.maxNights && maxRooms === cur.maxRooms) return refuse(op, 'setting_unchanged', 409, place, temple.id);
+        subject = 'channel'; payload = { maxNights, maxRooms };
       } else if (kind === 'deposits') {
         const enabled = body.enabled === true || body.enabled === 'true' || body.enabled === 'yes' ? true : body.enabled === false || body.enabled === 'false' || body.enabled === 'no' ? false : null;
         const amountMinor = Math.round(Number(body.amountRupees ?? 0) * 100);
@@ -302,6 +313,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
     activeCancelPolicy: (institution: string, day: string) => activeCancelPolicy(store, institution, day),
     activeCompLimits: (institution: string) => activeCompLimits(store, institution),
     activeDeposit: (institution: string) => activeDeposit(store, institution),
+    activeChannelLimits: (institution: string, defaults: { maxNights: number; maxRooms: number }) => activeChannelLimits(store, institution, defaults),
     fingerprint: (v: object) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 24),
   };
 }

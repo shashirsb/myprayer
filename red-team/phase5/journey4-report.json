@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T13:15:28.603Z",
+ "ranAt": "2026-12-25T16:20:25.925Z",
  "results": [
   {
    "name": "E1 the front desk shows the board for the front-desk worker (rooms ready, arrivals)",
@@ -39,7 +39,7 @@
   }
  ],
  "errors": [
-  "pageerror https://localhost:8232/temple/accommodation/bookings/8e83b05a-41c3-4a2e-8d90-8e11df33b718 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/8e83b05a-41c3-4a2e-8d90-8e11df33b718 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
+  "pageerror https://localhost:8232/temple/accommodation/bookings/9a5208dc-5785-4f71-9bca-347b3c1aa5c1 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/9a5208dc-5785-4f71-9bca-347b3c1aa5c1 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
  ]
 }

@@ -21,7 +21,7 @@ import { placeSeatsFor } from './roles.ts';
 import { postDepositDeduction, postDepositHeld, postDepositReturned, postPayment, postRefundDue } from './hospitality-accounts.ts';
 import { openOrder } from './hospitality-payments.ts';
 import { occupyRooms, turnover, unreadyTonight } from './housekeeping.ts';
-import { activeCancelPolicy, activeDeposit, refundFor } from './stay-governance.ts';
+import { activeCancelPolicy, activeChannelLimits, activeDeposit, refundFor } from './stay-governance.ts';
 import { newVerifyRef } from './fund-core.ts';
 import { defaultCancelRules } from './hospitality-store.ts';
 
@@ -303,7 +303,8 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const guestRaw = body.guest && typeof body.guest === 'object' && !Array.isArray(body.guest) ? body.guest as Record<string, unknown> : {};
       const name = text(guestRaw.name, 2, 80);
       const phone = typeof guestRaw.phone === 'string' ? guestRaw.phone.replace(/[\s-]/g, '') : '';
-      const A = policy.accommodation;
+      const A0 = policy.accommodation; const CL = pub ? { maxNights: A0.maxNights, maxRooms: A0.maxRoomsPerBooking } : await activeChannelLimits(store, temple.id, { maxNights: A0.maxNights, maxRooms: A0.maxRoomsPerBooking });
+      const A = { ...A0, maxNights: CL.maxNights, maxRoomsPerBooking: CL.maxRooms };
       const invalid = !requestKey ? 'request_key_required' : !roomType || roomType.institution !== temple.id || roomType.status !== 'active' ? 'room_type_not_found'
         : !checkIn || !checkOut || checkOut <= checkIn ? 'invalid_dates' : checkIn < today ? 'arrival_in_past' : daysBetween(today, checkIn) > A.advanceDays ? 'beyond_booking_window'
         : daysBetween(checkIn, checkOut) > A.maxNights ? 'too_many_nights' : !Number.isInteger(rooms) || rooms < 1 || rooms > A.maxRoomsPerBooking ? 'invalid_rooms'
@@ -574,7 +575,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const op = await operation(session, 'accommodation.booking.extend');
       const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
       const newOut = validDay(body.checkOut) ? body.checkOut : null;
-      const A = policy.accommodation;
+      const A = { ...policy.accommodation, maxNights: (await activeChannelLimits(store, booking.institution, { maxNights: policy.accommodation.maxNights, maxRooms: policy.accommodation.maxRoomsPerBooking })).maxNights };
       if (!newOut || newOut <= booking.checkIn) return refuse(op, 'invalid_dates', 400, place, booking.id);
       if (booking.status !== 'confirmed' && booking.status !== 'checked_in') return refuse(op, 'invalid_booking_state', 409, place, booking.id, { status: booking.status });
       if (booking.complimentary) return refuse(op, 'complimentary_extension_needs_approval', 409, place, booking.id);
@@ -865,7 +866,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
       if (booking.complimentary) return refuse(op, 'complimentary_extension_needs_approval', 409, place, booking.id);
       if (checkIn === booking.checkIn && checkOut === booking.checkOut) return refuse(op, 'dates_unchanged', 409, place, booking.id);
-      const A = policy.accommodation;
+      const A = { ...policy.accommodation, maxNights: (await activeChannelLimits(store, booking.institution, { maxNights: policy.accommodation.maxNights, maxRooms: policy.accommodation.maxRoomsPerBooking })).maxNights };
       return transition(op, booking, place, 'confirmed', 'confirmed', 'rescheduled:' + checkIn + ':' + checkOut, async (tx, b, today, at) => {
         if (checkIn < today) throw new Refusal('arrival_in_past', 400);
         if (daysBetween(today, checkIn) > A.advanceDays) throw new Refusal('beyond_booking_window', 400);
