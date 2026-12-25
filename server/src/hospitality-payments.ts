@@ -11,7 +11,7 @@
 // and credentials (HX-7); until then online payment is off outside development. No real charge is ever initiated.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
-import { adjustNights } from './accommodation.ts';
+import { adjustNights, holdNights } from './accommodation.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceInput } from './evidence.ts';
 import { Refusal, Retry, hospitalityCore, text, uuidPattern } from './hospitality-core.ts';
@@ -49,7 +49,7 @@ async function releaseTarget(tx: HospitalityTx, order: PaymentOrder, reason: str
     if (!b || b.status !== 'awaiting_payment') return null;
     const today = istDay(tx.now());
     const released = b.nights.filter(d => d >= today);
-    if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, released, 'booked', -b.rooms);
+    if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, holdNights(b, released), 'booked', -b.rooms);
     const set: Partial<RoomBooking> = { status: 'expired', expired: { at, released, reason }, version: b.version + 1,
       history: [...b.history, { at, by: 'payment:provider', action: 'expired', detail: { reason } }] };
     if (!await tx.update('bookings', b.id, { version: b.version, status: 'awaiting_payment' }, set)) throw new Retry();

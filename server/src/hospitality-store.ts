@@ -85,6 +85,8 @@ export type RoomBooking = {
   cancelled?: { at: string; by: string; reason: string; kind: 'cancelled' | 'no_show' | 'temple' | 'interrupted'; refundDueMinor: number; released: string[]; policyVersion?: number; refundPercent?: number };
   // Phase 5: the cancellation policy version in force when the booking was made (never reduced afterwards), extensions, a complimentary approval, the public check reference, room moves.
   cancelPolicy?: { changeId: string | null; version: number; rules: CancelRules };
+  // Phase 5 round 2: a stay made at a guest house on the rolling 24-hour day. It holds the room from startAt to endAt (+ the cleaning gap) by time, not by calendar night; the model at booking time stays with the booking.
+  rolling?: { startAt: string; endAt: string; turnaroundMinutes: number; arrivalTime: string };
   extensions?: { at: string; by: string; from: string; to: string; addedNights: string[]; addedMinor: number; payment?: RecordedPayment }[];
   complimentary?: { changeId: string; valueMinor: number; kind: 'free' | 'concession' };
   verifyRef?: string;
