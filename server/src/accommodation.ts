@@ -451,7 +451,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           checkOut: booking.status === 'checked_in' && can(op, P.booking.checkOut, place), cancel: booking.status === 'confirmed' && can(op, P.booking.write, place),
           depositCollect: depositSetting.enabled && !booking.deposit && live && can(op, P.booking.write, place),
           depositDeduct: booking.deposit?.status === 'held' && can(op, P.booking.write, place),
-          depositDecide: !!booking.deposit?.deductions.some(x => x.status === 'pending' || x.status === 'disputed') && can(op, P.configure, place),
+          depositDecide: !!booking.deposit?.deductions.some(x => x.status === 'pending' || x.status === 'disputed') && (can(op, P.configure, place) || eoSeatAt(op, booking.institution)),
           depositReturn: !!booking.deposit && booking.deposit.status === 'held' && (booking.status === 'checked_out' || booking.status === 'cancelled') && can(op, P.booking.write, place),
           reschedule: booking.status === 'confirmed' && !booking.complimentary && can(op, P.booking.write, place),
           extend: live && !booking.complimentary && can(op, P.booking.write, place), move: booking.status === 'confirmed' && can(op, P.booking.write, place) && moveTargets.length > 0,
@@ -809,7 +809,9 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
     // The EO decides a deduction (never the one who asked). A guest's dispute holds the deposit until the EO has decided.
     async depositDecide(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'accommodation.deposit.decide');
-      const { booking, place } = await bookingIn(op, body.booking, [P.configure]);
+      // The administrator or the Executive Officer decides what part of a deposit is kept; never the person who asked.
+      const { booking, place } = await bookingIn(op, body.booking, readPermissions);
+      if (!can(op, P.configure, place) && !eoSeatAt(op, booking.institution)) return refuse(op, 'permission_denied', 403, place, booking.id);
       const decision = body.decision === 'approve' || body.decision === 'reject' || body.decision === 'dispute' ? body.decision : null;
       const reason = text(body.reason, 5, 250);
       if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, booking.id);
