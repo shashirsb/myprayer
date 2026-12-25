@@ -113,7 +113,13 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
       // Red Team Phase 5 P5-D02: the same guest house name twice made two identical choices at the front desk.
       if ((await store.find('facilities', { institution: temple.id }, 500)).some(f => f.status === 'active' && f.name.trim().toLowerCase() === name!.trim().toLowerCase())) return refuse(op, 'name_taken', 409, place, undefined, { field: 'name' });
-      const facility: Facility = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, name: name!, location: location!, status: 'active',
+      // Phase 5: the day model. Fixed (default 12:00 to 12:00) or a rolling 24 hours from check-in with a turnaround gap before the next guest.
+      const dm = body.dayModel && typeof body.dayModel === 'object' ? body.dayModel as Record<string, unknown> : null;
+      const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+      const dayModel = !dm ? { mode: 'fixed' as const, checkInTime: '12:00', checkOutTime: '12:00', turnaroundMinutes: 60 } : {
+        mode: dm.mode === 'rolling' ? 'rolling' as const : 'fixed' as const, checkInTime: String(dm.checkInTime ?? '12:00'), checkOutTime: String(dm.checkOutTime ?? dm.checkInTime ?? '12:00'), turnaroundMinutes: Number(dm.turnaroundMinutes ?? 60) };
+      if (!hhmm.test(dayModel.checkInTime) || !hhmm.test(dayModel.checkOutTime) || !Number.isInteger(dayModel.turnaroundMinutes) || dayModel.turnaroundMinutes < 0 || dayModel.turnaroundMinutes > 480) return refuse(op, 'invalid_day_model', 400, place, undefined, { field: 'dayModel' });
+      const facility: Facility = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, name: name!, location: location!, status: 'active', dayModel,
         createdBy: op.actor.personId, createdAt: op.at.toISOString(), ...synthetic(op) };
       return guarded(op, place, facility.id, async tx => {
         await activeIn(tx, temple.id, 'accommodation', ['not_requested', 'suspended']);
@@ -130,14 +136,19 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const name = text(body.name, 3, 80);
       const units = Number(body.units), maxGuests = Number(body.maxGuests);
       const charge = body.charge === 'free' || body.charge === 'paid' ? body.charge : null;
-      const invalid = !facility || facility.institution !== temple.id || facility.status !== 'active' ? 'facility_not_found' : !code ? 'invalid_code' : !name ? 'invalid_name'
-        : !Number.isInteger(units) || units < 1 || units > 500 ? 'invalid_units' : !Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 20 ? 'invalid_max_guests' : !charge ? 'invalid_charge' : null;
+      const climate = body.climate === 'ac' || body.climate === 'non_ac' ? body.climate : body.climate === undefined || body.climate === '' ? undefined : null;
+      const sold = body.sold === 'bed' ? 'bed' as const : body.sold === undefined || body.sold === '' || body.sold === 'room' ? 'room' as const : null;
+      const amenities = body.amenities === undefined || body.amenities === '' ? undefined : text(body.amenities, 2, 200);
+      const accessible = body.accessible === true || body.accessible === 'true' || body.accessible === 'on';
+      const invalid = !facility || facility.institution !== temple.id || facility.status !== 'active' ? 'facility_not_found' : !code ? 'invalid_code' : !name ? 'invalid_name' : climate === null ? 'invalid_climate' : !sold ? 'invalid_sold' : amenities === null ? 'invalid_amenities'
+        : sold === 'bed' && maxGuests !== 1 ? 'bed_needs_one_guest' : !Number.isInteger(units) || units < 1 || units > 500 ? 'invalid_units' : !Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 20 ? 'invalid_max_guests' : !charge ? 'invalid_charge' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
       // P5-D02: one kind of room name per guest house.
       if ((await store.find('roomTypes', { institution: temple.id }, 1000)).some(t => t.facilityId === facility!.id && t.status === 'active' && t.name.trim().toLowerCase() === name!.trim().toLowerCase())) return refuse(op, 'name_taken', 409, place, undefined, { field: 'name' });
       const at = op.at.toISOString();
       const roomType: RoomType = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, facilityId: facility!.id, code: code!, name: name!, units, maxGuests, charge: charge!,
-        status: 'active', version: 1, createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { units, maxGuests, charge: charge! })], ...synthetic(op) };
+        status: 'active', version: 1, createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { units, maxGuests, charge: charge! })], ...synthetic(op),
+        ...(climate ? { climate } : {}), sold: sold!, ...(accessible ? { accessible: true } : {}), ...(amenities ? { amenities } : {}) };
       return guarded(op, place, roomType.id, async tx => {
         await activeIn(tx, temple.id, 'accommodation', ['not_requested', 'suspended']);
         if (await tx.insert('roomTypes', roomType) === 'duplicate') throw new Refusal('code_taken', 409);

@@ -233,3 +233,22 @@ test('public booking check: by private reference only, no guest or amount, unkno
   for (let i = 0; i < 25; i++) await acc.verifyPublic('B'.repeat(24), '10.0.0.9');
   assert.deepEqual(await acc.verifyPublic(rec.verifyRef!, '10.0.0.9'), { limited: true });
 });
+
+test('kinds of room carry AC, accessibility, amenities and bed sale; guest houses carry a day model', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: ['a'], prasada: [] } });
+  const { h } = w;
+  const r = await w.rooms('a');
+  const fac = await h.request('/v1/accommodation/facilities', w.officer.a, { name: 'Synthetic Night Hostel', location: 'By the east gate', dayModel: { mode: 'rolling', checkInTime: '06:00', checkOutTime: '06:00', turnaroundMinutes: 45 } });
+  assert.equal(fac.status, 201, fac.text);
+  assert.deepEqual(fac.json().dayModel ?? fac.json().facility?.dayModel, { mode: 'rolling', checkInTime: '06:00', checkOutTime: '06:00', turnaroundMinutes: 45 });
+  const bad = await h.request('/v1/accommodation/facilities', w.officer.a, { name: 'Synthetic Bad Hostel', location: 'By the west gate', dayModel: { mode: 'fixed', checkInTime: '25:00' } });
+  assert.equal(bad.json().error, 'invalid_day_model');
+  const fid = (fac.json().facility ?? fac.json()).id;
+  const dorm = await h.request('/v1/accommodation/room-types', w.officer.a, { facility: fid, name: 'Synthetic Dormitory', units: 8, maxGuests: 1, charge: 'paid', climate: 'non_ac', sold: 'bed', accessible: true, amenities: 'lockers' });
+  assert.equal(dorm.status, 201, dorm.text);
+  const rec = await h.hospitalityStore.get('roomTypes', (dorm.json().roomType ?? dorm.json()).id);
+  assert.deepEqual([rec!.climate, rec!.sold, rec!.accessible, rec!.amenities], ['non_ac', 'bed', true, 'lockers']);
+  const wrong = await h.request('/v1/accommodation/room-types', w.officer.a, { facility: fid, name: 'Synthetic Wrong Dorm', units: 8, maxGuests: 4, charge: 'paid', sold: 'bed' });
+  assert.equal(wrong.json().error, 'bed_needs_one_guest');
+  assert.equal((await h.request('/v1/accommodation/room-types', w.officer.a, { facility: r.facility.id, name: 'Synthetic Odd', units: 1, maxGuests: 2, charge: 'paid', climate: 'cold' })).json().error, 'invalid_climate');
+});
