@@ -379,7 +379,7 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
     `<dt>Amount</dt><dd><b>${money(b.amountMinor)}</b>${b.payment ? ' · ' + e(b.payment.mode === 'online' ? 'online' : b.payment.mode) + (b.payment.reference ? ' ref ' + e(b.payment.reference) : '') : ''}</dd>` +
     `<dt>Booked</dt><dd>${e(nameOf(crew.people, b.bookedBy))}, ${e(shortDay(b.bookedAt.slice(0, 10)))} ${e(time(b.bookedAt))}</dd>` +
     (b.verifyRef ? `<dt>Check</dt><dd><a data-verify-link href="/verify/stay/${e(b.verifyRef)}">Public check of this booking</a></dd>` : '') + (gid?.record ? `<dt>ID</dt><dd data-guest-id="${e(gid.record.status)}">${e(gid.record.masked)}</dd>` : '') + '</dl>' +
-    receiptsBlock(b) + changes + cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
+    depositBlock(b, d) + receiptsBlock(b) + changes + cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
   return accPage({ id: 'page-title', title, subtitle: `Booking ${b.number} · ${templeName}`, status, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
     body: stepper(stage) + `<div class="acc-split"><div class="acc-main">${main.join('')}</div>${aside}</div>` });
 }
@@ -414,6 +414,7 @@ const changeLine = (c: GovChange, crew: Crew, name: string) => {
   const p = c.payload as Record<string, unknown>;
   const what = c.kind === 'online' ? `${p.enable ? (p.resume ? 'Open again for online booking' : 'Open for online booking') : 'Stop online booking'}: ${name}`
     : c.kind === 'cancel_policy' ? `New cancellation rules from ${c.effectiveFrom}` : c.kind === 'comp_limits' ? `Limits for free stays: ${p.maxNights} nights, ${rupees(Number(p.maxValueMinor))}`
+    : c.kind === 'deposits' ? (p.enabled ? `Take guest deposits of ${rupees(Number(p.amountMinor))} a room` : 'Stop taking guest deposits')
     : c.kind === 'closure' ? `Close ${p.facilityName}${p.whole ? '' : ' (' + (p.roomTypeNames as string[]).join(', ') + ')'} from ${p.from} to ${p.to}`
     : `${p.concessionKind === 'concession' ? 'Concession' : 'Free'} stay for ${p.guestName}: ${name}, ${p.checkIn} to ${p.checkOut}`;
   return `<li data-stay-change="${e(c.kind)}" data-status="${e(c.status)}"><b>${e(what)}</b> ${changeState(c)}<br><small>Asked by ${e(person(crew, c.proposedBy))}: ${e(c.reason)}` +
@@ -457,6 +458,9 @@ export function governancePage(v: GovView, crew: Crew, templeName: string) {
       field('rooms', 'Rooms', 'type="number" min="1" max="4" value="1" required') + field('guests', 'Guests', 'type="number" min="1" required') + field('guestName', 'Guest name', 'required maxlength="80"') + field('guestPhone', 'Guest phone', 'required') +
       choose('concessionKind', 'Kind', [['free', 'Free'], ['concession', 'Concession']]) + field('concessionPercent', 'Concession percent (if concession)', 'type="number" min="1" max="99"') +
       field('beneficiary', 'Who benefits and why', 'required minlength="3" maxlength="120"') + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  const depositCard = card('Guest deposits', `<p data-deposit-setting>${v.deposit.enabled ? `On: ${rupees(v.deposit.amountMinor)} a room, held apart from the income. The front desk takes it at the booking page.` : 'Off. Guests pay only for the stay.'}</p>` +
+    (v.can.propose ? `<details class="acc-inline" data-propose-deposits><summary>${v.deposit.enabled ? 'Ask to change or switch off deposits' : 'Ask to take deposits'}</summary>` + post('/v1/accommodation/governance/propose', 'stay-deposits', hidden('kind', 'deposits') + hidden('requestKey', key('stay')) +
+      choose('enabled', 'Deposits', [['true', 'On'], ['false', 'Off']]) + field('amountRupees', 'Amount per room (₹)', `type="number" min="1" value="${v.deposit.amountMinor / 100 || ''}"`) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
   const approvedComps = v.changes.filter(c => c.kind === 'complimentary' && c.status === 'approved');
   const compBook = approvedComps.length ? card('Approved free and concession stays, ready to book', `<ul class="acc-list" data-approved-comps>${approvedComps.map(c => { const q = c.payload as Record<string, unknown>;
     return `<li><b>${e(String(q.guestName ?? ''))}</b> · ${e(rt(String(q.roomType ?? '')))} · ${e(String(q.checkIn))} to ${e(String(q.checkOut))} · ${e(String(q.concessionKind ?? 'free'))}` +
@@ -465,7 +469,7 @@ export function governancePage(v: GovView, crew: Crew, templeName: string) {
   return accPage({ id: 'page-title', title: 'Online rooms and rules', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
     body: compBook + card('Waiting for a decision', pending.length ? `<ul class="acc-list" data-stay-waiting>${waiting}</ul>` : '<p data-stay-none>Nothing is waiting.</p>') +
       card('Which rooms devotees can book online', v.roomTypes.length ? `<p>Every kind of room starts as counter only. Opening one online is asked by the administrator, approved by the Executive Officer, then the District Commissioner. The Executive Officer can pause it at once.</p><ul class="acc-list" data-online-list>${online}</ul>` : '<p>No kinds of room yet.</p>') +
-      policy + comp + (history ? card('Earlier decisions', `<ul class="acc-list">${history}</ul>`) : '') });
+      policy + comp + depositCard + (history ? card('Earlier decisions', `<ul class="acc-list">${history}</ul>`) : '') });
 }
 
 // ---------------- Closures: close a guest house, see every affected stay, resolve each one (Phase 5 round 2) ----------------
@@ -528,4 +532,21 @@ export function receiptPage(b: { number: string; templeName: string; registryCod
     `<dt>Amount</dt><dd><b>${rupees(r.amountMinor)}</b> (${e(r.mode)}${r.reference ? ' ref ' + e(r.reference) : ''})</dd><dt>On</dt><dd>${e(when)}</dd></dl>` +
     (b.verifyRef ? `<p>Check this receipt: /verify/stay/${e(b.verifyRef)}</p>` : '') + (b.synthetic ? '<p><strong>Synthetic demo record: not a real receipt.</strong></p>' : '') +
     `<footer class="foot"><span>${e(b.templeName)} · ${e(b.registryCode)}</span></footer><script src="/staff/report-print.js"></script></main></body></html>`;
+}
+
+const depositState: Record<string, string> = { held: 'Held', disputed: 'Disputed: waiting for the Executive Officer', returned: 'Returned' };
+function depositBlock(b: { id: string; deposit?: { amountMinor: number; status: string; deductedMinor: number; returnedMinor: number; deductions: { id: string; amountMinor: number; reason: string; status: string }[] } },
+  d: { depositSetting?: { enabled: boolean; amountMinor: number }; can: Record<string, boolean> }) {
+  if (!b.deposit && !d.can.depositCollect) return '';
+  const modes = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']] as [string, string][];
+  if (!b.deposit) return `<h3 class="acc-h3">Deposit</h3><div data-deposit="none">` + post('/v1/accommodation/bookings/deposit-collect', 'booking-deposit-collect', hidden('booking', b.id) + choose('payment.mode', 'Paid by', modes) +
+    field('payment.reference', 'UPI or card reference (not for cash)', 'maxlength="64" spellcheck="false"'), `Take the deposit (${rupees((d.depositSetting?.amountMinor ?? 0))} a room)`, { secondary: true }) + '</div>';
+  const dep = b.deposit;
+  return `<h3 class="acc-h3">Deposit</h3><div data-deposit="${e(dep.status)}"><p><b>${rupees(dep.amountMinor)}</b> · ${e(depositState[dep.status] ?? dep.status)} · kept ${rupees(dep.deductedMinor)}${dep.returnedMinor ? ` · returned ${rupees(dep.returnedMinor)}` : ''}</p>` +
+    (dep.deductions.length ? `<ul class="acc-list" data-deposit-deductions>${dep.deductions.map(x => `<li data-deduction="${e(x.status)}">${rupees(x.amountMinor)} · ${e(x.reason)} · ${e(x.status)}` +
+      (d.can.depositDecide && (x.status === 'pending' || x.status === 'disputed') ? ['approve', 'reject', ...(x.status === 'pending' ? ['dispute'] : [])].map(v => post('/v1/accommodation/bookings/deposit-decide', 'booking-deposit-' + v, hidden('booking', b.id) + hidden('deduction', x.id) + hidden('decision', v) +
+        field('reason', v === 'approve' ? 'Why keep this part' : v === 'reject' ? 'Why return it' : 'What the guest says', 'required minlength="5" maxlength="250"'), v === 'approve' ? 'Keep this part' : v === 'reject' ? 'Do not keep it' : 'Guest disputes', { secondary: true })).join('') : '') + '</li>').join('')}</ul>` : '') +
+    (d.can.depositDeduct ? `<details class="acc-inline" data-deposit-deduct><summary>Keep part of the deposit (for damage)</summary>` + post('/v1/accommodation/bookings/deposit-deduct', 'booking-deposit-deduct', hidden('booking', b.id) + field('amountRupees', 'Amount to keep (₹)', 'type="number" min="1" required') +
+      field('reason', 'What was damaged', 'required minlength="5" maxlength="250"'), 'Ask the Executive Officer', { secondary: true }) + '</details>' : '') +
+    (d.can.depositReturn ? post('/v1/accommodation/bookings/deposit-return', 'booking-deposit-return', hidden('booking', b.id), `Return ${rupees(dep.amountMinor - dep.deductedMinor)} to the guest`, { secondary: true }) : '') + '</div>';
 }

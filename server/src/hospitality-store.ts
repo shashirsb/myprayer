@@ -64,7 +64,7 @@ export type RoomNight = { key: string; institution: string; roomTypeId: string; 
 export type CancelRules = { beforeArrivalDay: 'full' | 'none'; arrivalDay: 'full' | 'none'; noShow: 'full' | 'none'; templeBeforeCheckIn: 'full'; templeInterrupt: 'unused'; earlyDeparture: 'none' | 'unused';
   ladderEnabled: boolean; ladder: { minDaysBefore: number; refundPercent: number }[] };
 export const defaultCancelRules: CancelRules = { beforeArrivalDay: 'full', arrivalDay: 'none', noShow: 'none', templeBeforeCheckIn: 'full', templeInterrupt: 'unused', earlyDeparture: 'none', ladderEnabled: false, ladder: [] };
-export type StayChangeKind = 'online' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure';
+export type StayChangeKind = 'online' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits';
 export type StayChange = {
   id: string; institution: string; jurisdiction?: string; kind: StayChangeKind; subject: string; requestKey: string; payload: Record<string, unknown>;
   status: 'proposed' | 'eo_approved' | 'approved' | 'rejected' | 'withdrawn' | 'used' | 'superseded';
@@ -73,7 +73,9 @@ export type StayChange = {
   history: HistoryEntry[]; synthetic?: boolean;
 };
 export type BookingStatus = 'awaiting_payment' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'expired';
-export type StayReceipt = { number: string; series: string; seq: number; kind: 'payment' | 'extension' | 'refund'; amountMinor: number; mode: string; at: string; by: string; reference?: string; copies: number; lastCopyAt?: string };
+export type StayReceipt = { number: string; series: string; seq: number; kind: 'payment' | 'extension' | 'refund' | 'deposit' | 'deposit_return'; amountMinor: number; mode: string; at: string; by: string; reference?: string; copies: number; lastCopyAt?: string };
+export type StayDeposit = { amountMinor: number; mode: string; collectedAt: string; collectedBy: string; status: 'held' | 'disputed' | 'returned'; deductedMinor: number; returnedMinor: number; returnedAt?: string; returnedBy?: string;
+  deductions: { id: string; amountMinor: number; reason: string; askedBy: string; askedAt: string; status: 'pending' | 'approved' | 'rejected' | 'disputed'; decidedBy?: string; decidedAt?: string; decisionReason?: string }[] };
 export type RoomBooking = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; series: string; seq: number; number: string;
   requestKey: string; fingerprint: string; facilityId: string; facilityName: string; roomTypeId: string; roomTypeName: string;
@@ -90,6 +92,8 @@ export type RoomBooking = {
   rolling?: { startAt: string; endAt: string; turnaroundMinutes: number; arrivalTime: string };
   // Phase 5 round 2: accommodation receipts, their own numbered series (ACR-year), one per payment or refund; a reprint is a counted copy and never a new payment.
   receipts?: StayReceipt[];
+  // Optional guest deposit, held apart from income. Deductions need the EO; the rest is returned once.
+  deposit?: StayDeposit;
   extensions?: { at: string; by: string; from: string; to: string; addedNights: string[]; addedMinor: number; payment?: RecordedPayment }[];
   complimentary?: { changeId: string; valueMinor: number; kind: 'free' | 'concession' };
   verifyRef?: string;

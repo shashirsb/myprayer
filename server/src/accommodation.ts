@@ -18,10 +18,10 @@ import { nightKey } from './hospitality-store.ts';
 import type { Facility, HistoryEntry, HospitalityStore, HospitalityTx, RoomBlock, RoomBooking, RoomType, StayReceipt } from './hospitality-store.ts';
 import { istDay, shiftOf } from './settlement.ts';
 import { placeSeatsFor } from './roles.ts';
-import { postPayment, postRefundDue } from './hospitality-accounts.ts';
+import { postDepositDeduction, postDepositHeld, postDepositReturned, postPayment, postRefundDue } from './hospitality-accounts.ts';
 import { openOrder } from './hospitality-payments.ts';
 import { occupyRooms, turnover, unreadyTonight } from './housekeeping.ts';
-import { activeCancelPolicy, refundFor } from './stay-governance.ts';
+import { activeCancelPolicy, activeDeposit, refundFor } from './stay-governance.ts';
 import { newVerifyRef } from './fund-core.ts';
 import { defaultCancelRules } from './hospitality-store.ts';
 
@@ -443,10 +443,15 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           if (priced && total === oldFull) moveTargets.push({ id: t.id, name: t.name, facility: facilities.find(f => f.id === t.facilityId)?.name ?? '' });
         }
       }
-      return { booking: guestDetails ? booking : { ...booking, guest: { name: booking.guestDisplay, phone: '' } }, guestDetails, today,
+      const depositSetting = await activeDeposit(store, booking.institution);
+      return { booking: guestDetails ? booking : { ...booking, guest: { name: booking.guestDisplay, phone: '' } }, guestDetails, today, depositSetting,
         refund: { percent: refund.percent, refundMinor: refund.refundMinor, rule: refund.rule, policyVersion: booking.cancelPolicy?.version ?? 0 }, moveTargets,
         can: { checkIn: booking.status === 'confirmed' && can(op, P.booking.checkIn, place) && today >= booking.checkIn && today < booking.checkOut,
           checkOut: booking.status === 'checked_in' && can(op, P.booking.checkOut, place), cancel: booking.status === 'confirmed' && can(op, P.booking.write, place),
+          depositCollect: depositSetting.enabled && !booking.deposit && live && can(op, P.booking.write, place),
+          depositDeduct: booking.deposit?.status === 'held' && can(op, P.booking.write, place),
+          depositDecide: !!booking.deposit?.deductions.some(x => x.status === 'pending' || x.status === 'disputed') && can(op, P.configure, place),
+          depositReturn: !!booking.deposit && booking.deposit.status === 'held' && (booking.status === 'checked_out' || booking.status === 'cancelled') && can(op, P.booking.write, place),
           extend: live && !booking.complimentary && can(op, P.booking.write, place), move: booking.status === 'confirmed' && can(op, P.booking.write, place) && moveTargets.length > 0,
           reassign: booking.status === 'checked_in' && !!booking.roomIds?.length && can(op, P.booking.checkIn, place),
           templeCancel: booking.status === 'confirmed' && can(op, P.configure, place), interrupt: booking.status === 'checked_in' && can(op, P.configure, place) } };
@@ -754,6 +759,95 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
         const receipt = receipts.find(r => r.number === number)!;
         await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, receiptCopy: receipt.number, copy: receipt.copies, journalPosted: false }));
         return { receipt, copy: receipt.copies, booking: cur.number };
+      });
+    },
+
+    // ---- Optional guest deposit (off until the EO and DC switch it on): collect, deductions the EO approves, a guest's dispute, one return. ----
+    async depositCollect(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.deposit.collect');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      return guarded(op, place, booking.id, async tx => {
+        await activeIn(tx, booking.institution, 'accommodation');
+        const setting = await activeDeposit(tx, booking.institution);
+        if (!setting.enabled) throw new Refusal('deposits_not_enabled', 409);
+        const cur = (await tx.get('bookings', booking.id))!;
+        if (cur.deposit) { if (cur.deposit.collectedBy === op.actor.personId && cur.deposit.status === 'held') return { booking: cur, replayed: true }; throw new Refusal('deposit_exists', 409); }
+        if (cur.status !== 'confirmed' && cur.status !== 'checked_in') throw new Refusal('invalid_booking_state', 409, { status: cur.status });
+        const amountMinor = setting.amountMinor * cur.rooms;
+        const pay = core.parsePayment(body, policy.accommodation.paymentModes, amountMinor);
+        if (!pay || 'invalid' in pay) throw new Refusal(pay ? pay.invalid : 'payment_required', 400, { field: pay ? pay.invalid : 'payment' });
+        const now = tx.now(), at = now.toISOString();
+        const receipt = await issueStayReceipt(tx, cur, { kind: 'deposit', amountMinor, mode: pay.mode, by: op.actor.personId, at, ...(pay.reference ? { reference: redactText(pay.reference) } : {}) });
+        const deposit: NonNullable<RoomBooking['deposit']> = { amountMinor, mode: pay.mode, collectedAt: at, collectedBy: op.actor.personId, status: 'held', deductedMinor: 0, returnedMinor: 0, deductions: [] };
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { deposit, receipts: [...(cur.receipts ?? []), receipt], version: cur.version + 1, history: [...cur.history, history(op, at, 'deposit_collected', { amountMinor })] })) throw new Retry();
+        await postDepositHeld(tx, cur, amountMinor, pay.mode, op.actor.personId, now);
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'collected', amountMinor, paymentMode: pay.mode, receipt: receipt.number }));
+        return { booking: { ...cur, deposit } as RoomBooking, replayed: false };
+      });
+    },
+    async depositDeduct(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.deposit.deduct');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      const reason = text(body.reason, 5, 250), amountMinor = Math.round(Number(body.amountRupees) * 100);
+      if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
+      if (!Number.isInteger(amountMinor) || amountMinor < 1) return refuse(op, 'invalid_amount', 400, place, booking.id);
+      return guarded(op, place, booking.id, async tx => {
+        const cur = (await tx.get('bookings', booking.id))!;
+        const d = cur.deposit;
+        if (!d || d.status !== 'held') throw new Refusal(d ? 'deposit_not_open' : 'no_deposit', 409);
+        const pending = d.deductions.filter(x => x.status === 'pending').reduce((x, y) => x + y.amountMinor, 0);
+        if (amountMinor + d.deductedMinor + pending > d.amountMinor) throw new Refusal('deduction_exceeds_deposit', 409, { held: d.amountMinor - d.deductedMinor - pending });
+        const at = tx.now().toISOString(), id = randomUUID();
+        const next = { ...d, deductions: [...d.deductions, { id, amountMinor, reason, askedBy: op.actor.personId, askedAt: at, status: 'pending' as const }] };
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { deposit: next, version: cur.version + 1, history: [...cur.history, history(op, at, 'deposit_deduction_asked', { amountMinor })] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'deduction_asked', amountMinor, decisionReason: redactText(reason) }));
+        return { booking: { ...cur, deposit: next } as RoomBooking, deduction: id };
+      });
+    },
+    // The EO decides a deduction (never the one who asked). A guest's dispute holds the deposit until the EO has decided.
+    async depositDecide(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.deposit.decide');
+      const { booking, place } = await bookingIn(op, body.booking, [P.configure]);
+      const decision = body.decision === 'approve' || body.decision === 'reject' || body.decision === 'dispute' ? body.decision : null;
+      const reason = text(body.reason, 5, 250);
+      if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, booking.id);
+      return guarded(op, place, booking.id, async tx => {
+        const cur = (await tx.get('bookings', booking.id))!;
+        const d = cur.deposit, ded = d?.deductions.find(x => x.id === body.deduction);
+        if (!d || !ded) throw new Refusal('deduction_not_found', 404);
+        if (decision !== 'dispute' && ded.askedBy === op.actor.personId) throw new Refusal('self_review_refused', 403);
+        if (ded.status !== 'pending' && !(ded.status === 'disputed' && decision !== 'dispute')) throw new Refusal('deduction_already_decided', 409);
+        const now = tx.now(), at = now.toISOString();
+        const status = decision === 'approve' ? 'approved' as const : decision === 'reject' ? 'rejected' as const : 'disputed' as const;
+        const deductions = d.deductions.map(x => x.id === ded.id ? { ...x, status, decidedBy: op.actor.personId, decidedAt: at, decisionReason: reason } : x);
+        const deductedMinor = d.deductedMinor + (status === 'approved' ? ded.amountMinor : 0);
+        const next = { ...d, deductions, deductedMinor, status: deductions.some(x => x.status === 'disputed') ? 'disputed' as const : d.status === 'returned' ? 'returned' as const : 'held' as const };
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { deposit: next, version: cur.version + 1, history: [...cur.history, history(op, at, 'deposit_deduction_' + status, { amountMinor: ded.amountMinor })] })) throw new Retry();
+        if (status === 'approved') await postDepositDeduction(tx, cur, ded.id, ded.amountMinor, op.actor.personId, now);
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'deduction_' + status, amountMinor: ded.amountMinor, decisionReason: redactText(reason) }));
+        return { booking: { ...cur, deposit: next } as RoomBooking };
+      });
+    },
+    // One return of what is left, after the stay has ended; refused while a deduction waits or is disputed, and refused a second time.
+    async depositReturn(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.deposit.return');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      return guarded(op, place, booking.id, async tx => {
+        const cur = (await tx.get('bookings', booking.id))!;
+        const d = cur.deposit;
+        if (!d) throw new Refusal('no_deposit', 409);
+        if (d.status === 'returned') throw new Refusal('deposit_already_returned', 409);
+        if (d.status === 'disputed' || d.deductions.some(x => x.status === 'pending' || x.status === 'disputed')) throw new Refusal('deduction_unresolved', 409);
+        if (cur.status !== 'checked_out' && cur.status !== 'cancelled') throw new Refusal('stay_not_ended', 409, { status: cur.status });
+        const back = d.amountMinor - d.deductedMinor;
+        const pay = typeof body.mode === 'string' ? body.mode : d.mode;
+        const now = tx.now(), at = now.toISOString();
+        const next = { ...d, status: 'returned' as const, returnedMinor: back, returnedAt: at, returnedBy: op.actor.personId };
+        const receipt = back > 0 ? await issueStayReceipt(tx, cur, { kind: 'deposit_return', amountMinor: back, mode: pay, by: op.actor.personId, at }) : null;
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { deposit: next, ...(receipt ? { receipts: [...(cur.receipts ?? []), receipt] } : {}), version: cur.version + 1, history: [...cur.history, history(op, at, 'deposit_returned', { amountMinor: back })] })) throw new Retry();
+        if (back > 0) await postDepositReturned(tx, cur, back, pay === 'cash' ? 'cash' : d.mode, op.actor.personId, now);
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'returned', amountMinor: back, deductedMinor: d.deductedMinor }));
+        return { booking: { ...cur, deposit: next } as RoomBooking };
       });
     },
     // ---- Closures: the cases a closure leaves, resolved one at a time by an authorised person (nothing is cancelled automatically). ----

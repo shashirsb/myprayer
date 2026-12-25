@@ -39,7 +39,7 @@ export type HospitalityPolicy = {
   };
   accounts: {
     // Pilot account codes (FX-1: the departmental chart of accounts is not supplied). An approved temple map replaces them before export.
-    accounts: Record<'cashOnHand' | 'settlementReceivable' | 'bank' | 'accommodationIncome' | 'prasadaIncome' | 'refundsPayable' | 'gatewayFees' | 'suspense', string>;
+    accounts: Record<'cashOnHand' | 'settlementReceivable' | 'bank' | 'accommodationIncome' | 'prasadaIncome' | 'refundsPayable' | 'depositsHeld' | 'gatewayFees' | 'suspense', string>;
   };
   // Which permissions do what (pilot mapping of the role blueprint's room.* and meal.* duties; configuration reuses the slot and tariff powers).
   permissions: {
@@ -64,7 +64,7 @@ export const hospitalityPolicy: HospitalityPolicy = {
   payments: { orderMinutes: 15, currency: 'INR' },
   guestId: { fixture: { docTypes: ['synthetic-id-card', 'synthetic-voter-card'], purpose: 'guest_registration', retentionDays: 30, mandatoryAtCheckIn: false } },
   accounts: { accounts: { cashOnHand: 'HSP-1100', settlementReceivable: 'HSP-1300', bank: 'HSP-1200', accommodationIncome: 'HSP-4100', prasadaIncome: 'HSP-4200',
-    refundsPayable: 'HSP-2100', gatewayFees: 'HSP-5100', suspense: 'HSP-2900' } },
+    refundsPayable: 'HSP-2100', depositsHeld: 'HSP-2200', gatewayFees: 'HSP-5100', suspense: 'HSP-2900' } },
   permissions: {
     configure: 'slot.configure', stock: 'meal.stock.record', rates: { propose: 'tariff.propose', approve: 'tariff.approve' },
     booking: { read: ['room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout'], write: 'room.booking.write', checkIn: 'room.checkin', checkOut: 'room.checkout', blockApprove: 'room.block.approve' },

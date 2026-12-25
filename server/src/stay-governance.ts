@@ -19,7 +19,7 @@ export const stayProposerRoles = ['accommodation-administrator', 'accommodation-
 export const stayDeciderRole = 'executive-officer';
 export const defaultCompLimits = { maxNights: 3, maxValueMinor: 200_000 };
 export type CompLimits = typeof defaultCompLimits;
-const kinds: StayChangeKind[] = ['online', 'cancel_policy', 'comp_limits', 'complimentary', 'closure'];
+const kinds: StayChangeKind[] = ['online', 'cancel_policy', 'comp_limits', 'complimentary', 'closure', 'deposits'];
 const readPermissions = ['room.booking.read', 'room.booking.write', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read', 'registry.approve'];
 
 // The cancellation policy in force on an IST day: the newest approved version that has started; the built-in pilot default before any is approved.
@@ -28,6 +28,11 @@ export async function activeCancelPolicy(reader: Pick<HospitalityTx, 'find'>, in
     .sort((a, b) => (b.effectiveFrom ?? '').localeCompare(a.effectiveFrom ?? '') || (b.version ?? 0) - (a.version ?? 0));
   const top = approved[0];
   return top ? { changeId: top.id as string | null, version: top.version ?? 1, rules: top.payload.rules as CancelRules } : { changeId: null as string | null, version: 0, rules: defaultCancelRules };
+}
+// Whether guest deposits are on at this temple, and the amount per room: the newest approved 'deposits' change; off until one is approved.
+export async function activeDeposit(reader: Pick<HospitalityTx, 'find'>, institution: string): Promise<{ enabled: boolean; amountMinor: number; changeId: string | null }> {
+  const approved = (await reader.find('stayChanges', { institution, kind: 'deposits', status: 'approved' })).sort((a, b) => (b.dc?.at ?? b.eo?.at ?? '').localeCompare(a.dc?.at ?? a.eo?.at ?? ''));
+  return approved[0] ? { enabled: approved[0].payload.enabled === true, amountMinor: Number(approved[0].payload.amountMinor ?? 0), changeId: approved[0].id } : { enabled: false, amountMinor: 0, changeId: null };
 }
 export async function activeCompLimits(reader: Pick<HospitalityTx, 'find'>, institution: string): Promise<CompLimits> {
   const approved = (await reader.find('stayChanges', { institution, kind: 'comp_limits', status: 'approved' })).sort((a, b) => (b.dc?.at ?? '').localeCompare(a.dc?.at ?? ''));
@@ -89,7 +94,8 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const limits = await activeCompLimits(store, temple.id);
       const isEo = seatsWith(op, temple.id, [stayDeciderRole]).length > 0;
       const a = op.actor.assignment, dc = !!a && grantedPermissions(a).includes('registry.approve');
-      return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits,
+      const deposit = await activeDeposit(store, temple.id);
+      return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits, deposit,
         facilities: facilities.filter(f => f.status === 'active').map(f => ({ id: f.id, name: f.name })),
         roomTypes: roomTypes.filter(r => r.status === 'active').map(r => ({ id: r.id, name: r.name, facility: facilities.find(f => f.id === r.facilityId)?.name ?? '', online: r.online ?? { enabled: false }, charge: r.charge, maxGuests: r.maxGuests })),
         can: { propose: seatsWith(op, temple.id, stayProposerRoles).length > 0, eo: isEo, dc } };
@@ -143,6 +149,14 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         const maxNights = Number(body.maxNights), maxValueMinor = Math.round(Number(body.maxValueRupees) * 100);
         if (!Number.isInteger(maxNights) || maxNights < 1 || maxNights > 30 || !Number.isInteger(maxValueMinor) || maxValueMinor < 0 || maxValueMinor > 10_000_000) return refuse(op, 'invalid_limits', 400, place, temple.id);
         subject = 'limits'; payload = { maxNights, maxValueMinor };
+      } else if (kind === 'deposits') {
+        const enabled = body.enabled === true || body.enabled === 'true' || body.enabled === 'yes' ? true : body.enabled === false || body.enabled === 'false' || body.enabled === 'no' ? false : null;
+        const amountMinor = Math.round(Number(body.amountRupees ?? 0) * 100);
+        if (enabled === null) return refuse(op, 'invalid_setting', 400, place, temple.id);
+        if (enabled && (!Number.isInteger(amountMinor) || amountMinor < 100 || amountMinor > 5_000_000)) return refuse(op, 'invalid_deposit_amount', 400, place, temple.id);
+        const now = await activeDeposit(store, temple.id);
+        if (enabled === now.enabled && (!enabled || amountMinor === now.amountMinor)) return refuse(op, 'setting_unchanged', 409, place, temple.id);
+        subject = 'deposits'; payload = { enabled, amountMinor: enabled ? amountMinor : 0 };
       } else if (kind === 'closure') {
         // An emergency or planned closure of a guest house or some of its kinds of room for a stretch of days: asked, EO decides (DC when the EO asked); then affected stays are resolved one by one.
         const facility = typeof body.facility === 'string' && uuidPattern.test(body.facility) ? await store.get('facilities', body.facility) : null;
@@ -280,6 +294,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
     },
     activeCancelPolicy: (institution: string, day: string) => activeCancelPolicy(store, institution, day),
     activeCompLimits: (institution: string) => activeCompLimits(store, institution),
+    activeDeposit: (institution: string) => activeDeposit(store, institution),
     fingerprint: (v: object) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 24),
   };
 }

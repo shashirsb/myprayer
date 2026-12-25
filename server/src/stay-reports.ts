@@ -6,7 +6,7 @@ import type { HousekeepingTask, Room, RoomBlock, RoomBooking, RoomType } from '.
 export const stayReportKinds = [
   ['availability', 'Rooms available, by day'], ['arrivals', 'Arrivals'], ['departures', 'Departures'], ['occupancy', 'Occupancy by kind of room'], ['register', 'Booking register'],
   ['guests', 'Guest register'], ['housekeeping', 'Housekeeping'], ['maintenance', 'Maintenance and closed rooms'], ['collections', 'Collections'], ['methods', 'By payment method'],
-  ['outstanding', 'Unpaid and refunds due'], ['refunds', 'Cancellations and refunds'], ['complimentary', 'Free and concession stays'], ['exceptions', 'Exceptions'], ['ministry', 'Ministry summary'],
+  ['outstanding', 'Unpaid and refunds due'], ['refunds', 'Cancellations and refunds'], ['complimentary', 'Free and concession stays'], ['exceptions', 'Exceptions'], ['deposits', 'Guest deposits'], ['ministry', 'Ministry summary'],
 ] as const;
 export type StayReportKind = typeof stayReportKinds[number][0];
 export const isStayReportKind = (k: string | null): k is StayReportKind => stayReportKinds.some(x => x[0] === k);
@@ -108,6 +108,15 @@ export function buildStayReport(kind: StayReportKind, d: StayReportData): StayRe
       rows: list.map(b => [b.number, b.businessDay, b.complimentary!.kind === 'free' ? 'Free' : 'Concession', String(b.nights.length), inr(b.complimentary!.valueMinor), inr(paid(b))]), links: list.map(link),
       total: ['Total', '', '', String(sum(list, b => b.nights.length)), inr(sum(list, b => b.complimentary!.valueMinor)), inr(sum(list, paid))] };
   }
+  if (kind === 'deposits') {
+    const list = d.bookings.filter(b => b.deposit && inPeriod(d, dayOf(b.deposit.collectedAt)));
+    const held = (b: RoomBooking) => b.deposit!.status === 'returned' ? 0 : b.deposit!.amountMinor - b.deposit!.deductedMinor;
+    return { ...base, lead: 'Deposits taken, the part kept for damage with the Executive Officer\'s approval, what went back, and what is still held. Deposits are never counted as income until a deduction is approved.',
+      columns: [txt('Day'), txt('Booking'), num('Deposit'), num('Kept'), num('Returned'), num('Held now'), txt('Status')],
+      rows: list.map(b => [dayOf(b.deposit!.collectedAt), b.number, inr(b.deposit!.amountMinor), inr(b.deposit!.deductedMinor), inr(b.deposit!.returnedMinor), inr(held(b)),
+        b.deposit!.status === 'returned' ? 'Returned' : b.deposit!.status === 'disputed' ? 'Disputed' : 'Held']), links: list.map(link),
+      total: ['Total', '', inr(sum(list, b => b.deposit!.amountMinor)), inr(sum(list, b => b.deposit!.deductedMinor)), inr(sum(list, b => b.deposit!.returnedMinor)), inr(sum(list, held)), ''] };
+  }
   if (kind === 'exceptions') {
     const rows: string[][] = [];
     for (const b of d.bookings) {
@@ -183,7 +192,7 @@ export const stayReportKn: Record<string, string> = {
   'Day': 'ದಿನ', 'Detail': 'ವಿವರ', 'Done by': 'ಮಾಡಿದವರು', 'Free': 'ಉಚಿತ', 'Guest': 'ಅತಿಥಿ', 'Guests': 'ಅತಿಥಿಗಳು', 'Job': 'ಕೆಲಸ', 'Kind': 'ಪ್ರಕಾರ', 'Kind of room': 'ಕೊಠಡಿ ಪ್ರಕಾರ', 'Made on': 'ಮಾಡಿದ ದಿನ', 'Measure': 'ಅಳತೆ',
   'Net': 'ನಿವ್ವಳ', 'Nights': 'ರಾತ್ರಿಗಳು', 'Occupancy': 'ಭರ್ತಿ', 'Owed back': 'ಮರುಪಾವತಿ ಬಾಕಿ', 'Paid': 'ಪಾವತಿಸಿದ್ದು', 'Paid bookings': 'ಪಾವತಿಸಿದ ಕಾಯ್ದಿರಿಸುವಿಕೆಗಳು', 'Paid with': 'ಪಾವತಿ ವಿಧಾನ', 'Refund due': 'ಮರುಪಾವತಿ ಬಾಕಿ',
   'Room': 'ಕೊಠಡಿ', 'Room-nights available': 'ಲಭ್ಯ ಕೊಠಡಿ-ರಾತ್ರಿಗಳು', 'Room-nights sold': 'ಮಾರಾಟವಾದ ಕೊಠಡಿ-ರಾತ್ರಿಗಳು', 'Rooms': 'ಕೊಠಡಿಗಳು', 'Rules version': 'ನಿಯಮಗಳ ಆವೃತ್ತಿ', 'Status': 'ಸ್ಥಿತಿ', 'Stay': 'ವಾಸ್ತವ್ಯ',
-  'Value': 'ಮೌಲ್ಯ', 'Value given': 'ನೀಡಿದ ಮೌಲ್ಯ', 'Waiting to be paid': 'ಪಾವತಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ', 'What': 'ಏನು', 'What happened': 'ಏನಾಯಿತು', 'What is wrong': 'ಏನು ತೊಂದರೆ', 'Where it stands': 'ಈಗಿನ ಸ್ಥಿತಿ', 'Why': 'ಕಾರಣ', 'Total': 'ಒಟ್ಟು',
+  'Value': 'ಮೌಲ್ಯ', 'Guest deposits': 'ಅತಿಥಿ ಠೇವಣಿಗಳು', 'Deposit': 'ಠೇವಣಿ', 'Kept': 'ಉಳಿಸಿಕೊಂಡಿದ್ದು', 'Returned': 'ಹಿಂದಿರುಗಿಸಿದ್ದು', 'Held now': 'ಈಗ ಹಿಡಿದಿರುವುದು', 'Held': 'ಹಿಡಿದಿದೆ', 'Disputed': 'ವಿವಾದ', 'Value given': 'ನೀಡಿದ ಮೌಲ್ಯ', 'Waiting to be paid': 'ಪಾವತಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ', 'What': 'ಏನು', 'What happened': 'ಏನಾಯಿತು', 'What is wrong': 'ಏನು ತೊಂದರೆ', 'Where it stands': 'ಈಗಿನ ಸ್ಥಿತಿ', 'Why': 'ಕಾರಣ', 'Total': 'ಒಟ್ಟು',
   'Cash': 'ನಗದು', 'UPI': 'ಯುಪಿಐ', 'Card': 'ಕಾರ್ಡ್', 'Online': 'ಆನ್‌ಲೈನ್', 'Cancelled': 'ರದ್ದುಮಾಡಲಾಗಿದೆ', 'No-show': 'ಬರಲಿಲ್ಲ', 'Cancelled by the temple': 'ದೇವಾಲಯ ರದ್ದುಮಾಡಿದೆ', 'Ended early by the temple': 'ದೇವಾಲಯ ಬೇಗ ಕೊನೆಗೊಳಿಸಿದೆ',
   'Waiting for payment': 'ಪಾವತಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ', 'Confirmed': 'ದೃಢಪಟ್ಟಿದೆ', 'Staying': 'ಉಳಿದಿದ್ದಾರೆ', 'Expired, not paid': 'ಅವಧಿ ಮುಗಿದಿದೆ, ಪಾವತಿಯಾಗಿಲ್ಲ', 'Concession': 'ರಿಯಾಯಿತಿ', 'Starting rules': 'ಆರಂಭಿಕ ನಿಯಮಗಳು',
   'Bookings made': 'ಮಾಡಿದ ಕಾಯ್ದಿರಿಸುವಿಕೆಗಳು', 'Owed back to guests': 'ಅತಿಥಿಗಳಿಗೆ ಮರುಪಾವತಿ ಬಾಕಿ', 'Free or concession stays': 'ಉಚಿತ ಅಥವಾ ರಿಯಾಯಿತಿ ವಾಸ್ತವ್ಯಗಳು', 'Value given free': 'ಉಚಿತವಾಗಿ ನೀಡಿದ ಮೌಲ್ಯ',
