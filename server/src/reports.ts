@@ -186,7 +186,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     if (p.types.includes('room')) {
       const list = await store.find('bookings', { institution, businessDay: { $gte: p.from, $lte: p.to } }, sourceLimit);
       truncated ||= list.length >= sourceLimit;
-      for (const b of list.filter(b => b.status !== 'expired' && b.status !== 'awaiting_payment')) rows.push(row({ module: 'accommodation', type: 'room', typeLabel: 'Room bookings', item: b.roomTypeName,
+      for (const b of list.filter(b => b.status !== 'expired' && b.status !== 'awaiting_payment' && !(b.payment?.mode === 'online' && !b.payment.capturedAt))) rows.push(row({ module: 'accommodation', type: 'room', typeLabel: 'Room bookings', item: b.roomTypeName,
         number: b.number, at: b.bookedAt, day: b.businessDay, quantity: b.rooms * Math.max(1, b.nights.length), amountMinor: b.charge === 'paid' ? b.payment?.amountMinor ?? b.amountMinor : 0,
         refundMinor: b.cancelled?.refundDueMinor ?? 0, status: b.status === 'cancelled' ? (b.cancelled?.refundDueMinor ? 'refunded' : 'cancelled') : 'completed',
         netMinor: b.status === 'cancelled' ? (b.charge === 'paid' ? (b.payment?.amountMinor ?? b.amountMinor) - (b.cancelled?.refundDueMinor ?? 0) : 0) : undefined,

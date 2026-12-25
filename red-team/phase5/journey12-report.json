@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T13:41:16.313Z",
+ "ranAt": "2026-12-25T18:56:24.658Z",
  "results": [
   {
    "name": "A1 the administrator adds a guest house that counts 24 hours from check in",
@@ -15,8 +15,7 @@
   },
   {
    "name": "A4 the two rooms get numbers R1 and R2",
-   "ok": false,
-   "info": "[{\"status\":409,\"url\":\"/v1/accommodation/rooms/bulk\",\"body\":\"{\\\"error\\\":\\\"room_label_taken\\\"}\"}]"
+   "ok": true
   },
   {
    "name": "A5 the administrator proposes ₹250 for 24 hours",
@@ -64,11 +63,10 @@
   }
  ],
  "errors": [
-  "409 https://localhost:8232/v1/accommodation/rooms/bulk",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/ed666981-1fb8-419c-b5ca-c79959554bd6 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/1ca6efa3-015a-4e9a-9ada-90c4e0160f67 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/23a38971-6e49-4bdf-983f-d18de912f6f0 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/cc69f460-ca2d-4d0f-8c21-fac275465db7 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
   "409 https://localhost:8232/v1/accommodation/bookings",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/5029f2ea-8586-4fcf-993c-088204b5dbdd DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/ed666981-1fb8-419c-b5ca-c79959554bd6 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
+  "pageerror https://localhost:8232/temple/accommodation/bookings/1ce47fb1-a94b-4718-a615-82c473f354f1 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/23a38971-6e49-4bdf-983f-d18de912f6f0 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
  ]
 }

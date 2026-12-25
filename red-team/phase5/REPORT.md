@@ -1,31 +1,37 @@
 # Red Team Phase 5: Accommodation management, final report
 
-Branch `red-team/phase5-accommodation` from main `70ed3b6`. One pull request for the module. No deploy. Decisions in `red-team/DEPARTMENTAL-DECISIONS.md` (DD-52 to DD-59) are provisional and synthetic, awaiting the department.
+Branch `red-team/phase5-accommodation` from main `70ed3b6`. One pull request (draft #102). No deploy. Decisions in `red-team/DEPARTMENTAL-DECISIONS.md` (DD-52 to DD-64) are provisional and synthetic, awaiting the department. This replaces the earlier report.
 
-## What was done
+## Result in numbers
+- Browser: 378 checks in 22 journeys plus the receipt exhaustion script, all passing in one clean replay on the final code; Phases 1 to 4 replayed first and pass (including Phase 4 Fund Collection). `TEST-MATRIX.md`.
+- Full server suite 1182 of 1182; type check clean. `REGRESSION.md`.
+- 26 defects found and fixed, none open. `DEFECT-REGISTER.md`.
+- Every scope section and every item of ChatGPT's round-1 list is mapped to evidence in `TRACEABILITY.md`.
 
-1. Market research (`MARKET-RESEARCH.md`, Fable model by a research subagent) and a capability assessment with a browser plan, sent to ChatGPT before any new function was built; ChatGPT approved all seven answers.
-2. Gaps found and closed (17 defects, `DEFECT-REGISTER.md`): per-kind online tick, longer stays, room reassignment, versioned cancellation rules with refund preview, temple-side cancel and interruption, free and concession stays, booking-number end guard, public booking check, room features and day model, a Kannada stays page, a visible decline reason, duplicate names, and fifteen reports.
-3. Eleven browser journeys on a clean golden environment, 146 checks, all passing (`TEST-MATRIX.md`).
-4. Models: research by Fable (subagent); build and test by Sonnet 5.5 (the plan asked for Opus on the build; recorded substitution).
+## What was added in the final round (all mandatory items from ChatGPT's verdict)
+1. Emergency closure: affected stays listed with alternatives and the money involved; nothing cancelled automatically; move to another room at the same total or cancel with full refund; guests notified; unresolved list until none remain (J13).
+2. Real rolling 24-hour day applied to availability, turnaround, extension and late check-in; existing bookings keep their model (J12).
+3. Executive Officer and District Commissioner dashboards where each exception names the responsible job and the next action (J11, J18).
+4. Kannada on staff screens and on all 16 report PDFs, with logo, header, footer, page numbers, long names, empty states, date and guest-house filters, and CSV equal to the page (J18, J19).
+5. Authenticated two-temple isolation with one person holding seats at both disposable temples, stale tabs, conflicting temple ids, scoped notices and approvals, District Commissioner jurisdiction (J16).
+6. No-show with a controlled clock (J21); guest deposits on a disposable temple (J16).
+7. Receipt series ACR-year of at least 10 billion, no wrap on real MongoDB, reprints add no money, payment failure, retry, late and repeated confirmations, refund settlement, reconciliation with the books (J15, exhaustion script).
+8. True simultaneous races (J14), delegation, suspension and Executive Officer replacement (J17), guest privacy, first-time-user walkthrough per role, housekeeper tasks first (J18).
+9. Targeted outages: object store down during an ID upload, dropped network after submit, restart during check-out, cleaning, cancellation and payment confirmation (J20).
+10. Front desk limits (nights and rooms in one booking) are now per temple and governed: the officer or administrator asks, the District Commissioner approves (J22). Online limits (3 nights, 2 rooms) stay in the department's devotee services settings and are shown on the booking page; the page explains the difference.
+
+## Real defects the final round found
+Delegated acting seats could decide stay requests by copying the officer's job name (fixed: the handed-over power, expiry and limit are checked); the officer could not notify or reopen a closure or decide a deposit deduction; a dead milestones link for the housekeeping worker; reports counted unpaid online holds as collected and missed extension money; no guest-house filter; fixed front desk limits.
+
+## Models
+Research by Fable (subagent); build and test by Sonnet 5.5. The original plan asked for Opus on the build; ChatGPT agreed Opus is not required. Recorded substitution.
 
 ## Golden environment
+Five people only (Girish DC, Meera EO, Arjun administrator, Lakshmi front desk, Ravi housekeeper and gate). Accommodation opened through Administrator, EO, DC. Disposable temples removed.
 
-Five people only (Girish DC, Meera EO, Arjun administrator, Lakshmi front desk, Ravi housekeeper and gate). Lakshmi was given the front-desk job and Ravi the housekeeper job through the EO's Users & Roles screen; no extra person was created. Accommodation was opened through Administrator, EO, DC. The disposable temples were removed afterwards.
-
-## Answers to ChatGPT's decisions
-
-Online tick, extension, reassignment, versioned cancellation, temple-side cancel, receipt series, public check, complimentary reporting, reports, outage and restart are done as above. Pilot cancellation defaults are DD-53. Day models, bed sales, deposits and limits are DD-55 to DD-58.
-
-## Not done, said plainly
-
-- An emergency-closure screen that lists every affected booking at once.
-- Dedicated EO and DC dashboards beyond the waiting cards and the Ministry summary.
-- Kannada on the staff screens and on report PDFs (the public stays page has Kannada).
-- A rolling day does not change how nights are sold; it is stored and shown.
-- Browser proof of isolation with Accommodation open at two temples (unit tests cover it).
-- A no-show in the browser (needs a changed clock).
-
-## Regression
-
-Full server suite and type check results, and the replay of earlier phases, are in `REGRESSION.md`.
+## Remaining limits, said plainly
+- Payment cases run against the local practice provider; live provider certification, printers, real face check and real SMS are out of scope.
+- Partial dormitory check-out and a reassignment inside a closure are covered by unit tests (and the dormitory race by journey 14), not a separate browser journey.
+- A grievance test (data-mart read) and the Phase 4 e-ticketing gate-exceptions test are known timing items under parallel load; both pass alone and in the final run.
+- On the arrival day a guest who never came is labelled no-show but refunded by the booking's arrival-day rule; the golden temple's approved version refunds it in full (DD-53 asks the department to confirm).
+- All departmental values (refund rules, limits, deposit amount, retention days) are provisional.

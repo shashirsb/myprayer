@@ -1,9 +1,9 @@
 {
- "ranAt": "2026-12-25T13:53:18.827Z",
+ "ranAt": "2026-12-25T18:58:14.309Z",
  "rounds": [
-  "409/201/409",
-  "409/201/409",
   "409/409/201",
+  "201/409/409",
+  "409/201/409",
   "201/409/409"
  ],
  "results": [
@@ -49,8 +49,7 @@
   },
   {
    "name": "D1 the guest is checked in and out in one go",
-   "ok": false,
-   "info": "[{\"status\":409,\"json\":{\"error\":\"room_not_ready\"}},{\"status\":409,\"json\":{\"error\":\"room_not_ready\"}}]"
+   "ok": true
   },
   {
    "name": "D2 giving all three Basic rooms to the next guest today is refused while room 1 is not cleaned and checked (rooms_not_ready)",
@@ -66,7 +65,6 @@
   "409 https://localhost:8232/v1/accommodation/bookings",
   "409 https://localhost:8232/v1/accommodation/bookings",
   "409 https://localhost:8232/v1/accommodation/bookings",
-  "409 https://localhost:8232/v1/accommodation/bookings/check-in",
   "409 https://localhost:8232/v1/accommodation/bookings"
  ]
 }

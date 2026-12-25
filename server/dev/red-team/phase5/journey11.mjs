@@ -12,6 +12,7 @@ for (const p of [lakshmi, eo, dc, arjun]) watch(p);
 const go = async (p, path) => { await p.goto(path.startsWith('http') ? path : base + path, { waitUntil: 'load' }); await wait(900); };
 const click = async (p, sel) => { posts.length = 0; await p.$eval(sel, e => { e.scrollIntoView({ block: 'center' }); e.click(); }); await wait(2600); return posts.slice(); };
 const set = (p, sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+const mark = (p, who) => p.evaluate(who => { document.querySelectorAll('form[data-pick]').forEach(f => f.removeAttribute('data-pick')); let cur = ''; let hit = false; for (const n of document.querySelectorAll('li[data-stay-change], form[data-form=stay-change-approve]')) { if (n.tagName === 'LI') cur = n.innerText; else if (!hit && ((n.closest('li')?.innerText ?? cur).includes(who))) { n.setAttribute('data-pick', '1'); hit = true; } } return hit; }, who);
 const ok = (r, re) => r.some(x => x.status < 300 && re.test(x.url));
 const day = n => istDay(new Date(Date.now() + n * 86400e3));
 const ask = async (p, kindName, from, to, guest, phone, reason, concession = 'free') => {
@@ -26,7 +27,7 @@ let r = await ask(arjun, 'Standard', day(24), day(26), 'Synthetic Scholar One', 
 check('Q1 the administrator asks for a free two-night Standard stay', ok(r, /governance\/propose/), JSON.stringify(r));
 await go(arjun, '/temple/accommodation/governance'); let t = await text(arjun); await shot(arjun, 'Q0-waiting');
 check('Q2 the ask shows as waiting for the EO and names the guest, kind and dates', /Waiting for the Executive Officer/.test(t) && /Scholar One/.test(t), t.slice(0, 600));
-await go(eo, '/temple/accommodation/governance'); await set(eo, 'form[data-form=stay-change-approve] [name=reason]', 'Inside the limits'); r = await click(eo, 'form[data-form=stay-change-approve] button[type=submit]'); t = await text(eo);
+await go(eo, '/temple/accommodation/governance'); await mark(eo, 'Scholar One'); await set(eo, 'form[data-pick] [name=reason]', 'Inside the limits'); r = await click(eo, 'form[data-pick] button[type=submit]'); t = await text(eo);
 check('Q3 the EO approves it alone because it is inside the limits (three nights, ₹2,000)', ok(r, /governance\/decide/) && !/Waiting for the District Commissioner/.test(t) && /ready to book/.test(t), JSON.stringify(r) + t.slice(0, 500));
 await go(lakshmi, '/temple/accommodation/governance'); t = await text(lakshmi); await shot(lakshmi, 'Q1-ready-to-book');
 check('Q4 the front desk sees the approved stay ready to book', /Approved free and concession stays/.test(t) && /Scholar One/.test(t), t.slice(0, 500));
@@ -36,12 +37,12 @@ t = await text(lakshmi); check('Q6 the booking page shows Amount free and no pay
 await go(lakshmi, '/temple/accommodation/governance'); check('Q7 the same approval cannot be used twice (it is no longer offered)', !(await lakshmi.$('form[data-form=booking-complimentary]')));
 // above limits: Family 4 nights (₹2,400 > ₹2,000)
 r = await ask(arjun, 'Family', day(27), day(31), 'Synthetic Scholar Two', '9876500202', 'Delegation visiting for a four-day festival');
-await go(eo, '/temple/accommodation/governance'); await set(eo, 'form[data-form=stay-change-approve] [name=reason]', 'Needs the District Commissioner'); r = await click(eo, 'form[data-form=stay-change-approve] button[type=submit]');
+await go(eo, '/temple/accommodation/governance'); await mark(eo, 'Scholar Two'); await set(eo, 'form[data-pick] [name=reason]', 'Needs the District Commissioner'); r = await click(eo, 'form[data-pick] button[type=submit]');
 await go(eo, '/temple/accommodation/governance'); t = await text(eo);
 check('Q8 above the limits the EO can only send it on: it now waits for the DC', /Waiting for the District Commissioner/.test(t) && /Scholar Two/.test(t), t.slice(0, 600));
 await go(dc, '/ministry/hospitality'); await shot(dc, 'Q3-dc-card'); t = await text(dc);
 check('Q9 the DC sees the card with the temple and what was asked', /Accommodation changes waiting for you/.test(t) && /Scholar Two/.test(t), t.slice(0, 700));
-await set(dc, 'form[data-form=stay-change-approve] [name=reason]', 'Approved for the festival delegation'); r = await click(dc, 'form[data-form=stay-change-approve] button[type=submit]');
+await mark(dc, 'Scholar Two'); await set(dc, 'form[data-pick] [name=reason]', 'Approved for the festival delegation'); r = await click(dc, 'form[data-pick] button[type=submit]');
 check('Q10 the DC approves', ok(r, /governance\/decide/), JSON.stringify(r));
 // EO's own ask goes straight to the DC
 await go(eo, '/temple/accommodation/governance'); const eoCan = !!(await eo.$('[data-propose-comp]'));

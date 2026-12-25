@@ -1,23 +1,35 @@
 # Phase 5 Accommodation: test matrix
 
-All browser journeys ran in headless Chrome against the isolated Red Team stack, from a clean golden environment (Phases 1 to 3 replayed, then these journeys in the order below). Screens are in `shots/`, per-journey results in `journeyN-report.json`, A4 PDFs of four reports in `pdf/`. Replay script: `replay.sh`.
+All journeys ran in headless Chrome against the isolated Red Team stack on the final code, in one clean replay from an empty environment (`replay.sh` runs Phases 1 to 4 first, then the journeys in this order; journeys 16 and 17 and the exhaustion script use disposable temples that are removed afterwards). Screens are in `shots/`, per-journey results in `journeyN-report.json`, PDFs in `pdf/`.
 
 | Journey | What it proves | Checks | Result |
 |---|---|---|---|
-| 1 Activation | Administrator asks, EO sends on, DC declines with a reason and the administrator can read it, asks again, EO and DC approve; worker sees no accommodation tools | 16 | 16 pass |
-| 2 Setup | Two guest houses, four kinds of room (AC, accessible, beds), room numbers, duplicate names refused, bad capacity refused, price asks | 19 | 19 pass |
-| 3 Staff, prices, online tick | EO gives front-desk and housekeeper jobs to two existing people; EO approves prices (final at the EO); online tick: administrator asks, EO then DC approve, public page offers only that kind, EO pauses at once, resume needs EO and DC | 20 | 20 pass |
-| 4 Counter booking | Book, refund preview, ID saved masked, check-in locked until ID and room, check in, stay longer | 9 | 9 pass |
-| 5 Stay and housekeeping | Cleaning and repair sent to a named person, housekeeper's own page, room reassignment, early check-out, rooms to cleaning, cleaned, checked by someone else, put back; cleaner cannot check own work | 17 | 17 pass |
-| 6 Devotee on a phone | Public page (AC, price, only approved kind), book, pay in the practice provider, status needs the phone number, wrong phone refused, Kannada, no sideways scroll, full night refused | 9 | 9 pass |
-| 7 Cancellation and reports | Refund preview, cancel, new rules (administrator, EO, DC) with versions, old booking keeps its rules, temple cancels, all 15 reports as page, CSV and print, A4 PDFs, worker without access refused | 13 | 13 pass |
-| 8 Races and refusals | Six devotees on a full night, four racing for the last room (exactly one wins), same request twice gives one booking, counter refused on a full night, past date, too long, too many guests or rooms, public check page, guessing slowed down | 11 | 11 pass |
-| 9 Outage and restart | Stack stopped (site unreachable), started again: bookings, refunds, rules version, online tick unchanged; a repeated request is not booked twice; numbers continue | 7 | 7 pass |
-| 10 Temple isolation | Two disposable temples (never opened Accommodation): their officers cannot open, report on, ask about or cancel golden bookings; public pages do not mix | 13 | 13 pass |
-| 11 Free and concession stays | Administrator asks, EO alone inside the limits, DC above them, EO's own ask goes to the DC, booking made from the approval once, report shows value given and nothing collected | 12 | 12 pass |
+| 1 Activation | Administrator asks, EO sends on, DC declines with a reason, asks again, approved | 16 | pass |
+| 2 Setup | Guest houses, kinds of room, duplicates and bad capacity refused, price asks | 19 | pass |
+| 3 Staff, prices, online tick | Jobs through Users & Roles, EO approves prices, online tick chain, pause and resume | 20 | pass |
+| 4 Counter booking | Refund preview, masked ID, check-in locked until ID and room, stay longer | 9 | pass |
+| 5 Stay and housekeeping | Cleaning and repair jobs, reassignment, early check-out, cleaned, checked by another, put back | 17 | pass |
+| 6 Devotee on a phone | Public page, book, pay, Kannada, phone number check, no sideways scroll | 9 | pass |
+| 7 Cancellation and reports | Versioned rules, temple cancel, all reports as page, CSV and print | 13 | pass |
+| 8 Races and refusals | Full night, last room, repeated request, public check slowed down | 11 | pass |
+| 9 Outage and restart | Stack stopped and started, nothing lost or repeated | 7 | pass |
+| 10 Temple isolation | Another temple's officers cannot open, report on or cancel | 13 | pass |
+| 11 Free and concession stays | Limits, EO alone inside, DC above, own ask to DC, used once | 12 | pass |
+| 12 Rolling 24-hour day | Allotment time, turnaround, late check-in, extension, existing bookings unchanged | 15 | pass |
+| 13 Emergency closure | Affected stays listed with alternatives and money, nothing cancelled automatically, move or cancel with refund, notices, unresolved list, reopen | 17 | pass |
+| 14 Simultaneous races | Two front desks, desk against online, last bed, expired hold and late payment, extension against new booking, check-out then check-in before cleaning, partial dormitory check-out | 12 | pass |
+| 15 Payments and receipts | Failure then retry, repeated provider message, wrong amount, late capture, refund settlement, one receipt series, reprints add nothing | 11 | pass |
+| 16 Two temples and deposits | One person with seats at both disposable temples: selector, stale tabs, conflicting temple ids, notices and approvals scoped, DC jurisdiction; deposits on, taken, kept in part, returned once | 47 | pass |
+| 17 Delegation and people | Delegation within and above the limit, expiry, revocation, staff suspension during a stay, EO replacement with pending items | 28 | pass |
+| 18 First-time user and dashboards | Walkthrough per role, EO and DC dashboards, Kannada staff screens, housekeeper tasks first | 14 | pass |
+| 19 Reports and PDFs | 16 reports in English and Kannada as real PDFs, guest-house and date filters, CSV against records, empty states, long names, refused periods | 49 | pass |
+| 20 Outages and restarts | Object store down during an ID upload, dropped network after submit, restart during check-out, cleaning, cancellation, payment confirmation after restart | 16 | pass |
+| 21 No-show | Controlled clock: cancelled before arrival, no-show on and after the arrival day, report lists them, rooms back on sale | 6 | pass |
+| 22 Front desk limits | Officer asks, District Commissioner approves, new limit applies, online limits unchanged, put back | 10 | pass |
+| Exhaustion script | Receipt series end on real MongoDB: no wrap, no duplicate | 7 | pass |
 
-Total: 146 browser checks, all passing on the final clean replay.
+Browser checks in the final clean replay: 378 (journeys 1 to 22 and the exhaustion script), plus Phases 1 to 4 (26, 38, 30, 43, 18, 23, 23, 19).
 
-Unit tests added: `test/stay-governance.test.ts` (10 tests: names, online tick chain, versioned cancellation and refund preview, temple cancel, complimentary limits, extension, reassignment and interruption, moving between kinds, public booking check, room features and day model, reports). The existing accommodation, stay, housekeeping, public stays and amenity tests pass unchanged except two gate tests and one fixture updated for the per-kind tick and the name rule (defect P5-D17).
+Unit tests added or extended: `stay-governance` (11), `stay-closure`, `stay-concurrency`, `stay-noshow`, `stay-operations`, `stay-receipts`, `stay-report-filter`. Full suite result is in `REGRESSION.md`.
 
-Not exercised in a browser (stated plainly): a no-show on a past arrival day (needs a changed clock; covered by the existing accommodation and stay-operations unit tests), caution deposits (off by default, DD-58), emergency closure listing every affected booking (the closed-room and block flows work; a single "affected bookings" list is not built), tills (not used for rooms).
+Said plainly: payment-provider cases use the local practice provider; partial dormitory check-out and the reassignment inside a closure are unit-tested, with the dormitory race also exercised in journey 14; live face check, printers and real SMS are out of scope.

@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T15:48:21.290Z",
+ "ranAt": "2026-12-25T19:06:13.070Z",
  "results": [
   {
    "name": "A0 a booking exists for the ID upload",
@@ -67,9 +67,8 @@
   }
  ],
  "errors": [
-  "409 https://localhost:8232/v1/accommodation/bookings",
-  "409 https://localhost:8232/v1/accommodation/bookings",
-  "503 https://localhost:8232/v1/accommodation/guest-documents?booking=887c9c4f-d17f-47d8-b975-ec3975af8339&docType=synthetic-id-card&sample=synthetic",
+  "503 https://localhost:8232/v1/accommodation/guest-documents?booking=2f595906-1b4b-4244-99c9-dc36d1199101&docType=synthetic-id-card&sample=synthetic",
+  "502 https://localhost:8232/v1/accommodation/bookings/check-out",
   "502 https://localhost:8232/temple/workload",
   "502 https://localhost:8232/temple/workload",
   "409 https://localhost:8232/v1/housekeeping/tasks/complete",

@@ -26,7 +26,7 @@ const addDay = (d: string) => new Date(Date.parse(d + 'T00:00:00Z') + 86_400_000
 const days = (from: string, to: string) => { const out: string[] = []; for (let d = from; d <= to && out.length < 400; d = addDay(d)) out.push(d); return out; };
 const live = (b: RoomBooking) => b.status !== 'cancelled' && b.status !== 'expired' && b.status !== 'awaiting_payment';
 // A hold that expired or is still waiting for payment has an amount asked for, not money taken.
-const taken = (b: RoomBooking) => b.status !== 'expired' && b.status !== 'awaiting_payment';
+const taken = (b: RoomBooking) => b.status !== 'expired' && b.status !== 'awaiting_payment' && !(b.payment?.mode === 'online' && !b.payment.capturedAt);
 const paid = (b: RoomBooking) => !taken(b) ? 0 : (b.payment?.amountMinor ?? 0) + sum(b.extensions ?? [], x => x.payment?.amountMinor ?? 0);
 const refundDue = (b: RoomBooking) => b.cancelled?.refundDueMinor ?? 0;
 const statusWords = (b: RoomBooking) => b.status === 'cancelled' ? ({ cancelled: 'Cancelled', no_show: 'No-show', temple: 'Cancelled by the temple', interrupted: 'Ended early by the temple' }[b.cancelled?.kind ?? 'cancelled'])

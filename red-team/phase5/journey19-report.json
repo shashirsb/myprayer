@@ -1,133 +1,133 @@
 {
- "ranAt": "2026-12-25T15:07:19.643Z",
+ "ranAt": "2026-12-25T19:01:50.587Z",
  "pages": {
   "availabilityen": {
-   "pages": 61,
-   "chars": 122604
+   "pages": 31,
+   "chars": 60777
   },
   "arrivalsen": {
-   "pages": 6,
-   "chars": 14974
+   "pages": 4,
+   "chars": 8956
   },
   "departuresen": {
-   "pages": 6,
-   "chars": 15100
+   "pages": 4,
+   "chars": 8928
   },
   "occupancyen": {
    "pages": 1,
-   "chars": 2295
+   "chars": 1573
   },
   "registeren": {
-   "pages": 8,
-   "chars": 29487
+   "pages": 4,
+   "chars": 14712
   },
   "guestsen": {
    "pages": 1,
-   "chars": 1025
+   "chars": 1026
   },
   "housekeepingen": {
    "pages": 1,
-   "chars": 1360
+   "chars": 1361
   },
   "maintenanceen": {
    "pages": 1,
-   "chars": 656
+   "chars": 657
   },
   "collectionsen": {
    "pages": 1,
-   "chars": 951
+   "chars": 952
   },
   "methodsen": {
    "pages": 1,
-   "chars": 1056
+   "chars": 1055
   },
   "outstandingen": {
    "pages": 1,
-   "chars": 2359
+   "chars": 3206
   },
   "refundsen": {
-   "pages": 2,
-   "chars": 3793
+   "pages": 1,
+   "chars": 2337
   },
   "complimentaryen": {
    "pages": 1,
-   "chars": 1306
+   "chars": 1149
   },
   "exceptionsen": {
-   "pages": 2,
-   "chars": 3277
+   "pages": 1,
+   "chars": 1698
   },
   "depositsen": {
    "pages": 1,
-   "chars": 759
+   "chars": 760
   },
   "ministryen": {
    "pages": 1,
-   "chars": 1695
+   "chars": 1692
   },
   "availabilitykn": {
-   "pages": 61,
-   "chars": 139138
+   "pages": 31,
+   "chars": 67513
   },
   "arrivalskn": {
-   "pages": 6,
-   "chars": 15196
+   "pages": 4,
+   "chars": 9138
   },
   "departureskn": {
-   "pages": 6,
-   "chars": 15379
+   "pages": 4,
+   "chars": 9120
   },
   "occupancykn": {
    "pages": 1,
-   "chars": 2368
+   "chars": 1620
   },
   "registerkn": {
-   "pages": 8,
-   "chars": 29466
+   "pages": 4,
+   "chars": 13866
   },
   "guestskn": {
    "pages": 1,
-   "chars": 1037
+   "chars": 1038
   },
   "housekeepingkn": {
    "pages": 1,
-   "chars": 1436
+   "chars": 1437
   },
   "maintenancekn": {
    "pages": 1,
-   "chars": 674
+   "chars": 675
   },
   "collectionskn": {
    "pages": 1,
-   "chars": 1018
+   "chars": 1019
   },
   "methodskn": {
    "pages": 1,
-   "chars": 1099
+   "chars": 1098
   },
   "outstandingkn": {
    "pages": 1,
-   "chars": 2323
+   "chars": 3208
   },
   "refundskn": {
-   "pages": 2,
-   "chars": 3706
+   "pages": 1,
+   "chars": 2290
   },
   "complimentarykn": {
    "pages": 1,
-   "chars": 1237
+   "chars": 1093
   },
   "exceptionskn": {
    "pages": 1,
-   "chars": 2612
+   "chars": 1713
   },
   "depositskn": {
    "pages": 1,
-   "chars": 658
+   "chars": 659
   },
   "ministrykn": {
    "pages": 1,
-   "chars": 1737
+   "chars": 1734
   }
  },
  "results": [
@@ -136,15 +136,15 @@
    "ok": true
   },
   {
-   "name": "B-en-availability the English \"availability\" report saves as a PDF of 61 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "name": "B-en-availability the English \"availability\" report saves as a PDF of 31 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
    "ok": true
   },
   {
-   "name": "B-en-arrivals the English \"arrivals\" report saves as a PDF of 6 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "name": "B-en-arrivals the English \"arrivals\" report saves as a PDF of 4 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
    "ok": true
   },
   {
-   "name": "B-en-departures the English \"departures\" report saves as a PDF of 6 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "name": "B-en-departures the English \"departures\" report saves as a PDF of 4 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
    "ok": true
   },
   {
@@ -152,7 +152,7 @@
    "ok": true
   },
   {
-   "name": "B-en-register the English \"register\" report saves as a PDF of 8 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "name": "B-en-register the English \"register\" report saves as a PDF of 4 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
    "ok": true
   },
   {
@@ -180,7 +180,7 @@
    "ok": true
   },
   {
-   "name": "B-en-refunds the English \"refunds\" report saves as a PDF of 2 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "name": "B-en-refunds the English \"refunds\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
    "ok": true
   },
   {
@@ -188,7 +188,7 @@
    "ok": true
   },
   {
-   "name": "B-en-exceptions the English \"exceptions\" report saves as a PDF of 2 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "name": "B-en-exceptions the English \"exceptions\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
    "ok": true
   },
   {
@@ -200,15 +200,15 @@
    "ok": true
   },
   {
-   "name": "B-kn-availability the Kannada \"availability\" report saves as a PDF of 61 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "name": "B-kn-availability the Kannada \"availability\" report saves as a PDF of 31 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
    "ok": true
   },
   {
-   "name": "B-kn-arrivals the Kannada \"arrivals\" report saves as a PDF of 6 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "name": "B-kn-arrivals the Kannada \"arrivals\" report saves as a PDF of 4 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
    "ok": true
   },
   {
-   "name": "B-kn-departures the Kannada \"departures\" report saves as a PDF of 6 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "name": "B-kn-departures the Kannada \"departures\" report saves as a PDF of 4 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
    "ok": true
   },
   {
@@ -216,7 +216,7 @@
    "ok": true
   },
   {
-   "name": "B-kn-register the Kannada \"register\" report saves as a PDF of 8 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "name": "B-kn-register the Kannada \"register\" report saves as a PDF of 4 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
    "ok": true
   },
   {
@@ -244,7 +244,7 @@
    "ok": true
   },
   {
-   "name": "B-kn-refunds the Kannada \"refunds\" report saves as a PDF of 2 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "name": "B-kn-refunds the Kannada \"refunds\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
    "ok": true
   },
   {
@@ -329,10 +329,10 @@
   }
  ],
  "errors": [
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0215594d-f03f-4d1d-a67e-676689a16b81 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "404 https://localhost:8232/temple/stay-reports?kind=collections&from=2026-10-26&to=2027-02-23&facility=00000000-0000-4000-8000-000000000000",
-  "400 https://localhost:8232/temple/stay-reports?kind=register&from=2025-08-12&to=2026-12-25",
-  "400 https://localhost:8232/temple/stay-reports?kind=register&from=2026-12-30&to=2026-12-25",
-  "404 https://localhost:8232/temple/stay-reports?kind=register&from=2026-10-26&to=2027-02-23"
+  "pageerror https://localhost:8232/temple/accommodation/bookings/8833d06b-bd4c-444b-abca-d8b9421ed40b DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "404 https://localhost:8232/temple/stay-reports?kind=collections&from=2026-10-27&to=2027-02-24&facility=00000000-0000-4000-8000-000000000000",
+  "400 https://localhost:8232/temple/stay-reports?kind=register&from=2025-08-13&to=2026-12-26",
+  "400 https://localhost:8232/temple/stay-reports?kind=register&from=2026-12-31&to=2026-12-26",
+  "404 https://localhost:8232/temple/stay-reports?kind=register&from=2026-10-27&to=2027-02-24"
  ]
 }

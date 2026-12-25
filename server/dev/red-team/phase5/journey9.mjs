@@ -7,6 +7,7 @@ const results = [], errs = [];
 const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, ...(ok ? {} : { info: String(info).slice(0, 500) }) }); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : '::' + String(info).slice(0, 400)); };
 const day = n => istDay(new Date(Date.now() + n * 86400e3));
 const env = { ...process.env, MONGOD: '/home/user/tools/mongo/bin/mongod', CLICKHOUSE: '/home/user/tools/ch', WEED: '/home/user/tools/swfs/weed' };
+delete env.MYPRAYER_MINISTRY_APPROVALS; // the server is never started with the cascade switch (only the journeys carry it)
 const csv = async (p, kind) => p.evaluate(async (k, f, t) => (await (await fetch(`/temple/stay-reports?kind=${k}&from=${f}&to=${t}&format=csv`)).text()), kind, day(-1), day(30));
 const api = (p, path, body) => p.evaluate(async (path, body) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => ({})) }; }, path, body);
 const snap = async () => {

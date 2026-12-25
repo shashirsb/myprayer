@@ -121,8 +121,8 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const out: (ReturnType<typeof view> & { templeName: string; subjectName: string })[] = [];
       for (const c of waiting) {
         const temple = await options.registry?.temple?.(c.institution);
-        if (!temple) continue;
-        if (!core.decide(op, 'registry.approve', { id: temple.stateScope, jurisdiction: temple.jurisdiction }, { initiatorPersonId: c.proposedBy, amountMinor: 0 })) continue;
+        if (!temple) { console.error('dc_stay_queue_skip', c.id, 'temple_not_found', c.institution); continue; }
+        if (!core.decide(op, 'registry.approve', { id: temple.stateScope, jurisdiction: temple.jurisdiction }, { initiatorPersonId: c.proposedBy, amountMinor: 0 })) { console.error('dc_stay_queue_skip', c.id, 'not_decider', temple.stateScope, temple.jurisdiction, 'actor', op.actor.personId, JSON.stringify({ role: op.actor.assignment?.role, inst: op.actor.assignment?.institution, perms: (op.actor.assignment ? grantedPermissions(op.actor.assignment) : []).filter(x => /registry/.test(x)) })); continue; }
         const rt = c.kind === 'online' || c.kind === 'complimentary' ? await store.get('roomTypes', c.kind === 'online' ? c.subject : String(c.payload.roomType ?? '')) : null;
         out.push({ ...view(c), templeName: temple.name, subjectName: rt?.name ?? '' });
       }

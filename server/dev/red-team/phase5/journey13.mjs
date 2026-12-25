@@ -13,7 +13,7 @@ const go = async (p, path) => { await p.goto(path.startsWith('http') ? path : ba
 const click = async (p, sel) => { posts.length = 0; await p.$eval(sel, e => { e.scrollIntoView({ block: 'center' }); e.click(); }); await wait(2600); return posts.slice(); };
 const set = (p, sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
 const ok = (r, re) => r.some(x => x.status < 300 && re.test(x.url));
-const OFF = Number(process.env.OFF ?? 0), SFX = process.env.SFX ?? '';
+const OFF = Number(process.env.OFF ?? 70), SFX = process.env.SFX ?? '';
 const d = n => istDay(new Date(Date.now() + (n + OFF) * 86400e3));
 const book = async (name, type, ci, co, guests = 2) => {
   await go(lakshmi, '/temple/accommodation/bookings/new');

@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T14:08:32.826Z",
+ "ranAt": "2026-12-25T19:13:27.516Z",
  "results": [
   {
    "name": "M00 the District Commissioner signs in",
@@ -163,8 +163,7 @@
   },
   {
    "name": "M40 the officer approves keeping ₹200",
-   "ok": false,
-   "info": "[{\"status\":403,\"url\":\"/v1/accommodation/bookings/deposit-decide\",\"body\":\"{\\\"error\\\":\\\"permission_denied\\\"}\"}]"
+   "ok": true
   },
   {
    "name": "M41 the guest is checked out",
@@ -172,23 +171,19 @@
   },
   {
    "name": "M42 the page offers to return ₹300 (the deposit less the part kept)",
-   "ok": false,
-   "info": "Skip to content Menu mytemple Working temple Synthetic Iso Seven Synthetic Iso Eight IS Iso Shared Employee Synthetic Iso Seven · 5 jobs Today Services How it works All services Modules Refunds and settlement Accommodation Front desk Setup and rates Housekeeping Verification queue Devotee services Reports and analytics Hospitality accounts Identity & Access Org chart How it works Search tasks and "
+   "ok": true
   },
   {
    "name": "M43 two simultaneous return clicks return the deposit once and refuse the other",
-   "ok": false,
-   "info": "[{\"status\":409,\"text\":\"{\\\"error\\\":\\\"deduction_unresolved\\\"}\"},{\"status\":409,\"text\":\"{\\\"error\\\":\\\"deduction_unresolved\\\"}\"}]"
+   "ok": true
   },
   {
    "name": "M44 the page shows ₹500 taken, ₹200 kept and ₹300 returned with receipt numbers",
-   "ok": false,
-   "info": "Skip to content Menu mytemple Working temple Synthetic Iso Seven Synthetic Iso Eight IS Iso Shared Employee Synthetic Iso Seven · 5 jobs Today Services How it works All services Modules Refunds and settlement Accommodation Front desk Setup and rates Housekeeping Verification queue Devotee services Reports and analytics Hospitality accounts Identity & Access Org chart How it works Search tasks and help Sign out ← FRONT DESK Synthetic Seven Guest has left. Room A1 needs cleaning Checked out Bookin"
+   "ok": true
   },
   {
    "name": "M45 the deposits report shows this deposit and agrees: held 0 after return, ₹200 kept",
-   "ok": false,
-   "info": "\"Guest deposits\",\"Synthetic Iso Seven\",\"TR-KARNATAKA-000002\",\"2026-12-01 to 2026-12-25\"\r\n\"Day\",\"Booking\",\"Deposit\",\"Kept\",\"Returned\",\"Held now\",\"Status\"\r\n\"2026-12-25\",\"TR-KARNATAKA-000002/ACM-2026/000001\",\"₹500.00\",\"₹0.00\",\"₹0.00\",\"₹500.00\",\"Held\"\r\n\"Total\",\"\",\"₹500.00\",\"₹0.00\",\"₹0.00\",\"₹500.00\",\"\"\r\n"
+   "ok": true
   },
   {
    "name": "M46 the books agree: the guest-deposit account nets to zero after the return and the kept ₹200 was moved to income",
@@ -197,20 +192,18 @@
  ],
  "errors": [
   "404 https://localhost:8232/v1/accommodation/bookings",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
   "404 https://localhost:8232/v1/accommodation/bookings",
-  "403 https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "403 https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
   "403 https://localhost:8232/v1/accommodation/bookings/deposit-decide",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "403 https://localhost:8232/v1/accommodation/bookings/deposit-decide",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
   "409 https://localhost:8232/v1/accommodation/bookings/deposit-return",
-  "409 https://localhost:8232/v1/accommodation/bookings/deposit-return",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/0483bf3c-e540-466a-a92c-2f155c3307ba DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
  ]
 }

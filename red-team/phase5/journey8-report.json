@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T13:19:07.582Z",
+ "ranAt": "2026-12-25T18:51:48.492Z",
  "results": [
   {
    "name": "K1 the public data lists only the approved kind of room",
@@ -48,6 +48,6 @@
  ],
  "errors": [
   "409 https://localhost:8232/v1/accommodation/bookings",
-  "pageerror https://localhost:8232/temple/accommodation/bookings/8e83b05a-41c3-4a2e-8d90-8e11df33b718 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
+  "pageerror https://localhost:8232/temple/accommodation/bookings/4dfc96b1-d81a-4fcb-8c76-ef12d1afc406 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
  ]
 }

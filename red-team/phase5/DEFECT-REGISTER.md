@@ -22,9 +22,23 @@ Every item was found by a browser journey, a unit test or the code survey, fixed
 | P5-D16 | No reports for the front office, housekeeping or the district office. | Assessment | Fifteen reports, each a page, a CSV and an A4 print. | Journey 7 |
 | P5-D17 | Test fixtures reused one guest-house name, which the new name rule refuses; two fail-closed tests assumed stays were closed for every kind. | Full suite | Fixture names made unique; tests now say stays have their own per-kind tick. | Suite |
 
+| P5-D18 | A person acting for the Executive Officer through a delegation could decide stay requests, because the acting seat copies the officer's job name; the handed-over power, its expiry and its amount limit were not checked. | Delegation journey 17 | `decidesAsEo`: an acting seat decides only when the handed-over decision power passes (expiry, limit, module, independence). | Journey 17 (28/28), unit test |
+| P5-D19 | The Executive Officer could not tell guests about a closure, reopen it, or decide a deposit deduction (the officer has no room set-up permission). | Journeys 13 and 16 | The officer's own seat is allowed for those three steps. | Journeys 13, 16 |
+| P5-D20 | The housekeeping worker's "Milestones" link led to a page they cannot open. | Journey 18 (first-time user) | The link goes to the worker's own page. | Journey 18 |
+| P5-D21 | A viewer without the module home saw no readiness milestones for Accommodation. | Journey 18 | Accommodation is treated like ticketing and governance for the milestones. | Journey 18 |
+| P5-D22 | An accounts map saved before deposits existed had no deposit account, so the books refused to open. | Full suite | A missing deposit account defaults to HSP-2200. | Suite |
+| P5-D23 | The collections and payment-method reports counted the money asked for from online holds that expired unpaid, left out money taken for a longer stay on the booking's own day, and left extension money out of the payment-method report, so the reports did not equal the receipts. | Journey 19 (C3) | Only bookings that were really paid count; extension money counts on its own day and by its own method. | Journey 19 49/49 |
+| P5-D24 | The accommodation reports could not be read for one guest house. | ChatGPT round 1 | Guest-house filter on the page, the CSV and the printed sheet; the guest houses add up to the whole temple; an unknown guest house is refused. | Journey 19, unit test |
+| P5-D25 | The most nights and rooms at the front desk (7 and 4) were fixed constants, so the temple could not change them and nobody could say who decides. | ChatGPT round 1 | Per-temple limits asked by the Administrator or Executive Officer and decided by the District Commissioner, with the department's smaller online limits unchanged. | Journey 22, unit test |
+| P5-D26 | A failure while building the District Commissioner's stay queue was swallowed silently. | Journey 11 | The failure is logged. | Journey 11 |
+
+Not a defect, recorded: on the arrival day a guest who never came is stored as a "no-show" and refunded by the booking's own arrival-day rule (the golden temple's approved version refunds it in full); only from the day after is the no-show rule (none) used. The words follow the rules, and DD-53 asks the department to confirm them.
+
 ## Reliability and known limits (not fixed here, recorded)
 
-- Phase 2 replay prints "400 /v1/password/change" mid-run; the final clean check confirms the golden environment is correct.
+- Phase 2 replay prints "400 /v1/password/change": these are the deliberate refusals of weak new passwords inside the Phase 2 journey (the journey then sets a strong one); the Phase 2 journey and the final clean check confirm the golden environment is correct.
 - A person who holds both the gate and the housekeeper job sees the gate first on the home page; the housekeeping task is under "Also waiting for you".
-- Browser isolation between temples was proven with the two disposable temples where Accommodation was never opened; with Accommodation open at both temples isolation is covered by the unit tests (two temples a and b in every accommodation test).
-- The e-ticketing gate-exceptions timing test remains a known reliability item from Phase 4 (kept, not skipped).
+- Browser isolation with Accommodation open at both temples and one person holding a seat at both is now proven (journey 16).
+- The e-ticketing gate-exceptions timing test remains a known reliability item from Phase 4 (kept, not skipped). In the last full run one grievance test (the mart read, "not in evidence or mart") failed under parallel load and passed alone: also recorded as a reliability item, not fixed here.
+- Partial dormitory check-out and the reassignment happy path inside an emergency closure are covered by unit tests, not by a browser journey.
+- Payment-provider failure, retry, late and repeated confirmations are proven against the local practice provider only; live provider certification is out of scope.
