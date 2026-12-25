@@ -1649,7 +1649,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             // A viewer whose menu lacks the module's first page (the gate keeper, for e-tickets) sees the milestones on this page instead.
             const first = path.startsWith('/temple/hundi') ? '/temple/hundi' : moduleHome[readiness.module] ?? path;
             // E-tickets and Staff & Governance; Donations keeps its recorded links (its role contract) until Shashi approves the same fix there.
-            const home = !['ticketing', 'governance'].includes(readiness.module) || first === path || navReach().has(first) ? first : path;
+            const home = !['ticketing', 'governance', 'accommodation'].includes(readiness.module) || first === path || navReach().has(first) ? first : path;
             // Choosing which tickets each counter sells is setup work done before switch-on (the setup guides link straight to it), so that page
             // is never replaced by the milestone list.
             const setupPage = path === '/temple/counter/tickets';
@@ -2007,10 +2007,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const today = istDayOf(new Date());
           const to = realDay(query.get('to')) ? query.get('to')! : today, from = realDay(query.get('from')) ? query.get('from')! : to.slice(0, 8) + '01';
           if (from > to || Date.parse(to) - Date.parse(from) > 366 * 86400e3) throw new AccessError(400, 'invalid_period');
-          const { report: english, data, by } = await hospitality.reports.stayReport(session, kind, from, to);
+          const facilityParam = query.get('facility') && /^[0-9a-f-]{36}$/.test(query.get('facility')!) ? query.get('facility')! : undefined;
+          const { report: english, data, by, facilities, facility } = await hospitality.reports.stayReport(session, kind, from, to, facilityParam);
           const kn = query.get('lang') === 'kn';
           const report = kn ? translateStayReport(english) : english;
-          const qs = `kind=${kind}&from=${from}&to=${to}${kn ? '&lang=kn' : ''}`;
+          const qs = `kind=${kind}&from=${from}&to=${to}${facility ? '&facility=' + facility.id : ''}${kn ? '&lang=kn' : ''}`;
           if (query.get('format') === 'csv') {
             res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="stays-${kind}-${from}-to-${to}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
             return res.end(stayReportCsv(english, data));
@@ -2024,15 +2025,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
             return res.end(`<!doctype html><html lang="${kn ? 'kn' : 'en'}"><head><meta charset="utf-8"><title>${escapeHtml(report.title)} · ${escapeHtml(data.temple.name)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body data-report-print data-stay-report-print="${kind}">` +
               `<p class="bar"><button type="button" data-print>Print or save as PDF</button></p>` +
-              `<header><img src="/temple/logo" alt="" width="56" height="56"><div><p class="kn">ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</p><p>Period ${escapeHtml(from)} to ${escapeHtml(to)} · Prepared by ${escapeHtml(by)} · ${escapeHtml(generated)}</p><p class="muted">${escapeHtml(report.lead)}</p></div></header>` +
+              `<header><img src="/temple/logo" alt="" width="56" height="56"><div><p class="kn">ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</p><p>${facility ? escapeHtml(facility.name) + ' · ' : ''}Period ${escapeHtml(from)} to ${escapeHtml(to)} · Prepared by ${escapeHtml(by)} · ${escapeHtml(generated)}</p><p class="muted">${escapeHtml(report.lead)}</p></div></header>` +
               table + `<p class="muted">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
               `<footer class="foot"><span>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</span><span>Synthetic demonstration data where marked</span></footer><script src="/staff/report-print.js"></script></body></html>`);
           }
-          const tabs = stayReportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/stay-reports?kind=${k[0]}&from=${from}&to=${to}${kn ? '&lang=kn' : ''}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(kn ? (stayReportKn[k[1]] ?? k[1]) : k[1])}</a>`).join(' ');
-          const filter = `<form method="get" action="/temple/stay-reports" class="filters" data-stay-report-period><input type="hidden" name="kind" value="${kind}"><label>From <input type="date" name="from" value="${from}" required></label><label>To <input type="date" name="to" value="${to}" required></label><button class="btn" type="submit">Show</button></form>`;
+          const tabs = stayReportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/stay-reports?kind=${k[0]}&from=${from}&to=${to}${facility ? '&facility=' + facility.id : ''}${kn ? '&lang=kn' : ''}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(kn ? (stayReportKn[k[1]] ?? k[1]) : k[1])}</a>`).join(' ');
+          const filter = `<form method="get" action="/temple/stay-reports" class="filters" data-stay-report-period><input type="hidden" name="kind" value="${kind}"><label>From <input type="date" name="from" value="${from}" required></label><label>To <input type="date" name="to" value="${to}" required></label>${facilities.length > 1 ? `<label>${kn ? 'ಅತಿಥಿ ಗೃಹ' : 'Guest house'} <select name="facility" data-stay-report-facility><option value="">${kn ? 'ಎಲ್ಲವೂ' : 'All guest houses'}</option>${facilities.map(f => `<option value="${escapeHtml(f.id)}"${facility?.id === f.id ? ' selected' : ''}>${escapeHtml(f.name)}</option>`).join('')}</select></label>` : ''}${kn ? '<input type="hidden" name="lang" value="kn">' : ''}<button class="btn" type="submit">Show</button></form>`;
           const body = `<div data-stay-reports data-stay-report="${kind}"><nav class="chips" aria-label="Accommodation reports">${tabs}</nav>${filter}<h2 data-stay-report-title>${escapeHtml(report.title)}</h2><p class="pa-lead">${escapeHtml(report.lead)}</p>${table}<p class="note">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
-            `<p class="report-downloads"><a class="btn btn-secondary" href="/temple/stay-reports?kind=${kind}&from=${from}&to=${to}${kn ? '' : '&lang=kn'}" data-stay-report-lang>${kn ? 'English' : 'ಕನ್ನಡ'}</a> <a class="btn" href="/temple/stay-reports?${qs}&format=print" data-stay-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/stay-reports?${qs}&format=csv" data-stay-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
-          return page(panel({ id: 'page-title', title: kn ? 'ವಸತಿ ವರದಿಗಳು' : 'Accommodation reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
+            `<p class="report-downloads"><a class="btn btn-secondary" href="/temple/stay-reports?kind=${kind}&from=${from}&to=${to}${facility ? '&facility=' + facility.id : ''}${kn ? '' : '&lang=kn'}" data-stay-report-lang>${kn ? 'English' : 'ಕನ್ನಡ'}</a> <a class="btn" href="/temple/stay-reports?${qs}&format=print" data-stay-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/stay-reports?${qs}&format=csv" data-stay-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
+          return page(panel({ id: 'page-title', title: kn ? 'ವಸತಿ ವರದಿಗಳು' : 'Accommodation reports', subtitle: `${data.temple.name} · ${facility ? facility.name + ' · ' : ''}${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
         }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();

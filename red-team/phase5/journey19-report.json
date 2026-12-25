@@ -1,0 +1,338 @@
+{
+ "ranAt": "2026-12-25T15:07:19.643Z",
+ "pages": {
+  "availabilityen": {
+   "pages": 61,
+   "chars": 122604
+  },
+  "arrivalsen": {
+   "pages": 6,
+   "chars": 14974
+  },
+  "departuresen": {
+   "pages": 6,
+   "chars": 15100
+  },
+  "occupancyen": {
+   "pages": 1,
+   "chars": 2295
+  },
+  "registeren": {
+   "pages": 8,
+   "chars": 29487
+  },
+  "guestsen": {
+   "pages": 1,
+   "chars": 1025
+  },
+  "housekeepingen": {
+   "pages": 1,
+   "chars": 1360
+  },
+  "maintenanceen": {
+   "pages": 1,
+   "chars": 656
+  },
+  "collectionsen": {
+   "pages": 1,
+   "chars": 951
+  },
+  "methodsen": {
+   "pages": 1,
+   "chars": 1056
+  },
+  "outstandingen": {
+   "pages": 1,
+   "chars": 2359
+  },
+  "refundsen": {
+   "pages": 2,
+   "chars": 3793
+  },
+  "complimentaryen": {
+   "pages": 1,
+   "chars": 1306
+  },
+  "exceptionsen": {
+   "pages": 2,
+   "chars": 3277
+  },
+  "depositsen": {
+   "pages": 1,
+   "chars": 759
+  },
+  "ministryen": {
+   "pages": 1,
+   "chars": 1695
+  },
+  "availabilitykn": {
+   "pages": 61,
+   "chars": 139138
+  },
+  "arrivalskn": {
+   "pages": 6,
+   "chars": 15196
+  },
+  "departureskn": {
+   "pages": 6,
+   "chars": 15379
+  },
+  "occupancykn": {
+   "pages": 1,
+   "chars": 2368
+  },
+  "registerkn": {
+   "pages": 8,
+   "chars": 29466
+  },
+  "guestskn": {
+   "pages": 1,
+   "chars": 1037
+  },
+  "housekeepingkn": {
+   "pages": 1,
+   "chars": 1436
+  },
+  "maintenancekn": {
+   "pages": 1,
+   "chars": 674
+  },
+  "collectionskn": {
+   "pages": 1,
+   "chars": 1018
+  },
+  "methodskn": {
+   "pages": 1,
+   "chars": 1099
+  },
+  "outstandingkn": {
+   "pages": 1,
+   "chars": 2323
+  },
+  "refundskn": {
+   "pages": 2,
+   "chars": 3706
+  },
+  "complimentarykn": {
+   "pages": 1,
+   "chars": 1237
+  },
+  "exceptionskn": {
+   "pages": 1,
+   "chars": 2612
+  },
+  "depositskn": {
+   "pages": 1,
+   "chars": 658
+  },
+  "ministrykn": {
+   "pages": 1,
+   "chars": 1737
+  }
+ },
+ "results": [
+  {
+   "name": "A0 a guest house with a very long name and a booking with a very long guest name exist",
+   "ok": true
+  },
+  {
+   "name": "B-en-availability the English \"availability\" report saves as a PDF of 61 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-arrivals the English \"arrivals\" report saves as a PDF of 6 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-departures the English \"departures\" report saves as a PDF of 6 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-occupancy the English \"occupancy\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-register the English \"register\" report saves as a PDF of 8 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-guests the English \"guests\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-housekeeping the English \"housekeeping\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-maintenance the English \"maintenance\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-collections the English \"collections\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-methods the English \"methods\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-outstanding the English \"outstanding\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-refunds the English \"refunds\" report saves as a PDF of 2 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-complimentary the English \"complimentary\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-exceptions the English \"exceptions\" report saves as a PDF of 2 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-deposits the English \"deposits\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-en-ministry the English \"ministry\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell",
+   "ok": true
+  },
+  {
+   "name": "B-kn-availability the Kannada \"availability\" report saves as a PDF of 61 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-arrivals the Kannada \"arrivals\" report saves as a PDF of 6 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-departures the Kannada \"departures\" report saves as a PDF of 6 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-occupancy the Kannada \"occupancy\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-register the Kannada \"register\" report saves as a PDF of 8 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-guests the Kannada \"guests\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-housekeeping the Kannada \"housekeeping\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-maintenance the Kannada \"maintenance\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-collections the Kannada \"collections\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-methods the Kannada \"methods\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-outstanding the Kannada \"outstanding\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-refunds the Kannada \"refunds\" report saves as a PDF of 2 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-complimentary the Kannada \"complimentary\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-exceptions the Kannada \"exceptions\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-deposits the Kannada \"deposits\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-kn-ministry the Kannada \"ministry\" report saves as a PDF of 1 page(s): temple name and code, the Kannada department heading, page numbers, Kannada-capable font, no clipped cell, Kannada title",
+   "ok": true
+  },
+  {
+   "name": "B-long the very long guest house name is printed in full on the guest-house filtered register (wrapped, not cut) and only that house's booking is listed",
+   "ok": true
+  },
+  {
+   "name": "C1 the collections total and the payment-method total are the same money",
+   "ok": true
+  },
+  {
+   "name": "C2 collected less refunds due is the net, line by line and in total",
+   "ok": true
+  },
+  {
+   "name": "C3 the collected total of the report equals the numbered receipts plus the confirmed online payments stored on the bookings",
+   "ok": true
+  },
+  {
+   "name": "C4 the amounts owed back, booking by booking, add up to the refund due in the collections report",
+   "ok": true
+  },
+  {
+   "name": "C5 the booking register lists every booking of the temple once (no duplicate or missing line)",
+   "ok": true
+  },
+  {
+   "name": "C6 guest names in every CSV are masked (no full name or phone number)",
+   "ok": true
+  },
+  {
+   "name": "D1 the report page offers a guest-house filter listing every active guest house",
+   "ok": true
+  },
+  {
+   "name": "D2 the guest houses' collections add up to the whole temple's",
+   "ok": true
+  },
+  {
+   "name": "D3 one guest house's register holds only its own bookings",
+   "ok": true
+  },
+  {
+   "name": "D4 an unknown guest house is refused, not shown as empty",
+   "ok": true
+  },
+  {
+   "name": "D5 a one-day period shows only that day",
+   "ok": true
+  },
+  {
+   "name": "E1 a period with nothing in it says so in words (no blank table)",
+   "ok": true
+  },
+  {
+   "name": "E2 the empty message is in Kannada too",
+   "ok": true
+  },
+  {
+   "name": "E3 a period over a year long, or one that ends before it starts, is refused with a message",
+   "ok": true
+  },
+  {
+   "name": "E4 a front desk worker without reports permission gets no report data",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "pageerror https://localhost:8232/temple/accommodation/bookings/0215594d-f03f-4d1d-a67e-676689a16b81 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "404 https://localhost:8232/temple/stay-reports?kind=collections&from=2026-10-26&to=2027-02-23&facility=00000000-0000-4000-8000-000000000000",
+  "400 https://localhost:8232/temple/stay-reports?kind=register&from=2025-08-12&to=2026-12-25",
+  "400 https://localhost:8232/temple/stay-reports?kind=register&from=2026-12-30&to=2026-12-25",
+  "404 https://localhost:8232/temple/stay-reports?kind=register&from=2026-10-26&to=2027-02-23"
+ ]
+}

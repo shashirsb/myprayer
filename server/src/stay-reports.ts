@@ -25,7 +25,9 @@ const dayOf = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600e3).
 const addDay = (d: string) => new Date(Date.parse(d + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
 const days = (from: string, to: string) => { const out: string[] = []; for (let d = from; d <= to && out.length < 400; d = addDay(d)) out.push(d); return out; };
 const live = (b: RoomBooking) => b.status !== 'cancelled' && b.status !== 'expired' && b.status !== 'awaiting_payment';
-const paid = (b: RoomBooking) => (b.payment?.amountMinor ?? 0) + sum(b.extensions ?? [], x => x.payment?.amountMinor ?? 0);
+// A hold that expired or is still waiting for payment has an amount asked for, not money taken.
+const taken = (b: RoomBooking) => b.status !== 'expired' && b.status !== 'awaiting_payment';
+const paid = (b: RoomBooking) => !taken(b) ? 0 : (b.payment?.amountMinor ?? 0) + sum(b.extensions ?? [], x => x.payment?.amountMinor ?? 0);
 const refundDue = (b: RoomBooking) => b.cancelled?.refundDueMinor ?? 0;
 const statusWords = (b: RoomBooking) => b.status === 'cancelled' ? ({ cancelled: 'Cancelled', no_show: 'No-show', temple: 'Cancelled by the temple', interrupted: 'Ended early by the temple' }[b.cancelled?.kind ?? 'cancelled'])
   : ({ awaiting_payment: 'Waiting for payment', confirmed: 'Confirmed', checked_in: 'Staying', checked_out: 'Checked out', expired: 'Expired, not paid' } as Record<string, string>)[b.status];
@@ -78,7 +80,7 @@ export function buildStayReport(kind: StayReportKind, d: StayReportData): StayRe
     return { ...base, lead: 'Rooms with a fault or out of service now, and closed dates that touch the period.', columns: [txt('Room'), txt('Kind of room'), txt('What is wrong')], rows };
   }
   if (kind === 'collections') {
-    const rows = days(d.from, d.to).map(day => { const l = d.bookings.filter(b => b.businessDay === day && paid(b) > 0); const ext = d.bookings.flatMap(b => (b.extensions ?? []).filter(x => dayOf(x.at) === day && x.payment && b.businessDay !== day));
+    const rows = days(d.from, d.to).map(day => { const l = d.bookings.filter(b => b.businessDay === day && paid(b) > 0); const ext = d.bookings.flatMap(b => (b.extensions ?? []).filter(x => dayOf(x.at) === day && x.payment ));
       const got = sum(l, b => b.payment?.amountMinor ?? 0) + sum(ext, x => x.payment?.amountMinor ?? 0), back = sum(d.bookings.filter(b => b.cancelled && dayOf(b.cancelled.at) === day), refundDue);
       return [day, String(l.length), inr(got), inr(back), inr(got - back)]; }).filter(r => r[1] !== '0' || r[2] !== inr(0) || r[3] !== inr(0));
     const got = sum(rows, r => Math.round(parseFloat(r[2].replace(/[₹,]/g, '')) * 100)), back = sum(rows, r => Math.round(parseFloat(r[3].replace(/[₹,]/g, '')) * 100));
@@ -86,7 +88,9 @@ export function buildStayReport(kind: StayReportKind, d: StayReportData): StayRe
   }
   if (kind === 'methods') {
     const m = new Map<string, { n: number; minor: number }>();
-    for (const b of d.bookings.filter(b => inPeriod(d, b.businessDay) && b.payment)) { const k = modeWords[b.payment!.mode] ?? b.payment!.mode; const c = m.get(k) ?? { n: 0, minor: 0 }; c.n++; c.minor += b.payment!.amountMinor; m.set(k, c); }
+    for (const b of d.bookings.filter(b => inPeriod(d, b.businessDay) && b.payment && taken(b))) { const k = modeWords[b.payment!.mode] ?? b.payment!.mode; const c = m.get(k) ?? { n: 0, minor: 0 }; c.n++; c.minor += b.payment!.amountMinor; m.set(k, c); }
+    // Money taken for a longer stay is paid with its own method on the day of the extension, and counts in that period.
+    for (const b of d.bookings) for (const x of b.extensions ?? []) if (x.payment && inPeriod(d, dayOf(x.at))) { const k = modeWords[x.payment.mode] ?? x.payment.mode; const c = m.get(k) ?? { n: 0, minor: 0 }; c.minor += x.payment.amountMinor; m.set(k, c); }
     const rows = [...m.entries()].sort().map(([k, v]) => [k, String(v.n), inr(v.minor)]);
     return { ...base, lead: 'What guests paid with, by cash, UPI, card and online.', columns: [txt('Paid with'), num('Bookings'), num('Collected')], rows, total: ['Total', String(sum([...m.values()], v => v.n)), inr(sum([...m.values()], v => v.minor))] };
   }

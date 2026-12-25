@@ -249,7 +249,7 @@ export function withReadiness(threads: Thread[], readiness: Map<string, Readines
   return threads.map(t => {
     const r = readiness.get(threadModule[t.id] ?? '');
     if (!r) return t;
-    if (r.open) return { ...t, line: readinessLine(r, (r.module === 'funds' ? t.href : moduleHome[r.module] ?? t.href) + '?milestones=1') };
+    if (r.open) return { ...t, line: readinessLine(r, (['funds', 'accommodation'].includes(r.module) ? t.href : moduleHome[r.module] ?? t.href) + '?milestones=1') };
     const next = nextMilestone(r);
     const steps: Step[] = r.milestones.map(m => ({ state: m.state === 'done' ? 'done' : m === next && m.roles.includes(role) ? 'waiting' : 'others',
       title: m.title, detail: m === next ? handoff(r, role) : `${m.roles.includes(role) && m.state !== 'done' ? 'Your part' : m.who} · ${m.status}`, href: m.roles.includes(role) ? m.href || undefined : undefined,

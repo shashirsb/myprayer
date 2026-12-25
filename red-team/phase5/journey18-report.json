@@ -1,0 +1,62 @@
+{
+ "ranAt": "2026-12-25T14:44:37.838Z",
+ "results": [
+  {
+   "name": "W-front-desk-worker the front desk worker follows 6 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-housekeeping-worker the housekeeping worker follows 2 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-accommodation-administrator the accommodation administrator follows 4 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-Executive-Officer the Executive Officer follows 6 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "W-District-Commissioner the District Commissioner follows 7 menu pages; none has a bare error, raw code, dead end or off-palette colour",
+   "ok": true
+  },
+  {
+   "name": "H1 the housekeeping worker's home page links to the room tasks (Housekeeping) without first opening the gate workspace",
+   "ok": true
+  },
+  {
+   "name": "H2 the Housekeeping page says what to do next (a task list or \"nothing to clean\") and names who sends the work",
+   "ok": true
+  },
+  {
+   "name": "D1 the Executive Officer's dashboard shows occupancy, money, closures and waiting asks, each exception with who must act and what to do",
+   "ok": true
+  },
+  {
+   "name": "D2 the District Commissioner's page lists every temple in the district with its own figures and what waits for the DC",
+   "ok": true
+  },
+  {
+   "name": "K1 the front desk screen has a language switch and, once pressed, shows Kannada labels",
+   "ok": true
+  },
+  {
+   "name": "K2 the figures on the screen are the same in both languages",
+   "ok": true
+  },
+  {
+   "name": "K3 a report page opens in Kannada with the Kannada font and language marked",
+   "ok": true
+  },
+  {
+   "name": "W-devotee-en the online booking page fits a phone, has a heading and a way to book, and uses only palette colours",
+   "ok": true
+  },
+  {
+   "name": "W-devotee-kn the Kannada version shows Kannada headings and labels and fits the phone",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

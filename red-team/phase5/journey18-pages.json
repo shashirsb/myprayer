@@ -1,0 +1,202 @@
+[
+ {
+  "role": "front desk worker",
+  "login": "lakshmi",
+  "path": "/temple/accommodation",
+  "status": 200,
+  "heading": "Front desk",
+  "issues": []
+ },
+ {
+  "role": "front desk worker",
+  "login": "lakshmi",
+  "path": "/temple/accommodation/setup",
+  "status": 200,
+  "heading": "Rooms and prices",
+  "issues": []
+ },
+ {
+  "role": "front desk worker",
+  "login": "lakshmi",
+  "path": "/temple/accommodation/housekeeping",
+  "status": 200,
+  "heading": "Housekeeping",
+  "issues": []
+ },
+ {
+  "role": "front desk worker",
+  "login": "lakshmi",
+  "path": "/temple/accommodation#arrivals",
+  "status": 200,
+  "heading": "Front desk",
+  "issues": []
+ },
+ {
+  "role": "front desk worker",
+  "login": "lakshmi",
+  "path": "/temple/accommodation#availability",
+  "status": 0,
+  "heading": "Front desk",
+  "issues": []
+ },
+ {
+  "role": "front desk worker",
+  "login": "lakshmi",
+  "path": "/temple/accommodation?milestones=1",
+  "status": 200,
+  "heading": "Accommodation",
+  "issues": []
+ },
+ {
+  "role": "housekeeping worker",
+  "login": "ravi",
+  "path": "/temple/accommodation/housekeeping",
+  "status": 200,
+  "heading": "Housekeeping",
+  "issues": []
+ },
+ {
+  "role": "housekeeping worker",
+  "login": "ravi",
+  "path": "/temple/accommodation/housekeeping?milestones=1",
+  "status": 200,
+  "heading": "Accommodation",
+  "issues": []
+ },
+ {
+  "role": "accommodation administrator",
+  "login": "arjun",
+  "path": "/temple/modules",
+  "status": 200,
+  "heading": "Modules",
+  "issues": []
+ },
+ {
+  "role": "accommodation administrator",
+  "login": "arjun",
+  "path": "/temple/accommodation",
+  "status": 200,
+  "heading": "Front desk",
+  "issues": []
+ },
+ {
+  "role": "accommodation administrator",
+  "login": "arjun",
+  "path": "/temple/accommodation/setup",
+  "status": 200,
+  "heading": "Rooms and prices",
+  "issues": []
+ },
+ {
+  "role": "accommodation administrator",
+  "login": "arjun",
+  "path": "/temple/accommodation/housekeeping",
+  "status": 200,
+  "heading": "Housekeeping",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/modules",
+  "status": 200,
+  "heading": "Modules",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/accommodation",
+  "status": 200,
+  "heading": "Front desk",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/accommodation/setup",
+  "status": 200,
+  "heading": "Rooms and prices",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/accommodation#arrivals",
+  "status": 200,
+  "heading": "Front desk",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/accommodation#availability",
+  "status": 0,
+  "heading": "Front desk",
+  "issues": []
+ },
+ {
+  "role": "Executive Officer",
+  "login": "eo",
+  "path": "/temple/accommodation?milestones=1",
+  "status": 200,
+  "heading": "Accommodation",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/hospitality",
+  "status": 200,
+  "heading": "Accommodation and prasada oversight",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/hospitality/rules",
+  "status": 200,
+  "heading": "Pilot rules HX-1 to HX-8",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules/inspections",
+  "status": 200,
+  "heading": "Inspections",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules/finance",
+  "status": 200,
+  "heading": "Finance oversight",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules/governance",
+  "status": 200,
+  "heading": "Governance cases",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules/performance",
+  "status": 200,
+  "heading": "Service performance",
+  "issues": []
+ },
+ {
+  "role": "District Commissioner",
+  "login": "dc",
+  "path": "/ministry/modules",
+  "status": 200,
+  "heading": "Temple modules",
+  "issues": []
+ }
+]
