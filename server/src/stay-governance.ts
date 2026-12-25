@@ -72,6 +72,13 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
   const { operation, event, refuse, guarded, activeIn } = core;
   const seatsWith = (op: Operation, institution: string, roles: string[]) =>
     op.actor.assignment ? placeSeatsFor(op.actor.assignment).filter((x: Assignment) => x.institution === institution && roles.includes(x.role)) : [];
+  // The Executive Officer's own seat decides. An acting seat handed over by the officer decides only while it holds the room-approval power (core.decide honours its end date, the order's
+  // amount cap, the module limit and independence); an acting seat for some other power never counts, even though it copies the officer's role name.
+  const decidesAsEo = (op: Operation, institution: string, jurisdiction: string, initiatorPersonId: string | undefined, amountMinor: number) => {
+    const seats = seatsWith(op, institution, [stayDeciderRole]);
+    if (seats.some((x: Assignment) => !x.delegation)) return true;
+    return seats.length > 0 && !!core.decide(op, 'room.block.approve', { id: institution, jurisdiction }, { initiatorPersonId, amountMinor });
+  };
   const entry = (op: Operation, at: string, action: string) => ({ at, by: op.actor.personId, action });
   const view = (c: StayChange) => { const { ...rest } = c; return rest; };
 
@@ -92,7 +99,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const today = istDay(op.at);
       const policy = await activeCancelPolicy(store, temple.id, today);
       const limits = await activeCompLimits(store, temple.id);
-      const isEo = seatsWith(op, temple.id, [stayDeciderRole]).length > 0;
+      const isEo = decidesAsEo(op, temple.id, temple.jurisdiction, undefined, 0);
       const a = op.actor.assignment, dc = !!a && grantedPermissions(a).includes('registry.approve');
       const deposit = await activeDeposit(store, temple.id);
       return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits, deposit, channelLimits: { counter: { maxNights: core.policy.accommodation.maxNights, maxRooms: core.policy.accommodation.maxRoomsPerBooking, advanceDays: core.policy.accommodation.advanceDays } },
@@ -220,7 +227,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const stage: 'eo' | 'dc' = found.status === 'proposed' ? 'eo' : 'dc';
       if (found.status !== 'proposed' && found.status !== 'eo_approved') return refuse(op, 'change_already_decided', 409, place, found.id);
       if (stage === 'eo') {
-        if (!seatsWith(op, temple.id, [stayDeciderRole]).length || op.actor.assignment?.institution !== temple.id) return refuse(op, 'permission_denied', 403, place, found.id);
+        if (op.actor.assignment?.institution !== temple.id || !decidesAsEo(op, temple.id, temple.jurisdiction, found.proposedBy, Number((found.payload as Record<string, unknown>).valueMinor ?? 0))) return refuse(op, 'permission_denied', 403, place, found.id);
         if (found.proposedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, found.id);
       } else {
         const ministry = { id: temple.stateScope, jurisdiction: temple.jurisdiction };

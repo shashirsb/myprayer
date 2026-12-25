@@ -52,7 +52,7 @@ export async function adjustNights(tx: HospitalityTx, roomType: RoomType, nights
 const IST_OFFSET = '+05:30';
 const hhmmOk = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const rollingStart = (day: string, time: string) => new Date(`${day}T${time}:00${IST_OFFSET}`).getTime();
-const eoSeatAt = (op: { actor: { assignment?: unknown } }, institution: string) => (op.actor.assignment ? placeSeatsFor(op.actor.assignment as Parameters<typeof placeSeatsFor>[0]).some(x => x.institution === institution && x.role === 'executive-officer') : false);
+const eoSeatAt = (op: { actor: { assignment?: unknown } }, institution: string) => (op.actor.assignment ? placeSeatsFor(op.actor.assignment as Parameters<typeof placeSeatsFor>[0]).some(x => x.institution === institution && x.role === 'executive-officer' && !x.delegation) : false);
 // Calendar nights a booking holds in the counters: none for a rolling stay (it is held by time).
 export const holdNights = (b: { rolling?: unknown }, nights: string[]) => b.rolling ? [] : nights;
 // A rolling stay that ends early frees the room from now (the cleaning gap still follows).
