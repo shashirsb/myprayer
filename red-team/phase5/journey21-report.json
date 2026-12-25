@@ -1,12 +1,20 @@
 {
- "ranAt": "2026-12-25T19:06:50.954Z",
+ "ranAt": "2026-12-25T20:04:47.118Z",
  "results": [
+  {
+   "name": "P0 the approved defaults (arrival day none, no-show none) are asked by the Executive Officer and approved by the District Commissioner",
+   "ok": true
+  },
+  {
+   "name": "P1 a booking made before keeps its own version; one made after follows the restored defaults (no refund on the arrival day or for a no-show)",
+   "ok": true
+  },
   {
    "name": "A1 cancelling before the arrival date is a plain cancellation with the refund the policy gives",
    "ok": true
   },
   {
-   "name": "B1 on the arrival date a guest who never came is recorded as a no-show and the refund is exactly what the booking's own policy version says for the arrival day (full); the nights are released",
+   "name": "B1 on the arrival date a guest who never came is recorded as a no-show, the approved default gives no refund, and the refund is exactly what the booking's own policy version says for the arrival day (none); the nights are released",
    "ok": true
   },
   {

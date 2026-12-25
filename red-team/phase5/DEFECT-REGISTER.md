@@ -32,7 +32,7 @@ Every item was found by a browser journey, a unit test or the code survey, fixed
 | P5-D25 | The most nights and rooms at the front desk (7 and 4) were fixed constants, so the temple could not change them and nobody could say who decides. | ChatGPT round 1 | Per-temple limits asked by the Administrator or Executive Officer and decided by the District Commissioner, with the department's smaller online limits unchanged. | Journey 22, unit test |
 | P5-D26 | A failure while building the District Commissioner's stay queue was swallowed silently. | Journey 11 | The failure is logged. | Journey 11 |
 
-Not a defect, recorded: on the arrival day a guest who never came is stored as a "no-show" and refunded by the booking's own arrival-day rule (the golden temple's approved version refunds it in full); only from the day after is the no-show rule (none) used. The words follow the rules, and DD-53 asks the department to confirm them.
+Not a defect, recorded: on the arrival day a guest who never came is stored as a "no-show" and refunded by the booking's own arrival-day rule (the golden temple's approved version refunds it in full); only from the day after is the no-show rule (none) used. The golden temple's earlier approved version refunded the arrival day; ChatGPT asked for the approved default, so the defaults were restored through the governed workflow (journey 21) and the words follow the rules; DD-53 asks the department to confirm them.
 
 ## Reliability and known limits (not fixed here, recorded)
 

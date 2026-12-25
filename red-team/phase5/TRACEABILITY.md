@@ -46,5 +46,7 @@ ChatGPT's scope lists 23 journeys under 25 numbered sections. This matrix maps e
 | First-time-user walkthrough per role | J18 |
 | Housekeeper tasks discoverable with a gate role | J18 |
 | Targeted outages | J20 (storage down during ID upload, dropped network after submit, restart during check-out, cleaning, cancellation, payment confirmation after restart); J9; J15 (provider outcomes) |
+| Partial dormitory check-out, closure reassignment, reschedule and refusal | J23 (16/16), U stay-concurrency |
+| Approved no-show and arrival-day defaults restored | J21 (8/8) |
 | Public limits against front desk limits, configurable and governed | J22, U stay-governance, DD-57 |
 | Phase 4 Fund Collection restored and tested; Phase 2 password-change 400 explained | replay.sh runs Phase 4 journeys 1 and 2; REGRESSION.md |

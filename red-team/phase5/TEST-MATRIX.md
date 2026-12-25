@@ -24,12 +24,13 @@ All journeys ran in headless Chrome against the isolated Red Team stack on the f
 | 18 First-time user and dashboards | Walkthrough per role, EO and DC dashboards, Kannada staff screens, housekeeper tasks first | 14 | pass |
 | 19 Reports and PDFs | 16 reports in English and Kannada as real PDFs, guest-house and date filters, CSV against records, empty states, long names, refused periods | 49 | pass |
 | 20 Outages and restarts | Object store down during an ID upload, dropped network after submit, restart during check-out, cleaning, cancellation, payment confirmation after restart | 16 | pass |
-| 21 No-show | Controlled clock: cancelled before arrival, no-show on and after the arrival day, report lists them, rooms back on sale | 6 | pass |
+| 21 No-show and approved defaults | The approved defaults (arrival day none, no-show none) restored through the governed workflow (EO asks, DC approves); an earlier booking keeps its version; controlled clock: cancelled before arrival, no-show on and after the arrival day, report lists them, rooms back on sale | 8 | pass |
 | 22 Front desk limits | Officer asks, District Commissioner approves, new limit applies, online limits unchanged, put back | 10 | pass |
+| 23 Final corrections | Partial dormitory check-out (the staying group's beds stay taken), reschedule to free nights and refusal onto taken nights, closure move to a same-price kind of room with no extra charge and no second booking, price difference named for others, last stay cancelled with refund, guest house reopened | 16 | pass |
 | Exhaustion script | Receipt series end on real MongoDB: no wrap, no duplicate | 7 | pass |
 
-Browser checks in the final clean replay: 378 (journeys 1 to 22 and the exhaustion script), plus Phases 1 to 4 (26, 38, 30, 43, 18, 23, 23, 19).
+Browser checks in the final clean replay: 396 (journeys 1 to 23 and the exhaustion script), plus Phases 1 to 4 (26, 38, 30, 43, 18, 23, 23, 19).
 
 Unit tests added or extended: `stay-governance` (11), `stay-closure`, `stay-concurrency`, `stay-noshow`, `stay-operations`, `stay-receipts`, `stay-report-filter`. Full suite result is in `REGRESSION.md`.
 
-Said plainly: payment-provider cases use the local practice provider; partial dormitory check-out and the reassignment inside a closure are unit-tested, with the dormitory race also exercised in journey 14; live face check, printers and real SMS are out of scope.
+Said plainly: payment-provider cases use the local practice provider; a payment reversal after bank settlement needs the Accounting module, which stays off at the golden temple on purpose, so it is evidenced by unit tests (`bank-settlement.test.ts` for settlement and journal reversal, `fund-returns.test.ts` for the same mechanism) and by the Phase 4 browser journey 17 (cheque returned, UPI reversal, card chargeback); live face check, printers and real SMS are out of scope.

@@ -1,0 +1,73 @@
+{
+ "ranAt": "2026-12-25T20:10:22.779Z",
+ "results": [
+  {
+   "name": "A1 two groups book the dormitory by the bed (2 beds and 3 beds)",
+   "ok": true
+  },
+  {
+   "name": "A2 both groups are checked in to their own beds",
+   "ok": true
+  },
+  {
+   "name": "A3 the first group leaves: its two beds go to cleaning, the other group's three beds stay occupied",
+   "ok": true
+  },
+  {
+   "name": "A4 a new guest cannot be put in a bed the staying group still holds, and the staying group is untouched",
+   "ok": true
+  },
+  {
+   "name": "S0 a one-unit kind of room \"Twin c\" at 300 a night exists at the other guest house",
+   "ok": true
+  },
+  {
+   "name": "B0 two stays of the one-unit kind are booked on different nights",
+   "ok": true
+  },
+  {
+   "name": "B1 moving the second stay to free nights works: new dates, same price, one booking",
+   "ok": true
+  },
+  {
+   "name": "B2 moving it onto nights already taken is refused and nothing changes",
+   "ok": true
+  },
+  {
+   "name": "C0 two Standard stays (300) exist in the days to be closed",
+   "ok": true
+  },
+  {
+   "name": "C1 the administrator asks to close the guest house for the night",
+   "ok": true
+  },
+  {
+   "name": "C2 the Executive Officer approves the closure",
+   "ok": true
+  },
+  {
+   "name": "C3 the page offers the same-price kind of room for a stay and does not call it a price difference",
+   "ok": true
+  },
+  {
+   "name": "C3b a kind of room at a different price is offered with its price difference named (and refused when chosen, journey 13 D1)",
+   "ok": true
+  },
+  {
+   "name": "C4 the stay moved to the Twin at the same total (300): one booking, no extra charge, no second booking made",
+   "ok": true
+  },
+  {
+   "name": "C5 the other Standard stay is still confirmed and untouched until it is resolved by name",
+   "ok": true
+  },
+  {
+   "name": "C6 the last stay is cancelled with a refund and the Executive Officer opens the guest house again (this closure carries a reopened record)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/accommodation/bookings/check-in",
+  "409 https://localhost:8232/v1/accommodation/bookings/reschedule"
+ ]
+}

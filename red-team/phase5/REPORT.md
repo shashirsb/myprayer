@@ -3,7 +3,7 @@
 Branch `red-team/phase5-accommodation` from main `70ed3b6`. One pull request (draft #102). No deploy. Decisions in `red-team/DEPARTMENTAL-DECISIONS.md` (DD-52 to DD-64) are provisional and synthetic, awaiting the department. This replaces the earlier report.
 
 ## Result in numbers
-- Browser: 378 checks in 22 journeys plus the receipt exhaustion script, all passing in one clean replay on the final code; Phases 1 to 4 replayed first and pass (including Phase 4 Fund Collection). `TEST-MATRIX.md`.
+- Browser: 396 checks in 23 journeys plus the receipt exhaustion script, all passing in one clean replay on the final code; Phases 1 to 4 replayed first and pass (including Phase 4 Fund Collection). `TEST-MATRIX.md`.
 - Full server suite 1182 of 1182; type check clean. `REGRESSION.md`.
 - 26 defects found and fixed, none open. `DEFECT-REGISTER.md`.
 - Every scope section and every item of ChatGPT's round-1 list is mapped to evidence in `TRACEABILITY.md`.
@@ -29,9 +29,15 @@ Research by Fable (subagent); build and test by Sonnet 5.5. The original plan as
 ## Golden environment
 Five people only (Girish DC, Meera EO, Arjun administrator, Lakshmi front desk, Ravi housekeeper and gate). Accommodation opened through Administrator, EO, DC. Disposable temples removed.
 
+## ChatGPT's final conditions (all met)
+- No-show policy: the approved defaults (arrival day: no refund; no-show: no refund; before arrival and temple-side: full; interruption: unused nights) are restored at the golden temple through the governed workflow (the Executive Officer asks, the District Commissioner approves); an earlier booking keeps the version it was made under. Arrival-day and no-show treatment are separate settings (journey 21, 8/8).
+- Partial dormitory check-out, closure reassignment to a same-price room without a second booking or extra charge, reschedule to free dates and refusal onto taken dates are now browser-proven (journey 23, 16/16). Payment reversal after settlement needs the Accounting module, which stays off at the golden temple on purpose: it is covered by `bank-settlement.test.ts`, `fund-returns.test.ts` and the Phase 4 browser journey 17.
+- Phase 4 handover confirmed on the final golden: Fund Collection active, counter donations and receipt verification 31/31, online giving per fund with the approved tick 34/34, image evidence storage 15/15, shared payment services unaffected.
+- Both timing items stay in the reliability register; their tests are neither removed nor weakened.
+
 ## Remaining limits, said plainly
 - Payment cases run against the local practice provider; live provider certification, printers, real face check and real SMS are out of scope.
-- Partial dormitory check-out and a reassignment inside a closure are covered by unit tests (and the dormitory race by journey 14), not a separate browser journey.
+- A payment reversal after bank settlement is evidenced by unit tests and Phase 4 journey 17, not by an Accommodation browser journey (Accounting stays off at the golden temple).
 - A grievance test (data-mart read) and the Phase 4 e-ticketing gate-exceptions test are known timing items under parallel load; both pass alone and in the final run.
-- On the arrival day a guest who never came is labelled no-show but refunded by the booking's arrival-day rule; the golden temple's approved version refunds it in full (DD-53 asks the department to confirm).
+- On the arrival day a guest who never came is labelled no-show and refunded by the booking's arrival-day rule, which is no refund under the approved defaults (DD-53 asks the department to confirm).
 - All departmental values (refund rules, limits, deposit amount, retention days) are provisional.
