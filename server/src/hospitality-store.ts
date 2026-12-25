@@ -92,6 +92,7 @@ export type RoomBooking = {
   rolling?: { startAt: string; endAt: string; turnaroundMinutes: number; arrivalTime: string };
   // Phase 5 round 2: accommodation receipts, their own numbered series (ACR-year), one per payment or refund; a reprint is a counted copy and never a new payment.
   receipts?: StayReceipt[];
+  rescheduled?: { at: string; by: string; from: { checkIn: string; checkOut: string }; reason: string }[];
   // Optional guest deposit, held apart from income. Deductions need the EO; the rest is returned once.
   deposit?: StayDeposit;
   extensions?: { at: string; by: string; from: string; to: string; addedNights: string[]; addedMinor: number; payment?: RecordedPayment }[];

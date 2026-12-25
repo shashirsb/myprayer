@@ -360,6 +360,9 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
   const moveRooms = (hk?.readyRooms ?? []);
   const nextDay = (day: string) => new Date(Date.parse(day + 'T12:00:00Z') + 86_400_000).toISOString().slice(0, 10);
   const changes = [
+    d.can.reschedule ? `<details class="acc-inline" data-stay-change="reschedule"><summary>Change the dates</summary>` + post('/v1/accommodation/bookings/reschedule', 'booking-reschedule', hidden('booking', b.id) +
+      `<p class="consequence">The same rooms on other dates, at the same total. If the new dates cost differently, cancel and book again.</p>` + field('checkIn', 'New check in', `type="date" required min="${d.today}"`) + field('checkOut', 'New check out', `type="date" required min="${d.today}"`) +
+      field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Change the dates', { secondary: true }) + '</details>' : '',
     d.can.extend ? `<details class="acc-inline" data-stay-change="extend"><summary>Stay longer</summary>` + post('/v1/accommodation/bookings/extend', 'booking-extend', hidden('booking', b.id) +
       `<p class="consequence">The new check-out date must have the rooms free for every added night and an approved price. The added amount is paid now${b.payment || b.amountMinor ? '' : ' (nothing to pay for a free stay)'}.</p>` +
       field('checkOut', 'New check-out date', `type="date" required min="${nextDay(b.checkOut)}" value="${nextDay(b.checkOut)}"`) + (b.charge === 'paid' ? choose('payment.mode', 'Paid by', [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']]) + field('payment.reference', 'UPI or card reference (not for cash)', 'maxlength="40"') : ''), 'Stay longer', { secondary: true }) + '</details>' : '',

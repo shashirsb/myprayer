@@ -452,6 +452,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           depositDeduct: booking.deposit?.status === 'held' && can(op, P.booking.write, place),
           depositDecide: !!booking.deposit?.deductions.some(x => x.status === 'pending' || x.status === 'disputed') && can(op, P.configure, place),
           depositReturn: !!booking.deposit && booking.deposit.status === 'held' && (booking.status === 'checked_out' || booking.status === 'cancelled') && can(op, P.booking.write, place),
+          reschedule: booking.status === 'confirmed' && !booking.complimentary && can(op, P.booking.write, place),
           extend: live && !booking.complimentary && can(op, P.booking.write, place), move: booking.status === 'confirmed' && can(op, P.booking.write, place) && moveTargets.length > 0,
           reassign: booking.status === 'checked_in' && !!booking.roomIds?.length && can(op, P.booking.checkIn, place),
           templeCancel: booking.status === 'confirmed' && can(op, P.configure, place), interrupt: booking.status === 'checked_in' && can(op, P.configure, place) } };
@@ -848,6 +849,47 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
         if (back > 0) await postDepositReturned(tx, cur, back, pay === 'cash' ? 'cash' : d.mode, op.actor.personId, now);
         await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'returned', amountMinor: back, deductedMinor: d.deductedMinor }));
         return { booking: { ...cur, deposit: next } as RoomBooking };
+      });
+    },
+
+    // Before check-in: the same stay on other dates (same kind and number of rooms). The old nights are freed and the new ones taken in one transaction; the total must stay the same (a different price means cancel and book again).
+    async reschedule(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.booking.reschedule');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      const checkIn = validDay(body.checkIn) ? body.checkIn : null, checkOut = validDay(body.checkOut) ? body.checkOut : null;
+      const reason = text(body.reason, 5, 250);
+      if (!checkIn || !checkOut || checkOut <= checkIn) return refuse(op, 'invalid_dates', 400, place, booking.id);
+      if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
+      if (booking.complimentary) return refuse(op, 'complimentary_extension_needs_approval', 409, place, booking.id);
+      if (checkIn === booking.checkIn && checkOut === booking.checkOut) return refuse(op, 'dates_unchanged', 409, place, booking.id);
+      const A = policy.accommodation;
+      return transition(op, booking, place, 'confirmed', 'confirmed', 'rescheduled:' + checkIn + ':' + checkOut, async (tx, b, today, at) => {
+        if (checkIn < today) throw new Refusal('arrival_in_past', 400);
+        if (daysBetween(today, checkIn) > A.advanceDays) throw new Refusal('beyond_booking_window', 400);
+        if (daysBetween(checkIn, checkOut) > A.maxNights) throw new Refusal('too_many_nights', 400);
+        const rt = (await tx.get('roomTypes', b.roomTypeId))!;
+        if (rt.status !== 'active') throw new Refusal('room_type_not_found', 404);
+        await refuseIfClosed(tx, b.institution, rt.id, checkIn, checkOut);
+        const nights = nightsOf(checkIn, checkOut);
+        const rates: RoomBooking['nightlyRates'] = [];
+        if (b.charge === 'paid') for (const date of nights) { const rate = await core.rateOn(tx, rt.id, date); if (!rate) throw new Refusal('rate_not_approved', 409, { date }); rates.push({ date, amountMinor: rate.amountMinor * b.rooms, rateId: rate.id }); }
+        const oldFull = b.nightlyRates.reduce((x, n) => x + n.amountMinor, 0), newFull = rates.reduce((x, n) => x + n.amountMinor, 0);
+        if (newFull !== oldFull) throw new Refusal('price_differs', 409, { oldMinor: oldFull, newMinor: newFull });
+        let rolling: RoomBooking['rolling'] | undefined;
+        if (b.rolling) {
+          const startMs = Math.max(rollingStart(checkIn, b.rolling.arrivalTime), checkIn === today ? tx.now().getTime() : 0), endMs = rollingStart(checkIn, b.rolling.arrivalTime) + nights.length * 86400000;
+          await rollingFits(tx, rt, startMs, endMs, b.rolling.turnaroundMinutes, b.rooms, b.id);
+          rolling = { ...b.rolling, startAt: new Date(startMs).toISOString(), endAt: new Date(endMs).toISOString() };
+          await adjustNights(tx, rt, [], 'booked', b.rooms);
+        } else {
+          // Free the old nights first, then take the new ones; either refusal rolls the whole change back.
+          const oldFuture = b.nights.filter(d => d >= today);
+          if (oldFuture.length) await adjustNights(tx, rt, oldFuture, 'booked', -b.rooms);
+          const fresh = (await tx.get('roomTypes', rt.id))!;
+          await adjustNights(tx, fresh, nights, 'booked', b.rooms);
+        }
+        return { set: { checkIn, checkOut, nights, nightlyRates: rates, ...(rolling ? { rolling } : {}), rescheduled: [...(b.rescheduled ?? []), { at, by: op.actor.personId, from: { checkIn: b.checkIn, checkOut: b.checkOut }, reason: reason! }] },
+          detail: { from: b.checkIn + '/' + b.checkOut, to: checkIn + '/' + checkOut, reason: redactText(reason!), businessDay: today } };
       });
     },
     // ---- Closures: the cases a closure leaves, resolved one at a time by an authorised person (nothing is cancelled automatically). ----
