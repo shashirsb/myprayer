@@ -1,0 +1,34 @@
+{
+ "ranAt": "2026-12-25T09:59:30.127Z",
+ "results": [
+  {
+   "name": "R1 before the restart there are bookings, refunds due, rules version 1 and Standard open online",
+   "ok": true
+  },
+  {
+   "name": "R2 a booking made just before the stop",
+   "ok": true
+  },
+  {
+   "name": "R3 while the stack is stopped the site does not answer (outage)",
+   "ok": true
+  },
+  {
+   "name": "R4 after the restart the register, refunds, outstanding list and Ministry summary are identical to before (plus the booking made just before)",
+   "ok": true
+  },
+  {
+   "name": "R5 the cancellation rules version and the online tick are unchanged",
+   "ok": true
+  },
+  {
+   "name": "R6 repeating the same request after the restart returns the same booking, not a second one",
+   "ok": true
+  },
+  {
+   "name": "R7 the next booking number continues after the highest one, nothing reused or skipped backwards",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

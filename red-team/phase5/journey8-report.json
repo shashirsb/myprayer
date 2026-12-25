@@ -1,0 +1,53 @@
+{
+ "ranAt": "2026-12-25T09:55:40.326Z",
+ "results": [
+  {
+   "name": "K1 the public data lists only the approved kind of room",
+   "ok": true
+  },
+  {
+   "name": "K2 two devotees each take two of the four Standard rooms",
+   "ok": true
+  },
+  {
+   "name": "K3 six devotees ask at the same moment for a night that is already full: none is booked, all are told politely",
+   "ok": true
+  },
+  {
+   "name": "K4 four devotees race for the last one room: exactly one wins",
+   "ok": true
+  },
+  {
+   "name": "K5 sending the same request twice gives the same booking, not two",
+   "ok": true
+  },
+  {
+   "name": "K6 the counter is refused too on a full night and the page can say which nights are full",
+   "ok": true
+  },
+  {
+   "name": "K7 a past date, a stay longer than the limit and too many guests are all refused with a reason",
+   "ok": true
+  },
+  {
+   "name": "K8 asking for more rooms than the limit allows is refused",
+   "ok": true
+  },
+  {
+   "name": "K9 an unknown reference and a booking number used as a reference are both not verified (404)",
+   "ok": true
+  },
+  {
+   "name": "K10 the public check page shows temple, number, dates and status and no guest, phone or amount",
+   "ok": false,
+   "info": "Booking verified\n\nStay completed. This room booking is in the temple's records.\n\nTemple\nSri Vishnu Saraswathy Temple\nBooking\nTR-KARNATAKA-000001/ACM-2026/000001\nCheck in\n2026-12-25\nCheck out\n2026-12-27\nStatus\nStay completed\n\nGuest and payment details are protected and are not shown here.\n\nSynthetic demo record: not a real booking."
+  },
+  {
+   "name": "K11 repeated guessing from one device is slowed down (429)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/accommodation/bookings"
+ ]
+}
