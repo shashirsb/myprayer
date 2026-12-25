@@ -134,7 +134,8 @@ test('housekeeping: temple isolation; temple B staff cannot see or act on temple
   }
   const pageB = await w.h.request('/temple/accommodation/housekeeping', housekeeperB);
   assert.equal(pageB.status, 200);
-  assert.ok(!pageB.text.includes('101'), 'temple B board does not list temple A rooms');
+  // A room number is its own element text; the bare digits "101" can also occur inside generated ids and times, which made this check flaky in CI.
+  assert.ok(!/>\s*101\s*</.test(pageB.text) && !/\b(Room|room)\s+101\b/.test(pageB.text), 'temple B board does not list temple A rooms');
   assert.equal((await w.h.request('/temple/accommodation/housekeeping/tasks/' + task.id, housekeeperB)).status, 404);
   const denied = (await w.h.events()).filter(e => e.action.startsWith('housekeeping.') && e.outcome === 'denied');
   assert.ok(denied.length >= 4 && denied.every(e => e.institution !== w.temple('a') || e.reason !== undefined));

@@ -1,0 +1,70 @@
+{
+ "ranAt": "2026-12-25T18:58:14.309Z",
+ "rounds": [
+  "409/409/201",
+  "201/409/409",
+  "409/201/409",
+  "201/409/409"
+ ],
+ "results": [
+  {
+   "name": "S0 the booking form lists the kinds of room for both devices",
+   "ok": true
+  },
+  {
+   "name": "A1 round 1: exactly one of two front desk devices and one devotee gets the last Standard room",
+   "ok": true
+  },
+  {
+   "name": "A2 round 2: exactly one of two front desk devices and one devotee gets the last Standard room",
+   "ok": true
+  },
+  {
+   "name": "A3 round 3: exactly one of two front desk devices and one devotee gets the last Standard room",
+   "ok": true
+  },
+  {
+   "name": "A4 round 4: exactly one of two front desk devices and one devotee gets the last Standard room",
+   "ok": true
+  },
+  {
+   "name": "B1 dormitory round 1: seven of eight beds taken, two devices race for the last bed, one wins",
+   "ok": true
+  },
+  {
+   "name": "B2 dormitory round 2: seven of eight beds taken, two devices race for the last bed, one wins",
+   "ok": true
+  },
+  {
+   "name": "C0 two Family bookings on consecutive nights (two rooms in all)",
+   "ok": true
+  },
+  {
+   "name": "C1 an extension and a new booking race for the same night: one wins, the other is told",
+   "ok": true
+  },
+  {
+   "name": "D0 a Basic room is booked for today",
+   "ok": true
+  },
+  {
+   "name": "D1 the guest is checked in and out in one go",
+   "ok": true
+  },
+  {
+   "name": "D2 giving all three Basic rooms to the next guest today is refused while room 1 is not cleaned and checked (rooms_not_ready)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings"
+ ]
+}

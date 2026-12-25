@@ -2,7 +2,7 @@
 // evidence; uniqueness is enforced by partial unique indexes from the shared declaration in hospitality-store.ts. Inventory counters are
 // updated only at the version that was read, and a concurrent writer of the same counter document makes MongoDB raise a write conflict that
 // aborts and retries the whole transaction, so availability is re-read and overbooking is impossible.
-import { MongoServerError } from 'mongodb';
+import { Long, MongoServerError } from 'mongodb';
 import type { ClientSession, Collection, Db, Document } from 'mongodb';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { mongoFilter } from './funds-mongo.ts';
@@ -39,7 +39,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   govActualMaps: 'governance_actual_maps', govMartRuns: 'governance_mart_runs', payrollTransmissions: 'governance_payroll_transmissions',
   successions: 'identity_successions', accessReviews: 'identity_access_reviews', offboardings: 'identity_offboardings',
   ovPacks: 'oversight_packs', ovDisclosures: 'oversight_disclosures', ovAccessReviews: 'oversight_access_reviews',
-  moduleRequests: 'registry_module_requests', moduleImpacts: 'registry_module_impacts', templeProfiles: 'registry_temple_profiles', templeLogos: 'registry_temple_logos',
+  moduleRequests: 'registry_module_requests', moduleImpacts: 'registry_module_impacts', templeProfiles: 'registry_temple_profiles', templeLogos: 'registry_temple_logos', stayChanges: 'stay_changes',
   festivalBroadcasts: 'festival_broadcasts', festivalAnnouncements: 'festival_announcements', festivalPriceLists: 'festival_price_lists', festivalSales: 'festival_sales',
   festivalCounterCloses: 'festival_counter_closes', festivalJournal: 'festival_journal', festivalFeeds: 'festival_feeds', festivalFeedReadings: 'festival_feed_readings',
   festivalCalendarReviews: 'festival_calendar_reviews', festivalForecasts: 'festival_forecasts', festivalReferrals: 'festival_referrals',
@@ -155,8 +155,13 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
       return (await coll(kind).updateMany(filter, change, { session })).matchedCount;
     },
     async nextNumber(institution, series) {
-      const next = await counters.findOneAndUpdate({ _id: institution + '|' + series }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session });
-      return next!.seq;
+      // 64-bit counter: MongoDB refuses an $inc past 2^63-1 and a number past 2^53-1 is refused here, so a series never wraps or repeats (Phase 5).
+      const next = await counters.findOneAndUpdate({ _id: institution + '|' + series }, { $inc: { seq: Long.fromNumber(1) } },
+        { upsert: true, returnDocument: 'after', promoteLongs: false, session }).catch(error => { throw /Failed to apply \$inc/.test(String((error as Error)?.message)) ? new Error('receipt_series_exhausted') : error; });
+      const seq = next!.seq as unknown;
+      const value = Long.isLong(seq) ? seq.toBigInt() : BigInt(seq as number);
+      if (value < 1n || value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('receipt_series_exhausted');
+      return Number(value);
     },
     async append(event) { await evidence.append(event, session); },
   });

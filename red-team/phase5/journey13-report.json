@@ -1,0 +1,81 @@
+{
+ "ranAt": "2026-12-25T19:29:37.882Z",
+ "results": [
+  {
+   "name": "A1 three future stays are booked at the Saraswathy Guest House (two in the closing days, one after)",
+   "ok": true
+  },
+  {
+   "name": "B1 the administrator sees the closure page with a clear promise that nothing is cancelled by asking",
+   "ok": true
+  },
+  {
+   "name": "B2 the administrator asks to close the guest house for three days",
+   "ok": true
+  },
+  {
+   "name": "B3 nothing is cancelled while the ask waits: the stays are still confirmed",
+   "ok": true
+  },
+  {
+   "name": "B4 the EO approves the closure (the EO decides it; the administrator cannot)",
+   "ok": true
+  },
+  {
+   "name": "B5 two stays inside the closed days are listed with room, dates and refund; the stay after is not",
+   "ok": true
+  },
+  {
+   "name": "C1 a new booking inside the closed days is refused (closed_for_dates)",
+   "ok": true
+  },
+  {
+   "name": "E1 the EO tells the guests (simulated SMS, nothing real is sent)",
+   "ok": true
+  },
+  {
+   "name": "E2 the guests are marked as told",
+   "ok": true
+  },
+  {
+   "name": "D0 each confirmed stay offers other kinds of room, and says when the price differs",
+   "ok": true
+  },
+  {
+   "name": "D1 moving to a kind of room with a different price is refused, nothing changes (price_differs); a same-price move is covered by the unit test",
+   "ok": true
+  },
+  {
+   "name": "D2 the administrator cancels one stay with a refund because the guest asked",
+   "ok": true
+  },
+  {
+   "name": "D2b and the other one the same way",
+   "ok": true
+  },
+  {
+   "name": "D3 the page shows the refund due and no stay is left unresolved",
+   "ok": true
+  },
+  {
+   "name": "E3 the DC page shows the closure in its dashboard",
+   "ok": true
+  },
+  {
+   "name": "E4 the EO opens the guest house again and new bookings are accepted",
+   "ok": true
+  },
+  {
+   "name": "E5 a booking inside the old closed days is accepted after reopening",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "pageerror https://localhost:8232/temple/accommodation/bookings/e0a6a9f2-08fe-40d8-844e-312e77ada94d DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/4eceb2a6-9b64-48a8-8797-9ec78450d7a9 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/7ee65aa3-8e5a-45a0-a36a-e0d9a7ea9241 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/closures/resolve",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/de820435-59e0-441b-961d-06fd8ac6f236 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
+ ]
+}

@@ -1,0 +1,65 @@
+{
+ "ranAt": "2026-12-25T18:51:23.282Z",
+ "results": [
+  {
+   "name": "H1 front desk books Basic three days ahead",
+   "ok": true
+  },
+  {
+   "name": "H2 the booking page says before the arrival day the full amount is refundable, with the rules version",
+   "ok": true
+  },
+  {
+   "name": "H3 cancelling before the arrival day records a refund due of the full amount",
+   "ok": true
+  },
+  {
+   "name": "H4 the administrator asks for new cancellation rules (arrival day refunded)",
+   "ok": true
+  },
+  {
+   "name": "H5 EO then DC approve the new rules",
+   "ok": true
+  },
+  {
+   "name": "H6 the page shows version 1 in force with the arrival day now refunded",
+   "ok": true
+  },
+  {
+   "name": "H7 a booking made under the old rules keeps them (the old booking still shows its own rules version)",
+   "ok": true
+  },
+  {
+   "name": "H8 a new booking for today shows the new rule: arrival day is a full refund, rules version 1",
+   "ok": true
+  },
+  {
+   "name": "H9 the administrator cancels for the temple (closure): full refund, rooms released",
+   "ok": true
+  },
+  {
+   "name": "H10 the refunds report lists both cancellations with the rules version and what is owed",
+   "ok": true
+  },
+  {
+   "name": "H11 all fifteen accommodation reports open as a page, a CSV and an A4 print without a phone number",
+   "ok": true
+  },
+  {
+   "name": "H12 a front-desk worker without report access is refused the reports",
+   "ok": true
+  },
+  {
+   "name": "H13 four reports saved as A4 PDFs from the print pages",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "pageerror https://localhost:8232/temple/accommodation/bookings/6936729c-ec51-42ac-9c32-c15a283c1fac DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/f28cb6b3-b608-477d-badd-91bc4bc0e56f DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/f28cb6b3-b608-477d-badd-91bc4bc0e56f DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/7e0a34c0-2734-4664-adc0-120dc3e91ca9 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/7e0a34c0-2734-4664-adc0-120dc3e91ca9 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "404 https://localhost:8232/temple/stay-reports?kind=register&from=2026-12-24&to=2027-01-02&format=csv"
+ ]
+}

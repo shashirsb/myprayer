@@ -13,7 +13,7 @@ export type ApprovalModule = { key: string; label: string; prefixes: string[] };
 export const approvalModules: ApprovalModule[] = [
   { key: 'ticketing', label: 'E-tickets, darshan and seva', prefixes: ['ticketing', 'catalogue', 'refund', 'queue'] },
   { key: 'donations', label: 'Donations and hundi', prefixes: ['funds', 'hundi', 'giving', 'receipt', 'bank', 'upi'] },
-  { key: 'accommodation', label: 'Accommodation', prefixes: ['accommodation', 'housekeeping', 'hospitality'] },
+  { key: 'accommodation', label: 'Accommodation', prefixes: ['accommodation', 'housekeeping', 'hospitality', 'stay'] },
   { key: 'prasada', label: 'Food and prasada', prefixes: ['prasada', 'kitchen', 'hospitality'] },
   { key: 'procurement', label: 'Procurement and stores', prefixes: ['procurement', 'stores', 'maintenance'] },
   { key: 'assets', label: 'Assets and maintenance', prefixes: ['assets'] },

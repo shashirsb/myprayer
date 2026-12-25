@@ -27,6 +27,8 @@ import { amenityKindLabels } from './amenities-policy.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import type { TempleRecord } from './registry.ts';
 import { buildFundReport } from './fund-reports.ts';
+import { buildStayReport, buildDashTemple } from './stay-reports.ts';
+import type { DashTemple, StayReport, StayReportData, StayReportKind } from './stay-reports.ts';
 import type { FundReport, FundReportData, FundReportKind } from './fund-reports.ts';
 
 // Temple-side read powers: EO and administrator (operations), accountant (reconcile), finance approver (approval, read rule). Audit powers are
@@ -184,7 +186,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     if (p.types.includes('room')) {
       const list = await store.find('bookings', { institution, businessDay: { $gte: p.from, $lte: p.to } }, sourceLimit);
       truncated ||= list.length >= sourceLimit;
-      for (const b of list.filter(b => b.status !== 'expired' && b.status !== 'awaiting_payment')) rows.push(row({ module: 'accommodation', type: 'room', typeLabel: 'Room bookings', item: b.roomTypeName,
+      for (const b of list.filter(b => b.status !== 'expired' && b.status !== 'awaiting_payment' && !(b.payment?.mode === 'online' && !b.payment.capturedAt))) rows.push(row({ module: 'accommodation', type: 'room', typeLabel: 'Room bookings', item: b.roomTypeName,
         number: b.number, at: b.bookedAt, day: b.businessDay, quantity: b.rooms * Math.max(1, b.nights.length), amountMinor: b.charge === 'paid' ? b.payment?.amountMinor ?? b.amountMinor : 0,
         refundMinor: b.cancelled?.refundDueMinor ?? 0, status: b.status === 'cancelled' ? (b.cancelled?.refundDueMinor ? 'refunded' : 'cancelled') : 'completed',
         netMinor: b.status === 'cancelled' ? (b.charge === 'paid' ? (b.payment?.amountMinor ?? b.amountMinor) - (b.cancelled?.refundDueMinor ?? 0) : 0) : undefined,
@@ -468,6 +470,53 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const report = buildFundReport(kind, data);
       await store.record(core.event(op, 'allowed', place, t.id, { kind, from, to, rows: report.rows.length }));
       return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
+    },
+    // Accommodation reports (src/stay-reports.ts): one read of the temple's own booking, room and housekeeping records for a period; temple staff only.
+    async stayReport(session: string, kind: StayReportKind, from: string, to: string, facilityId?: string): Promise<{ report: StayReport; data: StayReportData; by: string; facilities: { id: string; name: string }[]; facility: { id: string; name: string } | null }> {
+      const op = await operation(session, 'reports.stays.read');
+      const a = op.actor.assignment;
+      if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      const inst = { institution: t.id };
+      const facilityRows = await store.find('facilities', inst, 500);
+      const [bookings0, roomTypes0, rooms0, tasks0, blocks0] = await Promise.all([store.find('bookings', inst, sourceLimit), store.find('roomTypes', inst, 1000), store.find('rooms', inst, 5000), store.find('tasks', inst, sourceLimit), store.find('blocks', inst, 2000)]);
+      // One guest house only, when asked: its bookings, kinds of room, rooms and their tasks and holds (the figures of the whole temple stay the sum of its guest houses).
+      const chosen = facilityId ? facilityRows.find(f => f.id === facilityId) ?? null : null;
+      if (facilityId && !chosen) return refuse(op, 'facility_not_found', 404);
+      const typeIds = new Set(roomTypes0.filter(r => !chosen || r.facilityId === chosen.id).map(r => r.id));
+      const roomTypes = roomTypes0.filter(r => typeIds.has(r.id)), bookings = bookings0.filter(b => !chosen || b.facilityId === chosen.id);
+      const rooms = rooms0.filter(r => typeIds.has(r.roomTypeId)), roomIds = new Set(rooms.map(r => r.id));
+      const tasks = chosen ? tasks0.filter(x => !(x as { roomId?: string }).roomId || roomIds.has((x as { roomId?: string }).roomId!)) : tasks0, blocks = chosen ? blocks0.filter(x => typeIds.has((x as { roomTypeId?: string }).roomTypeId ?? '')) : blocks0;
+      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'accommodation-administrator', 'accommodation-supervisor', 'accommodation-worker', 'housekeeper', 'maintenance-worker', 'maintenance-supervisor']).catch(() => ({} as Record<string, { name: string; personId?: string; login?: string }[]>));
+      const people = new Map<string, string>();
+      for (const list of Object.values(holders ?? {})) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
+      const data: StayReportData = { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: op.at.toISOString(), today: istDay(op.at), bookings, roomTypes, rooms, tasks, blocks,
+        names: id => people.get(id) ?? 'A staff member', truncated: bookings.length >= sourceLimit };
+      const report = buildStayReport(kind, data);
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'accommodation', kind, from, to, rows: report.rows.length }));
+      return { report, data, by: people.get(op.actor.personId) ?? 'Staff', facilities: facilityRows.filter(f => f.status === 'active').map(f => ({ id: f.id, name: f.name })), facility: chosen ? { id: chosen.id, name: chosen.name } : null };
+    },
+    // Accommodation dashboard (Phase 5 round 2): the temple's own picture for its Executive Officer, or one line per temple for the District Commissioner. Read only.
+    async stayDashboard(session: string): Promise<{ level: 'temple' | 'jurisdiction'; today: string; generatedAt: string; temples: DashTemple[] }> {
+      const op = await operation(session, 'reports.stays.dashboard');
+      const a = op.actor.assignment, today = istDay(op.at);
+      const load = async (t: { id: string; name: string }) => {
+        const inst = { institution: t.id };
+        const [bookings, roomTypes, tasks, changes] = await Promise.all([store.find('bookings', inst, sourceLimit), store.find('roomTypes', inst, 1000), store.find('tasks', inst, sourceLimit), store.find('stayChanges', inst, 1000)]);
+        return buildDashTemple({ temple: t, today, bookings, roomTypes, tasks, changes });
+      };
+      if (a && assignmentWorkspace(a.role) === 'ministry') {
+        if (!grantedPermissions(a).some(x => [...ministryReadPermissions, 'registry.approve'].includes(x))) return refuse(op, 'permission_denied', 403);
+        const temples = (await templesInScope(op)).filter(t => true);
+        const lines: DashTemple[] = [];
+        for (const t of temples) if ((await core.moduleOf(t.id, 'accommodation')).state === 'active') lines.push(await load(t));
+        await store.record(core.event(op, 'allowed', { id: a.institution ?? 'ministry', jurisdiction: a.jurisdiction } as never, a.institution ?? 'ministry', { module: 'accommodation', dashboard: 'jurisdiction', temples: lines.length }));
+        return { level: 'jurisdiction', today, generatedAt: op.at.toISOString(), temples: lines };
+      }
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      const line = await load(t);
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'accommodation', dashboard: 'temple' }));
+      return { level: 'temple', today, generatedAt: op.at.toISOString(), temples: [line] };
     },
     // Reports today: what came in and went out today and so far this month, per module, with the seva and darshan tickets of the day. Temple staff only (a
     // Ministry officer reads the summary of one temple at a time, never the day's lines). One evidenced read with counts and totals.

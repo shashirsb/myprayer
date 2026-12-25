@@ -15,11 +15,15 @@ import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import type { TempleRecord } from './registry.ts';
 import { nightKey } from './hospitality-store.ts';
-import type { Facility, HistoryEntry, HospitalityStore, HospitalityTx, RoomBlock, RoomBooking, RoomType } from './hospitality-store.ts';
+import type { Facility, HistoryEntry, HospitalityStore, HospitalityTx, RoomBlock, RoomBooking, RoomType, StayReceipt } from './hospitality-store.ts';
 import { istDay, shiftOf } from './settlement.ts';
-import { postPayment, postRefundDue } from './hospitality-accounts.ts';
+import { placeSeatsFor } from './roles.ts';
+import { postDepositDeduction, postDepositHeld, postDepositReturned, postPayment, postRefundDue } from './hospitality-accounts.ts';
 import { openOrder } from './hospitality-payments.ts';
 import { occupyRooms, turnover, unreadyTonight } from './housekeeping.ts';
+import { activeCancelPolicy, activeChannelLimits, activeDeposit, refundFor } from './stay-governance.ts';
+import { newVerifyRef } from './fund-core.ts';
+import { defaultCancelRules } from './hospitality-store.ts';
 
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
 const nightsOf = (checkIn: string, checkOut: string) => Array.from({ length: daysBetween(checkIn, checkOut) }, (_, i) => addDays(checkIn, i));
@@ -43,6 +47,59 @@ export async function adjustNights(tx: HospitalityTx, roomType: RoomType, nights
   // Serializes every inventory change of this room type (bookings, releases, blocks, unit changes).
   if (!await tx.update('roomTypes', roomType.id, { version: fresh.version }, { version: fresh.version + 1 })) throw new Retry();
 }
+
+// ---- Rolling 24-hour day (Phase 5 round 2). A rolling stay holds a room from its allotment time for 24 hours a night, plus the cleaning gap; capacity is checked by time overlap, not by calendar night. ----
+const IST_OFFSET = '+05:30';
+const hhmmOk = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const rollingStart = (day: string, time: string) => new Date(`${day}T${time}:00${IST_OFFSET}`).getTime();
+const eoSeatAt = (op: { actor: { assignment?: unknown } }, institution: string) => (op.actor.assignment ? placeSeatsFor(op.actor.assignment as Parameters<typeof placeSeatsFor>[0]).some(x => x.institution === institution && x.role === 'executive-officer' && !x.delegation) : false);
+// Calendar nights a booking holds in the counters: none for a rolling stay (it is held by time).
+export const holdNights = (b: { rolling?: unknown }, nights: string[]) => b.rolling ? [] : nights;
+// A rolling stay that ends early frees the room from now (the cleaning gap still follows).
+export const endRolling = (b: { rolling?: { startAt: string; endAt: string; turnaroundMinutes: number; arrivalTime: string } }, at: string) =>
+  b.rolling && Date.parse(at) < Date.parse(b.rolling.endAt) ? { rolling: { ...b.rolling, endAt: at } } : {};
+const ACTIVE_STAYS = ['awaiting_payment', 'confirmed', 'checked_in'];
+// Refuse when this window would put more rooms on the room type than it has units (other stays by time; blocks by the calendar days the window touches). Runs inside the transaction that serializes the room type.
+export async function rollingFits(tx: HospitalityTx, rt: RoomType, startAt: number, endAt: number, turnaround: number, rooms: number, excludeId?: string) {
+  const busyUntil = endAt + turnaround * 60000;
+  const others = (await tx.find('bookings', { institution: rt.institution, roomTypeId: rt.id })).filter(b => b.rolling && ACTIVE_STAYS.includes(b.status) && b.id !== excludeId);
+  const windows = others.map(b => ({ s: Date.parse(b.rolling!.startAt), e: Date.parse(b.rolling!.endAt) + b.rolling!.turnaroundMinutes * 60000, rooms: b.rooms }))
+    .filter(w => w.s < busyUntil && w.e > startAt);
+  // Peak load is reached at some window's start (or at the new start); check each.
+  const points = [startAt, ...windows.map(w => w.s).filter(t => t > startAt && t < busyUntil)];
+  let peak = 0;
+  for (const t of points) peak = Math.max(peak, windows.filter(w => w.s <= t && w.e > t).reduce((s, w) => s + w.rooms, 0));
+  let blocked = 0;
+  const days = new Set<string>();
+  for (let t = startAt; t < busyUntil; t += 3600000) days.add(new Date(t + 19800000).toISOString().slice(0, 10));
+  for (const date of days) blocked = Math.max(blocked, (await tx.get('nights', nightKey(rt.id, date)))?.blocked ?? 0);
+  if (peak + blocked + rooms > rt.units) throw new Refusal('no_availability', 409, { available: Math.max(rt.units - peak - blocked, 0), requested: rooms });
+}
+
+// ---- Closures (Phase 5 round 2): a guest house or some kinds of room are closed for [from, to). New sales, extensions and moves into the closed days are refused; stays already booked become cases the temple resolves one by one. ----
+type StayChangeRow = { id: string; kind: string; status: string; payload: Record<string, unknown> };
+export const activeClosures = async (reader: Pick<HospitalityTx, 'find'>, institution: string) =>
+  (await reader.find('stayChanges', { institution, kind: 'closure' })).filter(c => c.status === 'approved' && !c.payload.reopened) as StayChangeRow[];
+const closureCovers = (c: StayChangeRow, roomTypeId: string, firstDay: string, endExclusive: string) =>
+  (c.payload.roomTypes as string[]).includes(roomTypeId) && firstDay < String(c.payload.to) && endExclusive > String(c.payload.from);
+export async function refuseIfClosed(reader: Pick<HospitalityTx, 'find'>, institution: string, roomTypeId: string, firstDay: string, endExclusive: string) {
+  const hit = (await activeClosures(reader, institution)).find(c => closureCovers(c, roomTypeId, firstDay, endExclusive));
+  if (hit) throw new Refusal('closed_for_dates', 409, { from: String(hit.payload.from), to: String(hit.payload.to) });
+}
+// Stays a closure touches (confirmed, unpaid hold or in the house) and what is still unresolved: those still on a closed kind of room inside the closed days.
+export function closureAffected(c: StayChangeRow, bookings: RoomBooking[]) {
+  const ids = c.payload.roomTypes as string[], from = String(c.payload.from), to = String(c.payload.to);
+  return bookings.filter(b => ids.includes(b.roomTypeId) && ['awaiting_payment', 'confirmed', 'checked_in'].includes(b.status) && b.checkIn < to && b.checkOut > from);
+}
+export const closureCaseLine = (b: RoomBooking) => ({ id: b.id, number: b.number, status: b.status, checkIn: b.checkIn, checkOut: b.checkOut, rooms: b.rooms, guests: b.guests, roomType: b.roomTypeName,
+  facility: b.facilityName, guest: b.guestDisplay, paidMinor: b.payment ? b.amountMinor : 0, amountMinor: b.amountMinor, online: b.payment?.mode === 'online', notified: !!b.history.find(h => h.action === 'closure_notified') });
+
+// A receipt for money that came in or went back, numbered in the temple's own accommodation series (never the booking series, never wrapping).
+export async function issueStayReceipt(tx: HospitalityTx, b: { institution: string; registryCode: string }, r: { kind: StayReceipt['kind']; amountMinor: number; mode: string; by: string; at: string; reference?: string }): Promise<StayReceipt> {
+  const series = 'ACR-' + istDay(new Date(r.at)).slice(0, 4);
+  const seq = await tx.nextNumber(b.institution, series).catch(error => { throw (error as Error)?.message === 'receipt_series_exhausted' ? new Refusal('receipt_series_exhausted', 409, { series }) : error; });
+  return { number: `${b.registryCode}/${series}/${String(seq).padStart(10, '0')}`, series, seq, kind: r.kind, amountMinor: r.amountMinor, mode: r.mode, at: r.at, by: r.by, ...(r.reference ? { reference: r.reference } : {}), copies: 0 };
+}
 export type AccommodationHooks = {
   // After a cancellation commits (online refunds through the provider).
   onCancelled?: (booking: RoomBooking) => Promise<unknown>;
@@ -63,11 +120,23 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
     const dates = Array.from({ length: days }, (_, i) => addDays(from, i));
     const nights = await store.find('nights', { institution, date: { $gte: dates[0], $lte: dates.at(-1)! } }, 20000);
     const unready = new Map(dates.includes(today) ? await Promise.all(roomTypes.map(async t => [t.id, await unreadyTonight(store, t, today)] as const)) : []);
+    // Rolling guest houses: booked rooms are the stays holding the room at the usual check-in time of that day (src: rollingFits).
+    const facilities = await store.find('facilities', { institution }, 500);
+    const rollingBookings = facilities.some(f => f.dayModel?.mode === 'rolling') ? (await store.find('bookings', { institution }, 20000)).filter(b => b.rolling && ACTIVE_STAYS.includes(b.status)) : [];
+    const heldAt = (t: RoomType, date: string) => {
+      const f = facilities.find(x => x.id === t.facilityId);
+      if (f?.dayModel?.mode !== 'rolling') return null;
+      const at = rollingStart(date, f.dayModel.checkInTime);
+      return rollingBookings.filter(b => b.roomTypeId === t.id && Date.parse(b.rolling!.startAt) <= at && Date.parse(b.rolling!.endAt) + b.rolling!.turnaroundMinutes * 60000 > at).reduce((s, b) => s + b.rooms, 0);
+    };
+    const closures = await activeClosures(store, institution);
     return roomTypes.map(t => ({ roomType: t, nights: dates.map(date => {
-      const n = nights.find(x => x.roomTypeId === t.id && x.date === date);
+      const n0 = nights.find(x => x.roomTypeId === t.id && x.date === date);
+      const rollingHeld = heldAt(t, date);
+      const n = rollingHeld === null ? n0 : { booked: rollingHeld, blocked: n0?.blocked ?? 0 };
       const notReady = date === today ? unready.get(t.id) ?? 0 : 0;
       return { date, booked: n?.booked ?? 0, blocked: n?.blocked ?? 0, ...(notReady ? { notReady } : {}),
-        available: t.status === 'active' ? Math.max(t.units - (n?.booked ?? 0) - (n?.blocked ?? 0) - notReady, 0) : 0 };
+        available: t.status === 'active' && !closures.some(c => closureCovers(c, t.id, date, addDays(date, 1))) ? Math.max(t.units - (n?.booked ?? 0) - (n?.blocked ?? 0) - notReady, 0) : 0 };
     }) }));
   }
   async function bookingIn(op: Operation, id: unknown, permissions: string[], extra?: Record<string, unknown>) {
@@ -108,7 +177,15 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const name = text(body.name, 3, 80), location = text(body.location, 3, 120);
       const invalid = !code ? 'invalid_code' : !name ? 'invalid_name' : !location ? 'invalid_location' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
-      const facility: Facility = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, name: name!, location: location!, status: 'active',
+      // Red Team Phase 5 P5-D02: the same guest house name twice made two identical choices at the front desk.
+      if ((await store.find('facilities', { institution: temple.id }, 500)).some(f => f.status === 'active' && f.name.trim().toLowerCase() === name!.trim().toLowerCase())) return refuse(op, 'name_taken', 409, place, undefined, { field: 'name' });
+      // Phase 5: the day model. Fixed (default 12:00 to 12:00) or a rolling 24 hours from check-in with a turnaround gap before the next guest.
+      const dm = body.dayModel && typeof body.dayModel === 'object' ? body.dayModel as Record<string, unknown> : null;
+      const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+      const dayModel = !dm ? { mode: 'fixed' as const, checkInTime: '12:00', checkOutTime: '12:00', turnaroundMinutes: 60 } : {
+        mode: dm.mode === 'rolling' ? 'rolling' as const : 'fixed' as const, checkInTime: String(dm.checkInTime ?? '12:00'), checkOutTime: String(dm.checkOutTime ?? dm.checkInTime ?? '12:00'), turnaroundMinutes: Number(dm.turnaroundMinutes ?? 60) };
+      if (!hhmm.test(dayModel.checkInTime) || !hhmm.test(dayModel.checkOutTime) || !Number.isInteger(dayModel.turnaroundMinutes) || dayModel.turnaroundMinutes < 0 || dayModel.turnaroundMinutes > 480) return refuse(op, 'invalid_day_model', 400, place, undefined, { field: 'dayModel' });
+      const facility: Facility = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, name: name!, location: location!, status: 'active', dayModel,
         createdBy: op.actor.personId, createdAt: op.at.toISOString(), ...synthetic(op) };
       return guarded(op, place, facility.id, async tx => {
         await activeIn(tx, temple.id, 'accommodation', ['not_requested', 'suspended']);
@@ -125,12 +202,19 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const name = text(body.name, 3, 80);
       const units = Number(body.units), maxGuests = Number(body.maxGuests);
       const charge = body.charge === 'free' || body.charge === 'paid' ? body.charge : null;
-      const invalid = !facility || facility.institution !== temple.id || facility.status !== 'active' ? 'facility_not_found' : !code ? 'invalid_code' : !name ? 'invalid_name'
-        : !Number.isInteger(units) || units < 1 || units > 500 ? 'invalid_units' : !Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 20 ? 'invalid_max_guests' : !charge ? 'invalid_charge' : null;
+      const climate = body.climate === 'ac' || body.climate === 'non_ac' ? body.climate : body.climate === undefined || body.climate === '' ? undefined : null;
+      const sold = body.sold === 'bed' ? 'bed' as const : body.sold === undefined || body.sold === '' || body.sold === 'room' ? 'room' as const : null;
+      const amenities = body.amenities === undefined || body.amenities === '' ? undefined : text(body.amenities, 2, 200);
+      const accessible = body.accessible === true || body.accessible === 'true' || body.accessible === 'on';
+      const invalid = !facility || facility.institution !== temple.id || facility.status !== 'active' ? 'facility_not_found' : !code ? 'invalid_code' : !name ? 'invalid_name' : climate === null ? 'invalid_climate' : !sold ? 'invalid_sold' : amenities === null ? 'invalid_amenities'
+        : sold === 'bed' && maxGuests !== 1 ? 'bed_needs_one_guest' : !Number.isInteger(units) || units < 1 || units > 500 ? 'invalid_units' : !Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 20 ? 'invalid_max_guests' : !charge ? 'invalid_charge' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
+      // P5-D02: one kind of room name per guest house.
+      if ((await store.find('roomTypes', { institution: temple.id }, 1000)).some(t => t.facilityId === facility!.id && t.status === 'active' && t.name.trim().toLowerCase() === name!.trim().toLowerCase())) return refuse(op, 'name_taken', 409, place, undefined, { field: 'name' });
       const at = op.at.toISOString();
       const roomType: RoomType = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, facilityId: facility!.id, code: code!, name: name!, units, maxGuests, charge: charge!,
-        status: 'active', version: 1, createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { units, maxGuests, charge: charge! })], ...synthetic(op) };
+        status: 'active', version: 1, createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { units, maxGuests, charge: charge! })], ...synthetic(op),
+        ...(climate ? { climate } : {}), sold: sold!, ...(accessible ? { accessible: true } : {}), ...(amenities ? { amenities } : {}) };
       return guarded(op, place, roomType.id, async tx => {
         await activeIn(tx, temple.id, 'accommodation', ['not_requested', 'suspended']);
         if (await tx.insert('roomTypes', roomType) === 'duplicate') throw new Refusal('code_taken', 409);
@@ -219,7 +303,8 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const guestRaw = body.guest && typeof body.guest === 'object' && !Array.isArray(body.guest) ? body.guest as Record<string, unknown> : {};
       const name = text(guestRaw.name, 2, 80);
       const phone = typeof guestRaw.phone === 'string' ? guestRaw.phone.replace(/[\s-]/g, '') : '';
-      const A = policy.accommodation;
+      const A0 = policy.accommodation; const CL = pub ? { maxNights: A0.maxNights, maxRooms: A0.maxRoomsPerBooking } : await activeChannelLimits(store, temple.id, { maxNights: A0.maxNights, maxRooms: A0.maxRoomsPerBooking });
+      const A = { ...A0, maxNights: CL.maxNights, maxRoomsPerBooking: CL.maxRooms };
       const invalid = !requestKey ? 'request_key_required' : !roomType || roomType.institution !== temple.id || roomType.status !== 'active' ? 'room_type_not_found'
         : !checkIn || !checkOut || checkOut <= checkIn ? 'invalid_dates' : checkIn < today ? 'arrival_in_past' : daysBetween(today, checkIn) > A.advanceDays ? 'beyond_booking_window'
         : daysBetween(checkIn, checkOut) > A.maxNights ? 'too_many_nights' : !Number.isInteger(rooms) || rooms < 1 || rooms > A.maxRoomsPerBooking ? 'invalid_rooms'
@@ -228,7 +313,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const nights = nightsOf(checkIn!, checkOut!);
       const station = op.actor.assignment?.station;
       const rawPayment = body.payment && typeof body.payment === 'object' && !Array.isArray(body.payment) ? body.payment as Record<string, unknown> : {};
-      const print = fingerprint({ roomType: roomType!.id, checkIn, checkOut, rooms, guests, name, phone, mode: String(rawPayment.mode ?? ''), reference: String(rawPayment.reference ?? '').trim() });
+      const print = fingerprint({ roomType: roomType!.id, checkIn, checkOut, rooms, guests, name, phone, arrival: String(body.arrivalTime ?? ''), mode: String(rawPayment.mode ?? ''), reference: String(rawPayment.reference ?? '').trim() });
       return guarded(op, place, requestKey!, async tx => {
         await activeIn(tx, temple.id, 'accommodation');
         const now = tx.now(), at = now.toISOString();
@@ -239,13 +324,27 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           await tx.append(event(op, 'allowed', place, existing.id, { number: existing.number, replayed: true, amountMinor: existing.amountMinor }));
           return { booking: existing, replayed: true };
         }
+        await refuseIfClosed(tx, temple.id, roomType!.id, checkIn!, checkOut!);
         const nightlyRates = [] as RoomBooking['nightlyRates'];
         if (roomType!.charge === 'paid') for (const date of nights) {
           const rate = await core.rateOn(tx, roomType!.id, date);
           if (!rate) throw new Refusal('rate_not_approved', 409, { date });
           nightlyRates.push({ date, amountMinor: rate.amountMinor * rooms, rateId: rate.id });
         }
-        const amountMinor = nightlyRates.reduce((s, n) => s + n.amountMinor, 0);
+        const fullMinor = nightlyRates.reduce((s, n) => s + n.amountMinor, 0);
+        // Phase 5: a complimentary or concession stay is made only from an approved request (src/stay-governance.ts) that names this exact stay; its value is reported apart and never collected.
+        let comp: RoomBooking['complimentary'] | undefined;
+        const compId = !pub && typeof body.complimentary === 'string' && uuidPattern.test(body.complimentary) ? body.complimentary : null;
+        if (!pub && body.complimentary !== undefined && !compId) throw new Refusal('complimentary_not_approved', 409);
+        if (compId) {
+          const ch = await tx.get('stayChanges', compId);
+          if (!ch || ch.institution !== temple.id || ch.kind !== 'complimentary' || ch.status !== 'approved') throw new Refusal('complimentary_not_approved', 409);
+          const q = ch.payload as Record<string, unknown>;
+          if (q.roomType !== roomType!.id || q.checkIn !== checkIn || q.checkOut !== checkOut || q.rooms !== rooms || q.guests !== guests || q.guestName !== name || q.guestPhone !== phone) throw new Refusal('complimentary_mismatch', 409);
+          comp = { changeId: ch.id, valueMinor: Number(q.valueMinor), kind: q.concession === 'concession' ? 'concession' : 'free' };
+          if (comp.valueMinor > fullMinor) throw new Refusal('complimentary_mismatch', 409);
+        }
+        const amountMinor = fullMinor - (comp?.valueMinor ?? 0);
         // Online: the stay is held while the provider collects; offline: recorded at the counter now.
         const online = pub ? amountMinor > 0 : rawPayment.mode === 'online';
         if (online && !options.onlinePayments) throw new Refusal('online_payment_not_enabled', 409);
@@ -256,7 +355,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
         // Same-day arrival: only rooms that can be checked into today can be sold for tonight (dirty, in inspection, not yet released,
         // under maintenance or still occupied rooms cannot). Read in this transaction; every change that lowers it bumps the room type's
         // version (bookings, check-out releases, out-of-service, faults, registrations), which adjustNights below writes at the version read.
-        if (checkIn === istDay(now)) {
+        if (checkIn === istDay(now) && (await tx.get('facilities', roomType!.facilityId))?.dayModel?.mode !== 'rolling') {
           const night = await tx.get('nights', nightKey(fresh.id, checkIn));
           const notReady = await unreadyTonight(tx, fresh, checkIn);
           const available = Math.max(fresh.units - (night?.booked ?? 0) - (night?.blocked ?? 0) - notReady, 0);
@@ -264,9 +363,20 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           const counterAvailable = Math.max(fresh.units - (night?.booked ?? 0) - (night?.blocked ?? 0), 0);
           if (notReady && rooms > available) throw new Refusal(rooms <= counterAvailable ? 'rooms_not_ready' : 'no_availability', 409, { date: checkIn, available, requested: rooms, notReady });
         }
-        await adjustNights(tx, fresh, nights, 'booked', rooms);
+        const facilityRec = await tx.get('facilities', roomType!.facilityId);
+        let rolling: RoomBooking['rolling'] | undefined;
+        if (facilityRec?.dayModel?.mode === 'rolling') {
+          const arrivalTime = typeof body.arrivalTime === 'string' && body.arrivalTime ? body.arrivalTime : facilityRec.dayModel.checkInTime;
+          if (!hhmmOk.test(arrivalTime)) throw new Refusal('invalid_arrival_time', 400, { field: 'arrivalTime' });
+          const startMs = Math.max(rollingStart(checkIn!, arrivalTime), checkIn === istDay(now) ? now.getTime() : 0), endMs = rollingStart(checkIn!, arrivalTime) + nights.length * 86400000;
+          if (endMs <= startMs) throw new Refusal('invalid_arrival_time', 400, { field: 'arrivalTime' });
+          await rollingFits(tx, fresh, startMs, endMs, facilityRec.dayModel.turnaroundMinutes, rooms);
+          rolling = { startAt: new Date(startMs).toISOString(), endAt: new Date(endMs).toISOString(), turnaroundMinutes: facilityRec.dayModel.turnaroundMinutes, arrivalTime };
+          // Serializes the room type like the counters do, without touching any night.
+          await adjustNights(tx, fresh, [], 'booked', rooms);
+        } else await adjustNights(tx, fresh, nights, 'booked', rooms);
         const series = 'ACM-' + today.slice(0, 4);
-        const seq = await tx.nextNumber(temple.id, series);
+        const seq = await tx.nextNumber(temple.id, series).catch(error => { throw (error as Error)?.message === 'receipt_series_exhausted' ? new Refusal('receipt_series_exhausted', 409, { series }) : error; });
         const booking: RoomBooking = {
           id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
           number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey!, fingerprint: print,
@@ -275,7 +385,9 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           charge: roomType!.charge, nightlyRates, amountMinor, ...(payment ? { payment } : {}), status: online ? 'awaiting_payment' : 'confirmed', ...(station ? { counter: station } : {}),
           bookedBy: op.actor.personId, bookedAt: at, businessDay: today, history: [history(op, at, 'booked', { rooms, nights: nights.length })], version: 1,
           policy: { version: policy.version, source: policy.source }, ...synthetic(op),
+          cancelPolicy: await activeCancelPolicy(tx, temple.id, today), verifyRef: newVerifyRef(), ...(comp ? { complimentary: comp } : {}), ...(rolling ? { rolling } : {}),
         };
+        if (payment) booking.receipts = [await issueStayReceipt(tx, booking, { kind: 'payment', amountMinor, mode: payment.mode, by: op.actor.personId, at, ...(payment.reference ? { reference: redactText(payment.reference) } : {}) })];
         if (online) {
           const order = await openOrder(tx, { kind: 'booking', id: booking.id, number: booking.number, institution: booking.institution, jurisdiction: booking.jurisdiction,
             amountMinor, synthetic: booking.synthetic }, op.actor.personId, policy.payments.orderMinutes);
@@ -283,26 +395,69 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           booking.paymentExpiresAt = order.expiresAt;
         }
         if (await tx.insert('bookings', booking) === 'duplicate') throw new Retry();
+        if (comp && !await tx.update('stayChanges', comp.changeId, { status: 'approved' }, { status: 'used' })) throw new Refusal('complimentary_not_approved', 409);
         if (payment) await postPayment(tx, 'accommodation', booking, amountMinor, payment.mode, op.actor.personId, now);
         await tx.append(event(op, 'allowed', place, booking.id, { number: booking.number, series, seq, roomType: roomType!.id, facility: roomType!.facilityId, checkIn: checkIn!, checkOut: checkOut!,
-          nights: nights.length, rooms, guests, charge: roomType!.charge, amountMinor, rateIds: [...new Set(nightlyRates.map(n => n.rateId))],
+          nights: nights.length, rooms, guests, charge: roomType!.charge, amountMinor, rateIds: [...new Set(nightlyRates.map(n => n.rateId))], ...(comp ? { complimentary: comp.changeId, complimentaryValueMinor: comp.valueMinor } : {}),
           ...(payment ? { paymentMode: payment.mode, paymentSource: payment.source, ...(payment.reference ? { paymentReference: redactText(payment.reference) } : {}) } : {}),
           ...(online ? { paymentMode: 'online', paymentSource: 'provider', paymentOrder: booking.payment!.mode === 'online' ? booking.payment!.orderId : '' } : {}),
           ...(station ? { counter: station } : {}), shift: shiftOf(op.actor.assignment?.shift, now), businessDay: today, policy: policy.version }));
         return { booking, replayed: false };
       });
   }
-  return {
+  const verifyCalls = new Map<string, number[]>();
+  const full = {
     ...api,
+    // Public check of a booking by the private reference printed on the receipt: temple, number, dates and status only; no guest, amount or phone. Rate limited.
+    async verifyPublic(ref: string, address: string) {
+      const at = new Date(), now = at.getTime(), who = createHash('sha256').update(address || 'unknown').digest('hex').slice(0, 16);
+      const sys = (outcome: 'allowed' | 'denied', reason?: string, b?: RoomBooking) => ({ actor: 'public', actorType: 'anonymous' as const, action: 'accommodation.booking.verify', outcome, ...(reason ? { reason } : {}),
+        ...(b ? { institution: b.institution, jurisdiction: b.jurisdiction, record: b.id } : {}), correlation: randomUUID(), policyVersion: 'accommodation-1', at,
+        detail: { channel: 'public-web', referenceDigest: createHash('sha256').update(ref.slice(0, 64)).digest('hex').slice(0, 16) } });
+      const recent = (verifyCalls.get(who) ?? []).filter(t => now - t < 60_000);
+      if (recent.length >= 20) { verifyCalls.set(who, recent); await store.record(sys('denied', 'rate_limited') as never); return { limited: true as const }; }
+      recent.push(now); verifyCalls.set(who, recent);
+      if (verifyCalls.size > 20000) for (const [k, v] of verifyCalls) if (!v.some(t => now - t < 60_000)) verifyCalls.delete(k);
+      const b = /^[A-Za-z0-9_-]{24}$/.test(ref) ? (await store.find('bookings', { verifyRef: ref }, 1))[0] : undefined;
+      await store.record(sys(b ? 'allowed' : 'denied', b ? undefined : 'not_verified', b) as never);
+      if (!b) return { valid: false as const };
+      const status = b.status === 'cancelled' ? 'cancelled' as const : b.status === 'expired' ? 'expired' as const : b.status === 'checked_out' ? 'completed' as const : b.status === 'awaiting_payment' ? 'unpaid' as const : 'valid' as const;
+      return { valid: true as const, temple: b.templeName, number: b.number, checkIn: b.checkIn, checkOut: b.checkOut, status, synthetic: !!b.synthetic,
+        receipts: (b.receipts ?? []).map(r => ({ number: r.number, kind: r.kind, valid: true as const })) };
+    },
     async booking(session: string, id: string) {
       const op = await operation(session, 'accommodation.booking.read');
       const { booking, place } = await bookingIn(op, id, readPermissions, readAs(op));
       const guestDetails = P.booking.read.some(p => can(op, p, place));
       await store.record(event(op, 'allowed', place, booking.id, { number: booking.number, guestDetails }));
       const today = istDay(op.at);
-      return { booking: guestDetails ? booking : { ...booking, guest: { name: booking.guestDisplay, phone: '' } }, guestDetails, today,
+      // Phase 5: what cancelling now would refund (by the booking's own policy version), kinds of room it could move to at the same price, and the changes this person may make.
+      const refund = refundFor(booking.cancelPolicy?.rules ?? defaultCancelRules, 'cancel', today, booking.checkIn, booking.payment ? booking.amountMinor : 0, 0);
+      const live = booking.status === 'confirmed' || booking.status === 'checked_in';
+      let moveTargets: { id: string; name: string; facility: string }[] = [];
+      if (booking.status === 'confirmed' && can(op, P.booking.write, place)) {
+        const oldFull = booking.nightlyRates.reduce((s, n) => s + n.amountMinor, 0);
+        const facilities = await store.find('facilities', { institution: booking.institution }, 500);
+        for (const t of await store.find('roomTypes', { institution: booking.institution, status: 'active' }, 500)) {
+          if (t.id === booking.roomTypeId || booking.guests > booking.rooms * t.maxGuests) continue;
+          let total = 0, priced = true;
+          for (const d of booking.nights) { const r = await core.rateOn(store, t.id, d); if (t.charge === 'paid' && !r) { priced = false; break; } if (r && t.charge === 'paid') total += r.amountMinor * booking.rooms; }
+          if (priced && total === oldFull) moveTargets.push({ id: t.id, name: t.name, facility: facilities.find(f => f.id === t.facilityId)?.name ?? '' });
+        }
+      }
+      const depositSetting = await activeDeposit(store, booking.institution);
+      return { booking: guestDetails ? booking : { ...booking, guest: { name: booking.guestDisplay, phone: '' } }, guestDetails, today, depositSetting,
+        refund: { percent: refund.percent, refundMinor: refund.refundMinor, rule: refund.rule, policyVersion: booking.cancelPolicy?.version ?? 0 }, moveTargets,
         can: { checkIn: booking.status === 'confirmed' && can(op, P.booking.checkIn, place) && today >= booking.checkIn && today < booking.checkOut,
-          checkOut: booking.status === 'checked_in' && can(op, P.booking.checkOut, place), cancel: booking.status === 'confirmed' && can(op, P.booking.write, place) } };
+          checkOut: booking.status === 'checked_in' && can(op, P.booking.checkOut, place), cancel: booking.status === 'confirmed' && can(op, P.booking.write, place),
+          depositCollect: depositSetting.enabled && !booking.deposit && live && can(op, P.booking.write, place),
+          depositDeduct: booking.deposit?.status === 'held' && can(op, P.booking.write, place),
+          depositDecide: !!booking.deposit?.deductions.some(x => x.status === 'pending' || x.status === 'disputed') && (can(op, P.configure, place) || eoSeatAt(op, booking.institution)),
+          depositReturn: !!booking.deposit && booking.deposit.status === 'held' && (booking.status === 'checked_out' || booking.status === 'cancelled') && can(op, P.booking.write, place),
+          reschedule: booking.status === 'confirmed' && !booking.complimentary && can(op, P.booking.write, place),
+          extend: live && !booking.complimentary && can(op, P.booking.write, place), move: booking.status === 'confirmed' && can(op, P.booking.write, place) && moveTargets.length > 0,
+          reassign: booking.status === 'checked_in' && !!booking.roomIds?.length && can(op, P.booking.checkIn, place),
+          templeCancel: booking.status === 'confirmed' && can(op, P.configure, place), interrupt: booking.status === 'checked_in' && can(op, P.configure, place) } };
     },
     // Lookup by booking number, or by the last 4+ digits of the guest phone (front-desk roles only; the query itself is not recorded).
     async lookup(session: string, q: string) {
@@ -339,10 +494,10 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const { booking, place } = await bookingIn(op, body.booking, [P.booking.checkOut]);
       return transition(op, booking, place, 'checked_in', 'checked_out', 'checked_out', async (tx, b, today, at) => {
         const released = b.nights.filter(d => d >= today);
-        if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, released, 'booked', -b.rooms);
+        if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, holdNights(b, released), 'booked', -b.rooms);
         const early = released.length > 0, late = today > b.checkOut;
         const tasks = await turnover(tx, b, op.actor.personId, at);
-        return { set: { checkedOut: { at, by: op.actor.personId, early, late, released } }, detail: { early, late, releasedNights: released.length, turnoverTasks: tasks, businessDay: today } };
+        return { set: { checkedOut: { at, by: op.actor.personId, early, late, released }, ...endRolling(b, at) }, detail: { early, late, releasedNights: released.length, turnoverTasks: tasks, businessDay: today } };
       }, ['suspended']);
     },
     // Cancellation of a confirmed booking (front desk). Before the IST arrival date: full refund due; from that date: no-show, nothing refunded.
@@ -353,15 +508,177 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
       const done = await transition(op, booking, place, 'confirmed', 'cancelled', 'cancelled', async (tx, b, today, at) => {
         const released = b.nights.filter(d => d >= today);
-        if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, released, 'booked', -b.rooms);
+        if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, holdNights(b, released), 'booked', -b.rooms);
         const kind = today < b.checkIn ? 'cancelled' as const : 'no_show' as const;
-        const refundDueMinor = kind === 'cancelled' && b.payment ? b.amountMinor : 0;
+        // Phase 5: the refund follows the policy version the booking was made under (never a later, harsher one).
+        const rules = b.cancelPolicy?.rules ?? defaultCancelRules;
+        const rf = refundFor(rules, 'cancel', today, b.checkIn, b.payment ? b.amountMinor : 0, 0);
+        const refundDueMinor = b.payment ? rf.refundMinor : 0;
         if (refundDueMinor) await postRefundDue(tx, 'accommodation', b, refundDueMinor, op.actor.personId, tx.now());
-        return { set: { cancelled: { at, by: op.actor.personId, reason: reason!, kind, refundDueMinor, released } },
-          detail: { kind, refundDueMinor, releasedNights: released.length, amountMinor: b.amountMinor, reason: redactText(reason!), businessDay: today } };
+        return { set: { cancelled: { at, by: op.actor.personId, reason: reason!, kind, refundDueMinor, released, policyVersion: b.cancelPolicy?.version ?? 0, refundPercent: rf.percent } },
+          detail: { kind, refundDueMinor, releasedNights: released.length, amountMinor: b.amountMinor, reason: redactText(reason!), businessDay: today, policyVersion: b.cancelPolicy?.version ?? 0, refundPercent: rf.percent, rule: rf.rule } };
       }, ['suspended']);
       if (!done.replayed && done.booking.cancelled?.refundDueMinor && done.booking.payment?.mode === 'online') await hooks.onCancelled?.(done.booking);
       return done;
+    },
+
+    // ---- Phase 5 (Red Team): refund preview, temple-side cancellation, extension, move to another kind of room, room reassignment. ----
+    // What cancelling now would refund, by this booking's own policy version. Nothing changes.
+    async cancelPreview(session: string, id: string) {
+      const op = await operation(session, 'accommodation.booking.cancel.preview');
+      const { booking, place } = await bookingIn(op, id, [P.booking.write, ...P.booking.read]);
+      const today = istDay(op.at);
+      const rules = booking.cancelPolicy?.rules ?? defaultCancelRules;
+      const rf = refundFor(rules, 'cancel', today, booking.checkIn, booking.payment ? booking.amountMinor : 0, 0);
+      await store.record(event(op, 'allowed', place, booking.id, { number: booking.number, preview: true, refundMinor: rf.refundMinor }));
+      return { number: booking.number, status: booking.status, paidMinor: booking.payment ? booking.amountMinor : 0, refundMinor: rf.refundMinor, percent: rf.percent, rule: rf.rule,
+        policyVersion: booking.cancelPolicy?.version ?? 0, today };
+    },
+    // The temple cancels a booking that has not started (closure, repair, festival). Always a full refund of what was paid; the front desk cannot do this alone.
+    async templeCancel(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.booking.temple_cancel');
+      const { booking, place } = await bookingIn(op, body.booking, [P.configure]);
+      const reason = text(body.reason, 5, 250);
+      if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
+      const done = await transition(op, booking, place, 'confirmed', 'cancelled', 'temple_cancelled', async (tx, b, today, at) => {
+        const released = b.nights.filter(d => d >= today);
+        if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, holdNights(b, released), 'booked', -b.rooms);
+        const rf = refundFor(b.cancelPolicy?.rules ?? defaultCancelRules, 'temple_before', today, b.checkIn, b.payment ? b.amountMinor : 0, 0);
+        const refundDueMinor = b.payment ? rf.refundMinor : 0;
+        if (refundDueMinor) await postRefundDue(tx, 'accommodation', b, refundDueMinor, op.actor.personId, tx.now());
+        return { set: { cancelled: { at, by: op.actor.personId, reason: reason!, kind: 'temple' as const, refundDueMinor, released, policyVersion: b.cancelPolicy?.version ?? 0, refundPercent: 100 } },
+          detail: { kind: 'temple', refundDueMinor, releasedNights: released.length, amountMinor: b.amountMinor, reason: redactText(reason!), businessDay: today } };
+      }, ['suspended']);
+      if (!done.replayed && done.booking.cancelled?.refundDueMinor && done.booking.payment?.mode === 'online') await hooks.onCancelled?.(done.booking);
+      return done;
+    },
+    // The temple ends a stay that has started (emergency): the guest leaves today, the unused nights are refunded, the rooms go to cleaning.
+    async interruptStay(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.booking.interrupt');
+      const { booking, place } = await bookingIn(op, body.booking, [P.configure]);
+      const reason = text(body.reason, 5, 250);
+      if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
+      return transition(op, booking, place, 'checked_in', 'checked_out', 'interrupted_by_temple', async (tx, b, today, at) => {
+        const released = b.nights.filter(d => d >= today);
+        if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, holdNights(b, released), 'booked', -b.rooms);
+        const share = b.nights.length ? released.length / b.nights.length : 0;
+        const rf = refundFor(b.cancelPolicy?.rules ?? defaultCancelRules, 'temple_interrupt', today, b.checkIn, b.payment ? b.amountMinor : 0, share);
+        const refundDueMinor = b.payment ? rf.refundMinor : 0;
+        if (refundDueMinor) await postRefundDue(tx, 'accommodation', b, refundDueMinor, op.actor.personId, tx.now());
+        const tasks = await turnover(tx, b, op.actor.personId, at);
+        return { set: { ...endRolling(b, at), checkedOut: { at, by: op.actor.personId, early: released.length > 0, late: false, released }, cancelled: { at, by: op.actor.personId, reason: reason!, kind: 'interrupted' as const, refundDueMinor, released, policyVersion: b.cancelPolicy?.version ?? 0, refundPercent: rf.percent } },
+          detail: { kind: 'interrupted', refundDueMinor, releasedNights: released.length, turnoverTasks: tasks, reason: redactText(reason!), businessDay: today } };
+      }, ['suspended']);
+    },
+    // Extension: later check-out, availability and an approved rate checked for every added night inside one transaction; the added amount is its own payment.
+    async extend(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.booking.extend');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      const newOut = validDay(body.checkOut) ? body.checkOut : null;
+      const A = { ...policy.accommodation, maxNights: (await activeChannelLimits(store, booking.institution, { maxNights: policy.accommodation.maxNights, maxRooms: policy.accommodation.maxRoomsPerBooking })).maxNights };
+      if (!newOut || newOut <= booking.checkIn) return refuse(op, 'invalid_dates', 400, place, booking.id);
+      if (booking.status !== 'confirmed' && booking.status !== 'checked_in') return refuse(op, 'invalid_booking_state', 409, place, booking.id, { status: booking.status });
+      if (booking.complimentary) return refuse(op, 'complimentary_extension_needs_approval', 409, place, booking.id);
+      if (daysBetween(booking.checkIn, newOut) > A.maxNights) return refuse(op, 'too_many_nights', 400, place, booking.id, { field: 'checkOut' });
+      return guarded(op, place, booking.id, async tx => {
+        await activeIn(tx, booking.institution, 'accommodation');
+        const cur = (await tx.get('bookings', booking.id))!;
+        if (cur.checkOut === newOut && cur.extensions?.at(-1)?.by === op.actor.personId) return { booking: cur, replayed: true };
+        if (cur.status !== 'confirmed' && cur.status !== 'checked_in') throw new Refusal('invalid_booking_state', 409, { status: cur.status });
+        if (newOut <= cur.checkOut) throw new Refusal('invalid_dates', 400, { field: 'checkOut' });
+        const now = tx.now(), at = now.toISOString(), today = istDay(now);
+        if (cur.status === 'checked_in' && today >= newOut) throw new Refusal('invalid_dates', 400, { field: 'checkOut' });
+        await refuseIfClosed(tx, cur.institution, cur.roomTypeId, cur.checkOut, newOut);
+        const added = nightsOf(cur.checkOut, newOut);
+        const rt = (await tx.get('roomTypes', cur.roomTypeId))!;
+        const rates: RoomBooking['nightlyRates'] = [];
+        if (cur.charge === 'paid') for (const date of added) { const rate = await core.rateOn(tx, rt.id, date); if (!rate) throw new Refusal('rate_not_approved', 409, { date }); rates.push({ date, amountMinor: rate.amountMinor * cur.rooms, rateId: rate.id }); }
+        const addedMinor = rates.reduce((s, n) => s + n.amountMinor, 0);
+        const payment = core.parsePayment(body, A.paymentModes, addedMinor);
+        if (payment && 'invalid' in payment) throw new Refusal(payment.invalid, payment.invalid === 'charge_changed' ? 409 : 400, { field: payment.invalid, amountMinor: addedMinor });
+        let rollingNext: { rolling: NonNullable<RoomBooking['rolling']> } | Record<string, never> = {};
+        if (cur.rolling) {
+          const endMs = Date.parse(cur.rolling.endAt) + added.length * 86400000;
+          await rollingFits(tx, rt, Date.parse(cur.rolling.startAt), endMs, cur.rolling.turnaroundMinutes, cur.rooms, cur.id);
+          rollingNext = { rolling: { ...cur.rolling, endAt: new Date(endMs).toISOString() } };
+          await adjustNights(tx, rt, [], 'booked', cur.rooms);
+        } else await adjustNights(tx, rt, added, 'booked', cur.rooms);
+        const extReceipt = payment && addedMinor ? await issueStayReceipt(tx, cur, { kind: 'extension', amountMinor: addedMinor, mode: payment.mode, by: op.actor.personId, at, ...(payment.reference ? { reference: redactText(payment.reference) } : {}) }) : null;
+        const extension = { at, by: op.actor.personId, from: cur.checkOut, to: newOut, addedNights: added, addedMinor, ...(payment ? { payment } : {}) };
+        const next = { checkOut: newOut, nights: [...cur.nights, ...added], nightlyRates: [...cur.nightlyRates, ...rates], amountMinor: cur.amountMinor + addedMinor, extensions: [...(cur.extensions ?? []), extension], ...rollingNext, ...(extReceipt ? { receipts: [...(cur.receipts ?? []), extReceipt] } : {}),
+          version: cur.version + 1, history: [...cur.history, history(op, at, 'extended', { to: newOut, nights: added.length })] };
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, next)) throw new Retry();
+        if (payment && addedMinor) await postPayment(tx, 'accommodation', { ...cur, id: cur.id + ':ext' + ((cur.extensions?.length ?? 0) + 1) }, addedMinor, payment.mode, op.actor.personId, now);
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, extended: true, from: cur.checkOut, to: newOut, addedNights: added.length, addedMinor, ...(payment ? { paymentMode: payment.mode } : {}), businessDay: today }));
+        return { booking: { ...cur, ...next } as RoomBooking, replayed: false };
+      });
+    },
+    // Before check-in only: another kind of room for the same stay at the same total price (a different price means cancel and book again). Both counters change in one transaction.
+    async moveKind(session: string, body: Record<string, unknown>, permissions: string[] = [P.booking.write]) {
+      const op = await operation(session, 'accommodation.booking.move');
+      const { booking, place } = await bookingIn(op, body.booking, permissions);
+      const target = typeof body.roomType === 'string' && uuidPattern.test(body.roomType) ? await store.get('roomTypes', body.roomType) : null;
+      const reason = text(body.reason, 5, 250);
+      if (!target || target.institution !== booking.institution || target.status !== 'active') return refuse(op, 'room_type_not_found', 404, place, booking.id);
+      if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
+      if (booking.guests > booking.rooms * target.maxGuests) return refuse(op, 'guests_exceed_capacity', 400, place, booking.id);
+      return transition(op, booking, place, 'confirmed', 'confirmed', 'moved_kind:' + target.id, async (tx, b, today, at) => {
+        if (b.roomTypeId === target.id) throw new Refusal('same_room_type', 409);
+        await refuseIfClosed(tx, b.institution, target.id, b.checkIn, b.checkOut);
+        const rates: RoomBooking['nightlyRates'] = [];
+        if (b.charge === 'paid' || target.charge === 'paid') for (const date of b.nights) { const rate = await core.rateOn(tx, target.id, date); if (target.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { date }); if (rate) rates.push({ date, amountMinor: rate.amountMinor * b.rooms, rateId: rate.id }); }
+        const total = target.charge === 'paid' ? rates.reduce((s, n) => s + n.amountMinor, 0) : 0;
+        const oldFull = b.nightlyRates.reduce((s, n) => s + n.amountMinor, 0);
+        if (total !== oldFull) throw new Refusal('price_differs', 409, { oldMinor: oldFull, newMinor: total });
+        const future = b.nights.filter(d => d >= today);
+        const targetFacility = await tx.get('facilities', target.facilityId);
+        if (b.rolling) {
+          if (targetFacility?.dayModel?.mode !== 'rolling') throw new Refusal('day_model_differs', 409);
+          await rollingFits(tx, (await tx.get('roomTypes', target.id))!, Date.parse(b.rolling.startAt), Date.parse(b.rolling.endAt), targetFacility.dayModel.turnaroundMinutes, b.rooms);
+          await adjustNights(tx, (await tx.get('roomTypes', target.id))!, [], 'booked', b.rooms);
+          await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, [], 'booked', -b.rooms);
+        } else {
+          if (targetFacility?.dayModel?.mode === 'rolling') throw new Refusal('day_model_differs', 409);
+          await adjustNights(tx, (await tx.get('roomTypes', target.id))!, future, 'booked', b.rooms);
+          await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, future, 'booked', -b.rooms);
+        }
+        const facility = await tx.get('facilities', target.facilityId);
+        return { set: { roomTypeId: target.id, roomTypeName: target.name, facilityId: target.facilityId, facilityName: facility?.name ?? '', nightlyRates: rates.length ? rates : b.nightlyRates, charge: target.charge },
+          detail: { from: b.roomTypeId, to: target.id, reason: redactText(reason!), businessDay: today } };
+      });
+    },
+    // During the stay: move one room of the stay to another ready room of the same kind. The old room goes to cleaning; the new one is taken in the same transaction.
+    async reassignRoom(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.booking.reassign_room');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.checkIn]);
+      const from = typeof body.from === 'string' ? body.from.trim() : '', to = typeof body.to === 'string' ? body.to.trim() : '';
+      const reason = text(body.reason, 5, 250);
+      if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
+      if (!from || !to || from === to) return refuse(op, 'invalid_room_labels', 400, place, booking.id);
+      return guarded(op, place, booking.id, async tx => {
+        await activeIn(tx, booking.institution, 'accommodation');
+        const cur = (await tx.get('bookings', booking.id))!;
+        if (cur.status !== 'checked_in' || !cur.roomIds?.length) throw new Refusal('invalid_booking_state', 409, { status: cur.status });
+        const rooms = await tx.find('rooms', { roomTypeId: cur.roomTypeId });
+        const old = rooms.find(r => r.label === from && cur.roomIds!.includes(r.id) && r.status === 'occupied' && r.bookingId === cur.id);
+        const dest = rooms.find(r => r.label === to);
+        if (!old) throw new Refusal('room_not_in_stay', 409, { room: from });
+        if (!dest) throw new Refusal('room_not_found', 409, { room: to });
+        if (dest.status !== 'ready' || dest.sanitationHold) throw new Refusal('room_not_ready', 409, { status: dest.sanitationHold ? 'sanitation_hold' : dest.status });
+        const now = tx.now(), at = now.toISOString();
+        const hist = (r: typeof old, action: string) => [...r.history, { at, by: op.actor.personId, action, detail: { booking: cur.number } }];
+        if (!await tx.update('rooms', dest.id, { version: dest.version, status: 'ready' }, { status: 'occupied', bookingId: cur.id, version: dest.version + 1, history: hist(dest, 'occupied') })) throw new Retry();
+        if (!await tx.update('rooms', old.id, { version: old.version, status: 'occupied' }, { status: 'dirty', version: old.version + 1, history: hist(old, 'vacated') }, ['bookingId'])) throw new Retry();
+        await tx.insert('tasks', { id: randomUUID(), institution: old.institution, ...(old.jurisdiction ? { jurisdiction: old.jurisdiction } : {}), roomId: old.id, roomLabel: old.label, kind: 'turnover', sourceKey: 'turnover|' + cur.id + '|' + old.id + '|move' + ((cur.roomMoves?.length ?? 0) + 1),
+          bookingId: cur.id, status: 'open', version: 1, createdBy: op.actor.personId, createdAt: at, updatedAt: at, history: [{ at, by: op.actor.personId, action: 'created', detail: { booking: cur.number } }], ...(old.synthetic ? { synthetic: true } : {}) });
+        const roomIds = cur.roomIds.map(id => id === old.id ? dest.id : id);
+        const labels = (cur.checkedIn?.roomLabels ?? []).map(l => l === old.label ? dest.label : l);
+        const next = { roomIds, checkedIn: { ...cur.checkedIn!, roomLabels: labels }, roomMoves: [...(cur.roomMoves ?? []), { at, by: op.actor.personId, from: old.label, to: dest.label, reason: reason! }], version: cur.version + 1,
+          history: [...cur.history, history(op, at, 'room_moved', { from: old.label, to: dest.label })] };
+        if (!await tx.update('bookings', cur.id, { version: cur.version, status: 'checked_in' }, next)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, from: old.label, to: dest.label, reason: redactText(reason!) }));
+        return { booking: { ...cur, ...next } as RoomBooking, replayed: false };
+      });
     },
 
     // ---- Room blocks: requested by the configurer, decided by an independent room.block.approve holder (authority instrument). ----
@@ -429,6 +746,251 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       });
     },
 
+
+
+    // A copy of a receipt for the guest. Counted and recorded; it posts nothing and adds no revenue. Whoever may read the booking may print.
+    async receiptCopy(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.receipt.copy');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      const number = typeof body.receipt === 'string' ? body.receipt : '';
+      if (!(booking.receipts ?? []).some(r => r.number === number)) return refuse(op, 'receipt_not_found', 404, place, booking.id);
+      return guarded(op, place, booking.id, async tx => {
+        const cur = (await tx.get('bookings', booking.id))!;
+        const at = tx.now().toISOString();
+        const receipts = (cur.receipts ?? []).map(r => r.number === number ? { ...r, copies: r.copies + 1, lastCopyAt: at } : r);
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { receipts, version: cur.version + 1 })) throw new Retry();
+        const receipt = receipts.find(r => r.number === number)!;
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, receiptCopy: receipt.number, copy: receipt.copies, journalPosted: false }));
+        return { receipt, copy: receipt.copies, booking: cur.number };
+      });
+    },
+
+    // ---- Optional guest deposit (off until the EO and DC switch it on): collect, deductions the EO approves, a guest's dispute, one return. ----
+    async depositCollect(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.deposit.collect');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      return guarded(op, place, booking.id, async tx => {
+        await activeIn(tx, booking.institution, 'accommodation');
+        const setting = await activeDeposit(tx, booking.institution);
+        if (!setting.enabled) throw new Refusal('deposits_not_enabled', 409);
+        const cur = (await tx.get('bookings', booking.id))!;
+        if (cur.deposit) { if (cur.deposit.collectedBy === op.actor.personId && cur.deposit.status === 'held') return { booking: cur, replayed: true }; throw new Refusal('deposit_exists', 409); }
+        if (cur.status !== 'confirmed' && cur.status !== 'checked_in') throw new Refusal('invalid_booking_state', 409, { status: cur.status });
+        const amountMinor = setting.amountMinor * cur.rooms;
+        const pay = core.parsePayment(body, policy.accommodation.paymentModes, amountMinor);
+        if (!pay || 'invalid' in pay) throw new Refusal(pay ? pay.invalid : 'payment_required', 400, { field: pay ? pay.invalid : 'payment' });
+        const now = tx.now(), at = now.toISOString();
+        const receipt = await issueStayReceipt(tx, cur, { kind: 'deposit', amountMinor, mode: pay.mode, by: op.actor.personId, at, ...(pay.reference ? { reference: redactText(pay.reference) } : {}) });
+        const deposit: NonNullable<RoomBooking['deposit']> = { amountMinor, mode: pay.mode, collectedAt: at, collectedBy: op.actor.personId, status: 'held', deductedMinor: 0, returnedMinor: 0, deductions: [] };
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { deposit, receipts: [...(cur.receipts ?? []), receipt], version: cur.version + 1, history: [...cur.history, history(op, at, 'deposit_collected', { amountMinor })] })) throw new Retry();
+        await postDepositHeld(tx, cur, amountMinor, pay.mode, op.actor.personId, now);
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'collected', amountMinor, paymentMode: pay.mode, receipt: receipt.number }));
+        return { booking: { ...cur, deposit } as RoomBooking, replayed: false };
+      });
+    },
+    async depositDeduct(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.deposit.deduct');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      const reason = text(body.reason, 5, 250), amountMinor = Math.round(Number(body.amountRupees) * 100);
+      if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
+      if (!Number.isInteger(amountMinor) || amountMinor < 1) return refuse(op, 'invalid_amount', 400, place, booking.id);
+      return guarded(op, place, booking.id, async tx => {
+        const cur = (await tx.get('bookings', booking.id))!;
+        const d = cur.deposit;
+        if (!d || d.status !== 'held') throw new Refusal(d ? 'deposit_not_open' : 'no_deposit', 409);
+        const pending = d.deductions.filter(x => x.status === 'pending').reduce((x, y) => x + y.amountMinor, 0);
+        if (amountMinor + d.deductedMinor + pending > d.amountMinor) throw new Refusal('deduction_exceeds_deposit', 409, { held: d.amountMinor - d.deductedMinor - pending });
+        const at = tx.now().toISOString(), id = randomUUID();
+        const next = { ...d, deductions: [...d.deductions, { id, amountMinor, reason, askedBy: op.actor.personId, askedAt: at, status: 'pending' as const }] };
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { deposit: next, version: cur.version + 1, history: [...cur.history, history(op, at, 'deposit_deduction_asked', { amountMinor })] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'deduction_asked', amountMinor, decisionReason: redactText(reason) }));
+        return { booking: { ...cur, deposit: next } as RoomBooking, deduction: id };
+      });
+    },
+    // The EO decides a deduction (never the one who asked). A guest's dispute holds the deposit until the EO has decided.
+    async depositDecide(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.deposit.decide');
+      // The administrator or the Executive Officer decides what part of a deposit is kept; never the person who asked.
+      const { booking, place } = await bookingIn(op, body.booking, readPermissions);
+      if (!can(op, P.configure, place) && !eoSeatAt(op, booking.institution)) return refuse(op, 'permission_denied', 403, place, booking.id);
+      const decision = body.decision === 'approve' || body.decision === 'reject' || body.decision === 'dispute' ? body.decision : null;
+      const reason = text(body.reason, 5, 250);
+      if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, booking.id);
+      return guarded(op, place, booking.id, async tx => {
+        const cur = (await tx.get('bookings', booking.id))!;
+        const d = cur.deposit, ded = d?.deductions.find(x => x.id === body.deduction);
+        if (!d || !ded) throw new Refusal('deduction_not_found', 404);
+        if (decision !== 'dispute' && ded.askedBy === op.actor.personId) throw new Refusal('self_review_refused', 403);
+        if (ded.status !== 'pending' && !(ded.status === 'disputed' && decision !== 'dispute')) throw new Refusal('deduction_already_decided', 409);
+        const now = tx.now(), at = now.toISOString();
+        const status = decision === 'approve' ? 'approved' as const : decision === 'reject' ? 'rejected' as const : 'disputed' as const;
+        const deductions = d.deductions.map(x => x.id === ded.id ? { ...x, status, decidedBy: op.actor.personId, decidedAt: at, decisionReason: reason } : x);
+        const deductedMinor = d.deductedMinor + (status === 'approved' ? ded.amountMinor : 0);
+        const next = { ...d, deductions, deductedMinor, status: deductions.some(x => x.status === 'disputed') ? 'disputed' as const : d.status === 'returned' ? 'returned' as const : 'held' as const };
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { deposit: next, version: cur.version + 1, history: [...cur.history, history(op, at, 'deposit_deduction_' + status, { amountMinor: ded.amountMinor })] })) throw new Retry();
+        if (status === 'approved') await postDepositDeduction(tx, cur, ded.id, ded.amountMinor, op.actor.personId, now);
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'deduction_' + status, amountMinor: ded.amountMinor, decisionReason: redactText(reason) }));
+        return { booking: { ...cur, deposit: next } as RoomBooking };
+      });
+    },
+    // One return of what is left, after the stay has ended; refused while a deduction waits or is disputed, and refused a second time.
+    async depositReturn(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.deposit.return');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      return guarded(op, place, booking.id, async tx => {
+        const cur = (await tx.get('bookings', booking.id))!;
+        const d = cur.deposit;
+        if (!d) throw new Refusal('no_deposit', 409);
+        if (d.status === 'returned') throw new Refusal('deposit_already_returned', 409);
+        if (d.status === 'disputed' || d.deductions.some(x => x.status === 'pending' || x.status === 'disputed')) throw new Refusal('deduction_unresolved', 409);
+        if (cur.status !== 'checked_out' && cur.status !== 'cancelled') throw new Refusal('stay_not_ended', 409, { status: cur.status });
+        const back = d.amountMinor - d.deductedMinor;
+        const pay = typeof body.mode === 'string' ? body.mode : d.mode;
+        const now = tx.now(), at = now.toISOString();
+        const next = { ...d, status: 'returned' as const, returnedMinor: back, returnedAt: at, returnedBy: op.actor.personId };
+        const receipt = back > 0 ? await issueStayReceipt(tx, cur, { kind: 'deposit_return', amountMinor: back, mode: pay, by: op.actor.personId, at }) : null;
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { deposit: next, ...(receipt ? { receipts: [...(cur.receipts ?? []), receipt] } : {}), version: cur.version + 1, history: [...cur.history, history(op, at, 'deposit_returned', { amountMinor: back })] })) throw new Retry();
+        if (back > 0) await postDepositReturned(tx, cur, back, pay === 'cash' ? 'cash' : d.mode, op.actor.personId, now);
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, deposit: 'returned', amountMinor: back, deductedMinor: d.deductedMinor }));
+        return { booking: { ...cur, deposit: next } as RoomBooking };
+      });
+    },
+
+    // Before check-in: the same stay on other dates (same kind and number of rooms). The old nights are freed and the new ones taken in one transaction; the total must stay the same (a different price means cancel and book again).
+    async reschedule(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.booking.reschedule');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      const checkIn = validDay(body.checkIn) ? body.checkIn : null, checkOut = validDay(body.checkOut) ? body.checkOut : null;
+      const reason = text(body.reason, 5, 250);
+      if (!checkIn || !checkOut || checkOut <= checkIn) return refuse(op, 'invalid_dates', 400, place, booking.id);
+      if (!reason) return refuse(op, 'reason_required', 400, place, booking.id);
+      if (booking.complimentary) return refuse(op, 'complimentary_extension_needs_approval', 409, place, booking.id);
+      if (checkIn === booking.checkIn && checkOut === booking.checkOut) return refuse(op, 'dates_unchanged', 409, place, booking.id);
+      const A = { ...policy.accommodation, maxNights: (await activeChannelLimits(store, booking.institution, { maxNights: policy.accommodation.maxNights, maxRooms: policy.accommodation.maxRoomsPerBooking })).maxNights };
+      return transition(op, booking, place, 'confirmed', 'confirmed', 'rescheduled:' + checkIn + ':' + checkOut, async (tx, b, today, at) => {
+        if (checkIn < today) throw new Refusal('arrival_in_past', 400);
+        if (daysBetween(today, checkIn) > A.advanceDays) throw new Refusal('beyond_booking_window', 400);
+        if (daysBetween(checkIn, checkOut) > A.maxNights) throw new Refusal('too_many_nights', 400);
+        const rt = (await tx.get('roomTypes', b.roomTypeId))!;
+        if (rt.status !== 'active') throw new Refusal('room_type_not_found', 404);
+        await refuseIfClosed(tx, b.institution, rt.id, checkIn, checkOut);
+        const nights = nightsOf(checkIn, checkOut);
+        const rates: RoomBooking['nightlyRates'] = [];
+        if (b.charge === 'paid') for (const date of nights) { const rate = await core.rateOn(tx, rt.id, date); if (!rate) throw new Refusal('rate_not_approved', 409, { date }); rates.push({ date, amountMinor: rate.amountMinor * b.rooms, rateId: rate.id }); }
+        const oldFull = b.nightlyRates.reduce((x, n) => x + n.amountMinor, 0), newFull = rates.reduce((x, n) => x + n.amountMinor, 0);
+        if (newFull !== oldFull) throw new Refusal('price_differs', 409, { oldMinor: oldFull, newMinor: newFull });
+        let rolling: RoomBooking['rolling'] | undefined;
+        if (b.rolling) {
+          const startMs = Math.max(rollingStart(checkIn, b.rolling.arrivalTime), checkIn === today ? tx.now().getTime() : 0), endMs = rollingStart(checkIn, b.rolling.arrivalTime) + nights.length * 86400000;
+          await rollingFits(tx, rt, startMs, endMs, b.rolling.turnaroundMinutes, b.rooms, b.id);
+          rolling = { ...b.rolling, startAt: new Date(startMs).toISOString(), endAt: new Date(endMs).toISOString() };
+          await adjustNights(tx, rt, [], 'booked', b.rooms);
+        } else {
+          // Free the old nights first, then take the new ones; either refusal rolls the whole change back.
+          const oldFuture = b.nights.filter(d => d >= today);
+          if (oldFuture.length) await adjustNights(tx, rt, oldFuture, 'booked', -b.rooms);
+          const fresh = (await tx.get('roomTypes', rt.id))!;
+          await adjustNights(tx, fresh, nights, 'booked', b.rooms);
+        }
+        return { set: { checkIn, checkOut, nights, nightlyRates: rates, ...(rolling ? { rolling } : {}), rescheduled: [...(b.rescheduled ?? []), { at, by: op.actor.personId, from: { checkIn: b.checkIn, checkOut: b.checkOut }, reason: reason! }] },
+          detail: { from: b.checkIn + '/' + b.checkOut, to: checkIn + '/' + checkOut, reason: redactText(reason!), businessDay: today } };
+      });
+    },
+    // ---- Closures: the cases a closure leaves, resolved one at a time by an authorised person (nothing is cancelled automatically). ----
+    async closureView(session: string, changeId: unknown) {
+      const op = await operation(session, 'accommodation.closure.read');
+      const change = typeof changeId === 'string' && uuidPattern.test(changeId) ? await store.get('stayChanges', changeId) : null;
+      if (!change || change.kind !== 'closure') return refuse(op, 'change_not_found', 404);
+      const place = { id: change.institution, jurisdiction: change.jurisdiction };
+      await require(op, [...readPermissions], place, change.id);
+      const bookings = await store.find('bookings', { institution: change.institution }, 20000);
+      const affected = closureAffected(change as StayChangeRow, bookings);
+      const types = await store.find('roomTypes', { institution: change.institution, status: 'active' }, 500);
+      const closedIds = change.payload.roomTypes as string[];
+      const open = await activeClosures(store, change.institution);
+      const from = String(change.payload.from), to = String(change.payload.to);
+      const cases = await Promise.all(affected.map(async b => {
+        const alternatives: { id: string; name: string; facility: string; sameTotal: boolean; priceMinor: number | null }[] = [];
+        if (b.status === 'confirmed') for (const t of types) {
+          if (closedIds.includes(t.id) || t.maxGuests * b.rooms < b.guests || t.id === b.roomTypeId || open.some(c => closureCovers(c, t.id, b.checkIn, b.checkOut))) continue;
+          const grid = await availability(b.institution, [t], b.checkIn, daysBetween(b.checkIn, b.checkOut), istDay(op.at));
+          if (grid[0].nights.some(n => n.available < b.rooms)) continue;
+          let total: number | null = 0;
+          if (t.charge === 'paid') for (const n of b.nights) { const r = await core.rateOn(store, t.id, n); if (!r) { total = null; break; } total += r.amountMinor * b.rooms; } 
+          const old = b.nightlyRates.reduce((x, n) => x + n.amountMinor, 0);
+          alternatives.push({ id: t.id, name: t.name, facility: (await store.get('facilities', t.facilityId))?.name ?? '', sameTotal: total === old, priceMinor: total });
+        }
+        const paid = b.payment ? b.amountMinor : 0;
+        const unusedShare = b.status === 'checked_in' && b.nights.length ? b.nights.filter(d => d >= istDay(op.at)).length / b.nights.length : 1;
+        return { ...closureCaseLine(b), alternatives, refundIfCancelledMinor: b.status === 'checked_in' ? Math.floor(paid * unusedShare) : paid };
+      }));
+      return { change: { id: change.id, status: change.status, from, to, facility: change.payload.facilityName, roomTypes: change.payload.roomTypeNames, reason: change.reason, reopened: change.payload.reopened ?? null },
+        cases, summary: { open: cases.length, refundMinor: cases.reduce((s, c) => s + c.refundIfCancelledMinor, 0), notified: cases.filter(c => c.notified).length } };
+    },
+    // action: reassign (another kind of room at the same total), cancel (temple cancels, full refund of what was paid; an unpaid hold is simply released), interrupt (a guest already in the house leaves; unused nights refunded).
+    async closureResolve(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.closure.resolve');
+      const change = typeof body.change === 'string' && uuidPattern.test(body.change) ? await store.get('stayChanges', body.change) : null;
+      if (!change || change.kind !== 'closure') return refuse(op, 'change_not_found', 404);
+      const place = { id: change.institution, jurisdiction: change.jurisdiction };
+      const { booking } = await bookingIn(op, body.booking, [P.configure]);
+      if (change.status !== 'approved' || change.payload.reopened) return refuse(op, 'closure_not_active', 409, place, change.id);
+      if (!closureAffected(change as StayChangeRow, [booking]).length) return refuse(op, 'not_affected', 409, place, booking.id);
+      const note = text(body.reason, 5, 200) ?? 'Resolved';
+      const reason = `Closure of ${String(change.payload.facilityName)} ${String(change.payload.from)} to ${String(change.payload.to)}: ${note}`.slice(0, 250);
+      if (body.action === 'reassign') return full.moveKind(session, { booking: booking.id, roomType: body.roomType, reason }, [P.configure]);
+      if (body.action === 'interrupt') return full.interruptStay(session, { booking: booking.id, reason });
+      if (body.action === 'cancel') {
+        if (booking.status === 'confirmed') return full.templeCancel(session, { booking: booking.id, reason });
+        if (booking.status === 'awaiting_payment') return transition(op, booking, placeOf(booking), 'awaiting_payment', 'cancelled', 'temple_cancelled', async (tx, b, today, at) => {
+          const released = b.nights.filter(d => d >= today);
+          if (released.length) await adjustNights(tx, (await tx.get('roomTypes', b.roomTypeId))!, holdNights(b, released), 'booked', -b.rooms);
+          return { set: { cancelled: { at, by: op.actor.personId, reason, kind: 'temple' as const, refundDueMinor: 0, released, policyVersion: b.cancelPolicy?.version ?? 0, refundPercent: 0 } }, detail: { kind: 'temple', unpaidHold: true, releasedNights: released.length, businessDay: today } };
+        });
+        return refuse(op, 'use_interrupt_for_guest_in_house', 409, place, booking.id);
+      }
+      return refuse(op, 'invalid_action', 400, place, booking.id);
+    },
+    // Tells the guests of affected stays (a simulated SMS: the text is in the evidence trail, the phone never is). One booking, or every affected one not yet told.
+    async closureNotify(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.closure.notify');
+      const change = typeof body.change === 'string' && uuidPattern.test(body.change) ? await store.get('stayChanges', body.change) : null;
+      if (!change || change.kind !== 'closure') return refuse(op, 'change_not_found', 404);
+      const place = { id: change.institution, jurisdiction: change.jurisdiction };
+      if (!eoSeatAt(op, change.institution)) await require(op, [P.configure], place, change.id);
+      if (change.status !== 'approved') return refuse(op, 'closure_not_active', 409, place, change.id);
+      const one = typeof body.booking === 'string' && uuidPattern.test(body.booking) ? body.booking : null;
+      const todo = closureAffected(change as StayChangeRow, await store.find('bookings', { institution: change.institution }, 20000)).filter(b => (!one || b.id === one) && !b.history.some(h => h.action === 'closure_notified'));
+      const text1 = `${change.payload.facilityName} is closed from ${change.payload.from} to ${change.payload.to}. We will contact you about your stay`;
+      const ids: string[] = [];
+      for (const b of todo) await guarded(op, place, b.id, async tx => {
+        const cur = (await tx.get('bookings', b.id))!;
+        if (cur.history.some(h => h.action === 'closure_notified')) return null;
+        const at = tx.now().toISOString();
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { version: cur.version + 1, history: [...cur.history, history(op, at, 'closure_notified', { change: change.id })] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, closureNotice: change.id, channel: 'sms-simulated', message: redactText(`${text1} (booking ${cur.number}).`) }));
+        ids.push(cur.id); return null;
+      });
+      return { notified: ids.length, bookings: ids };
+    },
+    // The closure ends: sales resume. Only the Executive Officer; the unresolved stays stay as they are.
+    async closureReopen(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.closure.reopen');
+      const change = typeof body.change === 'string' && uuidPattern.test(body.change) ? await store.get('stayChanges', body.change) : null;
+      if (!change || change.kind !== 'closure') return refuse(op, 'change_not_found', 404);
+      const place = { id: change.institution, jurisdiction: change.jurisdiction };
+      if (!eoSeatAt(op, change.institution)) return refuse(op, 'permission_denied', 403, place, change.id);
+      const reason = text(body.reason, 5, 250);
+      if (!reason) return refuse(op, 'reason_required', 400, place, change.id);
+      return guarded(op, place, change.id, async tx => {
+        const cur = (await tx.get('stayChanges', change.id))!;
+        if (cur.status !== 'approved' || cur.payload.reopened) throw new Refusal('closure_not_active', 409);
+        const at = tx.now().toISOString();
+        if (!await tx.update('stayChanges', cur.id, { status: 'approved' }, { payload: { ...cur.payload, reopened: { at, by: op.actor.personId, reason } }, history: [...cur.history, { at, by: op.actor.personId, action: 'reopened' }] })) throw new Refusal('closure_not_active', 409);
+        await tx.append(event(op, 'allowed', place, cur.id, { closure: cur.id, reopened: true, decisionReason: redactText(reason) }));
+        return { change: cur.id, reopened: true };
+      });
+    },
     // ---- Public read: availability of one temple's active room types by public registry code (no booking data, no guest data). ----
     async publicAvailability(code: string, from?: string | null, temple?: { id: string; name: string; registryCode: string } | null) {
       if (!temple) return null;
@@ -438,10 +1000,11 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const facilities = await store.find('facilities', { institution: temple.id }, 500);
       const grid = await availability(temple.id, types, start, 7, istDay(core.clock()));
       return { temple: { name: temple.name, registryCode: code }, from: start, roomTypes: await Promise.all(grid.map(async g => ({
-        id: g.roomType.id, name: g.roomType.name, facility: facilities.find(f => f.id === g.roomType.facilityId)?.name ?? '', maxGuests: g.roomType.maxGuests, charge: g.roomType.charge,
+        id: g.roomType.id, name: g.roomType.name, facility: facilities.find(f => f.id === g.roomType.facilityId)?.name ?? '', maxGuests: g.roomType.maxGuests, charge: g.roomType.charge, climate: g.roomType.climate ?? null, sold: g.roomType.sold ?? 'room', accessible: !!g.roomType.accessible, amenities: g.roomType.amenities ?? null,
         rateMinor: g.roomType.charge === 'paid' ? (await core.rateOn(store, g.roomType.id, start))?.amountMinor ?? null : 0,
         nights: g.nights.map(n => ({ date: n.date, available: n.available })) }))) };
     },
   };
+  return full;
 }
 export type Accommodation = ReturnType<typeof makeAccommodation>;

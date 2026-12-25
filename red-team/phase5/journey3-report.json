@@ -1,0 +1,86 @@
+{
+ "ranAt": "2026-12-25T18:47:12.734Z",
+ "results": [
+  {
+   "name": "B1 EO gives lakshmi the front desk job through Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "B1 EO gives ravi the housekeeper job through Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "C1 EO approves the four prices",
+   "ok": true
+  },
+  {
+   "name": "C2 prices are final at the EO: the DC has no price waiting and the Ministry page says so",
+   "ok": true
+  },
+  {
+   "name": "C4 the administrator sees the prices in force and no price is waiting",
+   "ok": true
+  },
+  {
+   "name": "C5 front desk no longer says prices wait for approval",
+   "ok": true
+  },
+  {
+   "name": "C6 the EO front desk does not claim rooms lack numbers when they have them",
+   "ok": true
+  },
+  {
+   "name": "D1 every kind of room starts counter only",
+   "ok": true
+  },
+  {
+   "name": "D2 administrator asks to open Standard online",
+   "ok": true
+  },
+  {
+   "name": "D3 the ask shows as waiting for the Executive Officer, with a withdraw button and no approve button",
+   "ok": true
+  },
+  {
+   "name": "D4 EO approves and it goes to the DC",
+   "ok": true
+  },
+  {
+   "name": "D5 the DC sees a waiting card naming the temple and the request",
+   "ok": true
+  },
+  {
+   "name": "D6 the DC approves",
+   "ok": true
+  },
+  {
+   "name": "D7 Standard is open online, the other kinds stay counter only",
+   "ok": true
+  },
+  {
+   "name": "D8 the public stays page offers only Standard",
+   "ok": true
+  },
+  {
+   "name": "D9 the EO pauses Standard online at once",
+   "ok": true
+  },
+  {
+   "name": "D10 the public page no longer offers Standard",
+   "ok": true
+  },
+  {
+   "name": "D11 administrator asks to open it again",
+   "ok": true
+  },
+  {
+   "name": "D12 resume needs EO and DC and the DC approves it",
+   "ok": true
+  },
+  {
+   "name": "D13 Standard is bookable online again",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

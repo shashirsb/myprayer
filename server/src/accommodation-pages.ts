@@ -75,7 +75,7 @@ export function frontDeskPage(v: View, hk: HkView | null, crew: Crew, templeName
   const types = v.roomTypes.filter(t => t.status === 'active');
   const priced = (id: string) => v.currentRates.some(r => r.roomType === id && r.rate);
   const actions = [v.can.book && active && types.length ? button('+ Book a room', bookRoomUrl(), 'primary', 'data-book-room') : '',
-    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : ''].join('');
+    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : '', button('Online rooms and rules', governanceUrl, 'secondary', 'data-governance-link'), button('Closures', closuresUrl, 'secondary', 'data-closures-link'), button('Today', '/temple/accommodation/dashboard', 'secondary', 'data-dashboard-link')].join('');
   const decide = decisionsBoard({ rates: v.rates, blocks: v.blocks, canRate: v.can.decideRate, canBlock: v.can.approveBlock, personId: v.personId, crew, today: v.today,
     rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'accommodation' });
   const waiting = waitingOnOthers({ rates: v.rates, blocks: v.blocks, personId: v.personId, crew, today: v.today, module: 'accommodation' });
@@ -112,7 +112,7 @@ export function frontDeskPage(v: View, hk: HkView | null, crew: Crew, templeName
       `<strong>${e(w.label)}</strong>${w.who ? `<small>${e(w.who)}</small>` : ''}</a>`;
   }).join('')}</div>`, '', 'Click a room to open its booking or its cleaning.') : '';
   const unnumbered = types.filter(t => !rooms.some(r => r.roomTypeId === t.id));
-  const numberNote = unnumbered.length ? `<p class="acc-note">${e(unnumbered.map(t => t.name).join(', '))} ${unnumbered.length === 1 ? 'has' : 'have'} no room numbers yet. ` +
+  const numberNote = hk && unnumbered.length ? `<p class="acc-note">${e(unnumbered.map(t => t.name).join(', '))} ${unnumbered.length === 1 ? 'has' : 'have'} no room numbers yet. ` +
     (o.canSetup ? `<a href="${roomsSetupUrl}#room-numbers">Add room numbers</a> so the front desk gives a room at check-in and cleaning is tracked room by room.` : 'Ask the administrator to add them in Rooms and prices.') + '</p>' : '';
   const stayItem = (b: RoomBooking, action: string, primary: boolean) => `<a class="acc-item" href="${e(stayUrl(b.id))}" data-desk-booking="${e(b.number)}">` +
     `<b>${e(b.guestDisplay.split(' · ')[0])}${b.checkedIn?.roomLabels.length ? ' · room ' + e(b.checkedIn.roomLabels.join(', ')) : ''}</b>` +
@@ -167,14 +167,16 @@ export function roomsSetupPage(v: View, hk: HkView | null, crew: Crew, templeNam
   const s1 = step(1, 'Guest house', facilities.length > 0, nowStep === 1,
     (facilities.length ? `<ul class="acc-list">${facilities.map(f => `<li><b>${e(f.name)}</b> · ${e(f.location)}</li>`).join('')}</ul>` : '<p class="acc-lead">Where guests stay, for example Yatri Nivas.</p>') +
     (v.can.configure ? (facilities.length ? '<details class="acc-inline"><summary>Add another guest house</summary>' : '') +
-      post('/v1/accommodation/facilities', 'facility-create', `<div class="acc-row">${field('name', 'Name', 'required minlength="3" maxlength="80" placeholder="e.g. Yatri Nivas"')}${field('location', 'Where it is', 'required minlength="3" maxlength="120" placeholder="e.g. Near the north gate"')}</div>`, 'Add guest house') +
+      post('/v1/accommodation/facilities', 'facility-create', `<div class="acc-row">${field('name', 'Name', 'required minlength="3" maxlength="80" placeholder="e.g. Yatri Nivas"')}${field('location', 'Where it is', 'required minlength="3" maxlength="120" placeholder="e.g. Near the north gate"')}</div>` +
+        `<div class="acc-row">${choose('dayModel.mode', 'How a day is counted', [['fixed', 'Fixed: check in and out at set times'], ['rolling', 'Rolling: 24 hours from check in']], 'fixed')}${field('dayModel.checkInTime', 'Check in from', 'type="time" value="12:00" required')}${field('dayModel.checkOutTime', 'Check out by', 'type="time" value="12:00" required')}${field('dayModel.turnaroundMinutes', 'Cleaning gap (minutes)', 'type="number" min="0" max="480" value="60" required')}</div>`, 'Add guest house') +
       (facilities.length ? '</details>' : '') : ''));
-  const typeRows = types.length ? `<table class="acc-table"><thead><tr><th>Kind of room</th><th>Guest house</th><th>Rooms</th><th>Guests each</th><th>Guests pay?</th></tr></thead><tbody>${types.map(t =>
-    `<tr><td>${e(t.name)}</td><td>${e(facilityName(t.facilityId))}</td><td>${t.units}</td><td>${t.maxGuests}</td><td>${t.charge === 'free' ? 'Free' : 'Yes'}</td></tr>`).join('')}</tbody></table>` : '';
+  const typeRows = types.length ? `<table class="acc-table"><thead><tr><th>Kind of room</th><th>Guest house</th><th>Rooms</th><th>Guests each</th><th>Guests pay?</th><th>Features</th></tr></thead><tbody>${types.map(t =>
+    `<tr><td>${e(t.name)}</td><td>${e(facilityName(t.facilityId))}</td><td>${t.units}</td><td>${t.maxGuests}</td><td>${t.charge === 'free' ? 'Free' : 'Yes'}</td><td>${[t.climate === 'ac' ? 'AC' : t.climate === 'non_ac' ? 'Non-AC' : '', t.sold === 'bed' ? 'Sold by the bed' : '', t.accessible ? 'Accessible' : '', t.amenities ?? ''].filter(Boolean).map(e).join(' · ')}</td></tr>`).join('')}</tbody></table>` : '';
   const s2 = step(2, 'Kinds of room', types.length > 0, nowStep === 2, typeRows + (v.can.configure ? facilities.length ? (types.length ? '<details class="acc-inline"><summary>+ Add a kind of room</summary>' : '') +
     post('/v1/accommodation/room-types', 'roomtype-create', `<div class="acc-row">${facilities.length > 1 ? choose('facility', 'Guest house', facilities.map(f => [f.id, f.name])) : hidden('facility', facilities[0].id)}` +
-      field('name', 'Kind of room', 'required minlength="3" maxlength="80" placeholder="e.g. Double room"') + field('units', 'How many rooms', 'type="number" min="1" max="500" required') +
-      field('maxGuests', 'Guests in each room', 'type="number" min="1" max="20" required') + choose('charge', 'Do guests pay?', [['paid', 'Yes, a nightly price'], ['free', 'No, free']]) + '</div>', 'Add kind of room') +
+      field('name', 'Kind of room', 'required minlength="3" maxlength="80" placeholder="e.g. Double room"') + field('units', 'How many rooms (or beds)', 'type="number" min="1" max="500" required') +
+      field('maxGuests', 'Guests in each room', 'type="number" min="1" max="20" required') + choose('charge', 'Do guests pay?', [['paid', 'Yes, a nightly price'], ['free', 'No, free']]) + '</div>' +
+      `<div class="acc-row">${choose('climate', 'Air conditioning', [['', 'Not said'], ['ac', 'AC'], ['non_ac', 'Non-AC']], '', '')}${choose('sold', 'Sold by', [['room', 'The room'], ['bed', 'The bed (dormitory: one guest per bed, "how many" means beds)']], 'room', '')}${choose('accessible', 'Easy for wheelchairs and the elderly', [['false', 'No'], ['true', 'Yes']], 'false', '')}${field('amenities', 'What is in the room', 'maxlength="200" placeholder="e.g. geyser, extra bed"')}</div>`, 'Add kind of room') +
     (types.length ? '</details>' : '') : '<p class="acc-lead">Add the guest house first.</p>' : ''));
   const s3 = step(3, 'Room numbers', roomsDone, nowStep === 3, `<p class="acc-lead">The front desk gives guests these rooms at check-in, and cleaning is tracked room by room.</p>` +
     (types.length ? `<ul class="acc-list" data-room-numbers>${types.map(t => { const list = numbered(t.id); const missing = t.units - list.length;
@@ -220,7 +222,7 @@ export function bookRoomPage(v: View, crew: Crew, templeName: string, roomType: 
   const next = new Date(Date.parse(v.today + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
   const typeCards = types.map(t => { const ok = bookable(t);
     return `<label class="acc-choice${ok ? '' : ' acc-choice-off'}"><input type="radio" name="roomType" value="${e(t.id)}" data-charge="${t.charge}" required${t.id === chosen?.id ? ' checked' : ''}${ok ? '' : ' disabled'}>` +
-      `<span class="acc-choice-main"><b>${e(t.name)}</b> · up to ${plural(t.maxGuests, 'guest')}</span><span>${t.charge === 'free' ? 'Free' : ok ? rupees(rateOf(t.id)!.amountMinor) + ' a night' : 'Price waiting for approval'}</span>` +
+      `<span class="acc-choice-main"><b>${e(t.name)}</b> · ${t.sold === 'bed' ? 'sold by the bed, one guest in each' : 'up to ' + plural(t.maxGuests, 'guest')}${t.climate ? ' · ' + (t.climate === 'ac' ? 'AC' : 'Non-AC') : ''}${t.accessible ? ' · easy access' : ''}</span><span>${t.charge === 'free' ? 'Free' : ok ? rupees(rateOf(t.id)!.amountMinor) + (t.sold === 'bed' ? ' a bed a night' : ' a night') : 'Price waiting for approval'}</span>` +
       (ok ? tag(tonight(t.id) + ' free tonight', tonight(t.id) ? 'ok' : 'neutral') : tag('Not bookable', 'neutral')) + '</label>'; }).join('');
   const pay = `<div class="acc-pay" data-pay-modes><label class="acc-choice acc-choice-small"><input type="radio" name="payment.mode" value=""${chosen?.charge === 'free' ? ' checked' : ''}> Nothing to pay (free room)</label>` +
     modes.map(m => `<label class="acc-choice acc-choice-small"><input type="radio" name="payment.mode" value="${e(m)}"${chosen?.charge === 'paid' && m === 'cash' ? ' checked' : ''}> ${e(m === 'upi' ? 'UPI' : m === 'online' ? 'Online (guest pays through the test payment provider)' : m[0].toUpperCase() + m.slice(1))}</label>`).join('') + '</div>' +
@@ -228,8 +230,8 @@ export function bookRoomPage(v: View, crew: Crew, templeName: string, roomType: 
   const form = `<form class="acc-form acc-card acc-book" data-drawer-form data-form="booking-create" action="/v1/accommodation/bookings" method="post">${hidden('requestKey', key('acm'))}` +
     `<fieldset><legend>1. Who is staying</legend><div class="acc-row">${field('guest.name', 'Guest name (as on their ID)', 'required minlength="2" maxlength="80"')}` +
     `${field('guest.phone', 'Mobile number', 'required inputmode="tel" maxlength="16" placeholder="10 digits"')}${field('guests', 'People', 'type="number" min="1" max="20" value="1" required')}</div></fieldset>` +
-    `<fieldset><legend>2. When</legend><div class="acc-row">${field('checkIn', 'Arrives', `type="date" required value="${e(v.today)}" min="${e(v.today)}"`)}${field('checkOut', 'Leaves', `type="date" required value="${e(next)}" min="${e(next)}"`)}</div></fieldset>` +
-    `<fieldset><legend>3. Which room</legend><div class="acc-choices">${typeCards}</div><div class="acc-row">${field('rooms', 'How many rooms', 'type="number" min="1" max="4" value="1" required')}</div></fieldset>` +
+    `<fieldset><legend>2. When</legend><div class="acc-row">${field('checkIn', 'Arrives', `type="date" required value="${e(v.today)}" min="${e(v.today)}"`)}${field('checkOut', 'Leaves', `type="date" required value="${e(next)}" min="${e(next)}"`)}${field('arrivalTime', 'Arrival time (only for guest houses that count 24 hours from check in; empty uses the usual time)', 'type="time"')}</div></fieldset>` +
+    `<fieldset><legend>3. Which room</legend><div class="acc-choices">${typeCards}</div><div class="acc-row">${field('rooms', 'How many rooms or beds', 'type="number" min="1" max="4" value="1" required')}</div></fieldset>` +
     `<fieldset><legend>4. Payment</legend>${pay}</fieldset>` +
     `<p class="acc-note">All nights are held at once, or none. If the network fails, press again: it never books twice. The booking page opens next, where you check the guest in.</p>` +
     `<div class="acc-form-actions"><button type="submit">Confirm booking</button></div><p role="alert" data-form-error></p></form>`;
@@ -267,6 +269,10 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
     : b.status === 'checked_out' ? (stage === 5 ? `${guest} has left. The room is ready again` : `${guest} has left${roomLabels.length ? '. Room ' + roomLabels.join(', ') + (stage === 4 ? ' is cleaned: check it' : ' needs cleaning') : ''}`)
     : b.status === 'awaiting_payment' ? `Waiting for ${guest}'s online payment` : b.status === 'expired' ? 'The online payment did not arrive in time' : `Booking ${b.cancelled?.kind === 'no_show' ? 'marked as a no-show' : 'cancelled'}`;
   const main: string[] = [];
+  if (b.rolling) {
+    const at = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+    main.push(card('24-hour stay', `<p class="acc-lead" data-rolling-window>From ${e(at(b.rolling.startAt))} to ${e(at(b.rolling.endAt))} (India time). The room is held for ${e(String(b.rolling.turnaroundMinutes))} more minutes for cleaning, then it can be given to the next guest.</p>`));
+  }
   // 1. Check in: ID recorded (or seen, where ID capture is not switched on) and a ready room chosen; the button unlocks when both are done.
   if (b.status === 'confirmed') {
     if (!d.can.checkIn) main.push(card(b.checkIn > today ? 'Check in opens on the day of arrival' : 'Check in', `<p class="acc-lead">${b.checkIn > today ? `${e(guest)} arrives on ${e(longDay(b.checkIn))}. Nothing to do until then.` : 'The front desk checks the guest in.'}</p>`));
@@ -310,7 +316,7 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
     } else if (stay.length) main.push(card('During the stay', stayRequests(stay, hk, crew)));
     if (d.can.checkOut) {
       const leavingToday = b.checkOut <= today;
-      main.push(card('Check out', `<p class="acc-lead">${leavingToday ? 'Leaves today.' : `Leaves ${e(dayWords(b.checkOut, today))}, ${e(shortDay(b.checkOut))}.`} Press when the guest hands back the key. ${roomLabels.length ? 'Room ' + e(roomLabels.join(', ')) + ' then goes to cleaning.' : ''}</p>` +
+      main.push(card('Check out', `<p class="acc-lead">${leavingToday ? 'Leaves today.' : `Leaves ${e(/\d/.test(dayWords(b.checkOut, today)) ? dayWords(b.checkOut, today) : dayWords(b.checkOut, today) + ', ' + shortDay(b.checkOut))}.`} Press when the guest hands back the key. ${roomLabels.length ? 'Room ' + e(roomLabels.join(', ')) + ' then goes to cleaning.' : ''}</p>` +
         post('/v1/accommodation/bookings/check-out', 'booking-checkout', hidden('booking', b.id) + `<p class="consequence">${leavingToday ? 'The room goes to cleaning.' : 'Leaving early: the unused nights are freed for other guests; nothing is refunded (temple rule).'}</p>`,
           leavingToday ? 'Check out' : 'Check out now (leaving early)', { secondary: !leavingToday }), 'data-stay-step="checkout"'));
     }
@@ -352,16 +358,35 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
   if (b.status === 'cancelled') main.push(card(b.cancelled?.kind === 'no_show' ? 'Marked as a no-show' : 'Cancelled', `<p class="acc-lead">${b.cancelled?.refundDueMinor ? `${rupees(b.cancelled.refundDueMinor)} is due back to the guest. It goes through the temple's refund approval before it is paid.` : 'Nothing is due back to the guest.'}</p>`));
   // The stay at a glance, with less used actions (ID reveal, payment, slip, cancel, history) folded away.
   const cancel = d.can.cancel ? `<details class="acc-inline"><summary>Cancel or no-show</summary>` + post('/v1/accommodation/bookings/cancel', 'booking-cancel', hidden('booking', b.id) +
-    `<p class="consequence">${today < b.checkIn ? (b.payment ? `Before arrival: ${rupees(b.amountMinor)} becomes refundable.` : 'Before arrival.') : 'On or after the arrival date this is recorded as a no-show; nothing is refunded.'}</p>` +
+    `<p class="consequence" data-refund-preview="${d.refund.refundMinor}">${b.payment ? `${e(d.refund.rule)}. ${d.refund.refundMinor ? rupees(d.refund.refundMinor) + ' becomes refundable' : 'Nothing is refundable'} (${d.refund.percent}% of ${rupees(b.amountMinor)}, policy version ${d.refund.policyVersion || 'built-in'}).` : e(d.refund.rule) + '. Nothing was paid.'}</p>` +
     field('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Cancel booking', { secondary: true }) + '</details>' : '';
+  // Phase 5: later check-out, another kind of room at the same price, another ready room during the stay, and the temple's own cancellation or interruption.
+  const moveRooms = (hk?.readyRooms ?? []);
+  const nextDay = (day: string) => new Date(Date.parse(day + 'T12:00:00Z') + 86_400_000).toISOString().slice(0, 10);
+  const changes = [
+    d.can.reschedule ? `<details class="acc-inline" data-stay-change="reschedule"><summary>Change the dates</summary>` + post('/v1/accommodation/bookings/reschedule', 'booking-reschedule', hidden('booking', b.id) +
+      `<p class="consequence">The same rooms on other dates, at the same total. If the new dates cost differently, cancel and book again.</p>` + field('checkIn', 'New check in', `type="date" required min="${d.today}"`) + field('checkOut', 'New check out', `type="date" required min="${d.today}"`) +
+      field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Change the dates', { secondary: true }) + '</details>' : '',
+    d.can.extend ? `<details class="acc-inline" data-stay-change="extend"><summary>Stay longer</summary>` + post('/v1/accommodation/bookings/extend', 'booking-extend', hidden('booking', b.id) +
+      `<p class="consequence">The new check-out date must have the rooms free for every added night and an approved price. The added amount is paid now${b.payment || b.amountMinor ? '' : ' (nothing to pay for a free stay)'}.</p>` +
+      field('checkOut', 'New check-out date', `type="date" required min="${nextDay(b.checkOut)}" value="${nextDay(b.checkOut)}"`) + (b.charge === 'paid' ? choose('payment.mode', 'Paid by', [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']]) + field('payment.reference', 'UPI or card reference (not for cash)', 'maxlength="40"') : ''), 'Stay longer', { secondary: true }) + '</details>' : '',
+    d.can.move ? `<details class="acc-inline" data-stay-change="move"><summary>Move to another kind of room</summary>` + post('/v1/accommodation/bookings/move', 'booking-move', hidden('booking', b.id) +
+      `<p class="consequence">Only kinds of room at the same total price are listed. For a different price, cancel and book again.</p>` + choose('roomType', 'Move to', d.moveTargets.map(t => [t.id, `${t.name} · ${t.facility}`])) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Move', { secondary: true }) + '</details>' : '',
+    d.can.reassign && moveRooms.length ? `<details class="acc-inline" data-stay-change="reassign"><summary>Give another room</summary>` + post('/v1/accommodation/bookings/reassign-room', 'booking-reassign', hidden('booking', b.id) +
+      `<p class="consequence">The room the guest leaves goes to cleaning.</p>` + choose('from', 'Guest leaves room', roomLabels.map(l => [l, l])) + choose('to', 'Guest moves to room', moveRooms.map(r => [r.label, r.label])) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Move the guest', { secondary: true }) + '</details>' : '',
+    d.can.templeCancel ? `<details class="acc-inline" data-stay-change="temple-cancel"><summary>The temple cancels this booking</summary>` + post('/v1/accommodation/bookings/temple-cancel', 'booking-temple-cancel', hidden('booking', b.id) +
+      `<p class="consequence">The temple cancelled before arrival: ${b.payment ? rupees(b.amountMinor) + ' is refunded in full' : 'nothing was paid'}. The rooms are released.</p>` + field('reason', 'Reason (for example closure or repair)', 'required minlength="5" maxlength="250"'), 'Cancel for the temple', { secondary: true }) + '</details>' : '',
+    d.can.interrupt ? `<details class="acc-inline" data-stay-change="interrupt"><summary>The temple ends this stay today</summary>` + post('/v1/accommodation/bookings/interrupt', 'booking-interrupt', hidden('booking', b.id) +
+      `<p class="consequence">The guest leaves today. The nights not used are refunded and the rooms go to cleaning.</p>` + field('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'End the stay', { secondary: true }) + '</details>' : '',
+  ].join('');
   const aside = `<aside class="acc-card acc-facts" data-booking-number="${e(b.number)}" data-booking-status="${e(b.status)}"><h2>Stay details</h2><dl>` +
     `<dt>Guest</dt><dd><b>${e(guest)}</b>${d.guestDetails && b.guest.phone ? ' · ' + e(b.guest.phone) : ''}</dd>` +
     `<dt>Room</dt><dd>${e(b.roomTypeName)} · ${e(b.facilityName)}${roomLabels.length ? ' · <b>' + e(roomLabels.join(', ')) + '</b>' : ''}</dd>` +
     `<dt>Dates</dt><dd>${e(shortDay(b.checkIn))} to ${e(shortDay(b.checkOut))} · ${plural(b.nights.length, 'night')} · ${plural(b.guests, 'person', 'people')}${b.rooms > 1 ? ' · ' + b.rooms + ' rooms' : ''}</dd>` +
     `<dt>Amount</dt><dd><b>${money(b.amountMinor)}</b>${b.payment ? ' · ' + e(b.payment.mode === 'online' ? 'online' : b.payment.mode) + (b.payment.reference ? ' ref ' + e(b.payment.reference) : '') : ''}</dd>` +
     `<dt>Booked</dt><dd>${e(nameOf(crew.people, b.bookedBy))}, ${e(shortDay(b.bookedAt.slice(0, 10)))} ${e(time(b.bookedAt))}</dd>` +
-    (gid?.record ? `<dt>ID</dt><dd data-guest-id="${e(gid.record.status)}">${e(gid.record.masked)}</dd>` : '') + '</dl>' +
-    cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
+    (b.verifyRef ? `<dt>Check</dt><dd><a data-verify-link href="/verify/stay/${e(b.verifyRef)}">Public check of this booking</a></dd>` : '') + (gid?.record ? `<dt>ID</dt><dd data-guest-id="${e(gid.record.status)}">${e(gid.record.masked)}</dd>` : '') + '</dl>' +
+    depositBlock(b, d) + receiptsBlock(b) + changes + cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
   return accPage({ id: 'page-title', title, subtitle: `Booking ${b.number} · ${templeName}`, status, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
     body: stepper(stage) + `<div class="acc-split"><div class="acc-main">${main.join('')}</div>${aside}</div>` });
 }
@@ -379,3 +404,161 @@ function stayRequests(stay: HousekeepingTask[], hk: StayWork | null, crew: Crew)
   }).join('')}</ul>`;
 }
 // Points a task drawer at the booking page when the work belongs to a stay.
+
+// ---------------- Governance: online rooms, cancellation policy, complimentary stays (Phase 5) ----------------
+type GovView = Awaited<ReturnType<import('./stay-governance.ts').StayGovernance['view']>>;
+type GovChange = GovView['changes'][number];
+export const governanceUrl = '/temple/accommodation/governance';
+export const closuresUrl = '/temple/accommodation/closures';
+const changeState = (c: GovChange) => c.status === 'proposed' ? tag('Waiting for the Executive Officer', 'wait') : c.status === 'eo_approved' ? tag('Waiting for the District Commissioner', 'wait')
+  : c.status === 'approved' ? tag('Approved', 'ok') : c.status === 'rejected' ? tag('Turned down', 'danger') : c.status === 'used' ? tag('Used for a booking', 'info') : tag(c.status === 'withdrawn' ? 'Withdrawn' : 'Replaced', 'neutral');
+const ruleWords = (r: GovView['policy']['rules']) => [`Before the arrival day: ${r.beforeArrivalDay === 'full' ? 'full refund' : 'no refund'}`, `On the arrival day: ${r.arrivalDay === 'full' ? 'full refund' : 'no refund'}`,
+  `No-show: ${r.noShow === 'full' ? 'full refund' : 'no refund'}`, 'Temple cancels before check-in: full refund', 'Temple ends a stay early: unused nights refunded',
+  r.ladderEnabled ? 'Refund ladder: ' + r.ladder.map(l => `${l.minDaysBefore}+ days before ${l.refundPercent}%`).join(', ') : 'No refund ladder'];
+const decideForms = (c: GovChange, returnTo?: string) => ['approve', 'reject'].map(d => post('/v1/accommodation/governance/decide', `stay-change-${d}`, hidden('change', c.id) + hidden('decision', d) + (returnTo ? hidden('returnTo', returnTo) : '') +
+  field('reason', d === 'approve' ? 'Why you approve' : 'Why you turn it down', 'required minlength="5" maxlength="250"'), d === 'approve' ? 'Approve' : 'Turn down', { secondary: d === 'reject' })).join('');
+const changeLine = (c: GovChange, crew: Crew, name: string) => {
+  const p = c.payload as Record<string, unknown>;
+  const what = c.kind === 'online' ? `${p.enable ? (p.resume ? 'Open again for online booking' : 'Open for online booking') : 'Stop online booking'}: ${name}`
+    : c.kind === 'cancel_policy' ? `New cancellation rules from ${c.effectiveFrom}` : c.kind === 'comp_limits' ? `Limits for free stays: ${p.maxNights} nights, ${rupees(Number(p.maxValueMinor))}`
+    : c.kind === 'channel_limits' ? `Front desk limits: ${p.maxNights} nights and ${p.maxRooms} rooms in one booking`
+    : c.kind === 'deposits' ? (p.enabled ? `Take guest deposits of ${rupees(Number(p.amountMinor))} a room` : 'Stop taking guest deposits')
+    : c.kind === 'closure' ? `Close ${p.facilityName}${p.whole ? '' : ' (' + (p.roomTypeNames as string[]).join(', ') + ')'} from ${p.from} to ${p.to}`
+    : `${p.concessionKind === 'concession' ? 'Concession' : 'Free'} stay for ${p.guestName}: ${name}, ${p.checkIn} to ${p.checkOut}`;
+  return `<li data-stay-change="${e(c.kind)}" data-status="${e(c.status)}"><b>${e(what)}</b> ${changeState(c)}<br><small>Asked by ${e(person(crew, c.proposedBy))}: ${e(c.reason)}` +
+    (c.rejected ? ` · Turned down by ${e(person(crew, c.rejected.by))}: "${e(c.rejected.reason)}". Fix what was asked and ask again.` : '') + '</small></li>';
+};
+export function dcStayCards(changes: { id: string; kind: string; status: string; payload: Record<string, unknown>; reason: string; proposedBy: string; effectiveFrom?: string; templeName: string; subjectName: string }[], crew: Crew) {
+  if (!changes.length) return '';
+  return card('Accommodation changes waiting for you', `<ul class="acc-list" data-dc-stay-changes>` + changes.map(c => `<li><b>${e(c.templeName)}</b>: ${e(changeLine(c as unknown as GovChange, crew, c.subjectName).replace(/<[^>]+>/g, ''))}` +
+    decideForms(c as unknown as GovChange, 'ministry') + '</li>').join('') + '</ul>');
+}
+export function governancePage(v: GovView, crew: Crew, templeName: string) {
+  const rt = (id: string) => v.roomTypes.find(r => r.id === id)?.name ?? '';
+  const online = v.roomTypes.map(t => {
+    const st = t.online.enabled ? (t.online.suspended ? 'Paused by the Executive Officer' : 'Open online') : 'Counter only';
+    const forms = !t.online.enabled || t.online.suspended
+      ? (v.can.propose ? post('/v1/accommodation/governance/propose', 'stay-online-open', hidden('kind', 'online') + hidden('roomType', t.id) + hidden('enable', 'true') + hidden('requestKey', key('stay')) +
+        field('reason', t.online.suspended ? 'Why open it again' : 'Why open it online', 'required minlength="5" maxlength="250"'), t.online.suspended ? 'Ask to open again' : 'Ask to open online', { secondary: true }) : '')
+      : (v.can.eo ? post('/v1/accommodation/governance/suspend-online', 'stay-online-suspend', hidden('roomType', t.id) + field('reason', 'Why pause it now', 'required minlength="5" maxlength="250"'), 'Pause at once', { secondary: true }) : '') +
+        (v.can.propose ? post('/v1/accommodation/governance/propose', 'stay-online-close', hidden('kind', 'online') + hidden('roomType', t.id) + hidden('enable', 'false') + hidden('requestKey', key('stay')) +
+        field('reason', 'Why stop online booking', 'required minlength="5" maxlength="250"'), 'Ask to stop online', { secondary: true }) : '');
+    return `<li data-online-kind="${e(t.id)}"><b>${e(t.name)}</b> · ${e(t.facility)} ${tag(st, t.online.enabled && !t.online.suspended ? 'ok' : 'neutral')}${forms}</li>`; }).join('');
+  const pending = v.changes.filter(c => c.status === 'proposed' || c.status === 'eo_approved');
+  const mine = (c: GovChange) => c.proposedBy === v.personId;
+  const waiting = pending.map(c => `${changeLine(c, crew, rt(c.kind === 'online' ? c.subject : String((c.payload as { roomType?: string }).roomType ?? '')))}` +
+    ((c.status === 'proposed' && v.can.eo && !mine(c)) || (c.status === 'eo_approved' && v.can.dc && !mine(c)) ? decideForms(c) : '') +
+    (mine(c) ? post('/v1/accommodation/governance/withdraw', 'stay-change-withdraw', hidden('change', c.id), 'Withdraw this ask', { secondary: true }) : '')).join('');
+  const history = v.changes.filter(c => !pending.includes(c)).slice(0, 20).map(c => changeLine(c, crew, rt(c.kind === 'online' ? c.subject : String((c.payload as { roomType?: string }).roomType ?? '')))).join('');
+  const r = v.policy.rules;
+  const choice = (name: string, label: string, cur: string) => choose(name, label, [['full', 'Full refund'], ['none', 'No refund']], cur);
+  const policy = card('Cancellation rules', `<p data-policy-version="${v.policy.version}">In force now: ${v.policy.version ? 'version ' + v.policy.version : 'the starting rules (nothing approved yet)'}. A booking keeps the rules it was made under.</p><ul class="acc-list">${ruleWords(r).map(x => `<li>${e(x)}</li>`).join('')}</ul>` +
+    (v.can.propose ? `<details class="acc-inline" data-propose-policy><summary>Ask for new rules</summary>` + post('/v1/accommodation/governance/propose', 'stay-policy', hidden('kind', 'cancel_policy') + hidden('requestKey', key('stay')) +
+      choice('rules.beforeArrivalDay', 'Cancelled before the arrival day', r.beforeArrivalDay) + choice('rules.arrivalDay', 'Cancelled on the arrival day', r.arrivalDay) + choice('rules.noShow', 'Guest does not come', r.noShow) +
+      choose('rules.earlyDeparture', 'Guest leaves early', [['none', 'No refund'], ['unused', 'Unused nights refunded']], r.earlyDeparture) + hidden('rules.templeBeforeCheckIn', 'full') + hidden('rules.templeInterrupt', 'unused') + hidden('rules.ladderEnabled', 'false') +
+      field('effectiveFrom', 'Starts on', `type="date" required min="${v.today}"`) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  const comp = card('Free and concession stays', `<p data-comp-limits>The Executive Officer can approve a free stay up to ${v.limits.maxNights} nights and ${rupees(v.limits.maxValueMinor)}. Above this, or for the Executive Officer's own ask, the District Commissioner decides.</p>` +
+    (v.can.propose ? `<details class="acc-inline" data-propose-limits><summary>Ask to change these limits</summary>` + post('/v1/accommodation/governance/propose', 'stay-limits', hidden('kind', 'comp_limits') + hidden('requestKey', key('stay')) +
+      field('maxNights', 'Most nights', `type="number" min="1" max="30" required value="${v.limits.maxNights}"`) + field('maxValueRupees', 'Most value (rupees)', `type="number" min="0" required value="${v.limits.maxValueMinor / 100}"`) +
+      field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : '') +
+    (v.can.propose && v.roomTypes.length ? `<details class="acc-inline" data-propose-comp><summary>Ask for a free or concession stay</summary>` + post('/v1/accommodation/governance/propose', 'stay-complimentary', hidden('kind', 'complimentary') + hidden('requestKey', key('stay')) +
+      choose('roomType', 'Kind of room', v.roomTypes.map(t => [t.id, `${t.name} · ${t.facility}`])) + field('checkIn', 'Check in', `type="date" required min="${v.today}"`) + field('checkOut', 'Check out', `type="date" required min="${v.today}"`) +
+      field('rooms', 'Rooms', 'type="number" min="1" max="4" value="1" required') + field('guests', 'Guests', 'type="number" min="1" required') + field('guestName', 'Guest name', 'required maxlength="80"') + field('guestPhone', 'Guest phone', 'required') +
+      choose('concessionKind', 'Kind', [['free', 'Free'], ['concession', 'Concession']]) + field('concessionPercent', 'Concession percent (if concession)', 'type="number" min="1" max="99"') +
+      field('beneficiary', 'Who benefits and why', 'required minlength="3" maxlength="120"') + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  const limitsCard = card('How long and how many', `<p data-channel-limits>At the front desk one booking can be up to ${v.channelLimits.counter.maxNights} nights and ${v.channelLimits.counter.maxRooms} rooms, up to ${v.channelLimits.counter.advanceDays} days ahead. Devotees booking online have their own, smaller limits, shown to them on the booking page: they are set in the department's devotee services settings, not here, so that a crowd cannot book out the house online.</p>` +
+    (v.can.propose ? `<details class="acc-inline" data-propose-channel><summary>Ask to change the front desk limits</summary>` + post('/v1/accommodation/governance/propose', 'stay-channel', hidden('kind', 'channel_limits') + hidden('requestKey', key('stay')) +
+      field('maxNights', 'Most nights in one booking', `type="number" min="1" max="30" required value="${v.channelLimits.counter.maxNights}"`) + field('maxRooms', 'Most rooms in one booking', `type="number" min="1" max="20" required value="${v.channelLimits.counter.maxRooms}"`) +
+      field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  const depositCard = card('Guest deposits', `<p data-deposit-setting>${v.deposit.enabled ? `On: ${rupees(v.deposit.amountMinor)} a room, held apart from the income. The front desk takes it at the booking page.` : 'Off. Guests pay only for the stay.'}</p>` +
+    (v.can.propose ? `<details class="acc-inline" data-propose-deposits><summary>${v.deposit.enabled ? 'Ask to change or switch off deposits' : 'Ask to take deposits'}</summary>` + post('/v1/accommodation/governance/propose', 'stay-deposits', hidden('kind', 'deposits') + hidden('requestKey', key('stay')) +
+      choose('enabled', 'Deposits', [['true', 'On'], ['false', 'Off']]) + field('amountRupees', 'Amount per room (₹)', `type="number" min="1" value="${v.deposit.amountMinor / 100 || ''}"`) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  const approvedComps = v.changes.filter(c => c.kind === 'complimentary' && c.status === 'approved');
+  const compBook = approvedComps.length ? card('Approved free and concession stays, ready to book', `<ul class="acc-list" data-approved-comps>${approvedComps.map(c => { const q = c.payload as Record<string, unknown>;
+    return `<li><b>${e(String(q.guestName ?? ''))}</b> · ${e(rt(String(q.roomType ?? '')))} · ${e(String(q.checkIn))} to ${e(String(q.checkOut))} · ${e(String(q.concessionKind ?? 'free'))}` +
+      post('/v1/accommodation/bookings', 'booking-complimentary', hidden('requestKey', key('acm')) + hidden('complimentary', c.id) + hidden('roomType', String(q.roomType)) + hidden('checkIn', String(q.checkIn)) + hidden('checkOut', String(q.checkOut)) +
+        hidden('rooms', String(q.rooms ?? 1)) + hidden('guests', String(q.guests)) + hidden('guest.name', String(q.guestName)) + hidden('guest.phone', String(q.guestPhone)), 'Book this stay', { secondary: true, leave: true }) + '</li>'; }).join('')}</ul>`) : '';
+  return accPage({ id: 'page-title', title: 'Online rooms and rules', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
+    body: compBook + card('Waiting for a decision', pending.length ? `<ul class="acc-list" data-stay-waiting>${waiting}</ul>` : '<p data-stay-none>Nothing is waiting.</p>') +
+      card('Which rooms devotees can book online', v.roomTypes.length ? `<p>Every kind of room starts as counter only. Opening one online is asked by the administrator, approved by the Executive Officer, then the District Commissioner. The Executive Officer can pause it at once.</p><ul class="acc-list" data-online-list>${online}</ul>` : '<p>No kinds of room yet.</p>') +
+      policy + comp + limitsCard + depositCard + (history ? card('Earlier decisions', `<ul class="acc-list">${history}</ul>`) : '') });
+}
+
+// ---------------- Closures: close a guest house, see every affected stay, resolve each one (Phase 5 round 2) ----------------
+type ClosureView = Awaited<ReturnType<import('./accommodation.ts').Accommodation['closureView']>>;
+export function closuresPage(v: GovView, closures: ClosureView[], crew: Crew, templeName: string) {
+  const ask = v.can.propose && v.facilities.length ? card('Close a guest house', `<p>Use this when a building is unsafe or being repaired. Nothing is cancelled when you ask. The Executive Officer decides first; then every affected stay appears below and is dealt with one by one.</p>` +
+    post('/v1/accommodation/governance/propose', 'stay-closure', hidden('kind', 'closure') + hidden('requestKey', key('stay')) + hidden('returnTo', closuresUrl) + choose('facility', 'Guest house', v.facilities.map(f => [f.id, f.name])) +
+      field('from', 'Closed from', `type="date" required min="${v.today}"`) + field('to', 'Open again on', `type="date" required min="${v.today}"`) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask to close', { secondary: true })) : '';
+  const rupee = (n: number) => rupees(n);
+  const each = closures.map(cv => {
+    const c = cv.change, closed = c.status === 'approved' && !c.reopened;
+    const cases = cv.cases.map(k => `<li data-closure-case="${e(k.id)}" data-case-status="${e(k.status)}"><b>${e(k.number)}</b> · ${e(k.guest)} · ${e(k.roomType)} · ${e(k.checkIn)} to ${e(k.checkOut)} · ${e(k.status.replace('_', ' '))}` +
+      (k.paidMinor ? ` · paid ${rupee(k.paidMinor)}` : '') + (k.notified ? ' ' + tag('Told', 'ok') : '') +
+      (closed && v.can.propose ? (k.status === 'confirmed' && k.alternatives.length ? post('/v1/accommodation/closures/resolve', 'closure-reassign', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'reassign') + hidden('returnTo', closuresUrl) +
+        choose('roomType', 'Move to', k.alternatives.map(a => [a.id, `${a.name} · ${a.facility}${a.sameTotal ? '' : ' (price differs: ' + (a.priceMinor === null ? 'no rate' : rupee(a.priceMinor)) + ')'}`])) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), 'Move this stay', { secondary: true }) : '') +
+        (k.status === 'checked_in' ? post('/v1/accommodation/closures/resolve', 'closure-interrupt', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'interrupt') + hidden('returnTo', closuresUrl) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), `End the stay (refund ${rupee(k.refundIfCancelledMinor)})`, { secondary: true })
+          : post('/v1/accommodation/closures/resolve', 'closure-cancel', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'cancel') + hidden('returnTo', closuresUrl) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), `Cancel and refund ${rupee(k.refundIfCancelledMinor)}`, { secondary: true })) : '') + '</li>').join('');
+    return card(`${closed ? 'Closed' : c.status === 'approved' ? 'Reopened' : 'Waiting'}: ${e(String(c.facility))}, ${e(c.from)} to ${e(c.to)}`,
+      `<p data-closure="${e(c.id)}" data-closure-status="${closed ? 'active' : c.reopened ? 'reopened' : c.status}">${e(c.reason)} ${changeState({ status: c.status } as GovChange)}</p>` +
+      `<p data-closure-summary>${cv.summary.open} stay(s) still affected · refunds if all are cancelled ${rupee(cv.summary.refundMinor)} · ${cv.summary.notified} guest(s) told</p>` +
+      (cv.cases.length ? `<ul class="acc-list" data-closure-cases>${cases}</ul>` : '<p data-closure-clear>No stay is affected now.</p>') +
+      (closed && v.can.eo ? post('/v1/accommodation/closures/notify', 'closure-notify', hidden('change', c.id) + hidden('returnTo', closuresUrl), 'Tell affected guests (simulated SMS)', { secondary: true }) +
+        post('/v1/accommodation/closures/reopen', 'closure-reopen', hidden('change', c.id) + hidden('returnTo', closuresUrl) + field('reason', 'Why open again', 'required minlength="5" maxlength="250"'), 'Open again', { secondary: true }) : '') +
+      (c.status === 'proposed' || c.status === 'eo_approved' ? (c.status === 'proposed' && v.can.eo ? decideForms(v.changes.find(x => x.id === c.id)!, closuresUrl) : '') : ''));
+  }).join('');
+  return accPage({ id: 'page-title', title: 'Closures', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk', body: ask + (each || card('Closures', '<p data-no-closures>No guest house is closed or waiting to close.</p>')) });
+}
+
+// ---------------- Dashboards (Phase 5 round 2) ----------------
+type Dash = Awaited<ReturnType<import('./reports.ts').Reports['stayDashboard']>>;
+const dashExceptions = (list: Dash['temples'][number]['exceptions']) => list.length
+  ? `<ul class="acc-list" data-dash-exceptions>${list.map(x => `<li data-exception="${e(x.kind)}">${x.link ? `<a href="${e(x.link)}">${e(x.text)}</a>` : e(x.text)}<br><small>${e(x.who)}: ${e(x.next)}</small></li>`).join('')}</ul>`
+  : '<p data-dash-clear>Nothing needs attention.</p>';
+export function dashboardPage(d: Dash, templeName: string) {
+  const t = d.temples[0];
+  const stat = (label: string, value: string, attr: string) => `<div class="acc-stat" ${attr}><b>${e(value)}</b><small>${e(label)}</small></div>`;
+  return accPage({ id: 'page-title', title: 'Today at the guest houses', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
+    body: card('Rooms', `<div class="acc-stats">${stat('Rooms tonight (booked or staying)', `${t.occupied} of ${t.units} (${t.occupancyPercent}%)`, 'data-dash="occupancy"')}${stat('Arriving today', String(t.arrivalsToday), 'data-dash="arrivals"')}${stat('Leaving today', String(t.departuresToday), 'data-dash="departures"')}${stat('Overdue departures', String(t.overdueDepartures), 'data-dash="overdue"')}</div>`) +
+      card('Money', `<div class="acc-stats">${stat('Collected today', rupees(t.collectedTodayMinor), 'data-dash="today"')}${stat('Collected this month', rupees(t.collectedMonthMinor), 'data-dash="month"')}${stat('Waiting for payment', rupees(t.outstandingMinor), 'data-dash="outstanding"')}${stat('Owed back to guests this month', rupees(t.owedBackMinor), 'data-dash="owed"')}${stat('Free and concession stays this month', `${t.freeStaysMonth} (${rupees(t.freeValueMonthMinor)} given)`, 'data-dash="free"')}</div>`) +
+      card('Needs attention', dashExceptions(t.exceptions)) });
+}
+export function dcStayDashboard(d: Dash) {
+  if (!d.temples.length) return '';
+  return card('Accommodation across your temples', `<ul class="acc-list" data-dc-dashboard>${d.temples.map(t => `<li data-dash-temple="${e(t.id)}"><b>${e(t.name)}</b> · rooms ${t.occupied} of ${t.units} (${t.occupancyPercent}%) · collected this month ${rupees(t.collectedMonthMinor)} · free stays ${t.freeStaysMonth} (${rupees(t.freeValueMonthMinor)})` +
+    ` · waiting for you ${t.waitingDc} · closures open ${t.closuresOpen} (${t.closureCasesOpen} stays) · owed back ${rupees(t.owedBackMinor)}${t.exceptions.length ? dashExceptions(t.exceptions.filter(x => x.kind !== 'waiting_eo')) : ''}</li>`).join('')}</ul>`);
+}
+
+const receiptWords: Record<string, string> = { payment: 'Payment received', extension: 'Longer stay paid', refund: 'Refund paid' };
+const receiptsBlock = (b: { id: string; receipts?: { number: string; kind: string; amountMinor: number; mode: string; copies: number }[] }) => (b.receipts?.length
+  ? `<h3 class="acc-h3">Receipts</h3><ul class="acc-list" data-receipts>${b.receipts.map(r => `<li data-receipt="${e(r.number)}"><b>${e(r.number)}</b> · ${e(receiptWords[r.kind] ?? r.kind)} · ${rupees(r.amountMinor)} · ${e(r.mode)}${r.copies ? ` · ${r.copies} copy(ies) printed` : ''}` +
+    post('/v1/accommodation/bookings/receipt-copy', 'booking-receipt-copy', hidden('booking', b.id) + hidden('receipt', r.number), r.copies ? 'Print another copy' : 'Print a copy', { secondary: true, leave: true }) + '</li>').join('')}</ul>` : '');
+// A4 receipt for one payment or refund: the first print is the original, every later one is marked as a copy. A copy posts nothing.
+export function receiptPage(b: { number: string; templeName: string; registryCode: string; guestDisplay: string; roomTypeName: string; facilityName: string; checkIn: string; checkOut: string; verifyRef?: string; synthetic?: boolean },
+  r: { number: string; kind: string; amountMinor: number; mode: string; at: string; copies: number; reference?: string }) {
+  const when = new Date(r.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ${e(r.number)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body class="sheet"><main data-stay-receipt="${e(r.number)}" data-receipt-copy="${r.copies}">` +
+    `<p class="bar"><button type="button" data-print>Print</button></p><header><img src="/temple/logo" alt="" width="56" height="56"><div><h1>${e(b.templeName)}</h1><p>${e(receiptWords[r.kind] ?? r.kind)} · ${e(b.registryCode)}</p></div></header>` +
+    (r.copies > 1 ? `<p data-copy-mark><b>COPY ${r.copies - 1}</b>: not a new payment</p>` : '<p data-copy-mark>Original</p>') +
+    `<dl><dt>Receipt</dt><dd>${e(r.number)}</dd><dt>Booking</dt><dd>${e(b.number)}</dd><dt>Guest</dt><dd>${e(b.guestDisplay.split(' · ')[0])}</dd><dt>Room</dt><dd>${e(b.roomTypeName)} · ${e(b.facilityName)}</dd><dt>Dates</dt><dd>${e(b.checkIn)} to ${e(b.checkOut)}</dd>` +
+    `<dt>Amount</dt><dd><b>${rupees(r.amountMinor)}</b> (${e(r.mode)}${r.reference ? ' ref ' + e(r.reference) : ''})</dd><dt>On</dt><dd>${e(when)}</dd></dl>` +
+    (b.verifyRef ? `<p>Check this receipt: /verify/stay/${e(b.verifyRef)}</p>` : '') + (b.synthetic ? '<p><strong>Synthetic demo record: not a real receipt.</strong></p>' : '') +
+    `<footer class="foot"><span>${e(b.templeName)} · ${e(b.registryCode)}</span></footer><script src="/staff/report-print.js"></script></main></body></html>`;
+}
+
+const depositState: Record<string, string> = { held: 'Held', disputed: 'Disputed: waiting for the Executive Officer', returned: 'Returned' };
+function depositBlock(b: { id: string; deposit?: { amountMinor: number; status: string; deductedMinor: number; returnedMinor: number; deductions: { id: string; amountMinor: number; reason: string; status: string }[] } },
+  d: { depositSetting?: { enabled: boolean; amountMinor: number }; can: Record<string, boolean> }) {
+  if (!b.deposit && !d.can.depositCollect) return '';
+  const modes = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']] as [string, string][];
+  if (!b.deposit) return `<h3 class="acc-h3">Deposit</h3><div data-deposit="none">` + post('/v1/accommodation/bookings/deposit-collect', 'booking-deposit-collect', hidden('booking', b.id) + choose('payment.mode', 'Paid by', modes) +
+    field('payment.reference', 'UPI or card reference (not for cash)', 'maxlength="64" spellcheck="false"'), `Take the deposit (${rupees((d.depositSetting?.amountMinor ?? 0))} a room)`, { secondary: true }) + '</div>';
+  const dep = b.deposit;
+  return `<h3 class="acc-h3">Deposit</h3><div data-deposit="${e(dep.status)}"><p><b>${rupees(dep.amountMinor)}</b> · ${e(depositState[dep.status] ?? dep.status)} · kept ${rupees(dep.deductedMinor)}${dep.returnedMinor ? ` · returned ${rupees(dep.returnedMinor)}` : ''}</p>` +
+    (dep.deductions.length ? `<ul class="acc-list" data-deposit-deductions>${dep.deductions.map(x => `<li data-deduction="${e(x.status)}">${rupees(x.amountMinor)} · ${e(x.reason)} · ${e(x.status)}` +
+      (d.can.depositDecide && (x.status === 'pending' || x.status === 'disputed') ? ['approve', 'reject', ...(x.status === 'pending' ? ['dispute'] : [])].map(v => post('/v1/accommodation/bookings/deposit-decide', 'booking-deposit-' + v, hidden('booking', b.id) + hidden('deduction', x.id) + hidden('decision', v) +
+        field('reason', v === 'approve' ? 'Why keep this part' : v === 'reject' ? 'Why return it' : 'What the guest says', 'required minlength="5" maxlength="250"'), v === 'approve' ? 'Keep this part' : v === 'reject' ? 'Do not keep it' : 'Guest disputes', { secondary: true })).join('') : '') + '</li>').join('')}</ul>` : '') +
+    (d.can.depositDeduct ? `<details class="acc-inline" data-deposit-deduct><summary>Keep part of the deposit (for damage)</summary>` + post('/v1/accommodation/bookings/deposit-deduct', 'booking-deposit-deduct', hidden('booking', b.id) + field('amountRupees', 'Amount to keep (₹)', 'type="number" min="1" required') +
+      field('reason', 'What was damaged', 'required minlength="5" maxlength="250"'), 'Ask for a decision', { secondary: true }) + '</details>' : '') +
+    (d.can.depositReturn ? post('/v1/accommodation/bookings/deposit-return', 'booking-deposit-return', hidden('booking', b.id), `Return ${rupees(dep.amountMinor - dep.deductedMinor)} to the guest`, { secondary: true }) : '') + '</div>';
+}

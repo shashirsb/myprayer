@@ -1,0 +1,138 @@
+{
+ "ranAt": "2026-12-25T19:21:39.170Z",
+ "results": [
+  {
+   "name": "N00 the District Commissioner signs in",
+   "ok": true
+  },
+  {
+   "name": "N01 the officer, the administrator and both cashiers sign in",
+   "ok": true
+  },
+  {
+   "name": "N02 the officer gives the administrator the Accommodation administrator job",
+   "ok": true
+  },
+  {
+   "name": "N03 the administrator asks to open Accommodation",
+   "ok": true
+  },
+  {
+   "name": "N04 the officer and the DC open it",
+   "ok": true
+  },
+  {
+   "name": "N05 the administrator sets up a guest house and a ₹1,000 price; the officer approves it",
+   "ok": true
+  },
+  {
+   "name": "N06 the administrator asks for a one-night free stay (₹1,000, inside the officer's limits)",
+   "ok": true
+  },
+  {
+   "name": "N07 a hand-over of a different power (return approval) does not let her decide a stay ask: refused, still waiting",
+   "ok": true
+  },
+  {
+   "name": "N08 the hand-over form offers the room-approval power",
+   "ok": true
+  },
+  {
+   "name": "N09 after signing in again she holds the room-approval power next to her front desk job",
+   "ok": true
+  },
+  {
+   "name": "N10 she decides the ₹1,000 ask: approved, and the record names her, not the officer",
+   "ok": true
+  },
+  {
+   "name": "N11 a ₹12,000 ask is above the order's ₹5,000 cap: refused for her, it stays waiting",
+   "ok": true
+  },
+  {
+   "name": "N12 she cannot decide an ask of her own (she is not an administrator, so she cannot even ask: refused either way)",
+   "ok": true
+  },
+  {
+   "name": "N13 the officer takes the hand-over back: her open session can no longer decide, and the power is gone from her list",
+   "ok": true
+  },
+  {
+   "name": "N14 a very short hand-over works while it lasts",
+   "ok": true
+  },
+  {
+   "name": "N15 after it ends she is refused (the ask stays waiting)",
+   "ok": true
+  },
+  {
+   "name": "N16 the first cashier (front desk) books a stay for today",
+   "ok": true
+  },
+  {
+   "name": "N17 and checks the guest in",
+   "ok": true
+  },
+  {
+   "name": "N18 the suspended worker is refused at once on the open page, nothing changes on the stay",
+   "ok": true
+  },
+  {
+   "name": "N19 she cannot sign in while suspended",
+   "ok": true
+  },
+  {
+   "name": "N20 the second front desk worker checks the guest out: the stay is not stranded",
+   "ok": true
+  },
+  {
+   "name": "N21 two asks wait for the Executive Officer role (a free stay and a closure)",
+   "ok": true
+  },
+  {
+   "name": "N22 officer A's open session is refused at once, and a decision sent with it is refused",
+   "ok": true
+  },
+  {
+   "name": "N23 officer B signs in as the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "N24 officer B sees the free stay that was waiting, with who asked",
+   "ok": true
+  },
+  {
+   "name": "N25 B decides it; the record names B",
+   "ok": true
+  },
+  {
+   "name": "N26 B also decides the closure that was waiting (the closure becomes active)",
+   "ok": true
+  },
+  {
+   "name": "N27 the earlier decision of the acting cashier keeps her name",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/accommodation/governance/decide",
+  "403 https://localhost:8232/v1/accommodation/governance/decide",
+  "403 https://localhost:8232/v1/accommodation/governance/decide",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "403 https://localhost:8232/v1/accommodation/governance/decide",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/23638fc1-2822-403b-b175-0c4e182885fe DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "401 https://localhost:8232/v1/accommodation/bookings/check-out",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple/workload?approvals=1"
+ ]
+}

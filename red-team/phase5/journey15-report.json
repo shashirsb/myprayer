@@ -1,0 +1,53 @@
+{
+ "ranAt": "2026-12-25T18:58:45.719Z",
+ "results": [
+  {
+   "name": "P1 an online booking is held and an order for the exact amount exists",
+   "ok": true
+  },
+  {
+   "name": "P2 a failed payment leaves no confirmed stay and no receipt (the rooms go back on sale)",
+   "ok": true
+  },
+  {
+   "name": "P3 the retry (a new order) is captured and the stay is confirmed",
+   "ok": true
+  },
+  {
+   "name": "P4 one payment receipt is issued and the books gain entries",
+   "ok": true
+  },
+  {
+   "name": "P5 the same provider message sent twice, and a second capture of the same order, change nothing: one receipt, one payment",
+   "ok": true
+  },
+  {
+   "name": "P6 a payment message with the wrong amount does not confirm the stay",
+   "ok": true
+  },
+  {
+   "name": "P7 the temple cancels the paid online stay: full refund due, and (once the provider confirms) a refund receipt in the same series",
+   "ok": true
+  },
+  {
+   "name": "P8 the order shows the refund state; the receipts of one stay carry consecutive numbers from one series",
+   "ok": true
+  },
+  {
+   "name": "P9 the first print is the original, a later print is marked \"COPY\", and the books do not change",
+   "ok": true
+  },
+  {
+   "name": "P10 the public check of the booking lists the receipt numbers and kinds but no guest name or amount",
+   "ok": true
+  },
+  {
+   "name": "P11 the payment-method report is produced and lists the online payment and the refund",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/hospitality/payments/simulate",
+  "403 https://localhost:8232/v1/accommodation/bookings/cancel"
+ ]
+}

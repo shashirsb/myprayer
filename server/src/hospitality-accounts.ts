@@ -22,7 +22,7 @@ import { istDay } from './settlement.ts';
 export type AccountKey = keyof HospitalityPolicy['accounts']['accounts'];
 export const accountNames: Record<AccountKey, string> = {
   cashOnHand: 'Counter cash on hand', settlementReceivable: 'Card, UPI and gateway settlement receivable', bank: 'Bank', accommodationIncome: 'Accommodation income',
-  prasadaIncome: 'Prasada and meals income', refundsPayable: 'Refunds payable', gatewayFees: 'Gateway fees', suspense: 'Settlement suspense',
+  prasadaIncome: 'Prasada and meals income', refundsPayable: 'Refunds payable', depositsHeld: 'Guest deposits held', gatewayFees: 'Gateway fees', suspense: 'Settlement suspense',
 };
 const accountKeys = Object.keys(accountNames) as AccountKey[];
 export class LedgerInvariant extends Error {}
@@ -64,7 +64,7 @@ type PostBase = { institution: string; jurisdiction?: string; module: Hospitalit
   refs: Record<string, string>; memo: string; synthetic?: boolean };
 async function accountsFor(tx: Pick<HospitalityTx, 'find'>, institution: string, policy: HospitalityPolicy) {
   const approved = (await tx.find('accountMaps', { institution, status: 'approved' })).sort((a, b) => b.version - a.version)[0];
-  return approved ? { accounts: approved.accounts as Record<AccountKey, string>, mapVersion: 'map-v' + approved.version } : { accounts: policy.accounts.accounts, mapVersion: 'pilot' };
+  return approved ? { accounts: { ...policy.accounts.accounts, ...approved.accounts } as Record<AccountKey, string>, mapVersion: 'map-v' + approved.version } : { accounts: policy.accounts.accounts, mapVersion: 'pilot' };
 }
 export async function postEntry(tx: HospitalityTx, base: PostBase, lines: [AccountKey, number][], policy: HospitalityPolicy = hospitalityPolicy): Promise<HospitalityJournalEntry | 'duplicate' | null> {
   const { accounts, mapVersion } = await accountsFor(tx, base.institution, policy);
@@ -288,6 +288,8 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       const op = await operation(session, 'hospitality.accounts.map.propose');
       const { temple, place } = await ownTemple(op, [P.record]);
       const raw = body.accounts && typeof body.accounts === 'object' && !Array.isArray(body.accounts) ? body.accounts as Record<string, unknown> : {};
+      // A map proposed before the deposits account existed keeps working: the deposits account takes its default code.
+      if (raw.depositsHeld === undefined) raw.depositsHeld = 'HSP-2200';
       const accounts = Object.fromEntries(accountKeys.map(k => [k, typeof raw[k] === 'string' && /^[A-Za-z0-9.-]{2,24}$/.test((raw[k] as string).trim()) ? (raw[k] as string).trim() : null]));
       const destination = body.destination === 'departmental' ? 'departmental' as const : 'local-sandbox' as const;
       const reason = text(body.reason, 5, 250);
@@ -426,3 +428,14 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
   };
 }
 export type HospitalityAccounts = ReturnType<typeof makeHospitalityAccounts>;
+
+// Optional guest deposit (Phase 5 round 2): held as a liability, never income; a deduction approved by the EO moves only that part to income; the rest goes back once.
+export const postDepositHeld = (tx: HospitalityTx, src: Source, amountMinor: number, mode: string, by: string, at: Date) =>
+  postEntry(tx, { institution: src.institution, jurisdiction: src.jurisdiction, module: 'accommodation', sourceKey: 'deposit|' + src.id, kind: 'deposit_held', postedBy: by, at,
+    refs: { source: src.id, number: src.number, mode }, memo: 'Deposit held ' + src.number, synthetic: src.synthetic }, [[holdingOf(mode), amountMinor], ['depositsHeld', -amountMinor]]);
+export const postDepositDeduction = (tx: HospitalityTx, src: Source, deductionId: string, amountMinor: number, by: string, at: Date) =>
+  postEntry(tx, { institution: src.institution, jurisdiction: src.jurisdiction, module: 'accommodation', sourceKey: 'deposit-deduct|' + src.id + '|' + deductionId, kind: 'deposit_deduction', postedBy: by, at,
+    refs: { source: src.id, number: src.number }, memo: 'Deposit deduction ' + src.number, synthetic: src.synthetic }, [['depositsHeld', amountMinor], ['accommodationIncome', -amountMinor]]);
+export const postDepositReturned = (tx: HospitalityTx, src: Source, amountMinor: number, mode: string, by: string, at: Date) =>
+  postEntry(tx, { institution: src.institution, jurisdiction: src.jurisdiction, module: 'accommodation', sourceKey: 'deposit-return|' + src.id, kind: 'deposit_returned', postedBy: by, at,
+    refs: { source: src.id, number: src.number, mode }, memo: 'Deposit returned ' + src.number, synthetic: src.synthetic }, [['depositsHeld', amountMinor], [holdingOf(mode), -amountMinor]]);

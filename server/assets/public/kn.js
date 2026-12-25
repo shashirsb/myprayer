@@ -37,6 +37,18 @@ const kn = {
   'Check the pledge number and the mobile number used to create it.': 'ಸಂಕಲ್ಪ ಸಂಖ್ಯೆ ಮತ್ತು ಅದನ್ನು ಮಾಡಲು ಬಳಸಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.', 'This request could not be completed. Check your details or contact the temple counter.': 'ಈ ವಿನಂತಿ ಪೂರ್ಣಗೊಳ್ಳಲಿಲ್ಲ. ನಿಮ್ಮ ವಿವರಗಳನ್ನು ನೋಡಿ ಅಥವಾ ದೇವಾಲಯದ ಕೌಂಟರ್ ಸಂಪರ್ಕಿಸಿ.',
   'Too many attempts. Wait before trying again.': 'ಹಲವು ಪ್ರಯತ್ನಗಳಾಗಿವೆ. ಸ್ವಲ್ಪ ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', 'Pilot version: the amounts and kinds shown are proposals awaiting departmental approval (rule DS-7). Payments are simulated; no money moves.': 'ಪ್ರಾಯೋಗಿಕ ಆವೃತ್ತಿ: ತೋರಿಸಿದ ಮೊತ್ತ ಮತ್ತು ವಿಧಗಳು ಇಲಾಖೆಯ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿರುವ ಪ್ರಸ್ತಾವಗಳು. ಪಾವತಿ ಅಣಕು; ಹಣ ಚಲಿಸುವುದಿಲ್ಲ.',
 };
+// Stays and prasada page (Phase 5): provisional wording, awaiting the department's language review.
+Object.assign(kn, {
+  'Stay and prasada': 'ವಸತಿ ಮತ್ತು ಪ್ರಸಾದ', 'Rooms': 'ಕೊಠಡಿಗಳು', 'Prasada coupons': 'ಪ್ರಸಾದ ಕೂಪನ್‌ಗಳು', 'Room type': 'ಕೊಠಡಿ ಪ್ರಕಾರ', 'Per night': 'ಒಂದು ರಾತ್ರಿಗೆ',
+  'Visit date (IST)': 'ಭೇಟಿ ದಿನಾಂಕ (IST)', 'Check availability': 'ಲಭ್ಯತೆ ನೋಡಿ', 'Check-in': 'ಬರುವ ದಿನ', 'Check-out': 'ಹೊರಡುವ ದಿನ', 'Guests': 'ಅತಿಥಿಗಳು', 'Guest name': 'ಅತಿಥಿಯ ಹೆಸರು',
+  'Mobile number': 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', 'Book the room': 'ಕೊಠಡಿ ಕಾಯ್ದಿರಿಸಿ', 'Refresh status': 'ಸ್ಥಿತಿ ನೋಡಿ', 'Tell the temple': 'ದೇವಾಲಯಕ್ಕೆ ತಿಳಿಸಿ', 'Your stay': 'ನಿಮ್ಮ ವಾಸ್ತವ್ಯ',
+  'Please bring a photo identity at check-in.': 'ಬರುವಾಗ ಭಾವಚಿತ್ರವಿರುವ ಗುರುತಿನ ಚೀಟಿ ತನ್ನಿ.', 'Sold by the bed': 'ಹಾಸಿಗೆಗೆ ಬೆಲೆ', 'Non-AC': 'ಎಸಿ ಇಲ್ಲ', 'AC': 'ಎಸಿ',
+  'Online room booking is not open at this temple. Please book at the front desk.': 'ಈ ದೇವಾಲಯದಲ್ಲಿ ಆನ್‌ಲೈನ್ ಕೊಠಡಿ ಕಾಯ್ದಿರಿಕೆ ಇಲ್ಲ. ದಯವಿಟ್ಟು ಸ್ವಾಗತ ಕೌಂಟರ್‌ನಲ್ಲಿ ಕಾಯ್ದಿರಿಸಿ.',
+  'No room types are listed for online booking.': 'ಆನ್‌ಲೈನ್ ಕಾಯ್ದಿರಿಕೆಗೆ ಯಾವುದೇ ಕೊಠಡಿ ಪ್ರಕಾರ ಇಲ್ಲ.', 'Free': 'ಉಚಿತ', 'Not available': 'ಲಭ್ಯವಿಲ್ಲ',
+  'Send me an SMS when it is confirmed (you can unsubscribe any time)': 'ದೃಢಪಟ್ಟಾಗ ನನಗೆ SMS ಕಳುಹಿಸಿ (ಯಾವಾಗ ಬೇಕಾದರೂ ನಿಲ್ಲಿಸಬಹುದು)',
+  'Online prasada coupons are not available at this temple today.': 'ಈ ದೇವಾಲಯದಲ್ಲಿ ಇಂದು ಆನ್‌ಲೈನ್ ಪ್ರಸಾದ ಕೂಪನ್ ಲಭ್ಯವಿಲ್ಲ.', 'Pay': 'ಪಾವತಿಸಿ', 'Get the coupon': 'ಕೂಪನ್ ಪಡೆಯಿರಿ',
+});
+
 const patterns = [
   [/^Slots on (.+)$/, m => 'ಸ್ಲಾಟ್‌ಗಳು: ' + m[1]], [/^View slots on (.+)$/, m => m[1] + ' ರ ಸ್ಲಾಟ್‌ಗಳನ್ನು ನೋಡಿ'], [/^Offerings and prices on (.+)$/, m => 'ಸೇವೆಗಳು ಮತ್ತು ಬೆಲೆಗಳು: ' + m[1]],
   [/^Estimated total · (.+)$/, m => 'ಅಂದಾಜು ಒಟ್ಟು · ' + m[1]], [/^Unpaid places return after (\d+) minutes\.$/, m => 'ಪಾವತಿಸದ ಸ್ಥಳಗಳು ' + m[1] + ' ನಿಮಿಷಗಳ ನಂತರ ಹಿಂತಿರುಗುತ್ತವೆ.'],

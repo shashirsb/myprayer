@@ -92,6 +92,27 @@ export const hospitalityRoutes: Record<string, Handler> = {
   ...supportRoutes,
   // Pre-GCP batch 7 routes (src/extra-http.ts).
   ...extraRoutes,
+  // Red Team Phase 5: stay changes and governance (src/stay-governance.ts, src/accommodation.ts).
+  '/v1/accommodation/bookings/extend': async (h, s, b) => { const r = await h.accommodation.extend(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/bookings/cancel-preview': async (h, s, b) => ok(200, { ...await h.accommodation.cancelPreview(s, String(b.booking ?? '')) }),
+  '/v1/accommodation/bookings/move': async (h, s, b) => { const r = await h.accommodation.moveKind(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/bookings/reassign-room': async (h, s, b) => { const r = await h.accommodation.reassignRoom(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/bookings/temple-cancel': async (h, s, b) => { const r = await h.accommodation.templeCancel(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/bookings/interrupt': async (h, s, b) => { const r = await h.accommodation.interruptStay(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/governance/propose': async (h, s, b) => { const r = await h.stayGovernance.propose(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/accommodation/governance' }); },
+  '/v1/accommodation/governance/decide': async (h, s, b) => ok(200, { ...await h.stayGovernance.decide(s, b), drawerUrl: b.returnTo === 'ministry' ? '/ministry/modules' : '/temple/accommodation/governance' }),
+  '/v1/accommodation/governance/withdraw': async (h, s, b) => ok(200, { ...await h.stayGovernance.withdraw(s, b), drawerUrl: '/temple/accommodation/governance' }),
+  '/v1/accommodation/bookings/receipt-copy': async (h, s, b) => { const r = await h.accommodation.receiptCopy(s, b); return ok(200, { ...r, drawerUrl: '/temple/accommodation/bookings/' + String(b.booking) + '/receipt/' + encodeURIComponent(r.receipt.number) }); },
+  '/v1/accommodation/bookings/deposit-collect': async (h, s, b) => { const r = await h.accommodation.depositCollect(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/bookings/deposit-deduct': async (h, s, b) => { const r = await h.accommodation.depositDeduct(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/bookings/deposit-decide': async (h, s, b) => { const r = await h.accommodation.depositDecide(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/bookings/deposit-return': async (h, s, b) => { const r = await h.accommodation.depositReturn(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/bookings/reschedule': async (h, s, b) => { const r = await h.accommodation.reschedule(s, b); return ok(200, { ...r, drawerUrl: bookingUrl(r.booking.id) }); },
+  '/v1/accommodation/closures/view': async (h, s, b) => ok(200, await h.accommodation.closureView(s, b.change)),
+  '/v1/accommodation/closures/resolve': async (h, s, b) => ok(200, { ...await h.accommodation.closureResolve(s, b), drawerUrl: '/temple/accommodation/governance' }),
+  '/v1/accommodation/closures/notify': async (h, s, b) => ok(200, { ...await h.accommodation.closureNotify(s, b), drawerUrl: '/temple/accommodation/governance' }),
+  '/v1/accommodation/closures/reopen': async (h, s, b) => ok(200, { ...await h.accommodation.closureReopen(s, b), drawerUrl: '/temple/accommodation/governance' }),
+  '/v1/accommodation/governance/suspend-online': async (h, s, b) => ok(200, { ...await h.stayGovernance.suspendOnline(s, b), drawerUrl: '/temple/accommodation/governance' }),
   // Housekeeping
   '/v1/accommodation/rooms': async (h, s, b) => ok(201, { room: await h.housekeeping.registerRoom(s, b), drawerUrl: housekeepingUrl }),
   // Rooms and prices page: several room numbers of one kind at once ("101, 102, 103"). Each is registered on its own, with its own checks;

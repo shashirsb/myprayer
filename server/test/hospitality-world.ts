@@ -66,7 +66,7 @@ export async function hospitalityWorld(options: { env?: Record<string, string>; 
   const approveRate = (t: T, rate: string) => h.request('/v1/hospitality/rates/decide', rateApprover[t], { rate, decision: 'approve', reason: 'Synthetic approval' });
   // A facility with a paid room type (2 rooms, 3 guests, ₹500 per night approved from today) and a free one (1 room, 4 guests).
   const rooms = async (t: T, units = 2) => {
-    const facility = (await ok(h.request('/v1/accommodation/facilities', officer[t], { code: 'GH-' + (++k), name: 'Synthetic guest house', location: 'North street' }))).facility;
+    const facility = (await ok(h.request('/v1/accommodation/facilities', officer[t], { code: 'GH-' + (++k), name: 'Synthetic guest house' + (k > 2 ? ' ' + k : ''), location: 'North street' }))).facility;
     const paid = (await ok(h.request('/v1/accommodation/room-types', officer[t], { facility: facility.id, code: 'DBL-' + (++k), name: 'Double room', units, maxGuests: 3, charge: 'paid' }))).roomType;
     const free = (await ok(h.request('/v1/accommodation/room-types', officer[t], { facility: facility.id, code: 'DORM-' + (++k), name: 'Pilgrim dormitory', units: 1, maxGuests: 4, charge: 'free' }))).roomType;
     const rate = (await ok(proposeRate(t, 'accommodation', paid.id, '500'))).rate;

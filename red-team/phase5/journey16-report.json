@@ -1,0 +1,209 @@
+{
+ "ranAt": "2026-12-25T19:13:27.516Z",
+ "results": [
+  {
+   "name": "M00 the District Commissioner signs in",
+   "ok": true
+  },
+  {
+   "name": "M01 the Seven officer gives the shared employee the Accommodation administrator and front desk jobs",
+   "ok": true
+  },
+  {
+   "name": "M02 the Eight officer does the same for Eight (each officer sees only their own temple's jobs)",
+   "ok": true
+  },
+  {
+   "name": "M03 the employee gets the temple selector with exactly Seven and Eight",
+   "ok": true
+  },
+  {
+   "name": "M04 at Seven the employee (as administrator) asks to open Accommodation",
+   "ok": true
+  },
+  {
+   "name": "M05 the Seven officer approves and sends it on",
+   "ok": true
+  },
+  {
+   "name": "M06 the DC sees Seven's ask and only Seven's",
+   "ok": true
+  },
+  {
+   "name": "M07 the DC opens Accommodation at Seven",
+   "ok": true
+  },
+  {
+   "name": "M08 at Eight, where Accommodation is still closed, selling a room is refused (setting rooms up ahead of the request is allowed)",
+   "ok": true
+  },
+  {
+   "name": "M09 at Seven the administrator adds Seven House",
+   "ok": true
+  },
+  {
+   "name": "M10 and a kind of room with two rooms",
+   "ok": true
+  },
+  {
+   "name": "M11 two room numbers",
+   "ok": true
+  },
+  {
+   "name": "M12 a price of ₹300 is proposed",
+   "ok": true
+  },
+  {
+   "name": "M13 the Seven officer approves the price",
+   "ok": true
+  },
+  {
+   "name": "M14 the employee books two nights at Seven; the booking page opens",
+   "ok": true
+  },
+  {
+   "name": "M15 a test ID is saved at Seven",
+   "ok": true
+  },
+  {
+   "name": "M16 the stored ID record never holds the number in clear",
+   "ok": true
+  },
+  {
+   "name": "M17 at Eight the same employee asks to open Accommodation",
+   "ok": true
+  },
+  {
+   "name": "M18 Eight's officer and the DC open it",
+   "ok": true
+  },
+  {
+   "name": "M19 Eight has its own guest house, kind of room and price (₹900), approved by Eight's officer",
+   "ok": true
+  },
+  {
+   "name": "M20 each room type is stored with its own temple",
+   "ok": true
+  },
+  {
+   "name": "M21 while the session is at Eight, a booking naming Seven's room type is refused (conflicting temple ids)",
+   "ok": true
+  },
+  {
+   "name": "M22 Eight's front desk shows Eight House and nothing of Seven",
+   "ok": true
+  },
+  {
+   "name": "M23 Eight's booking register holds no Seven booking",
+   "ok": true
+  },
+  {
+   "name": "M24 Seven's booking address does not open while the session is at Eight",
+   "ok": true
+  },
+  {
+   "name": "M25 switching back, Seven shows Seven House and nothing of Eight",
+   "ok": true
+  },
+  {
+   "name": "M26 Seven's register has Seven's booking and no Eight booking",
+   "ok": true
+  },
+  {
+   "name": "M27 the old Seven tab is refused after the session moved to Eight: no booking appears at either temple",
+   "ok": true
+  },
+  {
+   "name": "M28 the DC's page lists both temples by name, each with its own figures",
+   "ok": true
+  },
+  {
+   "name": "M29 each officer's dashboard shows only their own temple",
+   "ok": true
+  },
+  {
+   "name": "M30 the administrator asks to take a ₹500 deposit per room (off until approved)",
+   "ok": true
+  },
+  {
+   "name": "M31 the Seven officer approves and sends it to the DC",
+   "ok": true
+  },
+  {
+   "name": "M32 the DC approves deposits at Seven",
+   "ok": true
+  },
+  {
+   "name": "M33 the booking page now offers to take the deposit",
+   "ok": true
+  },
+  {
+   "name": "M34 the deposit is taken in cash and given its own receipt number",
+   "ok": true
+  },
+  {
+   "name": "M35 the page shows the deposit held apart from the stay amount",
+   "ok": true
+  },
+  {
+   "name": "M36 the guest is checked in",
+   "ok": true
+  },
+  {
+   "name": "M37 the front desk asks to keep ₹200 of the deposit for damage",
+   "ok": true
+  },
+  {
+   "name": "M38 the person who asked cannot decide their own ask (refused)",
+   "ok": true
+  },
+  {
+   "name": "M39 the Seven officer sees the ask and can decide it",
+   "ok": true
+  },
+  {
+   "name": "M40 the officer approves keeping ₹200",
+   "ok": true
+  },
+  {
+   "name": "M41 the guest is checked out",
+   "ok": true
+  },
+  {
+   "name": "M42 the page offers to return ₹300 (the deposit less the part kept)",
+   "ok": true
+  },
+  {
+   "name": "M43 two simultaneous return clicks return the deposit once and refuse the other",
+   "ok": true
+  },
+  {
+   "name": "M44 the page shows ₹500 taken, ₹200 kept and ₹300 returned with receipt numbers",
+   "ok": true
+  },
+  {
+   "name": "M45 the deposits report shows this deposit and agrees: held 0 after return, ₹200 kept",
+   "ok": true
+  },
+  {
+   "name": "M46 the books agree: the guest-deposit account nets to zero after the return and the kept ₹200 was moved to income",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/v1/accommodation/bookings",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "404 https://localhost:8232/v1/accommodation/bookings",
+  "403 https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "403 https://localhost:8232/v1/accommodation/bookings/deposit-decide",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "409 https://localhost:8232/v1/accommodation/bookings/deposit-return",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5aa6429c-f715-4afe-b1d9-c9a66573bf31 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
+ ]
+}

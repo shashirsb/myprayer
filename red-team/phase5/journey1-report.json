@@ -1,0 +1,72 @@
+{
+ "ranAt": "2026-12-25T18:44:17.448Z",
+ "results": [
+  {
+   "name": "A1 before any grant the page says nobody holds Accommodation administrator and gives the next step",
+   "ok": true
+  },
+  {
+   "name": "A2 EO gives Arjun the Accommodation administrator job through Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "A3 a worker (Lakshmi) is not offered \"Ask to open\" for Accommodation",
+   "ok": true
+  },
+  {
+   "name": "A4 Arjun is now offered \"Ask to open\" for Accommodation (needs sign-in refresh if not)",
+   "ok": true
+  },
+  {
+   "name": "A5 Accommodation administrator asks to open Accommodation (goes to the EO)",
+   "ok": true
+  },
+  {
+   "name": "A6 a second request while one is open is not offered",
+   "ok": true
+  },
+  {
+   "name": "A7 EO approves and sends to the DC",
+   "ok": true
+  },
+  {
+   "name": "A8 DC sees who asked (Arjun Hegde) and the EO approval (Meera Rao)",
+   "ok": true
+  },
+  {
+   "name": "A9 DC declines with a reason (rejection path)",
+   "ok": true
+  },
+  {
+   "name": "A10 the administrator sees the decline and the reason, Accommodation is still not open",
+   "ok": true
+  },
+  {
+   "name": "A11 administrator asks again (resubmission)",
+   "ok": true
+  },
+  {
+   "name": "A12 EO approves the resubmission",
+   "ok": true
+  },
+  {
+   "name": "A13 DC approves; Accommodation opens",
+   "ok": true
+  },
+  {
+   "name": "A14 Accommodation menu appears for the administrator",
+   "ok": true
+  },
+  {
+   "name": "A15 EO modules page shows Accommodation open",
+   "ok": true
+  },
+  {
+   "name": "A16 the cashier desk does not show Accommodation tools she was not given",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/modules"
+ ]
+}

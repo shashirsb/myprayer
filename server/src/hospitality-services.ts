@@ -7,6 +7,7 @@
 import { testOnlineOpen } from './test-switches.ts';
 import { moduleKey } from './hospitality-store.ts';
 import { makeAccommodation } from './accommodation.ts';
+import { makeStayGovernance } from './stay-governance.ts';
 import type { FundAccess } from './fund-core.ts';
 import { makeGuestIds } from './guest-id.ts';
 import { makeHospitalityAccounts } from './hospitality-accounts.ts';
@@ -176,6 +177,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     ? makeHospitalityPayments(store, access, { ...base, paymentSecret: options.paymentSecret, refunds: options.refunds, workforce: options.workforce, online, simulator: !!options.simulator && !options.production })
     : undefined;
   const guestIds = makeGuestIds(store, access, base);
+  const stayGovernance = makeStayGovernance(store, access, base);
   const accommodation = makeAccommodation(store, access, base, {
     onCancelled: async booking => payments?.refundCancelled(booking),
     requireGuestId: (tx, booking) => guestIds.requireAtCheckIn(tx, booking),
@@ -271,14 +273,14 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const receiptTemplates = makeReceiptTemplates(store, access, devoteeBase);
   const donationPrints = makeDonationPrints(store, access, { ...devoteeBase, funds: options.heritageFunds, devices: options.devices, adapter: options.adapter, printVerification: options.printVerification, templates: receiptTemplates });
   const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator, upi: options.upiCollect });
-  const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, prasada, notices: options.ritualDelivery ? notices : undefined, upi: options.tickets?.upi,
+  const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, governance: stayGovernance, prasada, notices: options.ritualDelivery ? notices : undefined, upi: options.tickets?.upi,
     simulate: payments && options.simulator && !options.production ? (orderId, outcome) => payments.simulateOrder(orderId, outcome) : undefined });
   const guestDocuments = makeGuestDocuments(store, access, { ...devoteeBase, guestIds, objects: options.guestDocs ?? options.images });
   const stayOperations = makeStayOperations(store, access, devoteeBase);
   const amenityPrebooking = makeAmenityPrebooking(store, access, { ...devoteeBase, amenityOps, notices: options.ritualDelivery ? notices : undefined });
   const offeringRevisions = makeOfferingRevisions(store, access, { ...devoteeBase, catalogue: options.catalogueWrite });
   return {
-    verification, accommodation, prasada, payments, guestIds,
+    verification, accommodation, stayGovernance, prasada, payments, guestIds,
     housekeeping: makeHousekeeping(store, access, base),
     kitchen: makeKitchen(store, access, base),
     accounts: makeHospitalityAccounts(store, access, base),

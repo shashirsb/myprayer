@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-24T00:47:24.744Z",
+  "at": "2026-12-25T12:56:22.004Z",
   "passed": 26,
   "total": 26,
   "results": [
@@ -291,8 +291,8 @@
         "registry.temple.list:allowed",
         "registry.temple.list:allowed",
         "registry.temple.read:allowed",
-        "registry.temple.list:allowed",
         "registry.modules.queue:allowed",
+        "registry.temple.list:allowed",
         "registry.temple.list:allowed",
         "registry.temple.list:allowed",
         "registry.temple.read:allowed",

@@ -1,0 +1,33 @@
+{
+ "ranAt": "2026-12-25T19:21:40.593Z",
+ "results": [
+  {
+   "name": "X1 the numbers just below the limit are issued once each, in order",
+   "ok": true
+  },
+  {
+   "name": "X2 the next call after the last safe number is refused with receipt_series_exhausted",
+   "ok": true
+  },
+  {
+   "name": "X3 the counter never went backwards or wrapped (it only moves up)",
+   "ok": true
+  },
+  {
+   "name": "X4 at the 64-bit ceiling the database refuses to count further and the store reports receipt_series_exhausted",
+   "ok": true
+  },
+  {
+   "name": "X5 forty simultaneous callers get forty different numbers with no gap and no repeat",
+   "ok": true
+  },
+  {
+   "name": "X6 the number text keeps ten digits up to 9 999 999 999 (10 billion numbers) and widens after it without a repeat",
+   "ok": true
+  },
+  {
+   "name": "X7 a number taken inside a transaction that rolls back is not lost or reused (the next caller gets the next number)",
+   "ok": true
+  }
+ ]
+}

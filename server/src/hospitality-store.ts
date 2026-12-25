@@ -46,14 +46,36 @@ export type RateRevision = {
 
 // ---- Accommodation ----
 export type Facility = { id: string; institution: string; jurisdiction?: string; code: string; name: string; location: string; status: 'active' | 'retired';
-  createdBy: string; createdAt: string; synthetic?: boolean };
+  createdBy: string; createdAt: string; synthetic?: boolean;
+  // Phase 5: how the stay day runs at this guest house. fixed = check-in and check-out at set clock times (default 12:00 to 12:00); rolling = 24 hours from the allotted time.
+  dayModel?: { mode: 'fixed' | 'rolling'; checkInTime: string; checkOutTime: string; turnaroundMinutes: number } };
 export type RoomType = {
   id: string; institution: string; jurisdiction?: string; facilityId: string; code: string; name: string; units: number; maxGuests: number; charge: 'free' | 'paid';
   status: 'active' | 'retired'; version: number; createdBy: string; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
+  // Phase 5: AC or non-AC, sold per room or per bed (dormitory), accessible, amenities, and the online state (set only by an approved StayChange).
+  climate?: 'ac' | 'non_ac'; sold?: 'room' | 'bed'; accessible?: boolean; amenities?: string; online?: { enabled: boolean; suspended?: { at: string; by: string; reason: string }; decidedAt?: string };
 };
 // One counter per room type and IST night (key `{roomTypeId}|{date}`). booked + blocked never exceeds the room type's units.
 export type RoomNight = { key: string; institution: string; roomTypeId: string; date: string; booked: number; blocked: number; version: number };
+// Red Team Phase 5: one governed change of the accommodation module, always proposed by the module administrator (or the EO), approved by the EO and then the
+// District Commissioner. kind: online = a kind of room offered on the temple website; cancel_policy = a versioned cancellation and refund policy;
+// comp_limits = how many nights and how much value the EO may approve alone; complimentary = one free or concession stay (the booking is made from it).
+// What a cancellation refunds. Percentages are of the amount paid. ladder (empty and off by default) refunds by days before arrival when enabled and no fixed rule applies.
+export type CancelRules = { beforeArrivalDay: 'full' | 'none'; arrivalDay: 'full' | 'none'; noShow: 'full' | 'none'; templeBeforeCheckIn: 'full'; templeInterrupt: 'unused'; earlyDeparture: 'none' | 'unused';
+  ladderEnabled: boolean; ladder: { minDaysBefore: number; refundPercent: number }[] };
+export const defaultCancelRules: CancelRules = { beforeArrivalDay: 'full', arrivalDay: 'none', noShow: 'none', templeBeforeCheckIn: 'full', templeInterrupt: 'unused', earlyDeparture: 'none', ladderEnabled: false, ladder: [] };
+export type StayChangeKind = 'online' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits';
+export type StayChange = {
+  id: string; institution: string; jurisdiction?: string; kind: StayChangeKind; subject: string; requestKey: string; payload: Record<string, unknown>;
+  status: 'proposed' | 'eo_approved' | 'approved' | 'rejected' | 'withdrawn' | 'used' | 'superseded';
+  proposedBy: string; proposedAt: string; reason: string; ownByEo?: true; needsDc: boolean; effectiveFrom?: string; version?: number;
+  eo?: { by: string; at: string; reason: string }; dc?: { by: string; at: string; reason: string }; rejected?: { by: string; at: string; reason: string; stage: 'eo' | 'dc' };
+  history: HistoryEntry[]; synthetic?: boolean;
+};
 export type BookingStatus = 'awaiting_payment' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'expired';
+export type StayReceipt = { number: string; series: string; seq: number; kind: 'payment' | 'extension' | 'refund' | 'deposit' | 'deposit_return'; amountMinor: number; mode: string; at: string; by: string; reference?: string; copies: number; lastCopyAt?: string };
+export type StayDeposit = { amountMinor: number; mode: string; collectedAt: string; collectedBy: string; status: 'held' | 'disputed' | 'returned'; deductedMinor: number; returnedMinor: number; returnedAt?: string; returnedBy?: string;
+  deductions: { id: string; amountMinor: number; reason: string; askedBy: string; askedAt: string; status: 'pending' | 'approved' | 'rejected' | 'disputed'; decidedBy?: string; decidedAt?: string; decisionReason?: string }[] };
 export type RoomBooking = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; series: string; seq: number; number: string;
   requestKey: string; fingerprint: string; facilityId: string; facilityName: string; roomTypeId: string; roomTypeName: string;
@@ -63,7 +85,20 @@ export type RoomBooking = {
   charge: 'free' | 'paid'; nightlyRates: { date: string; amountMinor: number; rateId: string }[]; amountMinor: number; payment?: RecordedPayment;
   status: BookingStatus; counter?: string; bookedBy: string; bookedAt: string; businessDay: string;
   checkedIn?: { at: string; by: string; roomLabels: string[] }; checkedOut?: { at: string; by: string; early: boolean; late: boolean; released: string[] };
-  cancelled?: { at: string; by: string; reason: string; kind: 'cancelled' | 'no_show'; refundDueMinor: number; released: string[] };
+  cancelled?: { at: string; by: string; reason: string; kind: 'cancelled' | 'no_show' | 'temple' | 'interrupted'; refundDueMinor: number; released: string[]; policyVersion?: number; refundPercent?: number };
+  // Phase 5: the cancellation policy version in force when the booking was made (never reduced afterwards), extensions, a complimentary approval, the public check reference, room moves.
+  cancelPolicy?: { changeId: string | null; version: number; rules: CancelRules };
+  // Phase 5 round 2: a stay made at a guest house on the rolling 24-hour day. It holds the room from startAt to endAt (+ the cleaning gap) by time, not by calendar night; the model at booking time stays with the booking.
+  rolling?: { startAt: string; endAt: string; turnaroundMinutes: number; arrivalTime: string };
+  // Phase 5 round 2: accommodation receipts, their own numbered series (ACR-year), one per payment or refund; a reprint is a counted copy and never a new payment.
+  receipts?: StayReceipt[];
+  rescheduled?: { at: string; by: string; from: { checkIn: string; checkOut: string }; reason: string }[];
+  // Optional guest deposit, held apart from income. Deductions need the EO; the rest is returned once.
+  deposit?: StayDeposit;
+  extensions?: { at: string; by: string; from: string; to: string; addedNights: string[]; addedMinor: number; payment?: RecordedPayment }[];
+  complimentary?: { changeId: string; valueMinor: number; kind: 'free' | 'concession' };
+  verifyRef?: string;
+  roomMoves?: { at: string; by: string; from: string; to: string; reason: string }[];
   // Rooms (housekeeping units) occupied by this stay, set at check-in when the room type has registered rooms.
   roomIds?: string[]; paymentExpiresAt?: string; expired?: { at: string; released: string[]; reason: string };
   history: HistoryEntry[]; version: number; policy: AppliedPolicy; synthetic?: boolean;
@@ -1355,6 +1390,8 @@ export type Kinds = {
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
   moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile; templeLogos: TempleLogo;
+  // Red Team Phase 5 (src/stay-governance.ts): online eligibility, cancellation policy versions, complimentary limits and complimentary stays.
+  stayChanges: StayChange;
   // Pre-GCP batch 9 (src/festival-extensions-store.ts): festival broadcasts, public address, counter sales, feeds, calendar reviews, forecasts, referrals.
   festivalBroadcasts: FestivalBroadcast; festivalAnnouncements: FestivalAnnouncement; festivalPriceLists: FestivalPriceList; festivalSales: FestivalSale; festivalCounterCloses: FestivalCounterClose;
   festivalJournal: HospitalityJournalEntry; festivalFeeds: FestivalFeed; festivalFeedReadings: FestivalFeedReading; festivalCalendarReviews: FestivalCalendarReview; festivalForecasts: FestivalForecast; festivalReferrals: FestivalReferral;
@@ -1396,7 +1433,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
-  moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id', templeLogos: 'id',
+  moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id', templeLogos: 'id', stayChanges: 'id',
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
@@ -1635,6 +1672,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ovAccessReviews: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey'], ['openKey']],
   moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
   moduleImpacts: [['id'], ['changeId', 'kind']],
+  stayChanges: [['id'], ['institution', 'requestKey']],
   templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],
   templeLogos: [['id'], ['institution']],
   festivalBroadcasts: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['noticeId']],
