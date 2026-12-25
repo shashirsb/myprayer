@@ -1,0 +1,79 @@
+{
+ "ranAt": "2026-12-25T15:48:21.290Z",
+ "results": [
+  {
+   "name": "A0 a booking exists for the ID upload",
+   "ok": true
+  },
+  {
+   "name": "A1 the object store is stopped",
+   "ok": true
+  },
+  {
+   "name": "A2 the ID upload during the outage is refused with an error (not a success) and nothing is recorded",
+   "ok": true
+  },
+  {
+   "name": "A3 the object store runs again",
+   "ok": true
+  },
+  {
+   "name": "A4 the retry after recovery stores the ID once and repeating the same upload adds none",
+   "ok": true
+  },
+  {
+   "name": "A5 the booking page shows the ID as saved, masked",
+   "ok": true
+  },
+  {
+   "name": "B1 the connection dropped after sending; the same key returns the same booking (made once or now), repeating it returns the same number, never a second booking",
+   "ok": true
+  },
+  {
+   "name": "C0 a guest is checked in for the restart test",
+   "ok": true
+  },
+  {
+   "name": "C1 after the restart the guest is either still staying or checked out, never half done",
+   "ok": true
+  },
+  {
+   "name": "C2 checking out again after the restart ends checked out with exactly one cleaning job for the room, and a repeat changes nothing",
+   "ok": true
+  },
+  {
+   "name": "C3 repeating check-out adds no accounting entry",
+   "ok": true
+  },
+  {
+   "name": "E1 after the restart the cleaning job ends done (finished once, repeats harmless) and is not duplicated",
+   "ok": true
+  },
+  {
+   "name": "D1 after the restart the booking is cancelled once with one refund line (no lost cancellation, no duplicate), and repeating changes nothing",
+   "ok": true
+  },
+  {
+   "name": "D2 the cancelled booking keeps one refund amount (not doubled)",
+   "ok": true
+  },
+  {
+   "name": "F0 an online hold and its payment order exist",
+   "ok": true
+  },
+  {
+   "name": "F1 a payment confirmation after the restart confirms the stay once, with one receipt, and a repeat adds none",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "503 https://localhost:8232/v1/accommodation/guest-documents?booking=887c9c4f-d17f-47d8-b975-ec3975af8339&docType=synthetic-id-card&sample=synthetic",
+  "502 https://localhost:8232/temple/workload",
+  "502 https://localhost:8232/temple/workload",
+  "409 https://localhost:8232/v1/housekeeping/tasks/complete",
+  "409 https://localhost:8232/v1/housekeeping/tasks/complete",
+  "502 https://localhost:8232/temple/workload"
+ ]
+}
