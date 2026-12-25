@@ -1,0 +1,32 @@
+{
+ "ranAt": "2026-12-25T15:50:33.407Z",
+ "results": [
+  {
+   "name": "A1 cancelling before the arrival date is a plain cancellation with the refund the policy gives",
+   "ok": true
+  },
+  {
+   "name": "B1 on the arrival date a guest who never came is recorded as a no-show and the refund is exactly what the booking's own policy version says for the arrival day (full); the nights are released",
+   "ok": true
+  },
+  {
+   "name": "C1 a guest who never came, closed two days after the arrival date, is also a no-show with the policy's no-show refund (none by default)",
+   "ok": true
+  },
+  {
+   "name": "C2 closing the same no-show again changes nothing (one cancellation record, the same refund)",
+   "ok": true
+  },
+  {
+   "name": "D1 the exceptions report lists the two no-shows by booking number",
+   "ok": true
+  },
+  {
+   "name": "E1 the rooms of a no-show are on sale again (a new booking for those nights is accepted)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "400 https://localhost:8232/v1/accommodation/bookings"
+ ]
+}
