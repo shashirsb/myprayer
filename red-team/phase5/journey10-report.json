@@ -1,0 +1,63 @@
+{
+ "ranAt": "2026-12-25T10:03:11.597Z",
+ "results": [
+  {
+   "name": "M1 both disposable officers sign in",
+   "ok": true
+  },
+  {
+   "name": "M2 Iso Seven's officer cannot open a booking of the golden temple by its address",
+   "ok": true
+  },
+  {
+   "name": "M3 Iso Seven's register report holds no golden booking",
+   "ok": true
+  },
+  {
+   "name": "M4 Iso Seven's officer sees no golden online tick, rules or waiting asks",
+   "ok": true
+  },
+  {
+   "name": "M5 Iso Seven's officer cannot cancel a golden booking by sending its id",
+   "ok": true
+  },
+  {
+   "name": "M2 Iso Eight's officer cannot open a booking of the golden temple by its address",
+   "ok": true
+  },
+  {
+   "name": "M3 Iso Eight's register report holds no golden booking",
+   "ok": true
+  },
+  {
+   "name": "M4 Iso Eight's officer sees no golden online tick, rules or waiting asks",
+   "ok": true
+  },
+  {
+   "name": "M5 Iso Eight's officer cannot cancel a golden booking by sending its id",
+   "ok": true
+  },
+  {
+   "name": "M6 the public stays page of the golden temple names only the golden temple",
+   "ok": true
+  },
+  {
+   "name": "M7 a disposable temple that never opened Accommodation offers no rooms publicly",
+   "ok": true
+  },
+  {
+   "name": "M8 the golden officer register holds no disposable-temple booking",
+   "ok": true
+  },
+  {
+   "name": "M9 the golden officer cannot reach the disposable temples' rooms pages",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/accommodation/bookings/9b4adbc8-7784-42cb-8a5e-54b5be166f61",
+  "403 https://localhost:8232/v1/accommodation/bookings/cancel",
+  "403 https://localhost:8232/temple/accommodation/bookings/9b4adbc8-7784-42cb-8a5e-54b5be166f61",
+  "403 https://localhost:8232/v1/accommodation/bookings/cancel"
+ ]
+}

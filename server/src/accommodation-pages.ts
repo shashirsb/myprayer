@@ -413,7 +413,7 @@ const changeLine = (c: GovChange, crew: Crew, name: string) => {
   const p = c.payload as Record<string, unknown>;
   const what = c.kind === 'online' ? `${p.enable ? (p.resume ? 'Open again for online booking' : 'Open for online booking') : 'Stop online booking'}: ${name}`
     : c.kind === 'cancel_policy' ? `New cancellation rules from ${c.effectiveFrom}` : c.kind === 'comp_limits' ? `Limits for free stays: ${p.maxNights} nights, ${rupees(Number(p.maxValueMinor))}`
-    : `Free or concession stay: ${name}, ${p.checkIn} to ${p.checkOut}`;
+    : `${p.concessionKind === 'concession' ? 'Concession' : 'Free'} stay for ${p.guestName}: ${name}, ${p.checkIn} to ${p.checkOut}`;
   return `<li data-stay-change="${e(c.kind)}" data-status="${e(c.status)}"><b>${e(what)}</b> ${changeState(c)}<br><small>Asked by ${e(person(crew, c.proposedBy))}: ${e(c.reason)}` +
     (c.rejected ? ` · Turned down by ${e(person(crew, c.rejected.by))}: "${e(c.rejected.reason)}". Fix what was asked and ask again.` : '') + '</small></li>';
 };
@@ -455,8 +455,13 @@ export function governancePage(v: GovView, crew: Crew, templeName: string) {
       field('rooms', 'Rooms', 'type="number" min="1" max="4" value="1" required') + field('guests', 'Guests', 'type="number" min="1" required') + field('guestName', 'Guest name', 'required maxlength="80"') + field('guestPhone', 'Guest phone', 'required') +
       choose('concessionKind', 'Kind', [['free', 'Free'], ['concession', 'Concession']]) + field('concessionPercent', 'Concession percent (if concession)', 'type="number" min="1" max="99"') +
       field('beneficiary', 'Who benefits and why', 'required minlength="3" maxlength="120"') + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  const approvedComps = v.changes.filter(c => c.kind === 'complimentary' && c.status === 'approved');
+  const compBook = approvedComps.length ? card('Approved free and concession stays, ready to book', `<ul class="acc-list" data-approved-comps>${approvedComps.map(c => { const q = c.payload as Record<string, unknown>;
+    return `<li><b>${e(String(q.guestName ?? ''))}</b> · ${e(rt(String(q.roomType ?? '')))} · ${e(String(q.checkIn))} to ${e(String(q.checkOut))} · ${e(String(q.concessionKind ?? 'free'))}` +
+      post('/v1/accommodation/bookings', 'booking-complimentary', hidden('requestKey', key('acm')) + hidden('complimentary', c.id) + hidden('roomType', String(q.roomType)) + hidden('checkIn', String(q.checkIn)) + hidden('checkOut', String(q.checkOut)) +
+        hidden('rooms', String(q.rooms ?? 1)) + hidden('guests', String(q.guests)) + hidden('guest.name', String(q.guestName)) + hidden('guest.phone', String(q.guestPhone)), 'Book this stay', { secondary: true, leave: true }) + '</li>'; }).join('')}</ul>`) : '';
   return accPage({ id: 'page-title', title: 'Online rooms and rules', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
-    body: card('Waiting for a decision', pending.length ? `<ul class="acc-list" data-stay-waiting>${waiting}</ul>` : '<p data-stay-none>Nothing is waiting.</p>') +
+    body: compBook + card('Waiting for a decision', pending.length ? `<ul class="acc-list" data-stay-waiting>${waiting}</ul>` : '<p data-stay-none>Nothing is waiting.</p>') +
       card('Which rooms devotees can book online', v.roomTypes.length ? `<p>Every kind of room starts as counter only. Opening one online is asked by the administrator, approved by the Executive Officer, then the District Commissioner. The Executive Officer can pause it at once.</p><ul class="acc-list" data-online-list>${online}</ul>` : '<p>No kinds of room yet.</p>') +
       policy + comp + (history ? card('Earlier decisions', `<ul class="acc-list">${history}</ul>`) : '') });
 }

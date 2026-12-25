@@ -1,0 +1,56 @@
+{
+ "ranAt": "2026-12-25T10:08:44.752Z",
+ "results": [
+  {
+   "name": "Q1 the administrator asks for a free two-night Standard stay",
+   "ok": true
+  },
+  {
+   "name": "Q2 the ask shows as waiting for the EO and names the guest, kind and dates",
+   "ok": true
+  },
+  {
+   "name": "Q3 the EO approves it alone because it is inside the limits (three nights, ₹2,000)",
+   "ok": false,
+   "info": "[{\"status\":200,\"url\":\"/v1/accommodation/governance/decide\",\"body\":\"{\\\"change\\\":{\\\"id\\\":\\\"03f415f6-275e-47f2-92da-2dd3f51dc456\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"kind\\\":\\\"complimentary\\\",\\\"subject\\\":\\\"stay:0096a1b9\\\",\\\"requestKey\\\":\\\"stay-Okm8cOBNNIaFz3Dj\\\",\\\"payload\\\":{\\\"roomType\\\":\\\"39cdebd5-544a-4e68-8e14-98ffb3c738a8\\\",\\\"roomTypeName\\\":\\\"Standard\\\",\\\"rooms\\\":1,\\\"guests\\\":\"}]← FRONT DESK\n\nOnline rooms and rules\n\nSri Vishnu Saraswathy Temple\n\n✓\nModule open\n· since "
+  },
+  {
+   "name": "Q4 the front desk sees the approved stay ready to book",
+   "ok": true
+  },
+  {
+   "name": "Q5 the front desk books it: no amount is collected and the page says it is a free stay",
+   "ok": true
+  },
+  {
+   "name": "Q6 the booking page shows Amount free and no payment",
+   "ok": true
+  },
+  {
+   "name": "Q7 the same approval cannot be used twice (it is no longer offered)",
+   "ok": false,
+   "info": ""
+  },
+  {
+   "name": "Q8 above the limits the EO can only send it on: it now waits for the DC",
+   "ok": true
+  },
+  {
+   "name": "Q9 the DC sees the card with the temple and what was asked",
+   "ok": true
+  },
+  {
+   "name": "Q10 the DC approves",
+   "ok": true
+  },
+  {
+   "name": "Q11 an ask by the EO herself skips the EO step and waits for the DC (no self-approval)",
+   "ok": true
+  },
+  {
+   "name": "Q12 the free-stay report lists the stay with its nights and the value given, and collected is zero",
+   "ok": true
+  }
+ ],
+ "errors": []
+}
