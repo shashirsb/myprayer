@@ -379,7 +379,7 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
     `<dt>Amount</dt><dd><b>${money(b.amountMinor)}</b>${b.payment ? ' · ' + e(b.payment.mode === 'online' ? 'online' : b.payment.mode) + (b.payment.reference ? ' ref ' + e(b.payment.reference) : '') : ''}</dd>` +
     `<dt>Booked</dt><dd>${e(nameOf(crew.people, b.bookedBy))}, ${e(shortDay(b.bookedAt.slice(0, 10)))} ${e(time(b.bookedAt))}</dd>` +
     (b.verifyRef ? `<dt>Check</dt><dd><a data-verify-link href="/verify/stay/${e(b.verifyRef)}">Public check of this booking</a></dd>` : '') + (gid?.record ? `<dt>ID</dt><dd data-guest-id="${e(gid.record.status)}">${e(gid.record.masked)}</dd>` : '') + '</dl>' +
-    changes + cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
+    receiptsBlock(b) + changes + cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
   return accPage({ id: 'page-title', title, subtitle: `Booking ${b.number} · ${templeName}`, status, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
     body: stepper(stage) + `<div class="acc-split"><div class="acc-main">${main.join('')}</div>${aside}</div>` });
 }
@@ -511,4 +511,21 @@ export function dcStayDashboard(d: Dash) {
   if (!d.temples.length) return '';
   return card('Accommodation across your temples', `<ul class="acc-list" data-dc-dashboard>${d.temples.map(t => `<li data-dash-temple="${e(t.id)}"><b>${e(t.name)}</b> · rooms ${t.occupied} of ${t.units} (${t.occupancyPercent}%) · collected this month ${rupees(t.collectedMonthMinor)} · free stays ${t.freeStaysMonth} (${rupees(t.freeValueMonthMinor)})` +
     ` · waiting for you ${t.waitingDc} · closures open ${t.closuresOpen} (${t.closureCasesOpen} stays) · owed back ${rupees(t.owedBackMinor)}${t.exceptions.length ? dashExceptions(t.exceptions.filter(x => x.kind !== 'waiting_eo')) : ''}</li>`).join('')}</ul>`);
+}
+
+const receiptWords: Record<string, string> = { payment: 'Payment received', extension: 'Longer stay paid', refund: 'Refund paid' };
+const receiptsBlock = (b: { id: string; receipts?: { number: string; kind: string; amountMinor: number; mode: string; copies: number }[] }) => (b.receipts?.length
+  ? `<h3 class="acc-h3">Receipts</h3><ul class="acc-list" data-receipts>${b.receipts.map(r => `<li data-receipt="${e(r.number)}"><b>${e(r.number)}</b> · ${e(receiptWords[r.kind] ?? r.kind)} · ${rupees(r.amountMinor)} · ${e(r.mode)}${r.copies ? ` · ${r.copies} copy(ies) printed` : ''}` +
+    post('/v1/accommodation/bookings/receipt-copy', 'booking-receipt-copy', hidden('booking', b.id) + hidden('receipt', r.number), r.copies ? 'Print another copy' : 'Print a copy', { secondary: true, leave: true }) + '</li>').join('')}</ul>` : '');
+// A4 receipt for one payment or refund: the first print is the original, every later one is marked as a copy. A copy posts nothing.
+export function receiptPage(b: { number: string; templeName: string; registryCode: string; guestDisplay: string; roomTypeName: string; facilityName: string; checkIn: string; checkOut: string; verifyRef?: string; synthetic?: boolean },
+  r: { number: string; kind: string; amountMinor: number; mode: string; at: string; copies: number; reference?: string }) {
+  const when = new Date(r.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ${e(r.number)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body class="sheet"><main data-stay-receipt="${e(r.number)}" data-receipt-copy="${r.copies}">` +
+    `<p class="bar"><button type="button" data-print>Print</button></p><header><img src="/temple/logo" alt="" width="56" height="56"><div><h1>${e(b.templeName)}</h1><p>${e(receiptWords[r.kind] ?? r.kind)} · ${e(b.registryCode)}</p></div></header>` +
+    (r.copies > 1 ? `<p data-copy-mark><b>COPY ${r.copies - 1}</b>: not a new payment</p>` : '<p data-copy-mark>Original</p>') +
+    `<dl><dt>Receipt</dt><dd>${e(r.number)}</dd><dt>Booking</dt><dd>${e(b.number)}</dd><dt>Guest</dt><dd>${e(b.guestDisplay.split(' · ')[0])}</dd><dt>Room</dt><dd>${e(b.roomTypeName)} · ${e(b.facilityName)}</dd><dt>Dates</dt><dd>${e(b.checkIn)} to ${e(b.checkOut)}</dd>` +
+    `<dt>Amount</dt><dd><b>${rupees(r.amountMinor)}</b> (${e(r.mode)}${r.reference ? ' ref ' + e(r.reference) : ''})</dd><dt>On</dt><dd>${e(when)}</dd></dl>` +
+    (b.verifyRef ? `<p>Check this receipt: /verify/stay/${e(b.verifyRef)}</p>` : '') + (b.synthetic ? '<p><strong>Synthetic demo record: not a real receipt.</strong></p>' : '') +
+    `<footer class="foot"><span>${e(b.templeName)} · ${e(b.registryCode)}</span></footer><script src="/staff/report-print.js"></script></main></body></html>`;
 }

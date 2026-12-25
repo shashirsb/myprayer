@@ -73,6 +73,7 @@ export type StayChange = {
   history: HistoryEntry[]; synthetic?: boolean;
 };
 export type BookingStatus = 'awaiting_payment' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'expired';
+export type StayReceipt = { number: string; series: string; seq: number; kind: 'payment' | 'extension' | 'refund'; amountMinor: number; mode: string; at: string; by: string; reference?: string; copies: number; lastCopyAt?: string };
 export type RoomBooking = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; series: string; seq: number; number: string;
   requestKey: string; fingerprint: string; facilityId: string; facilityName: string; roomTypeId: string; roomTypeName: string;
@@ -87,6 +88,8 @@ export type RoomBooking = {
   cancelPolicy?: { changeId: string | null; version: number; rules: CancelRules };
   // Phase 5 round 2: a stay made at a guest house on the rolling 24-hour day. It holds the room from startAt to endAt (+ the cleaning gap) by time, not by calendar night; the model at booking time stays with the booking.
   rolling?: { startAt: string; endAt: string; turnaroundMinutes: number; arrivalTime: string };
+  // Phase 5 round 2: accommodation receipts, their own numbered series (ACR-year), one per payment or refund; a reprint is a counted copy and never a new payment.
+  receipts?: StayReceipt[];
   extensions?: { at: string; by: string; from: string; to: string; addedNights: string[]; addedMinor: number; payment?: RecordedPayment }[];
   complimentary?: { changeId: string; valueMinor: number; kind: 'free' | 'concession' };
   verifyRef?: string;

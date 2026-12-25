@@ -162,7 +162,7 @@ import { amenityPolicy } from './amenities-policy.ts';
 import { amenityMinistryPage, amenityTemplePage } from './amenities-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
-import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage, governancePage, dcStayCards, closuresPage, dashboardPage, dcStayDashboard } from './accommodation-pages.ts';
+import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage, governancePage, dcStayCards, closuresPage, dashboardPage, dcStayDashboard, receiptPage } from './accommodation-pages.ts';
 import { bookPage, deitiesPage, deityReceiptPage, deityRoles, deityVisitUrl, deskPage, visitPage } from './deity-visits-pages.ts';
 import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
@@ -2379,6 +2379,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return page(closuresPage(gv, views, crew, name), undefined, scripts);
           }
           if (b === 'bookings' && c === 'new' && !d) return page(bookRoomPage(view, crew, name, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])]), undefined, scripts);
+          if (b === 'bookings' && c && d === 'receipt' && path.split('/')[6]) {
+            const detail = await acc.booking(session, decodeURIComponent(c));
+            const number = decodeURIComponent(path.split('/')[6]);
+            const r = detail.booking.receipts?.find(x => x.number === number);
+            if (!r) return notFound();
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(receiptPage(detail.booking, r));
+          }
           if (b === 'bookings' && c && !d) {
             const detail = await acc.booking(session, decodeURIComponent(c));
             const [work, gid, extras] = await Promise.all([hospitality.housekeeping.forBooking(session, detail.booking).catch(() => null),

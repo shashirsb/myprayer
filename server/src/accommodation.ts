@@ -15,7 +15,7 @@ import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import type { TempleRecord } from './registry.ts';
 import { nightKey } from './hospitality-store.ts';
-import type { Facility, HistoryEntry, HospitalityStore, HospitalityTx, RoomBlock, RoomBooking, RoomType } from './hospitality-store.ts';
+import type { Facility, HistoryEntry, HospitalityStore, HospitalityTx, RoomBlock, RoomBooking, RoomType, StayReceipt } from './hospitality-store.ts';
 import { istDay, shiftOf } from './settlement.ts';
 import { placeSeatsFor } from './roles.ts';
 import { postPayment, postRefundDue } from './hospitality-accounts.ts';
@@ -92,6 +92,13 @@ export function closureAffected(c: StayChangeRow, bookings: RoomBooking[]) {
 }
 export const closureCaseLine = (b: RoomBooking) => ({ id: b.id, number: b.number, status: b.status, checkIn: b.checkIn, checkOut: b.checkOut, rooms: b.rooms, guests: b.guests, roomType: b.roomTypeName,
   facility: b.facilityName, guest: b.guestDisplay, paidMinor: b.payment ? b.amountMinor : 0, amountMinor: b.amountMinor, online: b.payment?.mode === 'online', notified: !!b.history.find(h => h.action === 'closure_notified') });
+
+// A receipt for money that came in or went back, numbered in the temple's own accommodation series (never the booking series, never wrapping).
+export async function issueStayReceipt(tx: HospitalityTx, b: { institution: string; registryCode: string }, r: { kind: StayReceipt['kind']; amountMinor: number; mode: string; by: string; at: string; reference?: string }): Promise<StayReceipt> {
+  const series = 'ACR-' + istDay(new Date(r.at)).slice(0, 4);
+  const seq = await tx.nextNumber(b.institution, series).catch(error => { throw (error as Error)?.message === 'receipt_series_exhausted' ? new Refusal('receipt_series_exhausted', 409, { series }) : error; });
+  return { number: `${b.registryCode}/${series}/${String(seq).padStart(10, '0')}`, series, seq, kind: r.kind, amountMinor: r.amountMinor, mode: r.mode, at: r.at, by: r.by, ...(r.reference ? { reference: r.reference } : {}), copies: 0 };
+}
 export type AccommodationHooks = {
   // After a cancellation commits (online refunds through the provider).
   onCancelled?: (booking: RoomBooking) => Promise<unknown>;
@@ -378,6 +385,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           policy: { version: policy.version, source: policy.source }, ...synthetic(op),
           cancelPolicy: await activeCancelPolicy(tx, temple.id, today), verifyRef: newVerifyRef(), ...(comp ? { complimentary: comp } : {}), ...(rolling ? { rolling } : {}),
         };
+        if (payment) booking.receipts = [await issueStayReceipt(tx, booking, { kind: 'payment', amountMinor, mode: payment.mode, by: op.actor.personId, at, ...(payment.reference ? { reference: redactText(payment.reference) } : {}) })];
         if (online) {
           const order = await openOrder(tx, { kind: 'booking', id: booking.id, number: booking.number, institution: booking.institution, jurisdiction: booking.jurisdiction,
             amountMinor, synthetic: booking.synthetic }, op.actor.personId, policy.payments.orderMinutes);
@@ -412,7 +420,8 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       await store.record(sys(b ? 'allowed' : 'denied', b ? undefined : 'not_verified', b) as never);
       if (!b) return { valid: false as const };
       const status = b.status === 'cancelled' ? 'cancelled' as const : b.status === 'expired' ? 'expired' as const : b.status === 'checked_out' ? 'completed' as const : b.status === 'awaiting_payment' ? 'unpaid' as const : 'valid' as const;
-      return { valid: true as const, temple: b.templeName, number: b.number, checkIn: b.checkIn, checkOut: b.checkOut, status, synthetic: !!b.synthetic };
+      return { valid: true as const, temple: b.templeName, number: b.number, checkIn: b.checkIn, checkOut: b.checkOut, status, synthetic: !!b.synthetic,
+        receipts: (b.receipts ?? []).map(r => ({ number: r.number, kind: r.kind, valid: true as const })) };
     },
     async booking(session: string, id: string) {
       const op = await operation(session, 'accommodation.booking.read');
@@ -586,8 +595,9 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           rollingNext = { rolling: { ...cur.rolling, endAt: new Date(endMs).toISOString() } };
           await adjustNights(tx, rt, [], 'booked', cur.rooms);
         } else await adjustNights(tx, rt, added, 'booked', cur.rooms);
+        const extReceipt = payment && addedMinor ? await issueStayReceipt(tx, cur, { kind: 'extension', amountMinor: addedMinor, mode: payment.mode, by: op.actor.personId, at, ...(payment.reference ? { reference: redactText(payment.reference) } : {}) }) : null;
         const extension = { at, by: op.actor.personId, from: cur.checkOut, to: newOut, addedNights: added, addedMinor, ...(payment ? { payment } : {}) };
-        const next = { checkOut: newOut, nights: [...cur.nights, ...added], nightlyRates: [...cur.nightlyRates, ...rates], amountMinor: cur.amountMinor + addedMinor, extensions: [...(cur.extensions ?? []), extension], ...rollingNext,
+        const next = { checkOut: newOut, nights: [...cur.nights, ...added], nightlyRates: [...cur.nightlyRates, ...rates], amountMinor: cur.amountMinor + addedMinor, extensions: [...(cur.extensions ?? []), extension], ...rollingNext, ...(extReceipt ? { receipts: [...(cur.receipts ?? []), extReceipt] } : {}),
           version: cur.version + 1, history: [...cur.history, history(op, at, 'extended', { to: newOut, nights: added.length })] };
         if (!await tx.update('bookings', cur.id, { version: cur.version }, next)) throw new Retry();
         if (payment && addedMinor) await postPayment(tx, 'accommodation', { ...cur, id: cur.id + ':ext' + ((cur.extensions?.length ?? 0) + 1) }, addedMinor, payment.mode, op.actor.personId, now);
@@ -729,6 +739,23 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
     },
 
 
+
+    // A copy of a receipt for the guest. Counted and recorded; it posts nothing and adds no revenue. Whoever may read the booking may print.
+    async receiptCopy(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'accommodation.receipt.copy');
+      const { booking, place } = await bookingIn(op, body.booking, [P.booking.write]);
+      const number = typeof body.receipt === 'string' ? body.receipt : '';
+      if (!(booking.receipts ?? []).some(r => r.number === number)) return refuse(op, 'receipt_not_found', 404, place, booking.id);
+      return guarded(op, place, booking.id, async tx => {
+        const cur = (await tx.get('bookings', booking.id))!;
+        const at = tx.now().toISOString();
+        const receipts = (cur.receipts ?? []).map(r => r.number === number ? { ...r, copies: r.copies + 1, lastCopyAt: at } : r);
+        if (!await tx.update('bookings', cur.id, { version: cur.version }, { receipts, version: cur.version + 1 })) throw new Retry();
+        const receipt = receipts.find(r => r.number === number)!;
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, receiptCopy: receipt.number, copy: receipt.copies, journalPosted: false }));
+        return { receipt, copy: receipt.copies, booking: cur.number };
+      });
+    },
     // ---- Closures: the cases a closure leaves, resolved one at a time by an authorised person (nothing is cancelled automatically). ----
     async closureView(session: string, changeId: unknown) {
       const op = await operation(session, 'accommodation.closure.read');

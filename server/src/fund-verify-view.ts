@@ -16,12 +16,13 @@ export function receiptVerifyPage(v: Verified) {
 }
 
 // Phase 5: the same check for a room booking receipt (no guest, phone or amount).
-export type VerifiedStay = { valid: true; temple: string; number: string; checkIn: string; checkOut: string; status: 'valid' | 'cancelled' | 'expired' | 'completed' | 'unpaid'; synthetic: boolean } | { valid: false } | { limited: true };
+export type VerifiedStay = { valid: true; temple: string; number: string; checkIn: string; checkOut: string; status: 'valid' | 'cancelled' | 'expired' | 'completed' | 'unpaid'; synthetic: boolean; receipts?: { number: string; kind: string; valid: true }[] } | { valid: false } | { limited: true };
 const stayWords: Record<string, string> = { valid: 'Valid booking', cancelled: 'Cancelled', expired: 'Expired: not paid in time', completed: 'Stay completed', unpaid: 'Not paid yet' };
 export function stayVerifyPage(v: VerifiedStay) {
   if ('limited' in v) return shell('Please wait a little', `<p data-receipt-verified="limited" role="status">Too many checks were made from this device. Please try again in a minute.</p>`);
   if (!v.valid) return shell('Booking not verified', `<p data-receipt-verified="no" role="status"><strong>Not verified.</strong> No room booking with this reference is in the temple's records. Please contact the temple office.</p>`);
   return shell('Booking verified', `<p data-receipt-verified="${e(v.status)}" role="status"><strong>${e(stayWords[v.status])}.</strong> This room booking is in the temple's records.</p>`
     + `<dl><dt>Temple</dt><dd>${e(v.temple)}</dd><dt>Booking</dt><dd>${e(v.number)}</dd><dt>Check in</dt><dd>${e(v.checkIn)}</dd><dt>Check out</dt><dd>${e(v.checkOut)}</dd><dt>Status</dt><dd>${e(stayWords[v.status])}</dd></dl>`
+    + (v.receipts?.length ? `<h2>Receipts</h2><ul data-verified-receipts>${v.receipts.map(r => `<li>${e(r.number)} · ${e(r.kind === 'refund' ? 'Refund' : 'Payment')} · valid</li>`).join('')}</ul>` : '')
     + `<p>Guest and payment details are protected and are not shown here.</p>` + (v.synthetic ? '<p><strong>Synthetic demo record: not a real booking.</strong></p>' : ''));
 }

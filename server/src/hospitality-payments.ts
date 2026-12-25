@@ -11,7 +11,7 @@
 // and credentials (HX-7); until then online payment is off outside development. No real charge is ever initiated.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
-import { adjustNights, holdNights } from './accommodation.ts';
+import { adjustNights, holdNights, issueStayReceipt } from './accommodation.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceInput } from './evidence.ts';
 import { Refusal, Retry, hospitalityCore, text, uuidPattern } from './hospitality-core.ts';
@@ -113,6 +113,13 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
       if (!await tx.update('payments', fresh.id, { version: fresh.version }, set)) throw new Retry();
       const src = { id: fresh.targetId, number: fresh.number, institution: fresh.institution, jurisdiction: fresh.jurisdiction, synthetic: fresh.synthetic };
       if (ok) await postRefundPaid(tx, fresh.module, src, amountMinor, 'provider', by, at);
+      if (ok && fresh.target === 'booking') {
+        const b = await tx.get('bookings', fresh.targetId);
+        if (b && !(b.receipts ?? []).some(r => r.kind === 'refund')) {
+          const receipt = await issueStayReceipt(tx, b, { kind: 'refund', amountMinor, mode: 'online', by, at: refund.at, reference: (result as { providerRef: string }).providerRef });
+          if (!await tx.update('bookings', b.id, { version: b.version }, { receipts: [...(b.receipts ?? []), receipt], version: b.version + 1 })) throw new Retry();
+        }
+      }
       else await tx.insert('exceptions', { id: randomUUID(), institution: fresh.institution, jurisdiction: fresh.jurisdiction, kind: kind === 'late_capture' ? 'late_capture' : 'refund_failed',
         sourceId: fresh.id, amountMinor, status: 'open', pending: true, raisedAt: refund.at, raisedBy: by, detail: 'Provider refund did not complete', ...(fresh.synthetic ? { synthetic: true } : {}) });
       await tx.append(providerEvent('hospitality.payment.refund', ok ? 'allowed' : 'denied', fresh, { number: fresh.number, amountMinor, kind, ...(ok ? {} : { error: 'error' in refund ? refund.error : '' }) },
@@ -156,7 +163,8 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
         const capture = { capturedAt: at, ...(e.providerRef ? { providerRef: e.providerRef } : {}) };
         if (order.target === 'booking') {
           const b = (await tx.get('bookings', order.targetId))!;
-          const set: Partial<RoomBooking> = { status: 'confirmed', payment: { mode: 'online', source: 'provider', orderId: order.id, amountMinor: order.amountMinor, ...capture }, version: b.version + 1,
+          const receipt = await issueStayReceipt(tx, b, { kind: 'payment', amountMinor: order.amountMinor, mode: 'online', by: 'payment:provider', at, ...(e.providerRef ? { reference: e.providerRef } : {}) });
+          const set: Partial<RoomBooking> = { status: 'confirmed', payment: { mode: 'online', source: 'provider', orderId: order.id, amountMinor: order.amountMinor, ...capture }, receipts: [...(b.receipts ?? []), receipt], version: b.version + 1,
             history: [...b.history, { at, by: 'payment:provider', action: 'paid_online' }] };
           if (!await tx.update('bookings', b.id, { version: b.version, status: 'awaiting_payment' }, set, ['paymentExpiresAt'])) throw new Retry();
         } else {
