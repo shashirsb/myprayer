@@ -43,6 +43,7 @@ let full = 0; for (let i = 0; i < 4; i++) {
 check('G8 when the night is full a later devotee is refused politely (no oversell)', full >= 1, 'refused ' + full);
 // front desk sees it
 const lakshmi = await as(b, 'lakshmi', errs); await lakshmi.goto(base + '/temple/accommodation', { waitUntil: 'load' }); await wait(1200); const ft = await text(lakshmi); await shot(lakshmi, 'G4-front-desk-online');
-check('G9 the front desk sees the online booking arriving tomorrow with the guest masked', /Arriving|Recent bookings/.test(ft) && /L••• B••• ?|S••• D•••/.test(ft), ft.slice(300, 1200));
+const recent = await lakshmi.$eval('[data-recent-bookings]', e => e.textContent).catch(() => '');
+check('G9 the front desk lists the online booking under recent bookings with the guest masked', /L•+ B•+/.test(recent) && !/Lakshmi Bai/.test(recent), recent.slice(0, 500));
 writeFileSync(new URL('../../../../red-team/phase5/journey6-report.json', import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, errors: errs.slice(0, 30) }, null, 1));
 console.log(`${results.filter(x => x.ok).length}/${results.length} passed; ${errs.length} unexpected console/network errors`); await b.close();

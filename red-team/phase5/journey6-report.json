@@ -1,0 +1,43 @@
+{
+ "ranAt": "2026-12-25T09:49:26.959Z",
+ "results": [
+  {
+   "name": "G1 the public page offers only the kind of room the temple approved, with AC, accessibility and the price",
+   "ok": true
+  },
+  {
+   "name": "G2 the phone page does not scroll sideways",
+   "ok": true
+  },
+  {
+   "name": "G3 the devotee books one night and is told the booking is held until paid",
+   "ok": true
+  },
+  {
+   "name": "G4 the devotee pays in the practice provider and the booking is confirmed",
+   "ok": true
+  },
+  {
+   "name": "G5 the status check shows the dates and the status without the phone number",
+   "ok": true
+  },
+  {
+   "name": "G6 a wrong phone number is refused and reveals nothing about the booking",
+   "ok": true
+  },
+  {
+   "name": "G7 the Kannada page is mostly Kannada and fits the phone",
+   "ok": true
+  },
+  {
+   "name": "G8 when the night is full a later devotee is refused politely (no oversell)",
+   "ok": true
+  },
+  {
+   "name": "G9 the front desk sees the online booking arriving tomorrow with the guest masked",
+   "ok": false,
+   "info": "\nFind\nRooms right now\n\nClick a room to open its booking or its cleaning.\n\n1\nBasic\nReady\n2\nBasic\nReady\n3\nBasic\nReady\n101\nStandard\nNeeds cleaning\nNobody sent yet\n102\nStandard\nReady\n103\nStandard\nReady\n104\nStandard\nReady\n201\nFamily\nReady\n202\nFamily\nReady\nD1\nDormitory\nReady\nD2\nDormitory\nReady\nD3\nDormitory\nReady\nD4\nDormitory\nReady\nD5\nDormitory\nReady\nD6\nDormitory\nReady\nD7\nDormitory\nReady\nD8\nDormitory\nReady\nArriving today\n\nNo more arrivals today.\n\nStaying tonight\n\nNo guests are staying tonight.\n\nLeaving"
+  }
+ ],
+ "errors": []
+}

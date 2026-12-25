@@ -112,7 +112,7 @@ export function frontDeskPage(v: View, hk: HkView | null, crew: Crew, templeName
       `<strong>${e(w.label)}</strong>${w.who ? `<small>${e(w.who)}</small>` : ''}</a>`;
   }).join('')}</div>`, '', 'Click a room to open its booking or its cleaning.') : '';
   const unnumbered = types.filter(t => !rooms.some(r => r.roomTypeId === t.id));
-  const numberNote = unnumbered.length ? `<p class="acc-note">${e(unnumbered.map(t => t.name).join(', '))} ${unnumbered.length === 1 ? 'has' : 'have'} no room numbers yet. ` +
+  const numberNote = hk && unnumbered.length ? `<p class="acc-note">${e(unnumbered.map(t => t.name).join(', '))} ${unnumbered.length === 1 ? 'has' : 'have'} no room numbers yet. ` +
     (o.canSetup ? `<a href="${roomsSetupUrl}#room-numbers">Add room numbers</a> so the front desk gives a room at check-in and cleaning is tracked room by room.` : 'Ask the administrator to add them in Rooms and prices.') + '</p>' : '';
   const stayItem = (b: RoomBooking, action: string, primary: boolean) => `<a class="acc-item" href="${e(stayUrl(b.id))}" data-desk-booking="${e(b.number)}">` +
     `<b>${e(b.guestDisplay.split(' · ')[0])}${b.checkedIn?.roomLabels.length ? ' · room ' + e(b.checkedIn.roomLabels.join(', ')) : ''}</b>` +

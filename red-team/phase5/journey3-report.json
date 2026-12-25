@@ -1,0 +1,93 @@
+{
+ "ranAt": "2026-12-25T09:46:38.995Z",
+ "results": [
+  {
+   "name": "B1 EO gives lakshmi the front desk job through Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "B1 EO gives ravi the housekeeper job through Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "C1 EO approves the four prices",
+   "ok": true
+  },
+  {
+   "name": "C2 the DC sees the prices waiting with who asked and who approved",
+   "ok": false,
+   "info": "Ministry oversight\nAccommodation and prasada\nAccommodation and prasada oversight\nFocused view\n← Global administration · Choose a temple\n\n← OVERVIEW\n\nAccommodation and prasada oversight\n\nTemples you look after · 2026-12-25 (IST)\n\nHow it works\nROOMS AND PRASADA AT YOUR TEMPLES\n\nTotals for each temple. Guest names and phone numbers stay at the temple.\n\nTemples you look after\nTemple\tPrasada\tCoupons to"
+  },
+  {
+   "name": "C3 the DC approves the four prices",
+   "ok": false,
+   "info": "approved 0 Ministry oversight\nAccommodation and prasada\nAccommodation and prasada oversight\nFocused view\n← Global administration · Choose a temple\n\n← OVERVIEW\n\nAccommodation and prasada oversight\n\nTemples you look after · 2026-12-25 (IST)\n\nHow it works\nROOMS AND PRASADA AT YOUR TEMPLES\n\nTotals for each temple."
+  },
+  {
+   "name": "C4 the administrator sees the prices in force and no price is waiting",
+   "ok": true
+  },
+  {
+   "name": "C5 front desk no longer says prices wait for approval",
+   "ok": true
+  },
+  {
+   "name": "C6 the EO front desk does not claim rooms lack numbers when they have them",
+   "ok": false,
+   "info": "← TODAY\n\nFront desk\n\nSri Vishnu Saraswathy Temple · Friday, 25 December\n\n✓\nModule open\n· since 25 Dec\n· 1 step still open\nMilestones\n\nOnline rooms and rules\nHow it works\n\n0\nArriving today\n0\nStaying tonight\n0\nLeaving today\n\nStandard, Family, Basic, Dormitory have no room numbers yet. Ask the administrator to add them in Rooms and prices.\n\nArriving today\n\nNo more arrivals today.\n\nStaying tonight\n\nNo"
+  },
+  {
+   "name": "D1 every kind of room starts counter only",
+   "ok": true
+  },
+  {
+   "name": "D2 administrator asks to open Standard online",
+   "ok": true
+  },
+  {
+   "name": "D3 the ask shows as waiting for the Executive Officer, with a withdraw button and no approve button",
+   "ok": true
+  },
+  {
+   "name": "D4 EO approves and it goes to the DC",
+   "ok": true
+  },
+  {
+   "name": "D5 the DC sees a waiting card naming the temple and the request",
+   "ok": true
+  },
+  {
+   "name": "D6 the DC approves",
+   "ok": true
+  },
+  {
+   "name": "D7 Standard is open online, the other kinds stay counter only",
+   "ok": true
+  },
+  {
+   "name": "D8 the public stays page offers only Standard",
+   "ok": true
+  },
+  {
+   "name": "D9 the EO pauses Standard online at once",
+   "ok": true
+  },
+  {
+   "name": "D10 the public page no longer offers Standard",
+   "ok": true
+  },
+  {
+   "name": "D11 administrator asks to open it again",
+   "ok": true
+  },
+  {
+   "name": "D12 resume needs EO and DC and the DC approves it",
+   "ok": true
+  },
+  {
+   "name": "D13 Standard is bookable online again",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

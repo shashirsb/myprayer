@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-24T21:38:54.880Z",
+ "ranAt": "2026-12-25T09:45:11.117Z",
  "results": [
   {
    "name": "S1 the receptionist (Lakshmi, cashier) cannot set up rooms",
@@ -14,7 +14,7 @@
    "ok": true
   },
   {
-   "name": "S3 a duplicate guest house name is refused",
+   "name": "S3 a duplicate guest house name is refused with name_taken",
    "ok": true
   },
   {
@@ -30,7 +30,7 @@
    "ok": true
   },
   {
-   "name": "S4 administrator adds kind of room Vishnu Pilgrim Lodge / Dormitory (1 x 8)",
+   "name": "S4 administrator adds kind of room Vishnu Pilgrim Lodge / Dormitory (8 x 1)",
    "ok": true
   },
   {
@@ -54,7 +54,7 @@
    "ok": true
   },
   {
-   "name": "S6 administrator numbers the Dormitory rooms (D1)",
+   "name": "S6 administrator numbers the Dormitory rooms (D1,D2,D3,D4,D5,D6,D7,D8)",
    "ok": true
   },
   {
@@ -74,12 +74,12 @@
    "ok": true
   },
   {
-   "name": "P1 administrator proposes ₹800 per night for Dormitory",
+   "name": "P1 administrator proposes ₹150 per night for Dormitory",
    "ok": true
   }
  ],
  "errors": [
   "404 https://localhost:8232/temple/accommodation/setup",
-  "400 https://localhost:8232/v1/accommodation/facilities"
+  "409 https://localhost:8232/v1/accommodation/facilities"
  ]
 }

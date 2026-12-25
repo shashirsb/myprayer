@@ -1,0 +1,74 @@
+{
+ "ranAt": "2026-12-25T09:48:49.233Z",
+ "results": [
+  {
+   "name": "F1 front desk lists the guest who is staying with a link to the booking page",
+   "ok": true
+  },
+  {
+   "name": "F2 front desk sends Ravi to clean the room the guest is in",
+   "ok": true
+  },
+  {
+   "name": "F3 Ravi sees the job with the room number, the note and the word guest-staying on his own page",
+   "ok": true
+  },
+  {
+   "name": "F4 Ravi starts cleaning",
+   "ok": true
+  },
+  {
+   "name": "F5 Ravi marks the guest-requested cleaning done (no inspection for a stay request)",
+   "ok": true
+  },
+  {
+   "name": "F6 the booking page shows the cleaning as done",
+   "ok": true
+  },
+  {
+   "name": "F7 front desk sends Ravi for a repair while the guest stays (room stays occupied)",
+   "ok": true
+  },
+  {
+   "name": "F8 the guest is given room 102 and the page names it",
+   "ok": true
+  },
+  {
+   "name": "F9 the history records who moved the guest and why",
+   "ok": true
+  },
+  {
+   "name": "F10 the check-out button says what leaving early does (unused nights freed, nothing refunded)",
+   "ok": true
+  },
+  {
+   "name": "F11 check out works: the page says the guest has left and the rooms go to cleaning",
+   "ok": true
+  },
+  {
+   "name": "F12 Ravi sees the rooms the guest left (101 and 102) waiting to be cleaned",
+   "ok": true
+  },
+  {
+   "name": "F13 front desk sends the left room to Ravi for cleaning",
+   "ok": true
+  },
+  {
+   "name": "F14 the room shows cleaned and asks the front desk to look at it; the cleaner is not offered the check",
+   "ok": true
+  },
+  {
+   "name": "F15 the cleaner cannot check or release his own work",
+   "ok": true
+  },
+  {
+   "name": "F16 front desk checks the room and puts it back for the next guest",
+   "ok": true
+  },
+  {
+   "name": "F17 the board counts the room as ready again",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

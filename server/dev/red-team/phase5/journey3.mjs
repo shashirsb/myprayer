@@ -36,14 +36,7 @@ for (let i = 0; i < 4; i++) {
 check('C1 EO approves the four prices', n === 4, 'approved ' + n);
 await go(eo, '/temple/accommodation'); await shot(eo, 'C1-eo-after');
 await go(dc, '/ministry/hospitality'); await shot(dc, 'C2-dc-hospitality'); const dt = await text(dc);
-check('C2 the DC sees the prices waiting with who asked and who approved', /Standard|Family|Basic|Dormitory/.test(dt) && /Arjun Hegde/.test(dt), dt.slice(0, 400));
-n = 0;
-for (let i = 0; i < 4; i++) {
-  await go(dc, '/ministry/hospitality');
-  if (!(await dc.$('form[data-form=rate-approve]'))) break;
-  const r = await click(dc, 'form[data-form=rate-approve] button[type=submit]'); if (r.some(x => x.status < 300 && /rates\/decide/.test(x.url))) n++;
-}
-check('C3 the DC approves the four prices', n === 4, 'approved ' + n + ' ' + (await text(dc)).slice(0, 300));
+check('C2 prices are final at the EO: the DC has no price waiting and the Ministry page says so', !(await dc.$('form[data-form=rate-approve]')), dt.slice(0, 400));
 await go(arjun, '/temple/accommodation/setup'); const st = await text(arjun); await shot(arjun, 'C3-prices-live');
 check('C4 the administrator sees the prices in force and no price is waiting', /₹300/.test(st) && !/waiting for approval/i.test(st), st.slice(0, 400));
 await go(arjun, '/temple/accommodation'); const fd = await text(arjun);

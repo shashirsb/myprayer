@@ -1,0 +1,42 @@
+{
+ "ranAt": "2026-12-25T09:47:29.450Z",
+ "results": [
+  {
+   "name": "E1 the front desk shows the board for the front-desk worker (rooms ready, arrivals)",
+   "ok": true
+  },
+  {
+   "name": "E2 front desk books Standard for tonight, cash, and the booking page opens",
+   "ok": true
+  },
+  {
+   "name": "E3 the booking page says what a cancellation would refund (arrival day: none by the starting rules)",
+   "ok": true
+  },
+  {
+   "name": "E4 Check in is locked until the ID is saved and a room chosen",
+   "ok": true
+  },
+  {
+   "name": "E5 front desk saves a test ID with the purpose acknowledged",
+   "ok": true
+  },
+  {
+   "name": "E6 the ID shows masked and never in full",
+   "ok": true
+  },
+  {
+   "name": "E7 check in works and the page shows the room given",
+   "ok": true
+  },
+  {
+   "name": "E8 the page now offers stay longer, move room, send cleaner and check out",
+   "ok": true
+  },
+  {
+   "name": "E9 the guest stays one more night: new check-out date and the added amount are shown",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

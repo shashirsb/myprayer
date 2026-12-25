@@ -1,6 +1,34 @@
 {
- "ranAt": "2026-12-24T21:34:36.102Z",
+ "ranAt": "2026-12-25T09:43:47.441Z",
  "results": [
+  {
+   "name": "A1 before any grant the page says nobody holds Accommodation administrator and gives the next step",
+   "ok": true
+  },
+  {
+   "name": "A2 EO gives Arjun the Accommodation administrator job through Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "A3 a worker (Lakshmi) is not offered \"Ask to open\" for Accommodation",
+   "ok": true
+  },
+  {
+   "name": "A4 Arjun is now offered \"Ask to open\" for Accommodation (needs sign-in refresh if not)",
+   "ok": true
+  },
+  {
+   "name": "A5 Accommodation administrator asks to open Accommodation (goes to the EO)",
+   "ok": true
+  },
+  {
+   "name": "A6 a second request while one is open is not offered",
+   "ok": true
+  },
+  {
+   "name": "A7 EO approves and sends to the DC",
+   "ok": true
+  },
   {
    "name": "A8 DC sees who asked (Arjun Hegde) and the EO approval (Meera Rao)",
    "ok": true
@@ -11,8 +39,7 @@
   },
   {
    "name": "A10 the administrator sees the decline and the reason, Accommodation is still not open",
-   "ok": false,
-   "info": "Temple workspace\nModules\nFocused view\nModules\n\nSri Vishnu Saraswathy Temple · 2026-12-25 (IST)\n\nHow it works\nWho can help me?\nWho can approve or review?\n\nCheck the requested change, dependencies and outstanding approvals for the temple.\n\n2\nOpen\n0\nWaiting for the EO\n0\nWith the District Commissioner\n2"
+   "ok": true
   },
   {
    "name": "A11 administrator asks again (resubmission)",
@@ -39,5 +66,7 @@
    "ok": true
   }
  ],
- "errors": []
+ "errors": [
+  "403 https://localhost:8232/temple/modules"
+ ]
 }
