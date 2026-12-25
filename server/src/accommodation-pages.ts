@@ -269,6 +269,10 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
     : b.status === 'checked_out' ? (stage === 5 ? `${guest} has left. The room is ready again` : `${guest} has left${roomLabels.length ? '. Room ' + roomLabels.join(', ') + (stage === 4 ? ' is cleaned: check it' : ' needs cleaning') : ''}`)
     : b.status === 'awaiting_payment' ? `Waiting for ${guest}'s online payment` : b.status === 'expired' ? 'The online payment did not arrive in time' : `Booking ${b.cancelled?.kind === 'no_show' ? 'marked as a no-show' : 'cancelled'}`;
   const main: string[] = [];
+  if (b.rolling) {
+    const at = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+    main.push(card('24-hour stay', `<p class="acc-lead" data-rolling-window>From ${e(at(b.rolling.startAt))} to ${e(at(b.rolling.endAt))} (India time). The room is held for ${e(String(b.rolling.turnaroundMinutes))} more minutes for cleaning, then it can be given to the next guest.</p>`));
+  }
   // 1. Check in: ID recorded (or seen, where ID capture is not switched on) and a ready room chosen; the button unlocks when both are done.
   if (b.status === 'confirmed') {
     if (!d.can.checkIn) main.push(card(b.checkIn > today ? 'Check in opens on the day of arrival' : 'Check in', `<p class="acc-lead">${b.checkIn > today ? `${e(guest)} arrives on ${e(longDay(b.checkIn))}. Nothing to do until then.` : 'The front desk checks the guest in.'}</p>`));
@@ -487,7 +491,7 @@ export function closuresPage(v: GovView, closures: ClosureView[], crew: Crew, te
     const c = cv.change, closed = c.status === 'approved' && !c.reopened;
     const cases = cv.cases.map(k => `<li data-closure-case="${e(k.id)}" data-case-status="${e(k.status)}"><b>${e(k.number)}</b> · ${e(k.guest)} · ${e(k.roomType)} · ${e(k.checkIn)} to ${e(k.checkOut)} · ${e(k.status.replace('_', ' '))}` +
       (k.paidMinor ? ` · paid ${rupee(k.paidMinor)}` : '') + (k.notified ? ' ' + tag('Told', 'ok') : '') +
-      (closed ? (k.status === 'confirmed' && k.alternatives.length ? post('/v1/accommodation/closures/resolve', 'closure-reassign', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'reassign') + hidden('returnTo', closuresUrl) +
+      (closed && v.can.propose ? (k.status === 'confirmed' && k.alternatives.length ? post('/v1/accommodation/closures/resolve', 'closure-reassign', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'reassign') + hidden('returnTo', closuresUrl) +
         choose('roomType', 'Move to', k.alternatives.map(a => [a.id, `${a.name} · ${a.facility}${a.sameTotal ? '' : ' (price differs: ' + (a.priceMinor === null ? 'no rate' : rupee(a.priceMinor)) + ')'}`])) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), 'Move this stay', { secondary: true }) : '') +
         (k.status === 'checked_in' ? post('/v1/accommodation/closures/resolve', 'closure-interrupt', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'interrupt') + hidden('returnTo', closuresUrl) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), `End the stay (refund ${rupee(k.refundIfCancelledMinor)})`, { secondary: true })
           : post('/v1/accommodation/closures/resolve', 'closure-cancel', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'cancel') + hidden('returnTo', closuresUrl) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), `Cancel and refund ${rupee(k.refundIfCancelledMinor)}`, { secondary: true })) : '') + '</li>').join('');

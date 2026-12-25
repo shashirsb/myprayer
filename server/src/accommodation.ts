@@ -52,6 +52,7 @@ export async function adjustNights(tx: HospitalityTx, roomType: RoomType, nights
 const IST_OFFSET = '+05:30';
 const hhmmOk = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const rollingStart = (day: string, time: string) => new Date(`${day}T${time}:00${IST_OFFSET}`).getTime();
+const eoSeatAt = (op: { actor: { assignment?: unknown } }, institution: string) => (op.actor.assignment ? placeSeatsFor(op.actor.assignment as Parameters<typeof placeSeatsFor>[0]).some(x => x.institution === institution && x.role === 'executive-officer') : false);
 // Calendar nights a booking holds in the counters: none for a rolling stay (it is held by time).
 export const holdNights = (b: { rolling?: unknown }, nights: string[]) => b.rolling ? [] : nights;
 // A rolling stay that ends early frees the room from now (the cleaning gap still follows).
@@ -953,7 +954,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const change = typeof body.change === 'string' && uuidPattern.test(body.change) ? await store.get('stayChanges', body.change) : null;
       if (!change || change.kind !== 'closure') return refuse(op, 'change_not_found', 404);
       const place = { id: change.institution, jurisdiction: change.jurisdiction };
-      await require(op, [P.configure], place, change.id);
+      if (!eoSeatAt(op, change.institution)) await require(op, [P.configure], place, change.id);
       if (change.status !== 'approved') return refuse(op, 'closure_not_active', 409, place, change.id);
       const one = typeof body.booking === 'string' && uuidPattern.test(body.booking) ? body.booking : null;
       const todo = closureAffected(change as StayChangeRow, await store.find('bookings', { institution: change.institution }, 20000)).filter(b => (!one || b.id === one) && !b.history.some(h => h.action === 'closure_notified'));
@@ -975,8 +976,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const change = typeof body.change === 'string' && uuidPattern.test(body.change) ? await store.get('stayChanges', body.change) : null;
       if (!change || change.kind !== 'closure') return refuse(op, 'change_not_found', 404);
       const place = { id: change.institution, jurisdiction: change.jurisdiction };
-      await require(op, [P.configure], place, change.id);
-      if (!(op.actor.assignment ? placeSeatsFor(op.actor.assignment).some(x => x.institution === change.institution && x.role === 'executive-officer') : false)) return refuse(op, 'permission_denied', 403, place, change.id);
+      if (!eoSeatAt(op, change.institution)) return refuse(op, 'permission_denied', 403, place, change.id);
       const reason = text(body.reason, 5, 250);
       if (!reason) return refuse(op, 'reason_required', 400, place, change.id);
       return guarded(op, place, change.id, async tx => {

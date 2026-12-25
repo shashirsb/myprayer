@@ -2988,7 +2988,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'hospitality' && !b) {
           if (!hospitality || !caps.hospitality) return notFound();
-          const stayWaiting = await hospitality.stayGovernance.dcQueue(session).catch(() => []);
+          const stayWaiting = await hospitality.stayGovernance.dcQueue(session).catch(error => { console.error('dc_stay_queue_failed', String(error?.message ?? error).slice(0, 200)); return []; });
           const main = ministryHospitalityPage(await hospitality.accommodation.core.ministryView(session));
           const dash = await hospitality.reports.stayDashboard(session).catch(() => null);
           const top = (dash ? dcStayDashboard(dash) : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });

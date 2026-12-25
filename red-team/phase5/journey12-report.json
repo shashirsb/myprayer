@@ -1,0 +1,74 @@
+{
+ "ranAt": "2026-12-25T13:41:16.313Z",
+ "results": [
+  {
+   "name": "A1 the administrator adds a guest house that counts 24 hours from check in",
+   "ok": true
+  },
+  {
+   "name": "A2 the setup page says the new guest house counts 24 hours from check in",
+   "ok": true
+  },
+  {
+   "name": "A3 a kind of room with two rooms is added to it",
+   "ok": true
+  },
+  {
+   "name": "A4 the two rooms get numbers R1 and R2",
+   "ok": false,
+   "info": "[{\"status\":409,\"url\":\"/v1/accommodation/rooms/bulk\",\"body\":\"{\\\"error\\\":\\\"room_label_taken\\\"}\"}]"
+  },
+  {
+   "name": "A5 the administrator proposes ₹250 for 24 hours",
+   "ok": true
+  },
+  {
+   "name": "A6 the EO approves the price",
+   "ok": true
+  },
+  {
+   "name": "B1 the booking form offers an arrival time and the new kind of room",
+   "ok": true
+  },
+  {
+   "name": "B2 front desk books the first 24 hours from 14:00",
+   "ok": true
+  },
+  {
+   "name": "B3 the booking page shows the 24-hour window with the arrival time",
+   "ok": true
+  },
+  {
+   "name": "B4 a second booking at 15:00 takes the other room",
+   "ok": true
+  },
+  {
+   "name": "B5 a third booking inside the same 24 hours is refused (no room free) with a clear message",
+   "ok": true
+  },
+  {
+   "name": "B6 a booking after the 24 hours (the day after tomorrow) is accepted: rooms are free again",
+   "ok": true
+  },
+  {
+   "name": "C1 an unpaid booking does not offer check-out changes before check in; the stay page shows the 24-hour terms",
+   "ok": true
+  },
+  {
+   "name": "C2 the booking page names the cleaning gap after the 24 hours",
+   "ok": true
+  },
+  {
+   "name": "D1 front desk board lists bookings of both guest houses",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/accommodation/rooms/bulk",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/ed666981-1fb8-419c-b5ca-c79959554bd6 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/1ca6efa3-015a-4e9a-9ada-90c4e0160f67 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "409 https://localhost:8232/v1/accommodation/bookings",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/5029f2ea-8586-4fcf-993c-088204b5dbdd DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name.",
+  "pageerror https://localhost:8232/temple/accommodation/bookings/ed666981-1fb8-419c-b5ca-c79959554bd6 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
+ ]
+}

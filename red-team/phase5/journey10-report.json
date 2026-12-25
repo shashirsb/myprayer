@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T10:45:47.798Z",
+ "ranAt": "2026-12-25T13:21:29.412Z",
  "results": [
   {
    "name": "M1 both disposable officers sign in",
@@ -55,9 +55,13 @@
   }
  ],
  "errors": [
-  "403 https://localhost:8232/temple/accommodation/bookings/fb3a2ae5-4ed7-4db1-83e0-e215c9f1228e",
-  "403 https://localhost:8232/v1/accommodation/bookings/cancel",
-  "403 https://localhost:8232/temple/accommodation/bookings/fb3a2ae5-4ed7-4db1-83e0-e215c9f1228e",
-  "403 https://localhost:8232/v1/accommodation/bookings/cancel"
+  "401 https://localhost:8232/temple/accommodation/bookings/8e83b05a-41c3-4a2e-8d90-8e11df33b718",
+  "401 https://localhost:8232/temple/stay-reports?kind=register&format=csv",
+  "401 https://localhost:8232/temple/accommodation/governance",
+  "401 https://localhost:8232/v1/accommodation/bookings/cancel",
+  "401 https://localhost:8232/temple/accommodation/bookings/8e83b05a-41c3-4a2e-8d90-8e11df33b718",
+  "401 https://localhost:8232/temple/stay-reports?kind=register&format=csv",
+  "401 https://localhost:8232/temple/accommodation/governance",
+  "401 https://localhost:8232/v1/accommodation/bookings/cancel"
  ]
 }

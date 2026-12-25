@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T10:42:36.692Z",
+ "ranAt": "2026-12-25T13:35:00.582Z",
  "results": [
   {
    "name": "Q1 the administrator asks for a free two-night Standard stay",
@@ -11,7 +11,8 @@
   },
   {
    "name": "Q3 the EO approves it alone because it is inside the limits (three nights, ₹2,000)",
-   "ok": true
+   "ok": false,
+   "info": "[{\"status\":200,\"url\":\"/v1/accommodation/governance/decide\",\"body\":\"{\\\"change\\\":{\\\"id\\\":\\\"d2c53bf0-f3ae-4d72-b511-df8e1ac64e65\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"kind\\\":\\\"complimentary\\\",\\\"subject\\\":\\\"stay:18668dc5\\\",\\\"requestKey\\\":\\\"stay-2Z8L1hoaFfSLnMsB\\\",\\\"payload\\\":{\\\"roomType\\\":\\\"efc9e3c5-4451-424b-94e3-526783ada5f1\\\",\\\"roomTypeName\\\":\\\"Standard\\\",\\\"rooms\\\":1,\\\"guests\\\":\"}]← FRONT DESK\n\nOnline rooms and rules\n\nSri Vishnu Saraswathy Temple\n\n✓\nModule open\n· since "
   },
   {
    "name": "Q4 the front desk sees the approved stay ready to book",
@@ -50,5 +51,7 @@
    "ok": true
   }
  ],
- "errors": []
+ "errors": [
+  "pageerror https://localhost:8232/temple/accommodation/bookings/0007d80f-bf46-42e3-9d1d-61d4566b0e37 DOMException: SyntaxError: Failed to set a named property '_en_aria-label' on 'DOMStringMap': '_en_aria-label' is not a valid property name."
+ ]
 }
