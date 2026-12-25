@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T10:08:44.752Z",
+ "ranAt": "2026-12-25T10:42:36.692Z",
  "results": [
   {
    "name": "Q1 the administrator asks for a free two-night Standard stay",
@@ -11,8 +11,7 @@
   },
   {
    "name": "Q3 the EO approves it alone because it is inside the limits (three nights, ₹2,000)",
-   "ok": false,
-   "info": "[{\"status\":200,\"url\":\"/v1/accommodation/governance/decide\",\"body\":\"{\\\"change\\\":{\\\"id\\\":\\\"03f415f6-275e-47f2-92da-2dd3f51dc456\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"kind\\\":\\\"complimentary\\\",\\\"subject\\\":\\\"stay:0096a1b9\\\",\\\"requestKey\\\":\\\"stay-Okm8cOBNNIaFz3Dj\\\",\\\"payload\\\":{\\\"roomType\\\":\\\"39cdebd5-544a-4e68-8e14-98ffb3c738a8\\\",\\\"roomTypeName\\\":\\\"Standard\\\",\\\"rooms\\\":1,\\\"guests\\\":\"}]← FRONT DESK\n\nOnline rooms and rules\n\nSri Vishnu Saraswathy Temple\n\n✓\nModule open\n· since "
+   "ok": true
   },
   {
    "name": "Q4 the front desk sees the approved stay ready to book",
@@ -28,8 +27,7 @@
   },
   {
    "name": "Q7 the same approval cannot be used twice (it is no longer offered)",
-   "ok": false,
-   "info": ""
+   "ok": true
   },
   {
    "name": "Q8 above the limits the EO can only send it on: it now waits for the DC",

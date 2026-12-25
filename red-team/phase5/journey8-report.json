@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-25T09:55:40.326Z",
+ "ranAt": "2026-12-25T10:41:28.392Z",
  "results": [
   {
    "name": "K1 the public data lists only the approved kind of room",
@@ -39,8 +39,7 @@
   },
   {
    "name": "K10 the public check page shows temple, number, dates and status and no guest, phone or amount",
-   "ok": false,
-   "info": "Booking verified\n\nStay completed. This room booking is in the temple's records.\n\nTemple\nSri Vishnu Saraswathy Temple\nBooking\nTR-KARNATAKA-000001/ACM-2026/000001\nCheck in\n2026-12-25\nCheck out\n2026-12-27\nStatus\nStay completed\n\nGuest and payment details are protected and are not shown here.\n\nSynthetic demo record: not a real booking."
+   "ok": true
   },
   {
    "name": "K11 repeated guessing from one device is slowed down (429)",

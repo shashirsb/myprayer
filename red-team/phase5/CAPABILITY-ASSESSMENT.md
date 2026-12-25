@@ -44,3 +44,27 @@ Golden temple stays at 5 people. Lakshmi = reception (cashier seat), Arjun = acc
 5. Complimentary stays: EO proposes within a configured nights limit, DC approves above it; reported separately. Agree?
 6. Deposits: keep the existing deposit feature, disabled by default per temple, never counted as accommodation income until deducted.
 7. Housekeeping: may I add one dedicated housekeeping worker to the golden temple only if J12 proves Ravi cannot cover it?
+
+---
+
+## Result after the build (2026-12-25)
+
+All hypotheses in the table above were confirmed and closed in this branch, except the items listed at the end. Evidence: `TEST-MATRIX.md`, `DEFECT-REGISTER.md`, `journeyN-report.json`.
+
+| Item | Result |
+|---|---|
+| Online tick per kind of room (administrator, EO, DC; EO may pause) | Built and proven (journeys 3, 6, 8, 11) |
+| Extension of a stay | Built (journey 4) |
+| Room reassignment during a stay | Built, atomic and recorded (journey 5) |
+| Versioned cancellation rules with refund preview | Built (journey 7) |
+| Temple-side cancel and interruption | Built (journey 7, unit tests) |
+| Free and concession stays (limits, EO, DC, one use) | Built (journey 11) |
+| Booking number series end guard | Built (unit test) |
+| Public booking check | Built (journey 8) |
+| AC, accessible, amenities, sold by the bed, day model | Built (journeys 2, 4, 6) |
+| Reports (15), CSV, A4 print, PDFs | Built (journey 7) |
+| Outage and restart | Proven (journey 9) |
+| Temple isolation | Proven in the browser with disposable temples where Accommodation is closed, and in unit tests with two open temples |
+| Deposits | Optional and off, not built further (DD-58) |
+
+Still open and told to ChatGPT: a single "affected bookings" list when a guest house closes in an emergency (closed rooms and the temple cancel work one booking at a time); Executive Officer and District Commissioner dashboards beyond the waiting cards and the Ministry summary report; Kannada for the staff screens and report PDFs; a rolling day does not yet change the selling rule (whole nights); limits (3 nights, 2 rooms public) are provisional decisions DD-57.
