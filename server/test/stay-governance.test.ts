@@ -216,3 +216,20 @@ test('a stay can move to another kind of room only at the same total price, befo
   assert.deepEqual([await bookedOn(r.paid.id), await bookedOn(twin.id)], [0, 1], 'one counter down, the other up');
   assert.equal((await h.request('/v1/accommodation/bookings/move', w.desk.a, { booking: b.json().booking.id, roomType: r.free.id, reason: 'A free dormitory instead' })).json().error, 'price_differs');
 });
+
+test('public booking check: by private reference only, no guest or amount, unknown reference refused, rate limited', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: ['a'], prasada: [] } });
+  const { h } = w;
+  const r = await w.rooms('a');
+  const booked = await w.book('a', r.paid.id, { checkIn: w.day(5), checkOut: w.day(6) });
+  const rec = (await h.hospitalityStore.get('bookings', booked.json().booking.id))!;
+  assert.match(rec.verifyRef!, /^[A-Za-z0-9_-]{24}$/);
+  const acc = h.hospitality.accommodation;
+  const ok = await acc.verifyPublic(rec.verifyRef!, '10.0.0.1') as { valid: boolean; number: string; status: string };
+  assert.deepEqual([ok.valid, ok.number, ok.status], [true, rec.number, 'valid']);
+  assert.equal(JSON.stringify(ok).includes('Synthetic Pilgrim') || JSON.stringify(ok).includes('amountMinor') || JSON.stringify(ok).includes('phone'), false);
+  assert.deepEqual(await acc.verifyPublic(rec.number, '10.0.0.1'), { valid: false }, 'the booking number is not a reference');
+  assert.deepEqual(await acc.verifyPublic('A'.repeat(24), '10.0.0.1'), { valid: false });
+  for (let i = 0; i < 25; i++) await acc.verifyPublic('B'.repeat(24), '10.0.0.9');
+  assert.deepEqual(await acc.verifyPublic(rec.verifyRef!, '10.0.0.9'), { limited: true });
+});

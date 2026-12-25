@@ -82,7 +82,7 @@ import type { makeFunds } from './funds.ts';
 import { traceFund } from './funds.ts';
 import type { makeHundi } from './hundi.ts';
 import type { FundOnlineService } from './fund-online.ts';
-import { receiptVerifyPage } from './fund-verify-view.ts';
+import { receiptVerifyPage, stayVerifyPage } from './fund-verify-view.ts';
 import { onlineSection, onlineDcCards } from './fund-online-view.ts';
 import type { FundCorrections } from './fund-corrections.ts';
 import { fundReportCsv, fundReportKinds, isFundReportKind } from './fund-reports.ts';
@@ -1198,6 +1198,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path.startsWith('/v1/')) { res.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify(v)); }
         res.writeHead(status, { ...headers, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': publicCsp });
         return res.end(receiptVerifyPage(v));
+      }
+      if (req.method === 'GET' && hospitality && path && /^\/verify\/stay\/[^/]+$/.test(path)) {
+        const v = await hospitality.accommodation.verifyPublic(decodeURIComponent(path.split('/')[3]).slice(0, 80), req.socket?.remoteAddress ?? '');
+        res.writeHead('limited' in v ? 429 : v.valid ? 200 : 404, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-type': 'text/html; charset=utf-8', 'content-security-policy': publicCsp, ...('limited' in v ? { 'retry-after': '60' } : {}) });
+        return res.end(stayVerifyPage(v));
       }
       // Pre-GCP batch 5 public pages: rent receipt verification (M09-03) and devotee support pages (M10). Each service evidences its reads.
       if (req.method === 'GET' && hospitality) {

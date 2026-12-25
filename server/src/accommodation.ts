@@ -286,7 +286,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
         }
         await adjustNights(tx, fresh, nights, 'booked', rooms);
         const series = 'ACM-' + today.slice(0, 4);
-        const seq = await tx.nextNumber(temple.id, series);
+        const seq = await tx.nextNumber(temple.id, series).catch(error => { throw (error as Error)?.message === 'receipt_series_exhausted' ? new Refusal('receipt_series_exhausted', 409, { series }) : error; });
         const booking: RoomBooking = {
           id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
           number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey!, fingerprint: print,
@@ -314,8 +314,25 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
         return { booking, replayed: false };
       });
   }
+  const verifyCalls = new Map<string, number[]>();
   return {
     ...api,
+    // Public check of a booking by the private reference printed on the receipt: temple, number, dates and status only; no guest, amount or phone. Rate limited.
+    async verifyPublic(ref: string, address: string) {
+      const at = new Date(), now = at.getTime(), who = createHash('sha256').update(address || 'unknown').digest('hex').slice(0, 16);
+      const sys = (outcome: 'allowed' | 'denied', reason?: string, b?: RoomBooking) => ({ actor: 'public', actorType: 'anonymous' as const, action: 'accommodation.booking.verify', outcome, ...(reason ? { reason } : {}),
+        ...(b ? { institution: b.institution, jurisdiction: b.jurisdiction, record: b.id } : {}), correlation: randomUUID(), policyVersion: 'accommodation-1', at,
+        detail: { channel: 'public-web', referenceDigest: createHash('sha256').update(ref.slice(0, 64)).digest('hex').slice(0, 16) } });
+      const recent = (verifyCalls.get(who) ?? []).filter(t => now - t < 60_000);
+      if (recent.length >= 20) { verifyCalls.set(who, recent); await store.record(sys('denied', 'rate_limited') as never); return { limited: true as const }; }
+      recent.push(now); verifyCalls.set(who, recent);
+      if (verifyCalls.size > 20000) for (const [k, v] of verifyCalls) if (!v.some(t => now - t < 60_000)) verifyCalls.delete(k);
+      const b = /^[A-Za-z0-9_-]{24}$/.test(ref) ? (await store.find('bookings', { verifyRef: ref }, 1))[0] : undefined;
+      await store.record(sys(b ? 'allowed' : 'denied', b ? undefined : 'not_verified', b) as never);
+      if (!b) return { valid: false as const };
+      const status = b.status === 'cancelled' ? 'cancelled' as const : b.status === 'expired' ? 'expired' as const : b.status === 'checked_out' ? 'completed' as const : b.status === 'awaiting_payment' ? 'unpaid' as const : 'valid' as const;
+      return { valid: true as const, temple: b.templeName, number: b.number, checkIn: b.checkIn, checkOut: b.checkOut, status, synthetic: !!b.synthetic };
+    },
     async booking(session: string, id: string) {
       const op = await operation(session, 'accommodation.booking.read');
       const { booking, place } = await bookingIn(op, id, readPermissions, readAs(op));

@@ -376,7 +376,7 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
     `<dt>Dates</dt><dd>${e(shortDay(b.checkIn))} to ${e(shortDay(b.checkOut))} · ${plural(b.nights.length, 'night')} · ${plural(b.guests, 'person', 'people')}${b.rooms > 1 ? ' · ' + b.rooms + ' rooms' : ''}</dd>` +
     `<dt>Amount</dt><dd><b>${money(b.amountMinor)}</b>${b.payment ? ' · ' + e(b.payment.mode === 'online' ? 'online' : b.payment.mode) + (b.payment.reference ? ' ref ' + e(b.payment.reference) : '') : ''}</dd>` +
     `<dt>Booked</dt><dd>${e(nameOf(crew.people, b.bookedBy))}, ${e(shortDay(b.bookedAt.slice(0, 10)))} ${e(time(b.bookedAt))}</dd>` +
-    (gid?.record ? `<dt>ID</dt><dd data-guest-id="${e(gid.record.status)}">${e(gid.record.masked)}</dd>` : '') + '</dl>' +
+    (b.verifyRef ? `<dt>Check</dt><dd><a data-verify-link href="/verify/stay/${e(b.verifyRef)}">Public check of this booking</a></dd>` : '') + (gid?.record ? `<dt>ID</dt><dd data-guest-id="${e(gid.record.status)}">${e(gid.record.masked)}</dd>` : '') + '</dl>' +
     changes + cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
   return accPage({ id: 'page-title', title, subtitle: `Booking ${b.number} · ${templeName}`, status, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
     body: stepper(stage) + `<div class="acc-split"><div class="acc-main">${main.join('')}</div>${aside}</div>` });
