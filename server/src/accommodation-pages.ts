@@ -75,7 +75,7 @@ export function frontDeskPage(v: View, hk: HkView | null, crew: Crew, templeName
   const types = v.roomTypes.filter(t => t.status === 'active');
   const priced = (id: string) => v.currentRates.some(r => r.roomType === id && r.rate);
   const actions = [v.can.book && active && types.length ? button('+ Book a room', bookRoomUrl(), 'primary', 'data-book-room') : '',
-    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : '', button('Online rooms and rules', governanceUrl, 'secondary', 'data-governance-link')].join('');
+    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : '', button('Online rooms and rules', governanceUrl, 'secondary', 'data-governance-link'), button('Closures', closuresUrl, 'secondary', 'data-closures-link')].join('');
   const decide = decisionsBoard({ rates: v.rates, blocks: v.blocks, canRate: v.can.decideRate, canBlock: v.can.approveBlock, personId: v.personId, crew, today: v.today,
     rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'accommodation' });
   const waiting = waitingOnOthers({ rates: v.rates, blocks: v.blocks, personId: v.personId, crew, today: v.today, module: 'accommodation' });
@@ -402,6 +402,7 @@ function stayRequests(stay: HousekeepingTask[], hk: StayWork | null, crew: Crew)
 type GovView = Awaited<ReturnType<import('./stay-governance.ts').StayGovernance['view']>>;
 type GovChange = GovView['changes'][number];
 export const governanceUrl = '/temple/accommodation/governance';
+export const closuresUrl = '/temple/accommodation/closures';
 const changeState = (c: GovChange) => c.status === 'proposed' ? tag('Waiting for the Executive Officer', 'wait') : c.status === 'eo_approved' ? tag('Waiting for the District Commissioner', 'wait')
   : c.status === 'approved' ? tag('Approved', 'ok') : c.status === 'rejected' ? tag('Turned down', 'danger') : c.status === 'used' ? tag('Used for a booking', 'info') : tag(c.status === 'withdrawn' ? 'Withdrawn' : 'Replaced', 'neutral');
 const ruleWords = (r: GovView['policy']['rules']) => [`Before the arrival day: ${r.beforeArrivalDay === 'full' ? 'full refund' : 'no refund'}`, `On the arrival day: ${r.arrivalDay === 'full' ? 'full refund' : 'no refund'}`,
@@ -413,6 +414,7 @@ const changeLine = (c: GovChange, crew: Crew, name: string) => {
   const p = c.payload as Record<string, unknown>;
   const what = c.kind === 'online' ? `${p.enable ? (p.resume ? 'Open again for online booking' : 'Open for online booking') : 'Stop online booking'}: ${name}`
     : c.kind === 'cancel_policy' ? `New cancellation rules from ${c.effectiveFrom}` : c.kind === 'comp_limits' ? `Limits for free stays: ${p.maxNights} nights, ${rupees(Number(p.maxValueMinor))}`
+    : c.kind === 'closure' ? `Close ${p.facilityName}${p.whole ? '' : ' (' + (p.roomTypeNames as string[]).join(', ') + ')'} from ${p.from} to ${p.to}`
     : `${p.concessionKind === 'concession' ? 'Concession' : 'Free'} stay for ${p.guestName}: ${name}, ${p.checkIn} to ${p.checkOut}`;
   return `<li data-stay-change="${e(c.kind)}" data-status="${e(c.status)}"><b>${e(what)}</b> ${changeState(c)}<br><small>Asked by ${e(person(crew, c.proposedBy))}: ${e(c.reason)}` +
     (c.rejected ? ` · Turned down by ${e(person(crew, c.rejected.by))}: "${e(c.rejected.reason)}". Fix what was asked and ask again.` : '') + '</small></li>';
@@ -464,4 +466,30 @@ export function governancePage(v: GovView, crew: Crew, templeName: string) {
     body: compBook + card('Waiting for a decision', pending.length ? `<ul class="acc-list" data-stay-waiting>${waiting}</ul>` : '<p data-stay-none>Nothing is waiting.</p>') +
       card('Which rooms devotees can book online', v.roomTypes.length ? `<p>Every kind of room starts as counter only. Opening one online is asked by the administrator, approved by the Executive Officer, then the District Commissioner. The Executive Officer can pause it at once.</p><ul class="acc-list" data-online-list>${online}</ul>` : '<p>No kinds of room yet.</p>') +
       policy + comp + (history ? card('Earlier decisions', `<ul class="acc-list">${history}</ul>`) : '') });
+}
+
+// ---------------- Closures: close a guest house, see every affected stay, resolve each one (Phase 5 round 2) ----------------
+type ClosureView = Awaited<ReturnType<import('./accommodation.ts').Accommodation['closureView']>>;
+export function closuresPage(v: GovView, closures: ClosureView[], crew: Crew, templeName: string) {
+  const ask = v.can.propose && v.facilities.length ? card('Close a guest house', `<p>Use this when a building is unsafe or being repaired. Nothing is cancelled when you ask. The Executive Officer decides first; then every affected stay appears below and is dealt with one by one.</p>` +
+    post('/v1/accommodation/governance/propose', 'stay-closure', hidden('kind', 'closure') + hidden('requestKey', key('stay')) + hidden('returnTo', closuresUrl) + choose('facility', 'Guest house', v.facilities.map(f => [f.id, f.name])) +
+      field('from', 'Closed from', `type="date" required min="${v.today}"`) + field('to', 'Open again on', `type="date" required min="${v.today}"`) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask to close', { secondary: true })) : '';
+  const rupee = (n: number) => rupees(n);
+  const each = closures.map(cv => {
+    const c = cv.change, closed = c.status === 'approved' && !c.reopened;
+    const cases = cv.cases.map(k => `<li data-closure-case="${e(k.id)}" data-case-status="${e(k.status)}"><b>${e(k.number)}</b> · ${e(k.guest)} · ${e(k.roomType)} · ${e(k.checkIn)} to ${e(k.checkOut)} · ${e(k.status.replace('_', ' '))}` +
+      (k.paidMinor ? ` · paid ${rupee(k.paidMinor)}` : '') + (k.notified ? ' ' + tag('Told', 'ok') : '') +
+      (closed ? (k.status === 'confirmed' && k.alternatives.length ? post('/v1/accommodation/closures/resolve', 'closure-reassign', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'reassign') + hidden('returnTo', closuresUrl) +
+        choose('roomType', 'Move to', k.alternatives.map(a => [a.id, `${a.name} · ${a.facility}${a.sameTotal ? '' : ' (price differs: ' + (a.priceMinor === null ? 'no rate' : rupee(a.priceMinor)) + ')'}`])) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), 'Move this stay', { secondary: true }) : '') +
+        (k.status === 'checked_in' ? post('/v1/accommodation/closures/resolve', 'closure-interrupt', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'interrupt') + hidden('returnTo', closuresUrl) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), `End the stay (refund ${rupee(k.refundIfCancelledMinor)})`, { secondary: true })
+          : post('/v1/accommodation/closures/resolve', 'closure-cancel', hidden('change', c.id) + hidden('booking', k.id) + hidden('action', 'cancel') + hidden('returnTo', closuresUrl) + field('reason', 'Note', 'required minlength="5" maxlength="200"'), `Cancel and refund ${rupee(k.refundIfCancelledMinor)}`, { secondary: true })) : '') + '</li>').join('');
+    return card(`${closed ? 'Closed' : c.status === 'approved' ? 'Reopened' : 'Waiting'}: ${e(String(c.facility))}, ${e(c.from)} to ${e(c.to)}`,
+      `<p data-closure="${e(c.id)}" data-closure-status="${closed ? 'active' : c.reopened ? 'reopened' : c.status}">${e(c.reason)} ${changeState({ status: c.status } as GovChange)}</p>` +
+      `<p data-closure-summary>${cv.summary.open} stay(s) still affected · refunds if all are cancelled ${rupee(cv.summary.refundMinor)} · ${cv.summary.notified} guest(s) told</p>` +
+      (cv.cases.length ? `<ul class="acc-list" data-closure-cases>${cases}</ul>` : '<p data-closure-clear>No stay is affected now.</p>') +
+      (closed && v.can.eo ? post('/v1/accommodation/closures/notify', 'closure-notify', hidden('change', c.id) + hidden('returnTo', closuresUrl), 'Tell affected guests (simulated SMS)', { secondary: true }) +
+        post('/v1/accommodation/closures/reopen', 'closure-reopen', hidden('change', c.id) + hidden('returnTo', closuresUrl) + field('reason', 'Why open again', 'required minlength="5" maxlength="250"'), 'Open again', { secondary: true }) : '') +
+      (c.status === 'proposed' || c.status === 'eo_approved' ? (c.status === 'proposed' && v.can.eo ? decideForms(v.changes.find(x => x.id === c.id)!, closuresUrl) : '') : ''));
+  }).join('');
+  return accPage({ id: 'page-title', title: 'Closures', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk', body: ask + (each || card('Closures', '<p data-no-closures>No guest house is closed or waiting to close.</p>')) });
 }

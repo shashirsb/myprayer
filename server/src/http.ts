@@ -162,7 +162,7 @@ import { amenityPolicy } from './amenities-policy.ts';
 import { amenityMinistryPage, amenityTemplePage } from './amenities-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
-import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage, governancePage, dcStayCards } from './accommodation-pages.ts';
+import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage, governancePage, dcStayCards, closuresPage } from './accommodation-pages.ts';
 import { bookPage, deitiesPage, deityReceiptPage, deityRoles, deityVisitUrl, deskPage, visitPage } from './deity-visits-pages.ts';
 import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
@@ -2369,6 +2369,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!b) return page(frontDeskPage(view, hk, crew, name, { canSetup: view.can.configure || view.can.proposeRate || !!(await setupSeat()) }), undefined, scripts);
           if (b === 'setup' && !c) return page(roomsSetupPage(view, hk, crew, name, { switchTo: view.can.configure || view.can.proposeRate ? null : await setupSeat() }), undefined, scripts);
           if (b === 'governance' && !c) return page(governancePage(await hospitality.stayGovernance.view(session), crew, name), undefined, scripts);
+          if (b === 'closures' && !c) {
+            const gv = await hospitality.stayGovernance.view(session);
+            const list = gv.changes.filter(x => x.kind === 'closure' && ['proposed', 'eo_approved', 'approved'].includes(x.status));
+            const views = await Promise.all(list.map(x => hospitality.accommodation.closureView(session, x.id)));
+            return page(closuresPage(gv, views, crew, name), undefined, scripts);
+          }
           if (b === 'bookings' && c === 'new' && !d) return page(bookRoomPage(view, crew, name, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])]), undefined, scripts);
           if (b === 'bookings' && c && !d) {
             const detail = await acc.booking(session, decodeURIComponent(c));
