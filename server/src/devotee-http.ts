@@ -59,7 +59,7 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
   if (m[2] === 'stays') {
     const st = await h.publicStays.info(code, query.get('from'));
     if (!st) return { status: 404, json: { error: 'not_found' } };
-    return page ? { status: 200, html: staysPage(st, localDay(now)) } : { status: 200, json: st };
+    return page ? { status: 200, html: staysPage(st, localDay(now), query.get('lang') === 'kn' ? 'kn' : 'en') } : { status: 200, json: st };
   }
   if (m[2] === 'amenity-booking') {
     const a = await h.amenityPrebooking.info(code, query.get('day'));

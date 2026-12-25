@@ -650,7 +650,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const facilities = await store.find('facilities', { institution: temple.id }, 500);
       const grid = await availability(temple.id, types, start, 7, istDay(core.clock()));
       return { temple: { name: temple.name, registryCode: code }, from: start, roomTypes: await Promise.all(grid.map(async g => ({
-        id: g.roomType.id, name: g.roomType.name, facility: facilities.find(f => f.id === g.roomType.facilityId)?.name ?? '', maxGuests: g.roomType.maxGuests, charge: g.roomType.charge,
+        id: g.roomType.id, name: g.roomType.name, facility: facilities.find(f => f.id === g.roomType.facilityId)?.name ?? '', maxGuests: g.roomType.maxGuests, charge: g.roomType.charge, climate: g.roomType.climate ?? null, sold: g.roomType.sold ?? 'room', accessible: !!g.roomType.accessible, amenities: g.roomType.amenities ?? null,
         rateMinor: g.roomType.charge === 'paid' ? (await core.rateOn(store, g.roomType.id, start))?.amountMinor ?? null : 0,
         nights: g.nights.map(n => ({ date: n.date, available: n.available })) }))) };
     },

@@ -312,7 +312,7 @@ export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extr
     } else if (stay.length) main.push(card('During the stay', stayRequests(stay, hk, crew)));
     if (d.can.checkOut) {
       const leavingToday = b.checkOut <= today;
-      main.push(card('Check out', `<p class="acc-lead">${leavingToday ? 'Leaves today.' : `Leaves ${e(dayWords(b.checkOut, today))}, ${e(shortDay(b.checkOut))}.`} Press when the guest hands back the key. ${roomLabels.length ? 'Room ' + e(roomLabels.join(', ')) + ' then goes to cleaning.' : ''}</p>` +
+      main.push(card('Check out', `<p class="acc-lead">${leavingToday ? 'Leaves today.' : `Leaves ${e(/\d/.test(dayWords(b.checkOut, today)) ? dayWords(b.checkOut, today) : dayWords(b.checkOut, today) + ', ' + shortDay(b.checkOut))}.`} Press when the guest hands back the key. ${roomLabels.length ? 'Room ' + e(roomLabels.join(', ')) + ' then goes to cleaning.' : ''}</p>` +
         post('/v1/accommodation/bookings/check-out', 'booking-checkout', hidden('booking', b.id) + `<p class="consequence">${leavingToday ? 'The room goes to cleaning.' : 'Leaving early: the unused nights are freed for other guests; nothing is refunded (temple rule).'}</p>`,
           leavingToday ? 'Check out' : 'Check out now (leaving early)', { secondary: !leavingToday }), 'data-stay-step="checkout"'));
     }

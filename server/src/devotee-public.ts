@@ -194,13 +194,13 @@ export function givingPage(g: GivingInfo, today = '', lang: 'en' | 'kn' = 'en') 
 }
 
 type StaysInfo = { temple: { registryCode: string; name: string };
-  rooms: { from: string; roomTypes: { id: string; name: string; facility: string; maxGuests: number; charge: string; rateMinor: number | null; nights: { date: string; available: number }[] }[] } | null;
+  rooms: { from: string; roomTypes: { id: string; name: string; facility: string; maxGuests: number; charge: string; climate?: string | null; sold?: string; accessible?: boolean; amenities?: string | null; rateMinor: number | null; nights: { date: string; available: number }[] }[] } | null;
   meals: { date: string; slots: { slot: string; offering: string; unit: string; charge: string; priceMinor: number | null; window: string; remaining: number; perCouponLimit: number }[] } | null;
   rules: { maxNights: number; maxRooms: number; maxCoupons: number; notices: boolean; policy: string }; simulator: boolean; upiPay?: boolean };
 
 // M06-01: the temple's public stay and prasada page: room availability for seven nights, room booking, prasada coupons for a day, simulated
 // payment and status (booking id kept in the page; status needs the same mobile number).
-export function staysPage(s: StaysInfo, today = '') {
+export function staysPage(s: StaysInfo, today = '', lang: 'en' | 'kn' = 'en') {
   const base = `/v1/public/temples/${encodeURIComponent(s.temple.registryCode)}/stays`;
   const phone = field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"');
   const consent = s.rules.notices ? '<p class="check"><label><input type="checkbox" name="consent"> Send me an SMS when it is confirmed (you can unsubscribe any time)</label></p>' : '';
@@ -212,7 +212,7 @@ export function staysPage(s: StaysInfo, today = '') {
   if (s.rooms?.roomTypes.length) {
     const days = s.rooms.roomTypes[0]?.nights.map(n => n.date) ?? [];
     const grid = `<table data-rooms><thead><tr><th>Room type</th><th>Per night</th>${days.map(d => `<th>${e(d.slice(5))}</th>`).join('')}</tr></thead><tbody>` +
-      s.rooms.roomTypes.map(t => `<tr data-room-type="${e(t.name)}"><td>${e(t.name)}<br><span class="muted">${e(t.facility)}, up to ${t.maxGuests} guests</span></td><td>${t.charge === 'free' ? 'Free' : t.rateMinor === null ? 'Not available' : money(t.rateMinor)}</td>` +
+      s.rooms.roomTypes.map(t => `<tr data-room-type="${e(t.name)}"><td>${e(t.name)}<br><span class="muted">${e(t.facility)}, ${t.sold === 'bed' ? 'sold by the bed' : 'up to ' + t.maxGuests + ' guests'}${t.climate ? ' · ' + (t.climate === 'ac' ? 'AC' : 'Non-AC') : ''}${t.accessible ? ' · easy access' : ''}${t.amenities ? ' · ' + e(t.amenities) : ''}</span></td><td>${t.charge === 'free' ? 'Free' : t.rateMinor === null ? 'Not available' : money(t.rateMinor)}</td>` +
         t.nights.map(n => `<td>${n.available}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
     const form = publicForm('stays-room', base + '/book-room', hiddenField('requestKey') +
       `<label>Room type <select name="roomType">${s.rooms.roomTypes.map(t => `<option value="${e(t.id)}">${e(t.name)}</option>`).join('')}</select></label>` +
@@ -232,7 +232,8 @@ export function staysPage(s: StaysInfo, today = '') {
   }
   return publicShell('Stay and prasada', s.temple.name, pilot(s.rules.policy) +
     `<div class="service-page" data-today="${e(today)}">` + (s.rooms || s.meals ? serviceDate('from', s.rooms?.from ?? s.meals!.date, today) : '') +
-    `<nav class="public-jumps" aria-label="Stay and prasada"><a href="#rooms">Rooms</a><a href="#meals">Prasada coupons</a></nav><section id="rooms"><h2>Rooms</h2>${rooms}</section><section id="meals"><h2>Prasada coupons</h2>${meals}</section></div>`, [s.temple.registryCode, 'stays']);
+    `<nav class="public-jumps" aria-label="Stay and prasada"><a href="#rooms">Rooms</a><a href="#meals">Prasada coupons</a></nav><section id="rooms"><h2>Rooms</h2>${rooms}</section><section id="meals"><h2>Prasada coupons</h2>${meals}</section></div>` +
+    `<p class="lang-switch">${lang === 'kn' ? `<a href="?lang=en">English</a> · <strong>ಕನ್ನಡ</strong> <span class="muted">(ಕರಡು ಅನುವಾದ)</span>` : `<strong>English</strong> · <a href="?lang=kn">ಕನ್ನಡ</a>`}</p>`, [s.temple.registryCode, 'stays', lang]);
 }
 
 // M14-01: public pre-booking of tonsure appointments and vehicle services.
