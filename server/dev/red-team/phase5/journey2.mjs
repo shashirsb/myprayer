@@ -20,20 +20,23 @@ for (const [name, loc] of [['Saraswathy Guest House', 'Next to the main gate'], 
   const r = await submit(arjun, 'form[data-form=facility-create]'); check(`S2 administrator adds guest house ${name}`, r.some(x => x.status < 300 && /facilities/.test(x.url)), JSON.stringify(r));
 }
 await go(arjun, setup); await shot(arjun, 'S1-two-guest-houses');
-await go(arjun, setup); const dup = await (async () => { await fill(arjun, 'form[data-form=facility-create] input[name=name]', 'Saraswathy Guest House'); await fill(arjun, 'form[data-form=facility-create] input[name=location]', 'x'); return submit(arjun, 'form[data-form=facility-create]'); })();
-check('S3 a duplicate guest house name is refused', dup.some(x => x.status >= 400), JSON.stringify(dup));
-const types = [['Saraswathy Guest House', 'Standard', 4, 2, 'paid'], ['Saraswathy Guest House', 'Family', 2, 4, 'paid'], ['Vishnu Pilgrim Lodge', 'Basic', 3, 2, 'paid'], ['Vishnu Pilgrim Lodge', 'Dormitory', 1, 8, 'paid']];
+await go(arjun, setup); const dup = await (async () => { await fill(arjun, 'form[data-form=facility-create] input[name=name]', 'Saraswathy Guest House'); await fill(arjun, 'form[data-form=facility-create] input[name=location]', 'Behind the kitchen'); return submit(arjun, 'form[data-form=facility-create]'); })();
+check('S3 a duplicate guest house name is refused with name_taken', dup.some(x => x.status === 409 && /name_taken/.test(JSON.stringify(x))), JSON.stringify(dup));
+const types = [['Saraswathy Guest House', 'Standard', 4, 2, 'paid'], ['Saraswathy Guest House', 'Family', 2, 4, 'paid'], ['Vishnu Pilgrim Lodge', 'Basic', 3, 2, 'paid'], ['Vishnu Pilgrim Lodge', 'Dormitory', 8, 1, 'paid']];
+const attrs = { Standard: ['ac', 'room', 'false'], Family: ['ac', 'room', 'true'], Basic: ['non_ac', 'room', 'false'], Dormitory: ['non_ac', 'bed', 'true'] };
 for (const [fac, name, units, max, charge] of types) {
   await go(arjun, setup);
   await arjun.$eval('form[data-form=roomtype-create] select[name=facility]', (s, f) => { const o = [...s.options].find(o => o.text.includes(f)); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); }, fac);
   await fill(arjun, 'form[data-form=roomtype-create] input[name=name]', name); await fill(arjun, 'form[data-form=roomtype-create] input[name=units]', String(units)); await fill(arjun, 'form[data-form=roomtype-create] input[name=maxGuests]', String(max));
+  const [cl, sold, acc] = attrs[name];
+  await arjun.$eval('form[data-form=roomtype-create]', (f, [c, s, a]) => { f.querySelector('select[name=climate]').value = c; f.querySelector('select[name=sold]').value = s; f.querySelector('select[name=accessible]').value = a; }, [cl, sold, acc]);
   const r = await submit(arjun, 'form[data-form=roomtype-create]'); check(`S4 administrator adds kind of room ${fac} / ${name} (${units} x ${max})`, r.some(x => x.status < 300 && /room-types/.test(x.url)), JSON.stringify(r));
 }
 await go(arjun, setup); await shot(arjun, 'S2-kinds-of-room');
 const bad = [['Standard', '0', '2'], ['Standard', '3', '0']]; // invalid capacity
 for (const [name, units, max] of bad) { await go(arjun, setup); await fill(arjun, 'form[data-form=roomtype-create] input[name=name]', name + ' bad'); await fill(arjun, 'form[data-form=roomtype-create] input[name=units]', units); await fill(arjun, 'form[data-form=roomtype-create] input[name=maxGuests]', max);
   const r = await submit(arjun, 'form[data-form=roomtype-create]'); check(`S5 invalid capacity (rooms ${units}, guests ${max}) is refused`, r.every(x => x.status >= 400) , JSON.stringify(r)); }
-const labels = { Standard: '101,102,103,104', Family: '201,202', Basic: '1,2,3', Dormitory: 'D1' };
+const labels = { Standard: '101,102,103,104', Family: '201,202', Basic: '1,2,3', Dormitory: 'D1,D2,D3,D4,D5,D6,D7,D8' };
 for (const [name, l] of Object.entries(labels)) {
   await go(arjun, setup);
   const ok = await arjun.$eval('form[data-form=rooms-add] select[name=roomType]', (s, n) => { const o = [...s.options].find(o => o.text.startsWith(n)); if (!o) return false; s.value = o.value; return true; }, name).catch(() => false);
@@ -42,9 +45,8 @@ for (const [name, l] of Object.entries(labels)) {
   const r = await submit(arjun, 'form[data-form=rooms-add]'); check(`S6 administrator numbers the ${name} rooms (${l})`, r.some(x => x.status < 300 && /rooms\/bulk/.test(x.url)), JSON.stringify(r));
 }
 await go(arjun, setup); await shot(arjun, 'S3-rooms-numbered');
-await go(arjun, setup); await fill(arjun, 'form[data-form=rooms-add] input[name=labels], form[data-form=rooms-add] textarea[name=labels]', '101');
 { const t = await text(arjun); check('S7 setup page shows every kind of room with its price status', /Standard/.test(t) && /Dormitory/.test(t) && /No price yet/.test(t), t.slice(0, 300)); }
-const prices = { Standard: 300, Family: 600, Basic: 200, Dormitory: 800 };
+const prices = { Standard: 300, Family: 600, Basic: 200, Dormitory: 150 };
 for (const [name, amt] of Object.entries(prices)) {
   await go(arjun, setup);
   const ok = await arjun.$eval('form[data-form=rate-propose] select[name=target]', (s, n) => { const o = [...s.options].find(o => o.text.startsWith(n)); if (!o) return false; s.value = o.value; return true; }, name).catch(() => false);
