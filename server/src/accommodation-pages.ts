@@ -461,6 +461,7 @@ export function governancePage(v: GovView, crew: Crew, templeName: string) {
       field('rooms', 'Rooms', 'type="number" min="1" max="4" value="1" required') + field('guests', 'Guests', 'type="number" min="1" required') + field('guestName', 'Guest name', 'required maxlength="80"') + field('guestPhone', 'Guest phone', 'required') +
       choose('concessionKind', 'Kind', [['free', 'Free'], ['concession', 'Concession']]) + field('concessionPercent', 'Concession percent (if concession)', 'type="number" min="1" max="99"') +
       field('beneficiary', 'Who benefits and why', 'required minlength="3" maxlength="120"') + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
+  const limitsCard = card('How long and how many', `<p data-channel-limits>At the front desk one booking can be up to ${v.channelLimits.counter.maxNights} nights and ${v.channelLimits.counter.maxRooms} rooms, up to ${v.channelLimits.counter.advanceDays} days ahead. Devotees booking online have their own, smaller limits, shown to them on the booking page: they are set in the department's devotee services settings, not here, so that a crowd cannot book out the house online.</p>`);
   const depositCard = card('Guest deposits', `<p data-deposit-setting>${v.deposit.enabled ? `On: ${rupees(v.deposit.amountMinor)} a room, held apart from the income. The front desk takes it at the booking page.` : 'Off. Guests pay only for the stay.'}</p>` +
     (v.can.propose ? `<details class="acc-inline" data-propose-deposits><summary>${v.deposit.enabled ? 'Ask to change or switch off deposits' : 'Ask to take deposits'}</summary>` + post('/v1/accommodation/governance/propose', 'stay-deposits', hidden('kind', 'deposits') + hidden('requestKey', key('stay')) +
       choose('enabled', 'Deposits', [['true', 'On'], ['false', 'Off']]) + field('amountRupees', 'Amount per room (₹)', `type="number" min="1" value="${v.deposit.amountMinor / 100 || ''}"`) + field('reason', 'Why', 'required minlength="5" maxlength="250"'), 'Ask for approval', { secondary: true }) + '</details>' : ''));
@@ -472,7 +473,7 @@ export function governancePage(v: GovView, crew: Crew, templeName: string) {
   return accPage({ id: 'page-title', title: 'Online rooms and rules', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
     body: compBook + card('Waiting for a decision', pending.length ? `<ul class="acc-list" data-stay-waiting>${waiting}</ul>` : '<p data-stay-none>Nothing is waiting.</p>') +
       card('Which rooms devotees can book online', v.roomTypes.length ? `<p>Every kind of room starts as counter only. Opening one online is asked by the administrator, approved by the Executive Officer, then the District Commissioner. The Executive Officer can pause it at once.</p><ul class="acc-list" data-online-list>${online}</ul>` : '<p>No kinds of room yet.</p>') +
-      policy + comp + depositCard + (history ? card('Earlier decisions', `<ul class="acc-list">${history}</ul>`) : '') });
+      policy + comp + limitsCard + depositCard + (history ? card('Earlier decisions', `<ul class="acc-list">${history}</ul>`) : '') });
 }
 
 // ---------------- Closures: close a guest house, see every affected stay, resolve each one (Phase 5 round 2) ----------------

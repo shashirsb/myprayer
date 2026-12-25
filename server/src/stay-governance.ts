@@ -95,7 +95,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const isEo = seatsWith(op, temple.id, [stayDeciderRole]).length > 0;
       const a = op.actor.assignment, dc = !!a && grantedPermissions(a).includes('registry.approve');
       const deposit = await activeDeposit(store, temple.id);
-      return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits, deposit,
+      return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits, deposit, channelLimits: { counter: { maxNights: core.policy.accommodation.maxNights, maxRooms: core.policy.accommodation.maxRoomsPerBooking, advanceDays: core.policy.accommodation.advanceDays } },
         facilities: facilities.filter(f => f.status === 'active').map(f => ({ id: f.id, name: f.name })),
         roomTypes: roomTypes.filter(r => r.status === 'active').map(r => ({ id: r.id, name: r.name, facility: facilities.find(f => f.id === r.facilityId)?.name ?? '', online: r.online ?? { enabled: false }, charge: r.charge, maxGuests: r.maxGuests })),
         can: { propose: seatsWith(op, temple.id, stayProposerRoles).length > 0, eo: isEo, dc } };
