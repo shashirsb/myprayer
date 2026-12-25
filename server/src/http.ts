@@ -162,7 +162,7 @@ import { amenityPolicy } from './amenities-policy.ts';
 import { amenityMinistryPage, amenityTemplePage } from './amenities-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
-import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage, governancePage, dcStayCards, closuresPage } from './accommodation-pages.ts';
+import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage, governancePage, dcStayCards, closuresPage, dashboardPage, dcStayDashboard } from './accommodation-pages.ts';
 import { bookPage, deitiesPage, deityReceiptPage, deityRoles, deityVisitUrl, deskPage, visitPage } from './deity-visits-pages.ts';
 import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
@@ -2369,6 +2369,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!b) return page(frontDeskPage(view, hk, crew, name, { canSetup: view.can.configure || view.can.proposeRate || !!(await setupSeat()) }), undefined, scripts);
           if (b === 'setup' && !c) return page(roomsSetupPage(view, hk, crew, name, { switchTo: view.can.configure || view.can.proposeRate ? null : await setupSeat() }), undefined, scripts);
           if (b === 'governance' && !c) return page(governancePage(await hospitality.stayGovernance.view(session), crew, name), undefined, scripts);
+          if (b === 'dashboard' && !c) return page(dashboardPage(await hospitality.reports.stayDashboard(session), name), undefined, scripts);
           if (b === 'closures' && !c) {
             const gv = await hospitality.stayGovernance.view(session);
             const list = gv.changes.filter(x => x.kind === 'closure' && ['proposed', 'eo_approved', 'approved'].includes(x.status));
@@ -2979,7 +2980,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!hospitality || !caps.hospitality) return notFound();
           const stayWaiting = await hospitality.stayGovernance.dcQueue(session).catch(() => []);
           const main = ministryHospitalityPage(await hospitality.accommodation.core.ministryView(session));
-          return page(stayWaiting.length ? buildPanel({ ...main.options, body: `<div class="acc-page">${dcStayCards(stayWaiting, { people: {}, eoFinal: false })}</div>` + (main.options.body ?? '') }) : main);
+          const dash = await hospitality.reports.stayDashboard(session).catch(() => null);
+          const top = (dash ? dcStayDashboard(dash) : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
+          return page(top ? buildPanel({ ...main.options, body: `<div class="acc-page">${top}</div>` + (main.options.body ?? '') }) : main);
         }
         if (a === 'modules' && b && !c) {
           const link = nav.find(g => g.id === 'modules')?.links?.find(l => l.href === path);

@@ -75,7 +75,7 @@ export function frontDeskPage(v: View, hk: HkView | null, crew: Crew, templeName
   const types = v.roomTypes.filter(t => t.status === 'active');
   const priced = (id: string) => v.currentRates.some(r => r.roomType === id && r.rate);
   const actions = [v.can.book && active && types.length ? button('+ Book a room', bookRoomUrl(), 'primary', 'data-book-room') : '',
-    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : '', button('Online rooms and rules', governanceUrl, 'secondary', 'data-governance-link'), button('Closures', closuresUrl, 'secondary', 'data-closures-link')].join('');
+    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : '', button('Online rooms and rules', governanceUrl, 'secondary', 'data-governance-link'), button('Closures', closuresUrl, 'secondary', 'data-closures-link'), button('Today', '/temple/accommodation/dashboard', 'secondary', 'data-dashboard-link')].join('');
   const decide = decisionsBoard({ rates: v.rates, blocks: v.blocks, canRate: v.can.decideRate, canBlock: v.can.approveBlock, personId: v.personId, crew, today: v.today,
     rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'accommodation' });
   const waiting = waitingOnOthers({ rates: v.rates, blocks: v.blocks, personId: v.personId, crew, today: v.today, module: 'accommodation' });
@@ -492,4 +492,23 @@ export function closuresPage(v: GovView, closures: ClosureView[], crew: Crew, te
       (c.status === 'proposed' || c.status === 'eo_approved' ? (c.status === 'proposed' && v.can.eo ? decideForms(v.changes.find(x => x.id === c.id)!, closuresUrl) : '') : ''));
   }).join('');
   return accPage({ id: 'page-title', title: 'Closures', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk', body: ask + (each || card('Closures', '<p data-no-closures>No guest house is closed or waiting to close.</p>')) });
+}
+
+// ---------------- Dashboards (Phase 5 round 2) ----------------
+type Dash = Awaited<ReturnType<import('./reports.ts').Reports['stayDashboard']>>;
+const dashExceptions = (list: Dash['temples'][number]['exceptions']) => list.length
+  ? `<ul class="acc-list" data-dash-exceptions>${list.map(x => `<li data-exception="${e(x.kind)}">${x.link ? `<a href="${e(x.link)}">${e(x.text)}</a>` : e(x.text)}<br><small>${e(x.who)}: ${e(x.next)}</small></li>`).join('')}</ul>`
+  : '<p data-dash-clear>Nothing needs attention.</p>';
+export function dashboardPage(d: Dash, templeName: string) {
+  const t = d.temples[0];
+  const stat = (label: string, value: string, attr: string) => `<div class="acc-stat" ${attr}><b>${e(value)}</b><small>${e(label)}</small></div>`;
+  return accPage({ id: 'page-title', title: 'Today at the guest houses', subtitle: templeName, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
+    body: card('Rooms', `<div class="acc-stats">${stat('Rooms tonight (booked or staying)', `${t.occupied} of ${t.units} (${t.occupancyPercent}%)`, 'data-dash="occupancy"')}${stat('Arriving today', String(t.arrivalsToday), 'data-dash="arrivals"')}${stat('Leaving today', String(t.departuresToday), 'data-dash="departures"')}${stat('Overdue departures', String(t.overdueDepartures), 'data-dash="overdue"')}</div>`) +
+      card('Money', `<div class="acc-stats">${stat('Collected today', rupees(t.collectedTodayMinor), 'data-dash="today"')}${stat('Collected this month', rupees(t.collectedMonthMinor), 'data-dash="month"')}${stat('Waiting for payment', rupees(t.outstandingMinor), 'data-dash="outstanding"')}${stat('Owed back to guests this month', rupees(t.owedBackMinor), 'data-dash="owed"')}${stat('Free and concession stays this month', `${t.freeStaysMonth} (${rupees(t.freeValueMonthMinor)} given)`, 'data-dash="free"')}</div>`) +
+      card('Needs attention', dashExceptions(t.exceptions)) });
+}
+export function dcStayDashboard(d: Dash) {
+  if (!d.temples.length) return '';
+  return card('Accommodation across your temples', `<ul class="acc-list" data-dc-dashboard>${d.temples.map(t => `<li data-dash-temple="${e(t.id)}"><b>${e(t.name)}</b> · rooms ${t.occupied} of ${t.units} (${t.occupancyPercent}%) · collected this month ${rupees(t.collectedMonthMinor)} · free stays ${t.freeStaysMonth} (${rupees(t.freeValueMonthMinor)})` +
+    ` · waiting for you ${t.waitingDc} · closures open ${t.closuresOpen} (${t.closureCasesOpen} stays) · owed back ${rupees(t.owedBackMinor)}${t.exceptions.length ? dashExceptions(t.exceptions.filter(x => x.kind !== 'waiting_eo')) : ''}</li>`).join('')}</ul>`);
 }

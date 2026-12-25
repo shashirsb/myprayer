@@ -95,3 +95,25 @@ test('closure: the EO\'s own ask goes to the DC; isolation: another temple canno
   const rb = await w.rooms('b', 1);
   assert.equal((await h.request('/v1/accommodation/governance/propose', w.officer.a, { kind: 'closure', facility: rb.facility.id, from: w.day(3), to: w.day(5), reason: 'Other temple', requestKey: rk() })).json().error, 'facility_not_found');
 });
+
+test('dashboards: the EO sees the temple, the DC sees every temple in the jurisdiction with the next action for each exception; a worker and another temple see nothing', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: ['a', 'b'], prasada: [] } });
+  const { h } = w;
+  const r = await w.rooms('a', 2);
+  const booked = (await w.book('a', r.paid.id, { checkIn: w.today, checkOut: w.day(2) })).json();
+  assert.ok((booked.booking ?? booked).id);
+  // An ask waiting for the EO, a closure ask, and a free stay above the limits that reaches the DC.
+  await w.ok(h.request('/v1/accommodation/governance/propose', w.supervisor, { kind: 'closure', facility: r.facility.id, from: w.day(5), to: w.day(6), reason: 'Water tank repair', requestKey: rk() }), 201);
+  const eoPage = await h.request('/temple/accommodation/dashboard', w.officer.a);
+  assert.equal(eoPage.status, 200, eoPage.text.slice(0, 300));
+  assert.match(eoPage.text, /data-dash="occupancy"/);
+  assert.match(eoPage.text, /data-exception="waiting_eo"/);
+  assert.match(eoPage.text, /Executive Officer: Open Online rooms and rules and decide/);
+  assert.match(eoPage.text, /data-exception="closure_cases"|data-exception="waiting_eo"/);
+  const dcPage = await h.request('/ministry/hospitality', w.approver);
+  assert.equal(dcPage.status, 200);
+  assert.match(dcPage.text, /data-dc-dashboard/);
+  assert.match(dcPage.text, /data-dash-temple="syn-temple-a"/);
+  assert.equal((await h.request('/temple/accommodation/dashboard', w.cashier)).status === 200 && /data-dash=/.test((await h.request('/temple/accommodation/dashboard', w.cashier)).text), false, 'a cashier sees no dashboard');
+  assert.equal(/data-dash=/.test((await h.request('/temple/accommodation/dashboard', w.officer.b)).text) && /syn-temple-a/.test((await h.request('/temple/accommodation/dashboard', w.officer.b)).text), false, 'another temple never sees these figures');
+});

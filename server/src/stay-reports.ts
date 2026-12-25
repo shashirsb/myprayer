@@ -132,3 +132,44 @@ export function stayReportCsv(r: StayReport, d: Pick<StayReportData, 'temple' | 
   const lines = [[r.title, d.temple.name, d.temple.registryCode, d.from + ' to ' + d.to], r.columns.map(c => c.label), ...r.rows, ...(r.total ? [r.total] : [])];
   return '\ufeff' + lines.map(l => l.map(q).join(',')).join('\r\n') + '\r\n';
 }
+
+// ---------------- Dashboards (Phase 5 round 2): what the EO of a temple, and the DC over several temples, must look at today. Every exception names who acts and what they do. ----------------
+export type DashException = { kind: string; text: string; who: string; next: string; link?: string };
+export type DashTemple = { id: string; name: string; units: number; occupied: number; occupancyPercent: number; arrivalsToday: number; departuresToday: number; overdueDepartures: number;
+  collectedTodayMinor: number; collectedMonthMinor: number; outstandingMinor: number; owedBackMinor: number; freeStaysMonth: number; freeValueMonthMinor: number;
+  waitingEo: number; waitingDc: number; closuresOpen: number; closureCasesOpen: number; exceptions: DashException[] };
+export type DashSource = { temple: { id: string; name: string }; today: string; bookings: RoomBooking[]; roomTypes: RoomType[]; tasks: HousekeepingTask[]; changes: { kind: string; status: string; payload: Record<string, unknown> }[] };
+const openTask = (t: HousekeepingTask) => !['passed', 'resolved', 'cancelled'].includes(t.status);
+export function buildDashTemple(d: DashSource): DashTemple {
+  const monthFrom = d.today.slice(0, 8) + '01';
+  const active = d.roomTypes.filter(r => r.status === 'active');
+  const units = sum(active, r => r.units);
+  const stayingNow = d.bookings.filter(b => (b.status === 'checked_in' || b.status === 'confirmed') && b.nights.includes(d.today));
+  const occupied = sum(stayingNow, b => b.rooms);
+  const arrivals = d.bookings.filter(b => b.status === 'confirmed' && b.checkIn === d.today);
+  const departures = d.bookings.filter(b => b.status === 'checked_in' && b.checkOut === d.today);
+  const overdue = d.bookings.filter(b => b.status === 'checked_in' && b.checkOut < d.today);
+  const mine = (b: RoomBooking) => d.bookings.includes(b);
+  const collectedOn = (from: string, to: string) => sum(d.bookings.filter(b => b.payment && b.businessDay >= from && b.businessDay <= to), paid);
+  const outstanding = sum(d.bookings.filter(b => b.status === 'awaiting_payment'), b => b.amountMinor);
+  const owed = sum(d.bookings.filter(b => b.cancelled && b.cancelled.refundDueMinor > 0 && dayOf(b.cancelled.at) >= monthFrom), refundDue);
+  const free = d.bookings.filter(b => b.complimentary && b.businessDay >= monthFrom);
+  const waitingEo = d.changes.filter(c => c.status === 'proposed').length, waitingDc = d.changes.filter(c => c.status === 'eo_approved').length;
+  const closures = d.changes.filter(c => c.kind === 'closure' && c.status === 'approved' && !c.payload.reopened);
+  const caseRows = closures.flatMap(c => { const ids = c.payload.roomTypes as string[], from = String(c.payload.from), to = String(c.payload.to);
+    return d.bookings.filter(b => ids.includes(b.roomTypeId) && ['awaiting_payment', 'confirmed', 'checked_in'].includes(b.status) && b.checkIn < to && b.checkOut > from); });
+  const exceptions: DashException[] = [];
+  const hrs = (iso: string) => (Date.parse(d.today + 'T12:00:00Z') - Date.parse(iso)) / 3600e3;
+  for (const b of overdue) exceptions.push({ kind: 'overdue_departure', text: `${b.number} should have left on ${b.checkOut}`, who: 'Front desk', next: 'Check the guest out, or make the stay longer', link: `/temple/accommodation/bookings/${b.id}` });
+  for (const t of d.tasks.filter(openTask).filter(t => t.kind !== 'maintenance' && hrs(t.createdAt) > 24)) exceptions.push({ kind: 'overdue_housekeeping', text: `Room ${t.roomLabel} has waited for cleaning more than a day`, who: 'Housekeeper', next: 'Clean the room and mark it done' });
+  for (const t of d.tasks.filter(openTask).filter(t => t.kind === 'maintenance' && hrs(t.createdAt) > 72)) exceptions.push({ kind: 'maintenance', text: `Repair in room ${t.roomLabel} has been open more than 3 days`, who: 'Maintenance worker', next: 'Finish the repair or tell the Executive Officer why not' });
+  for (const b of d.bookings.filter(b => b.status === 'confirmed' && b.checkIn < d.today)) exceptions.push({ kind: 'no_show_open', text: `${b.number}: guest did not arrive on ${b.checkIn}`, who: 'Front desk', next: 'Mark it a no-show so the room is counted correctly', link: `/temple/accommodation/bookings/${b.id}` });
+  for (const b of d.bookings.filter(b => b.status === 'awaiting_payment' && b.paymentExpiresAt && b.paymentExpiresAt < new Date().toISOString())) exceptions.push({ kind: 'unpaid_hold', text: `${b.number}: payment not received`, who: 'System', next: 'The hold will be released; check the payment provider if the guest says they paid' });
+  if (waitingEo) exceptions.push({ kind: 'waiting_eo', text: `${waitingEo} ask(s) wait for your decision`, who: 'Executive Officer', next: 'Open Online rooms and rules and decide', link: '/temple/accommodation/governance' });
+  if (waitingDc) exceptions.push({ kind: 'waiting_dc', text: `${waitingDc} ask(s) wait for the District Commissioner`, who: 'District Commissioner', next: 'Decide on the Ministry page', link: '/temple/accommodation/governance' });
+  if (caseRows.length) exceptions.push({ kind: 'closure_cases', text: `${caseRows.length} stay(s) still affected by a closure`, who: 'Executive Officer', next: 'Move, cancel or end each stay', link: '/temple/accommodation/closures' });
+  void mine;
+  return { id: d.temple.id, name: d.temple.name, units, occupied, occupancyPercent: units ? Math.round(occupied * 100 / units) : 0, arrivalsToday: sum(arrivals, b => b.rooms), departuresToday: sum(departures, b => b.rooms), overdueDepartures: overdue.length,
+    collectedTodayMinor: collectedOn(d.today, d.today), collectedMonthMinor: collectedOn(monthFrom, d.today), outstandingMinor: outstanding, owedBackMinor: owed, freeStaysMonth: free.length, freeValueMonthMinor: sum(free, b => b.complimentary!.valueMinor),
+    waitingEo, waitingDc, closuresOpen: closures.length, closureCasesOpen: caseRows.length, exceptions };
+}
