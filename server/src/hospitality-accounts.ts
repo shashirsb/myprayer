@@ -288,6 +288,8 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       const op = await operation(session, 'hospitality.accounts.map.propose');
       const { temple, place } = await ownTemple(op, [P.record]);
       const raw = body.accounts && typeof body.accounts === 'object' && !Array.isArray(body.accounts) ? body.accounts as Record<string, unknown> : {};
+      // A map proposed before the deposits account existed keeps working: the deposits account takes its default code.
+      if (raw.depositsHeld === undefined) raw.depositsHeld = 'HSP-2200';
       const accounts = Object.fromEntries(accountKeys.map(k => [k, typeof raw[k] === 'string' && /^[A-Za-z0-9.-]{2,24}$/.test((raw[k] as string).trim()) ? (raw[k] as string).trim() : null]));
       const destination = body.destination === 'departmental' ? 'departmental' as const : 'local-sandbox' as const;
       const reason = text(body.reason, 5, 250);

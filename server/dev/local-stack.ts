@@ -223,10 +223,12 @@ export async function startLocalStack(env: Env = process.env, seed: (db: Db, env
   await loadHeads(fundStore);
   setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
   // Accommodation and food/prasada over MongoDB transactions (same wiring as the demo).
-  const hospitalityStore = await mongoHospitality(db, evidence);
+  // MYPRAYER_HOSPITALITY_CLOCK=1: accommodation and prasada follow the same moved clock (Red Team: no-show and arrival-day journeys in a browser).
+  const hospitalityClock = env.MYPRAYER_HOSPITALITY_CLOCK ? fundClock : undefined;
+  const hospitalityStore = await mongoHospitality(db, evidence, hospitalityClock);
   // Local simulators behind the shared notification outbox (SMS) and contractor payouts (module 12): in-process, no network, synthetic numbers and references.
   const smsProvider = localSmsProvider(), payoutProvider = localPayoutProvider();
-  const hospitality = makeHospitalityServices(hospitalityStore, access, { registry: registryStore, onlinePayments: true, paymentSecret: secrets.paymentSecret,
+  const hospitality = makeHospitalityServices(hospitalityStore, access, { ...(hospitalityClock ? { clock: hospitalityClock } : {}), registry: registryStore, onlinePayments: true, paymentSecret: secrets.paymentSecret,
     refunds: localRefundProvider(), simulator: true, destination: localAccountsSandbox(), guestIdKey: randomBytes(32), grievanceKey: randomBytes(32), syntheticIdPolicy: true, devices,
     adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
     ...(images ? { images } : {}), workforce: mongoWorkforce(db),
