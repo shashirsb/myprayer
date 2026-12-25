@@ -102,6 +102,10 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/accommodation/governance/propose': async (h, s, b) => { const r = await h.stayGovernance.propose(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/accommodation/governance' }); },
   '/v1/accommodation/governance/decide': async (h, s, b) => ok(200, { ...await h.stayGovernance.decide(s, b), drawerUrl: b.returnTo === 'ministry' ? '/ministry/modules' : '/temple/accommodation/governance' }),
   '/v1/accommodation/governance/withdraw': async (h, s, b) => ok(200, { ...await h.stayGovernance.withdraw(s, b), drawerUrl: '/temple/accommodation/governance' }),
+  '/v1/accommodation/closures/view': async (h, s, b) => ok(200, await h.accommodation.closureView(s, b.change)),
+  '/v1/accommodation/closures/resolve': async (h, s, b) => ok(200, { ...await h.accommodation.closureResolve(s, b), drawerUrl: '/temple/accommodation/governance' }),
+  '/v1/accommodation/closures/notify': async (h, s, b) => ok(200, { ...await h.accommodation.closureNotify(s, b), drawerUrl: '/temple/accommodation/governance' }),
+  '/v1/accommodation/closures/reopen': async (h, s, b) => ok(200, { ...await h.accommodation.closureReopen(s, b), drawerUrl: '/temple/accommodation/governance' }),
   '/v1/accommodation/governance/suspend-online': async (h, s, b) => ok(200, { ...await h.stayGovernance.suspendOnline(s, b), drawerUrl: '/temple/accommodation/governance' }),
   // Housekeeping
   '/v1/accommodation/rooms': async (h, s, b) => ok(201, { room: await h.housekeeping.registerRoom(s, b), drawerUrl: housekeepingUrl }),

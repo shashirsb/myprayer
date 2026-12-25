@@ -19,7 +19,7 @@ export const stayProposerRoles = ['accommodation-administrator', 'accommodation-
 export const stayDeciderRole = 'executive-officer';
 export const defaultCompLimits = { maxNights: 3, maxValueMinor: 200_000 };
 export type CompLimits = typeof defaultCompLimits;
-const kinds: StayChangeKind[] = ['online', 'cancel_policy', 'comp_limits', 'complimentary'];
+const kinds: StayChangeKind[] = ['online', 'cancel_policy', 'comp_limits', 'complimentary', 'closure'];
 const readPermissions = ['room.booking.read', 'room.booking.write', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read', 'registry.approve'];
 
 // The cancellation policy in force on an IST day: the newest approved version that has started; the built-in pilot default before any is approved.
@@ -142,6 +142,19 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         const maxNights = Number(body.maxNights), maxValueMinor = Math.round(Number(body.maxValueRupees) * 100);
         if (!Number.isInteger(maxNights) || maxNights < 1 || maxNights > 30 || !Number.isInteger(maxValueMinor) || maxValueMinor < 0 || maxValueMinor > 10_000_000) return refuse(op, 'invalid_limits', 400, place, temple.id);
         subject = 'limits'; payload = { maxNights, maxValueMinor };
+      } else if (kind === 'closure') {
+        // An emergency or planned closure of a guest house or some of its kinds of room for a stretch of days: asked, EO decides (DC when the EO asked); then affected stays are resolved one by one.
+        const facility = typeof body.facility === 'string' && uuidPattern.test(body.facility) ? await store.get('facilities', body.facility) : null;
+        if (!facility || facility.institution !== temple.id) return refuse(op, 'facility_not_found', 404, place, temple.id);
+        const all = (await store.find('roomTypes', { institution: temple.id, facilityId: facility.id }, 500)).filter(r => r.status === 'active');
+        const asked = Array.isArray(body.roomTypes) ? body.roomTypes.filter((x): x is string => typeof x === 'string' && uuidPattern.test(x)) : [];
+        const chosen = asked.length ? all.filter(r => asked.includes(r.id)) : all;
+        const from = validDay(body.from) ? body.from : null, to = validDay(body.to) ? body.to : null;
+        if (!chosen.length || (asked.length && chosen.length !== new Set(asked).size)) return refuse(op, 'room_type_not_found', 404, place, facility.id);
+        if (!from || !to || to <= from || from < today || daysBetween(from, to) > 365) return refuse(op, 'invalid_dates', 400, place, facility.id);
+        needsDc = own;
+        subject = 'closure:' + randomUUID().slice(0, 8);
+        payload = { facility: facility.id, facilityName: facility.name, roomTypes: chosen.map(r => r.id), roomTypeNames: chosen.map(r => r.name), from, to, whole: chosen.length === all.length };
       } else {
         const rt = typeof body.roomType === 'string' && uuidPattern.test(body.roomType) ? await store.get('roomTypes', body.roomType) : null;
         if (!rt || rt.institution !== temple.id || rt.status !== 'active') return refuse(op, 'room_type_not_found', 404, place, temple.id);
@@ -166,7 +179,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       return guarded(op, place, subject, async tx => {
         await activeIn(tx, temple.id, 'accommodation', ['suspended']);
         const open = (await tx.find('stayChanges', { institution: temple.id, kind, subject })).find(c => c.status === 'proposed' || c.status === 'eo_approved');
-        if (open && kind !== 'complimentary') throw new Refusal('change_pending', 409);
+        if (open && kind !== 'complimentary' && kind !== 'closure') throw new Refusal('change_pending', 409);
         const [again] = await tx.find('stayChanges', { institution: temple.id, requestKey });
         if (again) { if (again.proposedBy !== by || again.kind !== kind) throw new Refusal('request_key_reused', 409); return { change: view(again), replayed: true }; }
         let version: number | undefined;
@@ -175,7 +188,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
           reason, needsDc, ...(own ? { ownByEo: true as const, eo: { by, at, reason: 'Asked by the Executive Officer' } } : {}), ...(effectiveFrom ? { effectiveFrom } : {}), ...(version ? { version } : {}),
           history: [entry(op, at, 'proposed')], ...(op.actor.synthetic ? { synthetic: true } : {}) };
         if (await tx.insert('stayChanges', change) === 'duplicate') throw new Refusal('request_key_reused', 409);
-        await tx.append(event(op, 'allowed', place, change.id, { kind, subject, proposedBy: by, own, needsDc, ...(kind === 'complimentary' ? { valueMinor: payload.valueMinor as number, nights: payload.nights as number } : {}), decisionReason: redactText(reason), next: own ? 'district-commissioner' : 'executive-officer' }));
+        await tx.append(event(op, 'allowed', place, change.id, { kind, subject, proposedBy: by, own, needsDc, ...(kind === 'closure' ? { facility: payload.facility as string, from: payload.from as string, to: payload.to as string } : {}), ...(kind === 'complimentary' ? { valueMinor: payload.valueMinor as number, nights: payload.nights as number } : {}), decisionReason: redactText(reason), next: own ? 'district-commissioner' : 'executive-officer' }));
         return { change: view(change), replayed: false, next: own ? 'district-commissioner' : 'executive-officer' };
       });
     },
