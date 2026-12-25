@@ -173,3 +173,25 @@ export function buildDashTemple(d: DashSource): DashTemple {
     collectedTodayMinor: collectedOn(d.today, d.today), collectedMonthMinor: collectedOn(monthFrom, d.today), outstandingMinor: outstanding, owedBackMinor: owed, freeStaysMonth: free.length, freeValueMonthMinor: sum(free, b => b.complimentary!.valueMinor),
     waitingEo, waitingDc, closuresOpen: closures.length, closureCasesOpen: caseRows.length, exceptions };
 }
+
+// ---------------- Kannada (Phase 5 round 2): titles, column heads and the words that fill them, for the page, the A4 print and the PDF. Words not listed stay in English; names, numbers and amounts are unchanged. ----------------
+export const stayReportKn: Record<string, string> = {
+  'Rooms available, by day': 'ದಿನವಾರು ಲಭ್ಯ ಕೊಠಡಿಗಳು', 'Arrivals': 'ಆಗಮನಗಳು', 'Departures': 'ನಿರ್ಗಮನಗಳು', 'Occupancy by kind of room': 'ಕೊಠಡಿ ಪ್ರಕಾರದ ಪ್ರಕಾರ ಭರ್ತಿ', 'Booking register': 'ಕಾಯ್ದಿರಿಸುವಿಕೆ ನೋಂದಣಿ',
+  'Guest register': 'ಅತಿಥಿ ನೋಂದಣಿ', 'Housekeeping': 'ಸ್ವಚ್ಛತಾ ಕೆಲಸ', 'Maintenance and closed rooms': 'ದುರಸ್ತಿ ಮತ್ತು ಮುಚ್ಚಿದ ಕೊಠಡಿಗಳು', 'Collections': 'ಸಂಗ್ರಹಗಳು', 'By payment method': 'ಪಾವತಿ ವಿಧಾನದ ಪ್ರಕಾರ',
+  'Unpaid and refunds due': 'ಪಾವತಿಯಾಗದ ಮತ್ತು ಮರುಪಾವತಿ ಬಾಕಿ', 'Cancellations and refunds': 'ರದ್ದತಿಗಳು ಮತ್ತು ಮರುಪಾವತಿಗಳು', 'Free and concession stays': 'ಉಚಿತ ಮತ್ತು ರಿಯಾಯಿತಿ ವಾಸ್ತವ್ಯಗಳು', 'Exceptions': 'ವಿನಾಯಿತಿಗಳು', 'Ministry summary': 'ಸಚಿವಾಲಯ ಸಾರಾಂಶ',
+  'Amount': 'ಮೊತ್ತ', 'Booked': 'ಕಾಯ್ದಿರಿಸಿದ್ದು', 'Booking': 'ಕಾಯ್ದಿರಿಸುವಿಕೆ', 'Bookings': 'ಕಾಯ್ದಿರಿಸುವಿಕೆಗಳು', 'Checked in': 'ಒಳಬಂದಿದ್ದಾರೆ', 'Checked out': 'ಹೊರಹೋಗಿದ್ದಾರೆ', 'Closed': 'ಮುಚ್ಚಲಾಗಿದೆ', 'Collected': 'ಸಂಗ್ರಹ',
+  'Day': 'ದಿನ', 'Detail': 'ವಿವರ', 'Done by': 'ಮಾಡಿದವರು', 'Free': 'ಉಚಿತ', 'Guest': 'ಅತಿಥಿ', 'Guests': 'ಅತಿಥಿಗಳು', 'Job': 'ಕೆಲಸ', 'Kind': 'ಪ್ರಕಾರ', 'Kind of room': 'ಕೊಠಡಿ ಪ್ರಕಾರ', 'Made on': 'ಮಾಡಿದ ದಿನ', 'Measure': 'ಅಳತೆ',
+  'Net': 'ನಿವ್ವಳ', 'Nights': 'ರಾತ್ರಿಗಳು', 'Occupancy': 'ಭರ್ತಿ', 'Owed back': 'ಮರುಪಾವತಿ ಬಾಕಿ', 'Paid': 'ಪಾವತಿಸಿದ್ದು', 'Paid bookings': 'ಪಾವತಿಸಿದ ಕಾಯ್ದಿರಿಸುವಿಕೆಗಳು', 'Paid with': 'ಪಾವತಿ ವಿಧಾನ', 'Refund due': 'ಮರುಪಾವತಿ ಬಾಕಿ',
+  'Room': 'ಕೊಠಡಿ', 'Room-nights available': 'ಲಭ್ಯ ಕೊಠಡಿ-ರಾತ್ರಿಗಳು', 'Room-nights sold': 'ಮಾರಾಟವಾದ ಕೊಠಡಿ-ರಾತ್ರಿಗಳು', 'Rooms': 'ಕೊಠಡಿಗಳು', 'Rules version': 'ನಿಯಮಗಳ ಆವೃತ್ತಿ', 'Status': 'ಸ್ಥಿತಿ', 'Stay': 'ವಾಸ್ತವ್ಯ',
+  'Value': 'ಮೌಲ್ಯ', 'Value given': 'ನೀಡಿದ ಮೌಲ್ಯ', 'Waiting to be paid': 'ಪಾವತಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ', 'What': 'ಏನು', 'What happened': 'ಏನಾಯಿತು', 'What is wrong': 'ಏನು ತೊಂದರೆ', 'Where it stands': 'ಈಗಿನ ಸ್ಥಿತಿ', 'Why': 'ಕಾರಣ', 'Total': 'ಒಟ್ಟು',
+  'Cash': 'ನಗದು', 'UPI': 'ಯುಪಿಐ', 'Card': 'ಕಾರ್ಡ್', 'Online': 'ಆನ್‌ಲೈನ್', 'Cancelled': 'ರದ್ದುಮಾಡಲಾಗಿದೆ', 'No-show': 'ಬರಲಿಲ್ಲ', 'Cancelled by the temple': 'ದೇವಾಲಯ ರದ್ದುಮಾಡಿದೆ', 'Ended early by the temple': 'ದೇವಾಲಯ ಬೇಗ ಕೊನೆಗೊಳಿಸಿದೆ',
+  'Waiting for payment': 'ಪಾವತಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ', 'Confirmed': 'ದೃಢಪಟ್ಟಿದೆ', 'Staying': 'ಉಳಿದಿದ್ದಾರೆ', 'Expired, not paid': 'ಅವಧಿ ಮುಗಿದಿದೆ, ಪಾವತಿಯಾಗಿಲ್ಲ', 'Concession': 'ರಿಯಾಯಿತಿ', 'Starting rules': 'ಆರಂಭಿಕ ನಿಯಮಗಳು',
+  'Bookings made': 'ಮಾಡಿದ ಕಾಯ್ದಿರಿಸುವಿಕೆಗಳು', 'Owed back to guests': 'ಅತಿಥಿಗಳಿಗೆ ಮರುಪಾವತಿ ಬಾಕಿ', 'Free or concession stays': 'ಉಚಿತ ಅಥವಾ ರಿಯಾಯಿತಿ ವಾಸ್ತವ್ಯಗಳು', 'Value given free': 'ಉಚಿತವಾಗಿ ನೀಡಿದ ಮೌಲ್ಯ',
+  'Room changed': 'ಕೊಠಡಿ ಬದಲಾಯಿತು', 'Stay made longer': 'ವಾಸ್ತವ್ಯ ವಿಸ್ತರಿಸಲಾಗಿದೆ', 'Left late': 'ತಡವಾಗಿ ಹೊರಟರು',
+};
+const knOf = (s: string) => stayReportKn[s] ?? s;
+export function translateStayReport(r: StayReport): StayReport {
+  const rows = r.rows.map(row => row.map(cell => stayReportKn[cell] ?? cell));
+  return { ...r, title: knOf(r.title), columns: r.columns.map(c => ({ ...c, label: knOf(c.label) })), rows, ...(r.total ? { total: r.total.map(knOf) } : {}),
+    lead: 'ಈ ವರದಿಯು ದೇವಾಲಯದ ದಾಖಲೆಗಳಿಂದ ಮಾತ್ರ ತಯಾರಾಗಿದೆ. ಅತಿಥಿಗಳ ಹೆಸರು ಮತ್ತು ಫೋನ್ ಮರೆಮಾಡಲಾಗಿದೆ.', note: 'ಮೊತ್ತಗಳು ಭಾರತೀಯ ಪದ್ಧತಿಯಲ್ಲಿವೆ (₹). ದೇವಾಲಯದ ದಾಖಲೆಗಳಿಂದ ನೇರವಾಗಿ ಲೆಕ್ಕಿಸಲಾಗಿದೆ.', empty: 'ಈ ಅವಧಿಯಲ್ಲಿ ಯಾವುದೂ ಇಲ್ಲ.' };
+}

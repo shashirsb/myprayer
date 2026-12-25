@@ -86,7 +86,7 @@ import { receiptVerifyPage, stayVerifyPage } from './fund-verify-view.ts';
 import { onlineSection, onlineDcCards } from './fund-online-view.ts';
 import type { FundCorrections } from './fund-corrections.ts';
 import { fundReportCsv, fundReportKinds, isFundReportKind } from './fund-reports.ts';
-import { stayReportCsv, stayReportKinds, isStayReportKind } from './stay-reports.ts';
+import { stayReportCsv, stayReportKinds, isStayReportKind, translateStayReport, stayReportKn } from './stay-reports.ts';
 import type { StayReportKind } from './stay-reports.ts';
 import type { FundReportKind } from './fund-reports.ts';
 import type { FundImages } from './fund-images.ts';
@@ -1157,7 +1157,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': 'font/ttf', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
         return res.end(font);
       }
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/change-password' || path === '/staff/change-password.js' || path === '/staff/recover' || path === '/staff/recover.js' || path === '/staff/account' || path === '/staff/account.js' || path === '/staff/session-guard.js' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/report-print.css' || path === '/staff/report-print.js' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/change-password' || path === '/staff/change-password.js' || path === '/staff/recover' || path === '/staff/recover.js' || path === '/staff/account' || path === '/staff/account.js' || path === '/staff/session-guard.js' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/mytemple.css' || path === '/staff/quick-print.js' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/org-chart.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/work.js' || path === '/staff/menu.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/section-tabs.js' || path === '/staff/print.css' || path === '/staff/report-print.css' || path === '/staff/report-print.js' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/devices.js' || path === '/staff/hospitality.js' || path === '/staff/accommodation-kn.js' || path === '/staff/deity-visits.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js' || path === '/staff/reports.js' || path === '/staff/staff-photo.js' || path === '/staff/prasada-counter.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : path === '/staff/change-password' ? ['change-password.html', 'text/html'] : path === '/staff/account' ? ['account.html', 'text/html'] : path === '/staff/recover' ? ['recover.html', 'text/html'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -2007,11 +2007,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const today = istDayOf(new Date());
           const to = realDay(query.get('to')) ? query.get('to')! : today, from = realDay(query.get('from')) ? query.get('from')! : to.slice(0, 8) + '01';
           if (from > to || Date.parse(to) - Date.parse(from) > 366 * 86400e3) throw new AccessError(400, 'invalid_period');
-          const { report, data, by } = await hospitality.reports.stayReport(session, kind, from, to);
-          const qs = `kind=${kind}&from=${from}&to=${to}`;
+          const { report: english, data, by } = await hospitality.reports.stayReport(session, kind, from, to);
+          const kn = query.get('lang') === 'kn';
+          const report = kn ? translateStayReport(english) : english;
+          const qs = `kind=${kind}&from=${from}&to=${to}${kn ? '&lang=kn' : ''}`;
           if (query.get('format') === 'csv') {
             res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="stays-${kind}-${from}-to-${to}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-            return res.end(stayReportCsv(report, data));
+            return res.end(stayReportCsv(english, data));
           }
           const cell = (v: string, num?: boolean) => `<td${num ? ' class="n"' : ''}>${escapeHtml(v)}</td>`;
           const table = report.rows.length ? `<div class="table-wrap"><table class="report-table" data-stay-report-table="${kind}"><thead><tr>${report.columns.map(c => `<th scope="col"${c.num ? ' class="n"' : ''}>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>` +
@@ -2020,17 +2022,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const generated = new Date(data.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
           if (query.get('format') === 'print') {
             res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-            return res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(report.title)} · ${escapeHtml(data.temple.name)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body data-report-print data-stay-report-print="${kind}">` +
+            return res.end(`<!doctype html><html lang="${kn ? 'kn' : 'en'}"><head><meta charset="utf-8"><title>${escapeHtml(report.title)} · ${escapeHtml(data.temple.name)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body data-report-print data-stay-report-print="${kind}">` +
               `<p class="bar"><button type="button" data-print>Print or save as PDF</button></p>` +
               `<header><img src="/temple/logo" alt="" width="56" height="56"><div><p class="kn">ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</p><p>Period ${escapeHtml(from)} to ${escapeHtml(to)} · Prepared by ${escapeHtml(by)} · ${escapeHtml(generated)}</p><p class="muted">${escapeHtml(report.lead)}</p></div></header>` +
               table + `<p class="muted">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
               `<footer class="foot"><span>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</span><span>Synthetic demonstration data where marked</span></footer><script src="/staff/report-print.js"></script></body></html>`);
           }
-          const tabs = stayReportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/stay-reports?kind=${k[0]}&from=${from}&to=${to}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(k[1])}</a>`).join(' ');
+          const tabs = stayReportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/stay-reports?kind=${k[0]}&from=${from}&to=${to}${kn ? '&lang=kn' : ''}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(kn ? (stayReportKn[k[1]] ?? k[1]) : k[1])}</a>`).join(' ');
           const filter = `<form method="get" action="/temple/stay-reports" class="filters" data-stay-report-period><input type="hidden" name="kind" value="${kind}"><label>From <input type="date" name="from" value="${from}" required></label><label>To <input type="date" name="to" value="${to}" required></label><button class="btn" type="submit">Show</button></form>`;
-          const body = `<div data-stay-reports data-stay-report="${kind}"><nav class="chips" aria-label="Accommodation reports">${tabs}</nav>${filter}<p class="pa-lead">${escapeHtml(report.lead)}</p>${table}<p class="note">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
-            `<p class="report-downloads"><a class="btn" href="/temple/stay-reports?${qs}&format=print" data-stay-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/stay-reports?${qs}&format=csv" data-stay-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
-          return page(panel({ id: 'page-title', title: 'Accommodation reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
+          const body = `<div data-stay-reports data-stay-report="${kind}"><nav class="chips" aria-label="Accommodation reports">${tabs}</nav>${filter}<h2 data-stay-report-title>${escapeHtml(report.title)}</h2><p class="pa-lead">${escapeHtml(report.lead)}</p>${table}<p class="note">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+            `<p class="report-downloads"><a class="btn btn-secondary" href="/temple/stay-reports?kind=${kind}&from=${from}&to=${to}${kn ? '' : '&lang=kn'}" data-stay-report-lang>${kn ? 'English' : 'ಕನ್ನಡ'}</a> <a class="btn" href="/temple/stay-reports?${qs}&format=print" data-stay-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/stay-reports?${qs}&format=csv" data-stay-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
+          return page(panel({ id: 'page-title', title: kn ? 'ವಸತಿ ವರದಿಗಳು' : 'Accommodation reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
         }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();
@@ -2365,7 +2367,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Classic accommodation (src/accommodation-pages.ts): front desk, Rooms and prices, Book a room, and one page per booking for the whole stay.
           const [view, crew] = await Promise.all([acc.overview(session, query.get('day')), hospitalityCrew(session, active)]);
           const hk = caps.housekeeping ? await hospitality.housekeeping.overview(session).catch(() => null) : null;
-          const scripts = ['/staff/hospitality.js'];
+          const scripts = ['/staff/hospitality.js', '/staff/accommodation-kn.js'];
           if (!b) return page(frontDeskPage(view, hk, crew, name, { canSetup: view.can.configure || view.can.proposeRate || !!(await setupSeat()) }), undefined, scripts);
           if (b === 'setup' && !c) return page(roomsSetupPage(view, hk, crew, name, { switchTo: view.can.configure || view.can.proposeRate ? null : await setupSeat() }), undefined, scripts);
           if (b === 'governance' && !c) return page(governancePage(await hospitality.stayGovernance.view(session), crew, name), undefined, scripts);

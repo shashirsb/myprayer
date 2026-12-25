@@ -117,3 +117,28 @@ test('dashboards: the EO sees the temple, the DC sees every temple in the jurisd
   assert.equal((await h.request('/temple/accommodation/dashboard', w.cashier)).status === 200 && /data-dash=/.test((await h.request('/temple/accommodation/dashboard', w.cashier)).text), false, 'a cashier sees no dashboard');
   assert.equal(/data-dash=/.test((await h.request('/temple/accommodation/dashboard', w.officer.b)).text) && /syn-temple-a/.test((await h.request('/temple/accommodation/dashboard', w.officer.b)).text), false, 'another temple never sees these figures');
 });
+
+test('Kannada: the staff script is served, accommodation pages load it, and every report prints in Kannada with the same figures', async () => {
+  const { stayReportKinds, stayReportKn } = await import('../src/stay-reports.ts');
+  const w = await hospitalityWorld({ activate: { accommodation: ['a'], prasada: [] } });
+  const { h } = w;
+  const r = await w.rooms('a', 2);
+  assert.equal((await w.book('a', r.paid.id, { checkIn: w.today, checkOut: w.day(2) })).status, 201);
+  const js = await h.request('/staff/accommodation-kn.js', w.officer.a);
+  assert.equal(js.status, 200);
+  assert.match(js.text, /ಸ್ವಾಗತ ಕೌಂಟರ್/);
+  const desk = await h.request('/temple/accommodation', w.officer.a);
+  assert.match(desk.text, /accommodation-kn\.js/);
+  for (const [kind, english] of stayReportKinds) {
+    const en = await h.request(`/temple/stay-reports?kind=${kind}&from=${w.today}&to=${w.day(5)}`, w.officer.a);
+    const kn = await h.request(`/temple/stay-reports?kind=${kind}&from=${w.today}&to=${w.day(5)}&lang=kn`, w.officer.a);
+    assert.equal(kn.status, 200, kind);
+    assert.ok(stayReportKn[english], 'a Kannada title for ' + english);
+    assert.ok(kn.text.includes(stayReportKn[english]), 'the title is in Kannada: ' + kind);
+    const printKn = await h.request(`/temple/stay-reports?kind=${kind}&from=${w.today}&to=${w.day(5)}&lang=kn&format=print`, w.officer.a);
+    assert.match(printKn.text, /<html lang="kn">/);
+    // The same numbers appear in both languages.
+    const nums = (t: string) => (t.match(/₹[\d,]+\.\d\d/g) ?? []).join('|');
+    assert.equal(nums(kn.text), nums(en.text), 'same amounts: ' + kind);
+  }
+});
