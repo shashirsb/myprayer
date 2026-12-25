@@ -86,6 +86,8 @@ import { receiptVerifyPage, stayVerifyPage } from './fund-verify-view.ts';
 import { onlineSection, onlineDcCards } from './fund-online-view.ts';
 import type { FundCorrections } from './fund-corrections.ts';
 import { fundReportCsv, fundReportKinds, isFundReportKind } from './fund-reports.ts';
+import { stayReportCsv, stayReportKinds, isStayReportKind } from './stay-reports.ts';
+import type { StayReportKind } from './stay-reports.ts';
 import type { FundReportKind } from './fund-reports.ts';
 import type { FundImages } from './fund-images.ts';
 import type { FundCertificates } from './fund-certificates.ts';
@@ -1995,6 +1997,40 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = `<div data-fund-reports data-fund-report="${kind}"><nav class="chips" aria-label="Donation and hundi reports">${tabs}</nav>${filter}<p class="pa-lead">${escapeHtml(report.lead)}</p>${table}<p class="note">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
             `<p class="report-downloads"><a class="btn" href="/temple/fund-reports?${qs}&format=print" data-fund-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/fund-reports?${qs}&format=csv" data-fund-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
           return page(panel({ id: 'page-title', title: 'Donation and hundi reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
+        }
+        // Accommodation reports (Red Team Phase 5): fifteen read-only reports, a period filter, CSV and an A4 print with the temple's logo, header, footer and page numbers.
+        if (a === 'stay-reports' && !b && !c) {
+          if (!hospitality || !caps.reports) return notFound();
+          const kind = isStayReportKind(query.get('kind')) ? query.get('kind') as StayReportKind : 'availability';
+          const istDayOf = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+          const realDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+          const today = istDayOf(new Date());
+          const to = realDay(query.get('to')) ? query.get('to')! : today, from = realDay(query.get('from')) ? query.get('from')! : to.slice(0, 8) + '01';
+          if (from > to || Date.parse(to) - Date.parse(from) > 366 * 86400e3) throw new AccessError(400, 'invalid_period');
+          const { report, data, by } = await hospitality.reports.stayReport(session, kind, from, to);
+          const qs = `kind=${kind}&from=${from}&to=${to}`;
+          if (query.get('format') === 'csv') {
+            res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="stays-${kind}-${from}-to-${to}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(stayReportCsv(report, data));
+          }
+          const cell = (v: string, num?: boolean) => `<td${num ? ' class="n"' : ''}>${escapeHtml(v)}</td>`;
+          const table = report.rows.length ? `<div class="table-wrap"><table class="report-table" data-stay-report-table="${kind}"><thead><tr>${report.columns.map(c => `<th scope="col"${c.num ? ' class="n"' : ''}>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>` +
+            report.rows.map((r, ri) => `<tr>${r.map((v, i) => i === 0 ? `<th scope="row">${report.links?.[ri] ? `<a href="${escapeHtml(report.links[ri]!)}" data-stay-report-open>${escapeHtml(v)}</a>` : escapeHtml(v)}</th>` : cell(v, report.columns[i]?.num)).join('')}</tr>`).join('') + '</tbody>' +
+            (report.total ? `<tfoot><tr class="report-total">${report.total.map((v, i) => i === 0 ? `<th scope="row">${escapeHtml(v)}</th>` : cell(v, report.columns[i]?.num)).join('')}</tr></tfoot>` : '') + '</table></div>' : `<p class="muted" data-stay-report-empty>${escapeHtml(report.empty)}</p>`;
+          const generated = new Date(data.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+          if (query.get('format') === 'print') {
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(report.title)} · ${escapeHtml(data.temple.name)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body data-report-print data-stay-report-print="${kind}">` +
+              `<p class="bar"><button type="button" data-print>Print or save as PDF</button></p>` +
+              `<header><img src="/temple/logo" alt="" width="56" height="56"><div><p class="kn">ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</p><p>Period ${escapeHtml(from)} to ${escapeHtml(to)} · Prepared by ${escapeHtml(by)} · ${escapeHtml(generated)}</p><p class="muted">${escapeHtml(report.lead)}</p></div></header>` +
+              table + `<p class="muted">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+              `<footer class="foot"><span>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</span><span>Synthetic demonstration data where marked</span></footer><script src="/staff/report-print.js"></script></body></html>`);
+          }
+          const tabs = stayReportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/stay-reports?kind=${k[0]}&from=${from}&to=${to}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(k[1])}</a>`).join(' ');
+          const filter = `<form method="get" action="/temple/stay-reports" class="filters" data-stay-report-period><input type="hidden" name="kind" value="${kind}"><label>From <input type="date" name="from" value="${from}" required></label><label>To <input type="date" name="to" value="${to}" required></label><button class="btn" type="submit">Show</button></form>`;
+          const body = `<div data-stay-reports data-stay-report="${kind}"><nav class="chips" aria-label="Accommodation reports">${tabs}</nav>${filter}<p class="pa-lead">${escapeHtml(report.lead)}</p>${table}<p class="note">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+            `<p class="report-downloads"><a class="btn" href="/temple/stay-reports?${qs}&format=print" data-stay-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/stay-reports?${qs}&format=csv" data-stay-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
+          return page(panel({ id: 'page-title', title: 'Accommodation reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
         }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();

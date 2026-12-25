@@ -27,6 +27,8 @@ import { amenityKindLabels } from './amenities-policy.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import type { TempleRecord } from './registry.ts';
 import { buildFundReport } from './fund-reports.ts';
+import { buildStayReport } from './stay-reports.ts';
+import type { StayReport, StayReportData, StayReportKind } from './stay-reports.ts';
 import type { FundReport, FundReportData, FundReportKind } from './fund-reports.ts';
 
 // Temple-side read powers: EO and administrator (operations), accountant (reconcile), finance approver (approval, read rule). Audit powers are
@@ -467,6 +469,23 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
         names: id => people.get(id) ?? 'A staff member', counters: id => id === 'online' ? 'Online booking' : counterNames.get(id) ?? id, truncated: donations.length >= sourceLimit };
       const report = buildFundReport(kind, data);
       await store.record(core.event(op, 'allowed', place, t.id, { kind, from, to, rows: report.rows.length }));
+      return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
+    },
+    // Accommodation reports (src/stay-reports.ts): one read of the temple's own booking, room and housekeeping records for a period; temple staff only.
+    async stayReport(session: string, kind: StayReportKind, from: string, to: string): Promise<{ report: StayReport; data: StayReportData; by: string }> {
+      const op = await operation(session, 'reports.stays.read');
+      const a = op.actor.assignment;
+      if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      const inst = { institution: t.id };
+      const [bookings, roomTypes, rooms, tasks, blocks] = await Promise.all([store.find('bookings', inst, sourceLimit), store.find('roomTypes', inst, 1000), store.find('rooms', inst, 5000), store.find('tasks', inst, sourceLimit), store.find('blocks', inst, 2000)]);
+      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'accommodation-administrator', 'accommodation-supervisor', 'accommodation-worker', 'housekeeper', 'maintenance-worker', 'maintenance-supervisor']).catch(() => ({} as Record<string, { name: string; personId?: string; login?: string }[]>));
+      const people = new Map<string, string>();
+      for (const list of Object.values(holders ?? {})) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
+      const data: StayReportData = { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: op.at.toISOString(), today: istDay(op.at), bookings, roomTypes, rooms, tasks, blocks,
+        names: id => people.get(id) ?? 'A staff member', truncated: bookings.length >= sourceLimit };
+      const report = buildStayReport(kind, data);
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'accommodation', kind, from, to, rows: report.rows.length }));
       return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
     },
     // Reports today: what came in and went out today and so far this month, per module, with the seva and darshan tickets of the day. Temple staff only (a

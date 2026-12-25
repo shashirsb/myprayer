@@ -252,3 +252,30 @@ test('kinds of room carry AC, accessibility, amenities and bed sale; guest house
   assert.equal(wrong.json().error, 'bed_needs_one_guest');
   assert.equal((await h.request('/v1/accommodation/room-types', w.officer.a, { facility: r.facility.id, name: 'Synthetic Odd', units: 1, maxGuests: 2, charge: 'paid', climate: 'cold' })).json().error, 'invalid_climate');
 });
+
+test('accommodation reports: every kind builds from the records, masks guests, reconciles, and staff of another temple cannot read them', async () => {
+  const { stayReportKinds } = await import('../src/stay-reports.ts');
+  const w = await hospitalityWorld({ activate: { accommodation: ['a', 'b'], prasada: [] } });
+  const { h } = w;
+  const r = await w.rooms('a');
+  const booked = await w.book('a', r.paid.id, { checkIn: w.today, checkOut: w.day(2) });
+  assert.equal(booked.status, 201, booked.text);
+  const gone = await w.book('a', r.paid.id, { checkIn: w.day(3), checkOut: w.day(4) });
+  await h.request('/v1/accommodation/bookings/cancel', w.desk.a, { booking: gone.json().booking.id, reason: 'Guest changed plans' });
+  const get = (cookie: string, kind: string, extra = '') => h.request(`/temple/stay-reports?kind=${kind}&from=${w.today}&to=${w.day(5)}${extra}`, cookie);
+  for (const [kind] of stayReportKinds) {
+    const csv = await get(w.officer.a, kind, '&format=csv');
+    assert.equal(csv.status, 200, kind + ' ' + csv.text.slice(0, 120));
+    assert.equal(csv.text.includes('9876'), false, kind + ' leaks a phone number');
+    const pg = await get(w.officer.a, kind);
+    assert.equal(pg.status, 200, kind);
+    assert.ok(pg.text.includes(`data-stay-report="${kind}"`), kind);
+  }
+  const reg = (await get(w.officer.a, 'register', '&format=csv')).text.trim().split(/\r?\n/);
+  assert.equal(reg.length, 2 + 2, 'title row, header, two bookings');
+  const refunds = (await get(w.officer.a, 'refunds', '&format=csv')).text.trim().split(/\r?\n/);
+  assert.equal(refunds.length, 4, 'title, header, one cancellation, total');
+  const other = (await get(w.officer.b, 'register', '&format=csv')).text.trim().split(/\r?\n/);
+  assert.equal(other.length, 2, 'temple B sees none of temple A');
+  assert.equal((await get('', 'register', '&format=csv')).status === 200, false, 'no session, no report');
+});
