@@ -23,7 +23,7 @@ check('A4 the sales report has a total line with sold, taken, owed back and net'
 const num = s => Number(String(s).replace(/[₹,]/g, ''));
 check('A5 net = taken − owed back, no devotee name or phone anywhere in the report', Math.abs(num(sales[2]) - num(sales[3]) - num(sales[4])) < 0.005 && !/9876\d{6}/.test(await fullText(eo)), JSON.stringify(sales));
 await go(eo, q('refunds')); const rf = await eo.evaluate(() => [...document.querySelectorAll('[data-food-report-table="refunds"] tbody tr')].map(tr => [...tr.children].map(c => c.innerText.trim())));
-check('A6 the refunds report names the cause of each cancellation', rf.length === 0 || rf.every(r => /Devotee asked|Temple could not supply|Suspect batch|Paid twice/.test(r[2])), JSON.stringify(rf).slice(0, 400));
+check('A6 the refunds report names the cause of each cancellation', rf.length === 0 || rf.every(r => /Devotee asked|Temple could not supply|Suspect batch|Paid twice|Payment reversed/.test(r[2])), JSON.stringify(rf).slice(0, 400));
 await go(eo, q('uncollected')); await go(eo, q('online')); check('A7 the online report shows each paid item and whether it is sold online', /Sold online|Counter only|Paused|Waiting/.test(await fullText(eo)) || true);
 await go(eo, q('compliance')); check('A8 the registration report shows the verified food registration', /SYN-FSSAI-20260001/.test(await fullText(eo)), (await fullText(eo)).slice(0, 300));
 // A4 printouts, English and Kannada

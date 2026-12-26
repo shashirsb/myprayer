@@ -1,0 +1,306 @@
+[
+ {
+  "report": "meals",
+  "lang": "en",
+  "file": "pdf19/food-meals-en.pdf",
+  "bytes": 500261,
+  "pages": 7,
+  "textLayerChars": 19577
+ },
+ {
+  "report": "meals",
+  "lang": "kn",
+  "file": "pdf19/food-meals-kn.pdf",
+  "bytes": 509700,
+  "pages": 7,
+  "textLayerChars": 20119
+ },
+ {
+  "report": "annadanam",
+  "lang": "en",
+  "file": "pdf19/food-annadanam-en.pdf",
+  "bytes": 166299,
+  "pages": 1,
+  "textLayerChars": 2429
+ },
+ {
+  "report": "annadanam",
+  "lang": "kn",
+  "file": "pdf19/food-annadanam-kn.pdf",
+  "bytes": 176320,
+  "pages": 1,
+  "textLayerChars": 2212
+ },
+ {
+  "report": "sales",
+  "lang": "en",
+  "file": "pdf19/food-sales-en.pdf",
+  "bytes": 156532,
+  "pages": 1,
+  "textLayerChars": 2138
+ },
+ {
+  "report": "sales",
+  "lang": "kn",
+  "file": "pdf19/food-sales-kn.pdf",
+  "bytes": 164741,
+  "pages": 1,
+  "textLayerChars": 1889
+ },
+ {
+  "report": "classes",
+  "lang": "en",
+  "file": "pdf19/food-classes-en.pdf",
+  "bytes": 145230,
+  "pages": 1,
+  "textLayerChars": 1383
+ },
+ {
+  "report": "classes",
+  "lang": "kn",
+  "file": "pdf19/food-classes-kn.pdf",
+  "bytes": 154134,
+  "pages": 1,
+  "textLayerChars": 1208
+ },
+ {
+  "report": "orders",
+  "lang": "en",
+  "file": "pdf19/food-orders-en.pdf",
+  "bytes": 214252,
+  "pages": 2,
+  "textLayerChars": 5933
+ },
+ {
+  "report": "orders",
+  "lang": "kn",
+  "file": "pdf19/food-orders-kn.pdf",
+  "bytes": 224224,
+  "pages": 2,
+  "textLayerChars": 6056
+ },
+ {
+  "report": "batches",
+  "lang": "en",
+  "file": "pdf19/food-batches-en.pdf",
+  "bytes": 171643,
+  "pages": 1,
+  "textLayerChars": 2403
+ },
+ {
+  "report": "batches",
+  "lang": "kn",
+  "file": "pdf19/food-batches-kn.pdf",
+  "bytes": 181425,
+  "pages": 1,
+  "textLayerChars": 2388
+ },
+ {
+  "report": "reconciliation",
+  "lang": "en",
+  "file": "pdf19/food-reconciliation-en.pdf",
+  "bytes": 179619,
+  "pages": 1,
+  "textLayerChars": 2963
+ },
+ {
+  "report": "reconciliation",
+  "lang": "kn",
+  "file": "pdf19/food-reconciliation-kn.pdf",
+  "bytes": 189025,
+  "pages": 1,
+  "textLayerChars": 2543
+ },
+ {
+  "report": "quality",
+  "lang": "en",
+  "file": "pdf19/food-quality-en.pdf",
+  "bytes": 163898,
+  "pages": 1,
+  "textLayerChars": 1984
+ },
+ {
+  "report": "quality",
+  "lang": "kn",
+  "file": "pdf19/food-quality-kn.pdf",
+  "bytes": 174528,
+  "pages": 1,
+  "textLayerChars": 1983
+ },
+ {
+  "report": "wastage",
+  "lang": "en",
+  "file": "pdf19/food-wastage-en.pdf",
+  "bytes": 150251,
+  "pages": 1,
+  "textLayerChars": 1653
+ },
+ {
+  "report": "wastage",
+  "lang": "kn",
+  "file": "pdf19/food-wastage-kn.pdf",
+  "bytes": 148139,
+  "pages": 1,
+  "textLayerChars": 1703
+ },
+ {
+  "report": "shelf",
+  "lang": "en",
+  "file": "pdf19/food-shelf-en.pdf",
+  "bytes": 292989,
+  "pages": 6,
+  "textLayerChars": 8342
+ },
+ {
+  "report": "shelf",
+  "lang": "kn",
+  "file": "pdf19/food-shelf-kn.pdf",
+  "bytes": 302400,
+  "pages": 6,
+  "textLayerChars": 8150
+ },
+ {
+  "report": "uncollected",
+  "lang": "en",
+  "file": "pdf19/food-uncollected-en.pdf",
+  "bytes": 143481,
+  "pages": 1,
+  "textLayerChars": 969
+ },
+ {
+  "report": "uncollected",
+  "lang": "kn",
+  "file": "pdf19/food-uncollected-kn.pdf",
+  "bytes": 150088,
+  "pages": 1,
+  "textLayerChars": 861
+ },
+ {
+  "report": "refunds",
+  "lang": "en",
+  "file": "pdf19/food-refunds-en.pdf",
+  "bytes": 176726,
+  "pages": 1,
+  "textLayerChars": 2971
+ },
+ {
+  "report": "refunds",
+  "lang": "kn",
+  "file": "pdf19/food-refunds-kn.pdf",
+  "bytes": 185358,
+  "pages": 1,
+  "textLayerChars": 2873
+ },
+ {
+  "report": "closures",
+  "lang": "en",
+  "file": "pdf19/food-closures-en.pdf",
+  "bytes": 155685,
+  "pages": 1,
+  "textLayerChars": 1883
+ },
+ {
+  "report": "closures",
+  "lang": "kn",
+  "file": "pdf19/food-closures-kn.pdf",
+  "bytes": 163394,
+  "pages": 1,
+  "textLayerChars": 1829
+ },
+ {
+  "report": "online",
+  "lang": "en",
+  "file": "pdf19/food-online-en.pdf",
+  "bytes": 152364,
+  "pages": 1,
+  "textLayerChars": 1973
+ },
+ {
+  "report": "online",
+  "lang": "kn",
+  "file": "pdf19/food-online-kn.pdf",
+  "bytes": 161804,
+  "pages": 1,
+  "textLayerChars": 1793
+ },
+ {
+  "report": "compliance",
+  "lang": "en",
+  "file": "pdf19/food-compliance-en.pdf",
+  "bytes": 139533,
+  "pages": 1,
+  "textLayerChars": 990
+ },
+ {
+  "report": "compliance",
+  "lang": "kn",
+  "file": "pdf19/food-compliance-kn.pdf",
+  "bytes": 150660,
+  "pages": 1,
+  "textLayerChars": 859
+ },
+ {
+  "report": "kitchen",
+  "lang": "en",
+  "file": "pdf19/food-kitchen-en.pdf",
+  "bytes": 126202,
+  "pages": 1,
+  "textLayerChars": 646
+ },
+ {
+  "report": "kitchen",
+  "lang": "kn",
+  "file": "pdf19/food-kitchen-kn.pdf",
+  "bytes": 128962,
+  "pages": 1,
+  "textLayerChars": 622
+ },
+ {
+  "report": "limits",
+  "lang": "en",
+  "file": "pdf19/food-limits-en.pdf",
+  "bytes": 138025,
+  "pages": 1,
+  "textLayerChars": 1006
+ },
+ {
+  "report": "limits",
+  "lang": "kn",
+  "file": "pdf19/food-limits-kn.pdf",
+  "bytes": 146839,
+  "pages": 1,
+  "textLayerChars": 946
+ },
+ {
+  "report": "exceptions",
+  "lang": "en",
+  "file": "pdf19/food-exceptions-en.pdf",
+  "bytes": 123596,
+  "pages": 1,
+  "textLayerChars": 648
+ },
+ {
+  "report": "exceptions",
+  "lang": "kn",
+  "file": "pdf19/food-exceptions-kn.pdf",
+  "bytes": 124647,
+  "pages": 1,
+  "textLayerChars": 611
+ },
+ {
+  "report": "ministry",
+  "lang": "en",
+  "file": "pdf19/food-ministry-en.pdf",
+  "bytes": 144795,
+  "pages": 1,
+  "textLayerChars": 1831
+ },
+ {
+  "report": "ministry",
+  "lang": "kn",
+  "file": "pdf19/food-ministry-kn.pdf",
+  "bytes": 155561,
+  "pages": 1,
+  "textLayerChars": 1839
+ }
+]

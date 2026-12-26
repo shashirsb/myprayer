@@ -28,7 +28,7 @@ const between = (d: FoodReportData, day: string) => day >= d.from && day <= d.to
 const live = (c: Coupon) => c.status !== 'cancelled' && c.status !== 'expired' && c.status !== 'awaiting_payment';
 // Money taken: an online payment counts only once captured.
 const takenMinor = (c: Coupon) => !c.payment || c.status === 'expired' || c.status === 'awaiting_payment' || (c.payment.mode === 'online' && !c.payment.capturedAt) ? 0 : c.amountMinor;
-const refundMinor = (c: Coupon) => c.cancelled?.refundDueMinor ?? 0;
+const refundMinor = (c: Coupon) => c.paymentReversed ? c.paymentReversed.amountMinor : c.cancelled?.refundDueMinor ?? 0;
 const slotOf = (d: FoodReportData, id: string) => d.slots.find(s => s.id === id);
 const headcountOf = (s: ServiceSlot) => sum(s.headcount ?? [], h => h.count);
 const causeWords: Record<string, string> = { devotee: 'Devotee asked', temple_non_supply: 'Temple could not supply', suspect_batch: 'Suspect batch', duplicate_payment: 'Paid twice' };
@@ -111,9 +111,9 @@ export function buildFoodReport(kind: FoodReportKind, d: FoodReportData): FoodRe
       rows: list.map(c => [c.number, c.offeringName, c.date, String(c.uncollected!.quantity), c.uncollected!.reissued?.number ?? '']), links: list.map(couponLink) };
   }
   if (kind === 'refunds') {
-    const list = d.coupons.filter(c => c.cancelled && between(d, dayOf(c.cancelled.at)));
-    return { ...base, lead: 'Cancelled coupons, the reason, and the money owed back.', columns: [txt('Coupon'), txt('Item'), txt('Cause'), num('Quantity released'), num('Owed back')],
-      rows: list.map(c => [c.number, c.offeringName, causeWords[c.cancelled!.cause ?? 'devotee'] ?? '', String(c.cancelled!.releasedQuantity), inr(refundMinor(c))]), total: ['Total', '', '', String(sum(list, c => c.cancelled!.releasedQuantity)), inr(sum(list, refundMinor))], links: list.map(couponLink) };
+    const list = d.coupons.filter(c => (c.cancelled || c.paymentReversed) && between(d, dayOf((c.paymentReversed ?? c.cancelled!).at)));
+    return { ...base, lead: 'Cancelled coupons and payments taken back by the bank or provider, the reason, and the money owed back.', columns: [txt('Coupon'), txt('Item'), txt('Cause'), num('Quantity released'), num('Owed back')],
+      rows: list.map(c => [c.number, c.offeringName, c.paymentReversed ? 'Payment reversed' : causeWords[c.cancelled!.cause ?? 'devotee'] ?? '', String((c.paymentReversed ?? c.cancelled!).releasedQuantity), inr(refundMinor(c))]), total: ['Total', '', '', String(sum(list, c => (c.paymentReversed ?? c.cancelled!).releasedQuantity)), inr(sum(list, refundMinor))], links: list.map(couponLink) };
   }
   if (kind === 'closures') {
     const list = slotsIn.filter(s => s.status === 'closed');
