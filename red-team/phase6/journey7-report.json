@@ -1,0 +1,93 @@
+{
+ "ranAt": "2026-12-26T13:29:16.888Z",
+ "results": [
+  {
+   "name": "A1 the cashier is refused every kitchen, registration, catalogue, closure, suspend and re-issue endpoint",
+   "ok": true
+  },
+  {
+   "name": "A2 the Distribution Worker cannot plan, release, register, price, close, suspend or re-issue",
+   "ok": true
+  },
+  {
+   "name": "A3 the Kitchen In-Charge cannot suspend sales, re-issue, approve shelf life, verify registration, close a serving time or add items",
+   "ok": true
+  },
+  {
+   "name": "A4 the Prasada Administrator cannot use the Executive Officer powers (suspend, re-issue, approve shelf life, verify registration)",
+   "ok": true
+  },
+  {
+   "name": "A5 the District Commissioner cannot run the kitchen or the counter (oversight only)",
+   "ok": true
+  },
+  {
+   "name": "A6 someone not signed in is refused on every food endpoint",
+   "ok": true
+  },
+  {
+   "name": "A7 the staff pages show nothing to someone not signed in (they are sent to sign in)",
+   "ok": true
+  },
+  {
+   "name": "A8 a typed address gives the cashier none of the kitchen, setup, report or dashboard forms",
+   "ok": true
+  },
+  {
+   "name": "B1 the right role gets a validation answer (400/404/409) for an empty request, so the refusals above are about the role",
+   "ok": true
+  },
+  {
+   "name": "B2 garbage bodies never cause a server error on any food endpoint (Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "B3 garbage bodies never cause a server error for the cashier",
+   "ok": true
+  },
+  {
+   "name": "C1 the public order endpoint answers garbage with 4xx and never a server error",
+   "ok": true
+  },
+  {
+   "name": "C2 an unknown temple code is refused (404 or 400)",
+   "ok": true
+  },
+  {
+   "name": "C3 the public meals page shows no staff data (no kitchen, registration, shelf-life or batch words)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/kitchen/batches",
+  "403 https://localhost:8232/v1/kitchen/plans",
+  "403 https://localhost:8232/v1/kitchen/plans/close",
+  "403 https://localhost:8232/v1/kitchen/plans/raise",
+  "403 https://localhost:8232/v1/kitchen/lots",
+  "403 https://localhost:8232/v1/kitchen/lots/discard",
+  "403 https://localhost:8232/v1/kitchen/ingredients",
+  "403 https://localhost:8232/v1/kitchen/quality",
+  "403 https://localhost:8232/v1/kitchen/wastage",
+  "403 https://localhost:8232/v1/kitchen/entries",
+  "403 https://localhost:8232/v1/kitchen/entries/exit",
+  "403 https://localhost:8232/v1/food/compliance",
+  "403 https://localhost:8232/v1/food/compliance/verify",
+  "403 https://localhost:8232/v1/food/settings",
+  "403 https://localhost:8232/v1/prasada/offerings",
+  "403 https://localhost:8232/v1/prasada/slots",
+  "403 https://localhost:8232/v1/prasada/slots/close",
+  "403 https://localhost:8232/v1/prasada/stock",
+  "403 https://localhost:8232/v1/prasada/shelf-life",
+  "403 https://localhost:8232/v1/prasada/shelf-life/decide",
+  "403 https://localhost:8232/v1/prasada/headcount",
+  "403 https://localhost:8232/v1/prasada/online/suspend",
+  "403 https://localhost:8232/v1/prasada/coupons/reissue",
+  "403 https://localhost:8232/v1/prasada/coupons/uncollected",
+  "403 https://localhost:8232/v1/kitchen/batches",
+  "403 https://localhost:8232/v1/kitchen/plans",
+  "403 https://localhost:8232/v1/kitchen/plans/close",
+  "403 https://localhost:8232/v1/kitchen/plans/raise",
+  "403 https://localhost:8232/v1/kitchen/lots",
+  "403 https://localhost:8232/v1/kitchen/lots/discard"
+ ]
+}
