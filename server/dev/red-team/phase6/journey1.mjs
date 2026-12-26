@@ -9,6 +9,7 @@ for (const p of [eo, dc, arjun, lakshmi]) watch(p, posts);
 const click = async (p, sel) => { posts.length = 0; await p.$eval(sel, e => { e.scrollIntoView({ block: 'center' }); e.click(); }); await wait(2500); return posts.slice(); };
 const fillAll = (p, sel, v) => p.$$eval(sel + ' textarea', (els, v) => els.forEach(e => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }), v);
 let r;
+if (!process.env.RESUME) {
 await go(eo, '/temple/modules'); await shot(eo, 'A0-eo-modules');
 check('A1 before any grant the page says nobody holds Prasada administrator and gives the next step', /Nobody holds Prasada administrator/.test(await text(eo)), (await text(eo)).slice(0, 300));
 await go(eo, '/temple/users/' + logins.arjun);
@@ -28,6 +29,7 @@ check('A7 DC sees who asked (Arjun Hegde) and the EO approval (Meera Rao) for Fo
 r = await click(dc, 'form[data-form=module-request-approve] button[type=submit]'); check('A8 DC approves; Food and prasada opens', r.some(x => x.status < 300 && /requests\/handle/.test(x.url)), JSON.stringify(r));
 await go(eo, '/temple/modules'); await shot(eo, 'A5-eo-modules-open');
 check('A9 EO modules page shows Food and prasada open', /Food and prasada[\s\S]{0,200}Open/.test(await text(eo)));
+}
 // ---- the two new employees ----
 const photo = async (page, name, login) => {
   await go(page, '/temple/users');

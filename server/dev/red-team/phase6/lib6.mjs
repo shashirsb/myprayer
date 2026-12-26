@@ -8,8 +8,8 @@ export const istDay = d => new Date(d.getTime() + 5.5 * 3600e3).toISOString().sl
 export const day = n => istDay(new Date(Date.now() + n * 86400e3));
 // The two employees the golden gets in Phase 6 (approved by ChatGPT): Kitchen In-Charge (kitchen-lead) and Distribution Worker (meal-worker). Synthetic names only.
 export const people6 = {
-  kiran: { name: 'Kiran Shetty', login: 'syn-kiran-shetty', mobile: '9000000061', temp: 'Temp-Kiran-Pass-2026-a!', pass: 'Cardamom-Slate-River-4417!', roles: ['kitchen-lead'] },
-  devaraj: { name: 'Devaraj Naik', login: 'syn-devaraj-naik', mobile: '9000000062', temp: 'Temp-Devaraj-Pass-2026-b!', pass: 'Jasmine-Copper-Hill-6392!', roles: ['meal-worker'] },
+  kiran: { name: 'Kiran Shetty', login: 'syn-kiran-shetty', mobile: '9000000061', temp: 'Amber-Lotus-Granite-7731!', pass: 'Cardamom-Slate-River-4417!', roles: ['kitchen-lead'] },
+  devaraj: { name: 'Devaraj Naik', login: 'syn-devaraj-naik', mobile: '9000000062', temp: 'Willow-Ember-Quartz-5208!', pass: 'Jasmine-Copper-Hill-6392!', roles: ['meal-worker'] },
 };
 for (const [k, v] of Object.entries(people6)) { logins[k] = v.login; pw[k] = v.pass; }
 export const results = [], errs = [];
@@ -24,7 +24,7 @@ export const submitForm = async (p, posts, formId, values = {}, { nth = 0, wait:
   const miss = await p.evaluate((formId, values, nth) => {
     const f = [...document.querySelectorAll(`form[data-form="${formId}"], form[data-form=${formId}]`)][nth]; if (!f) return ['no form ' + formId]; const missing = [];
     for (const [k, v] of Object.entries(values)) { const el = f.querySelector(`[name="${k}"]`); if (!el) { missing.push(k); continue; }
-      if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (el.type === 'checkbox') el.checked = !!v; else if (v && typeof v === 'object' && 'text' in v) { const o = [...el.options].find(o => o.text.startsWith(v.text)); if (!o) { missing.push(k + '=' + v.text); continue; } el.value = o.value; } else el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
     f.scrollIntoView({ block: 'center' }); (f.querySelector('button[type=submit]') ?? f.querySelector('button'))?.click(); return missing; }, formId, values, nth);
   await wait(ms); return { missing: miss, posts: posts.slice() };
 };

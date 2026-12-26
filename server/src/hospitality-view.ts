@@ -40,7 +40,7 @@ export const hidden = (name: string, value: string) => `<input type="hidden" nam
 export const form = (action: string, name: string, fields: string, label: string, secondary = false) =>
   `<form data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit"${secondary ? ' class="btn-secondary"' : ''}>${e(label)}</button><p role="alert" data-form-error></p></form>`;
 export const select = (name: string, label: string, options: [string, string][], chosen?: string) =>
-  `<label>${e(label)} <select name="${e(name)}" required>${options.map(([v, l]) => `<option value="${e(v)}"${v === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>`;
+  `<label>${e(label)} <select name="${e(name)}"${options.some(([v]) => v === "") ? "" : " required"}>${options.map(([v, l]) => `<option value="${e(v)}"${v === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>`;
 export const input = (name: string, label: string, attrs = '') => `<label>${e(label)} <input name="${e(name)}" ${attrs} autocomplete="off"></label>`;
 export const reason = (label = 'Reason') => input('reason', label, 'minlength="5" maxlength="250" required');
 const modeLabel = (m: string) => m === 'upi' ? 'UPI' : m === 'online' ? 'Online (guest pays through the test payment provider)' : m[0].toUpperCase() + m.slice(1);

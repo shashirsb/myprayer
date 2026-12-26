@@ -22,7 +22,7 @@ import { moreDetails, nameOf } from './work-board.ts';
 import { assetsPolicy } from './assets-policy.ts';
 
 const e = escapeHtml;
-type Caps = { housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean };
+type Caps = { housekeeping?: boolean; kitchen?: boolean; foodCompliance?: boolean; hospitalityAccounts?: boolean };
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
 // A section the reader is not allowed to see is left out (the service refused and evidenced it).
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
@@ -192,7 +192,7 @@ function planDrawer(v: KitchenView, p: KitchenView['plans'][number], crew?: Crew
 
 // ---------------- Food compliance and kitchen entry register (Phase 6) ----------------
 type FoodView = Awaited<ReturnType<FoodCompliance_['overview']>>;
-export function complianceDrawer(v: FoodView) {
+export function complianceDrawer(v: FoodView, closeTo = kitchenUrl) {
   const st = v.standing;
   const standing = st.status === 'valid' ? chip(`Registered: ${st.number}${st.validTo ? ' until ' + st.validTo : ''}`, 'ok') : st.status === 'missing' ? chip('No food registration recorded', 'warn') : st.status === 'expired' ? chip('Registration has expired', 'danger') : chip('Waiting for someone to verify the paper', 'warn');
   const rule = st.enforces === 'warn' ? 'It only shows a warning.' : st.enforces === 'block_paid' ? 'Paid prasada cannot be given while it is not valid.' : 'No food can be given or cooked while it is not valid.';
@@ -210,7 +210,7 @@ export function complianceDrawer(v: FoodView) {
   const enter = v.can.entry ? section('Write someone in', form('/v1/kitchen/entries', 'entry-record', input('who', 'Name', 'required minlength="3" maxlength="80"') + select('whoKind', 'Who', [['employee', 'Temple employee'], ['visitor', 'Visitor']]) +
     input('purpose', 'Why they are entering', 'required minlength="3" maxlength="120"') + '<label class="check"><input type="checkbox" name="acknowledged" value="on"> Has read the kitchen hygiene rules</label>' + input('exception', 'Exception (optional)', 'maxlength="200"'), 'Write in') +
     `<p class="consequence">${st.kitchenEntryRequired ? 'This temple requires an entry before cooking.' : 'Optional at this temple: it never stops the kitchen.'} No photo or fingerprint is taken.</p>`) : '';
-  return drawer({ id: 'compliance-title', title: 'Food registration and kitchen entry', subtitle: `${v.temple.name} · ${v.today}`, close: kitchenUrl,
+  return drawer({ id: 'compliance-title', title: 'Food registration and kitchen entry', subtitle: `${v.temple.name} · ${v.today}`, close: closeTo,
     body: `<p data-food-standing="${e(st.status)}">${standing} <span class="note">${e(rule)}</span></p>${records}${add}${settings}${entries}${enter}` });
 }
 
@@ -348,6 +348,8 @@ export async function hospitalityTemplePage(h: HospitalityServices, session: str
     if (c === 'rooms' && d) { const r = v.rooms.find(x => x.id === d); return r ? { main, drawer: roomDrawer(v, r, crew) } : null; }
     return null;
   }
+  // The approver (Executive Officer) verifies food registrations and sets the rule without any kitchen job: the same page, closing to the prasada board.
+  if (a === 'kitchen' && b === 'compliance' && !c && !caps.kitchen && caps.foodCompliance) return { main: complianceDrawer(await h.foodCompliance.overview(session), '/temple/prasada') };
   if (a === 'kitchen' && caps.kitchen) {
     if (b === 'plans' && c && c !== 'new' && !d) {
       const plan = await h.kitchen.overview(session, query.get('day'));

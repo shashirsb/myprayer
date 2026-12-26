@@ -1,0 +1,145 @@
+{
+ "ranAt": "2026-12-26T11:23:39.359Z",
+ "results": [
+  {
+   "name": "A0 the cashier cannot add items (no Add an item form)",
+   "ok": true
+  },
+  {
+   "name": "A1 the Prasada administrator sees the Add an item form",
+   "ok": true
+  },
+  {
+   "name": "A2 administrator adds Annadanam lunch2 (free, free_annadanam)",
+   "ok": true
+  },
+  {
+   "name": "A2 administrator adds Sakkare pongal2 (free, free_prasada)",
+   "ok": true
+  },
+  {
+   "name": "A2 administrator adds Laddu box2 (paid, paid_prasada)",
+   "ok": true
+  },
+  {
+   "name": "A2 administrator adds Pulihora packet2 (paid, paid_prasada)",
+   "ok": true
+  },
+  {
+   "name": "A3 an item with too big a coupon limit is refused with a plain reason",
+   "ok": false,
+   "info": "{\"missing\":[],\"posts\":[]}"
+  },
+  {
+   "name": "A4 the items table shows Kannada names, pack size and the daily limit",
+   "ok": true
+  },
+  {
+   "name": "B1 administrator proposes ₹25 for Laddu box2",
+   "ok": true
+  },
+  {
+   "name": "B1 administrator proposes ₹40 for Pulihora packet2",
+   "ok": true
+  },
+  {
+   "name": "B2 the Executive Officer approves both prices",
+   "ok": true
+  },
+  {
+   "name": "C1 administrator proposes 72 hours for Laddu box2",
+   "ok": true
+  },
+  {
+   "name": "C1 administrator proposes 6 hours for Pulihora packet2",
+   "ok": true
+  },
+  {
+   "name": "C1 administrator proposes 4 hours for Annadanam lunch2",
+   "ok": true
+  },
+  {
+   "name": "C1 administrator proposes 4 hours for Sakkare pongal2",
+   "ok": true
+  },
+  {
+   "name": "C2 the administrator cannot approve their own shelf life (no decision form)",
+   "ok": true
+  },
+  {
+   "name": "C3 the Executive Officer approves the four shelf lives",
+   "ok": false,
+   "info": "approved 5"
+  },
+  {
+   "name": "D1 serving time 2026-12-26 for Annadanam lunch2",
+   "ok": true
+  },
+  {
+   "name": "D1 serving time 2026-12-27 for Annadanam lunch2",
+   "ok": true
+  },
+  {
+   "name": "D1 serving time 2026-12-26 for Sakkare pongal2",
+   "ok": true
+  },
+  {
+   "name": "D1 serving time 2026-12-27 for Sakkare pongal2",
+   "ok": true
+  },
+  {
+   "name": "D1 serving time 2026-12-26 for Laddu box2",
+   "ok": true
+  },
+  {
+   "name": "D1 serving time 2026-12-27 for Laddu box2",
+   "ok": true
+  },
+  {
+   "name": "D1 serving time 2026-12-26 for Pulihora packet2",
+   "ok": true
+  },
+  {
+   "name": "D1 serving time 2026-12-27 for Pulihora packet2",
+   "ok": true
+  },
+  {
+   "name": "D2 the Annadanam lunch is open for head counts by default and shows the meal name",
+   "ok": true
+  },
+  {
+   "name": "E1 before anything is recorded the page says no food registration is recorded",
+   "ok": false,
+   "info": ""
+  },
+  {
+   "name": "E2 administrator records the registration (synthetic number)",
+   "ok": false,
+   "info": "{\"missing\":[],\"posts\":[{\"status\":409,\"url\":\"/v1/food/compliance\",\"body\":\"{\\\"error\\\":\\\"already_recorded\\\"}\"}]}"
+  },
+  {
+   "name": "E3 the person who recorded it cannot verify it",
+   "ok": false,
+   "info": ""
+  },
+  {
+   "name": "E4 the Executive Officer verifies it",
+   "ok": true
+  },
+  {
+   "name": "E5 the page shows the temple as registered",
+   "ok": true
+  },
+  {
+   "name": "E6 the Executive Officer sets the rule to stop paid prasada without a valid registration",
+   "ok": true
+  },
+  {
+   "name": "F1 the Kitchen In-Charge can open the kitchen page",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/food/compliance"
+ ]
+}

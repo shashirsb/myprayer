@@ -51,7 +51,7 @@ export type TempleCaps = { reports?: boolean; sevaList?: boolean; verification?:
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean; fundHeads?: boolean;
   // Accommodation and food/prasada (module 6).
-  accommodation?: boolean; prasada?: boolean; prasadaServe?: boolean; prasadaGive?: boolean; prasadaSetup?: boolean; prasadaTimes?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
+  accommodation?: boolean; prasada?: boolean; prasadaServe?: boolean; prasadaGive?: boolean; prasadaSetup?: boolean; foodCompliance?: boolean; prasadaTimes?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
   // Procurement and stores (module 7).
   stores?: boolean;
   // Temple asset register and maintenance (module 8).

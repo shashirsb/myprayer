@@ -1,0 +1,40 @@
+{
+ "ranAt": "2026-12-26T11:13:27.021Z",
+ "results": [
+  {
+   "name": "B1 EO adds Kiran Shetty (kitchen-lead)",
+   "ok": true
+  },
+  {
+   "name": "B2 EO adds Kiran Shetty's photo",
+   "ok": true
+  },
+  {
+   "name": "B1 EO adds Devaraj Naik (meal-worker)",
+   "ok": true
+  },
+  {
+   "name": "B2 EO adds Devaraj Naik's photo",
+   "ok": true
+  },
+  {
+   "name": "B3 the Kitchen In-Charge signs in and is offered kitchen and prasada work",
+   "ok": true
+  },
+  {
+   "name": "B4 the Distribution Worker signs in and is offered meal serving only",
+   "ok": true
+  },
+  {
+   "name": "B5 the Distribution Worker cannot open Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "B6 the cashier desk does not show kitchen tools she was not given",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/users"
+ ]
+}

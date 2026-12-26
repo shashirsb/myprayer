@@ -202,7 +202,6 @@
       },
       "serviceClass": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "free_annadanam",
@@ -300,7 +299,6 @@
       },
       "entry": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "open",
@@ -1842,7 +1840,6 @@
       },
       "serviceClass": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "free_annadanam",
@@ -1937,7 +1934,6 @@
       },
       "entry": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "open",
@@ -4888,7 +4884,6 @@
       },
       "entry": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "open",
