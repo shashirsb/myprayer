@@ -193,6 +193,15 @@ export type FoodCompliance = {
 // Per-temple food rules: what an expired, missing or unverified registration does ('warn' only shows it, 'block_paid' stops paid prasada, 'block_all' stops all food service),
 // and whether the kitchen entry register must be used before cooking. Both are set by the approver and start permissive until a rule is confirmed.
 export type FoodSettings = { id: string; institution: string; jurisdiction?: string; enforces: 'warn' | 'block_paid' | 'block_all'; kitchenEntryRequired: boolean; version: number; updatedBy: string; updatedAt: string; reason: string; synthetic?: boolean };
+// Phase 6 round 2: a Fund Collection donation receipt linked to one sponsored-Annadanam serving. The donation and its revenue stay in Fund Collection; this record only says which
+// service it paid for, so the donation is counted once. A receipt is linked to at most one live service (no duplicate recognition).
+export type MealSponsorship = {
+  id: string; institution: string; jurisdiction?: string; slotId: string; offeringId: string; offeringName: string; date: string; requestKey: string;
+  receiptId: string; receiptNumber: string; fundId: string; fundName: string; amountMinor: number; donorKind: 'named' | 'anonymous'; donorDisplay?: string;
+  status: 'linked' | 'reviewed' | 'moved' | 'released'; live?: true; linkedBy: string; linkedAt: string; reason: string;
+  reviewed?: { by: string; at: string; served: number; note: string }; movedTo?: { sponsorship: string; slot: string; by: string; at: string; reason: string };
+  movedFrom?: string; released?: { by: string; at: string; reason: string }; history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
 export type KitchenEntry = {
   id: string; institution: string; jurisdiction?: string; who: string; whoKind: 'employee' | 'visitor'; personId?: string; purpose: string; supervisorId: string; enteredAt: string; day: string;
   exitedAt?: string; acknowledged: boolean; exception?: string; recordedBy: string; version: number; synthetic?: boolean;
@@ -1448,7 +1457,7 @@ export type Kinds = {
   ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
   ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
   bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
-  foodCompliance: FoodCompliance; foodSettings: FoodSettings; kitchenEntries: KitchenEntry;
+  foodCompliance: FoodCompliance; foodSettings: FoodSettings; kitchenEntries: KitchenEntry; mealSponsors: MealSponsorship;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1487,7 +1496,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
-  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodSettings: 'id', kitchenEntries: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodSettings: 'id', kitchenEntries: 'id', mealSponsors: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1752,6 +1761,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   foodCompliance: [['id'], ['institution', 'kind', 'number']],
   foodSettings: [['id'], ['institution']],
   kitchenEntries: [['id']],
+  mealSponsors: [['id'], ['institution', 'requestKey'], ['institution', 'receiptId', 'live']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

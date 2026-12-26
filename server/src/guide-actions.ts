@@ -1058,6 +1058,10 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Close', kind: 'Modify', anyOf: ['slot.configure'] },
     { label: 'Check the refunds', kind: 'View', anyOf: ['slot.configure', 'meal.fulfil'] },
   ],
+  'Sponsored Annadanam': [
+    { label: 'Link the donation', kind: 'Modify', anyOf: ['slot.configure'] },
+    { label: 'Review the serving', kind: 'Modify', anyOf: ['tariff.approve'] },
+  ],
   'Counter order': [
     { label: 'Take order', kind: 'Modify', anyOf: ['meal.fulfil'] },
     { label: 'Check the coupons and receipt', kind: 'View', anyOf: ['meal.fulfil'] },

@@ -150,7 +150,31 @@ export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen
 }
 
 // ---- Serving times ----
-export function timesPage(v: PrasadaView, crew: Crew, o: { slot: string; prev: string; next: string }) {
+export type SponsorView = { today: string; slots: { id: string; offeringName: string; date: string; start: string; end: string; status: string; served: number }[];
+  links: { id: string; slotId: string; offeringName: string; date: string; receiptNumber: string; amountMinor: number; donorKind: string; donorDisplay?: string; status: string; service: string; served: number; needsAttention: boolean; linkedBy: string }[];
+  can: { link: boolean; review: boolean } };
+// Sponsored Annadanam: the donation stays in Fund Collection; here the administrator says which serving it paid for and the Executive Officer reviews what was served.
+function sponsorsCard(sp: SponsorView | null, crew: Crew) {
+  if (!sp || (!sp.can.link && !sp.can.review)) return '';
+  const open = sp.slots.filter(x => x.status === 'open');
+  const label = (x: SponsorView['slots'][number]) => `${x.offeringName} ${x.date} ${x.start}–${x.end}`;
+  const link = sp.can.link && open.length ? form('/v1/food/sponsor/link', 'sponsor-link', hidden('requestKey', 'spn-' + randomUUID()) + select('slot', 'Sponsored serving', open.map(x => [x.id, label(x)])) +
+    input('receipt', 'Donation receipt number (Annadana fund)', 'required minlength="4" maxlength="64"') + input('reason', 'Note', 'minlength="5" maxlength="250" required value="Sponsor of this serving."'), 'Link the donation to this serving') : '';
+  const later = sp.slots.filter(x => x.status === 'open');
+  const rows = sp.links.map(l => {
+    const who = l.donorKind === 'named' ? e(l.donorDisplay ?? 'Named sponsor') : 'Anonymous';
+    const stateChip = l.status === 'reviewed' ? chip('Reviewed', 'ok') : l.status === 'moved' ? chip('Moved to another serving', 'neutral') : l.status === 'released' ? chip('Released', 'neutral')
+      : l.needsAttention ? chip('Serving cancelled: move or release', 'danger') : l.service === 'ended' ? chip('Served: waiting for review', 'warn') : chip('Waiting for the serving', 'warn');
+    const release = form('/v1/food/sponsor/release', 'sponsor-release', hidden('sponsorship', l.id) + reason('Why it is released'), 'Release', true);
+    const act = sp.can.review && l.status === 'linked' ? (l.needsAttention
+      ? form('/v1/food/sponsor/move', 'sponsor-move', hidden('sponsorship', l.id) + select('slot', 'Move to', later.filter(x => x.id !== l.slotId).map(x => [x.id, label(x)])) + reason('Why it moves'), 'Move to another serving', true) + release
+      : (l.service === 'ended' ? form('/v1/food/sponsor/review', 'sponsor-review', hidden('slot', l.slotId) + reason('What you checked'), 'Record that it was served') : '') + release) : '';
+    return [`${e(l.offeringName)}<br><small>${e(l.date)}</small>`, `${e(l.receiptNumber)}<br><small>${who} · ${rupees(l.amountMinor)}</small>`, String(l.served), stateChip, act];
+  });
+  return card('Sponsors', `<p class="pa-lead">A donation to the Annadana fund keeps its receipt and its income in Fund Collection. Here you only say which serving it paid for. One receipt is linked to one serving at a time.</p>${link}` +
+    table({ caption: 'Sponsored servings', head: ['Serving', 'Donation', 'Meals served', 'Where it stands', 'What you can do'], numeric: [2], rows, attrs: 'data-sponsors', empty: 'No sponsored serving is linked yet.' }), 'data-pa="sponsors"');
+}
+export function timesPage(v: PrasadaView, crew: Crew, o: { slot: string; prev: string; next: string }, sponsors: SponsorView | null = null) {
   const offerings = v.offerings.filter(x => x.status === 'active');
   const chosen = v.slots.find(s => s.id === o.slot);
   const nav = `<p class="pa-actions"><span>Day</span><a class="button btn-secondary" href="${e(timesUrl + '?day=' + o.prev)}">‹ ${e(dayWords(o.prev, v.today))}</a><span class="pa-day">${e(dayWords(v.date, v.today))}</span><a class="button btn-secondary" href="${e(timesUrl + '?day=' + o.next)}">${e(dayWords(o.next, v.today))} ›</a></p>`;
@@ -171,5 +195,5 @@ export function timesPage(v: PrasadaView, crew: Crew, o: { slot: string; prev: s
       select('cause', 'Why', [['temple_non_supply', 'The temple cannot supply'], ['suspect_batch', 'The batch is suspect']]) + reason('What happened'), 'Close and cancel coupons', true), 'data-pa="close-service"') : '';
   const none = !offerings.length ? `<p class="pa-lead">Add an item first on <a href="${e(itemsUrl)}">Items and prices</a>.</p>` : '';
   return drawer({ id: 'prasada-times-title', title: 'Serving times', subtitle: 'When each item is given out, and how many. A closed time gives no new coupons.', close: prasadaUrl, back: prasadaUrl, backLabel: 'Today',
-    body: `<div class="pa-page">${nav}${card(dayWords(v.date, v.today).replace(/^./, (c: string) => c.toUpperCase()), rows)}${change}${closeSvc}${add}${none}</div>` });
+    body: `<div class="pa-page">${nav}${card(dayWords(v.date, v.today).replace(/^./, (c: string) => c.toUpperCase()), rows)}${change}${closeSvc}${sponsorsCard(sponsors, crew)}${add}${none}</div>` });
 }

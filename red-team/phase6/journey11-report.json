@@ -1,0 +1,135 @@
+{
+ "ranAt": "2026-12-26T16:13:27.704Z",
+ "results": [
+  {
+   "name": "A1 the administrator adds a Sponsored Annadanam item (free meal paid for by donors)",
+   "ok": true
+  },
+  {
+   "name": "A2 serving 2026-12-26 is added",
+   "ok": true
+  },
+  {
+   "name": "A2 serving 2026-12-27 is added",
+   "ok": true
+  },
+  {
+   "name": "A2 serving 2026-12-28 is added",
+   "ok": true
+  },
+  {
+   "name": "B1 an anonymous gift of ₹5,001 to the Annadana fund gets a receipt",
+   "ok": true
+  },
+  {
+   "name": "B2 a named gift of ₹2,001 gets a receipt",
+   "ok": true
+  },
+  {
+   "name": "B3 a third named gift of ₹1,101 gets a receipt",
+   "ok": true
+  },
+  {
+   "name": "B4 a gift to another fund (general) gets a receipt",
+   "ok": true
+  },
+  {
+   "name": "C1 the cashier does not get the Sponsors forms",
+   "ok": true
+  },
+  {
+   "name": "C2 the Executive Officer sees the Sponsors card but cannot link",
+   "ok": true
+  },
+  {
+   "name": "D1 the administrator links the anonymous ₹5,001 receipt to today's serving",
+   "ok": true
+  },
+  {
+   "name": "D2 a second donation is linked to the same serving (several sponsors, one serving)",
+   "ok": true
+  },
+  {
+   "name": "D3 the same receipt cannot be linked to a second serving (no duplicate recognition)",
+   "ok": true
+  },
+  {
+   "name": "D4 a receipt of another fund is refused",
+   "ok": true
+  },
+  {
+   "name": "D5 a receipt number that is not this temple's is refused",
+   "ok": true
+  },
+  {
+   "name": "D6 the third donation is linked to tomorrow's serving",
+   "ok": true
+  },
+  {
+   "name": "D7 the Sponsors card lists both sponsors of today with receipt numbers; the anonymous one shows no name",
+   "ok": true
+  },
+  {
+   "name": "E1 the receipts stay in Fund Collection with their own numbers (income recorded once, there)",
+   "ok": true
+  },
+  {
+   "name": "F1 the distribution worker counts 120 meals at today's sponsored serving",
+   "ok": true
+  },
+  {
+   "name": "F2 the Executive Officer sees \"Waiting for the serving\" and no review yet while it is open",
+   "ok": false,
+   "info": "Skip to content Menu mytempleServing timesTemple workspace Sri Vishnu Saraswathy TempleExecutive officer ✓Module open· since 26 Dec· 2 steps still openMilestonesMeera RaoExecutive officer · Sri Vishnu Saraswathy TempleOrg chart × Meera RaoSri Vishnu Saraswathy Temple Your jobs Executive officerSri V"
+  },
+  {
+   "name": "F3 today's serving is closed after the meals were given",
+   "ok": true
+  },
+  {
+   "name": "F4 the Executive Officer can now record the review (120 meals served beside the donations)",
+   "ok": true
+  },
+  {
+   "name": "F5 the Executive Officer records the review",
+   "ok": true
+  },
+  {
+   "name": "F6 both sponsorships now show Reviewed",
+   "ok": true
+  },
+  {
+   "name": "G1 tomorrow's sponsored serving is cancelled",
+   "ok": true
+  },
+  {
+   "name": "G2 the Executive Officer sees \"Serving cancelled: move or release\" on the sponsorship",
+   "ok": true
+  },
+  {
+   "name": "G3 the Executive Officer moves the sponsorship to the day after tomorrow",
+   "ok": true
+  },
+  {
+   "name": "G4 the history shows it moved, and the same receipt is linked once (no double count)",
+   "ok": true
+  },
+  {
+   "name": "G5 the Executive Officer releases the new link; the receipt is free again",
+   "ok": true
+  },
+  {
+   "name": "G6 after release the administrator can link that receipt again",
+   "ok": true
+  },
+  {
+   "name": "H1 a cashier calling the link service directly is refused",
+   "ok": true
+  },
+  {
+   "name": "H2 the administrator calling the review service directly is refused (only the Executive Officer reviews)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

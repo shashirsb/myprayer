@@ -80,7 +80,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const date = validDay(body.date) ? body.date : null;
       const start = typeof body.start === 'string' && timePattern.test(body.start) ? body.start : null, end = typeof body.end === 'string' && timePattern.test(body.end) ? body.end : null;
       const capacity = Number(body.capacity);
-      const entry = body.entry === undefined || body.entry === '' ? (offering?.serviceClass === 'free_annadanam' ? 'open' : 'coupon') : body.entry === 'open' || body.entry === 'token' || body.entry === 'coupon' ? body.entry : null;
+      const entry = body.entry === undefined || body.entry === '' ? (offering?.serviceClass === 'free_annadanam' || offering?.serviceClass === 'sponsored_annadanam' ? 'open' : 'coupon') : body.entry === 'open' || body.entry === 'token' || body.entry === 'coupon' ? body.entry : null;
       const sitting = body.session === undefined || body.session === '' ? undefined : text(body.session, 2, 30);
       const expected = body.expectedDevotees === undefined || body.expectedDevotees === '' ? undefined : Number(body.expectedDevotees);
       const invalid = entry === null || (entry === 'open' && offering?.charge === 'paid') ? 'invalid_entry' : sitting === null ? 'invalid_session' : expected !== undefined && (!Number.isInteger(expected) || expected < 1 || expected > 1_000_000) ? 'invalid_expected'

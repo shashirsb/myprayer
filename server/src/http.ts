@@ -2492,9 +2492,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!b) return page(main);
           if (b === 'setup' && !c) return page(view.can.configure || view.can.stock || view.can.proposeRate || view.can.decideRate ? itemsPage(view, crew, name, query.get('item') ?? '', await hospitality.stayGovernance.view(session).catch(() => null)) : prasadaSetupDrawer(view, crew));
           if (b === 'times' && !c) {
-            if (!view.can.configure && !view.can.stock) return notFound();
+            if (!view.can.configure && !view.can.stock && !view.can.decideRate) return notFound();
             const shift = (n: number) => new Date(Date.parse(view.date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
-            return page(timesPage(view, crew, { slot: query.get('slot') ?? '', prev: shift(-1), next: shift(1) }));
+            return page(timesPage(view, crew, { slot: query.get('slot') ?? '', prev: shift(-1), next: shift(1) }, await hospitality.foodSponsorship.overview(session).catch(() => null)));
           }
           if (b === 'issue' && !c) {
             const slot = query.get('slot') ?? '';

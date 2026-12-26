@@ -2854,7 +2854,14 @@
    ]
   },
   "/temple/prasada/times": {
-   "status": 404
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/prasada",
+    "/temple/prasada/setup",
+    "/temple/prasada/times?day={day}",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 200,
@@ -3883,7 +3890,14 @@
    ]
   },
   "/temple/prasada/times": {
-   "status": 404
+   "status": 200,
+   "forms": [],
+   "links": [
+    "/temple/prasada",
+    "/temple/prasada/setup",
+    "/temple/prasada/times?day={day}",
+    "/temple/prasada?milestones=1"
+   ]
   },
   "/temple/prasada/issue?slot={slot free today}&day={day}": {
    "status": 200,
