@@ -104,19 +104,27 @@ export function givePage(v: PrasadaView, templeName: string, o: { slot: string; 
 }
 
 // ---- One order for several items (Phase 6): one number, one payment, a coupon for each item. ----
-export function orderPage(v: PrasadaView, templeName: string, o: { modes: string[]; canServe: boolean; done?: string }) {
+export function orderPage(v: PrasadaView, templeName: string, o: { modes: string[]; canServe: boolean; done?: string; q?: string; page?: number; officerOnly?: boolean }) {
   const off = (id: string) => v.offerings.find(x => x.id === id);
   const priceOf = (offeringId: string) => v.prices.find(p => p.offering === offeringId)?.rate?.amountMinor ?? null;
   const left = (s: PrasadaView['slots'][number]) => Math.max(0, s.capacity - s.allocated);
   const live = v.module.state === 'active';
-  const givable = v.slots.filter(s => s.status === 'open' && left(s) > 0 && (off(s.offeringId)?.charge !== "paid" || priceOf(s.offeringId) !== null)).slice(0, 24);
+  const q = (o.q ?? '').trim().toLowerCase(), perPage = 24;
+  const all = v.slots.filter(s => s.status === 'open' && left(s) > 0 && (off(s.offeringId)?.charge !== "paid" || priceOf(s.offeringId) !== null) && (!q || s.offeringName.toLowerCase().includes(q)) && (!o.officerOnly || off(s.offeringId)?.serviceClass === 'complimentary'));
+  const pages = Math.max(1, Math.ceil(all.length / perPage)), pageNo = Math.min(Math.max(1, Math.floor(o.page ?? 1) || 1), pages);
+  const givable = all.slice((pageNo - 1) * perPage, pageNo * perPage);
+  const qs = (n: number) => `${orderUrl}?${q ? 'q=' + encodeURIComponent(q) + '&' : ''}page=${n}`;
+  const finder = `<form method="get" action="${e(orderUrl)}" class="pc-find" role="search" data-order-search><label>Find an item <input name="q" value="${e(o.q ?? '')}" maxlength="60" autocomplete="off"></label><button type="submit">Search</button></form>` +
+    `<p class="pc-hint" data-order-count>${all.length} item${all.length === 1 ? '' : 's'} to give${pages > 1 ? `, page ${pageNo} of ${pages}: ` + (pageNo > 1 ? `<a href="${e(qs(pageNo - 1))}">‹ Earlier</a> ` : '') + (pageNo < pages ? `<a href="${e(qs(pageNo + 1))}">More ›</a>` : '') : ''}. Give one page at a time; search to find another item.</p>`;
   const rows = givable.map((s, i) => { const of = off(s.offeringId), p = of?.charge === 'paid' ? priceOf(s.offeringId) : null, max = Math.min(left(s), (of as { perReservationLimit?: number } | undefined)?.perReservationLimit ?? 10);
     return `<div class="pc-orderrow" data-order-row="${e(s.offeringName)}"><b>${e(s.offeringName)}</b> <span>${p ? rupees(p) : 'Free'} · ${e(s.start)}–${e(s.end)} · ${left(s)} left</span>` + hidden(`lines.${i}.slot`, s.id) +
-      `<label>How many <input name="lines.${i}.quantity" type="number" min="0" max="${max}" value="0" data-order-qty data-price="${p ?? 0}" aria-label="How many ${e(s.offeringName)}"></label></div>`; }).join('');
+      `<label>How many <input name="lines.${i}.quantity" type="number" min="0" max="${max}" value="0" data-order-qty data-price="${p ?? 0}" aria-label="How many ${e(s.offeringName)}"></label>` +
+      (of?.serviceClass === 'seva_linked' ? `<label>Seva ticket or booking number <input name="lines.${i}.entitlement" maxlength="64" autocomplete="off" spellcheck="false" aria-label="Seva ticket number for ${e(s.offeringName)}"></label>`
+        : of?.serviceClass === 'complimentary' ? `<label>Concession order reference (Executive Officer) <input name="lines.${i}.entitlement" maxlength="64" autocomplete="off" spellcheck="false" aria-label="Concession reference for ${e(s.offeringName)}"></label>` : '') + `</div>`; }).join('');
   const pay = `<div class="pc-modes" role="radiogroup" aria-label="How they paid">${o.modes.filter(m => m !== 'online').map((m, i) => `<label><input type="radio" name="payment.mode" value="${e(m)}"${i === 0 ? ' checked' : ''}><span>${m === 'upi' ? 'UPI' : e(m[0]!.toUpperCase() + m.slice(1))}</span></label>`).join('')}</div>` +
     `<label class="pc-ref">Reference (UPI or card only)<input name="payment.reference" maxlength="64" spellcheck="false" autocomplete="off"></label>`;
-  const body = live && rows ? form('/v1/prasada/orders', 'order-issue', hidden('requestKey', key('ord')) + hidden('returnTo', 'order') + '<p class="pc-hint">Put a number against each item the devotee wants. Items left at 0 are not part of the order. One payment covers the whole order; every item still gets its own coupon.</p>' + rows + pay +
-    '<p class="pc-hint">Retrying after a network error gives the same order, never two.</p>', 'Give the order').replace('<button type="submit">', '<button type="submit" class="pc-primary">') : '<p class="pc-empty">Nothing can be given right now: no serving time is open with places left.</p>';
+  const body = live && (rows || q) ? finder + (rows ? '' : '<p class="pc-empty">No item matches that search.</p>') + (rows ? form('/v1/prasada/orders', 'order-issue', hidden('requestKey', key('ord')) + hidden('returnTo', 'order') + '<p class="pc-hint">Put a number against each item the devotee wants. Items left at 0 are not part of the order. One payment covers the whole order; every item still gets its own coupon.</p>' + rows + pay +
+    '<p class="pc-hint">Retrying after a network error gives the same order, never two.</p>', 'Give the order').replace('<button type="submit">', '<button type="submit" class="pc-primary">') : '') : '<p class="pc-empty">Nothing can be given right now: no serving time is open with places left.</p>';
   return shell('Order of several items', templeName, strip('Order of several items', v, 'order', { canServe: o.canServe, canGive: true }) + (o.done ? doneBar(`Order ${o.done} given. Start the next one.`, couponsUrl) : '') + `<div class="pc-body">${col('Items and payment', body, 'pc-last')}</div>`);
 }
 

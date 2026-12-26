@@ -298,14 +298,16 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
   async function orderAs(op: Operation, temple: TempleRecord, place: { id: string; jurisdiction?: string }, body: Record<string, unknown>, pub = false) {
     const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
     const raw = Array.isArray(body.lines) ? body.lines : body.lines && typeof body.lines === 'object' ? Object.values(body.lines) : [];
-    const lines = raw.map(l => { const r = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>; return { slot: typeof r.slot === 'string' ? r.slot : '', quantity: Number(r.quantity) }; })
+    const lines = raw.map(l => { const r = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>; return { slot: typeof r.slot === 'string' ? r.slot : '', quantity: Number(r.quantity), entitlement: typeof r.entitlement === 'string' ? r.entitlement.trim() : '' }; })
       .filter(l => l.slot && !(Number.isNaN(l.quantity) || l.quantity === 0));
     const invalid = !requestKey ? 'request_key_required' : !lines.length ? 'no_items' : lines.length > 8 ? 'too_many_items' : lines.some(l => !uuidPattern.test(l.slot) || !Number.isInteger(l.quantity) || l.quantity < 1) ? 'invalid_quantity'
       : new Set(lines.map(l => l.slot)).size !== lines.length ? 'duplicate_item' : null;
     if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
     const rawPayment = body.payment && typeof body.payment === 'object' && !Array.isArray(body.payment) ? body.payment as Record<string, unknown> : {};
-    const print = fingerprint({ lines, mode: String(rawPayment.mode ?? ''), reference: String(rawPayment.reference ?? '').trim() });
+    const print = fingerprint({ lines: lines.map(l => ({ ...l })), mode: String(rawPayment.mode ?? ''), reference: String(rawPayment.reference ?? '').trim() });
     const station = op.actor.assignment?.station;
+    // The Executive Officer (no counter role) may use this screen only to give complimentary items under a concession reference.
+    const officerOnly = !pub && !P.coupon.issue.some(p => can(op, p, place));
     return guarded(op, place, requestKey!, async tx => {
       await activeIn(tx, temple.id, 'prasada');
       const now = tx.now(), at = now.toISOString(), today = istDay(now);
@@ -317,7 +319,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         return { coupons: all.sort((a, b) => a.seq - b.seq), order: lead0.basket!, replayed: true };
       }
       const food = await foodStanding(tx, temple.id, today);
-      const picked: { slot: ServiceSlot; offering: Offering; quantity: number; unit: number; rateId?: string }[] = [];
+      const picked: { slot: ServiceSlot; offering: Offering; quantity: number; unit: number; rateId?: string; entitlement?: NonNullable<Coupon['entitlement']> }[] = [];
       for (const l of lines) {
         const slot = await tx.get('slots', l.slot);
         if (!slot || slot.institution !== temple.id) throw new Refusal('slot_not_found', 404);
@@ -334,13 +336,27 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (slot.allocated + l.quantity > slot.capacity) throw new Refusal('no_availability', 409, { available: Math.max(slot.capacity - slot.allocated, 0), requested: l.quantity, offering: offering.name });
         const rate = offering.charge === 'paid' ? await core.rateOn(tx, offering.id, slot.date) : null;
         if (offering.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { offering: offering.name });
-        picked.push({ slot, offering, quantity: l.quantity, unit: rate?.amountMinor ?? 0, ...(rate ? { rateId: rate.id } : {}) });
+        if (officerOnly && offering.serviceClass !== 'complimentary') throw new Refusal('officer_gives_complimentary_only', 403, { offering: offering.name });
+        // Seva-linked prasada belongs to a seva booking (one coupon for each booking number); a complimentary item is a priced item the Executive Officer gives free under a concession reference.
+        let entitlement: NonNullable<Coupon['entitlement']> | undefined, unit = rate?.amountMinor ?? 0;
+        if (offering.serviceClass === 'seva_linked' || offering.serviceClass === 'complimentary') {
+          const comp = offering.serviceClass === 'complimentary';
+          if (pub) throw new Refusal('not_available_online', 409);
+          if (comp && !officerOnly && op.actor.assignment?.role !== 'executive-officer') throw new Refusal('complimentary_needs_officer', 403, { offering: offering.name });
+          if (l.entitlement.length < 4 || l.entitlement.length > 64) throw new Refusal('entitlement_required', 400, { offering: offering.name, field: 'entitlement' });
+          const used = (await tx.find('coupons', { institution: temple.id, offeringId: offering.id })).filter(c => c.entitlement?.reference === l.entitlement && c.status !== 'cancelled');
+          if (!comp && used.length) throw new Refusal('entitlement_already_used', 409, { offering: offering.name, number: used[0]!.number });
+          entitlement = { kind: comp ? 'complimentary' : 'seva', reference: redactText(l.entitlement), ...(comp ? { valueMinor: unit * l.quantity } : {}) };
+          if (comp) unit = 0;
+        }
+        picked.push({ slot, offering, quantity: l.quantity, unit, ...(rate && !entitlement?.valueMinor && entitlement?.kind !== 'complimentary' ? { rateId: rate.id } : {}), ...(entitlement ? { entitlement } : {}) });
       }
       const total = picked.reduce((n, p) => n + p.unit * p.quantity, 0);
       const online = pub ? total > 0 : rawPayment.mode === 'online';
       if (online && !options.onlinePayments) throw new Refusal('online_payment_not_enabled', 409);
       if (online && !total) throw new Refusal('payment_not_expected', 400);
-      const payment = online ? null : core.parsePayment(pub ? {} : body, policy.prasada.paymentModes, total);
+      const cashOnFree = !online && total === 0 && !pub && (rawPayment.mode === undefined || rawPayment.mode === 'cash') && !String(rawPayment.reference ?? '').trim();
+      const payment = online || cashOnFree ? null : core.parsePayment(pub ? {} : body, policy.prasada.paymentModes, total);
       if (payment && 'invalid' in payment) throw new Refusal(payment.invalid, payment.invalid === 'charge_changed' ? 409 : 400, { field: payment.invalid, amountMinor: total });
       const series = 'PRS-' + today.slice(0, 4);
       const orderId = randomUUID(), orderSeq = await tx.nextNumber(temple.id, 'ORD-' + today.slice(0, 4));
@@ -353,8 +369,8 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const amountMinor = p.unit * p.quantity;
         coupons.push({ id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
           number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey! + '~' + i, fingerprint: print, slotId: fresh.id, offeringId: p.offering.id, offeringName: p.offering.name, kind: p.offering.kind,
-          unit: p.offering.unit, date: fresh.date, window: fresh.start + '–' + fresh.end, quantity: p.quantity, fulfilledQuantity: 0, charge: p.offering.charge, unitAmountMinor: p.unit, amountMinor, ...(p.rateId ? { rateId: p.rateId } : {}),
-          ...(payment ? { payment: { ...payment, amountMinor } } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}), ...(p.offering.charge === 'paid' && food.number ? { fssaiNumber: food.number } : {}),
+          unit: p.offering.unit, date: fresh.date, window: fresh.start + '–' + fresh.end, quantity: p.quantity, fulfilledQuantity: 0, charge: p.entitlement?.kind === 'complimentary' ? 'free' : p.offering.charge, unitAmountMinor: p.unit, amountMinor, ...(p.rateId ? { rateId: p.rateId } : {}), ...(p.entitlement ? { entitlement: p.entitlement } : {}),
+          ...(payment ? { payment: { ...payment, amountMinor } } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}), ...(p.offering.charge === 'paid' && !p.entitlement && food.number ? { fssaiNumber: food.number } : {}),
           basket: { orderId, orderNumber, lead: i === 0, lines: picked.length, totalMinor: total }, issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [],
           history: [history(op, at, 'issued', { quantity: p.quantity, orderNumber })], version: 1, policy: { version: policy.version, source: policy.source }, ...synthetic(op) });
       }
@@ -375,7 +391,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
     ...api,
     async issueOrder(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'prasada.order.issue');
-      const { temple, place } = await ownTemple(op, P.coupon.issue);
+      const { temple, place } = await ownTemple(op, [...P.coupon.issue, P.rates.approve], op.actor.assignment?.role === 'executive-officer');
       return orderAs(op, temple, place, body);
     },
     issueOrderPublic: (op: Operation, temple: TempleRecord, body: Record<string, unknown>) => orderAs(op, temple, { id: temple.id, jurisdiction: temple.jurisdiction }, body, true),

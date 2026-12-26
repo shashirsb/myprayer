@@ -1,0 +1,86 @@
+{
+ "ranAt": "2026-12-26T19:26:08.748Z",
+ "results": [
+  {
+   "name": "A1 the administrator adds a seva-linked prasada item (part of a seva)",
+   "ok": true
+  },
+  {
+   "name": "A2 the administrator adds a complimentary item (priced, given free under a concession)",
+   "ok": true
+  },
+  {
+   "name": "A3 the price of the complimentary item is proposed",
+   "ok": true
+  },
+  {
+   "name": "A4 the Executive Officer approves that price",
+   "ok": true
+  },
+  {
+   "name": "A5 serving time today for Seva prasada23",
+   "ok": true
+  },
+  {
+   "name": "A5 serving time today for Concession laddu23",
+   "ok": true
+  },
+  {
+   "name": "B1 a seva-linked coupon without a seva booking number is refused",
+   "ok": true
+  },
+  {
+   "name": "B2 with a seva booking number the cashier gives the coupon",
+   "ok": true
+  },
+  {
+   "name": "B3 the same booking number cannot get a second coupon",
+   "ok": true
+  },
+  {
+   "name": "B4 a different booking number gets its own coupon",
+   "ok": true
+  },
+  {
+   "name": "B5 the coupons list shows the two seva-linked coupons",
+   "ok": true
+  },
+  {
+   "name": "C1 a cashier cannot give a complimentary item (only the Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "C2 the Executive Officer gives 2 complimentary boxes under a concession reference",
+   "ok": true
+  },
+  {
+   "name": "C3 the reference is required",
+   "ok": true
+  },
+  {
+   "name": "C4 the complimentary coupon is free (₹0.00 paid), not income",
+   "ok": true
+  },
+  {
+   "name": "D1 twenty-six more items with serving times are added",
+   "ok": true
+  },
+  {
+   "name": "D2 the order page shows 24 items on page one and says there are more pages (nothing is silently hidden)",
+   "ok": true
+  },
+  {
+   "name": "D3 page two shows the remaining items",
+   "ok": true
+  },
+  {
+   "name": "D4 searching finds the last item at once",
+   "ok": true
+  },
+  {
+   "name": "D5 a search with no match says so",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

@@ -2484,7 +2484,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if (!canGive) return notFound();
             return page(givePage(view, name, { done: query.get('done') ?? '', slot: query.get('slot') ?? '', qty: Number(query.get('qty') ?? 1) || 1, modes: [...hospitalityPolicy.prasada.paymentModes, ...(hospitality.online ? ['online'] : [])], canServe }), undefined, pcScripts);
           }
-          if (b === 'order' && !c) { if (!canGive) return notFound(); return page(orderPage(view, name, { done: query.get('done') ?? '', modes: [...hospitalityPolicy.prasada.paymentModes], canServe }), undefined, pcScripts); }
+          if (b === 'order' && !c) { const officer = !canGive && active.permissions.includes('tariff.approve'); if (!canGive && !officer) return notFound(); return page(orderPage(view, name, { officerOnly: officer, done: query.get('done') ?? '', q: query.get('q') ?? '', page: Number(query.get('page') ?? 1), modes: [...hospitalityPolicy.prasada.paymentModes], canServe }), undefined, pcScripts); }
           if (b === 'count' && !c) { if (!canServe) return notFound(); return page(countPage(view, name, { done: query.get('done') ?? '', canGive }), undefined, pcScripts); }
           if (b === 'coupons' && !c) return page(couponsPage(view, name, { canServe, canGive }), undefined, pcScripts);
           // Counter-only staff land on their counter screen; the Today board is for the people who set up, decide or oversee.

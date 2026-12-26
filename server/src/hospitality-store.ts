@@ -153,6 +153,9 @@ export type Coupon = {
   paymentExpiresAt?: string; expired?: { at: string; releasedQuantity: number; reason: string };
   // The temple's verified food registration or licence number on the day a PAID coupon was issued (printed on the receipt); absent when none was verified.
   fssaiNumber?: string;
+  // Phase 6 round 2: a seva-linked coupon carries the seva booking or ticket number it belongs to (one coupon per reference); a complimentary coupon is a priced item given free
+  // under an Executive Officer's concession reference, with the value it would have cost (not income).
+  entitlement?: { kind: 'seva' | 'complimentary'; reference: string; valueMinor?: number };
   // Phase 6 basket: several items bought together share one order number, one payment (same mode and reference) and, online, one provider order held
   // by the lead coupon. Each line keeps its own coupon, quantity, amount, stock, fulfilment and refund, so quantities and money reconcile per item.
   basket?: { orderId: string; orderNumber: string; lead: boolean; lines: number; totalMinor: number };
