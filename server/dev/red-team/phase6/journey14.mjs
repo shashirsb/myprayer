@@ -2,8 +2,8 @@
 // unavailable item takes nothing; two workers serve the same coupon; prepared, reserved and served stock stay distinct. Needs journeys 1 to 3.
 import { launch, as, mkCheck, go, watch, finish, submitForm, okPost, fullText, day } from './lib6.mjs';
 const check = mkCheck('j14'); const posts = []; const b = await launch(); const sfx = process.env.SFX ?? ''; const e = [];
-const arjun = await as(b, 'arjun', e), l1 = await as(b, 'lakshmi', e), l2 = await as(b, 'lakshmi', e), devaraj = await as(b, 'devaraj', e);
-for (const p of [arjun, l1, l2, devaraj]) watch(p, posts);
+const arjun = await as(b, 'arjun', e), l1 = await as(b, 'lakshmi', e), l2 = await as(b, 'lakshmi', e), d1p = await as(b, 'devaraj', e), d2p = await as(b, 'devaraj', e);
+for (const p of [arjun, l1, l2, d1p, d2p]) watch(p, posts);
 const post = (p, url, body) => p.evaluate(async (url, body) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => ({})) }; }, url, body);
 const key = n => `race-${n}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 await go(arjun, '/temple/prasada/setup');
@@ -28,10 +28,10 @@ const k = key(4); const [d1, d2] = await Promise.all([post(l1, '/v1/prasada/orde
 const sameNumber = d1.body.coupons?.[0]?.number && d1.body.coupons[0].number === d2.body.coupons?.[0]?.number;
 check('D1 the same order sent twice at the same instant (a double tap) makes one coupon', d1.status < 300 && d2.status < 300 && sameNumber, JSON.stringify([d1.status, d2.status, d1.body.coupons?.[0]?.number, d2.body.coupons?.[0]?.number]));
 // 4. two workers serve the same one-portion coupon at once
-const coupon = d1.body.coupons?.[0]?.id;
-const [f1, f2] = await Promise.all([post(l1, '/v1/prasada/fulfil', { coupon, requestKey: key(5) }), post(devaraj, '/v1/prasada/fulfil', { coupon, requestKey: key(6) })]);
+const coupon = d1.body.coupons?.[0]?.id, cnum = d1.body.coupons?.[0]?.number; await go(d1p, '/temple/prasada/serve?coupon=' + encodeURIComponent(cnum)); await go(d2p, '/temple/prasada/serve?coupon=' + encodeURIComponent(cnum));
+const [f1, f2] = await Promise.all([post(d1p, '/v1/prasada/fulfil', { coupon, requestKey: key(5) }), post(d2p, '/v1/prasada/fulfil', { coupon, requestKey: key(6) })]);
 const served = [f1, f2].filter(r => r.status === 200), refused = [f1, f2].filter(r => r.status >= 400);
-check('E1 two workers serve the same coupon at the same instant: it is served once and the second is refused', served.length === 1 && refused.length === 1, JSON.stringify([f1.status, f2.status, f1.body.error, f2.body.error]));
+check('E1 two sessions of the distribution worker (one worker is assigned at the golden temple; two disposable workers are used in the multi-temple journey) serve the same coupon at the same instant: it is served once and the second is refused', served.length === 1 && refused.length === 1, JSON.stringify([f1.status, f2.status, f1.body.error, f2.body.error]));
 await go(arjun, '/temple/prasada/times?day=' + day(0)); t = await fullText(arjun); const j = t.indexOf('Other prasada' + sfx);
 check('E2 the serving time shows given 1 and served 1 (stock reserved and served are counted apart)', /Other prasada\d*\s*00:05–23:55\s*5\s*1\s*1\s*4/.test(t.slice(j, j + 100)), t.slice(j, j + 100));
 await finish(b, 'journey14');

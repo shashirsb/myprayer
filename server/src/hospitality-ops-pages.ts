@@ -169,6 +169,9 @@ function planDrawer(v: KitchenView, p: KitchenView['plans'][number], crew?: Crew
   const batches = table({ caption: 'Batches', head: ['Batch', 'Produced', 'Served', 'Wasted', 'Best before', 'Quality', 'Lots'], numeric: [1, 2, 3], attrs: 'data-batches',
     rows: p.batches.map(b => [`<span data-batch="${e(b.batchCode)}">${e(b.batchCode)}</span>`, String(b.producedQty), String(b.servedQty), String(b.wastedQty),
       b.expired ? chip(ist(b.bestBefore) + ' passed', 'danger') : e(ist(b.bestBefore)), `<span data-quality="${e(b.quality?.status ?? 'released')}">${qualityChip(b)}</span>`, e(b.lotsUsed.map(l => l.lotCode).join(', '))]), empty: 'No batches yet.' });
+  const trailWords: Record<string, string> = { produced: 'Cooked', release: 'Released', hold: 'Put on hold', investigate: 'Investigation recorded', release_hold: 'Released after investigation', reject: 'Rejected', dispose: 'Disposed of' };
+  const trail = p.batches.some(b => b.quality?.trail?.length) ? `<h3>History of each batch</h3>` + p.batches.map(b => `<section data-batch-trail="${e(b.batchCode)}"><h4>${e(b.batchCode)}</h4><ol>` +
+    (b.quality?.trail ?? []).map(x => `<li>${e(trailWords[x.action] ?? x.action)} · ${e(ist(x.at))}${x.reason ? ' · ' + e(x.reason) : ''}</li>`).join('') + '</ol></section>').join('') : '';
   const checkboxes = v.checklist.map((item, i) => `<label class="check"><input type="checkbox" name="checks.${i}" value="on"> ${e(item)}</label>`).join('');
   const quality = v.can.quality ? p.batches.filter(b => b.remaining > 0 || b.quality?.status === 'held').map(b => {
     const st = b.quality?.status ?? 'released';
@@ -192,7 +195,7 @@ function planDrawer(v: KitchenView, p: KitchenView['plans'][number], crew?: Crew
   return drawer({ id: 'plan-title', title: crew ? `Cooking: ${plan.offeringName}` : 'Production plan', subtitle: `${plan.offeringName} · ${plan.date} · ${plan.shift}`, close: kitchenUrl + '?day=' + encodeURIComponent(plan.date),
     body: (crew ? planSignpost(p, v.can) : '') + `<dl data-plan-status="${e(plan.status)}"><dt>Planned</dt><dd>${plan.plannedQty}</dd><dt>Produced / served / wasted</dt><dd data-reconcile="${p.produced}|${p.served}|${p.wasted}">${p.produced} / ${p.served} / ${p.wasted}</dd>` +
       `<dt>Menu per unit</dt><dd>${e(plan.menu.map(m => `${m.ingredientName} ${m.perUnit} ${m.unit}`).join(', '))}</dd>` +
-      (plan.closed ? `<dt>Closed</dt><dd data-variance="${plan.closed.variance}">${e(ist(plan.closed.at))} · coupons served ${plan.closed.couponsServed} · variance ${plan.closed.variance}</dd>` : '') + `</dl>${batches}${quality}${actions}` });
+      (plan.closed ? `<dt>Closed</dt><dd data-variance="${plan.closed.variance}">${e(ist(plan.closed.at))} · coupons served ${plan.closed.couponsServed} · variance ${plan.closed.variance}</dd>` : '') + `</dl>${batches}${trail}${quality}${actions}` });
 }
 
 
