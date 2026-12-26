@@ -86,6 +86,12 @@ export async function hospitalityWorld(options: { env?: Record<string, string>; 
     const a = { ...assignmentFor('module-supervisor', place, h.clock().getTime(), true), id: 'module-supervisor@verifier' };
     h.accounts.get(demoModuleAdmin)!.assignments.push(a); minute();
     verifierSession = await h.signIn(demoModuleAdmin, a.id); } return verifierSession; };
+  // Put one paid item online: the EO asks (own ask), the District Commissioner's approver decides.
+  let onlineSeq = 0;
+  const onlineMeal = async (offering: string, enable = true) => {
+    const ask = await ok(h.request('/v1/accommodation/governance/propose', officer.a, { kind: 'online_meal', offering, enable, reason: 'Devotees want to buy this item online', requestKey: 'meal-online-' + (++onlineSeq) + '-' + Date.now() }), 201);
+    return ok(h.request('/v1/accommodation/governance/decide', approver, { change: ask.change.id, decision: 'approve', reason: 'Approved for online sale' }), 200);
+  };
   const release = async (batch: { id: string }, who?: string, extra: Record<string, unknown> = {}) => ok(h.request('/v1/kitchen/quality', who ?? await verifier(), { batch: batch.id, action: 'release', checks: { 0: 'on', 1: 'on', 2: 'on' }, lab: 'not_required', ...extra }), 200);
   const kitchenSetup = async (t: T = 'a', capacity = 10) => {
     const free = (await ok(h.request('/v1/prasada/offerings', officer[t], { code: 'ANNA-' + (++k), name: 'Anna dana lunch', kind: 'meal', unit: 'plate', charge: 'free', perReservationLimit: 5 }))).offering;
@@ -101,5 +107,5 @@ export async function hospitalityWorld(options: { env?: Record<string, string>; 
     h.request('/v1/prasada/fulfil', who, { coupon, requestKey: next('srv'), ...(quantity === undefined ? {} : { quantity }), ...fields });
   const hospitalityEvents = async () => (await h.events()).filter(e => /^(accommodation|prasada|hospitality)\./.test(e.action));
   return { h, minute, operator, approver, approverDist2, officer, desk, rateApprover, selfRateApprover, supervisor, selfSupervisor, kitchen, server, cashier, housekeeper, gate, auditor,
-    ministryFinance, temple, code, today, day, setModule, next, ok, proposeRate, approveRate, rooms, book, kitchenSetup, issue, fulfil, hospitalityEvents, release, verifier };
+    ministryFinance, temple, code, today, day, setModule, next, ok, proposeRate, approveRate, rooms, book, kitchenSetup, issue, fulfil, hospitalityEvents, release, verifier, onlineMeal };
 }

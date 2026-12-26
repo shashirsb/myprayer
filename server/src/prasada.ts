@@ -256,6 +256,8 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         // Food compliance rule (per temple, set by the approver): an expired, missing or unverified registration may stop paid prasada or all food service.
         const food = await foodStanding(tx, temple.id, today);
         if (offering.charge === 'paid' ? food.blocks.paid : food.blocks.all) throw new Refusal('food_registration_required', 409, { standing: food.status });
+        // Phase 6: a paid item is sold online only after its own approval (administrator asks, EO approves, DC approves) and while not suspended.
+        if (pub && offering.charge === 'paid' && (offering.online?.enabled !== true || offering.online.suspended)) throw new Refusal('not_available_online', 409);
         const rate = offering.charge === 'paid' ? await core.rateOn(tx, offering.id, fresh.date) : null;
         if (offering.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { date: fresh.date });
         const unitAmountMinor = rate?.amountMinor ?? 0, amountMinor = unitAmountMinor * quantity;
@@ -292,8 +294,91 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         return { coupon, replayed: false };
       });
   }
+  // ---- Basket (Phase 6): one order for several items. One transaction, one request key, one payment for the total; each line is its own coupon. ----
+  async function orderAs(op: Operation, temple: TempleRecord, place: { id: string; jurisdiction?: string }, body: Record<string, unknown>, pub = false) {
+    const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
+    const raw = Array.isArray(body.lines) ? body.lines : body.lines && typeof body.lines === 'object' ? Object.values(body.lines) : [];
+    const lines = raw.map(l => { const r = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>; return { slot: typeof r.slot === 'string' ? r.slot : '', quantity: Number(r.quantity) }; })
+      .filter(l => l.slot && !(Number.isNaN(l.quantity) || l.quantity === 0));
+    const invalid = !requestKey ? 'request_key_required' : !lines.length ? 'no_items' : lines.length > 8 ? 'too_many_items' : lines.some(l => !uuidPattern.test(l.slot) || !Number.isInteger(l.quantity) || l.quantity < 1) ? 'invalid_quantity'
+      : new Set(lines.map(l => l.slot)).size !== lines.length ? 'duplicate_item' : null;
+    if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
+    const rawPayment = body.payment && typeof body.payment === 'object' && !Array.isArray(body.payment) ? body.payment as Record<string, unknown> : {};
+    const print = fingerprint({ lines, mode: String(rawPayment.mode ?? ''), reference: String(rawPayment.reference ?? '').trim() });
+    const station = op.actor.assignment?.station;
+    return guarded(op, place, requestKey!, async tx => {
+      await activeIn(tx, temple.id, 'prasada');
+      const now = tx.now(), at = now.toISOString(), today = istDay(now);
+      const [lead0] = await tx.find('coupons', { institution: temple.id, requestKey: requestKey! + '~0' });
+      if (lead0) {
+        if (lead0.fingerprint !== print || lead0.issuedBy !== op.actor.personId) throw new Refusal('request_key_reused', 409, { number: lead0.number });
+        const all = (await tx.find('coupons', { institution: temple.id })).filter(c => c.basket?.orderId === lead0.basket?.orderId);
+        await tx.append(event(op, 'allowed', place, lead0.id, { number: lead0.number, replayed: true, lines: all.length }));
+        return { coupons: all.sort((a, b) => a.seq - b.seq), order: lead0.basket!, replayed: true };
+      }
+      const food = await foodStanding(tx, temple.id, today);
+      const picked: { slot: ServiceSlot; offering: Offering; quantity: number; unit: number; rateId?: string }[] = [];
+      for (const l of lines) {
+        const slot = await tx.get('slots', l.slot);
+        if (!slot || slot.institution !== temple.id) throw new Refusal('slot_not_found', 404);
+        const offering = (await tx.get('offerings', slot.offeringId))!;
+        if (pub && offering.charge === 'paid' && offering.online?.enabled !== true) throw new Refusal('not_available_online', 409);
+        if (pub && offering.charge === 'paid' && offering.online?.suspended) throw new Refusal('not_available_online', 409);
+        if (offering.charge === 'paid' ? food.blocks.paid : food.blocks.all) throw new Refusal('food_registration_required', 409, { standing: food.status });
+        if (slot.status !== 'open' || offering.status !== 'active') throw new Refusal('slot_closed', 409, { offering: offering.name });
+        if ((await tx.find('plans', { slotId: slot.id, status: 'closed' })).length) throw new Refusal('slot_closed', 409, { offering: offering.name });
+        if (slot.date < today || ended(slot, now)) throw new Refusal('service_window_passed', 409, { offering: offering.name });
+        if (daysBetween(today, slot.date) > policy.prasada.advanceDays) throw new Refusal('beyond_booking_window', 409);
+        const limit = Math.min(offering.perReservationLimit, policy.prasada.maxPerCoupon);
+        if (l.quantity > limit) throw new Refusal('quantity_limit_exceeded', 409, { limit, requested: l.quantity, offering: offering.name });
+        if (slot.allocated + l.quantity > slot.capacity) throw new Refusal('no_availability', 409, { available: Math.max(slot.capacity - slot.allocated, 0), requested: l.quantity, offering: offering.name });
+        const rate = offering.charge === 'paid' ? await core.rateOn(tx, offering.id, slot.date) : null;
+        if (offering.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { offering: offering.name });
+        picked.push({ slot, offering, quantity: l.quantity, unit: rate?.amountMinor ?? 0, ...(rate ? { rateId: rate.id } : {}) });
+      }
+      const total = picked.reduce((n, p) => n + p.unit * p.quantity, 0);
+      const online = pub ? total > 0 : rawPayment.mode === 'online';
+      if (online && !options.onlinePayments) throw new Refusal('online_payment_not_enabled', 409);
+      if (online && !total) throw new Refusal('payment_not_expected', 400);
+      const payment = online ? null : core.parsePayment(pub ? {} : body, policy.prasada.paymentModes, total);
+      if (payment && 'invalid' in payment) throw new Refusal(payment.invalid, payment.invalid === 'charge_changed' ? 409 : 400, { field: payment.invalid, amountMinor: total });
+      const series = 'PRS-' + today.slice(0, 4);
+      const orderId = randomUUID(), orderSeq = await tx.nextNumber(temple.id, 'ORD-' + today.slice(0, 4));
+      const orderNumber = `${temple.registryCode}/ORD-${today.slice(0, 4)}/${String(orderSeq).padStart(6, '0')}`;
+      const coupons: Coupon[] = [];
+      for (const [i, p] of picked.entries()) {
+        const fresh = (await tx.get('slots', p.slot.id))!;
+        if (!await tx.update('slots', fresh.id, { version: fresh.version }, { allocated: fresh.allocated + p.quantity, version: fresh.version + 1 })) throw new Retry();
+        const seq = await tx.nextNumber(temple.id, series);
+        const amountMinor = p.unit * p.quantity;
+        coupons.push({ id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
+          number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey! + '~' + i, fingerprint: print, slotId: fresh.id, offeringId: p.offering.id, offeringName: p.offering.name, kind: p.offering.kind,
+          unit: p.offering.unit, date: fresh.date, window: fresh.start + '–' + fresh.end, quantity: p.quantity, fulfilledQuantity: 0, charge: p.offering.charge, unitAmountMinor: p.unit, amountMinor, ...(p.rateId ? { rateId: p.rateId } : {}),
+          ...(payment ? { payment: { ...payment, amountMinor } } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}), ...(p.offering.charge === 'paid' && food.number ? { fssaiNumber: food.number } : {}),
+          basket: { orderId, orderNumber, lead: i === 0, lines: picked.length, totalMinor: total }, issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [],
+          history: [history(op, at, 'issued', { quantity: p.quantity, orderNumber })], version: 1, policy: { version: policy.version, source: policy.source }, ...synthetic(op) });
+      }
+      if (online) {
+        const lead = coupons[0]!;
+        const order = await openOrder(tx, { kind: 'coupon', id: lead.id, number: orderNumber, institution: temple.id, jurisdiction: temple.jurisdiction, amountMinor: total, synthetic: lead.synthetic }, op.actor.personId, policy.payments.orderMinutes);
+        for (const c of coupons) { c.payment = { mode: 'online', source: 'provider', orderId: order.id, amountMinor: c.amountMinor }; c.paymentExpiresAt = order.expiresAt; }
+      }
+      for (const c of coupons) {
+        if (await tx.insert('coupons', c) === 'duplicate') throw new Retry();
+        if (payment && c.amountMinor) await postPayment(tx, 'prasada', c, c.amountMinor, payment.mode, op.actor.personId, now);
+      }
+      await tx.append(event(op, 'allowed', place, coupons[0]!.id, { orderNumber, lines: coupons.length, totalMinor: total, numbers: coupons.map(c => c.number).join(','), ...(payment ? { paymentMode: payment.mode, ...(payment.reference ? { paymentReference: redactText(payment.reference) } : {}) } : { paymentMode: 'online' }), ...(station ? { counter: station } : {}), businessDay: today, policy: policy.version }));
+      return { coupons, order: coupons[0]!.basket!, replayed: false };
+    });
+  }
   return {
     ...api,
+    async issueOrder(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.order.issue');
+      const { temple, place } = await ownTemple(op, P.coupon.issue);
+      return orderAs(op, temple, place, body);
+    },
+    issueOrderPublic: (op: Operation, temple: TempleRecord, body: Record<string, unknown>) => orderAs(op, temple, { id: temple.id, jurisdiction: temple.jurisdiction }, body, true),
     async coupon(session: string, ref: string) {
       const op = await operation(session, 'prasada.coupon.read');
       const { coupon, place } = await couponIn(op, ref, readPermissions, readAs(op));
@@ -385,10 +470,11 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       if (!temple || (await core.moduleOf(temple.id, 'prasada')).state !== 'active') return null;
       const today = istDay(core.clock());
       const date = validDay(day) && day >= today && day <= addDays(today, policy.prasada.advanceDays) ? day : today;
-      const [slots, offerings] = await Promise.all([store.find('slots', { institution: temple.id, date, status: 'open' }, 500), store.find('offerings', { institution: temple.id, status: 'active' }, 500)]);
+      const [slots, allOfferings] = await Promise.all([store.find('slots', { institution: temple.id, date, status: 'open' }, 500), store.find('offerings', { institution: temple.id, status: 'active' }, 500)]);
+      const offerings = allOfferings.filter(o => o.charge !== 'paid' || (o.online?.enabled === true && !o.online.suspended));
       return { temple: { name: temple.name, registryCode: code }, date, slots: (await Promise.all(slots.filter(s => offerings.some(o => o.id === s.offeringId)).map(async s => {
         const o = offerings.find(x => x.id === s.offeringId)!;
-        return { slot: s.id, offering: o.name, kind: o.kind, unit: o.unit, charge: o.charge, priceMinor: o.charge === 'paid' ? (await core.rateOn(store, o.id, date))?.amountMinor ?? null : 0,
+        return { slot: s.id, offering: o.name, ...(o.nameKn ? { offeringKn: o.nameKn } : {}), ...(o.packageSize ? { packageSize: o.packageSize } : {}), kind: o.kind, unit: o.unit, charge: o.charge, priceMinor: o.charge === 'paid' ? (await core.rateOn(store, o.id, date))?.amountMinor ?? null : 0,
           window: s.start + '–' + s.end, remaining: Math.max(s.capacity - s.allocated, 0), perCouponLimit: Math.min(o.perReservationLimit, policy.prasada.maxPerCoupon) };
       }))).sort((a, b) => a.window.localeCompare(b.window)) };
     },

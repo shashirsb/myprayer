@@ -64,7 +64,7 @@ export type RoomNight = { key: string; institution: string; roomTypeId: string; 
 export type CancelRules = { beforeArrivalDay: 'full' | 'none'; arrivalDay: 'full' | 'none'; noShow: 'full' | 'none'; templeBeforeCheckIn: 'full'; templeInterrupt: 'unused'; earlyDeparture: 'none' | 'unused';
   ladderEnabled: boolean; ladder: { minDaysBefore: number; refundPercent: number }[] };
 export const defaultCancelRules: CancelRules = { beforeArrivalDay: 'full', arrivalDay: 'none', noShow: 'none', templeBeforeCheckIn: 'full', templeInterrupt: 'unused', earlyDeparture: 'none', ladderEnabled: false, ladder: [] };
-export type StayChangeKind = 'online' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits';
+export type StayChangeKind = 'online' | 'online_meal' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits';
 export type StayChange = {
   id: string; institution: string; jurisdiction?: string; kind: StayChangeKind; subject: string; requestKey: string; payload: Record<string, unknown>;
   status: 'proposed' | 'eo_approved' | 'approved' | 'rejected' | 'withdrawn' | 'used' | 'superseded';
@@ -119,6 +119,8 @@ export type Offering = {
   status: 'active' | 'retired'; createdBy: string; createdAt: string; synthetic?: boolean;
   // Phase 6: a batch of this item cannot be released until a laboratory result of 'passed' is recorded (set from an approved policy, never assumed).
   labRequired?: boolean;
+  // Phase 6 online eligibility: the administrator asks, the EO approves, the DC approves (stay governance, kind online_meal); the EO may suspend at once. Absent = not online.
+  online?: { enabled: boolean; decidedAt: string; suspended?: { at: string; by: string; reason: string } };
   // Phase 6 catalogue: Kannada name, how it is packed, a daily production/distribution limit across all its serving times, and the service class that
   // decides how it is counted financially (free Annadanam and free prasada never create sales revenue; sponsored links a Fund Collection reference;
   // seva-linked is part of an existing seva; complimentary is a priced item given free under an approved concession).
@@ -146,6 +148,9 @@ export type Coupon = {
   paymentExpiresAt?: string; expired?: { at: string; releasedQuantity: number; reason: string };
   // The temple's verified food registration or licence number on the day a PAID coupon was issued (printed on the receipt); absent when none was verified.
   fssaiNumber?: string;
+  // Phase 6 basket: several items bought together share one order number, one payment (same mode and reference) and, online, one provider order held
+  // by the lead coupon. Each line keeps its own coupon, quantity, amount, stock, fulfilment and refund, so quantities and money reconcile per item.
+  basket?: { orderId: string; orderNumber: string; lead: boolean; lines: number; totalMinor: number };
   history: HistoryEntry[]; version: number; policy: AppliedPolicy; synthetic?: boolean;
 };
 
