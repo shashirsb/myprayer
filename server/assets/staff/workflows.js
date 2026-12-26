@@ -291,6 +291,24 @@ export function registerWorkflows(path) {
     ['Cancel or mark no-show','booking-cancel no-show'], ['Check availability and refund']);
   path('Coupon cancellation', 'Check the service date, portions already served and refund rules before cancelling.',
     ['Cancel coupon','coupon-cancel'], ['Check stock and refund']);
+  path('Batch release', 'Check the batch, who cooked it and every release check before it is served. Someone other than the cook releases it; a suspect batch is held.',
+    ['Release or hold','/v1/kitchen/quality batch-release'], ['Check served coupons']);
+  path('Food registration', 'Check the registration number, name and dates. The Executive Officer or approver records who verified it; this is a record, not a food-safety certificate.',
+    ['Record','compliance-record /v1/food/compliance'], ['Verify','compliance-verify /v1/food/compliance/verify'], ['Settings','food-settings /v1/food/settings']);
+  path('Kitchen entry', 'Check who entered the kitchen and when. The register is optional and holds no devotee details.',
+    ['Record entry','entry-record /v1/kitchen/entries'], ['Record exit','entry-exit /v1/kitchen/entries/exit']);
+  path('Uncollected prasada', 'Check the coupon and the collection time before marking it uncollected. There is no automatic refund; the Executive Officer may re-issue once.',
+    ['Mark uncollected','coupon-uncollected /v1/prasada/coupons/uncollected'], ['Re-issue once','coupon-reissue /v1/prasada/coupons/reissue']);
+  path('Shelf life', 'Check the item and its hours of best-before. The Executive Officer or approver decides; there is no same-day default.',
+    ['Propose','shelf-life-propose /v1/prasada/shelf-life'], ['Decide','shelf-life-decide /v1/prasada/shelf-life/decide']);
+  path('Online sale of a meal', 'Check the item and the reason. The administrator asks, the Executive Officer approves, then the District Commissioner; the Executive Officer can pause it at once.',
+    ['Ask','meal-online-ask meal-online-stop /v1/accommodation/governance/propose'], ['Decide','/v1/accommodation/governance/decide'], ['Pause at once','meal-online-suspend /v1/prasada/online/suspend']);
+  path('Serving time closure', 'Check the serving time and the coupons not yet served. Every unserved coupon is cancelled and refunded in full.',
+    ['Close','slot-close /v1/prasada/slots/close']);
+  path('Counter order', 'Check the items and quantities. One order, one payment and one record for the whole basket.',
+    ['Take order','order-issue /v1/prasada/orders']);
+  path('Head count', 'Count the people eating at this sitting. No names or phone numbers are kept.',
+    ['Count','headcount-many /v1/prasada/headcount']);
   path('Release reservation', 'Check the sale reference and payment status before releasing reserved places.',
     ['Release','hold-release'], ['Check slot availability']);
   path('Publication media', 'Match the file to the publication and check the permission to display it.',
@@ -325,7 +343,7 @@ assign('Refund|Bank settlement|Hospitality accounts|Account mapping|Fund alerts|
 assign('Donation|Receipt correction|Donation certificate|Endowment|Funds', 'Ask the collections team to match the original receipt and remittance status before recording another payment or correction.');
 assign('Hundi|Hundi register|Count discrepancy|Valuables|Valuable transfer|Valuable disposal', 'Ask the custodian to check the latest handover, count and witness records. Resolve differences before transferring custody.');
 assign('Room setup|Rate|Stay|Housekeeping|Room maintenance|Room block|Guest identity|Room deposit|Booking cancellation', 'Ask the accommodation desk to check the booking dates and room status. For a room awaiting release, housekeeping and inspection must finish first.');
-assign('Meal service|Kitchen|Kitchen stock|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');
+assign('Batch release|Food registration|Kitchen entry|Uncollected prasada|Shelf life|Online sale of a meal|Serving time closure|Counter order|Head count|Meal service|Kitchen|Kitchen stock|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');
 assign('Supplies|Stock transfer|Stock count|Stock quality|Spare parts', 'Ask the storekeeper to verify the lot, available quantity and any inspection or transfer still pending.');
 assign('Purchase|Invoice|Vendor register|Vendor onboarding', 'Ask the procurement team to check the request, approval and supplier reference. Match delivered quantities before invoicing.');
 assign('Asset|Repair|Asset maintenance|Asset value|Asset evidence|Asset tag|Asset disposal|Asset transfer|Maintenance bill|Maintenance rework', 'Give the asset or work order number to the maintenance lead. Check assignment, inspection and outstanding sign-off.');

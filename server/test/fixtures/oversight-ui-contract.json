@@ -10614,7 +10614,6 @@
       },
       "jurisdiction": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "syn-dist-1",
@@ -12480,7 +12479,6 @@
       },
       "jurisdiction": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "syn-dist-1",

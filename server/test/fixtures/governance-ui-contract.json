@@ -121,7 +121,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -437,7 +436,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -669,7 +667,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -835,7 +832,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",
@@ -902,7 +898,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -1100,7 +1095,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -1274,7 +1268,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -1448,7 +1441,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -1630,7 +1622,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -1812,7 +1803,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -1986,7 +1976,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -2016,7 +2005,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -2206,7 +2194,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -2236,7 +2223,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -2423,7 +2409,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -2619,7 +2604,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -2806,7 +2790,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -2980,7 +2963,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -3154,7 +3136,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -3341,7 +3322,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -3515,7 +3495,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -3689,7 +3668,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -3880,7 +3858,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -4071,7 +4048,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -4245,7 +4221,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -4419,7 +4394,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -4593,7 +4567,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -4767,7 +4740,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -4941,7 +4913,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -5118,7 +5089,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -5292,7 +5262,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -5466,7 +5435,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -5640,7 +5608,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -5814,7 +5781,6 @@
       },
       "owner": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "demo-committee-chair",
@@ -8814,7 +8780,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",
@@ -9914,7 +9879,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",
@@ -12542,7 +12506,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",
@@ -14108,7 +14071,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",
@@ -16437,7 +16399,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",
@@ -19450,7 +19411,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",
@@ -20329,7 +20289,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",
@@ -27877,7 +27836,6 @@
       },
       "linkKind": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "sanitation-action",

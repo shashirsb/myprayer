@@ -1149,7 +1149,6 @@
       },
       "toTemple": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "syn-temple-b",
@@ -1307,7 +1306,6 @@
       },
       "toTemple": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "syn-temple-b",
@@ -4538,7 +4536,6 @@
       },
       "toTemple": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "syn-temple-b",
@@ -4639,7 +4636,6 @@
       },
       "toTemple": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "syn-temple-b",
@@ -6228,7 +6224,6 @@
       },
       "toTemple": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "syn-temple-b",
@@ -6329,7 +6324,6 @@
       },
       "toTemple": {
        "type": "select",
-       "required": true,
        "choices": [
         "",
         "syn-temple-b",
