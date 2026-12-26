@@ -386,7 +386,12 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const now = op.at, today = istDay(now);
       const slot = await store.get('slots', coupon.slotId);
       const open = coupon.status === 'reserved' || coupon.status === 'partially_fulfilled';
-      return { coupon, slot, today, can: { fulfil: open && today === coupon.date && can(op, P.coupon.fulfil, place), cancel: open && P.coupon.cancel.some(p => can(op, p, place)) } };
+      const isEnded = !!slot && ended(slot, now), eo = op.actor.assignment?.role === 'executive-officer';
+      // Where an uncollected coupon may be re-issued once: later open serving times of the same item with room left.
+      const reissueSlots = open && coupon.uncollected && !coupon.uncollected.reissued && eo ? (await store.find('slots', { institution: coupon.institution, offeringId: coupon.offeringId, status: 'open' }, 200))
+        .filter(x => x.id !== coupon.slotId && x.date >= today && !ended(x, now) && x.capacity - x.allocated >= coupon.uncollected!.quantity).map(x => ({ id: x.id, date: x.date, window: x.start + '–' + x.end })) : [];
+      return { coupon, slot, today, ended: isEnded, reissueSlots, can: { fulfil: open && today === coupon.date && can(op, P.coupon.fulfil, place), cancel: open && P.coupon.cancel.some(p => can(op, p, place)),
+        uncollected: open && isEnded && !coupon.uncollected && P.coupon.cancel.some(p => can(op, p, place)), reissue: open && eo && !!coupon.uncollected && !coupon.uncollected.reissued } };
     },
 
     // ---- Counter fulfilment (meal.fulfil): on the service date, never more than the remaining quantity, idempotent by request key. ----

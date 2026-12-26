@@ -113,7 +113,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits, deposit, channelLimits: { counter: { maxNights: channel.maxNights, maxRooms: channel.maxRooms, advanceDays: core.policy.accommodation.advanceDays } },
         facilities: facilities.filter(f => f.status === 'active').map(f => ({ id: f.id, name: f.name })),
         roomTypes: roomTypes.filter(r => r.status === 'active').map(r => ({ id: r.id, name: r.name, facility: facilities.find(f => f.id === r.facilityId)?.name ?? '', online: r.online ?? { enabled: false }, charge: r.charge, maxGuests: r.maxGuests })),
-        can: { propose: seatsWith(op, temple.id, stayProposerRoles).length > 0, eo: isEo, dc } };
+        can: { propose: seatsWith(op, temple.id, stayProposerRoles).length > 0, proposeMeal: seatsWith(op, temple.id, mealProposerRoles).length > 0, eo: isEo, dc } };
     },
 
     // For the District Commissioner: changes the EO approved that wait for the DC, in this person's jurisdiction, never their own asks.

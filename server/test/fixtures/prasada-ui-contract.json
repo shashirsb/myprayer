@@ -311,6 +311,36 @@
      }
     },
     {
+     "action": "/v1/prasada/slots/close",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "slot": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{slot free today}",
+        "{slot paid today}",
+        "{slot being cooked}"
+       ]
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "temple_non_supply",
+        "suspect_batch"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/prasada/stock",
      "method": "post",
      "fixed": {},
@@ -642,6 +672,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -749,6 +789,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -932,6 +982,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -1094,6 +1154,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -1873,6 +1943,36 @@
         "open",
         "token",
         "coupon"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/slots/close",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "slot": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{slot free today}",
+        "{slot paid today}",
+        "{slot being cooked}"
+       ]
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "temple_non_supply",
+        "suspect_batch"
        ]
       }
      }
@@ -5127,6 +5227,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -5233,6 +5343,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -5414,6 +5534,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -5574,6 +5704,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -6442,6 +6582,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -6544,6 +6694,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -6717,6 +6877,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -6869,6 +7039,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     },
@@ -7320,6 +7500,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     }
@@ -7382,6 +7572,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     }
@@ -7491,6 +7691,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     }
@@ -7582,6 +7792,16 @@
        "required": true,
        "minlength": "5",
        "maxlength": "250"
+      },
+      "cause": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee",
+        "temple_non_supply",
+        "suspect_batch",
+        "duplicate_payment"
+       ]
       }
      }
     }

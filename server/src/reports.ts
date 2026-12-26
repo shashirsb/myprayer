@@ -512,7 +512,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
       const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
       const data = await foodData(t, op.at, from, to);
-      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'prasada-administrator', 'kitchen-in-charge', 'distribution-worker', 'module-supervisor']).catch(() => undefined);
+      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'prasada-administrator', 'kitchen-lead', 'meal-worker', 'module-supervisor']).catch(() => undefined);
       const people = new Map<string, string>();
       for (const list of Object.values(holders ?? {})) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
       const report = buildFoodReport(kind, data);

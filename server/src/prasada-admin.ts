@@ -2,6 +2,7 @@
 // every form posts to the same /v1/prasada and /v1/hospitality/rates endpoints with the same fields and the same permission checks as before.
 import { drawer, escapeHtml } from './drawer.ts';
 import { rupees } from './fund-policy.ts';
+import { randomUUID } from 'node:crypto';
 import { chip, table } from './layout.ts';
 import type { Prasada } from './prasada.ts';
 import { hospitalityRoles } from './hospitality-boards.ts';
@@ -71,7 +72,8 @@ export function todayBoard(v: PrasadaView, crew: Crew) {
 }
 
 // ---- Items and prices ----
-export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen = '') {
+export type OnlineGov = { personId: string; changes: { id: string; kind: string; subject: string; status: string; proposedBy: string; reason: string; payload: Record<string, unknown>; rejected?: { reason: string } }[]; can: { proposeMeal: boolean; eo: boolean; dc: boolean } };
+export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen = '', gov: OnlineGov | null = null) {
   const r = hospitalityRoles(crew.eoFinal, 'prasada');
   const offerings = v.offerings.filter(o => o.status === 'active');
   const paid = offerings.filter(o => o.charge === 'paid').map(o => [o.id, o.name] as [string, string]);
@@ -102,7 +104,23 @@ export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen
       input('reference', 'Where the figure comes from (document or test)', 'minlength="5" maxlength="200" required'), 'Send for approval') : '') +
     (v.can.decideRate && offerings.some(o => o.shelfLife?.status === 'proposed') ? form('/v1/prasada/shelf-life/decide', 'shelf-life-decide', select('offering', 'Item', offerings.filter(o => o.shelfLife?.status === 'proposed').map(o => [o.id, `${o.name} (${o.shelfLife!.hours} h)`])) +
       select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Do not approve']]) + reason('Why'), 'Record the decision', true) : ''), 'data-pa="shelf-life"') : '';
-  const body = `<div class="pa-page">${priceForm}${card('All items', all)}${shelf}${add}</div>`;
+  // Online sale of paid items: the administrator asks, the Executive Officer approves, the District Commissioner approves; the Executive Officer may pause at once.
+  const mealAsks = (gov?.changes ?? []).filter(c => c.kind === 'online_meal');
+  const decide = (id: string) => ['approve', 'reject'].map(d => form('/v1/accommodation/governance/decide', 'meal-online-' + d, hidden('change', id) + hidden('decision', d) + hidden('returnTo', 'prasada') + reason(d === 'approve' ? 'Why you approve' : 'Why you turn it down'), d === 'approve' ? 'Approve' : 'Turn down', d !== 'approve')).join('');
+  const onlineRows = offerings.filter(o => o.charge === 'paid').map(o => {
+    const open = mealAsks.find(c => c.subject === o.id && (c.status === 'proposed' || c.status === 'eo_approved'));
+    const on = !!o.online?.enabled && !o.online.suspended, paused = !!o.online?.suspended;
+    const state = open ? (open.status === 'proposed' ? chip('Waiting for the Executive Officer', 'warn') : chip('Waiting for the District Commissioner', 'warn')) : paused ? chip('Paused by the Executive Officer', 'warn') : on ? chip('Sold online', 'ok') : chip('Counter only', 'neutral');
+    const ask = (enable: boolean, label: string) => form('/v1/accommodation/governance/propose', enable ? 'meal-online-ask' : 'meal-online-stop', hidden('kind', 'online_meal') + hidden('offering', o.id) + hidden('enable', String(enable)) + hidden('returnTo', 'prasada') + hidden('requestKey', 'meal-' + randomUUID()) +
+      input('reason', enable ? 'Why sell it online' : 'Why stop selling it online', 'minlength="5" maxlength="250" required'), label, true);
+    const actions = open ? (open.status === 'proposed' && gov?.can.eo && open.proposedBy !== gov.personId ? decide(open.id) : open.status === 'eo_approved' && gov?.can.dc && open.proposedBy !== gov.personId ? decide(open.id) : '<small>Waiting for approval.</small>')
+      : on ? (gov?.can.eo ? form('/v1/prasada/online/suspend', 'meal-online-suspend', hidden('offering', o.id) + input('reason', 'Why pause it now', 'minlength="5" maxlength="250" required'), 'Pause at once', true) : '') + (gov?.can.proposeMeal ? ask(false, 'Ask to stop online') : '')
+      : gov?.can.proposeMeal ? ask(true, paused ? 'Ask to sell again online' : 'Ask to sell online') : '';
+    return [`<b>${e(o.name)}</b>`, state, actions];
+  });
+  const online = gov && (gov.can.proposeMeal || gov.can.eo || gov.can.dc) && onlineRows.length ? card('Selling paid items online', `<p class="pa-lead">A paid item is sold online only when the Executive Officer and then the District Commissioner have approved it, and the temple's Online Booking is open. The Executive Officer can pause it at once. Free meals and free prasada are never sold online.</p>` +
+    table({ caption: 'Online sale', head: ['Item', 'Where it stands', 'What you can do'], rows: onlineRows, attrs: 'data-online-meals', empty: 'No paid items yet.' }), 'data-pa="online-meals"') : '';
+  const body = `<div class="pa-page">${priceForm}${card('All items', all)}${online}${shelf}${add}</div>`;
   return drawer({ id: 'prasada-items-title', title: 'Items and prices', subtitle: 'Everything the counter gives out, and the one thing each needs next. ' + templeName, close: prasadaUrl, back: prasadaUrl, backLabel: 'Today', body });
 }
 
@@ -123,7 +141,10 @@ export function timesPage(v: PrasadaView, crew: Crew, o: { slot: string; prev: s
     input('capacity', 'How many can be served', 'type="number" min="1" required') + input('session', 'Meal (breakfast, lunch, dinner… optional)', 'maxlength="30"') +
     input('expectedDevotees', 'How many people you expect (optional)', 'type="number" min="1"') +
     select('entry', 'How people are let in', [['', 'Automatic (open for free meals, coupons otherwise)'], ['open', 'Open: count heads, no coupon needed'], ['token', 'Free token for each person'], ['coupon', 'Coupon for each person']]), 'Add serving time'), 'data-pa="add-time"') : '';
+  const closeSvc = v.can.configure && v.slots.some(s => s.status === 'open') ? card('Close a serving time and cancel its coupons', `<p class="pa-lead">Use this when the temple cannot give the food (kitchen fault, shortage, emergency). Every coupon not yet served is cancelled. Paid coupons are refunded in full; free coupons carry no money. This cannot be undone.</p>` +
+    form('/v1/prasada/slots/close', 'slot-close', select('slot', 'Serving time', v.slots.filter(s => s.status === 'open').map(s => [s.id, `${s.offeringName} ${s.start}–${s.end} (${s.allocated} coupons)`])) +
+      select('cause', 'Why', [['temple_non_supply', 'The temple cannot supply'], ['suspect_batch', 'The batch is suspect']]) + reason('What happened'), 'Close and cancel coupons', true), 'data-pa="close-service"') : '';
   const none = !offerings.length ? `<p class="pa-lead">Add an item first on <a href="${e(itemsUrl)}">Items and prices</a>.</p>` : '';
   return drawer({ id: 'prasada-times-title', title: 'Serving times', subtitle: 'When each item is given out, and how many. A closed time gives no new coupons.', close: prasadaUrl, back: prasadaUrl, backLabel: 'Today',
-    body: `<div class="pa-page">${nav}${card(dayWords(v.date, v.today).replace(/^./, (c: string) => c.toUpperCase()), rows)}${change}${add}${none}</div>` });
+    body: `<div class="pa-page">${nav}${card(dayWords(v.date, v.today).replace(/^./, (c: string) => c.toUpperCase()), rows)}${change}${closeSvc}${add}${none}</div>` });
 }
