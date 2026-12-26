@@ -18,6 +18,7 @@ import { istDay, shiftOf } from './settlement.ts';
 import { postPayment, postRefundDue } from './hospitality-accounts.ts';
 import { openOrder } from './hospitality-payments.ts';
 import { drawFromBatches } from './kitchen.ts';
+import { foodStanding } from './food-compliance.ts';
 
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
 
@@ -252,6 +253,9 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (daysBetween(today, fresh.date) > policy.prasada.advanceDays) throw new Refusal('beyond_booking_window', 409);
         if (quantity > limit) throw new Refusal('quantity_limit_exceeded', 409, { limit, requested: quantity });
         if (fresh.allocated + quantity > fresh.capacity) throw new Refusal('no_availability', 409, { available: Math.max(fresh.capacity - fresh.allocated, 0), requested: quantity });
+        // Food compliance rule (per temple, set by the approver): an expired, missing or unverified registration may stop paid prasada or all food service.
+        const food = await foodStanding(tx, temple.id, today);
+        if (offering.charge === 'paid' ? food.blocks.paid : food.blocks.all) throw new Refusal('food_registration_required', 409, { standing: food.status });
         const rate = offering.charge === 'paid' ? await core.rateOn(tx, offering.id, fresh.date) : null;
         if (offering.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { date: fresh.date });
         const unitAmountMinor = rate?.amountMinor ?? 0, amountMinor = unitAmountMinor * quantity;
@@ -268,7 +272,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
           number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey!, fingerprint: print, slotId: fresh.id, offeringId: offering.id,
           offeringName: offering.name, kind: offering.kind, unit: offering.unit, date: fresh.date, window: fresh.start + '–' + fresh.end, quantity, fulfilledQuantity: 0,
-          charge: offering.charge, unitAmountMinor, amountMinor, ...(rate ? { rateId: rate.id } : {}), ...(payment ? { payment } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}),
+          charge: offering.charge, unitAmountMinor, amountMinor, ...(rate ? { rateId: rate.id } : {}), ...(payment ? { payment } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}), ...(offering.charge === 'paid' && food.number ? { fssaiNumber: food.number } : {}),
           issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [], history: [history(op, at, 'issued', { quantity })],
           version: 1, policy: { version: policy.version, source: policy.source }, ...synthetic(op),
         };

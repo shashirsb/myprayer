@@ -11,6 +11,7 @@ import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
 import type { BatchQuality, HospitalityStore, HospitalityTx, Ingredient, ProductionBatch, ProductionPlan, StockLot } from './hospitality-store.ts';
 import { istDay } from './settlement.ts';
+import { foodStanding } from './food-compliance.ts';
 
 const lotPattern = /^[A-Za-z0-9][A-Za-z0-9/._-]{1,31}$/;
 const remainingOf = (b: ProductionBatch) => b.producedQty - b.servedQty - b.wastedQty;
@@ -187,6 +188,11 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         await activeIn(tx, plan.institution, 'prasada', ['suspended']);
         const fresh = (await tx.get('plans', plan.id))!;
         if (fresh.status !== 'planned') throw new Refusal('plan_closed', 409);
+        // When the temple requires the kitchen entry register (set by the approver), the cook must have an open entry for today; otherwise it never gets in the way.
+        const food = await foodStanding(tx, fresh.institution, istDay(tx.now()));
+        if (food.blocks.all) throw new Refusal('food_registration_required', 409, { standing: food.status });
+        if (food.kitchenEntryRequired && !(await tx.find('kitchenEntries', { institution: fresh.institution, day: istDay(tx.now()) })).some(x => !x.exitedAt && (x.personId === op.actor.personId || x.recordedBy === op.actor.personId)))
+          throw new Refusal('kitchen_entry_required', 409);
         const produced = (await tx.find('batches', { planId: fresh.id })).reduce((s, b) => s + b.producedQty, 0);
         if (produced + quantity > fresh.plannedQty) throw new Refusal('exceeds_plan', 409, { planned: fresh.plannedQty, produced, requested: quantity });
         const now = tx.now(), at = now.toISOString(), today = istDay(now);

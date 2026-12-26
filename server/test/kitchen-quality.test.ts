@@ -146,3 +146,58 @@ test('Annadanam sittings: an open sitting takes an anonymous headcount, idempote
   await w.ok(hc2(4, 'k-key-5-aaaa'));
   assert.equal(plan.plannedQty, 20);
 });
+
+test('food compliance register: recorded, verified by a different approver; the temple rule can block paid prasada or all food when the registration is missing or expired; the kitchen entry register is optional until required', async () => {
+  const { w, k, plan, produce } = await world();
+  const admin = await w.verifier();
+  const r = (body: Record<string, unknown> = {}, who = admin) => w.h.request('/v1/food/compliance', who, { kind: 'registration', number: 'SYN-FSSAI-0001', issuingAuthority: 'Synthetic food authority', appliesTo: 'Temple kitchen', validFrom: w.day(-30), validTo: w.day(30), ...body });
+  const verify = (record: string, extra: Record<string, unknown> = {}) => w.h.request('/v1/food/compliance/verify', w.rateApprover.a, { record, decision: 'verify', reason: 'Checked against the paper certificate', ...extra });
+  const rule = (body: Record<string, unknown>) => w.h.request('/v1/food/settings', w.rateApprover.a, { reason: 'Department rule is provisional (DD-67)', ...body });
+  assert.equal((await r({ kind: 'nope' })).json().error, 'invalid_kind');
+  assert.equal((await r({ validFrom: w.day(5), validTo: w.day(1) })).json().error, 'invalid_dates');
+  assert.equal((await r({}, w.server.a)).status, 403);
+  // Before anything is recorded the rule is "warn": paid prasada is not blocked, and nothing is printed.
+  const before = (await w.ok(w.issue(k.paidSlot.id, 1, { payment: { mode: 'cash' } }))).coupon;
+  assert.equal(before.fssaiNumber, undefined);
+  const first = (await w.ok(r())).record;
+  assert.equal(first.verification, 'unverified');
+  assert.equal((await r()).status, 409, 'the same number is not recorded twice');
+  assert.equal((await verify(first.id, { reason: '' })).json().error, 'reason_required');
+  await w.ok(verify(first.id), 200);
+  assert.equal((await verify(first.id)).json().error, 'already_decided');
+  const paid = (await w.ok(w.issue(k.paidSlot.id, 1, { payment: { mode: 'cash' } }))).coupon;
+  assert.equal(paid.fssaiNumber, 'SYN-FSSAI-0001');
+  assert.equal((await rule({ enforces: 'maybe' })).json().error, 'invalid_enforcement');
+  assert.equal((await w.h.request('/v1/food/settings', w.officer.a, { enforces: 'block_all', reason: 'No power to set it' })).status, 403);
+  await w.ok(rule({ enforces: 'block_paid' }), 200);
+  await w.ok(w.issue(k.paidSlot.id, 1, { payment: { mode: 'cash' } }));   // still valid: not blocked
+
+  // A second temple world: only an EXPIRED, verified registration exists.
+  const x = await world();
+  const xa = await x.w.verifier();
+  const old = (await x.w.ok(x.w.h.request('/v1/food/compliance', xa, { kind: 'licence', number: 'SYN-LIC-0007', issuingAuthority: 'Synthetic food authority', appliesTo: 'Temple kitchen', validFrom: x.w.day(-400), validTo: x.w.day(-1) }))).record;
+  await x.w.ok(x.w.h.request('/v1/food/compliance/verify', x.w.rateApprover.a, { record: old.id, decision: 'verify', reason: 'Paper checked; it has lapsed' }), 200);
+  const setRule = (enforces: string) => x.w.ok(x.w.h.request('/v1/food/settings', x.w.rateApprover.a, { enforces, reason: 'Provisional rule for the test' }), 200);
+  await x.w.ok(x.w.issue(x.k.paidSlot.id, 1, { payment: { mode: 'cash' } }));   // warn only
+  await setRule('block_paid');
+  assert.equal((await x.w.issue(x.k.paidSlot.id, 1, { payment: { mode: 'cash' } })).json().error, 'food_registration_required');
+  await x.w.ok(x.w.issue(x.k.freeSlot.id, 1));                                       // free prasada not stopped by block_paid
+  await setRule('block_all');
+  assert.equal((await x.w.issue(x.k.freeSlot.id, 1)).json().error, 'food_registration_required');
+  await setRule('warn');
+  await x.w.ok(x.w.issue(x.k.freeSlot.id, 1));
+
+  // Kitchen entry register: optional; once required, cooking needs an open entry for the cook.
+  assert.equal((await w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 1 })).status, 201);
+  await w.ok(rule({ enforces: 'warn', kitchenEntryRequired: 'on' }), 200);
+  assert.equal((await w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 1 })).json().error, 'kitchen_entry_required');
+  assert.equal((await w.h.request('/v1/kitchen/entries', w.kitchen, { who: 'Kitchen lead', purpose: '' })).json().error, 'purpose_required');
+  const entry = (await w.ok(w.h.request('/v1/kitchen/entries', w.kitchen, { who: 'Kitchen lead', purpose: 'Morning cooking', acknowledged: 'on' }))).entry;
+  await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 1 }));
+  await w.ok(w.h.request('/v1/kitchen/entries/exit', w.kitchen, { entry: entry.id }), 200);
+  assert.equal((await w.h.request('/v1/kitchen/entries/exit', w.kitchen, { entry: entry.id })).json().error, 'already_left');
+  assert.equal((await w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 1 })).json().error, 'kitchen_entry_required');
+  await w.ok(rule({ enforces: 'warn' }), 200);
+  assert.equal((await w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 1 })).status, 201, 'switched off, the register never obstructs the kitchen');
+  void produce;
+});

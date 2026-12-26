@@ -148,6 +148,11 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/prasada/shelf-life/decide': async (h, s, b) => ok(200, { offering: await h.prasada.decideShelfLife(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/headcount': async (h, s, b) => { const r = await h.prasada.headcount(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: b.returnTo === 'count' ? '/temple/prasada/count?done=' + encodeURIComponent(String(b.count ?? '')) : '/temple/prasada' }); },
   '/v1/kitchen/plans/raise': async (h, s, b) => { const plan = await h.kitchen.raisePlan(s, b); return ok(200, { plan, drawerUrl: planUrl(plan.id) }); },
+  '/v1/food/compliance': async (h, s, b) => ok(201, { record: await h.foodCompliance.record(s, b), drawerUrl: '/temple/kitchen/compliance' }),
+  '/v1/food/compliance/verify': async (h, s, b) => ok(200, { record: await h.foodCompliance.verify(s, b), drawerUrl: '/temple/kitchen/compliance' }),
+  '/v1/food/settings': async (h, s, b) => ok(200, { settings: await h.foodCompliance.setRule(s, b), drawerUrl: '/temple/kitchen/compliance' }),
+  '/v1/kitchen/entries': async (h, s, b) => ok(201, { entry: await h.foodCompliance.enter(s, b), drawerUrl: '/temple/kitchen/compliance' }),
+  '/v1/kitchen/entries/exit': async (h, s, b) => ok(200, { entry: await h.foodCompliance.exit(s, b), drawerUrl: '/temple/kitchen/compliance' }),
   '/v1/kitchen/quality': async (h, s, b) => { const batch = await h.kitchen.quality(s, b); return ok(200, { batch, drawerUrl: planUrl(batch.planId) }); },
   '/v1/kitchen/plans/close': async (h, s, b) => { const plan = await h.kitchen.closePlan(s, b); return ok(200, { plan, drawerUrl: planUrl(plan.id) }); },
   // Online payments (staff side; the provider callback is a separate server-to-server route)

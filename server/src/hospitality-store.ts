@@ -144,6 +144,8 @@ export type Coupon = {
   fulfilments: { id: string; requestKey: string; quantity: number; at: string; by: string; counter?: string; batches?: { batchId: string; batchCode: string; quantity: number }[] }[];
   cancelled?: { at: string; by: string; reason: string; releasedQuantity: number; refundDueMinor: number };
   paymentExpiresAt?: string; expired?: { at: string; releasedQuantity: number; reason: string };
+  // The temple's verified food registration or licence number on the day a PAID coupon was issued (printed on the receipt); absent when none was verified.
+  fssaiNumber?: string;
   history: HistoryEntry[]; version: number; policy: AppliedPolicy; synthetic?: boolean;
 };
 
@@ -168,6 +170,22 @@ export type HousekeepingTask = {
   // completed until that order is signed off (closed) through the asset module's independent sign-off.
   workOrder?: { id: string; number: string; assetId: string; assetNumber: string; opened: boolean };
   history: HistoryEntry[]; synthetic?: boolean;
+};
+
+// ---------------- Food compliance and kitchen entry register (src/food-compliance.ts, Phase 6) ----------------
+// A register of the temple's food registration or licence (FSSAI registration, licence, BHOG certificate...). It RECORDS what the temple holds and who verified
+// it; it never certifies compliance, and a number entered here is only as genuine as the paper behind it. Test data is always synthetic.
+export type FoodCompliance = {
+  id: string; institution: string; jurisdiction?: string; kind: 'registration' | 'licence' | 'bhog' | 'other'; number: string; issuingAuthority: string; validFrom?: string; validTo?: string;
+  reference?: string; appliesTo: string; verification: 'unverified' | 'verified' | 'rejected'; verifiedBy?: string; verifiedAt?: string; verificationNote?: string;
+  status: 'active' | 'superseded'; createdBy: string; createdAt: string; version: number; synthetic?: boolean;
+};
+// Per-temple food rules: what an expired, missing or unverified registration does ('warn' only shows it, 'block_paid' stops paid prasada, 'block_all' stops all food service),
+// and whether the kitchen entry register must be used before cooking. Both are set by the approver and start permissive until a rule is confirmed.
+export type FoodSettings = { id: string; institution: string; jurisdiction?: string; enforces: 'warn' | 'block_paid' | 'block_all'; kitchenEntryRequired: boolean; version: number; updatedBy: string; updatedAt: string; reason: string; synthetic?: boolean };
+export type KitchenEntry = {
+  id: string; institution: string; jurisdiction?: string; who: string; whoKind: 'employee' | 'visitor'; personId?: string; purpose: string; supervisorId: string; enteredAt: string; day: string;
+  exitedAt?: string; acknowledged: boolean; exception?: string; recordedBy: string; version: number; synthetic?: boolean;
 };
 
 // ---------------- Kitchen operations (src/kitchen.ts) ----------------
@@ -1420,6 +1438,7 @@ export type Kinds = {
   ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
   ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
   bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
+  foodCompliance: FoodCompliance; foodSettings: FoodSettings; kitchenEntries: KitchenEntry;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1458,7 +1477,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
-  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodSettings: 'id', kitchenEntries: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1720,6 +1739,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   bankLines: [['id'], ['institution', 'txnKey'], ['claim']],
   // SH-05: one undecided suggestion per helper and record.
   helperSuggestions: [['id'], ['institution', 'helper', 'subjectId', 'open']],
+  foodCompliance: [['id'], ['institution', 'kind', 'number']],
+  foodSettings: [['id'], ['institution']],
+  kitchenEntries: [['id']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
