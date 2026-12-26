@@ -195,7 +195,7 @@ export function givingPage(g: GivingInfo, today = '', lang: 'en' | 'kn' = 'en') 
 
 type StaysInfo = { temple: { registryCode: string; name: string };
   rooms: { from: string; roomTypes: { id: string; name: string; facility: string; maxGuests: number; charge: string; climate?: string | null; sold?: string; accessible?: boolean; amenities?: string | null; rateMinor: number | null; nights: { date: string; available: number }[] }[] } | null;
-  meals: { date: string; slots: { slot: string; offering: string; unit: string; charge: string; priceMinor: number | null; window: string; remaining: number; perCouponLimit: number }[] } | null;
+  meals: { date: string; slots: { slot: string; offering: string; offeringKn?: string; packageSize?: string; unit: string; charge: string; priceMinor: number | null; window: string; remaining: number; perCouponLimit: number }[] } | null;
   rules: { maxNights: number; maxRooms: number; maxCoupons: number; notices: boolean; policy: string }; simulator: boolean; upiPay?: boolean };
 
 // M06-01: the temple's public stay and prasada page: room availability for seven nights, room booking, prasada coupons for a day, simulated
@@ -228,7 +228,12 @@ export function staysPage(s: StaysInfo, today = '', lang: 'en' | 'kn' = 'en') {
     const form = publicForm('stays-meal', base + '/book-meal', hiddenField('requestKey') +
       `<label>Prasada <select name="slot">${availableMeals.map(m => `<option value="${e(m.slot)}" data-meal="${e(m.offering)}" data-limit="${Math.min(m.remaining, m.perCouponLimit, s.rules.maxCoupons)}">${e(m.offering + ' ' + m.window + ' (' + m.remaining + ' left, ' + (m.charge === 'free' ? 'free' : m.priceMinor === null ? 'not available' : money(m.priceMinor) + ' each') + ')')}</option>`).join('')}</select></label>` +
       field(`Quantity (up to ${s.rules.maxCoupons})`, 'quantity', `type="number" min="1" max="${s.rules.maxCoupons}" value="1" required data-number`) + phone + consent, 'Get the coupon', '[data-meal-result]');
-    meals = `<p class="hint">For ${e(s.meals.date)}.</p>` + form + '<div class="service-result" hidden><h3>Your coupon</h3><div data-meal-result hidden></div>' + pay('coupon', '[data-meal-result]') + '</div>';
+    // Several items in one order: one number against each item wanted, one payment for the whole order, a coupon for each item.
+    const nameOf = (m: typeof availableMeals[number]) => lang === 'kn' && m.offeringKn ? m.offeringKn : m.offering;
+    const basket = availableMeals.length > 1 ? publicForm('stays-basket', base + '/book-meal', hiddenField('requestKey') + '<p class="hint">Want more than one item? Put a number against each one. You pay once for the whole order.</p>' +
+      availableMeals.slice(0, 8).map((m, i) => `<div class="basket-row" data-basket-row="${e(m.offering)}">` + hiddenField(`lines.${i}.slot`, m.slot) + `<label><span lang="${lang === 'kn' && m.offeringKn ? 'kn' : 'en'}">${e(nameOf(m))}</span> <small>${e(m.window)} · ${m.charge === 'free' ? 'free' : m.priceMinor === null ? '' : money(m.priceMinor)}${m.packageSize ? ' · ' + e(m.packageSize) : ''}</small>` +
+        `<input name="lines.${i}.quantity" type="number" min="0" max="${Math.min(m.remaining, m.perCouponLimit, s.rules.maxCoupons)}" value="0" data-number aria-label="${e(nameOf(m))}"></label></div>`).join('') + phone + consent, 'Get the order', '[data-meal-result]') : '';
+    meals = `<p class="hint">For ${e(s.meals.date)}.</p>` + form + basket + '<div class="service-result" hidden><h3>Your coupon</h3><div data-meal-result hidden></div>' + pay('coupon', '[data-meal-result]') + '</div>';
   }
   return publicShell('Stay and prasada', s.temple.name, pilot(s.rules.policy) +
     `<div class="service-page" data-today="${e(today)}">` + (s.rooms || s.meals ? serviceDate('from', s.rooms?.from ?? s.meals!.date, today) : '') +

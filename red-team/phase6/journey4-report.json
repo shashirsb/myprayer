@@ -1,0 +1,105 @@
+{
+ "ranAt": "2026-12-26T11:59:24.129Z",
+ "results": [
+  {
+   "name": "A1 the cashier sees one row for each serving time and a single payment choice",
+   "ok": true
+  },
+  {
+   "name": "A2 the cashier gives one order of three items, paid in cash",
+   "ok": true
+  },
+  {
+   "name": "A3 the answer carries one order number and the total of ₹90.00 (2 × 25 + 1 × 40)",
+   "ok": false,
+   "info": "{\"coupons\":[{\"id\":\"f3a7b3be-07ba-4396-bc49-310c42aed153\",\"institution\":\"kar-tm999001\",\"jurisdiction\":\"mysuru\",\"registryCode\":\"TR-KARNATAKA-000001\",\"templeName\":\"Sri Vishnu Saraswathy Temple\",\"series\":\"PRS-2026\",\"seq\":1,\"number\":\"TR-KARNATAKA-000001/PRS-2026/000001\",\"requestKey\":\"ord-WKwu3HLjBV0HqtvJ"
+  },
+  {
+   "name": "A4 the coupon list shows a coupon for each of the three items",
+   "ok": true
+  },
+  {
+   "name": "A5 an order paid by UPI without a reference is refused with a plain reason",
+   "ok": true
+  },
+  {
+   "name": "B0 found the Pulihora coupon",
+   "ok": true
+  },
+  {
+   "name": "B1 a devotee cancels before any cooking: the page records ₹40.00 owed back",
+   "ok": false,
+   "info": "{\"missing\":[],\"posts\":[{\"status\":200,\"url\":\"/v1/prasada/coupons/cancel\",\"body\":\"{\\\"coupon\\\":{\\\"id\\\":\\\"6ff2f106-f2cc-43ac-8d99-10bc0d6c46e8\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"registryCode\\\":\\\"TR-KARNATAKA-000001\\\",\\\"templeName\\\":\\\"Sri Vishnu Saraswathy Temple\\\",\\\"series\\\":\\\"PRS-2026\\\",\\\"seq\\\":3,\\\"number\\\":\\\"TR-KARNATAKA-000001/PRS-2026/000003\\\",\\\"requestKey\\\":\\\"ord-WKw"
+  },
+  {
+   "name": "B2 found the Laddu coupon (a batch has been cooked for this serving time)",
+   "ok": true
+  },
+  {
+   "name": "B3 a devotee cancels after cooking began: nothing is owed back",
+   "ok": false,
+   "info": "{\"missing\":[],\"posts\":[{\"status\":200,\"url\":\"/v1/prasada/coupons/cancel\",\"body\":\"{\\\"coupon\\\":{\\\"id\\\":\\\"a1b514c5-18c6-4a36-ba37-859bd724e00d\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"registryCode\\\":\\\"TR-KARNATAKA-000001\\\",\\\"templeName\\\":\\\"Sri Vishnu Saraswathy Temple\\\",\\\"series\\\":\\\"PRS-2026\\\",\\\"seq\\\":2,\\\"number\\\":\\\"TR-KARNATAKA-000001/PRS-2026/000002\\\",\\\"requestKey\\\":\\\"ord-WKw"
+  },
+  {
+   "name": "B4 the temple cannot supply (suspect batch): the full ₹50.00 is owed back even after cooking",
+   "ok": false,
+   "info": "{\"missing\":[],\"posts\":[{\"status\":200,\"url\":\"/v1/prasada/coupons/cancel\",\"body\":\"{\\\"coupon\\\":{\\\"id\\\":\\\"5056d3b1-2622-4c55-853f-065fc0abc519\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"registryCode\\\":\\\"TR-KARNATAKA-000001\\\",\\\"templeName\\\":\\\"Sri Vishnu Saraswathy Temple\\\",\\\"series\\\":\\\"PRS-2026\\\",\\\"seq\\\":4,\\\"number\\\":\\\"TR-KARNATAKA-000001/PRS-2026/000004\\\",\\\"requestKey\\\":\\\"ord-GIV"
+  },
+  {
+   "name": "C1 serving laddu before its batch is released is refused",
+   "ok": true
+  },
+  {
+   "name": "C2 the administrator releases the laddu batch",
+   "ok": true
+  },
+  {
+   "name": "C3 the Distribution Worker serves it",
+   "ok": true
+  },
+  {
+   "name": "D2 the administrator closes today's Pulihora serving time: coupons cancelled and ₹80.00 owed back",
+   "ok": true
+  },
+  {
+   "name": "D3 the closed serving time is no longer offered at the counter",
+   "ok": true
+  },
+  {
+   "name": "E1 a short serving time of the laddu is added (ends in a couple of minutes)",
+   "ok": true
+  },
+  {
+   "name": "E2 the cashier sells 2 boxes for that serving time",
+   "ok": true
+  },
+  {
+   "name": "E3 found the coupon of the short serving time",
+   "ok": true
+  },
+  {
+   "name": "E4 before the service ends there is no \"not collected\" button",
+   "ok": true
+  },
+  {
+   "name": "E5 after the service ended the cashier marks the coupon as not collected (no refund)",
+   "ok": true
+  },
+  {
+   "name": "E6 the cashier is not offered the re-issue (only the Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "E7 the Executive Officer re-issues once for tomorrow",
+   "ok": true
+  },
+  {
+   "name": "E8 the old coupon shows it was re-issued and offers no second re-issue",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "400 https://localhost:8232/v1/prasada/orders",
+  "409 https://localhost:8232/v1/prasada/fulfil"
+ ]
+}

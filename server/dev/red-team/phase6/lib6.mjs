@@ -15,7 +15,7 @@ for (const [k, v] of Object.entries(people6)) { logins[k] = v.login; pw[k] = v.p
 export const results = [], errs = [];
 export const mkCheck = (tag) => (name, ok, info = '') => { results.push({ name, ok: !!ok, ...(ok ? {} : { info: String(info).slice(0, 400) }) }); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : '::' + String(info).slice(0, 200)); };
 export const go = async (p, path) => { await p.goto(path.startsWith('http') ? path : base + path, { waitUntil: 'load' }); await wait(900); };
-export const watch = (p, posts) => p.on('response', async r => { if (r.request().method() === 'POST' && /\/v1\//.test(r.url())) posts.push({ status: r.status(), url: r.url().replace(base, ''), body: (await r.text().catch(() => '')).slice(0, 300) }); });
+export const watch = (p, posts) => p.on('response', async r => { if (r.request().method() === 'POST' && /\/v1\//.test(r.url())) posts.push({ status: r.status(), url: r.url().replace(base, ''), body: (await r.text().catch(() => "")).slice(0, 6000) }); });
 export const finish = async (b, name) => { writeFileSync(new URL(`../../../../red-team/phase6/${name}-report.json`, import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), results, errors: errs.slice(0, 30) }, null, 1));
   console.log(`${results.filter(x => x.ok).length}/${results.length} passed; ${errs.length} unexpected console/network errors`); await b.close(); };
 // Fill one form by its data-form id (inputs, selects, checkboxes, textareas by name), press its submit button and return the /v1 POSTs it caused.
@@ -32,5 +32,5 @@ export const okPost = (r, re) => r.posts.some(x => x.status < 300 && re.test(x.u
 export const forms = p => p.evaluate(() => [...document.querySelectorAll('form[data-form]')].map(f => f.getAttribute('data-form')));
 // Index (for submitForm's nth) of the form with this data-form id inside the section whose text matches the pattern; the visible text of the whole page including drawers.
 export const formIndex = (p, formId, re) => p.evaluate((formId, src) => { const r = new RegExp(src); const all = [...document.querySelectorAll(`form[data-form="${formId}"]`)];
-  return all.findIndex(f => { let n = f; for (let i = 0; i < 5 && n; i++, n = n.parentElement) if (n.tagName === 'SECTION' || n.classList?.contains('pc-col')) return r.test(n.innerText); return false; }); }, formId, re.source);
+  return all.findIndex(f => { let n = f; for (let i = 0; i < 5 && n; i++, n = n.parentElement) if (['TR', 'LI', 'SECTION'].includes(n.tagName) || n.classList?.contains('pc-col')) return r.test(n.innerText); return false; }); }, formId, re.source);
 export const fullText = p => p.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));

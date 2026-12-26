@@ -109,7 +109,7 @@ export function orderPage(v: PrasadaView, templeName: string, o: { modes: string
   const priceOf = (offeringId: string) => v.prices.find(p => p.offering === offeringId)?.rate?.amountMinor ?? null;
   const left = (s: PrasadaView['slots'][number]) => Math.max(0, s.capacity - s.allocated);
   const live = v.module.state === 'active';
-  const givable = v.slots.filter(s => s.status === 'open' && left(s) > 0 && (off(s.offeringId)?.charge !== 'paid' || priceOf(s.offeringId) !== null)).slice(0, 8);
+  const givable = v.slots.filter(s => s.status === 'open' && left(s) > 0 && (off(s.offeringId)?.charge !== "paid" || priceOf(s.offeringId) !== null)).slice(0, 24);
   const rows = givable.map((s, i) => { const of = off(s.offeringId), p = of?.charge === 'paid' ? priceOf(s.offeringId) : null, max = Math.min(left(s), (of as { perReservationLimit?: number } | undefined)?.perReservationLimit ?? 10);
     return `<div class="pc-orderrow" data-order-row="${e(s.offeringName)}"><b>${e(s.offeringName)}</b> <span>${p ? rupees(p) : 'Free'} · ${e(s.start)}–${e(s.end)} · ${left(s)} left</span>` + hidden(`lines.${i}.slot`, s.id) +
       `<label>How many <input name="lines.${i}.quantity" type="number" min="0" max="${max}" value="0" data-order-qty data-price="${p ?? 0}" aria-label="How many ${e(s.offeringName)}"></label></div>`; }).join('');

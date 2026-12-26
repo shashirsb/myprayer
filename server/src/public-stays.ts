@@ -143,7 +143,8 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
         const lines = (body.lines as Record<string, unknown>[]).map(l => ({ slot: l?.slot, quantity: Number(l?.quantity) }));
         const o = await options.prasada.issueOrderPublic(publicOp(action), temple, { lines, requestKey: 'web-' + requestKey });
         for (const c of o.coupons) await mark(temple, 'coupon', c, phone, consentKey);
-        return { order: { number: o.order.orderNumber, totalMinor: o.order.totalMinor }, coupons: o.coupons.map(couponView), replayed: o.replayed };
+        const views = o.coupons.map(couponView);
+        return { order: { number: o.order.orderNumber, totalMinor: o.order.totalMinor }, coupon: views[0]!.id, id: views[0]!.id, number: o.order.orderNumber, status: views[0]!.status, amountMinor: o.order.totalMinor, coupons: views, replayed: o.replayed };
       }
       const r = await options.prasada.issuePublic(publicOp(action), temple, { slot: body.slot, quantity, requestKey: 'web-' + requestKey });
       await mark(temple, 'coupon', r.coupon, phone, consentKey);
