@@ -137,6 +137,7 @@ export type ServiceSlot = {
   entry?: 'open' | 'token' | 'coupon'; session?: string; expectedDevotees?: number;
   headcount?: { id: string; requestKey: string; count: number; at: string; by: string; counter?: string; batches?: { batchId: string; batchCode: string; quantity: number }[] }[];
 };
+export type CancelCause = 'devotee' | 'temple_non_supply' | 'suspect_batch' | 'duplicate_payment';
 export type CouponStatus = 'awaiting_payment' | 'reserved' | 'partially_fulfilled' | 'fulfilled' | 'cancelled' | 'expired';
 export type Coupon = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; series: string; seq: number; number: string;
@@ -144,7 +145,10 @@ export type Coupon = {
   quantity: number; fulfilledQuantity: number; charge: 'free' | 'paid'; unitAmountMinor: number; amountMinor: number; rateId?: string; payment?: RecordedPayment;
   status: CouponStatus; counter?: string; issuedBy: string; issuedRole: string; issuedAt: string; businessDay: string;
   fulfilments: { id: string; requestKey: string; quantity: number; at: string; by: string; counter?: string; batches?: { batchId: string; batchCode: string; quantity: number }[] }[];
-  cancelled?: { at: string; by: string; reason: string; releasedQuantity: number; refundDueMinor: number };
+  cancelled?: { at: string; by: string; reason: string; releasedQuantity: number; refundDueMinor: number; cause?: CancelCause; policy?: string };
+  // Phase 6: a paid or free coupon whose service ended without being collected. No automatic refund; the Executive Officer may approve ONE re-issue.
+  uncollected?: { at: string; by: string; quantity: number; reissued?: { at: string; by: string; reason: string; couponId: string; number: string } };
+  reissueOf?: { couponId: string; number: string; by: string; reason: string };
   paymentExpiresAt?: string; expired?: { at: string; releasedQuantity: number; reason: string };
   // The temple's verified food registration or licence number on the day a PAID coupon was issued (printed on the receipt); absent when none was verified.
   fssaiNumber?: string;

@@ -13,7 +13,7 @@ import { Refusal, Retry, addDays, codePattern, daysBetween, hospitalityCore, ist
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { TempleRecord } from './registry.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
-import type { Coupon, HistoryEntry, HospitalityStore, Offering, ServiceSlot } from './hospitality-store.ts';
+import type { CancelCause, Coupon, HistoryEntry, HospitalityStore, Offering, ServiceSlot } from './hospitality-store.ts';
 import { istDay, shiftOf } from './settlement.ts';
 import { postPayment, postRefundDue } from './hospitality-accounts.ts';
 import { openOrder } from './hospitality-payments.ts';
@@ -452,17 +452,105 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const slot = (await tx.get('slots', current.slotId))!;
         const released = current.quantity - current.fulfilledQuantity;
         if (!await tx.update('slots', slot.id, { version: slot.version }, { allocated: slot.allocated - released, version: slot.version + 1 })) throw new Retry();
-        const refundDueMinor = current.payment && !ended(slot, now) ? released * current.unitAmountMinor : 0;
-        const set = { status: 'cancelled' as const, version: current.version + 1, cancelled: { at, by: op.actor.personId, reason: reason!, releasedQuantity: released, refundDueMinor },
-          history: [...current.history, history(op, at, 'cancelled', { releasedQuantity: released, refundDueMinor })] };
+        // Food cancellation policy v1 (provisional, DD-69): the devotee is refunded in full only before production is committed for the service (a batch exists for it);
+        // when the temple cannot supply, a batch is suspect or a payment was taken twice, the unserved quantity is always refunded in full. Never refunded after the service ends for a devotee's own change of mind.
+        const cause: CancelCause = body.cause === 'temple_non_supply' || body.cause === 'suspect_batch' || body.cause === 'duplicate_payment' ? body.cause : 'devotee';
+        const committed = (await tx.find('batches', { institution: current.institution, slotId: slot.id })).length > 0;
+        const entitled = cause !== 'devotee' || (!committed && !ended(slot, now));
+        const refundDueMinor = current.payment && entitled ? released * current.unitAmountMinor : 0;
+        const set = { status: 'cancelled' as const, version: current.version + 1, cancelled: { at, by: op.actor.personId, reason: reason!, releasedQuantity: released, refundDueMinor, cause, policy: 'food-cancel-v1' },
+          history: [...current.history, history(op, at, 'cancelled', { releasedQuantity: released, refundDueMinor, cause })] };
         if (!await tx.update('coupons', current.id, { version: current.version }, set)) throw new Retry();
         if (refundDueMinor) await postRefundDue(tx, 'prasada', current, refundDueMinor, op.actor.personId, now);
         await tx.append(event(op, 'allowed', place, current.id, { number: current.number, releasedQuantity: released, refundDueMinor, fulfilledQuantity: current.fulfilledQuantity, slot: slot.id,
-          reason: redactText(reason!), businessDay: istDay(now) }));
+          reason: redactText(reason!), cause, committed, businessDay: istDay(now) }));
         return { coupon: { ...current, ...set } as Coupon, replayed: false };
       });
       if (!done.replayed && done.coupon.cancelled?.refundDueMinor && done.coupon.payment?.mode === 'online') await hooks.onCancelled?.(done.coupon);
       return done;
+    },
+
+    // ---- Phase 6: closing a service (kitchen fault, shortage, emergency). Every unserved coupon is cancelled with a full refund for paid ones; free ones carry no money. ----
+    async closeService(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.slot.close');
+      const { temple, place } = await ownTemple(op, [P.configure]);
+      const slot0 = typeof body.slot === 'string' && uuidPattern.test(body.slot) ? await store.get('slots', body.slot) : null;
+      const reason = text(body.reason, 5, 250);
+      if (!slot0 || slot0.institution !== temple.id) return refuse(op, 'slot_not_found', 404, place, temple.id);
+      if (!reason) return refuse(op, 'reason_required', 400, place, slot0.id);
+      const cause: CancelCause = body.cause === 'suspect_batch' ? 'suspect_batch' : 'temple_non_supply';
+      const done = await guarded(op, place, slot0.id, async tx => {
+        const now = tx.now(), at = now.toISOString();
+        const slot = (await tx.get('slots', slot0.id))!;
+        const coupons = (await tx.find('coupons', { institution: temple.id, slotId: slot.id })).filter(c => c.status === 'reserved' || c.status === 'partially_fulfilled' || c.status === 'awaiting_payment');
+        let released = 0, refundMinor = 0, free = 0, paid = 0;
+        for (const c of coupons) {
+          const qty = c.quantity - c.fulfilledQuantity;
+          const refund = c.payment && c.status !== 'awaiting_payment' ? qty * c.unitAmountMinor : 0;
+          const set = { status: 'cancelled' as const, version: c.version + 1, cancelled: { at, by: op.actor.personId, reason, releasedQuantity: qty, refundDueMinor: refund, cause, policy: 'food-cancel-v1' },
+            history: [...c.history, history(op, at, 'cancelled', { releasedQuantity: qty, refundDueMinor: refund, cause, serviceClosed: true })] };
+          if (!await tx.update('coupons', c.id, { version: c.version }, set)) throw new Retry();
+          if (refund) await postRefundDue(tx, 'prasada', c, refund, op.actor.personId, now);
+          released += qty; refundMinor += refund; if (c.charge === 'paid') paid++; else free++;
+        }
+        if (!await tx.update('slots', slot.id, { version: slot.version }, { status: 'closed' as const, allocated: Math.max(slot.allocated - released, 0), version: slot.version + 1,
+          history: [...slot.history, history(op, at, 'closed', { reason: redactText(reason), cause })] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, slot.id, { slot: slot.id, cancelledCoupons: coupons.length, paid, free, releasedQuantity: released, refundDueMinor: refundMinor, cause, reason: redactText(reason) }));
+        return { slot: slot.id, cancelled: coupons.length, paid, free, releasedQuantity: released, refundDueMinor: refundMinor };
+      });
+      return done;
+    },
+
+    // ---- Phase 6: coupons still unused after the service ended are marked Uncollected (no refund). The Executive Officer may approve one re-issue. ----
+    async markUncollected(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.coupon.uncollected');
+      const { coupon, place } = await couponIn(op, body.coupon, P.coupon.cancel);
+      return guarded(op, place, coupon.id, async tx => {
+        const now = tx.now(), at = now.toISOString();
+        const c = (await tx.get('coupons', coupon.id))!;
+        const slot = (await tx.get('slots', c.slotId))!;
+        if (c.uncollected) return { coupon: c, replayed: true };
+        if (c.status !== 'reserved' && c.status !== 'partially_fulfilled') throw new Refusal('not_collectable', 409, { number: c.number });
+        if (!ended(slot, now)) throw new Refusal('service_not_ended', 409, { end: slot.end });
+        const set = { uncollected: { at, by: op.actor.personId, quantity: c.quantity - c.fulfilledQuantity }, version: c.version + 1, history: [...c.history, history(op, at, 'uncollected', { quantity: c.quantity - c.fulfilledQuantity })] };
+        if (!await tx.update('coupons', c.id, { version: c.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, c.id, { number: c.number, uncollectedQuantity: c.quantity - c.fulfilledQuantity }));
+        return { coupon: { ...c, ...set } as Coupon, replayed: false };
+      });
+    },
+    async reissue(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.coupon.reissue');
+      const { temple, place } = await ownTemple(op, [P.configure, ...P.coupon.cancel, P.slips.approveCoupon], true);
+      if (op.actor.assignment?.role !== 'executive-officer') return refuse(op, 'permission_denied', 403, place, temple.id);
+      const old = typeof body.coupon === 'string' && uuidPattern.test(body.coupon) ? await store.get('coupons', body.coupon) : null;
+      const target = typeof body.slot === 'string' && uuidPattern.test(body.slot) ? await store.get('slots', body.slot) : null;
+      const reason = text(body.reason, 5, 250);
+      if (!old || old.institution !== temple.id) return refuse(op, 'coupon_not_found', 404, place, temple.id);
+      if (!reason) return refuse(op, 'reason_required', 400, place, old.id);
+      return guarded(op, place, old.id, async tx => {
+        const now = tx.now(), at = now.toISOString(), today = istDay(now);
+        const c = (await tx.get('coupons', old.id))!;
+        if (!c.uncollected) throw new Refusal('not_uncollected', 409, { number: c.number });
+        if (c.uncollected.reissued) throw new Refusal('already_reissued', 409, { number: c.number });
+        const slot = target ? await tx.get('slots', target.id) : null;
+        if (!slot || slot.institution !== temple.id || slot.status !== 'open' || slot.offeringId !== c.offeringId) throw new Refusal('slot_closed', 409);
+        if (slot.date < today || ended(slot, now)) throw new Refusal('service_window_passed', 409);
+        const qty = c.uncollected.quantity;
+        if (slot.allocated + qty > slot.capacity) throw new Refusal('no_availability', 409, { available: Math.max(slot.capacity - slot.allocated, 0), requested: qty });
+        const series = 'PRS-' + today.slice(0, 4), seq = await tx.nextNumber(temple.id, series);
+        const fresh: Coupon = { ...c, id: randomUUID(), series, seq, number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: 'reissue~' + c.id, slotId: slot.id, date: slot.date, window: slot.start + '–' + slot.end,
+          quantity: qty, fulfilledQuantity: 0, fulfilments: [], amountMinor: 0, unitAmountMinor: 0, status: 'reserved', issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today,
+          ...(c.payment ? { payment: { ...c.payment, amountMinor: 0 } } : {}), uncollected: undefined, cancelled: undefined, basket: undefined,
+          reissueOf: { couponId: c.id, number: c.number, by: op.actor.personId, reason }, history: [history(op, at, 'reissued', { from: c.number, quantity: qty })], version: 1 };
+        delete (fresh as Partial<Coupon>).uncollected; delete (fresh as Partial<Coupon>).cancelled; delete (fresh as Partial<Coupon>).basket;
+        if (!await tx.update('slots', slot.id, { version: slot.version }, { allocated: slot.allocated + qty, version: slot.version + 1 })) throw new Retry();
+        if (await tx.insert('coupons', fresh) === 'duplicate') throw new Refusal('already_reissued', 409);
+        const set = { status: 'cancelled' as const, version: c.version + 1, cancelled: { at, by: op.actor.personId, reason: 'Re-issued once as ' + fresh.number, releasedQuantity: 0, refundDueMinor: 0, cause: 'devotee' as CancelCause, policy: 'food-cancel-v1' },
+          uncollected: { ...c.uncollected, reissued: { at, by: op.actor.personId, reason, couponId: fresh.id, number: fresh.number } }, history: [...c.history, history(op, at, 'reissued', { to: fresh.number })] };
+        if (!await tx.update('coupons', c.id, { version: c.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, fresh.id, { number: fresh.number, reissueOf: c.number, quantity: qty, newRevenueMinor: 0, reason: redactText(reason) }));
+        return { coupon: fresh, previous: c.number };
+      });
     },
 
     // ---- Public read: one temple's open slots for a date with remaining places (no coupon data). ----

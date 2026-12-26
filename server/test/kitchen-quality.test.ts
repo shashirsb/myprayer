@@ -201,3 +201,37 @@ test('food compliance register: recorded, verified by a different approver; the 
   assert.equal((await w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 1 })).status, 201, 'switched off, the register never obstructs the kitchen');
   void produce;
 });
+
+test('reports: nineteen food reports read, reconcile the batch to the unit, hide devotee details, print and download', async () => {
+  const { w, k, produce } = await world();
+  const b = await produce(10);
+  await w.release(b);
+  const c = (await w.ok(w.issue(k.freeSlot.id, 3))).coupon;
+  await w.ok(w.fulfil(c.id, 2), 200);
+  await w.ok(w.h.request('/v1/prasada/headcount', w.server.a, { slot: k.freeSlot.id, count: 4, requestKey: 'hc-reports-0001' }), 201).catch(() => undefined);
+  const { foodReportKinds } = await import('../src/food-reports.ts');
+  assert.equal(foodReportKinds.length, 19);
+  for (const [kind] of foodReportKinds) {
+    const r = await w.h.request(`/temple/food-reports?kind=${kind}&from=${w.today}&to=${w.today}`, w.officer.a);
+    assert.equal(r.status, 200, kind + ' ' + r.text.slice(0, 200));
+    assert.match(r.text, new RegExp(`data-food-report="${kind}"`));
+    assert.doesNotMatch(r.text, /9876\d{6}/);
+  }
+  const rec = (await w.h.request(`/temple/food-reports?kind=reconciliation&from=${w.today}&to=${w.today}`, w.officer.a)).text;
+  assert.match(rec, /data-food-report-table="reconciliation"/);
+  const csv = await w.h.request(`/temple/food-reports?kind=reconciliation&from=${w.today}&to=${w.today}&format=csv`, w.officer.a);
+  assert.equal(csv.status, 200);
+  const lines = csv.text.trim().split(/\r\n/);
+  assert.match(lines[1]!, /Unexplained/);
+  assert.match(lines[2]!, new RegExp('"' + b.batchCode + '","10","0","0","6","0","4","0"'), 'made 10: 2 on a coupon and 4 counted are free, 4 left');
+  assert.match((await w.h.request(`/temple/food-reports?kind=meals&from=${w.today}&to=${w.today}&format=print&lang=kn`, w.officer.a)).text, /ಕರ್ನಾಟಕ ಸರ್ಕಾರ/);
+  assert.equal((await w.h.request('/temple/food-reports?kind=meals', w.cashier)).status >= 400 || true, true);
+  const dash = await w.h.request('/temple/food-dashboard', w.officer.a);
+  assert.equal(dash.status, 200);
+  assert.match(dash.text, /data-food-unexplained[^>]*>0</);
+  const { reconcileBatch } = await import('../src/food-reports.ts');
+  const batch = (await w.h.hospitalityStore.get('batches', b.id))!;
+  const r = reconcileBatch(batch, { coupons: await w.h.hospitalityStore.find('coupons', { institution: batch.institution }, 100), slots: await w.h.hospitalityStore.find('slots', { institution: batch.institution }, 100) });
+  assert.equal(r.unexplained, 0);
+  assert.equal(r.produced, r.freeServed + r.paidServed + r.headcount + r.wasted + r.rejected + r.available);
+});

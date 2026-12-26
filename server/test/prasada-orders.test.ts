@@ -1,6 +1,7 @@
 // Phase 6 multi-item orders: one order, one payment, a coupon per line; online sale only for paid items that were approved for it (EO then DC) and not suspended.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { demoApprover, demoLogin } from '../dev/demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
 let n = 0;
@@ -51,4 +52,54 @@ test('online order: a paid item is sold online only after approval; a basket is 
   assert.equal((await w.h.hospitalityStore.get('coupons', coupons[1]!.id))!.status, 'reserved');
   // Free items are not online-booking items.
   assert.equal((await w.h.request('/v1/accommodation/governance/propose', w.officer.a, { kind: 'online_meal', offering: k.freeSlot.offeringId, enable: true, reason: 'Try free item', requestKey: rk() })).json().error, 'only_paid_items_online');
+});
+
+test('cancellation policy v1: devotee refund only before production; temple causes always refund; closing a service refunds paid and cancels free without money', async () => {
+  const w = await hospitalityWorld({ activate: { prasada: ['a'] } });
+  const k = await w.kitchenSetup('a');
+  const buy = async (qty: number) => (await w.ok(w.issue(k.paidSlot.id, qty, { payment: { mode: 'cash' } }, w.cashier))).coupon;
+  const cancel = (c: { id: string }, body: Record<string, unknown> = {}) => w.h.request('/v1/prasada/coupons/cancel', w.cashier, { coupon: c.id, reason: 'Asked at the counter', ...body });
+  const first = await buy(2);
+  assert.equal((await w.ok(cancel(first), 200)).coupon.cancelled.refundDueMinor, 5000, 'before production: full refund');
+  // Production committed: a devotee's own cancellation is not refunded, a temple cause is.
+  const rice = (await w.ok(w.h.request('/v1/kitchen/ingredients', w.kitchen, { code: 'RICE', name: 'Rice', unit: 'g' }))).ingredient;
+  await w.ok(w.h.request('/v1/kitchen/lots', w.kitchen, { ingredient: rice.id, lotCode: 'R-1', supplier: 'Synthetic Stores', quantity: 100000, expiresOn: w.day(5) }));
+  const plan = (await w.ok(w.h.request('/v1/kitchen/plans', w.kitchen, { slot: k.paidSlot.id, shift: 'midday', plannedQty: 10, menu: [{ ingredient: rice.id, perUnit: 100 }] }))).plan;
+  await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 5 }));
+  const second = await buy(2), third = await buy(1);
+  const own = (await w.ok(cancel(second), 200)).coupon.cancelled;
+  assert.deepEqual([own.refundDueMinor, own.cause, own.policy], [0, 'devotee', 'food-cancel-v1']);
+  const temple = (await w.ok(cancel(third, { cause: 'suspect_batch' }), 200)).coupon.cancelled;
+  assert.deepEqual([temple.refundDueMinor, temple.cause], [2500, 'suspect_batch']);
+  // Closing the service cancels what is left; free coupons carry no money.
+  const open1 = await buy(3), freeC = (await w.ok(w.issue(k.freeSlot.id, 2))).coupon;
+  const closed = await w.ok(w.h.request('/v1/prasada/slots/close', w.officer.a, { slot: k.paidSlot.id, reason: 'Kitchen fire, no food can be served' }), 200);
+  assert.equal(closed.refundDueMinor, 7500);
+  assert.equal((await w.h.hospitalityStore.get('coupons', open1.id))!.cancelled!.refundDueMinor, 7500);
+  assert.equal((await w.h.request('/v1/prasada/slots/close', w.officer.a, { slot: k.freeSlot.id })).json().error, 'reason_required');
+  const f = await w.ok(w.h.request('/v1/prasada/slots/close', w.officer.a, { slot: k.freeSlot.id, reason: 'No volunteers today' }), 200);
+  assert.deepEqual([f.free, f.refundDueMinor], [1, 0]);
+  assert.equal((await w.h.hospitalityStore.get('coupons', freeC.id))!.status, 'cancelled');
+  assert.equal((await w.issue(k.paidSlot.id, 1, { payment: { mode: 'cash' } }, w.cashier)).json().error, 'slot_closed');
+});
+
+test('uncollected: marked only after the service ends, no refund, the EO re-issues once with no new revenue', async () => {
+  const w = await hospitalityWorld({ activate: { prasada: ['a'] } });
+  const k = await w.kitchenSetup('a');
+  const c = (await w.ok(w.issue(k.paidSlot.id, 2, { payment: { mode: 'cash' } }, w.cashier))).coupon;
+  const next = (await w.ok(w.h.request('/v1/prasada/slots', w.officer.a, { offering: k.paid.id, date: w.day(1), start: '06:00', end: '22:00', capacity: 20 }))).slot;
+  assert.equal((await w.h.request('/v1/prasada/coupons/uncollected', w.cashier, { coupon: c.id })).json().error, 'service_not_ended');
+  w.h.advance(20 * 3_600_000);
+  w.h.resetSessions();
+  const cashier = await w.h.signIn(demoLogin, 'cashier@temple-a'), officer = await w.h.signIn(demoLogin, 'executive-officer@temple-a'), eo = await w.h.signIn(demoApprover, 'appointed-administrator@temple-a');
+  const marked = await w.ok(w.h.request('/v1/prasada/coupons/uncollected', cashier, { coupon: c.id }), 200);
+  assert.equal(marked.coupon.uncollected.quantity, 2);
+  assert.equal(marked.coupon.status, 'reserved', 'no automatic refund or cancellation');
+  assert.equal((await w.h.request('/v1/prasada/coupons/reissue', cashier, { coupon: c.id, slot: next.id, reason: 'Devotee was ill' })).status, 403);
+  const again = await w.ok(w.h.request('/v1/prasada/coupons/reissue', officer, { coupon: c.id, slot: next.id, reason: 'Devotee was ill' }), 201);
+  assert.equal(again.coupon.amountMinor, 0);
+  assert.equal(again.coupon.reissueOf.number, c.number);
+  const old = (await w.h.hospitalityStore.get('coupons', c.id))!;
+  assert.deepEqual([old.status, old.cancelled!.refundDueMinor, old.uncollected!.reissued!.number], ['cancelled', 0, again.coupon.number]);
+  assert.equal((await w.h.request('/v1/prasada/coupons/reissue', officer, { coupon: c.id, slot: next.id, reason: 'Second try' })).json().error, 'already_reissued');
 });
