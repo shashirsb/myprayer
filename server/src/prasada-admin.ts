@@ -72,7 +72,7 @@ export function todayBoard(v: PrasadaView, crew: Crew) {
 }
 
 // ---- Items and prices ----
-export type OnlineGov = { personId: string; changes: { id: string; kind: string; subject: string; status: string; proposedBy: string; reason: string; payload: Record<string, unknown>; rejected?: { reason: string } }[]; can: { proposeMeal: boolean; eo: boolean; dc: boolean } };
+export type OnlineGov = { personId: string; tariffRoute?: 'eo_final' | 'eo_then_dc'; changes: { id: string; kind: string; subject: string; status: string; proposedBy: string; reason: string; payload: Record<string, unknown>; effectiveFrom?: string; rejected?: { reason: string } }[]; can: { proposeMeal: boolean; eo: boolean; dc: boolean } };
 export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen = '', gov: OnlineGov | null = null) {
   const r = hospitalityRoles(crew.eoFinal, 'prasada');
   const offerings = v.offerings.filter(o => o.status === 'active');
@@ -82,6 +82,31 @@ export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen
     form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Item', chosen && paid.some(x => x[0] === chosen) ? paid : unpriced.length ? unpriced : paid, chosen || undefined) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') +
       input('effectiveFrom', 'From (IST)', `type="date" required value="${e(v.today)}"`) + input('reason', 'Why this price', 'minlength="5" maxlength="250" required value="Price for the counter."'), 'Send price for approval') +
     '<p class="pa-lead">A different person approves the price. Until then coupons for it cannot be given.</p>' + peopleCards('Who approves it', r.rateApprover, crew.people, { skipYou: true }), 'data-pa="price" id="price"') : '';
+  // Governed route (Phase 6 pilot, set by the District Commissioner): administrator proposes, Executive Officer reviews, District Commissioner approves, with a reference.
+  const governed = gov?.tariffRoute === 'eo_then_dc';
+  const tariffAsks = (gov?.changes ?? []).filter(c => c.kind === 'meal_tariff');
+  const tariffDecide = (c: { id: string; status: string }) => ['approve', 'reject'].map(d => form('/v1/accommodation/governance/decide', 'tariff-' + d, hidden('change', c.id) + hidden('decision', d) + hidden('returnTo', 'prasada') +
+    (d === 'approve' ? input('reference', c.status === 'eo_approved' ? 'Approval or departmental order reference' : 'Approval reference (optional)', `minlength="3" maxlength="60"${c.status === 'eo_approved' ? ' required' : ''}`) : '') +
+    reason(d === 'approve' ? 'Why you approve' : 'Why you turn it down'), d === 'approve' ? 'Approve' : 'Turn down', d !== 'approve')).join('');
+  const tariffRows = tariffAsks.filter(c => c.status === 'proposed' || c.status === 'eo_approved' || c.status === 'rejected').map(c => {
+    const p = c.payload as { offeringName?: string; amountMinor?: number; reference?: string };
+    const mine = c.proposedBy === gov?.personId;
+    const act = c.status === 'proposed' && gov?.can.eo && !mine ? tariffDecide(c) : c.status === 'eo_approved' && gov?.can.dc && !mine ? tariffDecide(c) : c.status === 'rejected' ? '<small>Turned down. Ask again with the change needed.</small>' : '<small>Waiting for approval.</small>';
+    return [`<b>${e(p.offeringName ?? '')}</b> ${rupees(Number(p.amountMinor ?? 0))} from ${e(c.effectiveFrom ?? '')}<br><small>Reference ${e(p.reference ?? '')}</small>`,
+      c.status === 'proposed' ? chip('Waiting for the Executive Officer', 'warn') : c.status === 'eo_approved' ? chip('Waiting for the District Commissioner', 'warn') : chip('Turned down', 'danger'), act];
+  });
+  const governedForm = governed && gov?.can.proposeMeal && paid.length ? card('Ask for a price', form('/v1/accommodation/governance/propose', 'meal-tariff-ask', hidden('kind', 'meal_tariff') + hidden('returnTo', 'prasada') + hidden('requestKey', 'tariff-' + randomUUID()) +
+    select('offering', 'Item', chosen && paid.some(x => x[0] === chosen) ? paid : paid, chosen || undefined) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') + input('effectiveFrom', 'From (IST)', `type="date" required value="${e(v.today)}"`) +
+    input('reference', 'Approval or departmental order reference', 'minlength="3" maxlength="60" required') + input('reason', 'Why this price', 'minlength="5" maxlength="250" required'), 'Send price for approval') +
+    '<p class="pa-lead">This temple approves prices in three steps: you ask, the Executive Officer reviews, the District Commissioner approves. A price already paid for keeps the price it was bought at.</p>', 'data-pa="governed-price" id="price"') : '';
+  const governedList = governed && tariffRows.length ? card('Prices waiting', table({ caption: 'Prices in the three-step approval', head: ['Price', 'Where it stands', 'What you can do'], rows: tariffRows, attrs: 'data-tariff-asks', empty: '' }), 'data-pa="tariff-list"') : '';
+  const routeAsk = (gov?.changes ?? []).find(c => c.kind === 'tariff_route' && (c.status === 'proposed' || c.status === 'eo_approved'));
+  const routeNext = governed ? 'eo_final' : 'eo_then_dc';
+  const routeCard = gov && (gov.can.eo || gov.can.dc) ? card('How prices are approved', `<p class="pa-lead" data-tariff-route="${e(gov.tariffRoute ?? 'eo_final')}">${governed ? 'Three steps: the administrator asks, the Executive Officer reviews, the District Commissioner approves, with a reference.' : 'Two steps: the administrator asks and the Executive Officer decides (the District Commissioner only above the limit).'}</p>` +
+    (routeAsk ? `<p>${chip(routeAsk.status === 'proposed' ? 'Waiting for the Executive Officer' : 'Waiting for the District Commissioner', 'warn')} A change to ${(routeAsk.payload as { route?: string }).route === 'eo_then_dc' ? 'three steps' : 'two steps'}.</p>` +
+      (routeAsk.status === 'eo_approved' && gov.can.dc ? tariffDecide(routeAsk) : routeAsk.status === 'proposed' && gov.can.eo && routeAsk.proposedBy !== gov.personId ? tariffDecide(routeAsk) : '')
+      : gov.can.eo ? form('/v1/accommodation/governance/propose', 'tariff-route-ask', hidden('kind', 'tariff_route') + hidden('route', routeNext) + hidden('returnTo', 'prasada') + hidden('requestKey', 'route-' + randomUUID()) +
+        input('reason', 'Why change it', 'minlength="5" maxlength="250" required'), routeNext === 'eo_then_dc' ? 'Ask for three-step price approval' : 'Ask to go back to two steps', true) : ''), 'data-pa="tariff-route"') : '';
   const all = table({ caption: 'All items', head: ['Item', 'Counted as', 'Given as', 'Most on one coupon', 'Price', 'Where it stands', 'Next step'], numeric: [3],
     rows: v.offerings.map(o => { const s = standing(v, o);
       const times = v.can.configure || v.can.stock ? `<a href="${e(timesUrl)}">Serving times</a>` : '';
@@ -120,7 +145,7 @@ export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen
   });
   const online = gov && (gov.can.proposeMeal || gov.can.eo || gov.can.dc) && onlineRows.length ? card('Selling paid items online', `<p class="pa-lead">A paid item is sold online only when the Executive Officer and then the District Commissioner have approved it, and the temple's Online Booking is open. The Executive Officer can pause it at once. Free meals and free prasada are never sold online.</p>` +
     table({ caption: 'Online sale', head: ['Item', 'Where it stands', 'What you can do'], rows: onlineRows, attrs: 'data-online-meals', empty: 'No paid items yet.' }), 'data-pa="online-meals"') : '';
-  const body = `<div class="pa-page">${priceForm}${card('All items', all)}${online}${shelf}${add}</div>`;
+  const body = `<div class="pa-page">${governed ? governedForm : priceForm}${governedList}${card('All items', all)}${routeCard}${online}${shelf}${add}</div>`;
   return drawer({ id: 'prasada-items-title', title: 'Items and prices', subtitle: 'Everything the counter gives out, and the one thing each needs next. ' + templeName, close: prasadaUrl, back: prasadaUrl, backLabel: 'Today', body });
 }
 

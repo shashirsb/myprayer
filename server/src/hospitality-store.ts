@@ -42,6 +42,7 @@ export type RateRevision = {
   reason: string; status: 'pending' | 'approved' | 'rejected'; pending?: true; proposedBy: string; proposedAt: string;
   decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; synthetic?: boolean;
   aboveLimit?: true;   // set on a view only: above the viewer's limit, so the Executive Officer decides it
+  via?: 'governance';   // approved through the Executive Officer then District Commissioner route (Phase 6 pilot)
 };
 
 // ---- Accommodation ----
@@ -64,12 +65,12 @@ export type RoomNight = { key: string; institution: string; roomTypeId: string; 
 export type CancelRules = { beforeArrivalDay: 'full' | 'none'; arrivalDay: 'full' | 'none'; noShow: 'full' | 'none'; templeBeforeCheckIn: 'full'; templeInterrupt: 'unused'; earlyDeparture: 'none' | 'unused';
   ladderEnabled: boolean; ladder: { minDaysBefore: number; refundPercent: number }[] };
 export const defaultCancelRules: CancelRules = { beforeArrivalDay: 'full', arrivalDay: 'none', noShow: 'none', templeBeforeCheckIn: 'full', templeInterrupt: 'unused', earlyDeparture: 'none', ladderEnabled: false, ladder: [] };
-export type StayChangeKind = 'online' | 'online_meal' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits';
+export type StayChangeKind = 'online' | 'online_meal' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits' | 'meal_tariff' | 'tariff_route';
 export type StayChange = {
   id: string; institution: string; jurisdiction?: string; kind: StayChangeKind; subject: string; requestKey: string; payload: Record<string, unknown>;
   status: 'proposed' | 'eo_approved' | 'approved' | 'rejected' | 'withdrawn' | 'used' | 'superseded';
   proposedBy: string; proposedAt: string; reason: string; ownByEo?: true; needsDc: boolean; effectiveFrom?: string; version?: number;
-  eo?: { by: string; at: string; reason: string }; dc?: { by: string; at: string; reason: string }; rejected?: { by: string; at: string; reason: string; stage: 'eo' | 'dc' };
+  eo?: { by: string; at: string; reason: string; reference?: string }; dc?: { by: string; at: string; reason: string; reference?: string }; rejected?: { by: string; at: string; reason: string; stage: 'eo' | 'dc' };
   history: HistoryEntry[]; synthetic?: boolean;
 };
 export type BookingStatus = 'awaiting_payment' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'expired';

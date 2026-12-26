@@ -14,6 +14,8 @@ import type { CancelRules, HospitalityStore, HospitalityTx, RoomType, StayChange
 import { grantedPermissions, placeSeatsFor } from './roles.ts';
 import type { Assignment } from './roles.ts';
 import { istDay } from './settlement.ts';
+import { activeTariffRoute } from './tariff-route.ts';
+export { activeTariffRoute } from './tariff-route.ts';
 
 export const stayProposerRoles = ['accommodation-administrator', 'accommodation-supervisor', 'executive-officer'];
 // Phase 6: the same ask, EO and DC route for putting a paid prasada item online; the prasada administrator (and the kitchen lead who runs it) may ask.
@@ -21,7 +23,8 @@ export const mealProposerRoles = ['prasada-administrator', 'module-supervisor', 
 export const stayDeciderRole = 'executive-officer';
 export const defaultCompLimits = { maxNights: 3, maxValueMinor: 200_000 };
 export type CompLimits = typeof defaultCompLimits;
-const kinds: StayChangeKind[] = ['online', 'online_meal', 'cancel_policy', 'comp_limits', 'complimentary', 'closure', 'deposits', 'channel_limits'];
+const kinds: StayChangeKind[] = ['online', 'online_meal', 'cancel_policy', 'comp_limits', 'complimentary', 'closure', 'deposits', 'channel_limits', 'meal_tariff', 'tariff_route'];
+const mealKinds: StayChangeKind[] = ['online_meal', 'meal_tariff', 'tariff_route'];
 const readPermissions = ['room.booking.read', 'room.booking.write', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read', 'registry.approve'];
 
 // The cancellation policy in force on an IST day: the newest approved version that has started; the built-in pilot default before any is approved.
@@ -110,7 +113,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const a = op.actor.assignment, dc = !!a && grantedPermissions(a).includes('registry.approve');
       const deposit = await activeDeposit(store, temple.id);
       const channel = await activeChannelLimits(store, temple.id, { maxNights: core.policy.accommodation.maxNights, maxRooms: core.policy.accommodation.maxRoomsPerBooking });
-      return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), policy, limits, deposit, channelLimits: { counter: { maxNights: channel.maxNights, maxRooms: channel.maxRooms, advanceDays: core.policy.accommodation.advanceDays } },
+      return { temple: { id: temple.id, name: temple.name }, personId: op.actor.personId, today, changes: changes.map(view), tariffRoute: await activeTariffRoute(store, temple.id), policy, limits, deposit, channelLimits: { counter: { maxNights: channel.maxNights, maxRooms: channel.maxRooms, advanceDays: core.policy.accommodation.advanceDays } },
         facilities: facilities.filter(f => f.status === 'active').map(f => ({ id: f.id, name: f.name })),
         roomTypes: roomTypes.filter(r => r.status === 'active').map(r => ({ id: r.id, name: r.name, facility: facilities.find(f => f.id === r.facilityId)?.name ?? '', online: r.online ?? { enabled: false }, charge: r.charge, maxGuests: r.maxGuests })),
         can: { propose: seatsWith(op, temple.id, stayProposerRoles).length > 0, proposeMeal: seatsWith(op, temple.id, mealProposerRoles).length > 0, eo: isEo, dc } };
@@ -125,7 +128,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         const temple = await options.registry?.temple?.(c.institution);
         if (!temple) { console.error('dc_stay_queue_skip', c.id, 'temple_not_found', c.institution); continue; }
         if (!core.decide(op, 'registry.approve', { id: temple.stateScope, jurisdiction: temple.jurisdiction }, { initiatorPersonId: c.proposedBy, amountMinor: 0 })) { console.error('dc_stay_queue_skip', c.id, 'not_decider', temple.stateScope, temple.jurisdiction, 'actor', op.actor.personId, JSON.stringify({ role: op.actor.assignment?.role, inst: op.actor.assignment?.institution, perms: (op.actor.assignment ? grantedPermissions(op.actor.assignment) : []).filter(x => /registry/.test(x)) })); continue; }
-        const meal = c.kind === 'online_meal' ? await store.get('offerings', c.subject) : null;
+        const meal = c.kind === 'online_meal' || c.kind === 'meal_tariff' ? await store.get('offerings', c.subject) : null;
         const rt = c.kind === 'online' || c.kind === 'complimentary' ? await store.get('roomTypes', c.kind === 'online' ? c.subject : String(c.payload.roomType ?? '')) : null;
         out.push({ ...view(c), templeName: temple.name, subjectName: meal?.name ?? rt?.name ?? '' });
       }
@@ -137,7 +140,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const op = await operation(session, 'stay.governance.propose');
       const { temple, place } = await core.ownTemple(op, readPermissions, true);
       const kind = kinds.find(k => k === body.kind);
-      const seats = seatsWith(op, temple.id, kind === 'online_meal' ? mealProposerRoles : stayProposerRoles);
+      const seats = seatsWith(op, temple.id, kind && mealKinds.includes(kind) ? mealProposerRoles : stayProposerRoles);
       if (!seats.length) return refuse(op, 'permission_denied', 403, place, temple.id);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       const reason = text(body.reason, 5, 250);
@@ -147,7 +150,21 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const own = seats.some(s => s.role === stayDeciderRole);
       const today = istDay(op.at), at = op.at.toISOString(), by = op.actor.personId;
       let subject = '', payload: Record<string, unknown> = {}, effectiveFrom: string | undefined, needsDc = true;
-      if (kind === 'online_meal') {
+      if (kind === 'tariff_route') {
+        const route = body.route === 'eo_then_dc' || body.route === 'eo_final' ? body.route : null;
+        if (!route) return refuse(op, 'invalid_setting', 400, place, temple.id);
+        if (route === await activeTariffRoute(store, temple.id)) return refuse(op, 'setting_unchanged', 409, place, temple.id);
+        subject = 'tariff_route:prasada'; payload = { module: 'prasada', route };
+      } else if (kind === 'meal_tariff') {
+        const o = typeof body.offering === 'string' && uuidPattern.test(body.offering) ? await store.get('offerings', body.offering) : null;
+        if (!o || o.institution !== temple.id || o.status !== 'active') return refuse(op, 'offering_not_found', 404, place, temple.id);
+        if (o.charge !== 'paid') return refuse(op, 'free_target_has_no_rate', 400, place, o.id);
+        if (await activeTariffRoute(store, temple.id) !== 'eo_then_dc') return refuse(op, 'tariff_route_is_eo_final', 409, place, o.id);
+        const amountMinor = Math.round(Number(body.amount) * 100), effective = validDay(body.effectiveFrom) ? body.effectiveFrom : null, reference = text(body.reference, 3, 60);
+        const bad = !Number.isFinite(amountMinor) || amountMinor <= 0 || amountMinor > 10_000_000 ? 'invalid_amount' : !effective || effective < today ? 'invalid_effective_date' : !reference ? 'reference_required' : null;
+        if (bad) return refuse(op, bad, 400, place, o.id, { field: bad });
+        effectiveFrom = effective!; subject = o.id; payload = { offering: o.id, offeringName: o.name, amountMinor, reference };
+      } else if (kind === 'online_meal') {
         const o = typeof body.offering === 'string' && uuidPattern.test(body.offering) ? await store.get('offerings', body.offering) : null;
         if (!o || o.institution !== temple.id || o.status !== 'active') return refuse(op, 'offering_not_found', 404, place, temple.id);
         // Only paid prasada goes online (free Annadanam and free prasada never depend on Online Booking).
@@ -223,7 +240,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         payload = { roomType: rt.id, roomTypeName: rt.name, rooms, guests, checkIn, checkOut, nights, guestName, guestPhone: phone, beneficiary, concession, percent, fullMinor: full, valueMinor };
       }
       return guarded(op, place, subject, async tx => {
-        await activeIn(tx, temple.id, kind === 'online_meal' ? 'prasada' : 'accommodation', ['suspended']);
+        await activeIn(tx, temple.id, mealKinds.includes(kind) ? 'prasada' : 'accommodation', ['suspended']);
         const open = (await tx.find('stayChanges', { institution: temple.id, kind, subject })).find(c => c.status === 'proposed' || c.status === 'eo_approved');
         if (open && kind !== 'complimentary' && kind !== 'closure') throw new Refusal('change_pending', 409);
         const [again] = await tx.find('stayChanges', { institution: temple.id, requestKey });
@@ -261,17 +278,20 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         }
       }
       if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, found.id);
+      // A price on the governed route carries an approval or departmental order reference at the District Commissioner's step (and the Executive Officer may add one).
+      const reference = text(body.reference, 3, 60);
+      if (found.kind === 'meal_tariff' && stage === 'dc' && decision === 'approve' && !reference) return refuse(op, 'reference_required', 400, place, found.id);
       const at = op.at.toISOString(), by = op.actor.personId;
       return guarded(op, place, found.id, async tx => {
-        await activeIn(tx, temple.id, found.kind === 'online_meal' ? 'prasada' : 'accommodation', ['suspended']);
+        await activeIn(tx, temple.id, mealKinds.includes(found.kind) ? 'prasada' : 'accommodation', ['suspended']);
         const cur = await tx.get('stayChanges', found.id);
         if (!cur || cur.status !== found.status) throw new Refusal('change_already_decided', 409);
         const history = [...cur.history, entry(op, at, `${stage}_${decision}`)];
         let set: Partial<StayChange>;
         let final = false;
         if (decision === 'reject') set = { status: 'rejected', rejected: { by, at, reason, stage }, history };
-        else if (stage === 'eo') { final = !cur.needsDc; set = { status: final ? 'approved' : 'eo_approved', eo: { by, at, reason }, history }; }
-        else { final = true; set = { status: 'approved', dc: { by, at, reason }, history }; }
+        else if (stage === 'eo') { final = !cur.needsDc; set = { status: final ? 'approved' : 'eo_approved', eo: { by, at, reason, ...(reference ? { reference } : {}) }, history }; }
+        else { final = true; set = { status: 'approved', dc: { by, at, reason, ...(reference ? { reference } : {}) }, history }; }
         if (!await tx.update('stayChanges', cur.id, { status: cur.status }, set)) throw new Refusal('change_already_decided', 409);
         if (final && cur.kind === 'online') {
           const rt = (await tx.get('roomTypes', cur.subject))!;
@@ -280,6 +300,13 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         if (final && cur.kind === 'online_meal') {
           const o = (await tx.get('offerings', cur.subject))!;
           if (!await tx.update('offerings', o.id, {}, { online: { enabled: cur.payload.enable === true, decidedAt: at } })) throw new Refusal('concurrent_change', 409);
+        }
+        if (final && cur.kind === 'meal_tariff') {
+          // The approved price joins the same rate history as every other price: it keeps who proposed, who reviewed, who approved and the reference.
+          const o = (await tx.get('offerings', cur.subject))!;
+          if (await tx.insert('rates', { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, module: 'prasada', target: o.id, targetName: o.name, amountMinor: Number(cur.payload.amountMinor),
+            effectiveFrom: cur.effectiveFrom!, reason: cur.reason, status: 'approved', via: 'governance', proposedBy: cur.proposedBy, proposedAt: cur.proposedAt, decidedBy: by, decidedAt: at,
+            decisionReason: reason, authorityReference: reference ?? String(cur.payload.reference ?? ''), ...(cur.synthetic ? { synthetic: true } : {}) }) === 'duplicate') throw new Refusal('rate_already_pending', 409);
         }
         if (final && cur.kind === 'cancel_policy') {
           for (const old of (await tx.find('stayChanges', { institution: temple.id, kind: 'cancel_policy', status: 'approved' })).filter(o => o.id !== cur.id && o.effectiveFrom === cur.effectiveFrom))
