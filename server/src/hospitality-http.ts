@@ -144,6 +144,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/kitchen/plans': async (h, s, b) => { const plan = await h.kitchen.createPlan(s, b); return ok(201, { plan, drawerUrl: planUrl(plan.id) }); },
   '/v1/kitchen/batches': async (h, s, b) => { const batch = await h.kitchen.produce(s, b); return ok(201, { batch, drawerUrl: planUrl(batch.planId) }); },
   '/v1/kitchen/wastage': async (h, s, b) => { const batch = await h.kitchen.recordWastage(s, b); return ok(200, { batch, drawerUrl: planUrl(batch.planId) }); },
+  '/v1/kitchen/quality': async (h, s, b) => { const batch = await h.kitchen.quality(s, b); return ok(200, { batch, drawerUrl: planUrl(batch.planId) }); },
   '/v1/kitchen/plans/close': async (h, s, b) => { const plan = await h.kitchen.closePlan(s, b); return ok(200, { plan, drawerUrl: planUrl(plan.id) }); },
   // Online payments (staff side; the provider callback is a separate server-to-server route)
   '/v1/hospitality/payments/simulate': async (h, s, b) => {

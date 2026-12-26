@@ -169,10 +169,10 @@ test('kitchen: lots are received and used earliest-expiry first; a plan sets the
   assert.equal((await w.h.request('/v1/kitchen/plans', w.kitchen, { slot: k.freeSlot.id, shift: 'midday', plannedQty: 8, menu: [{ ingredient: rice.id, perUnit: 1 }] })).json().error, 'plan_already_exists');
   assert.equal((await w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 9 })).json().error, 'exceeds_plan');
   // 5 units × 150 g = 750 g rice: all from the earliest lot (1000 g).
-  const b1 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 5 }))).batch;
+  const b1 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 5 }))).batch; await w.release(b1);
   assert.deepEqual(b1.lotsUsed.map((l: { lotCode: string; quantity: number }) => l.lotCode + ':' + l.quantity).sort(), ['D-1:250', 'R-EARLY:750']);
   // 3 more × 150 g = 450 g: 250 g left in R-EARLY, then 200 g from R-LATE.
-  const b2 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 3 }))).batch;
+  const b2 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 3 }))).batch; await w.release(b2);
   assert.deepEqual(b2.lotsUsed.filter((l: { ingredientId: string }) => l.ingredientId === rice.id).map((l: { lotCode: string; quantity: number }) => l.lotCode + ':' + l.quantity), ['R-EARLY:250', 'R-LATE:200']);
   assert.match(b1.batchCode, /^B-\d{8}-\d{3}$/);
   const lots = await w.h.hospitalityStore.find('lots', { institution: w.temple('a') });
@@ -191,9 +191,9 @@ test('kitchen: serving draws from batches first-expiring first; a passed best-be
   const plan = (await w.ok(w.h.request('/v1/kitchen/plans', w.kitchen, { slot: k.freeSlot.id, shift: 'midday', plannedQty: 10, menu: [{ ingredient: rice.id, perUnit: 100 }] }))).plan;
   const c1 = (await w.ok(w.issue(k.freeSlot.id, 4))).coupon;
   assert.equal((await w.fulfil(c1.id, 1)).json().error, 'no_produced_stock', 'a planned slot serves only produced food');
-  const b1 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 3 }))).batch;
+  const b1 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 3 }))).batch; await w.release(b1);
   w.h.advance(60 * 60_000);
-  const b2 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 4 }))).batch;
+  const b2 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 4 }))).batch; await w.release(b2);
   const served = await w.ok(w.fulfil(c1.id, 4), 200);
   const drawn = served.coupon.fulfilments[0].batches.map((x: { batchCode: string; quantity: number }) => x.batchCode + ':' + x.quantity);
   assert.deepEqual(drawn, [b1.batchCode + ':3', b2.batchCode + ':1']);

@@ -1,7 +1,8 @@
 // Shared synthetic world for the accommodation and prasada tests: the demo handler on a fixed clock (10:00 IST), signed-in personas per
 // role and temple, module activation through the two-person Ministry decision, and setup helpers that go through the real endpoints.
 import assert from 'node:assert/strict';
-import { demoAccommodationSupervisor, demoApprover, demoLogin, demoRegistryApprover, demoRegistryOperator } from '../dev/demo.ts';
+import { demoAccommodationSupervisor, demoApprover, demoLogin, demoModuleAdmin, demoRegistryApprover, demoRegistryOperator } from '../dev/demo.ts';
+import { assignmentFor } from '../dev/roster.ts';
 import { addDays } from '../src/hospitality-core.ts';
 import { istDay } from '../src/settlement.ts';
 import { harness } from './demo-harness.ts';
@@ -77,6 +78,15 @@ export async function hospitalityWorld(options: { env?: Record<string, string>; 
     requestKey: next('acm'), roomType, checkIn: today, checkOut: day(1), rooms: 1, guests: 2, guest: { name: 'Synthetic Pilgrim Rao', phone: '9000012345' },
     payment: { mode: 'cash' }, ...fields });
   // A free offering (limit 5) and a paid one (limit 10, ₹25 approved from today), each with a slot today 06:00–22:00 (capacity 10).
+  // Phase 6: a produced batch is served only after someone other than its cook releases it (the officer ticks every check).
+  let verifierSession = '';
+  // A second person who holds slot.configure (the module's administrator seat at temple A): verifies and decides, never the cook.
+  const verifier = async () => { if (!verifierSession) {
+    const place = { institution: 'syn-temple-a', jurisdiction: 'syn-dist-1' };
+    const a = { ...assignmentFor('module-supervisor', place, h.clock().getTime(), true), id: 'module-supervisor@verifier' };
+    h.accounts.get(demoModuleAdmin)!.assignments.push(a); minute();
+    verifierSession = await h.signIn(demoModuleAdmin, a.id); } return verifierSession; };
+  const release = async (batch: { id: string }, who?: string, extra: Record<string, unknown> = {}) => ok(h.request('/v1/kitchen/quality', who ?? await verifier(), { batch: batch.id, action: 'release', checks: { 0: 'on', 1: 'on', 2: 'on' }, lab: 'not_required', ...extra }), 200);
   const kitchenSetup = async (t: T = 'a', capacity = 10) => {
     const free = (await ok(h.request('/v1/prasada/offerings', officer[t], { code: 'ANNA-' + (++k), name: 'Anna dana lunch', kind: 'meal', unit: 'plate', charge: 'free', perReservationLimit: 5 }))).offering;
     const paid = (await ok(h.request('/v1/prasada/offerings', officer[t], { code: 'LADDU-' + (++k), name: 'Laddu prasada', kind: 'prasada', unit: 'packet', charge: 'paid', perReservationLimit: 10 }))).offering;
@@ -91,5 +101,5 @@ export async function hospitalityWorld(options: { env?: Record<string, string>; 
     h.request('/v1/prasada/fulfil', who, { coupon, requestKey: next('srv'), ...(quantity === undefined ? {} : { quantity }), ...fields });
   const hospitalityEvents = async () => (await h.events()).filter(e => /^(accommodation|prasada|hospitality)\./.test(e.action));
   return { h, minute, operator, approver, approverDist2, officer, desk, rateApprover, selfRateApprover, supervisor, selfSupervisor, kitchen, server, cashier, housekeeper, gate, auditor,
-    ministryFinance, temple, code, today, day, setModule, next, ok, proposeRate, approveRate, rooms, book, kitchenSetup, issue, fulfil, hospitalityEvents };
+    ministryFinance, temple, code, today, day, setModule, next, ok, proposeRate, approveRate, rooms, book, kitchenSetup, issue, fulfil, hospitalityEvents, release, verifier };
 }

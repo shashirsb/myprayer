@@ -55,7 +55,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         : !Number.isInteger(limit) || limit < 1 || limit > policy.prasada.maxPerCoupon ? 'invalid_limit' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
       const offering: Offering = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, name: name!, kind: kind!, unit: unit!, charge: charge!,
-        perReservationLimit: limit, status: 'active', createdBy: op.actor.personId, createdAt: op.at.toISOString(), ...synthetic(op) };
+        perReservationLimit: limit, status: 'active', ...(body.labRequired === true || body.labRequired === 'on' ? { labRequired: true } : {}), createdBy: op.actor.personId, createdAt: op.at.toISOString(), ...synthetic(op) };
       return guarded(op, place, offering.id, async tx => {
         await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
         if (await tx.insert('offerings', offering) === 'duplicate') throw new Refusal('code_taken', 409);

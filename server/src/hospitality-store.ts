@@ -116,6 +116,8 @@ export type RoomBlock = {
 export type Offering = {
   id: string; institution: string; jurisdiction?: string; code: string; name: string; kind: 'prasada' | 'meal'; unit: string; charge: 'free' | 'paid'; perReservationLimit: number;
   status: 'active' | 'retired'; createdBy: string; createdAt: string; synthetic?: boolean;
+  // Phase 6: a batch of this item cannot be released until a laboratory result of 'passed' is recorded (set from an approved policy, never assumed).
+  labRequired?: boolean;
 };
 // Service slot: one offering on one IST date and time window, with its capacity (stock). allocated + 0 never exceeds capacity.
 export type ServiceSlot = {
@@ -176,6 +178,14 @@ export type ProductionBatch = {
   id: string; institution: string; jurisdiction?: string; planId: string; slotId: string; batchCode: string; producedQty: number; servedQty: number; wastedQty: number;
   bestBefore: string; lotsUsed: { lotId: string; lotCode: string; ingredientId: string; quantity: number; expiresOn: string }[]; producedBy: string; producedAt: string;
   wastage: { quantity: number; reason: string; by: string; at: string }[]; version: number; synthetic?: boolean;
+  // Phase 6 quality release: a batch cannot be served or sold until a named verifier, other than its producer, releases it. A batch recorded
+  // before this existed has no `quality` and counts as released. Taste and visual checks are operational checks, never proof of safety.
+  quality?: BatchQuality;
+};
+export type BatchQuality = {
+  status: 'pending_release' | 'released' | 'held' | 'rejected' | 'disposed'; checks?: { item: string; pass: boolean }[]; lab?: 'not_required' | 'pending' | 'passed' | 'failed';
+  verifiedBy?: string; verifiedAt?: string; heldBy?: string; heldAt?: string; holdReason?: string; outcome?: string;
+  trail: { at: string; by: string; action: string; reason?: string; detail?: Record<string, unknown> }[];
 };
 
 // ---------------- Online payments (src/hospitality-payments.ts) ----------------
