@@ -1028,6 +1028,44 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Cancel coupon', kind: 'Modify', anyOf: ['meal.fulfil', 'ticket.issue'] },
     { label: 'Check stock and refund', kind: 'View', anyOf: ['meal.fulfil', 'ticket.issue'] },
   ],
+  'Batch release': [
+    { label: 'Release or hold', kind: 'Modify', anyOf: ['meal.hygiene.record', 'slot.configure'] },
+    { label: 'Check served coupons', kind: 'View', anyOf: ['meal.fulfil', 'slot.configure'] },
+  ],
+  'Food registration': [
+    { label: 'Record', kind: 'Modify', anyOf: ['slot.configure'] },
+    { label: 'Verify', kind: 'Modify', anyOf: ['tariff.approve'] },
+    { label: 'Settings', kind: 'Modify', anyOf: ['slot.configure'] },
+  ],
+  'Kitchen entry': [
+    { label: 'Record entry', kind: 'Modify', anyOf: ['meal.stock.record', 'meal.hygiene.record'] },
+    { label: 'Record exit', kind: 'Modify', anyOf: ['meal.stock.record', 'meal.hygiene.record'] },
+  ],
+  'Uncollected prasada': [
+    { label: 'Mark uncollected', kind: 'Modify', anyOf: ['meal.fulfil'] },
+    { label: 'Re-issue once', kind: 'Modify', anyOf: ['tariff.approve'] },
+  ],
+  'Shelf life': [
+    { label: 'Propose', kind: 'Modify', anyOf: ['slot.configure'] },
+    { label: 'Decide', kind: 'Modify', anyOf: ['tariff.approve'] },
+  ],
+  'Online sale of a meal': [
+    { label: 'Ask', kind: 'Modify', anyOf: ['slot.configure', 'tariff.propose'] },
+    { label: 'Decide', kind: 'Modify', anyOf: ['tariff.approve'] },
+    { label: 'Pause at once', kind: 'Modify', anyOf: ['tariff.approve'] },
+  ],
+  'Serving time closure': [
+    { label: 'Close', kind: 'Modify', anyOf: ['slot.configure'] },
+    { label: 'Check the refunds', kind: 'View', anyOf: ['slot.configure', 'meal.fulfil'] },
+  ],
+  'Counter order': [
+    { label: 'Take order', kind: 'Modify', anyOf: ['meal.fulfil'] },
+    { label: 'Check the coupons and receipt', kind: 'View', anyOf: ['meal.fulfil'] },
+  ],
+  'Head count': [
+    { label: 'Count', kind: 'Modify', anyOf: ['meal.fulfil'] },
+    { label: 'Check the total', kind: 'View', anyOf: ['meal.fulfil'] },
+  ],
   'Release reservation': [
     { label: 'Release', kind: 'Modify', anyOf: ['ticket.issue'] },
     { label: 'Check slot availability', kind: 'View', anyOf: ['ticket.issue'] },
