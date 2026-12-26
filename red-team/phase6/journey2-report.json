@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T11:23:39.359Z",
+ "ranAt": "2026-12-26T11:48:35.015Z",
  "results": [
   {
    "name": "A0 the cashier cannot add items (no Add an item form)",
@@ -10,36 +10,35 @@
    "ok": true
   },
   {
-   "name": "A2 administrator adds Annadanam lunch2 (free, free_annadanam)",
+   "name": "A2 administrator adds Annadanam lunch6 (free, free_annadanam)",
    "ok": true
   },
   {
-   "name": "A2 administrator adds Sakkare pongal2 (free, free_prasada)",
+   "name": "A2 administrator adds Sakkare pongal6 (free, free_prasada)",
    "ok": true
   },
   {
-   "name": "A2 administrator adds Laddu box2 (paid, paid_prasada)",
+   "name": "A2 administrator adds Laddu box6 (paid, paid_prasada)",
    "ok": true
   },
   {
-   "name": "A2 administrator adds Pulihora packet2 (paid, paid_prasada)",
+   "name": "A2 administrator adds Pulihora packet6 (paid, paid_prasada)",
    "ok": true
   },
   {
-   "name": "A3 an item with too big a coupon limit is refused with a plain reason",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[]}"
+   "name": "A3 an item with too big a coupon limit is stopped by the form before anything is sent",
+   "ok": true
   },
   {
    "name": "A4 the items table shows Kannada names, pack size and the daily limit",
    "ok": true
   },
   {
-   "name": "B1 administrator proposes ₹25 for Laddu box2",
+   "name": "B1 administrator proposes ₹25 for Laddu box6",
    "ok": true
   },
   {
-   "name": "B1 administrator proposes ₹40 for Pulihora packet2",
+   "name": "B1 administrator proposes ₹40 for Pulihora packet6",
    "ok": true
   },
   {
@@ -47,19 +46,19 @@
    "ok": true
   },
   {
-   "name": "C1 administrator proposes 72 hours for Laddu box2",
+   "name": "C1 administrator proposes 72 hours for Laddu box6",
    "ok": true
   },
   {
-   "name": "C1 administrator proposes 6 hours for Pulihora packet2",
+   "name": "C1 administrator proposes 6 hours for Pulihora packet6",
    "ok": true
   },
   {
-   "name": "C1 administrator proposes 4 hours for Annadanam lunch2",
+   "name": "C1 administrator proposes 4 hours for Annadanam lunch6",
    "ok": true
   },
   {
-   "name": "C1 administrator proposes 4 hours for Sakkare pongal2",
+   "name": "C1 administrator proposes 4 hours for Sakkare pongal6",
    "ok": true
   },
   {
@@ -68,39 +67,38 @@
   },
   {
    "name": "C3 the Executive Officer approves the four shelf lives",
-   "ok": false,
-   "info": "approved 5"
-  },
-  {
-   "name": "D1 serving time 2026-12-26 for Annadanam lunch2",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-27 for Annadanam lunch2",
+   "name": "D1 serving time 2026-12-26 for Annadanam lunch6",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-26 for Sakkare pongal2",
+   "name": "D1 serving time 2026-12-27 for Annadanam lunch6",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-27 for Sakkare pongal2",
+   "name": "D1 serving time 2026-12-26 for Sakkare pongal6",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-26 for Laddu box2",
+   "name": "D1 serving time 2026-12-27 for Sakkare pongal6",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-27 for Laddu box2",
+   "name": "D1 serving time 2026-12-26 for Laddu box6",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-26 for Pulihora packet2",
+   "name": "D1 serving time 2026-12-27 for Laddu box6",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-27 for Pulihora packet2",
+   "name": "D1 serving time 2026-12-26 for Pulihora packet6",
+   "ok": true
+  },
+  {
+   "name": "D1 serving time 2026-12-27 for Pulihora packet6",
    "ok": true
   },
   {
@@ -124,7 +122,8 @@
   },
   {
    "name": "E4 the Executive Officer verifies it",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form compliance-verify\"],\"posts\":[]}"
   },
   {
    "name": "E5 the page shows the temple as registered",

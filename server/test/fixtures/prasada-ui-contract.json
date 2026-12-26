@@ -6252,6 +6252,7 @@
     "/temple/prasada/count",
     "/temple/prasada/coupons",
     "/temple/prasada/give",
+    "/temple/prasada/order",
     "/temple/prasada/serve",
     "/temple/prasada?milestones=1"
    ]
@@ -7261,6 +7262,7 @@
     "/temple/prasada/give?slot={slot being cooked}&qty=1",
     "/temple/prasada/give?slot={slot free today}&qty=1",
     "/temple/prasada/give?slot={slot paid today}&qty=1",
+    "/temple/prasada/order",
     "/temple/prasada?milestones=1"
    ]
   },
@@ -8036,6 +8038,7 @@
     "/temple/prasada/count",
     "/temple/prasada/coupons",
     "/temple/prasada/give",
+    "/temple/prasada/order",
     "/temple/prasada/serve",
     "/temple/prasada?milestones=1"
    ]

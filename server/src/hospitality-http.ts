@@ -147,7 +147,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/prasada/shelf-life': async (h, s, b) => ok(201, { offering: await h.prasada.proposeShelfLife(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/shelf-life/decide': async (h, s, b) => ok(200, { offering: await h.prasada.decideShelfLife(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/headcount': async (h, s, b) => { const r = await h.prasada.headcount(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: b.returnTo === 'count' ? '/temple/prasada/count?done=' + encodeURIComponent(String(b.count ?? '')) : '/temple/prasada' }); },
-  '/v1/prasada/orders': async (h, s, b) => { const r = await h.prasada.issueOrder(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/prasada' }); },
+  '/v1/prasada/orders': async (h, s, b) => { const r = await h.prasada.issueOrder(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: b.returnTo === 'order' ? '/temple/prasada/order?done=' + encodeURIComponent(r.order.orderNumber) : '/temple/prasada' }); },
   '/v1/prasada/online/suspend': async (h, s, b) => ok(200, { ...await h.stayGovernance.suspendMealOnline(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/slots/close': async (h, s, b) => ok(200, { ...await h.prasada.closeService(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/coupons/uncollected': async (h, s, b) => { const r = await h.prasada.markUncollected(s, b); return ok(200, { ...r, drawerUrl: '/temple/prasada/coupons/' + r.coupon.id }); },

@@ -1,0 +1,113 @@
+{
+ "ranAt": "2026-12-26T11:50:14.288Z",
+ "results": [
+  {
+   "name": "A1 Kitchen In-Charge adds an ingredient",
+   "ok": true
+  },
+  {
+   "name": "A2 and a second ingredient",
+   "ok": true
+  },
+  {
+   "name": "A3 receives a lot of rice (300 kg)",
+   "ok": true
+  },
+  {
+   "name": "A4 receives a lot of jaggery",
+   "ok": true
+  },
+  {
+   "name": "B1 the kitchen board lists the serving times to plan",
+   "ok": true
+  },
+  {
+   "name": "B2 found the serving times of the Annadanam lunch and the laddu",
+   "ok": true
+  },
+  {
+   "name": "B3 plans 250 plates of Annadanam (120 g rice a plate)",
+   "ok": true
+  },
+  {
+   "name": "B4 plans 60 boxes of laddu (150 g jaggery a box)",
+   "ok": true
+  },
+  {
+   "name": "C0 the board links to the plans",
+   "ok": true
+  },
+  {
+   "name": "C0b found the plans of the two items",
+   "ok": true
+  },
+  {
+   "name": "C1 Kitchen In-Charge records 200 plates cooked",
+   "ok": true
+  },
+  {
+   "name": "C2 the batch shows \"Awaiting release\"",
+   "ok": true
+  },
+  {
+   "name": "C3 the cook tries to release their own batch and is refused",
+   "ok": true
+  },
+  {
+   "name": "C4 a release with checks left unticked is refused",
+   "ok": true
+  },
+  {
+   "name": "C5 the Prasada administrator checks all three points and releases the batch",
+   "ok": true
+  },
+  {
+   "name": "C6 the batch shows Released and who released it",
+   "ok": true
+  },
+  {
+   "name": "D1 the worker sees the Count meals page for the open sitting",
+   "ok": true
+  },
+  {
+   "name": "D2 the worker adds 37 people to the count (no names)",
+   "ok": true
+  },
+  {
+   "name": "D3 the page shows the running count and the plates left",
+   "ok": true
+  },
+  {
+   "name": "D4 +5 button adds five more",
+   "ok": true
+  },
+  {
+   "name": "E1 cooks 40 boxes of laddu",
+   "ok": true
+  },
+  {
+   "name": "E2 the Distribution Worker can give coupons only if allowed (page opens or is closed to the role)",
+   "ok": true
+  },
+  {
+   "name": "F1 the batch reconciliation lists both batches",
+   "ok": true
+  },
+  {
+   "name": "F2 unexplained is 0 on every batch",
+   "ok": true
+  },
+  {
+   "name": "F3 the Annadanam batch shows 42 counted at the door",
+   "ok": true
+  },
+  {
+   "name": "F4 the Executive Officer dashboard shows the laddu batch waiting for release and who acts",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/kitchen/quality",
+  "409 https://localhost:8232/v1/kitchen/quality"
+ ]
+}

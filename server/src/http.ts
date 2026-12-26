@@ -168,7 +168,7 @@ import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage, governancePage, 
 import { bookPage, deitiesPage, deityReceiptPage, deityRoles, deityVisitUrl, deskPage, visitPage } from './deity-visits-pages.ts';
 import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
-import { countPage, couponsPage, givePage, servePage } from './prasada-counter.ts';
+import { orderPage, countPage, couponsPage, givePage, servePage } from './prasada-counter.ts';
 import { itemsPage, timesPage } from './prasada-admin.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { legacyStates, ticketingRefusal } from './registry.ts';
@@ -2484,6 +2484,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if (!canGive) return notFound();
             return page(givePage(view, name, { done: query.get('done') ?? '', slot: query.get('slot') ?? '', qty: Number(query.get('qty') ?? 1) || 1, modes: [...hospitalityPolicy.prasada.paymentModes, ...(hospitality.online ? ['online'] : [])], canServe }), undefined, pcScripts);
           }
+          if (b === 'order' && !c) { if (!canGive) return notFound(); return page(orderPage(view, name, { done: query.get('done') ?? '', modes: [...hospitalityPolicy.prasada.paymentModes], canServe }), undefined, pcScripts); }
           if (b === 'count' && !c) { if (!canServe) return notFound(); return page(countPage(view, name, { done: query.get('done') ?? '', canGive }), undefined, pcScripts); }
           if (b === 'coupons' && !c) return page(couponsPage(view, name, { canServe, canGive }), undefined, pcScripts);
           // Counter-only staff land on their counter screen; the Today board is for the people who set up, decide or oversee.

@@ -30,3 +30,7 @@ export const submitForm = async (p, posts, formId, values = {}, { nth = 0, wait:
 };
 export const okPost = (r, re) => r.posts.some(x => x.status < 300 && re.test(x.url));
 export const forms = p => p.evaluate(() => [...document.querySelectorAll('form[data-form]')].map(f => f.getAttribute('data-form')));
+// Index (for submitForm's nth) of the form with this data-form id inside the section whose text matches the pattern; the visible text of the whole page including drawers.
+export const formIndex = (p, formId, re) => p.evaluate((formId, src) => { const r = new RegExp(src); const all = [...document.querySelectorAll(`form[data-form="${formId}"]`)];
+  return all.findIndex(f => { let n = f; for (let i = 0; i < 5 && n; i++, n = n.parentElement) if (n.tagName === 'SECTION' || n.classList?.contains('pc-col')) return r.test(n.innerText); return false; }); }, formId, re.source);
+export const fullText = p => p.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
