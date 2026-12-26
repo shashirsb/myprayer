@@ -142,7 +142,9 @@ export function registerWorkflows(path) {
   path('Room maintenance', 'Identify the room and fault. Check repair and inspection status before offering the room again.',
     ['Report fault','room-fault'], ['Take out of service','room-oos'], ['Return after repair','room-return']);
   path('Kitchen stock', 'Check the ingredient, unit, batch and expiry. Record discarded stock against its original lot.',
-    ['Ingredient','ingredient-create'], ['Receive lot','lot-receive'], ['Count the delivery in','lot-acknowledge'], ['Discard if needed','lot-discard']);
+    ['Ingredient','ingredient-create'], ['Receive lot','lot-receive'], ['Discard if needed','lot-discard']);
+  path('Delivery count', 'A second person counts what arrived against the delivery note. The person who recorded the delivery cannot confirm it, and the ingredient is not cooked until it is counted.',
+    ['Count the delivery in','lot-acknowledge'], ['Check where each lot went']);
   path('Hospitality accounts', 'Check payment references and the accounting period. Resolve differences before exporting.',
     ['Deposit','deposit-record'], ['Settlement','settlement-record'], ['Resolve exceptions','exception-resolve'], ['Export','accounts-export']);
   path('Account mapping', 'Compare the proposed account codes with the approved chart of accounts.',
@@ -345,7 +347,7 @@ assign('Refund|Bank settlement|Hospitality accounts|Account mapping|Fund alerts|
 assign('Donation|Receipt correction|Donation certificate|Endowment|Funds', 'Ask the collections team to match the original receipt and remittance status before recording another payment or correction.');
 assign('Hundi|Hundi register|Count discrepancy|Valuables|Valuable transfer|Valuable disposal', 'Ask the custodian to check the latest handover, count and witness records. Resolve differences before transferring custody.');
 assign('Room setup|Rate|Stay|Housekeeping|Room maintenance|Room block|Guest identity|Room deposit|Booking cancellation', 'Ask the accommodation desk to check the booking dates and room status. For a room awaiting release, housekeeping and inspection must finish first.');
-assign('Batch release|Food registration|Kitchen entry|Uncollected prasada|Shelf life|Online sale of a meal|Serving time closure|Sponsored Annadanam|Counter order|Head count|Meal service|Kitchen|Kitchen stock|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');
+assign('Batch release|Food registration|Kitchen entry|Uncollected prasada|Shelf life|Online sale of a meal|Serving time closure|Sponsored Annadanam|Counter order|Head count|Meal service|Kitchen|Kitchen stock|Delivery count|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');
 assign('Supplies|Stock transfer|Stock count|Stock quality|Spare parts', 'Ask the storekeeper to verify the lot, available quantity and any inspection or transfer still pending.');
 assign('Purchase|Invoice|Vendor register|Vendor onboarding', 'Ask the procurement team to check the request, approval and supplier reference. Match delivered quantities before invoicing.');
 assign('Asset|Repair|Asset maintenance|Asset value|Asset evidence|Asset tag|Asset disposal|Asset transfer|Maintenance bill|Maintenance rework', 'Give the asset or work order number to the maintenance lead. Check assignment, inspection and outstanding sign-off.');

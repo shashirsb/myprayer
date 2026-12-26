@@ -687,7 +687,6 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Kitchen stock': [
     { label: 'Ingredient', kind: 'Create', anyOf: ['meal.stock.record'] },
     { label: 'Receive lot', kind: 'Create', anyOf: ['meal.stock.record'] },
-    { label: 'Count the delivery in', kind: 'Modify', anyOf: ['meal.stock.record'] },
     { label: 'Discard if needed', kind: 'Modify', anyOf: ['meal.stock.record'] },
   ],
   'Hospitality accounts': [
@@ -1058,6 +1057,10 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Serving time closure': [
     { label: 'Close', kind: 'Modify', anyOf: ['slot.configure'] },
     { label: 'Check the refunds', kind: 'View', anyOf: ['slot.configure', 'meal.fulfil'] },
+  ],
+  'Delivery count': [
+    { label: 'Count the delivery in', kind: 'Modify', anyOf: ['meal.stock.record'] },
+    { label: 'Check where each lot went', kind: 'View', anyOf: ['meal.stock.record'] },
   ],
   'Sponsored Annadanam': [
     { label: 'Link the donation', kind: 'Modify', anyOf: ['slot.configure'] },
