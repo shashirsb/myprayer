@@ -37,7 +37,7 @@ r = await submitForm(d, posts, 'stays-basket', { [`lines.${li}.quantity`]: 2, [`
 const body = r.posts.find(x => /book-meal/.test(x.url))?.body ?? '';
 check('C2 the devotee places one order: laddu 2 and pongal 1; one number, total ₹50.00, waiting for payment', okPost(r, /book-meal/) && /"totalMinor":5000/.test(body) && /awaiting_payment/.test(body), JSON.stringify(r).slice(0, 500));
 const pay = await d.$('form[data-form=stays-pay-coupon]'); check('C3 the page offers the practice payment (this stack has no live provider)', !!pay);
-if (pay) { r = await submitForm(d, posts, 'stays-pay-coupon', {}, { wait: 3500 }); await shot(d, 'C3-paid'); check('C4 one payment confirms both lines of the order', okPost(r, /\/pay/) && /reserved/.test(r.posts.find(x => /\/pay/.test(x.url))?.body ?? ''), JSON.stringify(r).slice(0, 400)); }
+if (pay) { r = await submitForm(d, posts, 'stays-pay-coupon', { phone: '9876500123' }, { wait: 3500 }); await shot(d, 'C3-paid'); check('C4 one payment confirms both lines of the order', okPost(r, /\/pay/) && /reserved/.test(r.posts.find(x => /\/pay/.test(x.url))?.body ?? ''), JSON.stringify(r).slice(0, 400)); }
 await go(lakshmi, '/temple/prasada/coupons'); const online = await lakshmi.evaluate(src => [...document.querySelectorAll('[data-coupons] tbody tr')].filter(tr => new RegExp(src).test(tr.innerText) && /Not served yet/.test(tr.innerText)).length, laddu.source);
 check('C5 the counter staff see the paid online coupons as ready to serve', online >= 1, online);
 await d.close();

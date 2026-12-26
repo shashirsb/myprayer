@@ -1,9 +1,10 @@
 {
- "ranAt": "2026-12-26T12:04:34.095Z",
+ "ranAt": "2026-12-26T13:21:13.269Z",
  "results": [
   {
    "name": "A1 before approval the public page offers the free prasada but not the paid laddu",
-   "ok": true
+   "ok": false,
+   "info": "Skip to contentSri Vishnu Saraswathy TempleStay and prasadaTicketsStay and prasadaDonationsAmenitiesHelp and complaintsPractice version: payments here are simulated and no money moves.Visit date (IST) Check availabilityCheck availability to load the selected date, or restore the previous date to keep these options.RoomsPrasada couponsRoomsNo room types are listed for online booking.Prasada coupons"
   },
   {
    "name": "A2 a direct request for a paid item that is not approved online is refused",
@@ -11,45 +12,51 @@
   },
   {
    "name": "B0 the administrator sees the \"Ask to sell online\" row for the laddu",
-   "ok": true
+   "ok": false,
+   "info": "rate-propose,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-stop,meal-online-ask,shelf-life-propose,offering-create"
   },
   {
    "name": "B1 the administrator asks to sell the laddu online (goes to the EO)",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form meal-online-ask\"],\"posts\":[]}"
   },
   {
    "name": "B2 the administrator sees \"Waiting for the Executive Officer\" and cannot approve",
-   "ok": true
+   "ok": false,
+   "info": ""
   },
   {
    "name": "B3 the Executive Officer sees the ask with Approve and Turn down",
-   "ok": true
+   "ok": false,
+   "info": "meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-suspend,meal-online-stop,meal-online-ask"
   },
   {
    "name": "B4 the Executive Officer approves (goes to the District Commissioner)",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form meal-online-approve\"],\"posts\":[]}"
   },
   {
    "name": "B5 still not offered online: the District Commissioner has not approved yet",
-   "ok": true
+   "ok": false,
+   "info": ""
   },
   {
    "name": "B6 the District Commissioner sees \"Sell online: Laddu box\" for this temple with the reason",
-   "ok": true
+   "ok": false,
+   "info": "Skip to content Menu mytempleAccommodation and prasada oversightMinistry oversight Karnataka · HRI&CEDistrict Commissioner · Mysuru Girish BhatDistrict Commissioner · Karnataka · HRI&CEOrg chart × Girish BhatKarnataka · HRI&CE Your jobs District CommissionerKarnataka · HRI&CE · Case syn-case-1 OfficeKarnataka · HRI&CEJurisdictionMysuruCasesyn-case-1 Where do I fit? Org chart ! Pending approvals× N"
   },
   {
    "name": "B7 the District Commissioner approves",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form stay-change-approve\"],\"posts\":[]}"
   },
   {
    "name": "C1 the laddu is now offered, with its Kannada name, price and pack size",
-   "ok": false,
-   "info": "ವಿಷಯಕ್ಕೆ ಹೋಗಿSri Vishnu Saraswathy Templeವಸತಿ ಮತ್ತು ಪ್ರಸಾದಟಿಕೆಟ್‌ಗಳುವಸತಿ ಮತ್ತು ಪ್ರಸಾದದೇಣಿಗೆಸೌಲಭ್ಯಗಳುಸಹಾಯ ಮತ್ತು ದೂರುಗಳುಅಭ್ಯಾಸ ಆವೃತ್ತಿ: ಇಲ್ಲಿನ ಪಾವತಿಗಳು ಅಣಕು, ಯಾವುದೇ ಹಣ ಚಲಿಸುವುದಿಲ್ಲ.ಭೇಟಿ ದಿನಾಂಕ (IST) ಲಭ್ಯತೆ ನೋಡಿCheck availability to load the selected date, or restore the previous date to keep these options.ಕೊಠಡಿಗಳುಪ್ರಸಾದ ಕೂಪನ್‌ಗಳುಕೊಠಡಿಗಳುಆನ್‌ಲೈನ್ ಕಾಯ್ದಿರಿಕೆಗೆ ಯಾವುದೇ ಕೊಠಡಿ ಪ್ರಕಾರ ಇಲ್ಲ.ಪ್ರಸಾದ ಕೂಪನ್‌ಗಳು"
+   "ok": true
   },
   {
    "name": "C2 the devotee places one order: laddu 2 and pongal 1; one number, total ₹50.00, waiting for payment",
-   "ok": false,
-   "info": "{\"missing\":[\"lines.-1.quantity\"],\"posts\":[{\"status\":400,\"url\":\"/v1/public/temples/TR-KARNATAKA-000001/stays/book-meal\",\"body\":\"{\\\"error\\\":\\\"invalid_quantity\\\"}\"}]}"
+   "ok": true
   },
   {
    "name": "C3 the page offers the practice payment (this stack has no live provider)",
@@ -57,13 +64,11 @@
   },
   {
    "name": "C4 one payment confirms both lines of the order",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "C5 the counter staff see the paid online coupons as ready to serve",
-   "ok": false,
-   "info": "0"
+   "ok": true
   },
   {
    "name": "D0 the Executive Officer sees \"Pause at once\" for the laddu",
@@ -83,8 +88,7 @@
   },
   {
    "name": "D4 coupons already paid stay valid after the pause",
-   "ok": false,
-   "info": ""
+   "ok": true
   },
   {
    "name": "E1 the administrator asks to sell again",
@@ -103,7 +107,5 @@
    "ok": true
   }
  ],
- "errors": [
-  "devotee: An invalid form control with name='phone' is not focusable."
- ]
+ "errors": []
 }
