@@ -24,7 +24,7 @@ b = await launch(); lakshmi = await as(b, 'lakshmi', errs); eo = await as(b, 'eo
 const after3 = await snap(eo); check('C1 after a full stop and start the sales, orders and reconciliation reports are identical', after3.sales === after2.sales && after3.orders === after2.orders && after3.rec === after2.rec);
 const r4 = await send(lakshmi, body); check('C2 the same request after the restart returns the same order and adds nothing', r4.status === 200 && r4.json.order?.orderNumber === r1.json.order?.orderNumber, JSON.stringify(r4).slice(0, 300));
 const after4 = await snap(eo); check('C3 the reports still do not change after the third send', after4.sales === after3.sales && after4.orders === after3.orders);
-const r5 = await send(lakshmi, { requestKey: 'j9-next-' + Date.now(), lines: [{ slot: P.slot, quantity: 1 }], payment: { mode: 'cash' } });
+const r5 = await send(lakshmi, { requestKey: 'j9-next-' + Date.now(), lines: [{ slot: P.slot, quantity: 1 }] });
 check('C4 a new order after the restart is accepted and its number continues without reuse', r5.status === 201 && r5.json.order?.orderNumber && r5.json.order.orderNumber !== r1.json.order.orderNumber, JSON.stringify(r5).slice(0, 300));
 const after5 = await snap(eo); check('C5 a free line adds an order but no revenue (sales report unchanged)', after5.sales === after4.sales && after5.orders !== after4.orders);
 const sums = (csv) => csv.split(/\r?\n/).filter(Boolean).length; check('C6 the order report has one row for each order and none lost by the restart', sums(after5.orders) === sums(after4.orders) + 1);

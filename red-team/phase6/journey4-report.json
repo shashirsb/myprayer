@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T11:59:24.129Z",
+ "ranAt": "2026-12-26T14:53:15.839Z",
  "results": [
   {
    "name": "A1 the cashier sees one row for each serving time and a single payment choice",
@@ -11,8 +11,7 @@
   },
   {
    "name": "A3 the answer carries one order number and the total of ₹90.00 (2 × 25 + 1 × 40)",
-   "ok": false,
-   "info": "{\"coupons\":[{\"id\":\"f3a7b3be-07ba-4396-bc49-310c42aed153\",\"institution\":\"kar-tm999001\",\"jurisdiction\":\"mysuru\",\"registryCode\":\"TR-KARNATAKA-000001\",\"templeName\":\"Sri Vishnu Saraswathy Temple\",\"series\":\"PRS-2026\",\"seq\":1,\"number\":\"TR-KARNATAKA-000001/PRS-2026/000001\",\"requestKey\":\"ord-WKwu3HLjBV0HqtvJ"
+   "ok": true
   },
   {
    "name": "A4 the coupon list shows a coupon for each of the three items",
@@ -28,8 +27,7 @@
   },
   {
    "name": "B1 a devotee cancels before any cooking: the page records ₹40.00 owed back",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[{\"status\":200,\"url\":\"/v1/prasada/coupons/cancel\",\"body\":\"{\\\"coupon\\\":{\\\"id\\\":\\\"6ff2f106-f2cc-43ac-8d99-10bc0d6c46e8\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"registryCode\\\":\\\"TR-KARNATAKA-000001\\\",\\\"templeName\\\":\\\"Sri Vishnu Saraswathy Temple\\\",\\\"series\\\":\\\"PRS-2026\\\",\\\"seq\\\":3,\\\"number\\\":\\\"TR-KARNATAKA-000001/PRS-2026/000003\\\",\\\"requestKey\\\":\\\"ord-WKw"
+   "ok": true
   },
   {
    "name": "B2 found the Laddu coupon (a batch has been cooked for this serving time)",
@@ -37,13 +35,11 @@
   },
   {
    "name": "B3 a devotee cancels after cooking began: nothing is owed back",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[{\"status\":200,\"url\":\"/v1/prasada/coupons/cancel\",\"body\":\"{\\\"coupon\\\":{\\\"id\\\":\\\"a1b514c5-18c6-4a36-ba37-859bd724e00d\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"registryCode\\\":\\\"TR-KARNATAKA-000001\\\",\\\"templeName\\\":\\\"Sri Vishnu Saraswathy Temple\\\",\\\"series\\\":\\\"PRS-2026\\\",\\\"seq\\\":2,\\\"number\\\":\\\"TR-KARNATAKA-000001/PRS-2026/000002\\\",\\\"requestKey\\\":\\\"ord-WKw"
+   "ok": true
   },
   {
    "name": "B4 the temple cannot supply (suspect batch): the full ₹50.00 is owed back even after cooking",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[{\"status\":200,\"url\":\"/v1/prasada/coupons/cancel\",\"body\":\"{\\\"coupon\\\":{\\\"id\\\":\\\"5056d3b1-2622-4c55-853f-065fc0abc519\\\",\\\"institution\\\":\\\"kar-tm999001\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"registryCode\\\":\\\"TR-KARNATAKA-000001\\\",\\\"templeName\\\":\\\"Sri Vishnu Saraswathy Temple\\\",\\\"series\\\":\\\"PRS-2026\\\",\\\"seq\\\":4,\\\"number\\\":\\\"TR-KARNATAKA-000001/PRS-2026/000004\\\",\\\"requestKey\\\":\\\"ord-GIV"
+   "ok": true
   },
   {
    "name": "C1 serving laddu before its batch is released is refused",

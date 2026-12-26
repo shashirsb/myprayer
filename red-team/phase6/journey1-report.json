@@ -1,6 +1,42 @@
 {
- "ranAt": "2026-12-26T11:13:27.021Z",
+ "ranAt": "2026-12-26T14:43:10.376Z",
  "results": [
+  {
+   "name": "A1 before any grant the page says nobody holds Prasada administrator and gives the next step",
+   "ok": true
+  },
+  {
+   "name": "A2 EO gives Arjun the Prasada administrator job through Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "A3 a worker (Lakshmi) is not offered \"Ask to open\" for Food and prasada",
+   "ok": true
+  },
+  {
+   "name": "A4 Arjun is offered \"Ask to open\" for Food and prasada",
+   "ok": true
+  },
+  {
+   "name": "A5 Prasada administrator asks to open Food and prasada (goes to the EO)",
+   "ok": true
+  },
+  {
+   "name": "A6 EO approves and sends to the DC",
+   "ok": true
+  },
+  {
+   "name": "A7 DC sees who asked (Arjun Hegde) and the EO approval (Meera Rao) for Food and prasada",
+   "ok": true
+  },
+  {
+   "name": "A8 DC approves; Food and prasada opens",
+   "ok": true
+  },
+  {
+   "name": "A9 EO modules page shows Food and prasada open",
+   "ok": true
+  },
   {
    "name": "B1 EO adds Kiran Shetty (kitchen-lead)",
    "ok": true
@@ -35,6 +71,7 @@
   }
  ],
  "errors": [
+  "403 https://localhost:8232/temple/modules",
   "404 https://localhost:8232/temple/users"
  ]
 }

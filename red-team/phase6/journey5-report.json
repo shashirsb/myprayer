@@ -1,10 +1,9 @@
 {
- "ranAt": "2026-12-26T13:21:13.269Z",
+ "ranAt": "2026-12-26T14:54:38.048Z",
  "results": [
   {
    "name": "A1 before approval the public page offers the free prasada but not the paid laddu",
-   "ok": false,
-   "info": "Skip to contentSri Vishnu Saraswathy TempleStay and prasadaTicketsStay and prasadaDonationsAmenitiesHelp and complaintsPractice version: payments here are simulated and no money moves.Visit date (IST) Check availabilityCheck availability to load the selected date, or restore the previous date to keep these options.RoomsPrasada couponsRoomsNo room types are listed for online booking.Prasada coupons"
+   "ok": true
   },
   {
    "name": "A2 a direct request for a paid item that is not approved online is refused",
@@ -12,43 +11,35 @@
   },
   {
    "name": "B0 the administrator sees the \"Ask to sell online\" row for the laddu",
-   "ok": false,
-   "info": "rate-propose,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-stop,meal-online-ask,shelf-life-propose,offering-create"
+   "ok": true
   },
   {
    "name": "B1 the administrator asks to sell the laddu online (goes to the EO)",
-   "ok": false,
-   "info": "{\"missing\":[\"no form meal-online-ask\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "B2 the administrator sees \"Waiting for the Executive Officer\" and cannot approve",
-   "ok": false,
-   "info": ""
+   "ok": true
   },
   {
    "name": "B3 the Executive Officer sees the ask with Approve and Turn down",
-   "ok": false,
-   "info": "meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-ask,meal-online-suspend,meal-online-stop,meal-online-ask"
+   "ok": true
   },
   {
    "name": "B4 the Executive Officer approves (goes to the District Commissioner)",
-   "ok": false,
-   "info": "{\"missing\":[\"no form meal-online-approve\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "B5 still not offered online: the District Commissioner has not approved yet",
-   "ok": false,
-   "info": ""
+   "ok": true
   },
   {
    "name": "B6 the District Commissioner sees \"Sell online: Laddu box\" for this temple with the reason",
-   "ok": false,
-   "info": "Skip to content Menu mytempleAccommodation and prasada oversightMinistry oversight Karnataka · HRI&CEDistrict Commissioner · Mysuru Girish BhatDistrict Commissioner · Karnataka · HRI&CEOrg chart × Girish BhatKarnataka · HRI&CE Your jobs District CommissionerKarnataka · HRI&CE · Case syn-case-1 OfficeKarnataka · HRI&CEJurisdictionMysuruCasesyn-case-1 Where do I fit? Org chart ! Pending approvals× N"
+   "ok": true
   },
   {
    "name": "B7 the District Commissioner approves",
-   "ok": false,
-   "info": "{\"missing\":[\"no form stay-change-approve\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "C1 the laddu is now offered, with its Kannada name, price and pack size",

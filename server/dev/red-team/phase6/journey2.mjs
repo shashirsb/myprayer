@@ -1,6 +1,6 @@
 // Red Team Phase 6, journey 2 (browser only): the menu of the temple. The Prasada administrator adds four items (free Annadanam, free prasada, two paid prasadas), proposes prices and shelf lives,
 // the Executive Officer approves, serving times are added, and the food registration is recorded and verified by a different person. Needs journey 1 (module open, two new employees).
-import { launch, as, text, wait, base, shot as shot0, logins, mkCheck, go, watch, results, errs, finish, submitForm, okPost, forms, day } from './lib6.mjs';
+import { launch, as, text, wait, base, shot as shot0, logins, mkCheck, go, watch, results, errs, finish, submitForm, okPost, forms, day, fullText } from './lib6.mjs';
 const check = mkCheck('j2'); const shot = (p, n) => shot0(p, 'j2-' + n);
 const posts = []; const b = await launch();
 const arjun = await as(b, 'arjun', errs), eo = await as(b, 'eo', errs), kiran = await as(b, 'kiran', errs), lakshmi = await as(b, 'lakshmi', errs);
@@ -41,10 +41,10 @@ for (const it of items) for (const d of [0, 1]) { await go(arjun, '/temple/prasa
 await go(arjun, '/temple/prasada/times?day=' + day(0)); await shot(arjun, 'D1-times');
 const tt = await text(arjun); check('D2 the Annadanam lunch is open for head counts by default and shows the meal name', /lunch/i.test(tt), tt.slice(0, 400));
 // food registration: administrator records, a different person verifies
-await go(arjun, '/temple/kitchen/compliance'); await shot(arjun, 'E1-compliance-empty'); check('E1 before anything is recorded the page says no food registration is recorded', /No food registration recorded/.test(await text(arjun)));
+await go(arjun, '/temple/kitchen/compliance'); await shot(arjun, 'E1-compliance-empty'); check('E1 before anything is recorded the page says no food registration is recorded', /No food registration recorded/.test(await fullText(arjun)));
 r = await submitForm(arjun, posts, 'compliance-record', { kind: 'registration', number: 'SYN-FSSAI-20260001', issuingAuthority: 'Synthetic Food Safety Office, Mysuru', validFrom: day(-30), validTo: day(330), appliesTo: 'Temple kitchen and prasada counter' });
 check('E2 administrator records the registration (synthetic number)', okPost(r, /food\/compliance/), JSON.stringify(r));
-await go(arjun, '/temple/kitchen/compliance'); check('E3 the person who recorded it cannot verify it', !(await arjun.$('form[data-form=compliance-verify]')) && /Waiting for someone to verify/.test(await text(arjun)));
+await go(arjun, '/temple/kitchen/compliance'); check('E3 the person who recorded it cannot verify it', !(await arjun.$('form[data-form=compliance-verify]')) && /Waiting for someone to verify/.test(await fullText(arjun)));
 await go(eo, '/temple/kitchen/compliance'); r = await submitForm(eo, posts, 'compliance-verify', { decision: 'verify', reason: 'Paper checked against the register, synthetic' }); check('E4 the Executive Officer verifies it', okPost(r, /compliance\/verify/), JSON.stringify(r));
 await go(eo, '/temple/kitchen/compliance'); await shot(eo, 'E2-verified'); check('E5 the page shows the temple as registered', /Registered: SYN-FSSAI-20260001/.test(await text(eo)), (await text(eo)).slice(0, 300));
 r = await submitForm(eo, posts, 'food-settings', { enforces: 'block_paid', reason: 'Provisional: stop paid prasada without a valid registration' }); check('E6 the Executive Officer sets the rule to stop paid prasada without a valid registration', okPost(r, /food\/settings/), JSON.stringify(r));
