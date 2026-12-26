@@ -158,6 +158,24 @@
        "min": "1",
        "max": "20"
       },
+      "nameKn": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "packageSize": {
+       "type": "text",
+       "maxlength": "40"
+      },
+      "dailyLimit": {
+       "type": "number",
+       "min": "1"
+      },
+      "labRequired": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
       "code": {
        "type": "text",
        "required": true,
@@ -178,6 +196,46 @@
        "choices": [
         "free",
         "paid"
+       ]
+      },
+      "serviceClass": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "",
+        "free_annadanam",
+        "sponsored_annadanam",
+        "free_prasada",
+        "seva_linked",
+        "paid_prasada",
+        "complimentary"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/shelf-life",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "hours": {
+       "type": "number",
+       "required": true,
+       "min": "1"
+      },
+      "reference": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "offering": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{offering free meal}",
+        "{offering paid prasada}",
+        "{offering price asked}"
        ]
       }
      }
@@ -1358,6 +1416,76 @@
      "fields": {}
     },
     {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "hold"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "release"
+     },
+     "fields": {
+      "checks.0": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "checks.1": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "checks.2": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "lab": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "not_required",
+        "pending",
+        "passed",
+        "failed"
+       ]
+      }
+     }
+    },
+    {
      "action": "/v1/kitchen/wastage",
      "method": "post",
      "fixed": {},
@@ -1558,6 +1686,24 @@
        "min": "1",
        "max": "20"
       },
+      "nameKn": {
+       "type": "text",
+       "maxlength": "80"
+      },
+      "packageSize": {
+       "type": "text",
+       "maxlength": "40"
+      },
+      "dailyLimit": {
+       "type": "number",
+       "min": "1"
+      },
+      "labRequired": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
       "code": {
        "type": "text",
        "required": true,
@@ -1578,6 +1724,46 @@
        "choices": [
         "free",
         "paid"
+       ]
+      },
+      "serviceClass": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "",
+        "free_annadanam",
+        "sponsored_annadanam",
+        "free_prasada",
+        "seva_linked",
+        "paid_prasada",
+        "complimentary"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/shelf-life",
+     "method": "post",
+     "fixed": {},
+     "fields": {
+      "hours": {
+       "type": "number",
+       "required": true,
+       "min": "1"
+      },
+      "reference": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "200"
+      },
+      "offering": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{offering free meal}",
+        "{offering paid prasada}",
+        "{offering price asked}"
        ]
       }
      }
@@ -2189,6 +2375,76 @@
       "plan": "{plan being cooked}"
      },
      "fields": {}
+    },
+    {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "hold"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "release"
+     },
+     "fields": {
+      "checks.0": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "checks.1": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "checks.2": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "lab": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "not_required",
+        "pending",
+        "passed",
+        "failed"
+       ]
+      }
+     }
     }
    ],
    "links": [
@@ -5569,6 +5825,76 @@
       "plan": "{plan being cooked}"
      },
      "fields": {}
+    },
+    {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "hold"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/kitchen/quality",
+     "method": "post",
+     "fixed": {
+      "batch": "{batch}",
+      "action": "release"
+     },
+     "fields": {
+      "checks.0": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "checks.1": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "checks.2": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
+      },
+      "lab": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "not_required",
+        "pending",
+        "passed",
+        "failed"
+       ]
+      }
+     }
     },
     {
      "action": "/v1/kitchen/wastage",

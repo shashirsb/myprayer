@@ -189,6 +189,9 @@ test('kitchen: serving draws from batches first-expiring first; a passed best-be
   const { w, k, rice, lot } = await kitchenWorld();
   await w.ok(lot(rice.id, 'R-1', 10000, w.day(5)));
   const plan = (await w.ok(w.h.request('/v1/kitchen/plans', w.kitchen, { slot: k.freeSlot.id, shift: 'midday', plannedQty: 10, menu: [{ ingredient: rice.id, perUnit: 100 }] }))).plan;
+  // No shelf life is assumed: the item's approved shelf life (4 h here) sets each batch's best-before.
+  await w.ok(w.h.request('/v1/prasada/shelf-life', w.officer.a, { offering: k.free.id, hours: 4, reference: 'Synthetic product specification SPEC-4H' }));
+  await w.ok(w.h.request('/v1/prasada/shelf-life/decide', w.rateApprover.a, { offering: k.free.id, decision: 'approve', reason: 'Matches the specification' }), 200);
   const c1 = (await w.ok(w.issue(k.freeSlot.id, 4))).coupon;
   assert.equal((await w.fulfil(c1.id, 1)).json().error, 'no_produced_stock', 'a planned slot serves only produced food');
   const b1 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: plan.id, quantity: 3 }))).batch; await w.release(b1);

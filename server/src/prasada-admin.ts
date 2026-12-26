@@ -26,6 +26,7 @@ function standing(v: PrasadaView, o: PrasadaView['offerings'][number]) {
   if (p) return { chip: chip('Waiting for the approver', 'warn'), price: rupees(p.amountMinor) + ' asked', waiting: true };
   return { chip: chip('Needs a price', 'warn'), price: 'No price yet', waiting: true };
 }
+const className = (o: PrasadaView['offerings'][number]) => ({ free_annadanam: 'Free Annadanam', sponsored_annadanam: 'Sponsored Annadanam', free_prasada: 'Free prasada', seva_linked: 'Seva-linked prasada', paid_prasada: 'Paid prasada', complimentary: 'Complimentary' } as Record<string, string>)[o.serviceClass ?? ''] ?? (o.kind === 'meal' ? 'Meal' : 'Prasada');
 const slotChip = (s: PrasadaView['slots'][number]) => s.status === 'open' ? chip('Open', 'ok') : chip('✓ Closed', 'neutral');
 const left = (s: PrasadaView['slots'][number]) => Math.max(0, s.capacity - s.allocated);
 // A div, not a section: the page-tabs script turns sibling sections with headings into tabs.
@@ -79,17 +80,29 @@ export function itemsPage(v: PrasadaView, crew: Crew, templeName: string, chosen
     form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Item', chosen && paid.some(x => x[0] === chosen) ? paid : unpriced.length ? unpriced : paid, chosen || undefined) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') +
       input('effectiveFrom', 'From (IST)', `type="date" required value="${e(v.today)}"`) + input('reason', 'Why this price', 'minlength="5" maxlength="250" required value="Price for the counter."'), 'Send price for approval') +
     '<p class="pa-lead">A different person approves the price. Until then coupons for it cannot be given.</p>' + peopleCards('Who approves it', r.rateApprover, crew.people, { skipYou: true }), 'data-pa="price" id="price"') : '';
-  const all = table({ caption: 'All items', head: ['Item', 'Kind', 'Given as', 'Most on one coupon', 'Price', 'Where it stands', 'Next step'], numeric: [3],
+  const all = table({ caption: 'All items', head: ['Item', 'Counted as', 'Given as', 'Most on one coupon', 'Price', 'Where it stands', 'Next step'], numeric: [3],
     rows: v.offerings.map(o => { const s = standing(v, o);
       const times = v.can.configure || v.can.stock ? `<a href="${e(timesUrl)}">Serving times</a>` : '';
       const next = o.status !== 'active' ? '' : o.charge === 'paid' && s.waiting && !pending(v, o.id) ? (v.can.proposeRate ? `<a href="${e(itemsUrl + '?item=' + o.id + '#price')}">Ask for a price</a>` : 'Waiting for a price')
         : o.charge === 'paid' && v.can.proposeRate ? `<a href="${e(itemsUrl + '?item=' + o.id + '#price')}">Change price</a>${times ? ' · ' + times : ''}` : times;
-      return [`<b>${e(o.name)}</b><br><small>${e(o.code ?? '')}</small>`, o.kind === 'meal' ? 'Meal' : 'Prasada', e(o.unit), String(o.perReservationLimit), e(s.price), s.chip, next]; }), attrs: 'data-items', empty: 'No items yet.' });
+      return [`<b>${e(o.name)}</b>${o.nameKn ? `<br><span lang="kn">${e(o.nameKn)}</span>` : ''}<br><small>${e(o.code ?? '')}${o.packageSize ? ' · ' + e(o.packageSize) : ''}${o.dailyLimit ? ' · up to ' + o.dailyLimit + ' a day' : ''}</small>`, className(o), e(o.unit), String(o.perReservationLimit), e(s.price), s.chip, next]; }), attrs: 'data-items', empty: 'No items yet.' });
   const add = v.can.configure ? card('Add an item', form('/v1/prasada/offerings', 'offering-create', input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) +
     input('unit', 'Given as (packet, plate, cup…)', 'required minlength="2" maxlength="20"') + select('charge', 'Do devotees pay?', [['free', 'No, free'], ['paid', 'Yes (price approved before use)']]) +
     input('perReservationLimit', 'Most on one coupon', 'type="number" min="1" max="20" required value="2"') +
+    input('nameKn', 'Name in Kannada (optional)', 'maxlength="80" lang="kn"') + input('packageSize', 'Pack size (optional, e.g. box of 4)', 'maxlength="40"') +
+    input('dailyLimit', 'Most to make in a day, all serving times together (optional)', 'type="number" min="1"') +
+    select('serviceClass', 'How is it counted?', [['', 'Automatic (free meal, free prasada or paid prasada)'], ['free_annadanam', 'Free Annadanam (free meal)'], ['sponsored_annadanam', 'Sponsored Annadanam (free meal paid for by donors)'],
+      ['free_prasada', 'Free prasada'], ['seva_linked', 'Prasada that is part of a seva'], ['paid_prasada', 'Paid prasada (sold)'], ['complimentary', 'Priced item given free under an approved concession']]) +
+    '<label class="check"><input type="checkbox" name="labRequired" value="on"> A laboratory result must pass before a batch of this item is released</label>' +
     input('code', 'Short code: 2 to 24 letters, digits or dashes, no spaces (e.g. LADDU or ANNA-1)', 'required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" title="2 to 24 letters, digits or dashes. No spaces." autocapitalize="characters" spellcheck="false" autocomplete="off"'), 'Add item'), 'data-pa="add" id="new-item"') : '';
-  const body = `<div class="pa-page">${priceForm}${card('All items', all)}${add}</div>`;
+  const shelf = (v.can.configure || v.can.decideRate) && offerings.length ? card('How long a batch stays good', `<p class="pa-lead">No shelf life is assumed. The administrator enters the figure from the item's own product or licence papers, and a different approver confirms it. Until then a batch is good only for its own serving time.</p>` +
+    table({ caption: 'Shelf life', head: ['Item', 'Hours', 'Reference', 'Status'], numeric: [1], attrs: 'data-shelf-life', empty: 'No items.',
+      rows: offerings.map(o => [`<b>${e(o.name)}</b>`, o.shelfLife ? String(o.shelfLife.hours) : '', e(o.shelfLife?.reference ?? ''), o.shelfLife ? chip(o.shelfLife.status === 'approved' ? 'Approved' : o.shelfLife.status === 'proposed' ? 'Waiting for the approver' : 'Not approved', o.shelfLife.status === 'approved' ? 'ok' : 'warn') : chip('None set', 'neutral')]) }) +
+    (v.can.configure ? form('/v1/prasada/shelf-life', 'shelf-life-propose', select('offering', 'Item', offerings.map(o => [o.id, o.name])) + input('hours', 'Good for (hours after it is made)', 'type="number" min="1" required') +
+      input('reference', 'Where the figure comes from (document or test)', 'minlength="5" maxlength="200" required'), 'Send for approval') : '') +
+    (v.can.decideRate && offerings.some(o => o.shelfLife?.status === 'proposed') ? form('/v1/prasada/shelf-life/decide', 'shelf-life-decide', select('offering', 'Item', offerings.filter(o => o.shelfLife?.status === 'proposed').map(o => [o.id, `${o.name} (${o.shelfLife!.hours} h)`])) +
+      select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Do not approve']]) + reason('Why'), 'Record the decision', true) : ''), 'data-pa="shelf-life"') : '';
+  const body = `<div class="pa-page">${priceForm}${card('All items', all)}${shelf}${add}</div>`;
   return drawer({ id: 'prasada-items-title', title: 'Items and prices', subtitle: 'Everything the counter gives out, and the one thing each needs next. ' + templeName, close: prasadaUrl, back: prasadaUrl, backLabel: 'Today', body });
 }
 

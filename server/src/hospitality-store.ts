@@ -113,11 +113,18 @@ export type RoomBlock = {
 };
 
 // ---- Food / prasada ----
+export type ServiceClass = 'free_annadanam' | 'free_prasada' | 'sponsored_annadanam' | 'paid_prasada' | 'seva_linked' | 'complimentary';
 export type Offering = {
   id: string; institution: string; jurisdiction?: string; code: string; name: string; kind: 'prasada' | 'meal'; unit: string; charge: 'free' | 'paid'; perReservationLimit: number;
   status: 'active' | 'retired'; createdBy: string; createdAt: string; synthetic?: boolean;
   // Phase 6: a batch of this item cannot be released until a laboratory result of 'passed' is recorded (set from an approved policy, never assumed).
   labRequired?: boolean;
+  // Phase 6 catalogue: Kannada name, how it is packed, a daily production/distribution limit across all its serving times, and the service class that
+  // decides how it is counted financially (free Annadanam and free prasada never create sales revenue; sponsored links a Fund Collection reference;
+  // seva-linked is part of an existing seva; complimentary is a priced item given free under an approved concession).
+  nameKn?: string; packageSize?: string; dailyLimit?: number; serviceClass?: ServiceClass;
+  // Approved shelf life (hours from preparation). Proposed by the administrator, approved by a different tariff approver; none is assumed.
+  shelfLife?: { hours: number; reference: string; status: 'proposed' | 'approved' | 'rejected'; proposedBy: string; proposedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string };
 };
 // Service slot: one offering on one IST date and time window, with its capacity (stock). allocated + 0 never exceeds capacity.
 export type ServiceSlot = {

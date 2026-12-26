@@ -83,3 +83,26 @@ test('quality: a rejected or held batch is disposed through an authorised decisi
   const closed = await w.ok(w.h.request('/v1/kitchen/plans/close', w.kitchen, { plan: plan.id }), 200);
   assert.equal(closed.plan.closed.produced, 8); assert.equal(closed.plan.closed.wasted, 8);
 });
+
+test('catalogue: Kannada name, package size, daily limit and service class are validated; shelf life is proposed and approved by different people, and batches expire from it', async () => {
+  const w = await hospitalityWorld();
+  const make = (body: Record<string, unknown>) => w.h.request('/v1/prasada/offerings', w.officer.a, { code: 'LAD-1', name: 'Laddu', kind: 'prasada', unit: 'piece', charge: 'paid', perReservationLimit: 10, ...body });
+  assert.equal((await make({ serviceClass: 'free_annadanam' })).json().error, 'invalid_service_class');
+  assert.equal((await make({ serviceClass: 'paid_prasada', charge: 'free' })).json().error, 'invalid_service_class');
+  assert.equal((await make({ dailyLimit: 0 })).json().error, 'invalid_daily_limit');
+  const o = (await w.ok(make({ nameKn: 'ಲಡ್ಡು ಪ್ರಸಾದ', packageSize: 'box of 4', dailyLimit: 30 }))).offering;
+  assert.equal(o.serviceClass, 'paid_prasada'); assert.equal(o.nameKn, 'ಲಡ್ಡು ಪ್ರಸಾದ'); assert.equal(o.dailyLimit, 30);
+  const meal = (await w.ok(w.h.request('/v1/prasada/offerings', w.officer.a, { code: 'ANNA-9', name: 'Lunch', kind: 'meal', unit: 'plate', charge: 'free', perReservationLimit: 2 }))).offering;
+  assert.equal(meal.serviceClass, 'free_annadanam');
+  const slot = async (capacity: number, start = '06:00') => w.h.request('/v1/prasada/slots', w.officer.a, { offering: o.id, date: w.day(1), start, end: '23:00', capacity });
+  await w.ok(slot(20));
+  assert.equal((await slot(11, '07:00')).json().error, 'daily_limit_exceeded');
+  await w.ok(slot(10, '08:00'));
+  // Shelf life: proposed with a reference, approved by someone else; nothing is assumed before that.
+  assert.equal((await w.h.request('/v1/prasada/shelf-life', w.officer.a, { offering: o.id, hours: 0, reference: 'x' })).json().error, 'invalid_hours');
+  assert.equal((await w.h.request('/v1/prasada/shelf-life', w.officer.a, { offering: o.id, hours: 12 })).json().error, 'reference_required');
+  await w.ok(w.h.request('/v1/prasada/shelf-life', w.officer.a, { offering: o.id, hours: 12, reference: 'Synthetic product specification SPEC-1' }));
+  assert.equal((await w.h.request('/v1/prasada/shelf-life/decide', w.selfRateApprover, { offering: o.id, decision: 'approve', reason: 'Self approval' })).json().error, 'self_approval_refused');
+  const approved = (await w.ok(w.h.request('/v1/prasada/shelf-life/decide', w.rateApprover.a, { offering: o.id, decision: 'approve', reason: 'Matches the specification' }), 200)).offering;
+  assert.equal(approved.shelfLife.status, 'approved'); assert.equal(approved.shelfLife.hours, 12);
+});

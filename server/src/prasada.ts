@@ -51,15 +51,24 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const kind = body.kind === 'prasada' || body.kind === 'meal' ? body.kind : null;
       const charge = body.charge === 'free' || body.charge === 'paid' ? body.charge : null;
       const limit = Number(body.perReservationLimit);
-      const invalid = !code ? 'invalid_code' : !name ? 'invalid_name' : !kind ? 'invalid_kind' : !unit ? 'invalid_unit' : !charge ? 'invalid_charge'
+      const nameKn = body.nameKn === undefined || body.nameKn === '' ? undefined : text(body.nameKn, 2, 80);
+      const packageSize = body.packageSize === undefined || body.packageSize === '' ? undefined : text(body.packageSize, 2, 40);
+      const dailyLimit = body.dailyLimit === undefined || body.dailyLimit === '' ? undefined : Number(body.dailyLimit);
+      const classes = ['free_annadanam', 'free_prasada', 'sponsored_annadanam', 'paid_prasada', 'seva_linked', 'complimentary'] as const;
+      const serviceClass = body.serviceClass === undefined || body.serviceClass === '' ? (charge === 'paid' ? 'paid_prasada' : kind === 'meal' ? 'free_annadanam' : 'free_prasada') : classes.find(c => c === body.serviceClass);
+      // A class must agree with what the item is: paid and complimentary items are priced; the others are free; Annadanam classes are meals.
+      const classFits = !serviceClass ? false : serviceClass === 'paid_prasada' ? charge === 'paid' && kind === 'prasada' : serviceClass === 'complimentary' ? charge === 'paid'
+        : charge === 'free' && (serviceClass === 'free_annadanam' || serviceClass === 'sponsored_annadanam' ? kind === 'meal' : kind === 'prasada');
+      const invalid = nameKn === null ? 'invalid_name_kn' : packageSize === null ? 'invalid_package_size' : dailyLimit !== undefined && (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 1_000_000) ? 'invalid_daily_limit'
+        : !classFits ? 'invalid_service_class' : !code ? 'invalid_code' : !name ? 'invalid_name' : !kind ? 'invalid_kind' : !unit ? 'invalid_unit' : !charge ? 'invalid_charge'
         : !Number.isInteger(limit) || limit < 1 || limit > policy.prasada.maxPerCoupon ? 'invalid_limit' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
       const offering: Offering = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, name: name!, kind: kind!, unit: unit!, charge: charge!,
-        perReservationLimit: limit, status: 'active', ...(body.labRequired === true || body.labRequired === 'on' ? { labRequired: true } : {}), createdBy: op.actor.personId, createdAt: op.at.toISOString(), ...synthetic(op) };
+        perReservationLimit: limit, status: 'active', ...(body.labRequired === true || body.labRequired === 'on' ? { labRequired: true } : {}), ...(nameKn ? { nameKn } : {}), ...(packageSize ? { packageSize } : {}), ...(dailyLimit ? { dailyLimit } : {}), serviceClass: serviceClass!, createdBy: op.actor.personId, createdAt: op.at.toISOString(), ...synthetic(op) };
       return guarded(op, place, offering.id, async tx => {
         await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
         if (await tx.insert('offerings', offering) === 'duplicate') throw new Refusal('code_taken', 409);
-        await tx.append(event(op, 'allowed', place, offering.id, { code: offering.code, kind: kind!, charge: charge!, perReservationLimit: limit }));
+        await tx.append(event(op, 'allowed', place, offering.id, { code: offering.code, kind: kind!, charge: charge!, perReservationLimit: limit, serviceClass: serviceClass!, ...(dailyLimit ? { dailyLimit } : {}) }));
         return offering;
       });
     },
@@ -78,6 +87,10 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         capacity, allocated: 0, fulfilled: 0, version: 1, status: 'open', createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { capacity })], ...synthetic(op) };
       return guarded(op, place, slot.id, async tx => {
         await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
+        if (offering!.dailyLimit) {
+          const same = (await tx.find('slots', { institution: temple.id, offeringId: offering!.id, date: date! })).reduce((n, x) => n + x.capacity, 0);
+          if (same + capacity > offering!.dailyLimit) throw new Refusal('daily_limit_exceeded', 409, { dailyLimit: offering!.dailyLimit, alreadyPlanned: same, requested: capacity });
+        }
         if (await tx.insert('slots', slot) === 'duplicate') throw new Refusal('slot_exists', 409);
         await tx.append(event(op, 'allowed', place, slot.id, { offering: offering!.id, date: date!, start: start!, end: end!, capacity }));
         return slot;
@@ -103,6 +116,41 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (!await tx.update('slots', fresh.id, { version: fresh.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { fromCapacity: fresh.capacity, capacity, status, allocated: fresh.allocated, reason: redactText(reason!) }));
         return { ...fresh, ...set };
+      });
+    },
+
+    // ---- Shelf life (Phase 6): per item, proposed with an approved reference, approved by a different tariff approver. No duration is assumed. ----
+    async proposeShelfLife(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.shelf_life.propose');
+      const { temple, place } = await ownTemple(op, [P.configure]);
+      const offering = typeof body.offering === 'string' && uuidPattern.test(body.offering) ? await store.get('offerings', body.offering) : null;
+      const hours = Number(body.hours), reference = text(body.reference, 5, 200);
+      const invalid = !offering || offering.institution !== temple.id ? 'offering_not_found' : !Number.isInteger(hours) || hours < 1 || hours > 24 * 365 ? 'invalid_hours' : !reference ? 'reference_required' : null;
+      if (invalid) return refuse(op, invalid, invalid === 'offering_not_found' ? 404 : 400, place, undefined, { field: invalid });
+      return guarded(op, place, offering!.id, async tx => {
+        await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
+        const set = { shelfLife: { hours, reference: redactText(reference!), status: 'proposed' as const, proposedBy: op.actor.personId, proposedAt: tx.now().toISOString() } };
+        if (!await tx.update('offerings', offering!.id, {}, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, offering!.id, { hours, reference: redactText(reference!) }));
+        return { ...offering!, ...set };
+      });
+    },
+    async decideShelfLife(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.shelf_life.decide');
+      const offering = typeof body.offering === 'string' && uuidPattern.test(body.offering) ? await store.get('offerings', body.offering) : null;
+      const place = offering ? placeOf(offering) : null;
+      const extra = { initiatorPersonId: offering?.shelfLife?.proposedBy, amountMinor: 0 };
+      if (offering?.shelfLife?.proposedBy === op.actor.personId && can(op, P.rates.approve, place!, { ...extra, initiatorPersonId: offering.shelfLife.proposedBy + ':other' })) return refuse(op, 'self_approval_refused', 403, place!, offering.id);
+      await require(op, [P.rates.approve], place, typeof body.offering === 'string' ? body.offering.slice(0, 64) : undefined, extra);
+      const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null, reason = text(body.reason, 5, 250);
+      const current = offering!.shelfLife;
+      const invalid = !decision ? 'invalid_decision' : !reason ? 'reason_required' : current?.status !== 'proposed' ? 'nothing_to_decide' : current.proposedBy === op.actor.personId ? 'self_approval_refused' : null;
+      if (invalid) return refuse(op, invalid, 409, place!, offering!.id, { field: invalid });
+      return guarded(op, place!, offering!.id, async tx => {
+        const set = { shelfLife: { ...current!, status: decision === 'approve' ? 'approved' as const : 'rejected' as const, decidedBy: op.actor.personId, decidedAt: tx.now().toISOString(), decisionReason: redactText(reason!) } };
+        if (!await tx.update('offerings', offering!.id, {}, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, offering!.id, { decision: decision!, hours: current!.hours }));
+        return { ...offering!, ...set };
       });
     },
 

@@ -6,7 +6,7 @@
 // Slots without a plan keep the earlier behaviour (capacity set by stock records, no batch tracking).
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
-import { Refusal, Retry, codePattern, hospitalityCore, text, uuidPattern, validDay } from './hospitality-core.ts';
+import { Refusal, Retry, codePattern, hospitalityCore, istInstant, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
 import type { BatchQuality, HospitalityStore, HospitalityTx, Ingredient, ProductionBatch, ProductionPlan, StockLot } from './hospitality-store.ts';
@@ -188,10 +188,15 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
             need -= take;
           }
         }
+        // Validity: the item's APPROVED shelf life when there is one; otherwise the batch is good only until its own serving window ends (never for a later
+        // day), because no shelf life may be assumed (ChatGPT decision 4, DD-66).
+        const slot = (await tx.get('slots', fresh.slotId))!, offering = await tx.get('offerings', slot.offeringId);
+        const shelf = offering?.shelfLife?.status === 'approved' ? offering.shelfLife : null;
+        const bestBefore = (shelf ? new Date(now.getTime() + shelf.hours * 3_600_000) : istInstant(slot.date, slot.end)).toISOString();
         const seq = await tx.nextNumber(fresh.institution, 'BATCH-' + today);
         const batch: ProductionBatch = { id: batchId, institution: fresh.institution, jurisdiction: fresh.jurisdiction, planId: fresh.id, slotId: fresh.slotId,
           batchCode: `B-${today.replaceAll('-', '')}-${String(seq).padStart(3, '0')}`, producedQty: quantity, servedQty: 0, wastedQty: 0,
-          bestBefore: new Date(now.getTime() + core.policy.kitchen.bestBeforeHours * 3_600_000).toISOString(), lotsUsed, producedBy: op.actor.personId, producedAt: at, wastage: [], version: 1,
+          bestBefore, lotsUsed, producedBy: op.actor.personId, producedAt: at, wastage: [], version: 1,
           quality: { status: 'pending_release', trail: [{ at, by: op.actor.personId, action: 'produced', detail: { quantity } }] }, ...synthetic(op) };
         if (await tx.insert('batches', batch) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, batch.id, { plan: fresh.id, slot: fresh.slotId, batchCode: batch.batchCode, quantity, bestBefore: batch.bestBefore,
