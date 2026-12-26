@@ -1,0 +1,102 @@
+{
+ "ranAt": "2026-12-26T12:06:33.373Z",
+ "results": [
+  {
+   "name": "A1 all nineteen reports open on screen and download as CSV for the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "A2 every batch is reconciled to the unit: unexplained is 0 on every row",
+   "ok": true
+  },
+  {
+   "name": "A3 on every row made = paid served + free served + wasted or rejected + available",
+   "ok": true
+  },
+  {
+   "name": "A4 the sales report has a total line with sold, taken, owed back and net",
+   "ok": true
+  },
+  {
+   "name": "A5 net = taken − owed back, no devotee name or phone anywhere in the report",
+   "ok": true
+  },
+  {
+   "name": "A6 the refunds report names the cause of each cancellation",
+   "ok": true
+  },
+  {
+   "name": "A7 the online report shows each paid item and whether it is sold online",
+   "ok": true
+  },
+  {
+   "name": "A8 the registration report shows the verified food registration",
+   "ok": true
+  },
+  {
+   "name": "B1 meals (en) prints on A4 with the temple name, code, department heading and page footer",
+   "ok": true
+  },
+  {
+   "name": "B1 reconciliation (en) prints on A4 with the temple name, code, department heading and page footer",
+   "ok": true
+  },
+  {
+   "name": "B1 sales (en) prints on A4 with the temple name, code, department heading and page footer",
+   "ok": true
+  },
+  {
+   "name": "B1 ministry (en) prints on A4 with the temple name, code, department heading and page footer",
+   "ok": true
+  },
+  {
+   "name": "B1 meals (kn) prints on A4 with the temple name, code, department heading and page footer",
+   "ok": true
+  },
+  {
+   "name": "B1 reconciliation (kn) prints on A4 with the temple name, code, department heading and page footer",
+   "ok": true
+  },
+  {
+   "name": "B1 ministry (kn) prints on A4 with the temple name, code, department heading and page footer",
+   "ok": true
+  },
+  {
+   "name": "B2 the Kannada page carries Kannada title and column heads",
+   "ok": true
+  },
+  {
+   "name": "C1 the cashier cannot read the food reports",
+   "ok": true
+  },
+  {
+   "name": "C2 the Kitchen In-Charge cannot read the sales report either (no operations-read power)",
+   "ok": true
+  },
+  {
+   "name": "D1 the Executive Officer dashboard shows today's counts, the unexplained quantity and the registration",
+   "ok": true
+  },
+  {
+   "name": "D2 every exception names who acts and the next step",
+   "ok": true
+  },
+  {
+   "name": "D3 unexplained batch quantity is 0",
+   "ok": true
+  },
+  {
+   "name": "D4 the District Commissioner sees the food card for the temple in the district",
+   "ok": true
+  },
+  {
+   "name": "D5 the cashier has no food dashboard",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/food-reports?kind=sales&from=2026-12-25&to=2026-12-26",
+  "404 https://localhost:8232/temple/food-reports?kind=sales&from=2026-12-25&to=2026-12-26",
+  "404 https://localhost:8232/temple/food-dashboard"
+ ]
+}
