@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T19:35:36.907Z",
+ "ranAt": "2026-12-26T21:40:55.652Z",
  "results": [
   {
    "name": "A1 Kitchen In-Charge adds an ingredient",
@@ -18,11 +18,11 @@
    "ok": true
   },
   {
-   "name": "A5 a second person counts the Rice31 delivery in",
+   "name": "A5 a second person counts the Rice delivery in",
    "ok": true
   },
   {
-   "name": "A5 a second person counts the Jaggery31 delivery in",
+   "name": "A5 a second person counts the Jaggery delivery in",
    "ok": true
   },
   {

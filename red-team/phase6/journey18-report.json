@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T21:08:48.497Z",
+ "ranAt": "2026-12-26T22:05:25.343Z",
  "results": [
   {
    "name": "A0 the District Commissioner signs in",
@@ -7,12 +7,13 @@
   },
   {
    "name": "A1 the shared employee gets the temple selector listing Seven and Eight",
-   "ok": true
+   "ok": false,
+   "info": ""
   },
   {
-   "name": "B1 before anything is approved, no module is open at Seven (\"0 Open\")",
+   "name": "B1 before anything is approved, no module is open at Seven (\"0 Open\" on a first run; a later run finds it already open)",
    "ok": false,
-   "info": "Skip to content Menu mytemple IS Iso Seven Officer Executive officer · Synthetic Iso Seven Today Services How it works All services Modules Module status Temple details How it works Refunds and settle"
+   "info": "Skip to content mytemple One portal for every temple in the state. 1 · Identity 2 · Photo check 3 · Your role Staff sign-in Enter your sign-in name and password. Next, look at the camera once. Then pi"
   },
   {
    "name": "B2 Eight refuses to add a food item while Food is closed there",
@@ -20,24 +21,23 @@
   },
   {
    "name": "C1 Seven's Executive Officer is offered \"Ask to open\" for Food and Prasada",
-   "ok": true
-  },
-  {
-   "name": "C2 the Executive Officer asks to open Food and Prasada (goes straight to the District Commissioner)",
-   "ok": true
+   "ok": false,
+   "info": ""
   },
   {
    "name": "C3 the District Commissioner sees Seven's ask and not Eight's",
-   "ok": true
+   "ok": false,
+   "info": "Skip to content Menu mytemple Girish Bhat District Commissioner · Karnataka · HRI&CE Today Services How it works All services Waiting for my approval Districts Staff approvals Reports and analytics Temple registry Catalogue Fund collection Accommodation and prasada Procurement and stores Temple ritu"
   },
   {
    "name": "C4 the District Commissioner approves Food and Prasada for Seven",
-   "ok": true
+   "ok": false,
+   "info": "form index -1"
   },
   {
-   "name": "D1 Food and Prasada is now open at Seven (\"1 Open\")",
+   "name": "D1 Food and Prasada is now open at Seven (at least \"1 Open\")",
    "ok": false,
-   "info": "Skip to content Menu mytemple IS Iso Seven Officer Executive officer · Synthetic Iso Seven Today Services How it works All services Modules Module status Temple details How it works Refunds and settlement Verification queue Users & Roles Devotee services Reports and analytics Identity & Access Org c"
+   "info": "Skip to content mytemple One portal for every temple in the state. 1 · Identity 2 · Photo check 3 · Your role Staff sign-in Enter your sign-in name and password. Next, look at the camera once. Then pick the job you are doing today. Sign-in name or email The sign-in name you were given, for example r"
   },
   {
    "name": "D2 Eight stays closed and says what to do (no bare error)",
@@ -53,7 +53,8 @@
   },
   {
    "name": "E1 working at Eight, the shared employee's item lands at Eight (setup is allowed before opening, by design) and never at Seven",
-   "ok": true
+   "ok": false,
+   "info": "{\"status\":401,\"text\":\"{\\\"error\\\":\\\"staff_session_required\\\"}\"}"
   },
   {
    "name": "E2 at Eight no coupon can be given while Food is closed there",

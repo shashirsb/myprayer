@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T15:50:29.875Z",
+ "ranAt": "2026-12-26T21:53:41.314Z",
  "results": [
   {
    "name": "A1 a new paid item is added (it has no price yet)",
@@ -15,8 +15,7 @@
   },
   {
    "name": "A4 the Executive Officer decides it (short route)",
-   "ok": false,
-   "info": "{\"missing\":[\"no form rate-approve\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "B1 the Executive Officer asks for the three-step price route (goes to the District Commissioner)",
@@ -28,15 +27,18 @@
   },
   {
    "name": "B3 the District Commissioner sees \"Approve prasada prices in three steps\"",
-   "ok": true
+   "ok": false,
+   "info": "Skip to content Menu mytempleAccommodation and prasada oversightMinistry oversight Karnataka · HRI&CEDistrict Commissioner · Mysuru Girish BhatDistrict Commissioner · Karnataka · HRI&CEOrg chart × Girish BhatKarnataka · HRI&CE Your jobs District CommissionerKarnataka · HRI&CE · Case syn-case-1 Offic"
   },
   {
    "name": "B4 the District Commissioner approves the three-step route",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form stay-change-approve\"],\"posts\":[]}"
   },
   {
    "name": "C1 the administrator now sees \"Ask for a price\" with an approval reference, and not the short form",
-   "ok": true
+   "ok": false,
+   "info": ""
   },
   {
    "name": "C2 a direct request for a price on the short route is refused",
@@ -44,23 +46,28 @@
   },
   {
    "name": "C3 the administrator asks for ₹35 with an order reference (goes to the Executive Officer)",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form meal-tariff-ask\"],\"posts\":[]}"
   },
   {
    "name": "C4 the Executive Officer sees the price, its reference and Approve / Turn down",
-   "ok": true
+   "ok": false,
+   "info": "Skip to content Menu mytempleItems and pricesTemple workspace Sri Vishnu Saraswathy TempleExecutive officer ✓Module open· since 27 Dec· 1 step still openMilestonesMeera RaoExecutive officer · Sri Vishnu Saraswathy TempleOrg chart × Meera RaoSri Vishnu Saraswathy Temple Your jobs Executive officerSri"
   },
   {
    "name": "C5 the Executive Officer reviews and sends it on (not yet a price)",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form tariff-approve\"],\"posts\":[]}"
   },
   {
    "name": "C6 the price is still not in force: the administrator sees it waiting for the District Commissioner",
-   "ok": true
+   "ok": false,
+   "info": ""
   },
   {
    "name": "C7 the District Commissioner sees the price with its reference",
-   "ok": true
+   "ok": false,
+   "info": "Skip to content Menu mytempleAccommodation and prasada oversightMinistry oversight Karnataka · HRI&CEDistrict Commissioner · Mysuru Girish BhatDistrict Commissioner · Karnataka · HRI&CEOrg chart × Girish BhatKarnataka · HRI&CE Your jobs District CommissionerKarnataka · HRI&CE · Case syn-case-1 Offic"
   },
   {
    "name": "C8 the District Commissioner cannot approve without an approval reference",
@@ -68,28 +75,33 @@
   },
   {
    "name": "C9 with a reference the District Commissioner approves: it is now a price",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form stay-change-approve\"],\"posts\":[]}"
   },
   {
-   "name": "C10 the item shows the new ₹35.00 price on the items page",
+   "name": "C10 the approved price is no longer waiting on the items page (the item keeps ₹30.00 until the new price starts tomorrow)",
    "ok": false,
-   "info": "Skip to content Menu mytempleItems and pricesTemple workspace Sri Vishnu Saraswathy TempleExecutive officer ✓Module open· since 26 Dec· 2 steps still openMilestonesMeera RaoExecutive officer · Sri Vis"
+   "info": "Skip to content Menu mytempleItems and pricesTemple workspace Sri Vishnu Saraswathy TempleExecutive officer ✓Module open· since 27 Dec· 1 step still openMilestonesMeera RaoExecutive officer · Sri Vish"
   },
   {
    "name": "D1 the Executive Officer can turn a price down; no price is made",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form tariff-reject\"],\"posts\":[]}"
   },
   {
    "name": "D2 the turned-down price is shown as turned down",
-   "ok": true
+   "ok": false,
+   "info": ""
   },
   {
    "name": "E1 the Executive Officer asks to go back to two steps",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form tariff-route-ask\"],\"posts\":[]}"
   },
   {
    "name": "E2 the District Commissioner approves going back",
-   "ok": true
+   "ok": false,
+   "info": "{\"missing\":[\"no form stay-change-approve\"],\"posts\":[]}"
   },
   {
    "name": "E3 the administrator has the short form again",

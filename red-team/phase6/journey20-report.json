@@ -1,16 +1,16 @@
 {
- "ranAt": "2026-12-26T21:16:06.605Z",
+ "ranAt": "2026-12-26T22:08:25.781Z",
  "results": [
   {
    "name": "meals: opens on screen and downloads as CSV with a header row",
    "ok": true
   },
   {
-   "name": "meals (en): the PDF has 7 page(s), carries the temple name and code and is not blank",
+   "name": "meals (en): the PDF has 3 page(s), carries the temple name and code and is not blank",
    "ok": true
   },
   {
-   "name": "meals (kn): the PDF has 7 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "name": "meals (kn): the PDF has 3 page(s), carries the temple name and code, Kannada letters and is not blank",
    "ok": true
   },
   {
@@ -114,11 +114,11 @@
    "ok": true
   },
   {
-   "name": "shelf (en): the PDF has 6 page(s), carries the temple name and code and is not blank",
+   "name": "shelf (en): the PDF has 2 page(s), carries the temple name and code and is not blank",
    "ok": true
   },
   {
-   "name": "shelf (kn): the PDF has 6 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "name": "shelf (kn): the PDF has 2 page(s), carries the temple name and code, Kannada letters and is not blank",
    "ok": true
   },
   {

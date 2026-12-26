@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T20:03:42.106Z",
+ "ranAt": "2026-12-26T22:01:22.288Z",
  "results": [
   {
    "name": "A1 an item whose batches need a laboratory result is added",
@@ -83,8 +83,7 @@
   },
   {
    "name": "G1 the trail keeps every step: produced, released, held, investigated, disposed",
-   "ok": false,
-   "info": "History of each batchB-20261227-010Cooked · 27 Dec 2026, 1:33 am ISTReleased · 27 Dec 2026, 1:33 am ISTPut on hold · 27 Dec 2026, 1:33 am IST · [redacted]Investigation recorded · 27 Dec 2026, 1:33 am IST · [redacted]Disposed of · 27 Dec 2026, 1:33 am IST · [redacted]Kitchen · ProduceKitchenPlanProduceReconcileCompare the production plan with available ingredients. Reconcile waste and servings befo"
+   "ok": true
   },
   {
    "name": "G2 the Executive Officer can open the prasada page after the event",

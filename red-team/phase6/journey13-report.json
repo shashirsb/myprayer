@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T19:39:29.517Z",
+ "ranAt": "2026-12-26T21:58:36.153Z",
  "results": [
   {
    "name": "A1 the Kitchen In-Charge adds an ingredient",
@@ -19,8 +19,7 @@
   },
   {
    "name": "B2 the person who recorded it cannot count it in",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[{\"status\":403,\"url\":\"/v1/kitchen/lots/acknowledge\",\"body\":\"{\\\"error\\\":\\\"permission_denied\\\"}\"}]}"
+   "ok": true
   },
   {
    "name": "C1 a meal item for the wheat is added",

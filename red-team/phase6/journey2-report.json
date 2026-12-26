@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T19:33:46.065Z",
+ "ranAt": "2026-12-26T21:39:12.947Z",
  "results": [
   {
    "name": "A0 the cashier cannot add items (no Add an item form)",
@@ -10,19 +10,19 @@
    "ok": true
   },
   {
-   "name": "A2 administrator adds Annadanam lunch31 (free, free_annadanam)",
+   "name": "A2 administrator adds Annadanam lunch (free, free_annadanam)",
    "ok": true
   },
   {
-   "name": "A2 administrator adds Sakkare pongal31 (free, free_prasada)",
+   "name": "A2 administrator adds Sakkare pongal (free, free_prasada)",
    "ok": true
   },
   {
-   "name": "A2 administrator adds Laddu box31 (paid, paid_prasada)",
+   "name": "A2 administrator adds Laddu box (paid, paid_prasada)",
    "ok": true
   },
   {
-   "name": "A2 administrator adds Pulihora packet31 (paid, paid_prasada)",
+   "name": "A2 administrator adds Pulihora packet (paid, paid_prasada)",
    "ok": true
   },
   {
@@ -34,11 +34,11 @@
    "ok": true
   },
   {
-   "name": "B1 administrator proposes ₹25 for Laddu box31",
+   "name": "B1 administrator proposes ₹25 for Laddu box",
    "ok": true
   },
   {
-   "name": "B1 administrator proposes ₹40 for Pulihora packet31",
+   "name": "B1 administrator proposes ₹40 for Pulihora packet",
    "ok": true
   },
   {
@@ -46,19 +46,19 @@
    "ok": true
   },
   {
-   "name": "C1 administrator proposes 72 hours for Laddu box31",
+   "name": "C1 administrator proposes 72 hours for Laddu box",
    "ok": true
   },
   {
-   "name": "C1 administrator proposes 6 hours for Pulihora packet31",
+   "name": "C1 administrator proposes 6 hours for Pulihora packet",
    "ok": true
   },
   {
-   "name": "C1 administrator proposes 4 hours for Annadanam lunch31",
+   "name": "C1 administrator proposes 4 hours for Annadanam lunch",
    "ok": true
   },
   {
-   "name": "C1 administrator proposes 4 hours for Sakkare pongal31",
+   "name": "C1 administrator proposes 4 hours for Sakkare pongal",
    "ok": true
   },
   {
@@ -70,35 +70,35 @@
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-27 for Annadanam lunch31",
+   "name": "D1 serving time 2026-12-27 for Annadanam lunch",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-28 for Annadanam lunch31",
+   "name": "D1 serving time 2026-12-28 for Annadanam lunch",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-27 for Sakkare pongal31",
+   "name": "D1 serving time 2026-12-27 for Sakkare pongal",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-28 for Sakkare pongal31",
+   "name": "D1 serving time 2026-12-28 for Sakkare pongal",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-27 for Laddu box31",
+   "name": "D1 serving time 2026-12-27 for Laddu box",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-28 for Laddu box31",
+   "name": "D1 serving time 2026-12-28 for Laddu box",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-27 for Pulihora packet31",
+   "name": "D1 serving time 2026-12-27 for Pulihora packet",
    "ok": true
   },
   {
-   "name": "D1 serving time 2026-12-28 for Pulihora packet31",
+   "name": "D1 serving time 2026-12-28 for Pulihora packet",
    "ok": true
   },
   {
@@ -107,23 +107,19 @@
   },
   {
    "name": "E1 before anything is recorded the page says no food registration is recorded",
-   "ok": false,
-   "info": ""
+   "ok": true
   },
   {
    "name": "E2 administrator records the registration (synthetic number)",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[{\"status\":409,\"url\":\"/v1/food/compliance\",\"body\":\"{\\\"error\\\":\\\"already_recorded\\\"}\"}]}"
+   "ok": true
   },
   {
    "name": "E3 the person who recorded it cannot verify it",
-   "ok": false,
-   "info": ""
+   "ok": true
   },
   {
    "name": "E4 the Executive Officer verifies it",
-   "ok": false,
-   "info": "{\"missing\":[\"no form compliance-verify\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "E5 the page shows the temple as registered",
@@ -138,7 +134,5 @@
    "ok": true
   }
  ],
- "errors": [
-  "409 https://localhost:8232/v1/food/compliance"
- ]
+ "errors": []
 }

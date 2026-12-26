@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T14:56:00.611Z",
+ "ranAt": "2026-12-26T21:49:02.364Z",
  "results": [
   {
    "name": "A1 all nineteen reports open on screen and download as CSV for the Executive Officer",
@@ -95,8 +95,8 @@
   }
  ],
  "errors": [
-  "404 https://localhost:8232/temple/food-reports?kind=sales&from=2026-12-25&to=2026-12-26",
-  "404 https://localhost:8232/temple/food-reports?kind=sales&from=2026-12-25&to=2026-12-26",
+  "404 https://localhost:8232/temple/food-reports?kind=sales&from=2026-12-26&to=2026-12-27",
+  "404 https://localhost:8232/temple/food-reports?kind=sales&from=2026-12-26&to=2026-12-27",
   "404 https://localhost:8232/temple/food-dashboard"
  ]
 }
