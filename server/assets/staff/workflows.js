@@ -304,11 +304,11 @@ export function registerWorkflows(path) {
   path('Online sale of a meal', 'Check the item and the reason. The administrator asks, the Executive Officer approves, then the District Commissioner; the Executive Officer can pause it at once.',
     ['Ask','meal-online-ask meal-online-stop /v1/accommodation/governance/propose'], ['Decide','/v1/accommodation/governance/decide'], ['Pause at once','meal-online-suspend /v1/prasada/online/suspend']);
   path('Serving time closure', 'Check the serving time and the coupons not yet served. Every unserved coupon is cancelled and refunded in full.',
-    ['Close','slot-close /v1/prasada/slots/close']);
+    ['Close','slot-close /v1/prasada/slots/close'], ['Check the refunds']);
   path('Counter order', 'Check the items and quantities. One order, one payment and one record for the whole basket.',
-    ['Take order','order-issue /v1/prasada/orders']);
+    ['Take order','order-issue /v1/prasada/orders'], ['Check the coupons and receipt']);
   path('Head count', 'Count the people eating at this sitting. No names or phone numbers are kept.',
-    ['Count','headcount-many /v1/prasada/headcount']);
+    ['Count','headcount-many /v1/prasada/headcount'], ['Check the total']);
   path('Release reservation', 'Check the sale reference and payment status before releasing reserved places.',
     ['Release','hold-release'], ['Check slot availability']);
   path('Publication media', 'Match the file to the publication and check the permission to display it.',

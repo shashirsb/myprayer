@@ -137,7 +137,7 @@ export async function generateKarnataka(now: Date, secrets?: { paymentSecret: st
     if(at > now) break;
     const made = await h.kitchen.produce(cook,{plan:plan.id,quantity:qty});
     // Phase 6: a batch is served only after someone other than its cook releases it.
-    await h.kitchen.quality(setup,{batch:(made.batch ?? made).id,action:'release',checks:{0:'on',1:'on',2:'on'},lab:'not_required'});
+    await h.kitchen.quality(setup,{batch:made.id,action:'release',checks:{0:'on',1:'on',2:'on'},lab:'not_required'});
     const { coupon } = await h.prasada.issue(meal,{requestKey:randomUUID(),slot:lunch.id,quantity:qty});
     at = new Date(day+'T12:30:00+05:30');
     if (at <= now) {
