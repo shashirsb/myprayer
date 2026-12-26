@@ -1,0 +1,102 @@
+{
+ "ranAt": "2026-12-26T15:50:29.875Z",
+ "results": [
+  {
+   "name": "A1 a new paid item is added (it has no price yet)",
+   "ok": true
+  },
+  {
+   "name": "A2 the Executive Officer sees \"Two steps\" as the way prices are approved today",
+   "ok": true
+  },
+  {
+   "name": "A3 on the short route the administrator asks for ₹30 and it goes to the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "A4 the Executive Officer decides it (short route)",
+   "ok": false,
+   "info": "{\"missing\":[\"no form rate-approve\"],\"posts\":[]}"
+  },
+  {
+   "name": "B1 the Executive Officer asks for the three-step price route (goes to the District Commissioner)",
+   "ok": true
+  },
+  {
+   "name": "B2 nothing changes until the District Commissioner approves: the administrator still sees the short form",
+   "ok": true
+  },
+  {
+   "name": "B3 the District Commissioner sees \"Approve prasada prices in three steps\"",
+   "ok": true
+  },
+  {
+   "name": "B4 the District Commissioner approves the three-step route",
+   "ok": true
+  },
+  {
+   "name": "C1 the administrator now sees \"Ask for a price\" with an approval reference, and not the short form",
+   "ok": true
+  },
+  {
+   "name": "C2 a direct request for a price on the short route is refused",
+   "ok": true
+  },
+  {
+   "name": "C3 the administrator asks for ₹35 with an order reference (goes to the Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "C4 the Executive Officer sees the price, its reference and Approve / Turn down",
+   "ok": true
+  },
+  {
+   "name": "C5 the Executive Officer reviews and sends it on (not yet a price)",
+   "ok": true
+  },
+  {
+   "name": "C6 the price is still not in force: the administrator sees it waiting for the District Commissioner",
+   "ok": true
+  },
+  {
+   "name": "C7 the District Commissioner sees the price with its reference",
+   "ok": true
+  },
+  {
+   "name": "C8 the District Commissioner cannot approve without an approval reference",
+   "ok": true
+  },
+  {
+   "name": "C9 with a reference the District Commissioner approves: it is now a price",
+   "ok": true
+  },
+  {
+   "name": "C10 the item shows the new ₹35.00 price on the items page",
+   "ok": false,
+   "info": "Skip to content Menu mytempleItems and pricesTemple workspace Sri Vishnu Saraswathy TempleExecutive officer ✓Module open· since 26 Dec· 2 steps still openMilestonesMeera RaoExecutive officer · Sri Vis"
+  },
+  {
+   "name": "D1 the Executive Officer can turn a price down; no price is made",
+   "ok": true
+  },
+  {
+   "name": "D2 the turned-down price is shown as turned down",
+   "ok": true
+  },
+  {
+   "name": "E1 the Executive Officer asks to go back to two steps",
+   "ok": true
+  },
+  {
+   "name": "E2 the District Commissioner approves going back",
+   "ok": true
+  },
+  {
+   "name": "E3 the administrator has the short form again",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/hospitality/rates"
+ ]
+}

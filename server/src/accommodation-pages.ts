@@ -416,10 +416,14 @@ const ruleWords = (r: GovView['policy']['rules']) => [`Before the arrival day: $
   `No-show: ${r.noShow === 'full' ? 'full refund' : 'no refund'}`, 'Temple cancels before check-in: full refund', 'Temple ends a stay early: unused nights refunded',
   r.ladderEnabled ? 'Refund ladder: ' + r.ladder.map(l => `${l.minDaysBefore}+ days before ${l.refundPercent}%`).join(', ') : 'No refund ladder'];
 const decideForms = (c: GovChange, returnTo?: string) => ['approve', 'reject'].map(d => post('/v1/accommodation/governance/decide', `stay-change-${d}`, hidden('change', c.id) + hidden('decision', d) + (returnTo ? hidden('returnTo', returnTo) : '') +
+  (c.kind === 'meal_tariff' && d === 'approve' ? field('reference', c.status === 'eo_approved' ? 'Approval or departmental order reference' : 'Approval reference (optional)', c.status === 'eo_approved' ? 'required minlength="3" maxlength="60"' : 'minlength="3" maxlength="60"') : '') +
   field('reason', d === 'approve' ? 'Why you approve' : 'Why you turn it down', 'required minlength="5" maxlength="250"'), d === 'approve' ? 'Approve' : 'Turn down', { secondary: d === 'reject' })).join('');
 const changeLine = (c: GovChange, crew: Crew, name: string) => {
   const p = c.payload as Record<string, unknown>;
   const what = c.kind === 'online' ? `${p.enable ? (p.resume ? 'Open again for online booking' : 'Open for online booking') : 'Stop online booking'}: ${name}`
+    : c.kind === 'online_meal' ? `${p.enable ? (p.resume ? 'Sell again online' : 'Sell online') : 'Stop selling online'}: ${name}`
+    : c.kind === 'meal_tariff' ? `New price for ${p.offeringName}: ${rupees(Number(p.amountMinor))} from ${c.effectiveFrom} (reference ${p.reference})`
+    : c.kind === 'tariff_route' ? (p.route === 'eo_then_dc' ? 'Approve prasada prices in three steps: administrator, Executive Officer, District Commissioner' : 'Approve prasada prices at the Executive Officer')
     : c.kind === 'cancel_policy' ? `New cancellation rules from ${c.effectiveFrom}` : c.kind === 'comp_limits' ? `Limits for free stays: ${p.maxNights} nights, ${rupees(Number(p.maxValueMinor))}`
     : c.kind === 'channel_limits' ? `Front desk limits: ${p.maxNights} nights and ${p.maxRooms} rooms in one booking`
     : c.kind === 'deposits' ? (p.enabled ? `Take guest deposits of ${rupees(Number(p.amountMinor))} a room` : 'Stop taking guest deposits')
@@ -430,7 +434,7 @@ const changeLine = (c: GovChange, crew: Crew, name: string) => {
 };
 export function dcStayCards(changes: { id: string; kind: string; status: string; payload: Record<string, unknown>; reason: string; proposedBy: string; effectiveFrom?: string; templeName: string; subjectName: string }[], crew: Crew) {
   if (!changes.length) return '';
-  return card('Accommodation changes waiting for you', `<ul class="acc-list" data-dc-stay-changes>` + changes.map(c => `<li><b>${e(c.templeName)}</b>: ${e(changeLine(c as unknown as GovChange, crew, c.subjectName).replace(/<[^>]+>/g, ''))}` +
+  return card('Changes waiting for you', `<ul class="acc-list" data-dc-stay-changes>` + changes.map(c => `<li><b>${e(c.templeName)}</b>: ${e(changeLine(c as unknown as GovChange, crew, c.subjectName).replace(/<[^>]+>/g, ''))}` +
     decideForms(c as unknown as GovChange, 'ministry') + '</li>').join('') + '</ul>');
 }
 export function governancePage(v: GovView, crew: Crew, templeName: string) {

@@ -42,6 +42,7 @@ export type RateRevision = {
   reason: string; status: 'pending' | 'approved' | 'rejected'; pending?: true; proposedBy: string; proposedAt: string;
   decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; synthetic?: boolean;
   aboveLimit?: true;   // set on a view only: above the viewer's limit, so the Executive Officer decides it
+  via?: 'governance';   // approved through the Executive Officer then District Commissioner route (Phase 6 pilot)
 };
 
 // ---- Accommodation ----
@@ -64,12 +65,12 @@ export type RoomNight = { key: string; institution: string; roomTypeId: string; 
 export type CancelRules = { beforeArrivalDay: 'full' | 'none'; arrivalDay: 'full' | 'none'; noShow: 'full' | 'none'; templeBeforeCheckIn: 'full'; templeInterrupt: 'unused'; earlyDeparture: 'none' | 'unused';
   ladderEnabled: boolean; ladder: { minDaysBefore: number; refundPercent: number }[] };
 export const defaultCancelRules: CancelRules = { beforeArrivalDay: 'full', arrivalDay: 'none', noShow: 'none', templeBeforeCheckIn: 'full', templeInterrupt: 'unused', earlyDeparture: 'none', ladderEnabled: false, ladder: [] };
-export type StayChangeKind = 'online' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits';
+export type StayChangeKind = 'online' | 'online_meal' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits' | 'meal_tariff' | 'tariff_route';
 export type StayChange = {
   id: string; institution: string; jurisdiction?: string; kind: StayChangeKind; subject: string; requestKey: string; payload: Record<string, unknown>;
   status: 'proposed' | 'eo_approved' | 'approved' | 'rejected' | 'withdrawn' | 'used' | 'superseded';
   proposedBy: string; proposedAt: string; reason: string; ownByEo?: true; needsDc: boolean; effectiveFrom?: string; version?: number;
-  eo?: { by: string; at: string; reason: string }; dc?: { by: string; at: string; reason: string }; rejected?: { by: string; at: string; reason: string; stage: 'eo' | 'dc' };
+  eo?: { by: string; at: string; reason: string; reference?: string }; dc?: { by: string; at: string; reason: string; reference?: string }; rejected?: { by: string; at: string; reason: string; stage: 'eo' | 'dc' };
   history: HistoryEntry[]; synthetic?: boolean;
 };
 export type BookingStatus = 'awaiting_payment' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'expired';
@@ -113,15 +114,31 @@ export type RoomBlock = {
 };
 
 // ---- Food / prasada ----
+export type ServiceClass = 'free_annadanam' | 'free_prasada' | 'sponsored_annadanam' | 'paid_prasada' | 'seva_linked' | 'complimentary';
 export type Offering = {
   id: string; institution: string; jurisdiction?: string; code: string; name: string; kind: 'prasada' | 'meal'; unit: string; charge: 'free' | 'paid'; perReservationLimit: number;
   status: 'active' | 'retired'; createdBy: string; createdAt: string; synthetic?: boolean;
+  // Phase 6: a batch of this item cannot be released until a laboratory result of 'passed' is recorded (set from an approved policy, never assumed).
+  labRequired?: boolean;
+  // Phase 6 online eligibility: the administrator asks, the EO approves, the DC approves (stay governance, kind online_meal); the EO may suspend at once. Absent = not online.
+  online?: { enabled: boolean; decidedAt: string; suspended?: { at: string; by: string; reason: string } };
+  // Phase 6 catalogue: Kannada name, how it is packed, a daily production/distribution limit across all its serving times, and the service class that
+  // decides how it is counted financially (free Annadanam and free prasada never create sales revenue; sponsored links a Fund Collection reference;
+  // seva-linked is part of an existing seva; complimentary is a priced item given free under an approved concession).
+  nameKn?: string; packageSize?: string; dailyLimit?: number; serviceClass?: ServiceClass;
+  // Approved shelf life (hours from preparation). Proposed by the administrator, approved by a different tariff approver; none is assumed.
+  shelfLife?: { hours: number; reference: string; status: 'proposed' | 'approved' | 'rejected'; proposedBy: string; proposedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string };
 };
 // Service slot: one offering on one IST date and time window, with its capacity (stock). allocated + 0 never exceeds capacity.
 export type ServiceSlot = {
   id: string; institution: string; jurisdiction?: string; offeringId: string; offeringName: string; date: string; start: string; end: string;
   capacity: number; allocated: number; fulfilled: number; version: number; status: 'open' | 'closed'; createdBy: string; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
+  // Phase 6 sittings: how people are let in. 'open' (the default for free meals) takes an anonymous headcount and also allows coupons; 'token' needs a free
+  // token (coupon) per person; 'coupon' (the earlier behaviour) is coupons only. `session` names the meal (breakfast, lunch...), `expectedDevotees` is the plan.
+  entry?: 'open' | 'token' | 'coupon'; session?: string; expectedDevotees?: number;
+  headcount?: { id: string; requestKey: string; count: number; at: string; by: string; counter?: string; batches?: { batchId: string; batchCode: string; quantity: number }[] }[];
 };
+export type CancelCause = 'devotee' | 'temple_non_supply' | 'suspect_batch' | 'duplicate_payment';
 export type CouponStatus = 'awaiting_payment' | 'reserved' | 'partially_fulfilled' | 'fulfilled' | 'cancelled' | 'expired';
 export type Coupon = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; series: string; seq: number; number: string;
@@ -129,8 +146,16 @@ export type Coupon = {
   quantity: number; fulfilledQuantity: number; charge: 'free' | 'paid'; unitAmountMinor: number; amountMinor: number; rateId?: string; payment?: RecordedPayment;
   status: CouponStatus; counter?: string; issuedBy: string; issuedRole: string; issuedAt: string; businessDay: string;
   fulfilments: { id: string; requestKey: string; quantity: number; at: string; by: string; counter?: string; batches?: { batchId: string; batchCode: string; quantity: number }[] }[];
-  cancelled?: { at: string; by: string; reason: string; releasedQuantity: number; refundDueMinor: number };
+  cancelled?: { at: string; by: string; reason: string; releasedQuantity: number; refundDueMinor: number; cause?: CancelCause; policy?: string };
+  // Phase 6: a paid or free coupon whose service ended without being collected. No automatic refund; the Executive Officer may approve ONE re-issue.
+  uncollected?: { at: string; by: string; quantity: number; reissued?: { at: string; by: string; reason: string; couponId: string; number: string } };
+  reissueOf?: { couponId: string; number: string; by: string; reason: string };
   paymentExpiresAt?: string; expired?: { at: string; releasedQuantity: number; reason: string };
+  // The temple's verified food registration or licence number on the day a PAID coupon was issued (printed on the receipt); absent when none was verified.
+  fssaiNumber?: string;
+  // Phase 6 basket: several items bought together share one order number, one payment (same mode and reference) and, online, one provider order held
+  // by the lead coupon. Each line keeps its own coupon, quantity, amount, stock, fulfilment and refund, so quantities and money reconcile per item.
+  basket?: { orderId: string; orderNumber: string; lead: boolean; lines: number; totalMinor: number };
   history: HistoryEntry[]; version: number; policy: AppliedPolicy; synthetic?: boolean;
 };
 
@@ -157,6 +182,31 @@ export type HousekeepingTask = {
   history: HistoryEntry[]; synthetic?: boolean;
 };
 
+// ---------------- Food compliance and kitchen entry register (src/food-compliance.ts, Phase 6) ----------------
+// A register of the temple's food registration or licence (FSSAI registration, licence, BHOG certificate...). It RECORDS what the temple holds and who verified
+// it; it never certifies compliance, and a number entered here is only as genuine as the paper behind it. Test data is always synthetic.
+export type FoodCompliance = {
+  id: string; institution: string; jurisdiction?: string; kind: 'registration' | 'licence' | 'bhog' | 'other'; number: string; issuingAuthority: string; validFrom?: string; validTo?: string;
+  reference?: string; appliesTo: string; verification: 'unverified' | 'verified' | 'rejected'; verifiedBy?: string; verifiedAt?: string; verificationNote?: string;
+  status: 'active' | 'superseded'; createdBy: string; createdAt: string; version: number; synthetic?: boolean;
+};
+// Per-temple food rules: what an expired, missing or unverified registration does ('warn' only shows it, 'block_paid' stops paid prasada, 'block_all' stops all food service),
+// and whether the kitchen entry register must be used before cooking. Both are set by the approver and start permissive until a rule is confirmed.
+export type FoodSettings = { id: string; institution: string; jurisdiction?: string; enforces: 'warn' | 'block_paid' | 'block_all'; kitchenEntryRequired: boolean; version: number; updatedBy: string; updatedAt: string; reason: string; synthetic?: boolean };
+// Phase 6 round 2: a Fund Collection donation receipt linked to one sponsored-Annadanam serving. The donation and its revenue stay in Fund Collection; this record only says which
+// service it paid for, so the donation is counted once. A receipt is linked to at most one live service (no duplicate recognition).
+export type MealSponsorship = {
+  id: string; institution: string; jurisdiction?: string; slotId: string; offeringId: string; offeringName: string; date: string; requestKey: string;
+  receiptId: string; receiptNumber: string; fundId: string; fundName: string; amountMinor: number; donorKind: 'named' | 'anonymous'; donorDisplay?: string;
+  status: 'linked' | 'reviewed' | 'moved' | 'released'; live?: true; linkedBy: string; linkedAt: string; reason: string;
+  reviewed?: { by: string; at: string; served: number; note: string }; movedTo?: { sponsorship: string; slot: string; by: string; at: string; reason: string };
+  movedFrom?: string; released?: { by: string; at: string; reason: string }; history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
+export type KitchenEntry = {
+  id: string; institution: string; jurisdiction?: string; who: string; whoKind: 'employee' | 'visitor'; personId?: string; purpose: string; supervisorId: string; enteredAt: string; day: string;
+  exitedAt?: string; acknowledged: boolean; exception?: string; recordedBy: string; version: number; synthetic?: boolean;
+};
+
 // ---------------- Kitchen operations (src/kitchen.ts) ----------------
 export type Ingredient = { id: string; institution: string; jurisdiction?: string; code: string; name: string; unit: 'g' | 'ml' | 'piece'; status: 'active' | 'retired';
   createdBy: string; createdAt: string; synthetic?: boolean };
@@ -176,6 +226,14 @@ export type ProductionBatch = {
   id: string; institution: string; jurisdiction?: string; planId: string; slotId: string; batchCode: string; producedQty: number; servedQty: number; wastedQty: number;
   bestBefore: string; lotsUsed: { lotId: string; lotCode: string; ingredientId: string; quantity: number; expiresOn: string }[]; producedBy: string; producedAt: string;
   wastage: { quantity: number; reason: string; by: string; at: string }[]; version: number; synthetic?: boolean;
+  // Phase 6 quality release: a batch cannot be served or sold until a named verifier, other than its producer, releases it. A batch recorded
+  // before this existed has no `quality` and counts as released. Taste and visual checks are operational checks, never proof of safety.
+  quality?: BatchQuality;
+};
+export type BatchQuality = {
+  status: 'pending_release' | 'released' | 'held' | 'rejected' | 'disposed'; checks?: { item: string; pass: boolean }[]; lab?: 'not_required' | 'pending' | 'passed' | 'failed';
+  verifiedBy?: string; verifiedAt?: string; heldBy?: string; heldAt?: string; holdReason?: string; outcome?: string;
+  trail: { at: string; by: string; action: string; reason?: string; detail?: Record<string, unknown> }[];
 };
 
 // ---------------- Online payments (src/hospitality-payments.ts) ----------------
@@ -1399,6 +1457,7 @@ export type Kinds = {
   ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
   ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
   bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
+  foodCompliance: FoodCompliance; foodSettings: FoodSettings; kitchenEntries: KitchenEntry; mealSponsors: MealSponsorship;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1437,7 +1496,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
-  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodSettings: 'id', kitchenEntries: 'id', mealSponsors: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1699,6 +1758,10 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   bankLines: [['id'], ['institution', 'txnKey'], ['claim']],
   // SH-05: one undecided suggestion per helper and record.
   helperSuggestions: [['id'], ['institution', 'helper', 'subjectId', 'open']],
+  foodCompliance: [['id'], ['institution', 'kind', 'number']],
+  foodSettings: [['id'], ['institution']],
+  kitchenEntries: [['id']],
+  mealSponsors: [['id'], ['institution', 'requestKey'], ['institution', 'receiptId', 'live']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

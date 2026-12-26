@@ -1,0 +1,99 @@
+{
+ "ranAt": "2026-12-26T15:00:36.516Z",
+ "results": [
+  {
+   "name": "M1 both disposable officers sign in",
+   "ok": true
+  },
+  {
+   "name": "M0 a golden coupon address was found",
+   "ok": true
+  },
+  {
+   "name": "N1 Iso Seven's officer cannot open a golden coupon by its address",
+   "ok": true
+  },
+  {
+   "name": "N2 Iso Seven's sales report holds no golden line",
+   "ok": true
+  },
+  {
+   "name": "N3 Iso Seven's batch reconciliation holds no golden batch",
+   "ok": true
+  },
+  {
+   "name": "N4 Iso Seven's officer sees no golden food registration",
+   "ok": true
+  },
+  {
+   "name": "N5 Iso Seven's officer sees no golden items, prices or online asks",
+   "ok": true
+  },
+  {
+   "name": "N6 Iso Seven's food dashboard holds no golden counts",
+   "ok": true
+  },
+  {
+   "name": "N7 Iso Seven's officer cannot cancel by sending an id of another temple",
+   "ok": true
+  },
+  {
+   "name": "N1 Iso Eight's officer cannot open a golden coupon by its address",
+   "ok": true
+  },
+  {
+   "name": "N2 Iso Eight's sales report holds no golden line",
+   "ok": true
+  },
+  {
+   "name": "N3 Iso Eight's batch reconciliation holds no golden batch",
+   "ok": true
+  },
+  {
+   "name": "N4 Iso Eight's officer sees no golden food registration",
+   "ok": true
+  },
+  {
+   "name": "N5 Iso Eight's officer sees no golden items, prices or online asks",
+   "ok": true
+  },
+  {
+   "name": "N6 Iso Eight's food dashboard holds no golden counts",
+   "ok": true
+  },
+  {
+   "name": "N7 Iso Eight's officer cannot cancel by sending an id of another temple",
+   "ok": true
+  },
+  {
+   "name": "P1 the golden public meals page names only the golden temple",
+   "ok": true
+  },
+  {
+   "name": "P2 a disposable temple that never opened Food and Prasada offers no meals publicly",
+   "ok": true
+  },
+  {
+   "name": "P3 a basket sent to a disposable temple with golden slot ids is refused",
+   "ok": true
+  },
+  {
+   "name": "Q1 the golden sales report holds no disposable-temple line",
+   "ok": true
+  },
+  {
+   "name": "Q2 the golden Kitchen In-Charge page names no disposable temple",
+   "ok": true
+  },
+  {
+   "name": "Q3 the shared employee of Seven and Eight is not a golden employee (no golden food access)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/prasada/coupons/a09083e4-c994-4f98-84ba-e87b933b84f5",
+  "403 https://localhost:8232/v1/prasada/coupons/cancel",
+  "403 https://localhost:8232/temple/prasada/coupons/a09083e4-c994-4f98-84ba-e87b933b84f5",
+  "403 https://localhost:8232/v1/prasada/coupons/cancel"
+ ]
+}

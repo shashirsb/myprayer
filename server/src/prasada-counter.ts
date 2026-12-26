@@ -14,14 +14,15 @@ import { dayWords, plural } from './work-board.ts';
 const e = escapeHtml;
 type PrasadaView = Awaited<ReturnType<Prasada['overview']>>;
 type CouponView = Awaited<ReturnType<Prasada['coupon']>>;
-export const serveUrl = prasadaUrl + '/serve', giveUrl = prasadaUrl + '/give', couponsUrl = prasadaUrl + '/coupons';
+export const countUrl = prasadaUrl + '/count', serveUrl = prasadaUrl + '/serve', giveUrl = prasadaUrl + '/give', orderUrl = prasadaUrl + '/order', couponsUrl = prasadaUrl + '/coupons';
 
-type Tab = 'serve' | 'give' | 'coupons';
+type Tab = 'serve' | 'give' | 'order' | 'coupons' | 'count';
 function strip(title: string, view: PrasadaView, tab: Tab, o: { canServe: boolean; canGive: boolean }) {
   const given = view.coupons.filter(c => c.date === view.date && c.status !== 'cancelled' && c.status !== 'expired');
   const tabs = [
     ...(o.canServe ? [{ id: 'serve', label: 'Serve', href: serveUrl }] : []),
-    ...(o.canGive ? [{ id: 'give', label: 'Give coupons', href: giveUrl }] : []),
+    ...(o.canGive ? [{ id: 'give', label: 'Give coupons', href: giveUrl }, { id: 'order', label: 'Order of several items', href: orderUrl }] : []),
+    ...(o.canServe && view.slots.some(x => x.entry === 'open') ? [{ id: 'count', label: 'Count meals', href: countUrl }] : []),
     { id: 'coupons', label: `Coupons today · ${given.length}`, href: couponsUrl },
   ];
   return `<div class="pc-strip"><a class="pc-back" href="/temple">← My work</a><b class="pc-title" role="heading" aria-level="1">${e(title)}</b><span class="pc-sub">${e(dayWords(view.date, view.today))}</span>` +
@@ -102,6 +103,23 @@ export function givePage(v: PrasadaView, templeName: string, o: { slot: string; 
   return shell('Give prasada coupons', templeName, strip('Give prasada coupons', v, 'give', { canServe: o.canServe, canGive: true }) + (o.done ? doneBar(`Coupon ${o.done} given. Pick the next item.`, couponsUrl) : '') + `<div class="pc-body">${col1}${col2}${col3}</div>`);
 }
 
+// ---- One order for several items (Phase 6): one number, one payment, a coupon for each item. ----
+export function orderPage(v: PrasadaView, templeName: string, o: { modes: string[]; canServe: boolean; done?: string }) {
+  const off = (id: string) => v.offerings.find(x => x.id === id);
+  const priceOf = (offeringId: string) => v.prices.find(p => p.offering === offeringId)?.rate?.amountMinor ?? null;
+  const left = (s: PrasadaView['slots'][number]) => Math.max(0, s.capacity - s.allocated);
+  const live = v.module.state === 'active';
+  const givable = v.slots.filter(s => s.status === 'open' && left(s) > 0 && (off(s.offeringId)?.charge !== "paid" || priceOf(s.offeringId) !== null)).slice(0, 24);
+  const rows = givable.map((s, i) => { const of = off(s.offeringId), p = of?.charge === 'paid' ? priceOf(s.offeringId) : null, max = Math.min(left(s), (of as { perReservationLimit?: number } | undefined)?.perReservationLimit ?? 10);
+    return `<div class="pc-orderrow" data-order-row="${e(s.offeringName)}"><b>${e(s.offeringName)}</b> <span>${p ? rupees(p) : 'Free'} · ${e(s.start)}–${e(s.end)} · ${left(s)} left</span>` + hidden(`lines.${i}.slot`, s.id) +
+      `<label>How many <input name="lines.${i}.quantity" type="number" min="0" max="${max}" value="0" data-order-qty data-price="${p ?? 0}" aria-label="How many ${e(s.offeringName)}"></label></div>`; }).join('');
+  const pay = `<div class="pc-modes" role="radiogroup" aria-label="How they paid">${o.modes.filter(m => m !== 'online').map((m, i) => `<label><input type="radio" name="payment.mode" value="${e(m)}"${i === 0 ? ' checked' : ''}><span>${m === 'upi' ? 'UPI' : e(m[0]!.toUpperCase() + m.slice(1))}</span></label>`).join('')}</div>` +
+    `<label class="pc-ref">Reference (UPI or card only)<input name="payment.reference" maxlength="64" spellcheck="false" autocomplete="off"></label>`;
+  const body = live && rows ? form('/v1/prasada/orders', 'order-issue', hidden('requestKey', key('ord')) + hidden('returnTo', 'order') + '<p class="pc-hint">Put a number against each item the devotee wants. Items left at 0 are not part of the order. One payment covers the whole order; every item still gets its own coupon.</p>' + rows + pay +
+    '<p class="pc-hint">Retrying after a network error gives the same order, never two.</p>', 'Give the order').replace('<button type="submit">', '<button type="submit" class="pc-primary">') : '<p class="pc-empty">Nothing can be given right now: no serving time is open with places left.</p>';
+  return shell('Order of several items', templeName, strip('Order of several items', v, 'order', { canServe: o.canServe, canGive: true }) + (o.done ? doneBar(`Order ${o.done} given. Start the next one.`, couponsUrl) : '') + `<div class="pc-body">${col('Items and payment', body, 'pc-last')}</div>`);
+}
+
 // ---- Coupons list ----
 const stateChip = (c: Coupon) => c.status === 'fulfilled' ? chip('Served', 'neutral') : c.status === 'partially_fulfilled' ? chip('Partly served', 'warn') : c.status === 'reserved' ? chip('Not served yet', 'warn')
   : c.status === 'cancelled' ? chip('Cancelled', 'danger') : c.status === 'awaiting_payment' ? chip('Awaiting online payment', 'warn') : chip('Payment expired', 'neutral');
@@ -112,4 +130,20 @@ export function couponsPage(v: PrasadaView, templeName: string, o: { canServe: b
     rows: v.coupons.map(c => [`<a data-opens-drawer href="${e(couponUrl(c.id))}" data-coupon="${e(c.number)}">${e(c.number)}</a>`, e(c.offeringName), e(c.window), String(c.quantity), String(c.fulfilledQuantity), money(c.amountMinor), stateChip(c)]),
     empty: 'No coupons for this day.' });
   return shell('Coupons', templeName, strip('Coupons', v, 'coupons', o) + `<div class="pc-list">${filter}${rows}</div>`);
+}
+
+// ---- Count meals (Phase 6): an open sitting needs no coupon and no name, only how many were served. ----
+export function countPage(v: PrasadaView, templeName: string, o: { done: string; canGive: boolean }) {
+  const open = v.slots.filter(s => s.entry === 'open' && s.status === 'open' && v.date === v.today);
+  const sitting = (s: PrasadaView['slots'][number]) => {
+    const above = s.fulfilled > s.capacity;
+    const one = (n: number) => form('/v1/prasada/headcount', 'headcount-' + n, hidden('slot', s.id) + hidden('count', String(n)) + hidden('requestKey', key('hc')) + hidden('returnTo', 'count'), '+' + n);
+    return `<section class="pc-col" data-sitting="${e(s.id)}"><h2>${e(s.session ? s.session + ': ' : '')}${e(s.offeringName)}</h2><p>${e(s.start)}–${e(s.end)}${s.expectedDevotees ? ` · expecting ${s.expectedDevotees} people` : ''}</p>` +
+      `<p class="pc-big" data-served="${s.fulfilled}">${s.fulfilled}<small> served · planned ${s.capacity}</small></p>${above ? `<p class="pc-why">More than planned. Tell the kitchen if more must be cooked.</p>` : ''}` +
+      `<div class="pc-actions">${one(1)}${one(5)}${one(10)}${one(25)}</div>` +
+      form('/v1/prasada/headcount', 'headcount-many', hidden('slot', s.id) + hidden('requestKey', key('hc')) + hidden('returnTo', 'count') + `<label>Another number <input name="count" type="number" min="1" max="5000" required></label>`, 'Add') + '</section>';
+  };
+  const body = strip('Count meals', v, 'count', { canServe: true, canGive: o.canGive }) + (o.done ? doneBar(`Counted ${o.done}.`, couponsUrl) : '') +
+    (open.length ? `<div class="pc-cols">${open.map(sitting).join('')}</div>` : '<p class="pc-empty">No open sitting is being counted today. The administrator adds a serving time for a free meal, and it appears here.</p>');
+  return shell('Count meals', templeName, body);
 }

@@ -14,6 +14,7 @@ import { refundModuleLabel } from './refund-approvals.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { chip, section, table } from './layout.ts';
+import type { FoodCompliance_ } from './food-compliance.ts';
 import { workOrderUrl } from './assets-pages.ts';
 import { accountsBoard, housekeepingBoard, kitchenBoard, planSignpost, taskSignpost, taskWords } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
@@ -21,7 +22,7 @@ import { moreDetails, nameOf } from './work-board.ts';
 import { assetsPolicy } from './assets-policy.ts';
 
 const e = escapeHtml;
-type Caps = { housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean };
+type Caps = { housekeeping?: boolean; kitchen?: boolean; foodCompliance?: boolean; hospitalityAccounts?: boolean };
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
 // A section the reader is not allowed to see is left out (the service refused and evidenced it).
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
@@ -129,9 +130,9 @@ function kitchenPage(v: KitchenView, templeName: string, crew?: Crew) {
       l.expiresOn === storesPolicy.noExpirySentinel ? 'No expiry' : l.expiresOn < v.today ? chip(l.expiresOn + ' expired', 'danger') : e(l.expiresOn),
       e(l.supplier) + (l.source ? ` · <a href="${e(storesLineageUrl(l.lotCode))}" data-from-stores="${e(l.lotCode)}">from stores</a>` : '')]), empty: 'No stock received.' });
   return drawer({ id: 'page-title', title: 'Kitchen', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple/prasada', backLabel: 'Prasada and meals',
-    actions: !crew && (v.can.stock || v.can.configure) ? `<a class="button btn-secondary" data-opens-drawer href="${kitchenStockUrl}">Ingredients and stock</a>` : '',
+    actions: (!crew && (v.can.stock || v.can.configure) ? `<a class="button btn-secondary" data-opens-drawer href="${kitchenStockUrl}">Ingredients and stock</a>` : '') + `<a class="button btn-secondary" data-opens-drawer href="${kitchenUrl}/compliance">Food registration and kitchen entry</a>`,
     body: (crew ? kitchenBoard(v, crew, { planUrl: id => planUrl(id) + '?day=' + encodeURIComponent(v.date), newPlanUrl, stockUrl: kitchenStockUrl, noExpiry: storesPolicy.noExpirySentinel }) + moreDetails('More details: other dates, every plan, stock lots and how batches work', kitchenDetails()) : kitchenDetails()) });
-  function kitchenDetails() { return `<p class="note">A plan sets the slot's capacity. Batches draw ingredients from the earliest-expiring lots and carry a best-before time (${hospitalityPolicy.kitchen.bestBeforeHours} h, pilot default). ` +
+  function kitchenDetails() { return `<p class="note">A plan sets the slot's capacity. Batches draw ingredients from the earliest-expiring lots and carry a best-before time (the item's approved shelf life, or the end of its serving time when none is approved). A batch is served only after a named person releases it. ` +
       `Serving a coupon draws from unexpired batches first-expiring first, so every plate is traceable to its batch and lots. A plan closes when produced = served + wasted.</p>` +
       filter + section('Production plans', plans) + (slots ? section('Slots without a plan', slots) : '') + section('Stock lots', lots); }
 }
@@ -157,9 +158,25 @@ function newPlanDrawer(v: KitchenView, slotId: string) {
 }
 function planDrawer(v: KitchenView, p: KitchenView['plans'][number], crew?: Crew) {
   const plan = p.plan, onHand = p.produced - p.served - p.wasted;
-  const batches = table({ caption: 'Batches', head: ['Batch', 'Produced', 'Served', 'Wasted', 'Best before', 'Lots'], numeric: [1, 2, 3], attrs: 'data-batches',
+  const qualityChip = (b: KitchenView['plans'][number]['batches'][number]) => { const st = b.quality?.status ?? 'released';
+    return st === 'released' ? chip('Released', 'ok') : st === 'pending_release' ? chip('Awaiting release', 'warn') : st === 'held' ? chip('On hold', 'danger') : st === 'rejected' ? chip('Rejected', 'danger') : chip('Disposed', 'neutral'); };
+  const batches = table({ caption: 'Batches', head: ['Batch', 'Produced', 'Served', 'Wasted', 'Best before', 'Quality', 'Lots'], numeric: [1, 2, 3], attrs: 'data-batches',
     rows: p.batches.map(b => [`<span data-batch="${e(b.batchCode)}">${e(b.batchCode)}</span>`, String(b.producedQty), String(b.servedQty), String(b.wastedQty),
-      b.expired ? chip(ist(b.bestBefore) + ' passed', 'danger') : e(ist(b.bestBefore)), e(b.lotsUsed.map(l => l.lotCode).join(', '))]), empty: 'No batches yet.' });
+      b.expired ? chip(ist(b.bestBefore) + ' passed', 'danger') : e(ist(b.bestBefore)), `<span data-quality="${e(b.quality?.status ?? 'released')}">${qualityChip(b)}</span>`, e(b.lotsUsed.map(l => l.lotCode).join(', '))]), empty: 'No batches yet.' });
+  const checkboxes = v.checklist.map((item, i) => `<label class="check"><input type="checkbox" name="checks.${i}" value="on"> ${e(item)}</label>`).join('');
+  const quality = v.can.quality ? p.batches.filter(b => b.remaining > 0 || b.quality?.status === 'held').map(b => {
+    const st = b.quality?.status ?? 'released';
+    const base = hidden('batch', b.id);
+    const act = (action: string, label: string, extra = '', secondary = true) => form('/v1/kitchen/quality', 'batch-' + action, base + hidden('action', action) + extra + reason('Reason'), label, secondary);
+    const parts = st === 'pending_release' ? [form('/v1/kitchen/quality', 'batch-release', base + hidden('action', 'release') + `<fieldset><legend>Check ${e(b.batchCode)} before it is served or sold</legend>${checkboxes}</fieldset>` +
+        select('lab', 'Laboratory result', [['not_required', 'Not required for this item'], ['pending', 'Pending'], ['passed', 'Passed'], ['failed', 'Failed']], 'not_required') +
+        '<p class="consequence">Taste and visual checks are operational checks, not proof that food is safe. The person who cooked a batch cannot release it.</p>', 'Release ' + b.batchCode),
+        act('hold', 'Hold ' + b.batchCode), act('reject', 'Reject ' + b.batchCode)]
+      : st === 'released' ? [act('hold', 'Put ' + b.batchCode + ' on hold')]
+      : st === 'held' ? [act('investigate', 'Record investigation result for ' + b.batchCode), ...(v.can.configure ? [act('release_hold', 'Release ' + b.batchCode + ' after investigation'), act('dispose', 'Dispose of ' + b.batchCode)] : []), act('reject', 'Reject ' + b.batchCode)]
+      : st === 'rejected' && v.can.configure ? [act('dispose', 'Dispose of ' + b.batchCode)] : [];
+    return parts.length ? `<section data-quality-batch="${e(b.batchCode)}"><h3>${e(b.batchCode)} · ${qualityChip(b)}</h3>${parts.join('')}</section>` : '';
+  }).join('') : '';
   const open = plan.status === 'planned';
   const actions = (open && v.can.stock ? form('/v1/kitchen/batches', 'batch-produce', hidden('plan', plan.id) + input('quantity', crew ? `Portions cooked in this batch (plan ${plan.plannedQty}, cooked so far ${p.produced})` : `Quantity produced (planned ${plan.plannedQty}, produced ${p.produced})`, 'type="number" min="1" required') +
       '<p class="consequence">Ingredients are drawn now from the earliest-expiring lots; refused if stock is short.</p>', crew ? 'Record what was cooked' : 'Record batch') : '') +
@@ -169,7 +186,32 @@ function planDrawer(v: KitchenView, p: KitchenView['plans'][number], crew?: Crew
   return drawer({ id: 'plan-title', title: crew ? `Cooking: ${plan.offeringName}` : 'Production plan', subtitle: `${plan.offeringName} · ${plan.date} · ${plan.shift}`, close: kitchenUrl + '?day=' + encodeURIComponent(plan.date),
     body: (crew ? planSignpost(p, v.can) : '') + `<dl data-plan-status="${e(plan.status)}"><dt>Planned</dt><dd>${plan.plannedQty}</dd><dt>Produced / served / wasted</dt><dd data-reconcile="${p.produced}|${p.served}|${p.wasted}">${p.produced} / ${p.served} / ${p.wasted}</dd>` +
       `<dt>Menu per unit</dt><dd>${e(plan.menu.map(m => `${m.ingredientName} ${m.perUnit} ${m.unit}`).join(', '))}</dd>` +
-      (plan.closed ? `<dt>Closed</dt><dd data-variance="${plan.closed.variance}">${e(ist(plan.closed.at))} · coupons served ${plan.closed.couponsServed} · variance ${plan.closed.variance}</dd>` : '') + `</dl>${batches}${actions}` });
+      (plan.closed ? `<dt>Closed</dt><dd data-variance="${plan.closed.variance}">${e(ist(plan.closed.at))} · coupons served ${plan.closed.couponsServed} · variance ${plan.closed.variance}</dd>` : '') + `</dl>${batches}${quality}${actions}` });
+}
+
+
+// ---------------- Food compliance and kitchen entry register (Phase 6) ----------------
+type FoodView = Awaited<ReturnType<FoodCompliance_['overview']>>;
+export function complianceDrawer(v: FoodView, closeTo = kitchenUrl) {
+  const st = v.standing;
+  const standing = st.status === 'valid' ? chip(`Registered: ${st.number}${st.validTo ? ' until ' + st.validTo : ''}`, 'ok') : st.status === 'missing' ? chip('No food registration recorded', 'warn') : st.status === 'expired' ? chip('Registration has expired', 'danger') : chip('Waiting for someone to verify the paper', 'warn');
+  const rule = st.enforces === 'warn' ? 'It only shows a warning.' : st.enforces === 'block_paid' ? 'Paid prasada cannot be given while it is not valid.' : 'No food can be given or cooked while it is not valid.';
+  const records = table({ caption: 'Registrations and licences', head: ['Kind', 'Number', 'Issued by', 'Valid', 'Applies to', 'Checked'], attrs: 'data-compliance', empty: 'Nothing recorded yet.',
+    rows: v.records.map(r => [e(r.kind), `<b>${e(r.number)}</b>`, e(r.issuingAuthority), e((r.validFrom ?? '') + ' to ' + (r.validTo ?? 'no end date')), e(r.appliesTo),
+      r.verification === 'verified' ? chip('Verified', 'ok') : r.verification === 'rejected' ? chip('Not accepted', 'danger') : v.can.verify ? form('/v1/food/compliance/verify', 'compliance-verify', hidden('record', r.id) + select('decision', 'Decision', [['verify', 'The paper is genuine and current'], ['reject', 'Do not accept']]) + reason('Why'), 'Record') : chip('Waiting', 'warn')]) });
+  const add = v.can.record ? section('Record a registration or licence', form('/v1/food/compliance', 'compliance-record', select('kind', 'Kind', [['registration', 'Food registration'], ['licence', 'Food licence'], ['bhog', 'BHOG certificate'], ['other', 'Other']]) +
+    input('number', 'Number on the paper', 'required minlength="4" maxlength="40"') + input('issuingAuthority', 'Issued by', 'required minlength="3" maxlength="80"') + input('validFrom', 'Valid from', 'type="date"') + input('validTo', 'Valid until', 'type="date"') +
+    input('appliesTo', 'Which kitchen or food service it covers', 'required minlength="3" maxlength="80"') + input('reference', 'Where the paper is kept (optional)', 'maxlength="200"'), 'Record it') +
+    '<p class="consequence">This only records what the temple holds. Someone else then checks the paper and verifies it. Only a verified, current record is printed on paid receipts.</p>') : '';
+  const settings = v.can.settings ? section('What happens when it is missing or expired', form('/v1/food/settings', 'food-settings', select('enforces', 'Rule', [['warn', 'Only show a warning'], ['block_paid', 'Stop paid prasada'], ['block_all', 'Stop all food service']], st.enforces) +
+    `<label class="check"><input type="checkbox" name="kitchenEntryRequired" value="on"${st.kitchenEntryRequired ? ' checked' : ''}> The kitchen entry register must be used before cooking</label>` + reason('Why (the rule is provisional until the department confirms it)'), 'Save the rule')) : '';
+  const entries = table({ caption: 'Kitchen entry register today', head: ['Who', 'Purpose', 'In', 'Out', 'Acknowledged'], attrs: 'data-kitchen-entries', empty: 'No one has been written in today.',
+    rows: v.entries.map(x => [e(x.who) + (x.whoKind === 'visitor' ? ' (visitor)' : ''), e(x.purpose), e(ist(x.enteredAt)), x.exitedAt ? e(ist(x.exitedAt)) : v.can.entry ? form('/v1/kitchen/entries/exit', 'entry-exit', hidden('entry', x.id), 'Out', true) : chip('Inside', 'warn'), x.acknowledged ? 'Yes' : x.exception ? e('Exception: ' + x.exception) : 'No']) });
+  const enter = v.can.entry ? section('Write someone in', form('/v1/kitchen/entries', 'entry-record', input('who', 'Name', 'required minlength="3" maxlength="80"') + select('whoKind', 'Who', [['employee', 'Temple employee'], ['visitor', 'Visitor']]) +
+    input('purpose', 'Why they are entering', 'required minlength="3" maxlength="120"') + '<label class="check"><input type="checkbox" name="acknowledged" value="on"> Has read the kitchen hygiene rules</label>' + input('exception', 'Exception (optional)', 'maxlength="200"'), 'Write in') +
+    `<p class="consequence">${st.kitchenEntryRequired ? 'This temple requires an entry before cooking.' : 'Optional at this temple: it never stops the kitchen.'} No photo or fingerprint is taken.</p>`) : '';
+  return drawer({ id: 'compliance-title', title: 'Food registration and kitchen entry', subtitle: `${v.temple.name} · ${v.today}`, close: closeTo,
+    body: `<p data-food-standing="${e(st.status)}">${standing} <span class="note">${e(rule)}</span></p>${records}${add}${settings}${entries}${enter}` });
 }
 
 // ---------------- Hospitality accounts ----------------
@@ -306,6 +348,8 @@ export async function hospitalityTemplePage(h: HospitalityServices, session: str
     if (c === 'rooms' && d) { const r = v.rooms.find(x => x.id === d); return r ? { main, drawer: roomDrawer(v, r, crew) } : null; }
     return null;
   }
+  // The approver (Executive Officer) verifies food registrations and sets the rule without any kitchen job: the same page, closing to the prasada board.
+  if (a === 'kitchen' && b === 'compliance' && !c && !caps.kitchen && caps.foodCompliance) return { main: complianceDrawer(await h.foodCompliance.overview(session), '/temple/prasada') };
   if (a === 'kitchen' && caps.kitchen) {
     if (b === 'plans' && c && c !== 'new' && !d) {
       const plan = await h.kitchen.overview(session, query.get('day'));
@@ -322,6 +366,7 @@ export async function hospitalityTemplePage(h: HospitalityServices, session: str
     const main = kitchenPage(v, name, crew);
     if (!b) return { main };
     if (b === 'stock' && !c) return { main, drawer: kitchenStockDrawer(v) };
+    if (b === 'compliance' && !c) return { main, drawer: complianceDrawer(await h.foodCompliance.overview(session)) };
     if (b === 'plans' && c === 'new') return { main, drawer: newPlanDrawer(v, query.get('slot') ?? '') };
     return null;
   }

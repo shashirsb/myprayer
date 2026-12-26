@@ -19,6 +19,8 @@ import { makeHospitalitySlips } from './hospitality-slips.ts';
 import type { HospitalityStore } from './hospitality-store.ts';
 import { makeHousekeeping } from './housekeeping.ts';
 import { makeKitchen } from './kitchen.ts';
+import { makeFoodCompliance } from './food-compliance.ts';
+import { makeFoodSponsorship } from './food-sponsorship.ts';
 import { makePilotRules } from './pilot-rules.ts';
 import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
@@ -283,6 +285,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     verification, accommodation, stayGovernance, prasada, payments, guestIds,
     housekeeping: makeHousekeeping(store, access, base),
     kitchen: makeKitchen(store, access, base),
+    foodCompliance: makeFoodCompliance(store, access, base),
+    foodSponsorship: makeFoodSponsorship(store, access, base, options.heritageFunds),
     accounts: makeHospitalityAccounts(store, access, base),
     slips: makeHospitalitySlips(store, access, { ...base, templates: receiptTemplates }),
     rules: makePilotRules(store, access, base),

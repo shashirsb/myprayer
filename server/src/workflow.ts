@@ -129,6 +129,7 @@ const tasks: Record<string, string> = {
   '/temple/prasada/times': 'serving times slots capacity open close how many can be served',
   '/temple/prasada/serve': 'serve prasada coupon number meal plate scan hand out',
   '/temple/prasada/give': 'give issue prasada coupons sell take money meal',
+  '/temple/prasada/count': 'count meals head count sitting people eating annadanam lunch dinner',
   '/temple/policies': 'review policy changes refunds admission cash tills',
   '/temple/upi-setup': 'upi razorpay qr payment gateway keys webhook bank account set up',
   '/audit/lineage': 'trace ticket payment receipt history',

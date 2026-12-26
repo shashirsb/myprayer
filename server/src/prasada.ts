@@ -13,11 +13,12 @@ import { Refusal, Retry, addDays, codePattern, daysBetween, hospitalityCore, ist
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { TempleRecord } from './registry.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
-import type { Coupon, HistoryEntry, HospitalityStore, Offering, ServiceSlot } from './hospitality-store.ts';
+import type { CancelCause, Coupon, HistoryEntry, HospitalityStore, Offering, ServiceSlot } from './hospitality-store.ts';
 import { istDay, shiftOf } from './settlement.ts';
 import { postPayment, postRefundDue } from './hospitality-accounts.ts';
 import { openOrder } from './hospitality-payments.ts';
 import { drawFromBatches } from './kitchen.ts';
+import { foodStanding } from './food-compliance.ts';
 
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
 
@@ -51,15 +52,24 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const kind = body.kind === 'prasada' || body.kind === 'meal' ? body.kind : null;
       const charge = body.charge === 'free' || body.charge === 'paid' ? body.charge : null;
       const limit = Number(body.perReservationLimit);
-      const invalid = !code ? 'invalid_code' : !name ? 'invalid_name' : !kind ? 'invalid_kind' : !unit ? 'invalid_unit' : !charge ? 'invalid_charge'
+      const nameKn = body.nameKn === undefined || body.nameKn === '' ? undefined : text(body.nameKn, 2, 80);
+      const packageSize = body.packageSize === undefined || body.packageSize === '' ? undefined : text(body.packageSize, 2, 40);
+      const dailyLimit = body.dailyLimit === undefined || body.dailyLimit === '' ? undefined : Number(body.dailyLimit);
+      const classes = ['free_annadanam', 'free_prasada', 'sponsored_annadanam', 'paid_prasada', 'seva_linked', 'complimentary'] as const;
+      const serviceClass = body.serviceClass === undefined || body.serviceClass === '' ? (charge === 'paid' ? 'paid_prasada' : kind === 'meal' ? 'free_annadanam' : 'free_prasada') : classes.find(c => c === body.serviceClass);
+      // A class must agree with what the item is: paid and complimentary items are priced; the others are free; Annadanam classes are meals.
+      const classFits = !serviceClass ? false : serviceClass === 'paid_prasada' ? charge === 'paid' && kind === 'prasada' : serviceClass === 'complimentary' ? charge === 'paid'
+        : charge === 'free' && (serviceClass === 'free_annadanam' || serviceClass === 'sponsored_annadanam' ? kind === 'meal' : kind === 'prasada');
+      const invalid = nameKn === null ? 'invalid_name_kn' : packageSize === null ? 'invalid_package_size' : dailyLimit !== undefined && (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 1_000_000) ? 'invalid_daily_limit'
+        : !classFits ? 'invalid_service_class' : !code ? 'invalid_code' : !name ? 'invalid_name' : !kind ? 'invalid_kind' : !unit ? 'invalid_unit' : !charge ? 'invalid_charge'
         : !Number.isInteger(limit) || limit < 1 || limit > policy.prasada.maxPerCoupon ? 'invalid_limit' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
       const offering: Offering = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, code: code!, name: name!, kind: kind!, unit: unit!, charge: charge!,
-        perReservationLimit: limit, status: 'active', createdBy: op.actor.personId, createdAt: op.at.toISOString(), ...synthetic(op) };
+        perReservationLimit: limit, status: 'active', ...(body.labRequired === true || body.labRequired === 'on' ? { labRequired: true } : {}), ...(nameKn ? { nameKn } : {}), ...(packageSize ? { packageSize } : {}), ...(dailyLimit ? { dailyLimit } : {}), serviceClass: serviceClass!, createdBy: op.actor.personId, createdAt: op.at.toISOString(), ...synthetic(op) };
       return guarded(op, place, offering.id, async tx => {
         await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
         if (await tx.insert('offerings', offering) === 'duplicate') throw new Refusal('code_taken', 409);
-        await tx.append(event(op, 'allowed', place, offering.id, { code: offering.code, kind: kind!, charge: charge!, perReservationLimit: limit }));
+        await tx.append(event(op, 'allowed', place, offering.id, { code: offering.code, kind: kind!, charge: charge!, perReservationLimit: limit, serviceClass: serviceClass!, ...(dailyLimit ? { dailyLimit } : {}) }));
         return offering;
       });
     },
@@ -70,14 +80,23 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const date = validDay(body.date) ? body.date : null;
       const start = typeof body.start === 'string' && timePattern.test(body.start) ? body.start : null, end = typeof body.end === 'string' && timePattern.test(body.end) ? body.end : null;
       const capacity = Number(body.capacity);
-      const invalid = !offering || offering.institution !== temple.id || offering.status !== 'active' ? 'offering_not_found' : !date || date < istDay(op.at) || daysBetween(istDay(op.at), date) > policy.prasada.advanceDays ? 'invalid_date'
+      const entry = body.entry === undefined || body.entry === '' ? (offering?.serviceClass === 'free_annadanam' || offering?.serviceClass === 'sponsored_annadanam' ? 'open' : 'coupon') : body.entry === 'open' || body.entry === 'token' || body.entry === 'coupon' ? body.entry : null;
+      const sitting = body.session === undefined || body.session === '' ? undefined : text(body.session, 2, 30);
+      const expected = body.expectedDevotees === undefined || body.expectedDevotees === '' ? undefined : Number(body.expectedDevotees);
+      const invalid = entry === null || (entry === 'open' && offering?.charge === 'paid') ? 'invalid_entry' : sitting === null ? 'invalid_session' : expected !== undefined && (!Number.isInteger(expected) || expected < 1 || expected > 1_000_000) ? 'invalid_expected'
+        : !offering || offering.institution !== temple.id || offering.status !== 'active' ? 'offering_not_found' : !date || date < istDay(op.at) || daysBetween(istDay(op.at), date) > policy.prasada.advanceDays ? 'invalid_date'
         : !start || !end || end <= start ? 'invalid_window' : !Number.isInteger(capacity) || capacity < 1 || capacity > 100_000 ? 'invalid_capacity' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
       const at = op.at.toISOString();
       const slot: ServiceSlot = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, offeringId: offering!.id, offeringName: offering!.name, date: date!, start: start!, end: end!,
-        capacity, allocated: 0, fulfilled: 0, version: 1, status: 'open', createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { capacity })], ...synthetic(op) };
+        capacity, allocated: 0, fulfilled: 0, version: 1, status: 'open', createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { capacity })],
+        entry: entry as 'open' | 'token' | 'coupon', ...(sitting ? { session: sitting } : {}), ...(expected ? { expectedDevotees: expected } : {}), ...synthetic(op) };
       return guarded(op, place, slot.id, async tx => {
         await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
+        if (offering!.dailyLimit) {
+          const same = (await tx.find('slots', { institution: temple.id, offeringId: offering!.id, date: date! })).reduce((n, x) => n + x.capacity, 0);
+          if (same + capacity > offering!.dailyLimit) throw new Refusal('daily_limit_exceeded', 409, { dailyLimit: offering!.dailyLimit, alreadyPlanned: same, requested: capacity });
+        }
         if (await tx.insert('slots', slot) === 'duplicate') throw new Refusal('slot_exists', 409);
         await tx.append(event(op, 'allowed', place, slot.id, { offering: offering!.id, date: date!, start: start!, end: end!, capacity }));
         return slot;
@@ -103,6 +122,78 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (!await tx.update('slots', fresh.id, { version: fresh.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { fromCapacity: fresh.capacity, capacity, status, allocated: fresh.allocated, reason: redactText(reason!) }));
         return { ...fresh, ...set };
+      });
+    },
+
+    // ---- Anonymous headcount (Phase 6): free meals and free prasada at an open sitting need no coupon and no name. The counter records how many were
+    // served; the count draws from released batches when the kitchen planned the sitting (so nothing unproduced is served) and is otherwise just a tally.
+    // Idempotent by request key; more than the plan is allowed (demand rises) but is recorded as above plan. ----
+    async headcount(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.headcount.record');
+      const slot = typeof body.slot === 'string' && uuidPattern.test(body.slot) ? await store.get('slots', body.slot) : null;
+      const place = slot ? placeOf(slot) : null;
+      await require(op, [P.coupon.fulfil], place, typeof body.slot === 'string' ? body.slot.slice(0, 64) : undefined);
+      const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
+      const count = Number(body.count);
+      const invalid = !requestKey ? 'request_key_required' : !Number.isInteger(count) || count < 1 || count > 5000 ? 'invalid_count' : null;
+      if (invalid) return refuse(op, invalid, 400, place!, slot!.id, { field: invalid });
+      const station = op.actor.assignment?.station;
+      return guarded(op, place!, slot!.id, async tx => {
+        await activeIn(tx, slot!.institution, 'prasada');
+        const now = tx.now(), at = now.toISOString(), today = istDay(now);
+        const fresh = (await tx.get('slots', slot!.id))!;
+        const earlier = (fresh.headcount ?? []).find(h => h.requestKey === requestKey);
+        if (earlier) {
+          if (earlier.count !== count || earlier.by !== op.actor.personId) throw new Refusal('request_key_reused', 409);
+          await tx.append(event(op, 'allowed', place!, fresh.id, { replayed: true, count, fulfilled: fresh.fulfilled }));
+          return { slot: fresh, replayed: true };
+        }
+        if (fresh.entry !== 'open') throw new Refusal('headcount_not_allowed', 409, { entry: fresh.entry ?? 'coupon' });
+        if (fresh.status !== 'open') throw new Refusal('slot_closed', 409);
+        if ((await tx.find('plans', { slotId: fresh.id, status: 'closed' })).length) throw new Refusal('slot_closed', 409);
+        if (fresh.date !== today) throw new Refusal('outside_service_date', 409, { date: fresh.date, today });
+        if (ended(fresh, now)) throw new Refusal('service_window_passed', 409, { date: fresh.date, end: fresh.end });
+        const batches = await drawFromBatches(tx, fresh.id, count, now);
+        const entry = { id: randomUUID(), requestKey: requestKey!, count, at, by: op.actor.personId, ...(station ? { counter: station } : {}), ...(batches ? { batches } : {}) };
+        const set = { fulfilled: fresh.fulfilled + count, headcount: [...(fresh.headcount ?? []), entry], version: fresh.version + 1, history: [...fresh.history, history(op, at, 'headcount', { count })] };
+        if (!await tx.update('slots', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, fresh.id, { count, fulfilled: set.fulfilled, planned: fresh.capacity, abovePlan: set.fulfilled > fresh.capacity, ...(batches ? { batches: batches.map(b => b.batchCode) } : {}), businessDay: today }));
+        return { slot: { ...fresh, ...set } as ServiceSlot, replayed: false };
+      });
+    },
+
+    // ---- Shelf life (Phase 6): per item, proposed with an approved reference, approved by a different tariff approver. No duration is assumed. ----
+    async proposeShelfLife(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.shelf_life.propose');
+      const { temple, place } = await ownTemple(op, [P.configure]);
+      const offering = typeof body.offering === 'string' && uuidPattern.test(body.offering) ? await store.get('offerings', body.offering) : null;
+      const hours = Number(body.hours), reference = text(body.reference, 5, 200);
+      const invalid = !offering || offering.institution !== temple.id ? 'offering_not_found' : !Number.isInteger(hours) || hours < 1 || hours > 24 * 365 ? 'invalid_hours' : !reference ? 'reference_required' : null;
+      if (invalid) return refuse(op, invalid, invalid === 'offering_not_found' ? 404 : 400, place, undefined, { field: invalid });
+      return guarded(op, place, offering!.id, async tx => {
+        await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
+        const set = { shelfLife: { hours, reference: redactText(reference!), status: 'proposed' as const, proposedBy: op.actor.personId, proposedAt: tx.now().toISOString() } };
+        if (!await tx.update('offerings', offering!.id, {}, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, offering!.id, { hours, reference: redactText(reference!) }));
+        return { ...offering!, ...set };
+      });
+    },
+    async decideShelfLife(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.shelf_life.decide');
+      const offering = typeof body.offering === 'string' && uuidPattern.test(body.offering) ? await store.get('offerings', body.offering) : null;
+      const place = offering ? placeOf(offering) : null;
+      const extra = { initiatorPersonId: offering?.shelfLife?.proposedBy, amountMinor: 0 };
+      if (offering?.shelfLife?.proposedBy === op.actor.personId && can(op, P.rates.approve, place!, { ...extra, initiatorPersonId: offering.shelfLife.proposedBy + ':other' })) return refuse(op, 'self_approval_refused', 403, place!, offering.id);
+      await require(op, [P.rates.approve], place, typeof body.offering === 'string' ? body.offering.slice(0, 64) : undefined, extra);
+      const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null, reason = text(body.reason, 5, 250);
+      const current = offering!.shelfLife;
+      const invalid = !decision ? 'invalid_decision' : !reason ? 'reason_required' : current?.status !== 'proposed' ? 'nothing_to_decide' : current.proposedBy === op.actor.personId ? 'self_approval_refused' : null;
+      if (invalid) return refuse(op, invalid, 409, place!, offering!.id, { field: invalid });
+      return guarded(op, place!, offering!.id, async tx => {
+        const set = { shelfLife: { ...current!, status: decision === 'approve' ? 'approved' as const : 'rejected' as const, decidedBy: op.actor.personId, decidedAt: tx.now().toISOString(), decisionReason: redactText(reason!) } };
+        if (!await tx.update('offerings', offering!.id, {}, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, offering!.id, { decision: decision!, hours: current!.hours }));
+        return { ...offering!, ...set };
       });
     },
 
@@ -162,6 +253,11 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (daysBetween(today, fresh.date) > policy.prasada.advanceDays) throw new Refusal('beyond_booking_window', 409);
         if (quantity > limit) throw new Refusal('quantity_limit_exceeded', 409, { limit, requested: quantity });
         if (fresh.allocated + quantity > fresh.capacity) throw new Refusal('no_availability', 409, { available: Math.max(fresh.capacity - fresh.allocated, 0), requested: quantity });
+        // Food compliance rule (per temple, set by the approver): an expired, missing or unverified registration may stop paid prasada or all food service.
+        const food = await foodStanding(tx, temple.id, today);
+        if (offering.charge === 'paid' ? food.blocks.paid : food.blocks.all) throw new Refusal('food_registration_required', 409, { standing: food.status });
+        // Phase 6: a paid item is sold online only after its own approval (administrator asks, EO approves, DC approves) and while not suspended.
+        if (pub && offering.charge === 'paid' && (offering.online?.enabled !== true || offering.online.suspended)) throw new Refusal('not_available_online', 409);
         const rate = offering.charge === 'paid' ? await core.rateOn(tx, offering.id, fresh.date) : null;
         if (offering.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { date: fresh.date });
         const unitAmountMinor = rate?.amountMinor ?? 0, amountMinor = unitAmountMinor * quantity;
@@ -178,7 +274,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
           number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey!, fingerprint: print, slotId: fresh.id, offeringId: offering.id,
           offeringName: offering.name, kind: offering.kind, unit: offering.unit, date: fresh.date, window: fresh.start + '–' + fresh.end, quantity, fulfilledQuantity: 0,
-          charge: offering.charge, unitAmountMinor, amountMinor, ...(rate ? { rateId: rate.id } : {}), ...(payment ? { payment } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}),
+          charge: offering.charge, unitAmountMinor, amountMinor, ...(rate ? { rateId: rate.id } : {}), ...(payment ? { payment } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}), ...(offering.charge === 'paid' && food.number ? { fssaiNumber: food.number } : {}),
           issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [], history: [history(op, at, 'issued', { quantity })],
           version: 1, policy: { version: policy.version, source: policy.source }, ...synthetic(op),
         };
@@ -198,8 +294,91 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         return { coupon, replayed: false };
       });
   }
+  // ---- Basket (Phase 6): one order for several items. One transaction, one request key, one payment for the total; each line is its own coupon. ----
+  async function orderAs(op: Operation, temple: TempleRecord, place: { id: string; jurisdiction?: string }, body: Record<string, unknown>, pub = false) {
+    const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
+    const raw = Array.isArray(body.lines) ? body.lines : body.lines && typeof body.lines === 'object' ? Object.values(body.lines) : [];
+    const lines = raw.map(l => { const r = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>; return { slot: typeof r.slot === 'string' ? r.slot : '', quantity: Number(r.quantity) }; })
+      .filter(l => l.slot && !(Number.isNaN(l.quantity) || l.quantity === 0));
+    const invalid = !requestKey ? 'request_key_required' : !lines.length ? 'no_items' : lines.length > 8 ? 'too_many_items' : lines.some(l => !uuidPattern.test(l.slot) || !Number.isInteger(l.quantity) || l.quantity < 1) ? 'invalid_quantity'
+      : new Set(lines.map(l => l.slot)).size !== lines.length ? 'duplicate_item' : null;
+    if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
+    const rawPayment = body.payment && typeof body.payment === 'object' && !Array.isArray(body.payment) ? body.payment as Record<string, unknown> : {};
+    const print = fingerprint({ lines, mode: String(rawPayment.mode ?? ''), reference: String(rawPayment.reference ?? '').trim() });
+    const station = op.actor.assignment?.station;
+    return guarded(op, place, requestKey!, async tx => {
+      await activeIn(tx, temple.id, 'prasada');
+      const now = tx.now(), at = now.toISOString(), today = istDay(now);
+      const [lead0] = await tx.find('coupons', { institution: temple.id, requestKey: requestKey! + '~0' });
+      if (lead0) {
+        if (lead0.fingerprint !== print || lead0.issuedBy !== op.actor.personId) throw new Refusal('request_key_reused', 409, { number: lead0.number });
+        const all = (await tx.find('coupons', { institution: temple.id })).filter(c => c.basket?.orderId === lead0.basket?.orderId);
+        await tx.append(event(op, 'allowed', place, lead0.id, { number: lead0.number, replayed: true, lines: all.length }));
+        return { coupons: all.sort((a, b) => a.seq - b.seq), order: lead0.basket!, replayed: true };
+      }
+      const food = await foodStanding(tx, temple.id, today);
+      const picked: { slot: ServiceSlot; offering: Offering; quantity: number; unit: number; rateId?: string }[] = [];
+      for (const l of lines) {
+        const slot = await tx.get('slots', l.slot);
+        if (!slot || slot.institution !== temple.id) throw new Refusal('slot_not_found', 404);
+        const offering = (await tx.get('offerings', slot.offeringId))!;
+        if (pub && offering.charge === 'paid' && offering.online?.enabled !== true) throw new Refusal('not_available_online', 409);
+        if (pub && offering.charge === 'paid' && offering.online?.suspended) throw new Refusal('not_available_online', 409);
+        if (offering.charge === 'paid' ? food.blocks.paid : food.blocks.all) throw new Refusal('food_registration_required', 409, { standing: food.status });
+        if (slot.status !== 'open' || offering.status !== 'active') throw new Refusal('slot_closed', 409, { offering: offering.name });
+        if ((await tx.find('plans', { slotId: slot.id, status: 'closed' })).length) throw new Refusal('slot_closed', 409, { offering: offering.name });
+        if (slot.date < today || ended(slot, now)) throw new Refusal('service_window_passed', 409, { offering: offering.name });
+        if (daysBetween(today, slot.date) > policy.prasada.advanceDays) throw new Refusal('beyond_booking_window', 409);
+        const limit = Math.min(offering.perReservationLimit, policy.prasada.maxPerCoupon);
+        if (l.quantity > limit) throw new Refusal('quantity_limit_exceeded', 409, { limit, requested: l.quantity, offering: offering.name });
+        if (slot.allocated + l.quantity > slot.capacity) throw new Refusal('no_availability', 409, { available: Math.max(slot.capacity - slot.allocated, 0), requested: l.quantity, offering: offering.name });
+        const rate = offering.charge === 'paid' ? await core.rateOn(tx, offering.id, slot.date) : null;
+        if (offering.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { offering: offering.name });
+        picked.push({ slot, offering, quantity: l.quantity, unit: rate?.amountMinor ?? 0, ...(rate ? { rateId: rate.id } : {}) });
+      }
+      const total = picked.reduce((n, p) => n + p.unit * p.quantity, 0);
+      const online = pub ? total > 0 : rawPayment.mode === 'online';
+      if (online && !options.onlinePayments) throw new Refusal('online_payment_not_enabled', 409);
+      if (online && !total) throw new Refusal('payment_not_expected', 400);
+      const payment = online ? null : core.parsePayment(pub ? {} : body, policy.prasada.paymentModes, total);
+      if (payment && 'invalid' in payment) throw new Refusal(payment.invalid, payment.invalid === 'charge_changed' ? 409 : 400, { field: payment.invalid, amountMinor: total });
+      const series = 'PRS-' + today.slice(0, 4);
+      const orderId = randomUUID(), orderSeq = await tx.nextNumber(temple.id, 'ORD-' + today.slice(0, 4));
+      const orderNumber = `${temple.registryCode}/ORD-${today.slice(0, 4)}/${String(orderSeq).padStart(6, '0')}`;
+      const coupons: Coupon[] = [];
+      for (const [i, p] of picked.entries()) {
+        const fresh = (await tx.get('slots', p.slot.id))!;
+        if (!await tx.update('slots', fresh.id, { version: fresh.version }, { allocated: fresh.allocated + p.quantity, version: fresh.version + 1 })) throw new Retry();
+        const seq = await tx.nextNumber(temple.id, series);
+        const amountMinor = p.unit * p.quantity;
+        coupons.push({ id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
+          number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey! + '~' + i, fingerprint: print, slotId: fresh.id, offeringId: p.offering.id, offeringName: p.offering.name, kind: p.offering.kind,
+          unit: p.offering.unit, date: fresh.date, window: fresh.start + '–' + fresh.end, quantity: p.quantity, fulfilledQuantity: 0, charge: p.offering.charge, unitAmountMinor: p.unit, amountMinor, ...(p.rateId ? { rateId: p.rateId } : {}),
+          ...(payment ? { payment: { ...payment, amountMinor } } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}), ...(p.offering.charge === 'paid' && food.number ? { fssaiNumber: food.number } : {}),
+          basket: { orderId, orderNumber, lead: i === 0, lines: picked.length, totalMinor: total }, issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [],
+          history: [history(op, at, 'issued', { quantity: p.quantity, orderNumber })], version: 1, policy: { version: policy.version, source: policy.source }, ...synthetic(op) });
+      }
+      if (online) {
+        const lead = coupons[0]!;
+        const order = await openOrder(tx, { kind: 'coupon', id: lead.id, number: orderNumber, institution: temple.id, jurisdiction: temple.jurisdiction, amountMinor: total, synthetic: lead.synthetic }, op.actor.personId, policy.payments.orderMinutes);
+        for (const c of coupons) { c.payment = { mode: 'online', source: 'provider', orderId: order.id, amountMinor: c.amountMinor }; c.paymentExpiresAt = order.expiresAt; }
+      }
+      for (const c of coupons) {
+        if (await tx.insert('coupons', c) === 'duplicate') throw new Retry();
+        if (payment && c.amountMinor) await postPayment(tx, 'prasada', c, c.amountMinor, payment.mode, op.actor.personId, now);
+      }
+      await tx.append(event(op, 'allowed', place, coupons[0]!.id, { orderNumber, lines: coupons.length, totalMinor: total, numbers: coupons.map(c => c.number).join(','), ...(payment ? { paymentMode: payment.mode, ...(payment.reference ? { paymentReference: redactText(payment.reference) } : {}) } : { paymentMode: 'online' }), ...(station ? { counter: station } : {}), businessDay: today, policy: policy.version }));
+      return { coupons, order: coupons[0]!.basket!, replayed: false };
+    });
+  }
   return {
     ...api,
+    async issueOrder(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.order.issue');
+      const { temple, place } = await ownTemple(op, P.coupon.issue);
+      return orderAs(op, temple, place, body);
+    },
+    issueOrderPublic: (op: Operation, temple: TempleRecord, body: Record<string, unknown>) => orderAs(op, temple, { id: temple.id, jurisdiction: temple.jurisdiction }, body, true),
     async coupon(session: string, ref: string) {
       const op = await operation(session, 'prasada.coupon.read');
       const { coupon, place } = await couponIn(op, ref, readPermissions, readAs(op));
@@ -207,7 +386,12 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const now = op.at, today = istDay(now);
       const slot = await store.get('slots', coupon.slotId);
       const open = coupon.status === 'reserved' || coupon.status === 'partially_fulfilled';
-      return { coupon, slot, today, can: { fulfil: open && today === coupon.date && can(op, P.coupon.fulfil, place), cancel: open && P.coupon.cancel.some(p => can(op, p, place)) } };
+      const isEnded = !!slot && ended(slot, now), eo = op.actor.assignment?.role === 'executive-officer';
+      // Where an uncollected coupon may be re-issued once: later open serving times of the same item with room left.
+      const reissueSlots = open && coupon.uncollected && !coupon.uncollected.reissued && eo ? (await store.find('slots', { institution: coupon.institution, offeringId: coupon.offeringId, status: 'open' }, 200))
+        .filter(x => x.id !== coupon.slotId && x.date >= today && !ended(x, now) && x.capacity - x.allocated >= coupon.uncollected!.quantity).map(x => ({ id: x.id, date: x.date, window: x.start + '–' + x.end })) : [];
+      return { coupon, slot, today, ended: isEnded, reissueSlots, can: { fulfil: open && today === coupon.date && can(op, P.coupon.fulfil, place), cancel: open && P.coupon.cancel.some(p => can(op, p, place)),
+        uncollected: open && isEnded && !coupon.uncollected && P.coupon.cancel.some(p => can(op, p, place)), reissue: open && eo && !!coupon.uncollected && !coupon.uncollected.reissued } };
     },
 
     // ---- Counter fulfilment (meal.fulfil): on the service date, never more than the remaining quantity, idempotent by request key. ----
@@ -273,17 +457,105 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const slot = (await tx.get('slots', current.slotId))!;
         const released = current.quantity - current.fulfilledQuantity;
         if (!await tx.update('slots', slot.id, { version: slot.version }, { allocated: slot.allocated - released, version: slot.version + 1 })) throw new Retry();
-        const refundDueMinor = current.payment && !ended(slot, now) ? released * current.unitAmountMinor : 0;
-        const set = { status: 'cancelled' as const, version: current.version + 1, cancelled: { at, by: op.actor.personId, reason: reason!, releasedQuantity: released, refundDueMinor },
-          history: [...current.history, history(op, at, 'cancelled', { releasedQuantity: released, refundDueMinor })] };
+        // Food cancellation policy v1 (provisional, DD-69): the devotee is refunded in full only before production is committed for the service (a batch exists for it);
+        // when the temple cannot supply, a batch is suspect or a payment was taken twice, the unserved quantity is always refunded in full. Never refunded after the service ends for a devotee's own change of mind.
+        const cause: CancelCause = body.cause === 'temple_non_supply' || body.cause === 'suspect_batch' || body.cause === 'duplicate_payment' ? body.cause : 'devotee';
+        const committed = (await tx.find('batches', { institution: current.institution, slotId: slot.id })).length > 0;
+        const entitled = cause !== 'devotee' || (!committed && !ended(slot, now));
+        const refundDueMinor = current.payment && entitled ? released * current.unitAmountMinor : 0;
+        const set = { status: 'cancelled' as const, version: current.version + 1, cancelled: { at, by: op.actor.personId, reason: reason!, releasedQuantity: released, refundDueMinor, cause, policy: 'food-cancel-v1' },
+          history: [...current.history, history(op, at, 'cancelled', { releasedQuantity: released, refundDueMinor, cause })] };
         if (!await tx.update('coupons', current.id, { version: current.version }, set)) throw new Retry();
         if (refundDueMinor) await postRefundDue(tx, 'prasada', current, refundDueMinor, op.actor.personId, now);
         await tx.append(event(op, 'allowed', place, current.id, { number: current.number, releasedQuantity: released, refundDueMinor, fulfilledQuantity: current.fulfilledQuantity, slot: slot.id,
-          reason: redactText(reason!), businessDay: istDay(now) }));
+          reason: redactText(reason!), cause, committed, businessDay: istDay(now) }));
         return { coupon: { ...current, ...set } as Coupon, replayed: false };
       });
       if (!done.replayed && done.coupon.cancelled?.refundDueMinor && done.coupon.payment?.mode === 'online') await hooks.onCancelled?.(done.coupon);
       return done;
+    },
+
+    // ---- Phase 6: closing a service (kitchen fault, shortage, emergency). Every unserved coupon is cancelled with a full refund for paid ones; free ones carry no money. ----
+    async closeService(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.slot.close');
+      const { temple, place } = await ownTemple(op, [P.configure]);
+      const slot0 = typeof body.slot === 'string' && uuidPattern.test(body.slot) ? await store.get('slots', body.slot) : null;
+      const reason = text(body.reason, 5, 250);
+      if (!slot0 || slot0.institution !== temple.id) return refuse(op, 'slot_not_found', 404, place, temple.id);
+      if (!reason) return refuse(op, 'reason_required', 400, place, slot0.id);
+      const cause: CancelCause = body.cause === 'suspect_batch' ? 'suspect_batch' : 'temple_non_supply';
+      const done = await guarded(op, place, slot0.id, async tx => {
+        const now = tx.now(), at = now.toISOString();
+        const slot = (await tx.get('slots', slot0.id))!;
+        const coupons = (await tx.find('coupons', { institution: temple.id, slotId: slot.id })).filter(c => c.status === 'reserved' || c.status === 'partially_fulfilled' || c.status === 'awaiting_payment');
+        let released = 0, refundMinor = 0, free = 0, paid = 0;
+        for (const c of coupons) {
+          const qty = c.quantity - c.fulfilledQuantity;
+          const refund = c.payment && c.status !== 'awaiting_payment' ? qty * c.unitAmountMinor : 0;
+          const set = { status: 'cancelled' as const, version: c.version + 1, cancelled: { at, by: op.actor.personId, reason, releasedQuantity: qty, refundDueMinor: refund, cause, policy: 'food-cancel-v1' },
+            history: [...c.history, history(op, at, 'cancelled', { releasedQuantity: qty, refundDueMinor: refund, cause, serviceClosed: true })] };
+          if (!await tx.update('coupons', c.id, { version: c.version }, set)) throw new Retry();
+          if (refund) await postRefundDue(tx, 'prasada', c, refund, op.actor.personId, now);
+          released += qty; refundMinor += refund; if (c.charge === 'paid') paid++; else free++;
+        }
+        if (!await tx.update('slots', slot.id, { version: slot.version }, { status: 'closed' as const, allocated: Math.max(slot.allocated - released, 0), version: slot.version + 1,
+          history: [...slot.history, history(op, at, 'closed', { reason: redactText(reason), cause })] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, slot.id, { slot: slot.id, cancelledCoupons: coupons.length, paid, free, releasedQuantity: released, refundDueMinor: refundMinor, cause, reason: redactText(reason) }));
+        return { slot: slot.id, cancelled: coupons.length, paid, free, releasedQuantity: released, refundDueMinor: refundMinor };
+      });
+      return done;
+    },
+
+    // ---- Phase 6: coupons still unused after the service ended are marked Uncollected (no refund). The Executive Officer may approve one re-issue. ----
+    async markUncollected(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.coupon.uncollected');
+      const { coupon, place } = await couponIn(op, body.coupon, P.coupon.cancel);
+      return guarded(op, place, coupon.id, async tx => {
+        const now = tx.now(), at = now.toISOString();
+        const c = (await tx.get('coupons', coupon.id))!;
+        const slot = (await tx.get('slots', c.slotId))!;
+        if (c.uncollected) return { coupon: c, replayed: true };
+        if (c.status !== 'reserved' && c.status !== 'partially_fulfilled') throw new Refusal('not_collectable', 409, { number: c.number });
+        if (!ended(slot, now)) throw new Refusal('service_not_ended', 409, { end: slot.end });
+        const set = { uncollected: { at, by: op.actor.personId, quantity: c.quantity - c.fulfilledQuantity }, version: c.version + 1, history: [...c.history, history(op, at, 'uncollected', { quantity: c.quantity - c.fulfilledQuantity })] };
+        if (!await tx.update('coupons', c.id, { version: c.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, c.id, { number: c.number, uncollectedQuantity: c.quantity - c.fulfilledQuantity }));
+        return { coupon: { ...c, ...set } as Coupon, replayed: false };
+      });
+    },
+    async reissue(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.coupon.reissue');
+      const { temple, place } = await ownTemple(op, [P.configure, ...P.coupon.cancel, P.slips.approveCoupon], true);
+      if (op.actor.assignment?.role !== 'executive-officer') return refuse(op, 'permission_denied', 403, place, temple.id);
+      const old = typeof body.coupon === 'string' && uuidPattern.test(body.coupon) ? await store.get('coupons', body.coupon) : null;
+      const target = typeof body.slot === 'string' && uuidPattern.test(body.slot) ? await store.get('slots', body.slot) : null;
+      const reason = text(body.reason, 5, 250);
+      if (!old || old.institution !== temple.id) return refuse(op, 'coupon_not_found', 404, place, temple.id);
+      if (!reason) return refuse(op, 'reason_required', 400, place, old.id);
+      return guarded(op, place, old.id, async tx => {
+        const now = tx.now(), at = now.toISOString(), today = istDay(now);
+        const c = (await tx.get('coupons', old.id))!;
+        if (!c.uncollected) throw new Refusal('not_uncollected', 409, { number: c.number });
+        if (c.uncollected.reissued) throw new Refusal('already_reissued', 409, { number: c.number });
+        const slot = target ? await tx.get('slots', target.id) : null;
+        if (!slot || slot.institution !== temple.id || slot.status !== 'open' || slot.offeringId !== c.offeringId) throw new Refusal('slot_closed', 409);
+        if (slot.date < today || ended(slot, now)) throw new Refusal('service_window_passed', 409);
+        const qty = c.uncollected.quantity;
+        if (slot.allocated + qty > slot.capacity) throw new Refusal('no_availability', 409, { available: Math.max(slot.capacity - slot.allocated, 0), requested: qty });
+        const series = 'PRS-' + today.slice(0, 4), seq = await tx.nextNumber(temple.id, series);
+        const fresh: Coupon = { ...c, id: randomUUID(), series, seq, number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: 'reissue~' + c.id, slotId: slot.id, date: slot.date, window: slot.start + '–' + slot.end,
+          quantity: qty, fulfilledQuantity: 0, fulfilments: [], amountMinor: 0, unitAmountMinor: 0, status: 'reserved', issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today,
+          ...(c.payment ? { payment: { ...c.payment, amountMinor: 0 } } : {}), uncollected: undefined, cancelled: undefined, basket: undefined,
+          reissueOf: { couponId: c.id, number: c.number, by: op.actor.personId, reason }, history: [history(op, at, 'reissued', { from: c.number, quantity: qty })], version: 1 };
+        delete (fresh as Partial<Coupon>).uncollected; delete (fresh as Partial<Coupon>).cancelled; delete (fresh as Partial<Coupon>).basket;
+        if (!await tx.update('slots', slot.id, { version: slot.version }, { allocated: slot.allocated + qty, version: slot.version + 1 })) throw new Retry();
+        if (await tx.insert('coupons', fresh) === 'duplicate') throw new Refusal('already_reissued', 409);
+        const set = { status: 'cancelled' as const, version: c.version + 1, cancelled: { at, by: op.actor.personId, reason: 'Re-issued once as ' + fresh.number, releasedQuantity: 0, refundDueMinor: 0, cause: 'devotee' as CancelCause, policy: 'food-cancel-v1' },
+          uncollected: { ...c.uncollected, reissued: { at, by: op.actor.personId, reason, couponId: fresh.id, number: fresh.number } }, history: [...c.history, history(op, at, 'reissued', { to: fresh.number })] };
+        if (!await tx.update('coupons', c.id, { version: c.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, fresh.id, { number: fresh.number, reissueOf: c.number, quantity: qty, newRevenueMinor: 0, reason: redactText(reason) }));
+        return { coupon: fresh, previous: c.number };
+      });
     },
 
     // ---- Public read: one temple's open slots for a date with remaining places (no coupon data). ----
@@ -291,10 +563,11 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       if (!temple || (await core.moduleOf(temple.id, 'prasada')).state !== 'active') return null;
       const today = istDay(core.clock());
       const date = validDay(day) && day >= today && day <= addDays(today, policy.prasada.advanceDays) ? day : today;
-      const [slots, offerings] = await Promise.all([store.find('slots', { institution: temple.id, date, status: 'open' }, 500), store.find('offerings', { institution: temple.id, status: 'active' }, 500)]);
+      const [slots, allOfferings] = await Promise.all([store.find('slots', { institution: temple.id, date, status: 'open' }, 500), store.find('offerings', { institution: temple.id, status: 'active' }, 500)]);
+      const offerings = allOfferings.filter(o => o.charge !== 'paid' || (o.online?.enabled === true && !o.online.suspended));
       return { temple: { name: temple.name, registryCode: code }, date, slots: (await Promise.all(slots.filter(s => offerings.some(o => o.id === s.offeringId)).map(async s => {
         const o = offerings.find(x => x.id === s.offeringId)!;
-        return { slot: s.id, offering: o.name, kind: o.kind, unit: o.unit, charge: o.charge, priceMinor: o.charge === 'paid' ? (await core.rateOn(store, o.id, date))?.amountMinor ?? null : 0,
+        return { slot: s.id, offering: o.name, ...(o.nameKn ? { offeringKn: o.nameKn } : {}), ...(o.packageSize ? { packageSize: o.packageSize } : {}), kind: o.kind, unit: o.unit, charge: o.charge, priceMinor: o.charge === 'paid' ? (await core.rateOn(store, o.id, date))?.amountMinor ?? null : 0,
           window: s.start + '–' + s.end, remaining: Math.max(s.capacity - s.allocated, 0), perCouponLimit: Math.min(o.perReservationLimit, policy.prasada.maxPerCoupon) };
       }))).sort((a, b) => a.window.localeCompare(b.window)) };
     },

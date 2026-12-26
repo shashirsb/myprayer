@@ -1,0 +1,56 @@
+{
+ "ranAt": "2026-12-26T15:07:25.349Z",
+ "results": [
+  {
+   "name": "A0 the order page lists the laddu and the pongal",
+   "ok": true
+  },
+  {
+   "name": "B1 the counter takes one order of two items paid in cash (201) with one order number and ₹50.00",
+   "ok": true
+  },
+  {
+   "name": "B2 the sales report changes by exactly the order (the laddu line only: ₹50.00)",
+   "ok": true
+  },
+  {
+   "name": "B3 the same request sent again returns the same order (200, replayed) and no second order",
+   "ok": true
+  },
+  {
+   "name": "B4 the reports are identical after the repeat: no second revenue, no second coupon",
+   "ok": true
+  },
+  {
+   "name": "B5 the same key with different items is refused (409 or 400), not applied",
+   "ok": true
+  },
+  {
+   "name": "C1 after a full stop and start the sales, orders and reconciliation reports are identical",
+   "ok": true
+  },
+  {
+   "name": "C2 the same request after the restart returns the same order and adds nothing",
+   "ok": true
+  },
+  {
+   "name": "C3 the reports still do not change after the third send",
+   "ok": true
+  },
+  {
+   "name": "C4 a new order after the restart is accepted and its number continues without reuse",
+   "ok": true
+  },
+  {
+   "name": "C5 a free line adds an order but no revenue (sales report unchanged)",
+   "ok": true
+  },
+  {
+   "name": "C6 the order report has one row for each order and none lost by the restart",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/prasada/orders"
+ ]
+}

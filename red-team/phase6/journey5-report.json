@@ -1,0 +1,102 @@
+{
+ "ranAt": "2026-12-26T14:54:38.048Z",
+ "results": [
+  {
+   "name": "A1 before approval the public page offers the free prasada but not the paid laddu",
+   "ok": true
+  },
+  {
+   "name": "A2 a direct request for a paid item that is not approved online is refused",
+   "ok": true
+  },
+  {
+   "name": "B0 the administrator sees the \"Ask to sell online\" row for the laddu",
+   "ok": true
+  },
+  {
+   "name": "B1 the administrator asks to sell the laddu online (goes to the EO)",
+   "ok": true
+  },
+  {
+   "name": "B2 the administrator sees \"Waiting for the Executive Officer\" and cannot approve",
+   "ok": true
+  },
+  {
+   "name": "B3 the Executive Officer sees the ask with Approve and Turn down",
+   "ok": true
+  },
+  {
+   "name": "B4 the Executive Officer approves (goes to the District Commissioner)",
+   "ok": true
+  },
+  {
+   "name": "B5 still not offered online: the District Commissioner has not approved yet",
+   "ok": true
+  },
+  {
+   "name": "B6 the District Commissioner sees \"Sell online: Laddu box\" for this temple with the reason",
+   "ok": true
+  },
+  {
+   "name": "B7 the District Commissioner approves",
+   "ok": true
+  },
+  {
+   "name": "C1 the laddu is now offered, with its Kannada name, price and pack size",
+   "ok": true
+  },
+  {
+   "name": "C2 the devotee places one order: laddu 2 and pongal 1; one number, total ₹50.00, waiting for payment",
+   "ok": true
+  },
+  {
+   "name": "C3 the page offers the practice payment (this stack has no live provider)",
+   "ok": true
+  },
+  {
+   "name": "C4 one payment confirms both lines of the order",
+   "ok": true
+  },
+  {
+   "name": "C5 the counter staff see the paid online coupons as ready to serve",
+   "ok": true
+  },
+  {
+   "name": "D0 the Executive Officer sees \"Pause at once\" for the laddu",
+   "ok": true
+  },
+  {
+   "name": "D1 the Executive Officer pauses online sale at once (no District Commissioner step)",
+   "ok": true
+  },
+  {
+   "name": "D2 the public page no longer offers the laddu",
+   "ok": true
+  },
+  {
+   "name": "D3 the item shows \"Paused by the Executive Officer\"",
+   "ok": true
+  },
+  {
+   "name": "D4 coupons already paid stay valid after the pause",
+   "ok": true
+  },
+  {
+   "name": "E1 the administrator asks to sell again",
+   "ok": true
+  },
+  {
+   "name": "E2 the Executive Officer approves",
+   "ok": true
+  },
+  {
+   "name": "E3 the District Commissioner approves it again",
+   "ok": true
+  },
+  {
+   "name": "E4 the laddu is offered online again",
+   "ok": true
+  }
+ ],
+ "errors": []
+}
