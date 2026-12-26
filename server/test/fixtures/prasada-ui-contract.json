@@ -2135,6 +2135,21 @@
        "type": "date"
       }
      }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon not served}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
     }
    ],
    "links": [
@@ -2164,6 +2179,21 @@
      "fields": {
       "day": {
        "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon partly served}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
       }
      }
     }
@@ -2197,6 +2227,21 @@
        "type": "date"
       }
      }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon served}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
     }
    ],
    "links": [
@@ -2226,6 +2271,36 @@
      "fields": {
       "day": {
        "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/reverse",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
       }
      }
     }
@@ -2259,6 +2334,21 @@
        "type": "date"
       }
      }
+    },
+    {
+     "action": "/v1/prasada/coupons/reverse",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon cancelled}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
     }
    ],
    "links": [
@@ -2288,6 +2378,21 @@
      "fields": {
       "day": {
        "type": "date"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon tomorrow}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
       }
      }
     }
@@ -3218,6 +3323,21 @@
        "maxlength": "250"
       }
      }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon not served}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
     }
    ],
    "links": [
@@ -3300,6 +3420,21 @@
      "fixed": {
       "rate": "{rate asked}",
       "decision": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon partly served}"
      },
      "fields": {
       "reason": {
@@ -3400,6 +3535,21 @@
        "maxlength": "250"
       }
      }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon served}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
     }
    ],
    "links": [
@@ -3482,6 +3632,36 @@
      "fixed": {
       "rate": "{rate asked}",
       "decision": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/reverse",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon paid}"
      },
      "fields": {
       "reason": {
@@ -3582,6 +3762,21 @@
        "maxlength": "250"
       }
      }
+    },
+    {
+     "action": "/v1/prasada/coupons/reverse",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon cancelled}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
     }
    ],
    "links": [
@@ -3664,6 +3859,21 @@
      "fixed": {
       "rate": "{rate asked}",
       "decision": "reject"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      }
+     }
+    },
+    {
+     "action": "/v1/prasada/coupons/reprint",
+     "method": "post",
+     "fixed": {
+      "coupon": "{coupon tomorrow}"
      },
      "fields": {
       "reason": {

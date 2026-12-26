@@ -26,3 +26,15 @@ export function stayVerifyPage(v: VerifiedStay) {
     + (v.receipts?.length ? `<h2>Receipts</h2><ul data-verified-receipts>${v.receipts.map(r => `<li>${e(r.number)} · ${e(r.kind === 'refund' ? 'Refund' : 'Payment')} · valid</li>`).join('')}</ul>` : '')
     + `<p>Guest and payment details are protected and are not shown here.</p>` + (v.synthetic ? '<p><strong>Synthetic demo record: not a real booking.</strong></p>' : ''));
 }
+
+// Phase 6 round 2: the same check for a prasada coupon (no devotee, phone or amount).
+export type VerifiedCoupon = { valid: true; temple: string; number: string; item: string; date: string; status: 'valid' | 'served' | 'cancelled' | 'expired' | 'unpaid' | 'reversed'; reprints: number; synthetic: boolean } | { valid: false } | { limited: true };
+const couponWords: Record<string, string> = { valid: 'Valid coupon', served: 'Served', cancelled: 'Cancelled', expired: 'Expired: not paid in time', unpaid: 'Not paid yet', reversed: 'Not valid: payment reversed' };
+export function couponVerifyPage(v: VerifiedCoupon) {
+  if ('limited' in v) return shell('Please wait a little', `<p data-receipt-verified="limited" role="status">Too many checks were made from this device. Please try again in a minute.</p>`);
+  if (!v.valid) return shell('Coupon not verified', `<p data-receipt-verified="no" role="status"><strong>Not verified.</strong> No prasada coupon with this reference is in the temple's records. Please contact the temple office.</p>`);
+  return shell('Coupon verified', `<p data-receipt-verified="${e(v.status)}" role="status"><strong>${e(couponWords[v.status])}.</strong> This prasada coupon is in the temple's records.</p>`
+    + `<dl><dt>Temple</dt><dd>${e(v.temple)}</dd><dt>Coupon</dt><dd>${e(v.number)}</dd><dt>Item</dt><dd>${e(v.item)}</dd><dt>Day</dt><dd>${e(v.date)}</dd><dt>Status</dt><dd>${e(couponWords[v.status])}</dd></dl>`
+    + (v.reprints ? `<p>This coupon has been reprinted ${v.reprints} time${v.reprints === 1 ? '' : 's'}; the number is the same and nothing was charged again.</p>` : '')
+    + `<p>Devotee and payment details are protected and are not shown here.</p>` + (v.synthetic ? '<p><strong>Synthetic demo record: not a real coupon.</strong></p>' : ''));
+}

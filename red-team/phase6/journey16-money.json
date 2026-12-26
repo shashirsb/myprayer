@@ -1,0 +1,20 @@
+{
+ "coupons": [
+  {
+   "number": "TR-KARNATAKA-000001/PRS-2026/000035",
+   "paidMinor": 5000,
+   "served": 1,
+   "refundDueMinor": 2500
+  },
+  {
+   "number": "TR-KARNATAKA-000001/PRS-2026/000036",
+   "paidMinor": 5000,
+   "served": 1,
+   "reversalMinor": 5000
+  }
+ ],
+ "expected": {
+  "collectedMinor": 10000,
+  "refundsOwedMinor": 7500
+ }
+}

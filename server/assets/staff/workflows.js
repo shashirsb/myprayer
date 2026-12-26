@@ -309,6 +309,10 @@ export function registerWorkflows(path) {
     ['Close','slot-close /v1/prasada/slots/close'], ['Check the refunds']);
   path('Sponsored Annadanam', 'Check the donation receipt in Fund Collection and the serving it paid for. The donation and its income stay in Fund Collection; the Executive Officer reviews what was served and moves or releases a cancelled serving.',
     ['Link the donation','sponsor-link /v1/food/sponsor/link'], ['Review the serving','sponsor-review sponsor-move sponsor-release /v1/food/sponsor/review /v1/food/sponsor/move /v1/food/sponsor/release']);
+  path('Coupon reprint', 'Check the coupon is still valid and the reason. The Executive Officer reprints it with the same number; nothing is charged again.',
+    ['Reprint','coupon-reprint /v1/prasada/coupons/reprint'], ['Check the coupon history']);
+  path('Payment reversal', 'Check what the bank or provider reported and what was already served. The Executive Officer records the reversal; the unserved part is released and the whole payment is owed back.',
+    ['Record the reversal','coupon-reverse /v1/prasada/coupons/reverse'], ['Check the refund owed']);
   path('Counter order', 'Check the items and quantities. One order, one payment and one record for the whole basket.',
     ['Take order','order-issue /v1/prasada/orders'], ['Check the coupons and receipt']);
   path('Head count', 'Count the people eating at this sitting. No names or phone numbers are kept.',
@@ -347,7 +351,7 @@ assign('Refund|Bank settlement|Hospitality accounts|Account mapping|Fund alerts|
 assign('Donation|Receipt correction|Donation certificate|Endowment|Funds', 'Ask the collections team to match the original receipt and remittance status before recording another payment or correction.');
 assign('Hundi|Hundi register|Count discrepancy|Valuables|Valuable transfer|Valuable disposal', 'Ask the custodian to check the latest handover, count and witness records. Resolve differences before transferring custody.');
 assign('Room setup|Rate|Stay|Housekeeping|Room maintenance|Room block|Guest identity|Room deposit|Booking cancellation', 'Ask the accommodation desk to check the booking dates and room status. For a room awaiting release, housekeeping and inspection must finish first.');
-assign('Batch release|Food registration|Kitchen entry|Uncollected prasada|Shelf life|Online sale of a meal|Serving time closure|Sponsored Annadanam|Counter order|Head count|Meal service|Kitchen|Kitchen stock|Delivery count|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');
+assign('Batch release|Food registration|Kitchen entry|Uncollected prasada|Shelf life|Online sale of a meal|Serving time closure|Sponsored Annadanam|Coupon reprint|Payment reversal|Counter order|Head count|Meal service|Kitchen|Kitchen stock|Delivery count|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');
 assign('Supplies|Stock transfer|Stock count|Stock quality|Spare parts', 'Ask the storekeeper to verify the lot, available quantity and any inspection or transfer still pending.');
 assign('Purchase|Invoice|Vendor register|Vendor onboarding', 'Ask the procurement team to check the request, approval and supplier reference. Match delivered quantities before invoicing.');
 assign('Asset|Repair|Asset maintenance|Asset value|Asset evidence|Asset tag|Asset disposal|Asset transfer|Maintenance bill|Maintenance rework', 'Give the asset or work order number to the maintenance lead. Check assignment, inspection and outstanding sign-off.');

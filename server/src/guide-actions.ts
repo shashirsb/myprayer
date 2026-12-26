@@ -1062,6 +1062,14 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Count the delivery in', kind: 'Modify', anyOf: ['meal.stock.record'] },
     { label: 'Check where each lot went', kind: 'View', anyOf: ['meal.stock.record'] },
   ],
+  'Coupon reprint': [
+    { label: 'Reprint', kind: 'Modify', anyOf: ['tariff.approve'] },
+    { label: 'Check the coupon history', kind: 'View', anyOf: ['tariff.approve'] },
+  ],
+  'Payment reversal': [
+    { label: 'Record the reversal', kind: 'Modify', anyOf: ['tariff.approve'] },
+    { label: 'Check the refund owed', kind: 'View', anyOf: ['tariff.approve'] },
+  ],
   'Sponsored Annadanam': [
     { label: 'Link the donation', kind: 'Modify', anyOf: ['slot.configure'] },
     { label: 'Review the serving', kind: 'Modify', anyOf: ['tariff.approve'] },

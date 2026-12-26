@@ -151,6 +151,8 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/prasada/orders': async (h, s, b) => { const r = await h.prasada.issueOrder(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: b.returnTo === 'order' ? '/temple/prasada/order?done=' + encodeURIComponent(r.order.orderNumber) : '/temple/prasada' }); },
   '/v1/prasada/online/suspend': async (h, s, b) => ok(200, { ...await h.stayGovernance.suspendMealOnline(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/slots/close': async (h, s, b) => ok(200, { ...await h.prasada.closeService(s, b), drawerUrl: '/temple/prasada/setup' }),
+  '/v1/prasada/coupons/reprint': async (h, s, b) => { const r = await h.prasada.reprint(s, b); return ok(200, { ...r, drawerUrl: '/temple/prasada/coupons/' + r.coupon.id }); },
+  '/v1/prasada/coupons/reverse': async (h, s, b) => { const r = await h.prasada.reversePayment(s, b); return ok(200, { ...r, drawerUrl: '/temple/prasada/coupons/' + r.coupon.id }); },
   '/v1/prasada/coupons/uncollected': async (h, s, b) => { const r = await h.prasada.markUncollected(s, b); return ok(200, { ...r, drawerUrl: '/temple/prasada/coupons/' + r.coupon.id }); },
   '/v1/prasada/coupons/reissue': async (h, s, b) => { const r = await h.prasada.reissue(s, b); return ok(201, { ...r, drawerUrl: '/temple/prasada/coupons/' + r.coupon.id }); },
   '/v1/kitchen/plans/raise': async (h, s, b) => { const plan = await h.kitchen.raisePlan(s, b); return ok(200, { plan, drawerUrl: planUrl(plan.id) }); },

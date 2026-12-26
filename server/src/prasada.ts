@@ -13,6 +13,7 @@ import { Refusal, Retry, addDays, codePattern, daysBetween, hospitalityCore, ist
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { TempleRecord } from './registry.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
+import { newVerifyRef } from './fund-core.ts';
 import type { CancelCause, Coupon, HistoryEntry, HospitalityStore, Offering, ServiceSlot } from './hospitality-store.ts';
 import { istDay, shiftOf } from './settlement.ts';
 import { postPayment, postRefundDue } from './hospitality-accounts.ts';
@@ -40,6 +41,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
     return { coupon: coupon!, place: placeOf(coupon!) };
   }
 
+  const verifyCalls = new Map<string, number[]>();
   const api = {
     core,
 
@@ -275,7 +277,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey!, fingerprint: print, slotId: fresh.id, offeringId: offering.id,
           offeringName: offering.name, kind: offering.kind, unit: offering.unit, date: fresh.date, window: fresh.start + '–' + fresh.end, quantity, fulfilledQuantity: 0,
           charge: offering.charge, unitAmountMinor, amountMinor, ...(rate ? { rateId: rate.id } : {}), ...(payment ? { payment } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}), ...(offering.charge === 'paid' && food.number ? { fssaiNumber: food.number } : {}),
-          issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [], history: [history(op, at, 'issued', { quantity })],
+          verifyRef: newVerifyRef(), issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [], history: [history(op, at, 'issued', { quantity })],
           version: 1, policy: { version: policy.version, source: policy.source }, ...synthetic(op),
         };
         if (online) {
@@ -371,7 +373,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: requestKey! + '~' + i, fingerprint: print, slotId: fresh.id, offeringId: p.offering.id, offeringName: p.offering.name, kind: p.offering.kind,
           unit: p.offering.unit, date: fresh.date, window: fresh.start + '–' + fresh.end, quantity: p.quantity, fulfilledQuantity: 0, charge: p.entitlement?.kind === 'complimentary' ? 'free' : p.offering.charge, unitAmountMinor: p.unit, amountMinor, ...(p.rateId ? { rateId: p.rateId } : {}), ...(p.entitlement ? { entitlement: p.entitlement } : {}),
           ...(payment ? { payment: { ...payment, amountMinor } } : {}), status: online ? 'awaiting_payment' : 'reserved', ...(station ? { counter: station } : {}), ...(p.offering.charge === 'paid' && !p.entitlement && food.number ? { fssaiNumber: food.number } : {}),
-          basket: { orderId, orderNumber, lead: i === 0, lines: picked.length, totalMinor: total }, issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [],
+          basket: { orderId, orderNumber, lead: i === 0, lines: picked.length, totalMinor: total }, verifyRef: newVerifyRef(), issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today, fulfilments: [],
           history: [history(op, at, 'issued', { quantity: p.quantity, orderNumber })], version: 1, policy: { version: policy.version, source: policy.source }, ...synthetic(op) });
       }
       if (online) {
@@ -406,8 +408,60 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       // Where an uncollected coupon may be re-issued once: later open serving times of the same item with room left.
       const reissueSlots = open && coupon.uncollected && !coupon.uncollected.reissued && eo ? (await store.find('slots', { institution: coupon.institution, offeringId: coupon.offeringId, status: 'open' }, 200))
         .filter(x => x.id !== coupon.slotId && x.date >= today && !ended(x, now) && x.capacity - x.allocated >= coupon.uncollected!.quantity).map(x => ({ id: x.id, date: x.date, window: x.start + '–' + x.end })) : [];
-      return { coupon, slot, today, ended: isEnded, reissueSlots, can: { fulfil: open && today === coupon.date && can(op, P.coupon.fulfil, place), cancel: open && P.coupon.cancel.some(p => can(op, p, place)),
+      return { coupon, slot, today, ended: isEnded, reissueSlots, can: { reprint: eo && coupon.status !== 'cancelled' && coupon.status !== 'expired', reverse: eo && !!coupon.payment && coupon.charge === 'paid' && coupon.amountMinor > 0 && !coupon.paymentReversed && coupon.status !== 'awaiting_payment' && coupon.status !== 'expired', fulfil: open && today === coupon.date && can(op, P.coupon.fulfil, place), cancel: open && P.coupon.cancel.some(p => can(op, p, place)),
         uncollected: open && isEnded && !coupon.uncollected && P.coupon.cancel.some(p => can(op, p, place)), reissue: open && eo && !!coupon.uncollected && !coupon.uncollected.reissued } };
+    },
+
+
+    // ---- Phase 6 round 2: authorised reprint (the Executive Officer; same number, no new income), payment reversal and the public check. ----
+    async reprint(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.coupon.reprint');
+      const { coupon, place } = await couponIn(op, body.coupon, [P.rates.approve], readAs(op));
+      const reason = text(body.reason, 5, 250);
+      if (!reason) return refuse(op, 'reason_required', 400, place, coupon.id);
+      return guarded(op, place, coupon.id, async tx => {
+        const cur = (await tx.get('coupons', coupon.id))!, at = tx.now().toISOString();
+        if (cur.status === 'cancelled' || cur.status === 'expired') throw new Refusal('coupon_not_printable', 409, { number: cur.number });
+        const n = (cur.reprints?.length ?? 0) + 1;
+        const set = { reprints: [...(cur.reprints ?? []), { n, at, by: op.actor.personId, reason: redactText(reason!) }], version: cur.version + 1, history: [...cur.history, history(op, at, 'reprinted', { n })] };
+        if (!await tx.update('coupons', cur.id, { version: cur.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, reprint: n, newRevenueMinor: 0, reason: redactText(reason!) }));
+        return { coupon: { ...cur, ...set } as Coupon };
+      });
+    },
+    // The provider or bank took the payment back after it was settled: the unserved part is released, the whole amount is recorded as owed back, and what was already served is kept in the record.
+    async reversePayment(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.coupon.reverse');
+      const { coupon, place } = await couponIn(op, body.coupon, [P.rates.approve], readAs(op));
+      const reason = text(body.reason, 5, 250);
+      if (!reason) return refuse(op, 'reason_required', 400, place, coupon.id);
+      return guarded(op, place, coupon.id, async tx => {
+        const cur = (await tx.get('coupons', coupon.id))!, now = tx.now(), at = now.toISOString();
+        if (!cur.payment || cur.charge !== 'paid' || cur.amountMinor <= 0 || cur.status === 'awaiting_payment' || cur.status === 'expired') throw new Refusal('no_settled_payment', 409, { number: cur.number });
+        if (cur.paymentReversed) throw new Refusal('already_reversed', 409, { number: cur.number });
+        const open = cur.status === 'reserved' || cur.status === 'partially_fulfilled', released = open ? cur.quantity - cur.fulfilledQuantity : 0;
+        if (released) { const slot = (await tx.get('slots', cur.slotId))!; if (!await tx.update('slots', slot.id, { version: slot.version }, { allocated: slot.allocated - released, version: slot.version + 1 })) throw new Retry(); }
+        const set = { paymentReversed: { at, by: op.actor.personId, reason: redactText(reason!), amountMinor: cur.amountMinor, servedQuantity: cur.fulfilledQuantity, releasedQuantity: released }, ...(open ? { status: 'cancelled' as const, cancelled: { at, by: op.actor.personId, reason: 'Payment reversed: ' + redactText(reason!), releasedQuantity: released, refundDueMinor: 0, cause: 'duplicate_payment' as CancelCause, policy: 'food-cancel-v1' } } : {}),
+          version: cur.version + 1, history: [...cur.history, history(op, at, 'payment_reversed', { amountMinor: cur.amountMinor, served: cur.fulfilledQuantity, released })] };
+        if (!await tx.update('coupons', cur.id, { version: cur.version }, set)) throw new Retry();
+        await postRefundDue(tx, 'prasada', cur, cur.amountMinor, op.actor.personId, now);
+        await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, paymentReversedMinor: cur.amountMinor, servedQuantity: cur.fulfilledQuantity, releasedQuantity: released, reason: redactText(reason!) }));
+        return { coupon: { ...cur, ...set } as Coupon };
+      });
+    },
+    // Public check of a coupon by the private reference on its slip: temple, number, item, date and status only; no devotee, amount or phone. Rate limited.
+    async verifyPublic(ref: string, address: string) {
+      const at = new Date(), now = at.getTime(), who = createHash('sha256').update(address || 'unknown').digest('hex').slice(0, 16);
+      const sys = (outcome: 'allowed' | 'denied', reason?: string, c?: Coupon) => ({ actor: 'public', actorType: 'anonymous' as const, action: 'prasada.coupon.verify', outcome, ...(reason ? { reason } : {}),
+        ...(c ? { institution: c.institution, jurisdiction: c.jurisdiction, record: c.id } : {}), correlation: randomUUID(), policyVersion: 'prasada-1', at, detail: { channel: 'public-web', referenceDigest: createHash('sha256').update(ref.slice(0, 64)).digest('hex').slice(0, 16) } });
+      const recent = (verifyCalls.get(who) ?? []).filter(t => now - t < 60_000);
+      if (recent.length >= 20) { verifyCalls.set(who, recent); await store.record(sys('denied', 'rate_limited') as never); return { limited: true as const }; }
+      recent.push(now); verifyCalls.set(who, recent);
+      const c = /^[A-Za-z0-9_-]{24}$/.test(ref) ? (await store.find('coupons', { verifyRef: ref }, 1))[0] : undefined;
+      await store.record(sys(c ? 'allowed' : 'denied', c ? undefined : 'not_verified', c) as never);
+      if (!c) return { valid: false as const };
+      const status = c.paymentReversed ? 'reversed' as const : c.status === 'cancelled' ? 'cancelled' as const : c.status === 'expired' ? 'expired' as const : c.status === 'awaiting_payment' ? 'unpaid' as const : c.status === 'fulfilled' ? 'served' as const : 'valid' as const;
+      return { valid: true as const, temple: c.templeName, number: c.number, item: c.offeringName, date: c.date, status, reprints: c.reprints?.length ?? 0, synthetic: !!c.synthetic };
     },
 
     // ---- Counter fulfilment (meal.fulfil): on the service date, never more than the remaining quantity, idempotent by request key. ----
@@ -559,7 +613,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const qty = c.uncollected.quantity;
         if (slot.allocated + qty > slot.capacity) throw new Refusal('no_availability', 409, { available: Math.max(slot.capacity - slot.allocated, 0), requested: qty });
         const series = 'PRS-' + today.slice(0, 4), seq = await tx.nextNumber(temple.id, series);
-        const fresh: Coupon = { ...c, id: randomUUID(), series, seq, number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: 'reissue~' + c.id, slotId: slot.id, date: slot.date, window: slot.start + '–' + slot.end,
+        const fresh: Coupon = { ...c, verifyRef: newVerifyRef(), id: randomUUID(), series, seq, number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: 'reissue~' + c.id, slotId: slot.id, date: slot.date, window: slot.start + '–' + slot.end,
           quantity: qty, fulfilledQuantity: 0, fulfilments: [], amountMinor: 0, unitAmountMinor: 0, status: 'reserved', issuedBy: op.actor.personId, issuedRole: op.actor.assignment?.role ?? '', issuedAt: at, businessDay: today,
           ...(c.payment ? { payment: { ...c.payment, amountMinor: 0 } } : {}), uncollected: undefined, cancelled: undefined, basket: undefined,
           reissueOf: { couponId: c.id, number: c.number, by: op.actor.personId, reason }, history: [history(op, at, 'reissued', { from: c.number, quantity: qty })], version: 1 };

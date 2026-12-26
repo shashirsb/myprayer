@@ -156,6 +156,8 @@ export type Coupon = {
   // Phase 6 round 2: a seva-linked coupon carries the seva booking or ticket number it belongs to (one coupon per reference); a complimentary coupon is a priced item given free
   // under an Executive Officer's concession reference, with the value it would have cost (not income).
   entitlement?: { kind: 'seva' | 'complimentary'; reference: string; valueMinor?: number };
+  // Phase 6 round 2: the private reference for the public check page; authorised reprints (same number, no new income); a payment reversed by the provider or bank after the coupon was paid.
+  verifyRef?: string; reprints?: { n: number; at: string; by: string; reason: string }[]; paymentReversed?: { at: string; by: string; reason: string; amountMinor: number; servedQuantity: number; releasedQuantity: number };
   // Phase 6 basket: several items bought together share one order number, one payment (same mode and reference) and, online, one provider order held
   // by the lead coupon. Each line keeps its own coupon, quantity, amount, stock, fulfilment and refund, so quantities and money reconcile per item.
   basket?: { orderId: string; orderNumber: string; lead: boolean; lines: number; totalMinor: number };
