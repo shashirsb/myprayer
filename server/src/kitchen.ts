@@ -65,6 +65,7 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
       const now = op.at.getTime();
       return { temple, date, today, ingredients: ingredients.filter(i => i.status === 'active'), slots,
         lots: lots.filter(l => l.status === 'available').sort((a, b) => a.expiresOn.localeCompare(b.expiresOn)),
+        trace: lots.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)).slice(0, 200).map(l => ({ ...l, batchCodes: l.usage.map(u => ({ ...u, batchCode: batches.find(b => b.id === u.batchId)?.batchCode ?? '' })) })),
         plans: plans.map(p => {
           const own = batches.filter(b => b.planId === p.id);
           return { plan: p, batches: own.map(b => ({ ...b, remaining: remainingOf(b), expired: Date.parse(b.bestBefore) <= now })),
@@ -98,17 +99,37 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
       await require(op, [K.stock], place, typeof body.ingredient === 'string' ? body.ingredient.slice(0, 64) : undefined);
       const lotCode = typeof body.lotCode === 'string' && lotPattern.test(body.lotCode.trim()) ? body.lotCode.trim() : null;
       const quantity = Number(body.quantity), supplier = text(body.supplier, 2, 80);
+      const sourceReference = body.sourceReference === undefined || body.sourceReference === '' ? null : text(body.sourceReference, 3, 60);
       const expiresOn = validDay(body.expiresOn) ? body.expiresOn : null;
       const invalid = !lotCode ? 'invalid_lot_code' : !Number.isInteger(quantity) || quantity < 1 || quantity > 10_000_000 ? 'invalid_quantity' : !supplier ? 'supplier_required'
-        : !expiresOn ? 'invalid_expiry' : expiresOn < istDay(op.at) ? 'lot_already_expired' : null;
+        : !expiresOn ? 'invalid_expiry' : expiresOn < istDay(op.at) ? 'lot_already_expired' : body.sourceReference !== undefined && body.sourceReference !== '' && !sourceReference ? 'invalid_source_reference' : null;
       if (invalid) return refuse(op, invalid, 400, place!, ingredient!.id, { field: invalid });
       const lot: StockLot = { id: randomUUID(), institution: ingredient!.institution, jurisdiction: ingredient!.jurisdiction, ingredientId: ingredient!.id, ingredientName: ingredient!.name,
         unit: ingredient!.unit, lotCode: lotCode!, supplier: supplier!, receivedQty: quantity, remaining: quantity, expiresOn: expiresOn!, receivedBy: op.actor.personId,
-        receivedAt: op.at.toISOString(), version: 1, status: 'available', usage: [], ...synthetic(op) };
+        receivedAt: op.at.toISOString(), version: 1, status: 'available', usage: [], ...(sourceReference ? { sourceReference: redactText(sourceReference), ackRequired: true as const } : {}), ...synthetic(op) };
       return guarded(op, place!, lot.id, async tx => {
         if (await tx.insert('lots', lot) === 'duplicate') throw new Refusal('lot_already_received', 409);
         await tx.append(event(op, 'allowed', place!, lot.id, { ingredient: lot.ingredientId, lotCode: lot.lotCode, quantity, unit: lot.unit, expiresOn: lot.expiresOn, supplier: redactText(lot.supplier) }));
         return lot;
+      });
+    },
+    // A second person counts the delivery in: the lot is usable only after someone other than the person who recorded it confirms the quantity against the source reference.
+    async acknowledgeLot(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'kitchen.stock.acknowledge');
+      const { doc: lot, place } = await recordIn(op, 'lots', body.lot, [K.stock]);
+      const counted = Number(body.counted), note = text(body.note, 3, 250);
+      if (!lot.ackRequired) return refuse(op, 'acknowledgement_not_needed', 409, place, lot.id);
+      if (lot.receivedBy === op.actor.personId) return refuse(op, 'self_acknowledge_refused', 403, place, lot.id);
+      if (!Number.isInteger(counted) || counted < 0) return refuse(op, 'invalid_quantity', 400, place, lot.id, { field: 'counted' });
+      if (!note) return refuse(op, 'note_required', 400, place, lot.id, { field: 'note' });
+      return guarded(op, place, lot.id, async tx => {
+        const fresh = (await tx.get('lots', lot.id))!;
+        if (fresh.acknowledgement) throw new Refusal('already_acknowledged', 409);
+        if (counted !== fresh.receivedQty) throw new Refusal('count_differs', 409, { received: fresh.receivedQty, counted });
+        const at = tx.now().toISOString(), set = { acknowledgement: { by: op.actor.personId, at, counted, note: redactText(note!) }, version: fresh.version + 1 };
+        if (!await tx.update('lots', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, fresh.id, { lotCode: fresh.lotCode, counted, source: fresh.sourceReference }));
+        return { ...fresh, ...set };
       });
     },
     async discardLot(session: string, body: Record<string, unknown>) {
@@ -200,7 +221,7 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         const lotsUsed: ProductionBatch['lotsUsed'] = [];
         for (const item of fresh.menu) {
           let need = item.perUnit * quantity;
-          const lots = (await tx.find('lots', { ingredientId: item.ingredientId, status: 'available' })).filter(l => l.expiresOn >= today && l.remaining > 0)
+          const lots = (await tx.find('lots', { ingredientId: item.ingredientId, status: 'available' })).filter(l => l.expiresOn >= today && l.remaining > 0 && (!l.ackRequired || l.acknowledgement))
             .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.receivedAt.localeCompare(b.receivedAt));
           if (lots.reduce((s, l) => s + l.remaining, 0) < need) throw new Refusal('insufficient_stock', 409, { ingredient: item.ingredientId, needed: need });
           for (const l of lots) {

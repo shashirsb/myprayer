@@ -687,6 +687,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Kitchen stock': [
     { label: 'Ingredient', kind: 'Create', anyOf: ['meal.stock.record'] },
     { label: 'Receive lot', kind: 'Create', anyOf: ['meal.stock.record'] },
+    { label: 'Count the delivery in', kind: 'Modify', anyOf: ['meal.stock.record'] },
     { label: 'Discard if needed', kind: 'Modify', anyOf: ['meal.stock.record'] },
   ],
   'Hospitality accounts': [

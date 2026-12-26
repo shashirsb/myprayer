@@ -13,9 +13,12 @@ await go(kiran, '/temple/kitchen/stock'); await shot(kiran, 'A1-stock');
 r = await submitForm(kiran, posts, 'ingredient-create', { code: 'RICE' + sfx, name: 'Rice' + sfx, unit: 'g' }); check('A1 Kitchen In-Charge adds an ingredient', okPost(r, /kitchen\/ingredients/), JSON.stringify(r));
 r = await submitForm(kiran, posts, 'ingredient-create', { code: 'JAGGERY' + sfx, name: 'Jaggery' + sfx, unit: 'g' }); check('A2 and a second ingredient', okPost(r, /kitchen\/ingredients/), JSON.stringify(r));
 await go(kiran, '/temple/kitchen/stock');
-r = await submitForm(kiran, posts, 'lot-receive', { ingredient: { text: 'Rice' + sfx }, lotCode: 'INV-RICE-001', supplier: 'Synthetic Stores', quantity: 300000, expiresOn: day(30) }); check('A3 receives a lot of rice (300 kg)', okPost(r, /kitchen\/lots/), JSON.stringify(r));
+r = await submitForm(kiran, posts, 'lot-receive', { ingredient: { text: 'Rice' + sfx }, lotCode: 'INV-RICE-001', supplier: 'Synthetic Stores', sourceReference: 'DN-RICE-' + sfx + '1', quantity: 300000, expiresOn: day(30) }); check('A3 receives a lot of rice (300 kg)', okPost(r, /kitchen\/lots/), JSON.stringify(r));
 await go(kiran, '/temple/kitchen/stock');
-r = await submitForm(kiran, posts, 'lot-receive', { ingredient: { text: 'Jaggery' + sfx }, lotCode: 'INV-JAG-001', supplier: 'Synthetic Stores', quantity: 80000, expiresOn: day(60) }); check('A4 receives a lot of jaggery', okPost(r, /kitchen\/lots/), JSON.stringify(r));
+r = await submitForm(kiran, posts, 'lot-receive', { ingredient: { text: 'Jaggery' + sfx }, lotCode: 'INV-JAG-001', supplier: 'Synthetic Stores', sourceReference: 'DN-JAG-' + sfx + '1', quantity: 80000, expiresOn: day(60) }); check('A4 receives a lot of jaggery', okPost(r, /kitchen\/lots/), JSON.stringify(r));
+// 1b. a second person counts both deliveries in before they can be used
+for (const [n, q] of [['Rice' + sfx, 300000], ['Jaggery' + sfx, 80000]]) { await go(arjun, '/temple/kitchen/stock'); const li = await formIndex(arjun, 'lot-acknowledge', /./);
+  r = await submitForm(arjun, posts, 'lot-acknowledge', { lot: { text: n }, counted: q, note: 'Counted against the delivery note (synthetic)' }); check('A5 a second person counts the ' + n + ' delivery in', okPost(r, /lots\/acknowledge/), JSON.stringify(r)); }
 // 2. plans for the Annadanam lunch and the laddu
 await go(kiran, '/temple/kitchen'); await shot(kiran, 'B1-kitchen-board');
 const planLinks = await hrefs(kiran, /plans\/new\?slot=/); check('B1 the kitchen board lists the serving times to plan', planLinks.length >= 2, planLinks.join(','));

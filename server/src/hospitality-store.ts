@@ -216,6 +216,8 @@ export type Ingredient = { id: string; institution: string; jurisdiction?: strin
 export type StockLot = {
   id: string; institution: string; jurisdiction?: string; ingredientId: string; ingredientName: string; unit: Ingredient['unit']; lotCode: string; supplier: string;
   receivedQty: number; remaining: number; expiresOn: string; receivedBy: string; receivedAt: string; version: number; status: 'available' | 'depleted' | 'discarded';
+  // Phase 6 round 2: where the ingredient came from (delivery note, stores issue, donation record) and the second person who counted it in. A lot with a source reference is not drawn into a batch until acknowledged.
+  sourceReference?: string; ackRequired?: true; acknowledgement?: { by: string; at: string; counted: number; note: string };
   usage: { batchId: string; quantity: number; at: string }[]; discarded?: { quantity: number; reason: string; by: string; at: string };
   // Set when the lot was issued from stores (module 7): the stores lot it came from and every issue that added to it (receivedQty is their sum).
   source?: { kind: 'stores'; storesLotId: string; issues: { issueId: string; number: string; quantity: number; at: string }[] }; synthetic?: boolean;

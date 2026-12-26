@@ -1319,6 +1319,12 @@
        "minlength": "2",
        "maxlength": "80"
       },
+      "sourceReference": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
+      },
       "quantity": {
        "type": "number",
        "required": true,
@@ -5878,6 +5884,12 @@
        "required": true,
        "minlength": "2",
        "maxlength": "80"
+      },
+      "sourceReference": {
+       "type": "text",
+       "required": true,
+       "minlength": "3",
+       "maxlength": "60"
       },
       "quantity": {
        "type": "number",

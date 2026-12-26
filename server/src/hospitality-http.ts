@@ -140,6 +140,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   // Kitchen
   '/v1/kitchen/ingredients': async (h, s, b) => ok(201, { ingredient: await h.kitchen.createIngredient(s, b), drawerUrl: kitchenStockUrl }),
   '/v1/kitchen/lots': async (h, s, b) => ok(201, { lot: await h.kitchen.receiveLot(s, b), drawerUrl: kitchenStockUrl }),
+  '/v1/kitchen/lots/acknowledge': async (h, s, b) => ok(200, { lot: await h.kitchen.acknowledgeLot(s, b), drawerUrl: kitchenStockUrl }),
   '/v1/kitchen/lots/discard': async (h, s, b) => ok(200, { lot: await h.kitchen.discardLot(s, b), drawerUrl: kitchenStockUrl }),
   '/v1/kitchen/plans': async (h, s, b) => { const plan = await h.kitchen.createPlan(s, b); return ok(201, { plan, drawerUrl: planUrl(plan.id) }); },
   '/v1/kitchen/batches': async (h, s, b) => { const batch = await h.kitchen.produce(s, b); return ok(201, { batch, drawerUrl: planUrl(batch.planId) }); },

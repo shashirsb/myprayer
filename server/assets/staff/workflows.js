@@ -142,7 +142,7 @@ export function registerWorkflows(path) {
   path('Room maintenance', 'Identify the room and fault. Check repair and inspection status before offering the room again.',
     ['Report fault','room-fault'], ['Take out of service','room-oos'], ['Return after repair','room-return']);
   path('Kitchen stock', 'Check the ingredient, unit, batch and expiry. Record discarded stock against its original lot.',
-    ['Ingredient','ingredient-create'], ['Receive lot','lot-receive'], ['Discard if needed','lot-discard']);
+    ['Ingredient','ingredient-create'], ['Receive lot','lot-receive'], ['Count the delivery in','lot-acknowledge'], ['Discard if needed','lot-discard']);
   path('Hospitality accounts', 'Check payment references and the accounting period. Resolve differences before exporting.',
     ['Deposit','deposit-record'], ['Settlement','settlement-record'], ['Resolve exceptions','exception-resolve'], ['Export','accounts-export']);
   path('Account mapping', 'Compare the proposed account codes with the approved chart of accounts.',

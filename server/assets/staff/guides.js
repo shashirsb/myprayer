@@ -529,7 +529,7 @@ export const stageButtons = {
   "Invoice": {"Record": ["Record invoice"], "Review": ["Record decision"], "Release if approved": ["Release payment"]},
   "Item custody": {"Deposit": ["Take deposit"], "Return": ["Return items"]},
   "Kitchen": {"Plan": ["Create plan"], "Produce": ["Record batch", "Record wastage"], "Reconcile": ["Close plan"]},
-  "Kitchen stock": {"Ingredient": ["Add ingredient"], "Receive lot": ["Receive lot"], "Discard if needed": ["Discard remaining"]},
+  "Kitchen stock": {"Ingredient": ["Add ingredient"], "Receive lot": ["Receive lot"], "Count the delivery in": ["Confirm the count"], "Discard if needed": ["Discard remaining"]},
   "Lease closure": {"Request": ["Request closure"]},
   "Lease deposit": {"Record deed": ["Record deed"], "Demand": ["Demand deposit"], "Collect": ["Record deposit received"], "Refund if due": ["Record refund paid"]},
   "Lease renewal": {"Propose": ["Propose renewal"]},
