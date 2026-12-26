@@ -434,7 +434,8 @@ const changeLine = (c: GovChange, crew: Crew, name: string) => {
 };
 export function dcStayCards(changes: { id: string; kind: string; status: string; payload: Record<string, unknown>; reason: string; proposedBy: string; effectiveFrom?: string; templeName: string; subjectName: string }[], crew: Crew) {
   if (!changes.length) return '';
-  return card('Changes waiting for you', `<ul class="acc-list" data-dc-stay-changes>` + changes.map(c => `<li><b>${e(c.templeName)}</b>: ${e(changeLine(c as unknown as GovChange, crew, c.subjectName).replace(/<[^>]+>/g, ''))}` +
+  const foodKinds = ['online_meal', 'meal_tariff', 'tariff_route']; const title = changes.every(c => foodKinds.includes(c.kind)) ? 'Food and prasada changes waiting for you' : changes.some(c => foodKinds.includes(c.kind)) ? 'Accommodation and food changes waiting for you' : 'Accommodation changes waiting for you';
+  return card(title, `<ul class="acc-list" data-dc-stay-changes>` + changes.map(c => `<li><b>${e(c.templeName)}</b>: ${e(changeLine(c as unknown as GovChange, crew, c.subjectName).replace(/<[^>]+>/g, ''))}` +
     decideForms(c as unknown as GovChange, 'ministry') + '</li>').join('') + '</ul>');
 }
 export function governancePage(v: GovView, crew: Crew, templeName: string) {
