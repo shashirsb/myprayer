@@ -130,6 +130,10 @@ export type Offering = {
 export type ServiceSlot = {
   id: string; institution: string; jurisdiction?: string; offeringId: string; offeringName: string; date: string; start: string; end: string;
   capacity: number; allocated: number; fulfilled: number; version: number; status: 'open' | 'closed'; createdBy: string; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
+  // Phase 6 sittings: how people are let in. 'open' (the default for free meals) takes an anonymous headcount and also allows coupons; 'token' needs a free
+  // token (coupon) per person; 'coupon' (the earlier behaviour) is coupons only. `session` names the meal (breakfast, lunch...), `expectedDevotees` is the plan.
+  entry?: 'open' | 'token' | 'coupon'; session?: string; expectedDevotees?: number;
+  headcount?: { id: string; requestKey: string; count: number; at: string; by: string; counter?: string; batches?: { batchId: string; batchCode: string; quantity: number }[] }[];
 };
 export type CouponStatus = 'awaiting_payment' | 'reserved' | 'partially_fulfilled' | 'fulfilled' | 'cancelled' | 'expired';
 export type Coupon = {

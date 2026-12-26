@@ -79,12 +79,17 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const date = validDay(body.date) ? body.date : null;
       const start = typeof body.start === 'string' && timePattern.test(body.start) ? body.start : null, end = typeof body.end === 'string' && timePattern.test(body.end) ? body.end : null;
       const capacity = Number(body.capacity);
-      const invalid = !offering || offering.institution !== temple.id || offering.status !== 'active' ? 'offering_not_found' : !date || date < istDay(op.at) || daysBetween(istDay(op.at), date) > policy.prasada.advanceDays ? 'invalid_date'
+      const entry = body.entry === undefined || body.entry === '' ? (offering?.serviceClass === 'free_annadanam' ? 'open' : 'coupon') : body.entry === 'open' || body.entry === 'token' || body.entry === 'coupon' ? body.entry : null;
+      const sitting = body.session === undefined || body.session === '' ? undefined : text(body.session, 2, 30);
+      const expected = body.expectedDevotees === undefined || body.expectedDevotees === '' ? undefined : Number(body.expectedDevotees);
+      const invalid = entry === null || (entry === 'open' && offering?.charge === 'paid') ? 'invalid_entry' : sitting === null ? 'invalid_session' : expected !== undefined && (!Number.isInteger(expected) || expected < 1 || expected > 1_000_000) ? 'invalid_expected'
+        : !offering || offering.institution !== temple.id || offering.status !== 'active' ? 'offering_not_found' : !date || date < istDay(op.at) || daysBetween(istDay(op.at), date) > policy.prasada.advanceDays ? 'invalid_date'
         : !start || !end || end <= start ? 'invalid_window' : !Number.isInteger(capacity) || capacity < 1 || capacity > 100_000 ? 'invalid_capacity' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
       const at = op.at.toISOString();
       const slot: ServiceSlot = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, offeringId: offering!.id, offeringName: offering!.name, date: date!, start: start!, end: end!,
-        capacity, allocated: 0, fulfilled: 0, version: 1, status: 'open', createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { capacity })], ...synthetic(op) };
+        capacity, allocated: 0, fulfilled: 0, version: 1, status: 'open', createdBy: op.actor.personId, createdAt: at, history: [history(op, at, 'created', { capacity })],
+        entry: entry as 'open' | 'token' | 'coupon', ...(sitting ? { session: sitting } : {}), ...(expected ? { expectedDevotees: expected } : {}), ...synthetic(op) };
       return guarded(op, place, slot.id, async tx => {
         await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
         if (offering!.dailyLimit) {
@@ -116,6 +121,43 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (!await tx.update('slots', fresh.id, { version: fresh.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { fromCapacity: fresh.capacity, capacity, status, allocated: fresh.allocated, reason: redactText(reason!) }));
         return { ...fresh, ...set };
+      });
+    },
+
+    // ---- Anonymous headcount (Phase 6): free meals and free prasada at an open sitting need no coupon and no name. The counter records how many were
+    // served; the count draws from released batches when the kitchen planned the sitting (so nothing unproduced is served) and is otherwise just a tally.
+    // Idempotent by request key; more than the plan is allowed (demand rises) but is recorded as above plan. ----
+    async headcount(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'prasada.headcount.record');
+      const slot = typeof body.slot === 'string' && uuidPattern.test(body.slot) ? await store.get('slots', body.slot) : null;
+      const place = slot ? placeOf(slot) : null;
+      await require(op, [P.coupon.fulfil], place, typeof body.slot === 'string' ? body.slot.slice(0, 64) : undefined);
+      const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
+      const count = Number(body.count);
+      const invalid = !requestKey ? 'request_key_required' : !Number.isInteger(count) || count < 1 || count > 5000 ? 'invalid_count' : null;
+      if (invalid) return refuse(op, invalid, 400, place!, slot!.id, { field: invalid });
+      const station = op.actor.assignment?.station;
+      return guarded(op, place!, slot!.id, async tx => {
+        await activeIn(tx, slot!.institution, 'prasada');
+        const now = tx.now(), at = now.toISOString(), today = istDay(now);
+        const fresh = (await tx.get('slots', slot!.id))!;
+        const earlier = (fresh.headcount ?? []).find(h => h.requestKey === requestKey);
+        if (earlier) {
+          if (earlier.count !== count || earlier.by !== op.actor.personId) throw new Refusal('request_key_reused', 409);
+          await tx.append(event(op, 'allowed', place!, fresh.id, { replayed: true, count, fulfilled: fresh.fulfilled }));
+          return { slot: fresh, replayed: true };
+        }
+        if (fresh.entry !== 'open') throw new Refusal('headcount_not_allowed', 409, { entry: fresh.entry ?? 'coupon' });
+        if (fresh.status !== 'open') throw new Refusal('slot_closed', 409);
+        if ((await tx.find('plans', { slotId: fresh.id, status: 'closed' })).length) throw new Refusal('slot_closed', 409);
+        if (fresh.date !== today) throw new Refusal('outside_service_date', 409, { date: fresh.date, today });
+        if (ended(fresh, now)) throw new Refusal('service_window_passed', 409, { date: fresh.date, end: fresh.end });
+        const batches = await drawFromBatches(tx, fresh.id, count, now);
+        const entry = { id: randomUUID(), requestKey: requestKey!, count, at, by: op.actor.personId, ...(station ? { counter: station } : {}), ...(batches ? { batches } : {}) };
+        const set = { fulfilled: fresh.fulfilled + count, headcount: [...(fresh.headcount ?? []), entry], version: fresh.version + 1, history: [...fresh.history, history(op, at, 'headcount', { count })] };
+        if (!await tx.update('slots', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, fresh.id, { count, fulfilled: set.fulfilled, planned: fresh.capacity, abovePlan: set.fulfilled > fresh.capacity, ...(batches ? { batches: batches.map(b => b.batchCode) } : {}), businessDay: today }));
+        return { slot: { ...fresh, ...set } as ServiceSlot, replayed: false };
       });
     },
 

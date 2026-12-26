@@ -120,7 +120,9 @@ export function timesPage(v: PrasadaView, crew: Crew, o: { slot: string; prev: s
       select('status', 'Serving time', [['open', 'Open'], ['closed', 'Closed (no new coupons)']], chosen?.status) + reason('Why'), 'Save') + '</div>' : '';
   const add = (v.can.configure || v.can.stock) && offerings.length ? card('Add a serving time', form('/v1/prasada/slots', 'slot-create', select('offering', 'Item', offerings.map(x => [x.id, x.name])) +
     input('date', 'Day (IST)', `type="date" required value="${e(v.date)}"`) + input('start', 'From', 'type="time" required') + input('end', 'Until', 'type="time" required') +
-    input('capacity', 'How many can be served', 'type="number" min="1" required'), 'Add serving time'), 'data-pa="add-time"') : '';
+    input('capacity', 'How many can be served', 'type="number" min="1" required') + input('session', 'Meal (breakfast, lunch, dinner… optional)', 'maxlength="30"') +
+    input('expectedDevotees', 'How many people you expect (optional)', 'type="number" min="1"') +
+    select('entry', 'How people are let in', [['', 'Automatic (open for free meals, coupons otherwise)'], ['open', 'Open: count heads, no coupon needed'], ['token', 'Free token for each person'], ['coupon', 'Coupon for each person']]), 'Add serving time'), 'data-pa="add-time"') : '';
   const none = !offerings.length ? `<p class="pa-lead">Add an item first on <a href="${e(itemsUrl)}">Items and prices</a>.</p>` : '';
   return drawer({ id: 'prasada-times-title', title: 'Serving times', subtitle: 'When each item is given out, and how many. A closed time gives no new coupons.', close: prasadaUrl, back: prasadaUrl, backLabel: 'Today',
     body: `<div class="pa-page">${nav}${card(dayWords(v.date, v.today).replace(/^./, (c: string) => c.toUpperCase()), rows)}${change}${add}${none}</div>` });

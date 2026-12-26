@@ -147,6 +147,7 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
   ] });
   if (caps.prasada || caps.kitchen) nav.push({ id: 'prasada', label: 'Prasada and meals', icon: 'meal', match: ['/temple/prasada', '/temple/kitchen'], links: [
     ...(caps.prasadaServe ? [{ label: 'Serve prasada', href: '/temple/prasada/serve' }] : []),
+    ...(caps.prasadaServe ? [{ label: 'Count meals', href: '/temple/prasada/count' }] : []),
     ...(caps.prasadaGive ? [{ label: 'Give coupons', href: '/temple/prasada/give' }] : []),
     ...(caps.prasada ? [{ label: caps.prasadaSetup ? 'Today' : 'Coupons today', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] }] : []),
     ...(caps.prasadaSetup ? [{ label: 'Items and prices', href: '/temple/prasada/setup' }] : []),

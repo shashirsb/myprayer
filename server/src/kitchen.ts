@@ -159,6 +159,24 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         return plan;
       });
     },
+    // More cooking when demand rises (Phase 6): raise a plan's quantity, never lower it below what is already produced; the sitting's capacity follows.
+    async raisePlan(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'kitchen.plan.raise');
+      const { doc: plan, place } = await recordIn(op, 'plans', body.plan, K.plan);
+      const plannedQty = Number(body.plannedQty), why = text(body.reason, 5, 250);
+      const invalid = !Number.isInteger(plannedQty) || plannedQty <= plan.plannedQty || plannedQty > 100000 ? 'invalid_quantity' : !why ? 'reason_required' : null;
+      if (invalid) return refuse(op, invalid, 400, place, plan.id, { field: invalid });
+      return guarded(op, place, plan.id, async tx => {
+        const fresh = (await tx.get('plans', plan.id))!;
+        if (fresh.status !== 'planned') throw new Refusal('plan_closed', 409);
+        const slot = (await tx.get('slots', fresh.slotId))!;
+        if (!await tx.update('plans', fresh.id, { version: fresh.version }, { plannedQty, version: fresh.version + 1 })) throw new Retry();
+        if (!await tx.update('slots', slot.id, { version: slot.version }, { capacity: Math.max(slot.capacity, plannedQty), version: slot.version + 1,
+          history: [...slot.history, { at: tx.now().toISOString(), by: op.actor.personId, action: 'plan_raised', detail: { from: fresh.plannedQty, to: plannedQty, reason: redactText(why!) } }] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, fresh.id, { from: fresh.plannedQty, to: plannedQty, reason: redactText(why!) }));
+        return { ...fresh, plannedQty };
+      });
+    },
     // A production batch: ingredient usage from the earliest-expiring available lots (never expired ones); best-before from the policy.
     async produce(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'kitchen.batch.produce');

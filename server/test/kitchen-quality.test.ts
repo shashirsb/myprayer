@@ -106,3 +106,43 @@ test('catalogue: Kannada name, package size, daily limit and service class are v
   const approved = (await w.ok(w.h.request('/v1/prasada/shelf-life/decide', w.rateApprover.a, { offering: o.id, decision: 'approve', reason: 'Matches the specification' }), 200)).offering;
   assert.equal(approved.shelfLife.status, 'approved'); assert.equal(approved.shelfLife.hours, 12);
 });
+
+test('Annadanam sittings: an open sitting takes an anonymous headcount, idempotent, within the day, drawing from released batches; plans can be raised; token and coupon sittings refuse headcount', async () => {
+  const { w, k, plan, produce } = await world();
+  const slot = (await w.ok(w.h.request('/v1/prasada/slots', await w.verifier(), { offering: k.free.id, date: w.today, start: '11:00', end: '15:00', capacity: 50, session: 'Lunch', expectedDevotees: 60 }))).slot;
+  assert.equal(slot.entry, 'open'); assert.equal(slot.session, 'Lunch'); assert.equal(slot.expectedDevotees, 60);
+  const count = (body: Record<string, unknown>, who = w.server.a) => w.h.request('/v1/prasada/headcount', who, { slot: slot.id, ...body });
+  assert.equal((await count({ count: 0, requestKey: 'hc-key-0-aaaa' })).json().error, 'invalid_count');
+  assert.equal((await count({ count: 5 })).json().error, 'request_key_required');
+  assert.equal((await count({ count: 5, requestKey: 'hc-key-1-aaaa' }, w.gate)).status, 403);
+  const first = await w.ok(count({ count: 5, requestKey: 'hc-key-1-aaaa' }));
+  assert.equal(first.slot.fulfilled, 5);
+  const replay = await w.ok(count({ count: 5, requestKey: 'hc-key-1-aaaa' }), 200);
+  assert.equal(replay.slot.fulfilled, 5, 'a retry counts once');
+  assert.equal((await count({ count: 6, requestKey: 'hc-key-1-aaaa' })).json().error, 'request_key_reused');
+  const more = await w.ok(count({ count: 70, requestKey: 'hc-key-2-aaaa' }));
+  assert.equal(more.slot.fulfilled, 75, 'more than the plan is allowed and recorded');
+  assert.equal((await w.h.events()).some(e => e.action === 'prasada.headcount.record' && e.detail?.abovePlan === true), true);
+  // The coupon slot of the same offering refuses a headcount; so does a token sitting.
+  const couponSlot = (await w.ok(w.h.request('/v1/prasada/slots', await w.verifier(), { offering: k.free.id, date: w.today, start: '16:00', end: '18:00', capacity: 5, entry: 'token' }))).slot;
+  assert.equal((await w.h.request('/v1/prasada/headcount', w.server.a, { slot: couponSlot.id, count: 1, requestKey: 'hc-key-9-aaaa' })).json().error, 'headcount_not_allowed');
+  assert.equal((await w.h.request('/v1/prasada/slots', await w.verifier(), { offering: k.paid.id, date: w.today, start: '08:00', end: '09:00', capacity: 5, entry: 'open' })).json().error, 'invalid_entry');
+  // With a kitchen plan on the sitting, a headcount draws from released batches only, and the plan can be raised when demand rises.
+  const slot2 = (await w.ok(w.h.request('/v1/prasada/slots', await w.verifier(), { offering: k.free.id, date: w.today, start: '05:00', end: '10:30', capacity: 20 }))).slot;
+  const rice = (await w.h.request('/v1/kitchen/ingredients', w.kitchen, { code: 'DAL', name: 'Dal', unit: 'g' })).json().ingredient;
+  await w.ok(w.h.request('/v1/kitchen/lots', w.kitchen, { ingredient: rice.id, lotCode: 'D-1', supplier: 'Synthetic Stores', quantity: 100000, expiresOn: w.day(5) }));
+  const p2 = (await w.ok(w.h.request('/v1/kitchen/plans', w.kitchen, { slot: slot2.id, shift: 'morning', plannedQty: 10, menu: [{ ingredient: rice.id, perUnit: 50 }] }))).plan;
+  const hc2 = (n: number, key: string) => w.h.request('/v1/prasada/headcount', w.server.a, { slot: slot2.id, count: n, requestKey: key });
+  assert.equal((await hc2(3, 'k-key-1-aaaa')).json().error, 'no_produced_stock');
+  const b = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: p2.id, quantity: 10 }))).batch;
+  assert.equal((await hc2(3, 'k-key-2-aaaa')).json().error, 'batch_not_released');
+  await w.release(b);
+  await w.ok(hc2(8, 'k-key-3-aaaa'));
+  assert.equal((await hc2(3, 'k-key-4-aaaa')).json().error, 'no_produced_stock');
+  assert.equal((await w.h.request('/v1/kitchen/plans/raise', w.kitchen, { plan: p2.id, plannedQty: 10, reason: 'Crowd' })).json().error, 'invalid_quantity');
+  const raised = await w.ok(w.h.request('/v1/kitchen/plans/raise', w.kitchen, { plan: p2.id, plannedQty: 16, reason: 'Festival crowd is larger' }), 200);
+  assert.equal(raised.plan.plannedQty, 16);
+  const b2 = (await w.ok(w.h.request('/v1/kitchen/batches', w.kitchen, { plan: p2.id, quantity: 6 }))).batch; await w.release(b2);
+  await w.ok(hc2(4, 'k-key-5-aaaa'));
+  assert.equal(plan.plannedQty, 20);
+});
