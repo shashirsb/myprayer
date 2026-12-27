@@ -1463,6 +1463,14 @@ export type StoreDisposal = {
   decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string }; pending?: true; version: number; synthetic?: boolean;
 };
 
+// Phase 7: a stocktake session of one store location (src/stores-stocktake.ts): reference time and book quantities fixed at opening, counts and recounts, independent approval, then the adjustments.
+export type Stocktake = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; location: string; referenceAt: string;
+  status: 'counting' | 'submitted' | 'approved' | 'rejected'; openedBy: string; submittedAt?: string;
+  lines: { n: number; storesLotId: string; supplierLot: string; ingredientName: string; unit: StoresUnit; expected: number; counts: { qty: number; by: string; at: string }[] }[];
+  decisions?: { by: string; at: string; outcome: string; reason: string; authorityReference: string }[]; adjustments?: { lot: string; delta: number }[]; version: number; synthetic?: boolean;
+};
+
 export type Kinds = {
   refundApprovals: RefundApproval;
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
@@ -1497,7 +1505,7 @@ export type Kinds = {
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   floatRequests: { id:string; institution:string; day:string; counter:string; person:string; pending:boolean };
   counterTills: CounterTill; storeMovements: StoreMovement;
-  vendorPayments: VendorPayment; storeItems: StoreItem; materialRequests: MaterialRequest; storeOpeningBalances: StoreOpeningBalance; storeDisposals: StoreDisposal;
+  vendorPayments: VendorPayment; storeItems: StoreItem; materialRequests: MaterialRequest; storeOpeningBalances: StoreOpeningBalance; storeDisposals: StoreDisposal; stocktakes: Stocktake;
   procBudgets: ProcBudget; procIndents: ProcIndent; procQuotes: ProcQuote; procOrders: ProcOrder; procInvoices: ProcInvoice; procJournal: HospitalityJournalEntry; procOnboarding: ProcOnboarding;
   rateContracts: RateContract; concessions: Concession; tenderClarifications: TenderClarification; tenderChallenges: TenderChallenge; tenderSecurities: TenderSecurity; worksDefects: WorksDefect;
   maintBills: MaintBill; maintReworks: MaintRework;
@@ -1545,7 +1553,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id', refundApprovals: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
-  floatRequests: 'id', counterTills: 'id', storeMovements: 'id', vendorPayments: 'id', storeItems: 'id', materialRequests: 'id', storeOpeningBalances: 'id', storeDisposals: 'id',
+  floatRequests: 'id', counterTills: 'id', storeMovements: 'id', vendorPayments: 'id', storeItems: 'id', materialRequests: 'id', storeOpeningBalances: 'id', storeDisposals: 'id', stocktakes: 'id',
   procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
@@ -1730,6 +1738,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   materialRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   storeOpeningBalances: [['id'], ['kitchenLotId'], ['institution', 'migrationRef']],
   storeDisposals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  stocktakes: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   // Pre-GCP batch 4: numbers and request keys per temple; one head per year; one quote per vendor per indent; one live order per indent; one invoice
   // reference per vendor; one journal entry per source; one open onboarding per vendor; one rate contract per tender; one open challenge per vendor and
   // tender; one security record per tender, bid or contract and kind; one live bill and one open rework per work order.

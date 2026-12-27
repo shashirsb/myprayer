@@ -235,6 +235,8 @@ export function registerWorkflows(path) {
     ['Dispatch','transfer-dispatch stock-transfer-cancel'], ['Receive','transfer-receive stock-transfer-refuse'], ['Settle a difference','stock-transfer-settle']);
   path('Stock count', 'Compare the physical count with the lot balance. Review differences before approving a correction.',
     ['Count','count-record'], ['Review','count-approve count-reject']);
+  path('Stocktake', 'Count what is on the shelf against the book at the moment the count started. A different person approves, and stock that moved meanwhile is not undone.',
+    ['Count','stocktake-open stocktake-count stocktake-submit'], ['Approve','stocktake-approve']);
   path('Delivery verification', 'Count the delivery yourself. A delivery counted by the person who received it does not release the stock. A difference is settled by the approver.',
     ['Count','receipt-verify'], ['Settle','receipt-resolve']);
   path('Item catalogue', 'Check the name, unit and conversions. A conversion is an exact whole number and is never rounded.',
@@ -366,7 +368,7 @@ assign('Donation|Receipt correction|Donation certificate|Endowment|Funds', 'Ask 
 assign('Hundi|Hundi register|Count discrepancy|Valuables|Valuable transfer|Valuable disposal', 'Ask the custodian to check the latest handover, count and witness records. Resolve differences before transferring custody.');
 assign('Room setup|Rate|Stay|Housekeeping|Room maintenance|Room block|Guest identity|Room deposit|Booking cancellation', 'Ask the accommodation desk to check the booking dates and room status. For a room awaiting release, housekeeping and inspection must finish first.');
 assign('Batch release|Food registration|Kitchen entry|Uncollected prasada|Shelf life|Online sale of a meal|Serving time closure|Sponsored Annadanam|Coupon reprint|Payment reversal|Counter order|Head count|Meal service|Kitchen|Kitchen stock|Delivery count|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');
-assign('Supplies|Stock transfer|Stock count|Stock quality|Spare parts|Delivery verification|Item catalogue|Kitchen materials|Stock write-off|Kitchen stock conversion', 'Ask the storekeeper to verify the lot, available quantity and any inspection or transfer still pending.');
+assign('Supplies|Stocktake|Stock transfer|Stock count|Stock quality|Spare parts|Delivery verification|Item catalogue|Kitchen materials|Stock write-off|Kitchen stock conversion', 'Ask the storekeeper to verify the lot, available quantity and any inspection or transfer still pending.');
 assign('Purchase|Invoice|Vendor register|Vendor onboarding|Supplier payment details|Order change', 'Ask the procurement team to check the request, approval and supplier reference. Match delivered quantities before invoicing.');
 assign('Asset|Repair|Asset maintenance|Asset value|Asset evidence|Asset tag|Asset disposal|Asset transfer|Maintenance bill|Maintenance rework', 'Give the asset or work order number to the maintenance lead. Check assignment, inspection and outstanding sign-off.');
 assign('Property|Property auction|Encroachment|Lease deposit|Lease renewal|Rent revision|Lease closure|Property notice', 'Ask the estate officer to check the property register, applicable order and lease dates before changing a demand.');

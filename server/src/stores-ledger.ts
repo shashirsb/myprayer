@@ -254,6 +254,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const verifications = d.receipts.filter(g => g.verification && (g.verification.status === 'pending' || g.verification.status === 'disputed')).map(g => ({ id: g.id, number: g.number, ingredientName: g.ingredientName, unit: g.unit, supplierLot: g.supplierLot, acceptedQty: g.acceptedQty, receivedBy: g.receivedBy, status: g.verification!.status, counted: g.verification!.counted ?? null }));
       return { temple, today, storesActive: active, verifications, plans, kitchenFromStores, storesLots, rows: d.rows, items: d.items.sort((a, b) => a.code.localeCompare(b.code)), requests: d.requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
         disposals: d.disposals.sort((a, b) => b.proposedAt.localeCompare(a.proposedAt)), openings: d.openings, lowStock: low, detail,
+        stocktakes: (await store.find('stocktakes', { institution: temple.id }, 100)).sort((a, b) => b.referenceAt.localeCompare(a.referenceAt)),
         can: { propose: can(op, P.raise, place) || can(op, P.receive, place), approve: can(op, P.approve, place, ro), receive: can(op, P.receive, place), issue: can(op, P.issue, place), kitchen: can(op, K_STOCK, place),
           quality: can(op, K_QUALITY, place) || can(op, 'slot.configure', place) }, personId: op.actor.personId };
     },

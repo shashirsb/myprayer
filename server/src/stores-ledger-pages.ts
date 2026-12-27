@@ -70,6 +70,20 @@ function disposals(v: View) {
     select('kind', 'What happened', [['damage', 'Damaged'], ['expired', 'Expired'], ['loss', 'Lost or short'], ['disposal', 'Authorised disposal']]) + input('quantity', 'Quantity', 'type="number" min="1" required') + reason('Reason') + input('evidenceRef', 'Evidence reference (photo or note number, optional)', 'maxlength="64"'), 'Send for approval')) : '';
   return t + f;
 }
+function stocktakes(v: View) {
+  const locs = [...new Set(['main', ...v.storesLots.flatMap(l => Object.keys(l.locations))])];
+  const open = v.can.receive ? form('/v1/stores/stocktakes', 'stocktake-open', hidden('requestKey', key('stk')) + select('location', 'Store location to count', locs.map(l => [l, l])), 'Start a stocktake') : '';
+  const list = v.stocktakes.map(st => {
+    const rows = st.lines.map(l => { const c = l.counts[l.counts.length - 1]; return [String(l.n), e(l.ingredientName), e(l.supplierLot), `${l.expected} ${e(l.unit)}`, c ? `<span data-stocktake-counted="${st.number}:${l.n}:${c.qty}">${c.qty}</span>${l.counts.length > 1 ? ` (counted ${l.counts.length} times)` : ''}` : 'not counted', c ? `${c.qty - l.expected > 0 ? '+' : ''}${c.qty - l.expected}` : '']; });
+    const t = table({ caption: `${st.number} · ${st.location} · counted against the book at ${st.referenceAt.slice(0, 16).replace('T', ' ')}`, head: ['Line', 'Item', 'Batch', 'Book', 'Counted', 'Difference'], numeric: [3, 5], rows, empty: 'No lines.', attrs: `data-stocktake="${e(st.number)}" data-stocktake-status="${st.status}"` });
+    const count = st.status === 'counting' && v.can.receive ? form('/v1/stores/stocktakes/count', 'stocktake-count', hidden('stocktake', st.id) + select('line', 'Line', st.lines.map(l => [String(l.n), `${l.n} · ${l.ingredientName} · ${l.supplierLot}`])) + input('counted', 'Quantity counted on the shelf', 'type="number" min="0" required'), 'Record the count')
+      + form('/v1/stores/stocktakes/submit', 'stocktake-submit', hidden('stocktake', st.id), 'Send for approval') : '';
+    const dec = st.status === 'submitted' && v.can.approve && ![st.openedBy, ...st.lines.flatMap(l => l.counts.map(c => c.by))].includes(v.personId)
+      ? form('/v1/stores/stocktakes/decide', 'stocktake-approve', hidden('stocktake', st.id) + select('decision', 'Decision', [['approve', 'Approve the adjustments'], ['recount', 'Send back for a recount'], ['reject', 'Reject']]) + reason('Reason'), 'Record decision') : '';
+    return t + count + dec;
+  }).join('');
+  return `<p>A stocktake fixes the book quantity of every batch in one store location at the moment it starts. Counters enter what is on the shelf, and any line can be counted again. A different person approves, and only then does the ledger change. Stock that moved after the start is not undone.</p>${open}${list || '<p class="work-empty">No stocktake yet.</p>'}`;
+}
 function opening(v: View) {
   const unpriced = v.openings.filter(o => o.valuation !== 'recorded' && o.recognisedBy !== v.personId);
   const cost = v.can.approve && unpriced.length ? form('/v1/stores/opening/cost', 'opening-cost', select('opening', 'Recognised kitchen lot', unpriced.map(o => [o.id, `${o.ingredientName} · ${o.lotCode} · ${o.recognisedQty} ${o.unit}`])) + input('unitCost', 'Cost per base unit in rupees (for example 0.45)', 'required inputmode="decimal"') + input('reference', 'Authority reference', 'required maxlength="40"') + reason('Why this cost'), 'Record the cost') : '';
@@ -93,5 +107,5 @@ export function storesLedgerPage(v: View, templeName: string, pv: VendorView | n
   const low = v.lowStock.length ? `<p class="note" data-low-stock>Below the minimum: ${v.lowStock.map(x => `${e(x.name)} (${x.onHand} of ${x.min})`).join(', ')}</p>` : '';
   return drawer({ id: 'page-title', title: 'Stock ledger', subtitle: `${templeName} · what is in stores and the kitchen, what is reserved, held and free to issue`, close: storesUrl, back: storesUrl, backLabel: 'Procurement and stores',
     body: banner + low + section('Stock position', balances(v)) + section('Deliveries waiting for an independent count', verifications(v), { id: 'verifications' }) + section('Item catalogue', catalogue(v), { id: 'catalogue' }) +
-      section('Kitchen material requests', material(v), { id: 'material' }) + section('Damage, expiry, loss and disposal', disposals(v), { id: 'disposals' }) + section('Kitchen stock from before Stores', opening(v), { id: 'opening' }) + section('Supplier payment details', vendorPayments(pv), { id: 'vendor-payments' }) });
+      section('Kitchen material requests', material(v), { id: 'material' }) + section('Stocktake', stocktakes(v), { id: 'stocktake' }) + section('Damage, expiry, loss and disposal', disposals(v), { id: 'disposals' }) + section('Kitchen stock from before Stores', opening(v), { id: 'opening' }) + section('Supplier payment details', vendorPayments(pv), { id: 'vendor-payments' }) });
 }

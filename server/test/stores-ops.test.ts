@@ -159,3 +159,31 @@ test('Phase 7 transfers: a short delivery waits for a different person; refused 
   assert.equal((await w.h.request('/v1/stores/transfers/resolve', w.rateApprover.a, { movement: t4.id, outcome: 'return', reason: 'Counted again at the main store' })).status, 200);
   r = await recon(); assert.equal(r.ok, true, JSON.stringify(r.checks)); assert.equal(await total(), before - 300);
 });
+
+test('Phase 7 stocktake session: counts and a recount, movement during the count is kept, independent approval, then the adjustment; a rejected session changes nothing', async () => {
+  const { w, keeper, keeper2, lotId, post, recon } = await world();
+  const st = (path: string, who: string, body: Record<string, unknown>) => w.h.request('/v1/stores/stocktakes' + path, who, body);
+  const opened = await st('', keeper, { requestKey: w.next('stk'), location: 'main' });
+  assert.equal(opened.status, 201, opened.text); const s0 = opened.json().stocktake; assert.equal(s0.lines[0].expected, 8000);
+  assert.equal((await st('', keeper, { requestKey: w.next('stk'), location: 'main' })).json().error, 'stocktake_already_open');
+  assert.equal((await st('/submit', keeper, { stocktake: s0.id })).json().error, 'lines_not_counted');
+  // stock moves after the reference time: 1,000 g issued while the count is open
+  assert.equal((await post('issues', keeper, { quantity: 1000 })).status, 201);
+  assert.equal((await st('/count', keeper2, { stocktake: s0.id, line: 1, counted: 7800 })).status, 200);
+  assert.equal((await st('/count', keeper2, { stocktake: s0.id, line: 1, counted: 7900 })).status, 200, 'a recount replaces the earlier count');
+  assert.equal((await st('/submit', keeper2, { stocktake: s0.id })).status, 200);
+  assert.equal((await st('/count', keeper2, { stocktake: s0.id, line: 1, counted: 1 })).json().error, 'stocktake_not_counting');
+  assert.equal((await st('/decide', keeper, { stocktake: s0.id, decision: 'approve', reason: 'I opened it' })).status, 403, 'the person who opened it cannot approve');
+  assert.equal((await st('/decide', keeper2, { stocktake: s0.id, decision: 'approve', reason: 'I counted it' })).status, 403, 'the person who counted cannot approve');
+  const done = await st('/decide', w.rateApprover.a, { stocktake: s0.id, decision: 'approve', reason: 'Counts agree with the recount' });
+  assert.equal(done.status, 200, done.text);
+  // expected 8,000 at the reference time, counted 7,900: a shortage of 100; the 1,000 issued after the reference time is not undone: 8000 - 1000 - 100 = 6900
+  const r = await recon(); assert.equal(r.ok, true, JSON.stringify(r.checks)); assert.equal(r.lot.onHand, 6900); assert.equal(r.lot.countAdjustedQty, -100);
+  assert.equal((await st('/decide', w.rateApprover.a, { stocktake: s0.id, decision: 'approve', reason: 'Again' })).json().error, 'stocktake_not_submitted');
+  // a second session rejected: nothing changes
+  const o2 = (await st('', keeper, { requestKey: w.next('stk'), location: 'main' })).json().stocktake;
+  await st('/count', keeper2, { stocktake: o2.id, line: 1, counted: 5000 }); await st('/submit', keeper2, { stocktake: o2.id });
+  assert.equal((await st('/decide', w.rateApprover.a, { stocktake: o2.id, decision: 'reject', reason: 'Count looks wrong, a pallet was missed' })).status, 200);
+  assert.equal((await recon()).lot.onHand, 6900);
+  void lotId;
+});

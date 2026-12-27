@@ -902,6 +902,10 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Receive', kind: 'Modify', anyOf: ['stores.receipt.record'] },
     { label: 'Settle a difference', kind: 'Review', anyOf: ['purchase.request.approve'] },
   ],
+  'Stocktake': [
+    { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
+    { label: 'Approve', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
   'Delivery verification': [
     { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
     { label: 'Settle', kind: 'Review', anyOf: ['purchase.request.approve'] },

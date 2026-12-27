@@ -221,13 +221,13 @@ test('stock ledger page renders for the storekeeper, the kitchen and the approve
   void rice;
 });
 
-test('reports: twenty stores reports render, the item register equals the ledger, CSV matches, Kannada print, dashboard names who acts, no bank details', async () => {
+test('reports: twenty-one stores reports render, the item register equals the ledger, CSV matches, Kannada print, dashboard names who acts, no bank details', async () => {
   const { w, keeper, stockLot, ledger } = await world();
   await stockLot('RP-A', 8000, 90);
   await stockLot('RP-B', 2000, 20);
   await w.ok(w.h.request('/v1/stores/requests', w.kitchen, { requestKey: w.next('pr'), ingredient: (await w.h.request('/v1/stores', keeper)).json().ingredients?.[0]?.id ?? (await w.ok(w.h.request('/v1/kitchen/ingredients', w.kitchen, { code: 'DAL', name: 'Dal', unit: 'g' }))).ingredient.id, quantity: 500, purpose: 'Anna dana supplies', requiredBy: w.day(3) }));
   const { storesReportKinds } = await import('../src/stores-reports.ts');
-  assert.equal(storesReportKinds.length, 20);
+  assert.equal(storesReportKinds.length, 21);
   const day = w.day(0);
   const get = (kind: string, extra = '') => w.h.request(`/temple/stores-reports?kind=${kind}&from=${day}&to=${day}${extra}`, w.rateApprover.a);
   for (const [kind] of storesReportKinds) {
