@@ -1,6 +1,7 @@
 // Red Team Phase 7: item catalogue and exact unit conversion, the derived stock ledger (physical = reserved + quarantined + available), kitchen material
 // requests from a production plan (reservation first-expiring-first, issue link, consumption, return after quality verification, waste, reconciliation),
 // governed disposal and the idempotent recognition of Phase 6 kitchen stock. Synthetic data only.
+import { demoTenderAccountant } from '../dev/demo.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoAssetCustodian } from '../dev/demo.ts';
@@ -173,6 +174,14 @@ test('Phase 6 kitchen stock is recognised once: retry and a second run create no
   const overview = await w.ok(w.h.request('/v1/stores', keeper), 200);
   assert.equal(overview.requests.length, 0); assert.equal(overview.lots.length, 0);                    // no fictitious purchase or stores lot
   void a;
+  // the cost of a cost-less opening lot is recorded by someone who records bills (not the keeper, not the person who recognised it); it must be a real cost; once only
+  const acct = await w.h.signIn(demoTenderAccountant, 'accountant@temple-a');
+  const target = report.rows.find((r: { lotCode: string }) => r.lotCode === 'P6-A');
+  const cost = (who: string, body: Record<string, unknown> = {}) => w.h.request('/v1/stores/opening/cost', who, { opening: target.id, unitCost: '0.40', reference: 'BILL-P6-A', reason: 'Cost copied from the supplier bill (synthetic)', ...body });
+  assert.equal((await cost(keeper)).status, 403, 'a storekeeper does not record costs');
+  assert.equal((await cost(acct, { unitCost: '0' })).json().error, 'invalid_cost');
+  assert.equal((await cost(acct)).status, 200);
+  assert.equal((await cost(acct)).json().error, 'cost_already_recorded');
 });
 
 test('activated Procurement and Stores: delivery held until a different person counts it; dispute resolved by an approver; direct kitchen receiving closed', async () => {

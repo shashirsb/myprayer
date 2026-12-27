@@ -257,7 +257,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         emergency: { policies: await store.find('emergencyPolicies', { institution: temple.id }, 20), purchases: (await store.find('emergencyPurchases', { institution: temple.id }, 200)).sort((a, b) => b.raisedAt.localeCompare(a.raisedAt)).map(x => ({ ...x, overdue: x.status === 'approved' && !x.review && x.reviewDueOn < today })),
           files: (await store.find('quotationFiles', { institution: temple.id }, 1000)).map(({ key: _k, ...meta }) => { void _k; return meta; }) },
         stocktakes: (await store.find('stocktakes', { institution: temple.id }, 100)).sort((a, b) => b.referenceAt.localeCompare(a.referenceAt)),
-        can: { emergencyRaise: can(op, 'tender.draft', place), emergencyApprove: can(op, P.approve, place, ro), emergencyReview: can(op, 'contract.payment.approve', place, ro) || can(op, P.approve, place, ro), propose: can(op, P.raise, place) || can(op, P.receive, place), approve: can(op, P.approve, place, ro), receive: can(op, P.receive, place), issue: can(op, P.issue, place), kitchen: can(op, K_STOCK, place),
+        can: { cost: can(op, 'contract.invoice.record', place), emergencyRaise: can(op, 'tender.draft', place), emergencyApprove: can(op, P.approve, place, ro), emergencyReview: can(op, 'contract.payment.approve', place, ro) || can(op, P.approve, place, ro), propose: can(op, P.raise, place) || can(op, P.receive, place), approve: can(op, P.approve, place, ro), receive: can(op, P.receive, place), issue: can(op, P.issue, place), kitchen: can(op, K_STOCK, place),
           quality: can(op, K_QUALITY, place) || can(op, 'slot.configure', place) }, personId: op.actor.personId };
     },
 
@@ -647,15 +647,14 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const temple = institution && assignmentWorkspace(op.actor.assignment!.role) === 'temple' ? await options.registry.temple(institution) : null;
       if (!temple) return refuse(op, 'assignment_required', 403);
       const place = { id: temple.id, jurisdiction: temple.jurisdiction };
-      const extra = { initiatorPersonId: 'opening:' + op.actor.personId, amountMinor: 0 };
-      await require(op, [P.approve], place, temple.id, extra);
+      // The cost is copied from the supplier's original bill by whoever records bills (procurement or accounts); it is never the person who recognised the stock.
+      await require(op, ['contract.invoice.record'], place, temple.id);
       const reference = typeof body.reference === 'string' && refPattern.test(body.reference.trim()) ? body.reference.trim() : null, reason = text(body.reason, 5, 250);
       const rupees = typeof body.unitCost === 'string' || typeof body.unitCost === 'number' ? String(body.unitCost).trim() : '';
       const m = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(rupees); const unitCostMinor = m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0') || 0) : null;
       const id = typeof body.opening === 'string' && uuidPattern.test(body.opening) ? body.opening : null;
       const invalid = !id ? 'opening_required' : !reference ? 'reference_required' : !reason ? 'reason_required' : !unitCostMinor ? 'invalid_cost' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
-      decide(op, P.approve, place, extra);
       return guarded(op, place, id!, async tx => {
         const o = await tx.get('storeOpeningBalances', id!);
         if (!o || o.institution !== temple.id) throw new Refusal('not_found', 404);
