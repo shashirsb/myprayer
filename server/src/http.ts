@@ -3319,6 +3319,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/procurement/tender-controls') return respond(res, 200, await hospitality.tenderControls.view(session, q.get('tender') ?? ''));
         return respond(res, 200, await hospitality.procurement.order(session, q.get('id') ?? ''));
       }
+      if (req.method === 'GET' && hospitality && path === '/v1/procurement/vendor-payments') return respond(res, 200, await hospitality.vendorPayments.view(session));
       if (req.method === 'GET' && hospitality && (path === '/v1/stores/ledger' || path === '/v1/stores/material' || path === '/v1/stores/opening' || path === '/v1/stores/convert')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         if (path === '/v1/stores/ledger') return respond(res, 200, await hospitality.storesLedger.ledger(session, { ingredient: q.get('ingredient') }));

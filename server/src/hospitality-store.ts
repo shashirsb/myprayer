@@ -1173,7 +1173,7 @@ export type ProcInvoiceLine = { n: number; quantity: number; rateMinor: number; 
 export type ProcInvoice = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; orderId: string; orderNumber: string;
   vendorId: string; vendorName: string; vendorInvoiceRef: string; invoiceDay: string; lines: ProcInvoiceLine[]; netMinor: number; taxMinor: number; grossMinor: number; tdsMinor: number; payableMinor: number;
-  exceptions: string[]; status: 'matched' | 'exception' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; recordedBy: string; recordedAt: string; decision?: ProcDecision; payout?: ProcPayout;
+  exceptions: string[]; paymentDetail?: { version: number; last4: string }; status: 'matched' | 'exception' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; recordedBy: string; recordedAt: string; decision?: ProcDecision; payout?: ProcPayout;
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 // Contractor onboarding (M12-02, PX-13): synthetic identity formats and a simulated bank penny-drop, approved by a different person.
@@ -1417,6 +1417,12 @@ export type RefundApproval = {
 };
 
 // ---- Red Team Phase 7 (Procurement and Stores) ----
+// Supplier payment destination: versioned, changed only by an independent approval; only the last four digits, the IFSC and a salted digest are kept (synthetic accounts only).
+export type VendorPayment = {
+  id: string; institution: string; jurisdiction?: string; vendorId: string; vendorName: string; vendorNumber: string; version: number; requestKey: string; accountLast4: string; ifsc: string; holder: string; digest: string;
+  status: 'pending' | 'approved' | 'rejected' | 'superseded'; reason: string; proposedBy: string; proposedAt: string; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  pending?: true; synthetic?: boolean;
+};
 // Item catalogue (storeItems): one approved identity per stocked item; quantities are integers of the base unit (g, ml, piece, or the goods unit); purchase units convert by an exact integer
 // factor (a change is a new version, history kept). A one-off item (occasional purchase) is a catalogue item flagged oneOff and can be promoted by approval; transactions keep the original id.
 export type StoreItem = {
@@ -1483,7 +1489,7 @@ export type Kinds = {
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   floatRequests: { id:string; institution:string; day:string; counter:string; person:string; pending:boolean };
   counterTills: CounterTill; storeMovements: StoreMovement;
-  storeItems: StoreItem; materialRequests: MaterialRequest; storeOpeningBalances: StoreOpeningBalance; storeDisposals: StoreDisposal;
+  vendorPayments: VendorPayment; storeItems: StoreItem; materialRequests: MaterialRequest; storeOpeningBalances: StoreOpeningBalance; storeDisposals: StoreDisposal;
   procBudgets: ProcBudget; procIndents: ProcIndent; procQuotes: ProcQuote; procOrders: ProcOrder; procInvoices: ProcInvoice; procJournal: HospitalityJournalEntry; procOnboarding: ProcOnboarding;
   rateContracts: RateContract; concessions: Concession; tenderClarifications: TenderClarification; tenderChallenges: TenderChallenge; tenderSecurities: TenderSecurity; worksDefects: WorksDefect;
   maintBills: MaintBill; maintReworks: MaintRework;
@@ -1531,7 +1537,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id', refundApprovals: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
-  floatRequests: 'id', counterTills: 'id', storeMovements: 'id', storeItems: 'id', materialRequests: 'id', storeOpeningBalances: 'id', storeDisposals: 'id',
+  floatRequests: 'id', counterTills: 'id', storeMovements: 'id', vendorPayments: 'id', storeItems: 'id', materialRequests: 'id', storeOpeningBalances: 'id', storeDisposals: 'id',
   procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
@@ -1711,6 +1717,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
   storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
   // Phase 7: item codes, numbers and request keys per temple; one recognition per kitchen lot (migration); one pending disposal per lot and location.
+  vendorPayments: [['id'], ['vendorId', 'version'], ['vendorId', 'pending'], ['institution', 'requestKey']],
   storeItems: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
   materialRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   storeOpeningBalances: [['id'], ['kitchenLotId'], ['institution', 'migrationRef']],

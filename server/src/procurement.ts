@@ -525,12 +525,14 @@ export function makeProcurement(ctx: ProcurementCtx) {
           lines.push({ n: r.n, quantity: r.quantity!, rateMinor: r.rateMinor!, taxMinor: r.taxMinor!, netMinor: r.quantity! * r.rateMinor!, expected: { maxQty: m.maxQty, rateMinor: m.rateMinor, taxMinor: m.taxMinor }, issues: m.issues });
         }
         const exceptions = [...new Set(lines.flatMap(l => l.issues))];
+        // Phase 7: the invoice keeps the supplier payment-detail version that was approved when it was recorded (a later change never rewrites it).
+        const payDetail = (await tx.find('vendorPayments', { vendorId: f.vendorId })).filter(x => x.status === 'approved').sort((a, b) => b.version - a.version)[0];
         const net = lines.reduce((n, l) => n + l.netMinor, 0), tax = lines.reduce((n, l) => n + l.taxMinor, 0), tds = pct(net, s.tdsSuppliesPercent);
         const at = tx.now().toISOString(), { seq, number } = await numberFor(tx, o.institution, 'INV');
         const status = exceptions.length ? 'exception' as const : 'matched' as const;
         const invoice: ProcInvoice = { id: randomUUID(), institution: o.institution, jurisdiction: o.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, orderId: f.id, orderNumber: f.number,
           vendorId: f.vendorId, vendorName: f.vendorName, vendorInvoiceRef: ref!, invoiceDay: invoiceDay!, lines, netMinor: net, taxMinor: tax, grossMinor: net + tax, tdsMinor: tds, payableMinor: net + tax - tds,
-          exceptions, status, recordedBy: op.actor.personId, recordedAt: at, version: 1, history: [entry(op.actor.personId, at, status, { exceptions: exceptions.join(',') || 'none' })], ...synthetic(op) };
+          exceptions, ...(payDetail ? { paymentDetail: { version: payDetail.version, last4: payDetail.accountLast4 } } : {}), status, recordedBy: op.actor.personId, recordedAt: at, version: 1, history: [entry(op.actor.personId, at, status, { exceptions: exceptions.join(',') || 'none' })], ...synthetic(op) };
         if (await tx.insert('procInvoices', invoice) === 'duplicate') throw new Refusal('duplicate_invoice', 409, { vendorInvoiceRef: ref! });
         // A matched invoice reserves its quantities on the order (a second invoice for the same goods then fails the match).
         if (status === 'matched') {
@@ -560,6 +562,8 @@ export function makeProcurement(ctx: ProcurementCtx) {
       return guarded(op, place, inv.id, async tx => {
         const f = await tx.get('procInvoices', inv.id);
         if (!f || !['approved', 'payout_failed'].includes(f.status)) throw new Refusal('invoice_not_approved', 409);
+        // Phase 7: no release while a change of the supplier's payment destination is waiting for its independent approval.
+        if ((await tx.find('vendorPayments', { vendorId: f.vendorId })).some(x => x.status === 'pending')) throw new Refusal('vendor_payment_change_pending', 409, { vendor: f.vendorName });
         const at = tx.now().toISOString(), attempts = (f.payout?.attempts ?? 0) + 1;
         const payout = outcome.ok ? { releasedBy: op.actor.personId, releasedAt: at, attempts, reference: outcome.reference, paidAt: at } : { releasedBy: op.actor.personId, releasedAt: at, attempts, lastError: outcome.error };
         const status = outcome.ok ? 'paid' as const : 'payout_failed' as const;

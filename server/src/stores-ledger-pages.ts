@@ -75,10 +75,20 @@ function opening(v: View) {
   return `<p>Stock that the kitchen received directly before Procurement and Stores was switched on is counted once in the ledger, with its own lot code, expiry and use history. Nothing is bought and no cost is invented.</p>
     <p data-opening-count="${v.openings.length}">${v.openings.length} kitchen lot${v.openings.length === 1 ? '' : 's'} recognised so far.</p>${run}`;
 }
-export function storesLedgerPage(v: View, templeName: string): Panel {
+type VendorView = Awaited<ReturnType<HospitalityServices['vendorPayments']['view']>>;
+function vendorPayments(pv: VendorView | null) {
+  if (!pv) return '<p class="work-empty">Supplier payment details are visible to purchasing and approval roles.</p>';
+  const rows = pv.vendors.flatMap(v => (v.history.length ? v.history : [null]).map(h => [e(v.name), h ? `v${h.version} · ${e(h.account)} · ${e(h.ifsc)}<br><small>${e(h.holder)}</small>` : 'No payment details yet',
+    h ? `<span data-vendor-payment="${e(v.number)}:${h.version}:${h.status}">${h.status === 'pending' ? chip('Awaiting approval', 'warn') : h.status === 'approved' ? chip('In force', 'ok') : chip(h.status, 'neutral')}</span>` : '',
+    h && h.status === 'pending' && pv.can.approve && h.proposedBy !== pv.personId ? form('/v1/procurement/vendor-payments/decide', 'vendor-payment-approve', hidden('payment', h.id) + hidden('decision', 'approve') + reason('Reason'), 'Approve new destination') : '']));
+  const add = pv.can.propose && pv.vendors.length ? form('/v1/procurement/vendor-payments', 'vendor-payment-propose', hidden('requestKey', key('vpd')) + select('vendor', 'Supplier', pv.vendors.map(v => [v.id, v.name])) +
+    input('account', 'Account number (only the last four digits are kept)', 'required inputmode="numeric" pattern="\\d{9,18}"') + input('ifsc', 'IFSC', 'required maxlength="11"') + input('holder', 'Account holder name', 'required maxlength="80"') + reason('Why is it changing'), 'Send for independent approval') : '';
+  return table({ caption: 'Supplier payment destinations (masked)', head: ['Supplier', 'Destination', 'Status', 'Action'], attrs: 'data-vendor-payments', rows, empty: 'No verified suppliers yet.' }) + add;
+}
+export function storesLedgerPage(v: View, templeName: string, pv: VendorView | null = null): Panel {
   const banner = v.storesActive ? '<p class="note" data-stores-active>Procurement and Stores is active: the kitchen receives stock only through stores issues.</p>' : '<p class="note" data-stores-inactive>Procurement and Stores is not yet active for this temple. The kitchen can still receive stock directly.</p>';
   const low = v.lowStock.length ? `<p class="note" data-low-stock>Below the minimum: ${v.lowStock.map(x => `${e(x.name)} (${x.onHand} of ${x.min})`).join(', ')}</p>` : '';
   return drawer({ id: 'page-title', title: 'Stock ledger', subtitle: `${templeName} · what is in stores and the kitchen, what is reserved, held and free to issue`, close: storesUrl, back: storesUrl, backLabel: 'Procurement and stores',
     body: banner + low + section('Stock position', balances(v)) + section('Deliveries waiting for an independent count', verifications(v), { id: 'verifications' }) + section('Item catalogue', catalogue(v), { id: 'catalogue' }) +
-      section('Kitchen material requests', material(v), { id: 'material' }) + section('Damage, expiry, loss and disposal', disposals(v), { id: 'disposals' }) + section('Kitchen stock from before Stores', opening(v), { id: 'opening' }) });
+      section('Kitchen material requests', material(v), { id: 'material' }) + section('Damage, expiry, loss and disposal', disposals(v), { id: 'disposals' }) + section('Kitchen stock from before Stores', opening(v), { id: 'opening' }) + section('Supplier payment details', vendorPayments(pv), { id: 'vendor-payments' }) });
 }

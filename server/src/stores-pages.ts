@@ -232,7 +232,7 @@ async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
 export async function storesTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams, people: People = {}): Promise<Routed> {
-  if (b === 'ledger' && !c) { const lv = await h.storesLedger.ledger(session, { ingredient: query.get('ingredient') }); return { main: storesLedgerPage(lv, name) }; }
+  if (b === 'ledger' && !c) { const lv = await h.storesLedger.ledger(session, { ingredient: query.get('ingredient') }); const pv = await optional(() => h.vendorPayments.view(session)).catch(() => null) as Awaited<ReturnType<HospitalityServices['vendorPayments']['view']>> | null; return { main: storesLedgerPage(lv, name, pv) }; }
   const v = await h.stores.overview(session);
   const main = storesPage(v, name, people);
   if (!b) return { main };
