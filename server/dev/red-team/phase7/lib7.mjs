@@ -11,6 +11,9 @@ export const people6 = {
   sunita: { name: 'Sunita Pai', login: 'syn-sunita-pai', mobile: '9000000071', temp: 'Orchid-Basalt-Meadow-2841!', pass: 'Lantern-Cedar-Fjord-7715!', roles: ['asset-custodian'] },
   prakash: { name: 'Prakash Hebbar', login: 'syn-prakash-hebbar', mobile: '9000000072', temp: 'Garnet-Willow-Summit-9053!', pass: 'Marigold-Slate-Brook-3368!', roles: ['procurement-officer'] },
 };
+// Phase 6 employees (already on the golden): needed here to sign in as the Kitchen In-Charge.
+const earlier = { kiran: { login: 'syn-kiran-shetty', pass: 'Cardamom-Slate-River-4417!' }, devaraj: { login: 'syn-devaraj-naik', pass: 'Jasmine-Copper-Hill-6392!' } };
+for (const [k, v] of Object.entries(earlier)) { logins[k] = v.login; pw[k] = v.pass; }
 for (const [k, v] of Object.entries(people6)) { logins[k] = v.login; pw[k] = v.pass; }
 export const results = [], errs = [];
 export const mkCheck = (tag) => (name, ok, info = '') => { results.push({ name, ok: !!ok, ...(ok ? {} : { info: String(info).slice(0, 400) }) }); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : '::' + String(info).slice(0, 200)); };

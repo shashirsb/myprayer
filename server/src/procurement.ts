@@ -472,6 +472,71 @@ export function makeProcurement(ctx: ProcurementCtx) {
     },
 
     // ---- M12-02: receipt of sanitation consumables on an approved order line into the sanitation store (storekeeper). ----
+    // Phase 7: amend an approved order by reducing the quantity of one line (short-close). The buyer proposes; a different approver decides; the order gets a new revision, the budget
+    // commitment is released by the difference and the linked purchase request is reduced. Quantity can never go below what has already been received or invoiced.
+    async proposeAmendment(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'procurement.order.amend');
+      const { doc: o, place, s } = await load(op, 'procOrders', body.order, [P.buyer]);
+      const line = intOf(body.line, 1, 50), toQty = intOf(body.quantity, 0, 10_000_000), reason = reasonOf(body);
+      if (!line || toQty === null || !reason) return refuse(op, !reason ? 'reason_required' : 'invalid_amendment', 400, place, o.id);
+      return guarded(op, place, o.id, async tx => {
+        await activeIn(tx, o.institution, 'procurement');
+        const f = (await tx.get('procOrders', o.id))!;
+        if (f.status !== 'approved') throw new Refusal('order_not_approved', 409, { status: f.status });
+        if ((f.amendments ?? []).some(a => a.status === 'pending')) throw new Refusal('amendment_already_pending', 409);
+        const l = f.lines.find(x => x.n === line);
+        if (!l) throw new Refusal('line_not_found', 404);
+        if (toQty >= l.quantity) throw new Refusal('amendment_must_reduce', 409, { quantity: l.quantity });
+        const linked = l.requestId ? await tx.get('purchaseRequests', l.requestId) : undefined, got = Math.max(l.receivedQty, linked?.receivedQty ?? 0);
+        if (toQty < Math.max(got, l.invoicedQty)) throw new Refusal('below_received_or_invoiced', 409, { received: got, invoiced: l.invoicedQty });
+        const priced = priceLines([{ ...l, quantity: toQty }], s)[0]!, delta = (priced.netMinor + priced.taxMinor) - (l.netMinor + l.taxMinor);
+        const at = tx.now().toISOString();
+        const a = { n: (f.amendments?.length ?? 0) + 1, line, fromQty: l.quantity, toQty, reason: reason!, proposedBy: op.actor.personId, proposedAt: at, status: 'pending' as const, deltaGrossMinor: delta };
+        if (!await tx.update('procOrders', f.id, { version: f.version }, { amendments: [...(f.amendments ?? []), a], version: f.version + 1, history: [...f.history, entry(op.actor.personId, at, 'amendment_proposed', { line, toQty })] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, f.id, { number: f.number, line, fromQty: l.quantity, toQty, deltaGrossMinor: delta, reason: redactText(reason!) }));
+        return { order: (await tx.get('procOrders', f.id))! };
+      });
+    },
+    async decideAmendment(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'procurement.order.amend.decide');
+      const pre = idOf(body.order) ? await store.get('procOrders', body.order as string) : null;
+      const pend = pre?.amendments?.find(a => a.status === 'pending');
+      const { doc: o, place } = await load(op, 'procOrders', body.order, [P.approve], x => ({ initiatorPersonId: x.amendments?.find(a => a.status === 'pending')?.proposedBy ?? x.preparedBy, amountMinor: Math.abs(pend?.deltaGrossMinor ?? 0) }));
+      const decision = body.decision === 'approve' ? 'approved' as const : body.decision === 'reject' ? 'rejected' as const : null, reason = reasonOf(body);
+      if (!decision || !reason) return refuse(op, !reason ? 'reason_required' : 'invalid_decision', 400, place, o.id);
+      if (!pend) return refuse(op, 'no_pending_amendment', 409, place, o.id);
+      if (pend.proposedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, o.id);
+      const authority = decide(op, P.approve, place, { initiatorPersonId: pend.proposedBy, amountMinor: Math.abs(pend.deltaGrossMinor) });
+      return guarded(op, place, o.id, async tx => {
+        await activeIn(tx, o.institution, 'procurement');
+        const f = (await tx.get('procOrders', o.id))!;
+        const a = f.amendments?.find(x => x.status === 'pending');
+        if (!a) throw new Refusal('no_pending_amendment', 409);
+        const at = tx.now().toISOString(), dec = { by: op.actor.personId, at, outcome: decision!, reason: reason!, authorityReference: authority?.authorityReference ?? '' };
+        const amendments = f.amendments!.map(x => x === a ? { ...x, status: decision!, decision: dec } : x);
+        if (decision === 'rejected') {
+          if (!await tx.update('procOrders', f.id, { version: f.version }, { amendments, version: f.version + 1, history: [...f.history, entry(op.actor.personId, at, 'amendment_rejected', { line: a.line })] })) throw new Retry();
+          return { order: (await tx.get('procOrders', f.id))! };
+        }
+        const l = f.lines.find(x => x.n === a.line)!;
+        const lr = l.requestId ? await tx.get('purchaseRequests', l.requestId) : undefined;
+        if (a.toQty < Math.max(l.receivedQty, lr?.receivedQty ?? 0, l.invoicedQty)) throw new Refusal('below_received_or_invoiced', 409);
+        const s = (await gate(op, await templeOf(f.institution), place)).settings;
+        const priced = priceLines([{ ...l, quantity: a.toQty }], s)[0]!;
+        const lines = f.lines.map(x => x.n === l.n ? { ...x, quantity: a.toQty, netMinor: priced.netMinor, taxMinor: priced.taxMinor } : x);
+        const net = lines.reduce((n, x) => n + x.netMinor, 0), tax = lines.reduce((n, x) => n + x.taxMinor, 0);
+        const b = await tx.get('procBudgets', f.budgetId);
+        if (b && !await tx.update('procBudgets', b.id, { version: b.version }, { committedMinor: Math.max(0, b.committedMinor + a.deltaGrossMinor), version: b.version + 1, history: [...b.history, entry(op.actor.personId, at, 'commitment_reduced', { order: f.number, amountMinor: a.deltaGrossMinor })] })) throw new Retry();
+        if (l.requestId) {
+          const r = await tx.get('purchaseRequests', l.requestId);
+          if (r && !await tx.update('purchaseRequests', r.id, { version: r.version }, { quantity: a.toQty, ...(r.receivedQty >= a.toQty && r.receivedQty > 0 ? { status: 'received' as const } : {}), version: r.version + 1, history: [...r.history, entry(op.actor.personId, at, 'order_amended', { order: f.number, quantity: a.toQty })] })) throw new Retry();
+        }
+        const set = { lines, netMinor: net, taxMinor: tax, grossMinor: net + tax, amendments, revision: (f.revision ?? 1) + 1, version: f.version + 1, history: [...f.history, entry(op.actor.personId, at, 'amended', { line: a.line, toQty: a.toQty, revision: (f.revision ?? 1) + 1 })] };
+        if (!await tx.update('procOrders', f.id, { version: f.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, f.id, { number: f.number, line: a.line, toQty: a.toQty, deltaGrossMinor: a.deltaGrossMinor, revision: set.revision, authorityReference: redactText(dec.authorityReference), reason: redactText(reason!) }));
+        return { order: { ...f, ...set } as ProcOrder };
+      });
+    },
     async receiveConsumables(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'procurement.consumables.receive');
       const { doc: o, place } = await load(op, 'procOrders', body.order, [P.receive]);

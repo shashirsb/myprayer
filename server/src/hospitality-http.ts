@@ -246,6 +246,8 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/procurement/indents/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideIndent(s, b), drawerUrl: procurementUrl }),
   '/v1/procurement/quotes': async (h, s, b) => { const r = await h.procurement.recordQuote(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
   '/v1/procurement/orders': async (h, s, b) => { const r = await h.procurement.prepareOrder(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/orders/amend': async (h, s, b) => ok(200, { ...await h.procurement.proposeAmendment(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/orders/amend/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideAmendment(s, b), drawerUrl: procurementUrl }),
   '/v1/procurement/orders/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideOrder(s, b), drawerUrl: procurementUrl }),
   '/v1/procurement/consumables/receive': async (h, s, b) => { const r = await h.procurement.receiveConsumables(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
   '/v1/procurement/invoices': async (h, s, b) => { const r = await h.procurement.recordInvoice(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },

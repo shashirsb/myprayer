@@ -1170,6 +1170,8 @@ export type ProcOrder = {
     | { kind: 'rate_contract'; rateContractId: string; rateContractNumber: string };
   // Phase 7: a purchase made with fewer quotations than the pilot default records why; a quotation exercise never stands in for a formal tender (tenderReference names the external one, if any).
   exception?: { reason: string; by: string }; tenderReference?: string;
+  // Phase 7 amendments (reduce the quantity of a line not yet received; versioned, approved by a different person; the budget commitment and the linked purchase request follow).
+  revision?: number; amendments?: { n: number; line: number; fromQty: number; toQty: number; reason: string; proposedBy: string; proposedAt: string; status: 'pending' | 'approved' | 'rejected'; deltaGrossMinor: number; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string } }[];
   lines: ProcOrderLine[]; netMinor: number; taxMinor: number; grossMinor: number; status: 'pending' | 'approved' | 'rejected' | 'closed'; live?: true;
   preparedBy: string; preparedAt: string; decision?: ProcDecision; invoicedMinor: number; paidMinor: number; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
