@@ -31,7 +31,7 @@ export class FundRefusal extends Error {
 }
 export class Retry extends Error {}
 // Reasons returned as-is on 403 (none reveals another temple's data); other 403s are reported as permission_denied.
-const explicit = new Set(['not_module_administrator', 'crew_not_engaged', 'not_round_assignee', 'inspector_not_independent', 'reinspector_not_independent', 'qc_by_receiver_refused', 'not_action_owner', 'round_not_assigned', 'self_witness_refused', 'self_review_refused', 'witness_not_eligible', 'witness_already_signed', 'fresh_verification_required', 'stale_verification',
+const explicit = new Set(['not_module_administrator', 'crew_not_engaged', 'not_round_assignee', 'inspector_not_independent', 'reinspector_not_independent', 'qc_by_receiver_refused', 'not_action_owner', 'round_not_assigned', 'self_witness_refused', 'self_review_refused', 'self_approval_refused', 'self_verification_refused', 'witness_not_eligible', 'witness_already_signed', 'fresh_verification_required', 'stale_verification',
   'donor_purpose_required', 'counter_assignment_required', 'self_custody_refused', 'not_current_custodian', 'self_transfer_refused', 'not_transfer_recipient',
   'self_valuation_refused', 'self_verification_refused', 'verifier_not_independent', 'self_assignment_refused',
   // RS-1 (Shashi 2026-12-20): the person who gave a repair out does not sign it off; the EO does.

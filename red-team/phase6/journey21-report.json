@@ -1,0 +1,155 @@
+{
+ "ranAt": "2026-12-27T16:02:46.960Z",
+ "results": [
+  {
+   "name": "N00 the District Commissioner signs in",
+   "ok": true
+  },
+  {
+   "name": "N01 the officer, the administrator and both workers sign in",
+   "ok": true
+  },
+  {
+   "name": "N02 the officer gives the administrator the Prasada administrator job",
+   "ok": true
+  },
+  {
+   "name": "N03 the administrator asks to open Food and prasada",
+   "ok": true
+  },
+  {
+   "name": "N04 the officer and the DC open it",
+   "ok": true
+  },
+  {
+   "name": "N05 the administrator adds a paid item (no price yet)",
+   "ok": true
+  },
+  {
+   "name": "N06 the administrator asks for a price of ₹40 (goes to the Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "N07 a hand-over of a different power (return approval) does not let her decide a price: refused, still waiting",
+   "ok": true
+  },
+  {
+   "name": "N08 the hand-over form offers the price-approval power",
+   "ok": true
+  },
+  {
+   "name": "N09 after signing in again she holds the price-approval power next to her serving job",
+   "ok": true
+  },
+  {
+   "name": "N10 she decides the ₹40 price: approved, and the record names her, not the officer",
+   "ok": true
+  },
+  {
+   "name": "N12 she cannot decide a price she asked for herself (she may not even ask: refused either way)",
+   "ok": true
+  },
+  {
+   "name": "N13 the officer takes the hand-over back: her open session can no longer decide, and the power is gone",
+   "ok": true
+  },
+  {
+   "name": "N14 a very short hand-over works while it lasts",
+   "ok": true
+  },
+  {
+   "name": "N15 after it ends she is refused (the price stays waiting)",
+   "ok": true
+  },
+  {
+   "name": "N15b handed over again, she decides the waiting ₹42 price (inside the cap)",
+   "ok": true
+  },
+  {
+   "name": "N27 a cashier sells a paid coupon at the counter (for the reprint and reversal checks)",
+   "ok": true
+  },
+  {
+   "name": "N28 the acting seat, holding the price power, is refused a reprint and a payment reversal (403), and the coupon is untouched",
+   "ok": true
+  },
+  {
+   "name": "N29 the acting seat is refused complimentary food (403, nothing recorded), the officer's own seat is given it",
+   "ok": true
+  },
+  {
+   "name": "N30 the officer's own seat can reprint and reverse (the acts are not simply closed to everyone)",
+   "ok": true
+  },
+  {
+   "name": "N11 a ₹6,000 price is above the order's ₹5,000 cap: refused for her, it stays waiting",
+   "ok": true
+  },
+  {
+   "name": "N16 before suspension the worker's request reaches the serving check (refused for a made-up coupon, not for her session)",
+   "ok": true
+  },
+  {
+   "name": "N17 after suspension her open session is refused at once",
+   "ok": true
+  },
+  {
+   "name": "N18 she cannot sign in while suspended",
+   "ok": true
+  },
+  {
+   "name": "N19 the other worker is not affected (her request still reaches the serving check)",
+   "ok": true
+  },
+  {
+   "name": "N20 two asks wait for the Executive Officer role (a price and \"sell online\")",
+   "ok": true
+  },
+  {
+   "name": "N21 officer A's open session is refused at once, and a decision sent with it is refused",
+   "ok": true
+  },
+  {
+   "name": "N22 officer B signs in as the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "N23 officer B sees the price and the \"sell online\" ask that were waiting, with who asked",
+   "ok": true
+  },
+  {
+   "name": "N24 B decides the price; the record names B",
+   "ok": true
+  },
+  {
+   "name": "N25 B also decides the \"sell online\" ask that was waiting (it goes on to the District Commissioner)",
+   "ok": true
+  },
+  {
+   "name": "N26 the earlier decision of the acting worker keeps her name",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/hospitality/rates/decide",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "403 https://localhost:8232/v1/hospitality/rates",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "403 https://localhost:8232/v1/hospitality/rates/decide",
+  "403 https://localhost:8232/v1/prasada/coupons/reprint",
+  "403 https://localhost:8232/v1/prasada/coupons/reverse",
+  "403 https://localhost:8232/v1/prasada/orders",
+  "403 https://localhost:8232/v1/hospitality/rates/decide",
+  "403 https://localhost:8232/v1/prasada/fulfil",
+  "401 https://localhost:8232/v1/prasada/fulfil",
+  "403 https://localhost:8232/v1/prasada/fulfil",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1"
+ ]
+}

@@ -1,0 +1,102 @@
+{
+ "ranAt": "2026-12-27T16:04:11.355Z",
+ "results": [
+  {
+   "name": "kitchen-in-charge: kitchen opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "kitchen-in-charge: stock opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "kitchen-in-charge: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "distribution-worker: count opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "distribution-worker: serve opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "distribution-worker: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "cashier: give opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "cashier: order opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "cashier: coupons opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "cashier: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "prasada-administrator: home opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "prasada-administrator: items opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "prasada-administrator: times opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "prasada-administrator: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: home opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: items opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: modules opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: reports opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "district-commissioner: home opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "district-commissioner: hospitality opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "devotee (en): the prasada page opens on a phone, lists items to order and says what to do",
+   "ok": true
+  },
+  {
+   "name": "devotee (kn): the prasada page opens on a phone, lists items to order and says what to do",
+   "ok": true
+  },
+  {
+   "name": "devotee (kn): the page is in Kannada (Kannada letters present in the headings and items)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

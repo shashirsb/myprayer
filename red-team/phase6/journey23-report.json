@@ -1,0 +1,78 @@
+{
+ "ranAt": "2026-12-27T15:54:47.884Z",
+ "results": [
+  {
+   "name": "A1 Food and Prasada is open at Eight (at least \"1 Open\"), as it already is at Seven",
+   "ok": true
+  },
+  {
+   "name": "A2 it is still open at Seven (separate approvals, one for each temple)",
+   "ok": true
+  },
+  {
+   "name": "B1 each temple's officer gives the shared employee the Prasada administrator and Kitchen In-Charge jobs",
+   "ok": true
+  },
+  {
+   "name": "B2 the shared employee gets the temple selector with Seven and Eight",
+   "ok": true
+  },
+  {
+   "name": "C1 at Seven the employee adds an item, a serving time, an ingredient and a stock lot, and gives a coupon",
+   "ok": true
+  },
+  {
+   "name": "C2 after switching to Eight she does the same there, with other names",
+   "ok": true
+  },
+  {
+   "name": "C3 every record is stored with its own temple: item, serving time, ingredient, lot and order",
+   "ok": true
+  },
+  {
+   "name": "D1 the setup screen at Seven lists Seven's item and not Eight's; after switching, the reverse",
+   "ok": true
+  },
+  {
+   "name": "D2 stock at Seven shows Seven's ingredient only; at Eight, Eight's only",
+   "ok": true
+  },
+  {
+   "name": "E1 each officer's queue shows only their own temple's price ask (₹30 at Seven, ₹45 at Eight)",
+   "ok": true
+  },
+  {
+   "name": "E2 Eight's officer cannot decide Seven's price ask (refused, still waiting)",
+   "ok": true
+  },
+  {
+   "name": "E3 the food report at Seven shows Seven's coupon and not Eight's; at Eight the reverse",
+   "ok": true
+  },
+  {
+   "name": "F1 working at Eight, an order for Seven's serving time is refused (not redirected, not recorded)",
+   "ok": true
+  },
+  {
+   "name": "F2 an item that names Seven's temple id while working at Eight is refused with \"temple mismatch\", nothing is stored",
+   "ok": true
+  },
+  {
+   "name": "F3 a serving time for Seven's item, a stock lot for Seven's ingredient and serving Seven's coupon are each refused from Eight",
+   "ok": true
+  },
+  {
+   "name": "F4 Seven's data is unchanged by all of it (one coupon, same count, no new serving time or lot)",
+   "ok": true
+  },
+  {
+   "name": "F5 all 19 reports at each temple carry that temple's own name and nothing of the other temple's items or stock",
+   "ok": true
+  },
+  {
+   "name": "G1 Eight's officer, who works only at Eight, cannot touch Seven's serving time either",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

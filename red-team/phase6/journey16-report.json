@@ -1,0 +1,94 @@
+{
+ "ranAt": "2026-12-27T15:46:40.595Z",
+ "results": [
+  {
+   "name": "A1 a paid item is added",
+   "ok": true
+  },
+  {
+   "name": "A2 its price is proposed",
+   "ok": true
+  },
+  {
+   "name": "A3 the Executive Officer approves ₹25",
+   "ok": true
+  },
+  {
+   "name": "A4 its serving time is added",
+   "ok": true
+  },
+  {
+   "name": "B1 two paid coupons are sold for cash (2 boxes each = ₹50.00)",
+   "ok": true
+  },
+  {
+   "name": "C1 the cashier is not offered the reprint or reversal forms",
+   "ok": true
+  },
+  {
+   "name": "C2 the Executive Officer reprints the coupon",
+   "ok": true
+  },
+  {
+   "name": "C3 the coupon keeps its number, shows \"Reprinted 1 time\" and still shows ₹50.00 (no second payment)",
+   "ok": true
+  },
+  {
+   "name": "D1 the coupon shows its public check link",
+   "ok": true
+  },
+  {
+   "name": "D2 the public page shows temple, coupon number, item, day and status, and no amount, name or phone",
+   "ok": true
+  },
+  {
+   "name": "D3 a made-up reference says not verified (404)",
+   "ok": true
+  },
+  {
+   "name": "D4 a short or sequential reference is not accepted",
+   "ok": true
+  },
+  {
+   "name": "E1 one box of the first coupon is served",
+   "ok": true
+  },
+  {
+   "name": "E2 the unserved part (1 box) is cancelled with a refund",
+   "ok": true
+  },
+  {
+   "name": "E3 the refund owed is ₹25.00 (1 of 2 boxes), not the whole ₹50.00",
+   "ok": true
+  },
+  {
+   "name": "F1 one box of the 2-box coupon is served",
+   "ok": true
+  },
+  {
+   "name": "F2 the Executive Officer records the payment reversal",
+   "ok": true
+  },
+  {
+   "name": "F3 the coupon shows the reversal: ₹50.00 taken back, 1 served, 1 released, and cannot be served further",
+   "ok": true
+  },
+  {
+   "name": "F4 a second reversal is refused",
+   "ok": true
+  },
+  {
+   "name": "F5 the public page now says the payment was reversed",
+   "ok": true
+  },
+  {
+   "name": "G1 the reports board opens for the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "D5 repeated checks from one device are rate limited",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,62 @@
+{
+ "ranAt": "2026-12-27T15:42:37.172Z",
+ "results": [
+  {
+   "name": "A1 the Kitchen In-Charge adds an ingredient",
+   "ok": true
+  },
+  {
+   "name": "A2 the Kitchen In-Charge records a delivery of 50 kg with the delivery note number",
+   "ok": true
+  },
+  {
+   "name": "A3 a delivery without a source reference cannot be recorded on the screen",
+   "ok": true
+  },
+  {
+   "name": "B1 the delivery shows \"Waiting\" for a second person to count it in",
+   "ok": true
+  },
+  {
+   "name": "B2 the person who recorded it cannot count it in",
+   "ok": true
+  },
+  {
+   "name": "C1 a meal item for the wheat is added",
+   "ok": true
+  },
+  {
+   "name": "C2 its serving time is added",
+   "ok": true
+  },
+  {
+   "name": "C3 the Kitchen In-Charge plans 100 plates at 100 g of wheat each",
+   "ok": true
+  },
+  {
+   "name": "C4 cooking before the delivery is counted in is refused (not enough counted stock)",
+   "ok": true
+  },
+  {
+   "name": "D1 a count that differs from the recorded quantity is refused",
+   "ok": true
+  },
+  {
+   "name": "D2 a second person counts it in",
+   "ok": true
+  },
+  {
+   "name": "D3 now the Kitchen In-Charge cooks 20 plates (2 kg of wheat)",
+   "ok": true
+  },
+  {
+   "name": "E1 the rest of the lot is thrown away with a reason",
+   "ok": true
+  },
+  {
+   "name": "F1 the trace row shows the source, the count, 2000 g used in the batch and 48000 g thrown away (50000 = 2000 + 0 + 48000)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

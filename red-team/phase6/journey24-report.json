@@ -1,0 +1,70 @@
+{
+ "ranAt": "2026-12-27T16:07:25.995Z",
+ "results": [
+  {
+   "name": "A1 a licence is recorded and marked \"the paper must be added before it can be verified\"",
+   "ok": true
+  },
+  {
+   "name": "A2 the Executive Officer sees the record as \"Paper expected, not attached yet\"",
+   "ok": true
+  },
+  {
+   "name": "A3 verifying before any paper is attached is refused (evidence_missing), the record stays unverified",
+   "ok": true
+  },
+  {
+   "name": "B1 a file that only pretends to be a PDF is refused and nothing is stored",
+   "ok": true
+  },
+  {
+   "name": "B2 a PDF is accepted and held (one file, with its checksum and size)",
+   "ok": true
+  },
+  {
+   "name": "B3 sending the same PDF again does not make a second copy",
+   "ok": true
+  },
+  {
+   "name": "B4 a photo is accepted too, re-saved as JPEG with camera details removed",
+   "ok": true
+  },
+  {
+   "name": "C1 the Executive Officer can open the file",
+   "ok": true
+  },
+  {
+   "name": "C2 the cashier, who has no part in the register, cannot",
+   "ok": true
+  },
+  {
+   "name": "C3 someone not signed in cannot open it",
+   "ok": true
+  },
+  {
+   "name": "C4 the files belong to this temple only (held records name the temple; none at another temple)",
+   "ok": true
+  },
+  {
+   "name": "D0 the object store is stopped",
+   "ok": true
+  },
+  {
+   "name": "D1 with the object store down the upload is refused as \"storage unavailable\", nothing is saved",
+   "ok": true
+  },
+  {
+   "name": "D2 the screen says nothing was saved and the record is still unverified (no false verification)",
+   "ok": true
+  },
+  {
+   "name": "E1 after the store is back the same upload works once: three files in all, no duplicate",
+   "ok": true
+  },
+  {
+   "name": "E2 the Executive Officer can now verify the record, after seeing the paper",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

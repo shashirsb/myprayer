@@ -1,0 +1,330 @@
+{
+ "ranAt": "2026-12-27T16:11:08.326Z",
+ "results": [
+  {
+   "name": "P0 a long Kannada item name, a coupon for it and a kitchen entry are added so the printed pages carry hard cases",
+   "ok": true
+  },
+  {
+   "name": "meals: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "meals (en): the PDF has 3 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "meals (kn): the PDF has 3 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "annadanam: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "annadanam (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "annadanam (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "sales: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "sales (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "sales (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "classes: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "classes (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "classes (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "orders: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "orders (en): the PDF has 2 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "orders (kn): the PDF has 2 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "batches: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "batches (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "batches (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "reconciliation: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "reconciliation (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "reconciliation (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "quality: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "quality (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "quality (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "wastage: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "wastage (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "wastage (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "shelf: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "shelf (en): the PDF has 3 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "shelf (kn): the PDF has 3 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "uncollected: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "uncollected (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "uncollected (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "refunds: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "refunds (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "refunds (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "closures: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "closures (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "closures (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "online: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "online (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "online (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "compliance: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "compliance (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "compliance (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "kitchen: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "kitchen (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "kitchen (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "limits: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "limits (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "limits (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "exceptions: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "exceptions (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "exceptions (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "ministry: opens on screen and downloads as CSV with a header row",
+   "ok": true
+  },
+  {
+   "name": "ministry (en): the PDF has 1 page(s), carries the temple name and code and is not blank",
+   "ok": true
+  },
+  {
+   "name": "ministry (kn): the PDF has 1 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "ok": true
+  },
+  {
+   "name": "R1 sales: money taken, owed back and net equal the sums over the coupon records",
+   "ok": true
+  },
+  {
+   "name": "R2 refunds: one row for each cancelled or reversed coupon, and the money owed adds up to the database",
+   "ok": true
+  },
+  {
+   "name": "R3 batch register: one row for each batch in the database",
+   "ok": true
+  },
+  {
+   "name": "R4 orders: one row for each order with items, as in the database",
+   "ok": true
+  },
+  {
+   "name": "R5 uncollected: one row for each coupon marked uncollected",
+   "ok": true
+  },
+  {
+   "name": "R6 reconciliation: one row for each batch and unexplained is 0 on every row",
+   "ok": true
+  },
+  {
+   "name": "R7 wastage: one row for each wastage record in the database",
+   "ok": true
+  },
+  {
+   "name": "R8 kind-of-service report: coupon counts add up to all coupons in the database",
+   "ok": true
+  },
+  {
+   "name": "R9 meals: one row for each serving time; \"given on coupons\" and \"counted at the door\" add up to the records",
+   "ok": true
+  },
+  {
+   "name": "R10 annadanam: one row for each open or token sitting, people counted equal the stored head counts",
+   "ok": true
+  },
+  {
+   "name": "R11 quality: one row for each batch that is not simply released, with the stored release state",
+   "ok": true
+  },
+  {
+   "name": "R12 shelf life: one row for each item, with the approved hours from the item record",
+   "ok": true
+  },
+  {
+   "name": "R13 closures: one row for each closed serving time, and the coupons cancelled add up",
+   "ok": true
+  },
+  {
+   "name": "R14 online: one row for each paid item, \"On\" exactly where the item record says approved and not suspended",
+   "ok": true
+  },
+  {
+   "name": "R15 compliance: one row for each active registration or licence, with its stored check result",
+   "ok": true
+  },
+  {
+   "name": "R16 kitchen entry register: one row for each entry in the period",
+   "ok": true
+  },
+  {
+   "name": "R17 limits: one row for each item that has a daily limit, with the stored limit",
+   "ok": true
+  },
+  {
+   "name": "R18 exceptions: one row for each uncollected coupon not yet re-issued, and none for batches that reconcile",
+   "ok": true
+  },
+  {
+   "name": "R19 ministry summary: serving times, free and paid coupons, meals given and batches cooked equal the records",
+   "ok": true
+  },
+  {
+   "name": "R20 CSV equals the screen for all 19 reports: same rows, same values, same totals",
+   "ok": true
+  },
+  {
+   "name": "R21 all 19 reports open for the Executive Officer and the Prasada Administrator",
+   "ok": true
+  },
+  {
+   "name": "R22 the District Commissioner is refused all 19 (temple reports are for the temple), and the cashier and the Distribution Worker get the same answer for all 19 as for one",
+   "ok": true
+  },
+  {
+   "name": "R23 every column head of all 19 Kannada reports is in Kannada",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

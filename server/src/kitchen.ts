@@ -5,25 +5,30 @@
 //     produced = served + wasted (nothing left on hand), and served from batches = coupons served for the slot.
 // Slots without a plan keep the earlier behaviour (capacity set by stock records, no batch tracking).
 import { randomUUID } from 'node:crypto';
-import { redactText } from './evidence.ts';
-import { Refusal, Retry, codePattern, hospitalityCore, text, uuidPattern, validDay } from './hospitality-core.ts';
+import { redactNote, redactText } from './evidence.ts';
+import { Refusal, Retry, codePattern, hospitalityCore, istInstant, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
-import type { HospitalityStore, HospitalityTx, Ingredient, ProductionBatch, ProductionPlan, StockLot } from './hospitality-store.ts';
+import type { BatchQuality, HospitalityStore, HospitalityTx, Ingredient, ProductionBatch, ProductionPlan, StockLot } from './hospitality-store.ts';
 import { istDay } from './settlement.ts';
+import { foodStanding } from './food-compliance.ts';
 
 const lotPattern = /^[A-Za-z0-9][A-Za-z0-9/._-]{1,31}$/;
 const remainingOf = (b: ProductionBatch) => b.producedQty - b.servedQty - b.wastedQty;
+// A batch may be served or sold only when released (batches recorded before quality release existed have no `quality` and count as released).
+export const isReleased = (b: ProductionBatch) => !b.quality || b.quality.status === 'released';
 
 // Counter fulfilment from batches (inside the fulfilment transaction). Null when the slot has no production plan.
 export async function drawFromBatches(tx: HospitalityTx, slotId: string, quantity: number, now: Date) {
   const [plan] = await tx.find('plans', { slotId });
   if (!plan) return null;
-  const batches = (await tx.find('batches', { slotId })).filter(b => remainingOf(b) > 0 && Date.parse(b.bestBefore) > now.getTime()).sort((a, b) => a.bestBefore.localeCompare(b.bestBefore));
+  const batches = (await tx.find('batches', { slotId })).filter(b => remainingOf(b) > 0 && isReleased(b) && Date.parse(b.bestBefore) > now.getTime()).sort((a, b) => a.bestBefore.localeCompare(b.bestBefore));
   const available = batches.reduce((s, b) => s + remainingOf(b), 0);
   if (available < quantity) {
-    const expired = (await tx.find('batches', { slotId })).some(b => remainingOf(b) > 0 && Date.parse(b.bestBefore) <= now.getTime());
-    throw new Refusal(expired && !available ? 'batch_expired' : 'no_produced_stock', 409, { available, requested: quantity });
+    const all = await tx.find('batches', { slotId });
+    const expired = all.some(b => remainingOf(b) > 0 && isReleased(b) && Date.parse(b.bestBefore) <= now.getTime());
+    const unreleased = all.filter(b => remainingOf(b) > 0 && !isReleased(b)).reduce((n, b) => n + remainingOf(b), 0);
+    throw new Refusal(expired && !available ? 'batch_expired' : unreleased && !available ? 'batch_not_released' : 'no_produced_stock', 409, { available, requested: quantity, ...(unreleased ? { awaitingRelease: unreleased } : {}) });
   }
   const used: { batchId: string; batchCode: string; quantity: number }[] = [];
   let left = quantity;
@@ -60,13 +65,15 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
       const now = op.at.getTime();
       return { temple, date, today, ingredients: ingredients.filter(i => i.status === 'active'), slots,
         lots: lots.filter(l => l.status === 'available').sort((a, b) => a.expiresOn.localeCompare(b.expiresOn)),
+        trace: lots.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)).slice(0, 200).map(l => ({ ...l, batchCodes: l.usage.map(u => ({ ...u, batchCode: batches.find(b => b.id === u.batchId)?.batchCode ?? '' })) })),
         plans: plans.map(p => {
           const own = batches.filter(b => b.planId === p.id);
           return { plan: p, batches: own.map(b => ({ ...b, remaining: remainingOf(b), expired: Date.parse(b.bestBefore) <= now })),
             produced: own.reduce((s, b) => s + b.producedQty, 0), served: own.reduce((s, b) => s + b.servedQty, 0), wasted: own.reduce((s, b) => s + b.wastedQty, 0),
             slot: slots.find(s => s.id === p.slotId) ?? null };
         }), personId: op.actor.personId,
-        can: { stock: can(op, K.stock, place), plan: K.plan.some(p => can(op, p, place)), wastage: can(op, K.wastage, place), configure: can(op, P.configure, place) } };
+        can: { stock: can(op, K.stock, place), plan: K.plan.some(p => can(op, p, place)), wastage: can(op, K.wastage, place), configure: can(op, P.configure, place), quality: K.quality.some(p => can(op, p, place)) },
+        checklist: core.policy.kitchen.checklist };
     },
     async createIngredient(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'kitchen.ingredient.create');
@@ -92,17 +99,37 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
       await require(op, [K.stock], place, typeof body.ingredient === 'string' ? body.ingredient.slice(0, 64) : undefined);
       const lotCode = typeof body.lotCode === 'string' && lotPattern.test(body.lotCode.trim()) ? body.lotCode.trim() : null;
       const quantity = Number(body.quantity), supplier = text(body.supplier, 2, 80);
+      const sourceReference = body.sourceReference === undefined || body.sourceReference === '' ? null : text(body.sourceReference, 3, 60);
       const expiresOn = validDay(body.expiresOn) ? body.expiresOn : null;
       const invalid = !lotCode ? 'invalid_lot_code' : !Number.isInteger(quantity) || quantity < 1 || quantity > 10_000_000 ? 'invalid_quantity' : !supplier ? 'supplier_required'
-        : !expiresOn ? 'invalid_expiry' : expiresOn < istDay(op.at) ? 'lot_already_expired' : null;
+        : !expiresOn ? 'invalid_expiry' : expiresOn < istDay(op.at) ? 'lot_already_expired' : body.sourceReference !== undefined && body.sourceReference !== '' && !sourceReference ? 'invalid_source_reference' : null;
       if (invalid) return refuse(op, invalid, 400, place!, ingredient!.id, { field: invalid });
       const lot: StockLot = { id: randomUUID(), institution: ingredient!.institution, jurisdiction: ingredient!.jurisdiction, ingredientId: ingredient!.id, ingredientName: ingredient!.name,
         unit: ingredient!.unit, lotCode: lotCode!, supplier: supplier!, receivedQty: quantity, remaining: quantity, expiresOn: expiresOn!, receivedBy: op.actor.personId,
-        receivedAt: op.at.toISOString(), version: 1, status: 'available', usage: [], ...synthetic(op) };
+        receivedAt: op.at.toISOString(), version: 1, status: 'available', usage: [], ...(sourceReference ? { sourceReference: redactNote(sourceReference), ackRequired: true as const } : {}), ...synthetic(op) };
       return guarded(op, place!, lot.id, async tx => {
         if (await tx.insert('lots', lot) === 'duplicate') throw new Refusal('lot_already_received', 409);
         await tx.append(event(op, 'allowed', place!, lot.id, { ingredient: lot.ingredientId, lotCode: lot.lotCode, quantity, unit: lot.unit, expiresOn: lot.expiresOn, supplier: redactText(lot.supplier) }));
         return lot;
+      });
+    },
+    // A second person counts the delivery in: the lot is usable only after someone other than the person who recorded it confirms the quantity against the source reference.
+    async acknowledgeLot(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'kitchen.stock.acknowledge');
+      const { doc: lot, place } = await recordIn(op, 'lots', body.lot, [K.stock]);
+      const counted = Number(body.counted), note = text(body.note, 3, 250);
+      if (!lot.ackRequired) return refuse(op, 'acknowledgement_not_needed', 409, place, lot.id);
+      if (lot.receivedBy === op.actor.personId) return refuse(op, 'self_acknowledge_refused', 403, place, lot.id);
+      if (!Number.isInteger(counted) || counted < 0) return refuse(op, 'invalid_quantity', 400, place, lot.id, { field: 'counted' });
+      if (!note) return refuse(op, 'note_required', 400, place, lot.id, { field: 'note' });
+      return guarded(op, place, lot.id, async tx => {
+        const fresh = (await tx.get('lots', lot.id))!;
+        if (fresh.acknowledgement) throw new Refusal('already_acknowledged', 409);
+        if (counted !== fresh.receivedQty) throw new Refusal('count_differs', 409, { received: fresh.receivedQty, counted });
+        const at = tx.now().toISOString(), set = { acknowledgement: { by: op.actor.personId, at, counted, note: redactNote(note!) }, version: fresh.version + 1 };
+        if (!await tx.update('lots', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, fresh.id, { lotCode: fresh.lotCode, counted, source: fresh.sourceReference }));
+        return { ...fresh, ...set };
       });
     },
     async discardLot(session: string, body: Record<string, unknown>) {
@@ -154,6 +181,24 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         return plan;
       });
     },
+    // More cooking when demand rises (Phase 6): raise a plan's quantity, never lower it below what is already produced; the sitting's capacity follows.
+    async raisePlan(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'kitchen.plan.raise');
+      const { doc: plan, place } = await recordIn(op, 'plans', body.plan, K.plan);
+      const plannedQty = Number(body.plannedQty), why = text(body.reason, 5, 250);
+      const invalid = !Number.isInteger(plannedQty) || plannedQty <= plan.plannedQty || plannedQty > 100000 ? 'invalid_quantity' : !why ? 'reason_required' : null;
+      if (invalid) return refuse(op, invalid, 400, place, plan.id, { field: invalid });
+      return guarded(op, place, plan.id, async tx => {
+        const fresh = (await tx.get('plans', plan.id))!;
+        if (fresh.status !== 'planned') throw new Refusal('plan_closed', 409);
+        const slot = (await tx.get('slots', fresh.slotId))!;
+        if (!await tx.update('plans', fresh.id, { version: fresh.version }, { plannedQty, version: fresh.version + 1 })) throw new Retry();
+        if (!await tx.update('slots', slot.id, { version: slot.version }, { capacity: Math.max(slot.capacity, plannedQty), version: slot.version + 1,
+          history: [...slot.history, { at: tx.now().toISOString(), by: op.actor.personId, action: 'plan_raised', detail: { from: fresh.plannedQty, to: plannedQty, reason: redactNote(why!) } }] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, fresh.id, { from: fresh.plannedQty, to: plannedQty, reason: redactText(why!) }));
+        return { ...fresh, plannedQty };
+      });
+    },
     // A production batch: ingredient usage from the earliest-expiring available lots (never expired ones); best-before from the policy.
     async produce(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'kitchen.batch.produce');
@@ -164,6 +209,11 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         await activeIn(tx, plan.institution, 'prasada', ['suspended']);
         const fresh = (await tx.get('plans', plan.id))!;
         if (fresh.status !== 'planned') throw new Refusal('plan_closed', 409);
+        // When the temple requires the kitchen entry register (set by the approver), the cook must have an open entry for today; otherwise it never gets in the way.
+        const food = await foodStanding(tx, fresh.institution, istDay(tx.now()));
+        if (food.blocks.all) throw new Refusal('food_registration_required', 409, { standing: food.status });
+        if (food.kitchenEntryRequired && !(await tx.find('kitchenEntries', { institution: fresh.institution, day: istDay(tx.now()) })).some(x => !x.exitedAt && (x.personId === op.actor.personId || x.recordedBy === op.actor.personId)))
+          throw new Refusal('kitchen_entry_required', 409);
         const produced = (await tx.find('batches', { planId: fresh.id })).reduce((s, b) => s + b.producedQty, 0);
         if (produced + quantity > fresh.plannedQty) throw new Refusal('exceeds_plan', 409, { planned: fresh.plannedQty, produced, requested: quantity });
         const now = tx.now(), at = now.toISOString(), today = istDay(now);
@@ -171,7 +221,7 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         const lotsUsed: ProductionBatch['lotsUsed'] = [];
         for (const item of fresh.menu) {
           let need = item.perUnit * quantity;
-          const lots = (await tx.find('lots', { ingredientId: item.ingredientId, status: 'available' })).filter(l => l.expiresOn >= today && l.remaining > 0)
+          const lots = (await tx.find('lots', { ingredientId: item.ingredientId, status: 'available' })).filter(l => l.expiresOn >= today && l.remaining > 0 && (!l.ackRequired || l.acknowledgement))
             .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.receivedAt.localeCompare(b.receivedAt));
           if (lots.reduce((s, l) => s + l.remaining, 0) < need) throw new Refusal('insufficient_stock', 409, { ingredient: item.ingredientId, needed: need });
           for (const l of lots) {
@@ -183,15 +233,82 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
             need -= take;
           }
         }
+        // Validity: the item's APPROVED shelf life when there is one; otherwise the batch is good only until its own serving window ends (never for a later
+        // day), because no shelf life may be assumed (ChatGPT decision 4, DD-66).
+        const slot = (await tx.get('slots', fresh.slotId))!, offering = await tx.get('offerings', slot.offeringId);
+        const shelf = offering?.shelfLife?.status === 'approved' ? offering.shelfLife : null;
+        const bestBefore = (shelf ? new Date(now.getTime() + shelf.hours * 3_600_000) : istInstant(slot.date, slot.end)).toISOString();
         const seq = await tx.nextNumber(fresh.institution, 'BATCH-' + today);
         const batch: ProductionBatch = { id: batchId, institution: fresh.institution, jurisdiction: fresh.jurisdiction, planId: fresh.id, slotId: fresh.slotId,
           batchCode: `B-${today.replaceAll('-', '')}-${String(seq).padStart(3, '0')}`, producedQty: quantity, servedQty: 0, wastedQty: 0,
-          bestBefore: new Date(now.getTime() + core.policy.kitchen.bestBeforeHours * 3_600_000).toISOString(), lotsUsed, producedBy: op.actor.personId, producedAt: at, wastage: [], version: 1,
-          ...synthetic(op) };
+          bestBefore, lotsUsed, producedBy: op.actor.personId, producedAt: at, wastage: [], version: 1,
+          quality: { status: 'pending_release', trail: [{ at, by: op.actor.personId, action: 'produced', detail: { quantity } }] }, ...synthetic(op) };
         if (await tx.insert('batches', batch) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, batch.id, { plan: fresh.id, slot: fresh.slotId, batchCode: batch.batchCode, quantity, bestBefore: batch.bestBefore,
           lots: lotsUsed.map(l => l.lotCode).join(','), lotUsage: lotsUsed.reduce((s, l) => s + l.quantity, 0) }));
         return batch;
+      });
+    },
+
+    // ---- Phase 6 quality release, hold, rejection and disposal. A batch is served or sold only after a named verifier (never its producer) ticks
+    // every checklist item (and, where the item's approved policy requires it, a laboratory result of "passed") and releases it. A suspect batch can be
+    // held at any time: serving and sale stop at once, the coupons already served from it are listed, and release or disposal needs a configure-level
+    // decision with the investigation outcome. The original batch and its whole trail are kept. ----
+    async quality(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'kitchen.batch.quality');
+      const { doc: batch, place } = await recordIn(op, 'batches', body.batch, K.quality);
+      const action = ['release', 'hold', 'investigate', 'release_hold', 'reject', 'dispose'].includes(String(body.action)) ? String(body.action) : null;
+      const note = text(body.reason ?? body.note, 5, 400);
+      if (!action) return refuse(op, 'invalid_action', 400, place, batch.id);
+      if (action !== 'release' && !note) return refuse(op, 'reason_required', 400, place, batch.id);
+      const decider = ['release_hold', 'dispose'].includes(action);
+      if (decider && !can(op, P.configure, place)) return refuse(op, 'not_authorised_to_decide', 403, place, batch.id);
+      return guarded(op, place, batch.id, async tx => {
+        const fresh = (await tx.get('batches', batch.id))!;
+        const q: BatchQuality = fresh.quality ?? { status: 'released', trail: [] };
+        const at = tx.now().toISOString(), by = op.actor.personId;
+        const log = (detail?: Record<string, unknown>) => ({ at, by, action, ...(note ? { reason: redactNote(note) } : {}), ...(detail ? { detail } : {}) });
+        let next: BatchQuality = q, extra: Record<string, unknown> = {}, wastedQty = fresh.wastedQty, wastage = fresh.wastage;
+        if (action === 'release') {
+          if (q.status !== 'pending_release') throw new Refusal('not_awaiting_release', 409, { status: q.status });
+          if (fresh.producedBy === by) throw new Refusal('self_verification_refused', 409);
+          const list = core.policy.kitchen.checklist;
+          const ticked = body.checks && typeof body.checks === 'object' ? body.checks as Record<string, unknown> : {};
+          const checks = list.map((item, i) => ({ item, pass: ticked[String(i)] === true || ticked[String(i)] === 'on' || ticked[String(i)] === 'true' }));
+          if (checks.some(c => !c.pass)) throw new Refusal('checks_incomplete', 409, { missing: checks.filter(c => !c.pass).map(c => c.item) });
+          const offering = (await tx.get('slots', fresh.slotId)) ? await tx.get('offerings', (await tx.get('slots', fresh.slotId))!.offeringId) : null;
+          const lab = ['not_required', 'pending', 'passed', 'failed'].includes(String(body.lab)) ? String(body.lab) as NonNullable<BatchQuality['lab']> : 'not_required';
+          if (lab === 'failed') throw new Refusal('lab_failed', 409);
+          if (offering?.labRequired && lab !== 'passed') throw new Refusal('lab_result_required', 409, { lab });
+          next = { ...q, status: 'released', checks, lab, verifiedBy: by, verifiedAt: at, trail: [...q.trail, log({ lab, checks: checks.length })] };
+          extra = { lab, labRequired: !!offering?.labRequired };
+        } else if (action === 'hold') {
+          if (q.status !== 'pending_release' && q.status !== 'released') throw new Refusal('cannot_hold', 409, { status: q.status });
+          const coupons = (await tx.find('coupons', { slotId: fresh.slotId })).filter(c => c.fulfilments.some(f => f.batches?.some(b => b.batchId === fresh.id)));
+          next = { ...q, status: 'held', heldBy: by, heldAt: at, holdReason: redactNote(note!), trail: [...q.trail, log({ affectedCoupons: coupons.length })] };
+          extra = { affectedCoupons: coupons.map(c => c.number), served: fresh.servedQty, remaining: remainingOf(fresh) };
+        } else if (action === 'investigate') {
+          if (q.status !== 'held') throw new Refusal('not_held', 409, { status: q.status });
+          next = { ...q, outcome: redactNote(note!), trail: [...q.trail, log()] };
+        } else if (action === 'release_hold') {
+          if (q.status !== 'held') throw new Refusal('not_held', 409, { status: q.status });
+          if (!q.outcome) throw new Refusal('investigation_outcome_required', 409);
+          next = { ...q, status: 'released', trail: [...q.trail, log()] };
+        } else if (action === 'reject') {
+          if (q.status !== 'pending_release' && q.status !== 'held') throw new Refusal('cannot_reject', 409, { status: q.status });
+          next = { ...q, status: 'rejected', trail: [...q.trail, log()] };
+        } else {
+          if (q.status !== 'rejected' && q.status !== 'held') throw new Refusal('cannot_dispose', 409, { status: q.status });
+          if (q.status === 'held' && !q.outcome) throw new Refusal('investigation_outcome_required', 409);
+          const left = remainingOf(fresh);
+          if (left > 0) { wastedQty += left; wastage = [...wastage, { quantity: left, reason: 'Disposed: ' + redactNote(note!), by, at }]; }
+          next = { ...q, status: 'disposed', trail: [...q.trail, log({ quantity: left })] };
+          extra = { disposed: left };
+        }
+        const set = { quality: next, wastedQty, wastage, version: fresh.version + 1 };
+        if (!await tx.update('batches', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, fresh.id, { batchCode: fresh.batchCode, action, status: next.status, ...(note ? { reason: redactText(note) } : {}), ...extra }));
+        return { ...fresh, ...set };
       });
     },
     // Wastage from a batch (spoilage, expiry, spillage): never more than what remains of it.

@@ -2559,7 +2559,7 @@ const hxMessages = {
   file_too_large: 'A file is larger than 5 MB. Choose a smaller file.', image_too_large: 'A photo is larger than 5 MB. Take it again or choose a smaller one.',
   file_type_mismatch: 'A file is not a real PDF. Choose another file.', unsupported_image_type: 'Only photos (JPEG or PNG) and PDF documents can be added.',
   invalid_image: 'A photo could not be read. Choose another one.', image_type_mismatch: 'A file is not the type it claims to be.', too_many_files: 'This ornament already has the most files allowed.',
-  image_storage_unavailable: 'Files cannot be stored right now. Try again shortly.', permission_denied: 'You are not allowed to add files here.', item_closed: 'This ornament is closed; no files can be added.',
+  image_storage_unavailable: 'Files cannot be stored right now. Nothing was saved. Try again shortly.', permission_denied: 'You are not allowed to add files here.', item_closed: 'This ornament is closed; no files can be added.',
 };
 const hxList = box => { let list = hxChosen.get(box); if (!list) hxChosen.set(box, list = []); return list; };
 function hxRender(box) {
@@ -2626,7 +2626,8 @@ async function uploadHeritageFiles(box) {
       const body = await hxPrepare(entry.file);
       const q = new URLSearchParams({ name: entry.file.name.slice(0, 80) });
       if (box.dataset.valuable) q.set('valuable', box.dataset.valuable);
-      const response = await fetch('/v1/heritage/evidence?' + q, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': entry.file.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' }, body });
+      if (box.dataset.record) q.set('record', box.dataset.record);
+      const response = await fetch((box.dataset.endpoint || '/v1/heritage/evidence') + '?' + q, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': entry.file.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' }, body });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.file?.id) throw new Error(result.error || 'upload_failed');
       entry.id = result.file.id;
@@ -2650,7 +2651,7 @@ document.addEventListener('submit', async event => {
   button.disabled = true; button.setAttribute('aria-busy', 'true');
   try {
     if (!await uploadHeritageFiles(box)) return;
-    toast('Added to the ornament.');
+    toast(form.dataset.hxDone || 'Added to the ornament.');
     location.reload();
   } finally { button.disabled = false; button.removeAttribute('aria-busy'); }
 });

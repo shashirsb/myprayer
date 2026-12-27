@@ -82,11 +82,13 @@ import type { makeFunds } from './funds.ts';
 import { traceFund } from './funds.ts';
 import type { makeHundi } from './hundi.ts';
 import type { FundOnlineService } from './fund-online.ts';
-import { receiptVerifyPage, stayVerifyPage } from './fund-verify-view.ts';
+import { couponVerifyPage, receiptVerifyPage, stayVerifyPage } from './fund-verify-view.ts';
 import { onlineSection, onlineDcCards } from './fund-online-view.ts';
 import type { FundCorrections } from './fund-corrections.ts';
 import { fundReportCsv, fundReportKinds, isFundReportKind } from './fund-reports.ts';
 import { stayReportCsv, stayReportKinds, isStayReportKind, translateStayReport, stayReportKn } from './stay-reports.ts';
+import { foodDashHtml, foodReportCsv, foodReportKinds, isFoodReportKind, translateFoodReport } from './food-reports.ts';
+import type { FoodReportKind } from './food-reports.ts';
 import type { StayReportKind } from './stay-reports.ts';
 import type { FundReportKind } from './fund-reports.ts';
 import type { FundImages } from './fund-images.ts';
@@ -166,7 +168,7 @@ import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage, governancePage, 
 import { bookPage, deitiesPage, deityReceiptPage, deityRoles, deityVisitUrl, deskPage, visitPage } from './deity-visits-pages.ts';
 import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
-import { couponsPage, givePage, servePage } from './prasada-counter.ts';
+import { orderPage, countPage, couponsPage, givePage, servePage } from './prasada-counter.ts';
 import { itemsPage, timesPage } from './prasada-admin.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { legacyStates, ticketingRefusal } from './registry.ts';
@@ -496,6 +498,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Module 6 operations (each mirrors its service's read rule: src/housekeeping.ts, src/kitchen.ts, src/hospitality-accounts.ts).
       housekeeping: !!hospitality && has(...hospitalityPolicy.permissions.housekeeping.read, 'room.task.complete'),
       kitchen: !!hospitality && has(...hospitalityPolicy.permissions.kitchen.read),
+      foodCompliance: !!hospitality && has(hospitalityPolicy.permissions.rates.approve, hospitalityPolicy.permissions.configure),
       hospitalityAccounts: !!hospitality && has(...hospitalityPolicy.permissions.accounts.read),
       // Procurement and stores (mirrors src/stores.ts readOwn).
       stores: !!hospitality && has(...storesPolicy.permissions.read),
@@ -1205,6 +1208,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const v = await hospitality.accommodation.verifyPublic(decodeURIComponent(path.split('/')[3]).slice(0, 80), req.socket?.remoteAddress ?? '');
         res.writeHead('limited' in v ? 429 : v.valid ? 200 : 404, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-type': 'text/html; charset=utf-8', 'content-security-policy': publicCsp, ...('limited' in v ? { 'retry-after': '60' } : {}) });
         return res.end(stayVerifyPage(v));
+      }
+      if (req.method === 'GET' && hospitality && path && /^\/verify\/prasada\/[^/]+$/.test(path)) {
+        const v = await hospitality.prasada.verifyPublic(decodeURIComponent(path.split('/')[3]).slice(0, 80), req.socket?.remoteAddress ?? '');
+        res.writeHead('limited' in v ? 429 : v.valid ? 200 : 404, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-type': 'text/html; charset=utf-8', 'content-security-policy': publicCsp, ...('limited' in v ? { 'retry-after': '60' } : {}) });
+        return res.end(couponVerifyPage(v));
       }
       // Pre-GCP batch 5 public pages: rent receipt verification (M09-03) and devotee support pages (M10). Each service evidences its reads.
       if (req.method === 'GET' && hospitality) {
@@ -2035,6 +2043,49 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             `<p class="report-downloads"><a class="btn btn-secondary" href="/temple/stay-reports?kind=${kind}&from=${from}&to=${to}${facility ? '&facility=' + facility.id : ''}${kn ? '' : '&lang=kn'}" data-stay-report-lang>${kn ? 'English' : 'ಕನ್ನಡ'}</a> <a class="btn" href="/temple/stay-reports?${qs}&format=print" data-stay-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/stay-reports?${qs}&format=csv" data-stay-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
           return page(panel({ id: 'page-title', title: kn ? 'ವಸತಿ ವರದಿಗಳು' : 'Accommodation reports', subtitle: `${data.temple.name} · ${facility ? facility.name + ' · ' : ''}${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
         }
+        // Food and prasada reports (Red Team Phase 6): nineteen read-only reports, a period filter, CSV and an A4 print with the temple's logo, header, footer and page numbers.
+        if (a === 'food-reports' && !b && !c) {
+          if (!hospitality || !caps.reports) return notFound();
+          const kind = isFoodReportKind(query.get('kind')) ? query.get('kind') as FoodReportKind : 'meals';
+          const istDayOf = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+          const realDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+          const today = istDayOf(new Date());
+          const to = realDay(query.get('to')) ? query.get('to')! : today, from = realDay(query.get('from')) ? query.get('from')! : to.slice(0, 8) + '01';
+          if (from > to || Date.parse(to) - Date.parse(from) > 366 * 86400e3) throw new AccessError(400, 'invalid_period');
+          const { report: english, data, by } = await hospitality.reports.foodReport(session, kind, from, to);
+          const kn = query.get('lang') === 'kn';
+          const report = kn ? translateFoodReport(english) : english;
+          const qs = `kind=${kind}&from=${from}&to=${to}${kn ? '&lang=kn' : ''}`;
+          if (query.get('format') === 'csv') {
+            res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="food-${kind}-${from}-to-${to}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(foodReportCsv(english, data));
+          }
+          const cell = (v: string, num?: boolean) => `<td${num ? ' class="n"' : ''}>${escapeHtml(v)}</td>`;
+          const table = report.rows.length ? `<div class="table-wrap"><table class="report-table" data-food-report-table="${kind}"><thead><tr>${report.columns.map(c => `<th scope="col"${c.num ? ' class="n"' : ''}>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>` +
+            report.rows.map((r, ri) => `<tr>${r.map((v, i) => i === 0 ? `<th scope="row">${report.links?.[ri] ? `<a href="${escapeHtml(report.links[ri]!)}" data-food-report-open>${escapeHtml(v)}</a>` : escapeHtml(v)}</th>` : cell(v, report.columns[i]?.num)).join('')}</tr>`).join('') + '</tbody>' +
+            (report.total ? `<tfoot><tr class="report-total">${report.total.map((v, i) => i === 0 ? `<th scope="row">${escapeHtml(v)}</th>` : cell(v, report.columns[i]?.num)).join('')}</tr></tfoot>` : '') + '</table></div>' : `<p class="muted" data-food-report-empty>${escapeHtml(report.empty)}</p>`;
+          const generated = new Date(data.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+          if (query.get('format') === 'print') {
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(`<!doctype html><html lang="${kn ? 'kn' : 'en'}"><head><meta charset="utf-8"><title>${escapeHtml(report.title)} · ${escapeHtml(data.temple.name)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body data-report-print data-food-report-print="${kind}">` +
+              `<p class="bar"><button type="button" data-print>Print or save as PDF</button></p>` +
+              `<header><img src="/temple/logo" alt="" width="56" height="56"><div><p class="kn">ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</p><p>Period ${escapeHtml(from)} to ${escapeHtml(to)} · Prepared by ${escapeHtml(by)} · ${escapeHtml(generated)}</p><p class="muted">${escapeHtml(report.lead)}</p></div></header>` +
+              table + `<p class="muted">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+              `<footer class="foot"><span>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</span><span>Synthetic demonstration data where marked</span></footer><script src="/staff/report-print.js"></script></body></html>`);
+          }
+          const tabs = foodReportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/food-reports?kind=${k[0]}&from=${from}&to=${to}${kn ? '&lang=kn' : ''}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(kn ? (stayReportKn[k[1]] ?? k[1]) : k[1])}</a>`).join(' ');
+          const filter = `<form method="get" action="/temple/food-reports" class="filters" data-food-report-period><input type="hidden" name="kind" value="${kind}"><label>From <input type="date" name="from" value="${from}" required></label><label>To <input type="date" name="to" value="${to}" required></label>${kn ? '<input type="hidden" name="lang" value="kn">' : ''}<button class="btn" type="submit">Show</button></form>`;
+          const body = `<div data-food-reports data-food-report="${kind}"><nav class="chips" aria-label="Food and prasada reports">${tabs}</nav>${filter}<h2 data-food-report-title>${escapeHtml(report.title)}</h2><p class="pa-lead">${escapeHtml(report.lead)}</p>${table}<p class="note">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+            `<p class="report-downloads"><a class="btn btn-secondary" href="/temple/food-reports?kind=${kind}&from=${from}&to=${to}${kn ? '' : '&lang=kn'}" data-food-report-lang>${kn ? 'English' : 'ಕನ್ನಡ'}</a> <a class="btn" href="/temple/food-reports?${qs}&format=print" data-food-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/food-reports?${qs}&format=csv" data-food-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
+          return page(panel({ id: 'page-title', title: kn ? 'ಆಹಾರ ಮತ್ತು ಪ್ರಸಾದ ವರದಿಗಳು' : 'Food and prasada reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
+        }
+        // Food dashboard (Phase 6): what the Executive Officer looks at today, with who acts on each exception. The District Commissioner sees the same cards for every temple on the Ministry hospitality page.
+        if (a === 'food-dashboard' && !b && !c) {
+          if (!hospitality || !caps.reports) return notFound();
+          const dash = await hospitality.reports.foodDashboard(session);
+          return page(panel({ id: 'page-title', title: 'Food and prasada today', subtitle: dash.level === 'jurisdiction' ? 'Every temple in your district' : dash.temples[0]?.name ?? '', close: '/temple', back: '/temple/reports', backLabel: 'Reports today',
+            body: `<div data-food-dashboard>${foodDashHtml(dash.temples) || '<p class="muted">No temple here runs Food and prasada yet.</p>'}<p><a class="btn" href="/temple/food-reports">Food and prasada reports</a></p></div>` }));
+        }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();
           if (!caps.gate) {
@@ -2438,15 +2489,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if (!canGive) return notFound();
             return page(givePage(view, name, { done: query.get('done') ?? '', slot: query.get('slot') ?? '', qty: Number(query.get('qty') ?? 1) || 1, modes: [...hospitalityPolicy.prasada.paymentModes, ...(hospitality.online ? ['online'] : [])], canServe }), undefined, pcScripts);
           }
+          if (b === 'order' && !c) { const officer = !canGive && active.permissions.includes('tariff.approve'); if (!canGive && !officer) return notFound(); return page(orderPage(view, name, { officerOnly: officer, done: query.get('done') ?? '', q: query.get('q') ?? '', page: Number(query.get('page') ?? 1), modes: [...hospitalityPolicy.prasada.paymentModes], canServe }), undefined, pcScripts); }
+          if (b === 'count' && !c) { if (!canServe) return notFound(); return page(countPage(view, name, { done: query.get('done') ?? '', canGive }), undefined, pcScripts); }
           if (b === 'coupons' && !c) return page(couponsPage(view, name, { canServe, canGive }), undefined, pcScripts);
           // Counter-only staff land on their counter screen; the Today board is for the people who set up, decide or oversee.
           if (!b && (canServe || canGive) && !caps.prasadaSetup && !active.permissions.includes('temple.operations.read') && !query.get('day')) { res.writeHead(302, { location: canServe ? '/temple/prasada/serve' : '/temple/prasada/give', 'cache-control': 'no-store' }); return res.end(); }
           if (!b) return page(main);
-          if (b === 'setup' && !c) return page(view.can.configure || view.can.stock || view.can.proposeRate ? itemsPage(view, crew, name, query.get('item') ?? '') : prasadaSetupDrawer(view, crew));
+          if (b === 'setup' && !c) return page(view.can.configure || view.can.stock || view.can.proposeRate || view.can.decideRate ? itemsPage(view, crew, name, query.get('item') ?? '', await hospitality.stayGovernance.view(session).catch(() => null)) : prasadaSetupDrawer(view, crew));
           if (b === 'times' && !c) {
-            if (!view.can.configure && !view.can.stock) return notFound();
+            if (!view.can.configure && !view.can.stock && !view.can.decideRate) return notFound();
             const shift = (n: number) => new Date(Date.parse(view.date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
-            return page(timesPage(view, crew, { slot: query.get('slot') ?? '', prev: shift(-1), next: shift(1) }));
+            return page(timesPage(view, crew, { slot: query.get('slot') ?? '', prev: shift(-1), next: shift(1) }, await hospitality.foodSponsorship.overview(session).catch(() => null)));
           }
           if (b === 'issue' && !c) {
             const slot = query.get('slot') ?? '';
@@ -2992,7 +3045,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const stayWaiting = await hospitality.stayGovernance.dcQueue(session).catch(error => { console.error('dc_stay_queue_failed', String(error?.message ?? error).slice(0, 200)); return []; });
           const main = ministryHospitalityPage(await hospitality.accommodation.core.ministryView(session));
           const dash = await hospitality.reports.stayDashboard(session).catch(() => null);
-          const top = (dash ? dcStayDashboard(dash) : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
+          const food = await hospitality.reports.foodDashboard(session).catch(() => null);
+          const top = (dash ? dcStayDashboard(dash) : '') + (food?.temples.length ? `<div data-food-dashboard>${foodDashHtml(food.temples)}</div>` : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
           return page(top ? buildPanel({ ...main.options, body: `<div class="acc-page">${top}</div>` + (main.options.body ?? '') }) : main);
         }
         if (a === 'modules' && b && !c) {
@@ -3548,7 +3602,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, reply.status, reply.body);
       }
       if (hospitality && path && Object.hasOwn(hospitalityRoutes, path)) {
-        const reply = await hospitalityRoutes[path](hospitality, session, await json(req));
+        // Phase 6 round 3: a food, kitchen, stay or payment request that names another temple than the one the session works in is refused, never silently done at the working temple.
+        const hospitalityBody = await json(req); if (/^\/v1\/(prasada|kitchen|food|hospitality|accommodation)\//.test(path)) await refuseForeignTemple(access, session, hospitalityBody);
+        const reply = await hospitalityRoutes[path](hospitality, session, hospitalityBody);
         // Governance records open in the workspace of whoever acted: the temple's board or the Ministry's case work.
         if (typeof reply.body.drawerUrl === 'string' && reply.body.drawerUrl.startsWith('@governance/')) {
           const [kind, id] = reply.body.drawerUrl.slice('@governance/'.length).split('/');
@@ -4176,6 +4232,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/prasada/coupons/cancel': {
           if (!hospitality) throw new AccessError(404, 'not_found');
           const body = await json(req);
+          // Phase 6 round 3: a request that names another temple than the one the session works in is refused, never silently done at the working temple.
+          if (/^\/v1\/(prasada|accommodation)\//.test(path)) await refuseForeignTemple(access, session, body);
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
             case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : change.module === 'heritage' ? '/ministry/heritage' : change.module === 'tenders' ? '/ministry/tenders' : change.module === 'oversight' ? '/ministry/oversight' : ministryHospitalityUrl }); }

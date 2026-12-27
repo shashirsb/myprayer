@@ -8,6 +8,10 @@ p { margin: 2px 0; }
 .muted { color: #555; }
 table { border-collapse: collapse; width: 100%; }
 thead { display: table-header-group; }
+/* A total row is printed once, at the end of the table, never repeated at the foot of every page where it would read as a page subtotal. */
+tfoot { display: table-row-group; }
+.foot { display: flex; justify-content: space-between; gap: 16px; margin-top: 8px; font-size: 11px; color: #333; }
+@media print { a { color: inherit; text-decoration: none; } }
 tr { break-inside: avoid; }
 th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 th { background: #fbe6e9; }

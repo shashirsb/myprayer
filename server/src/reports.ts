@@ -28,6 +28,8 @@ import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import type { TempleRecord } from './registry.ts';
 import { buildFundReport } from './fund-reports.ts';
 import { buildStayReport, buildDashTemple } from './stay-reports.ts';
+import { buildFoodReport, buildFoodDash } from './food-reports.ts';
+import type { FoodDash, FoodReport, FoodReportData, FoodReportKind } from './food-reports.ts';
 import type { DashTemple, StayReport, StayReportData, StayReportKind } from './stay-reports.ts';
 import type { FundReport, FundReportData, FundReportKind } from './fund-reports.ts';
 
@@ -415,6 +417,13 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     return (await options.registry.list(scope)).filter(t => t.stateScope === a.institution && (!a.jurisdiction || a.jurisdiction === t.jurisdiction));
   }
 
+  const foodData = async (t: { id: string; name: string; registryCode: string }, at: Date, from: string, to: string): Promise<FoodReportData> => {
+    const inst = { institution: t.id };
+    const [coupons, slots, batches, plans, offerings, compliance, entries, changes] = await Promise.all([store.find('coupons', inst, sourceLimit), store.find('slots', inst, sourceLimit), store.find('batches', inst, sourceLimit), store.find('plans', inst, sourceLimit),
+      store.find('offerings', inst, 1000), store.find('foodCompliance', inst, 1000), store.find('kitchenEntries', inst, sourceLimit), store.find('stayChanges', inst, 2000)]);
+    return { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: at.toISOString(), today: istDay(at), coupons, slots, batches, plans, offerings, compliance, entries,
+      changes: changes.filter(c => c.kind === 'online_meal').map(c => ({ kind: c.kind, status: c.status, subject: c.subject, proposedAt: c.proposedAt })), truncated: coupons.length >= sourceLimit };
+  };
   return {
     modules: reportModules,
     // The transaction list (report 1). Refused for Ministry officers: they read aggregates only.
@@ -495,6 +504,36 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const report = buildStayReport(kind, data);
       await store.record(core.event(op, 'allowed', place, t.id, { module: 'accommodation', kind, from, to, rows: report.rows.length }));
       return { report, data, by: people.get(op.actor.personId) ?? 'Staff', facilities: facilityRows.filter(f => f.status === 'active').map(f => ({ id: f.id, name: f.name })), facility: chosen ? { id: chosen.id, name: chosen.name } : null };
+    },
+    // Food and prasada reports (src/food-reports.ts): one read of the temple's own coupons, serving times, batches and registers for a period; temple staff only.
+    async foodReport(session: string, kind: FoodReportKind, from: string, to: string): Promise<{ report: FoodReport; data: FoodReportData; by: string }> {
+      const op = await operation(session, 'reports.food.read');
+      const a = op.actor.assignment;
+      if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      const data = await foodData(t, op.at, from, to);
+      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'prasada-administrator', 'kitchen-lead', 'meal-worker', 'module-supervisor']).catch(() => undefined);
+      const people = new Map<string, string>();
+      for (const list of Object.values(holders ?? {})) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
+      const report = buildFoodReport(kind, data);
+      report.rows = report.rows.map(r => r.map(v => people.get(v) ?? v));
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'prasada', kind, from, to, rows: report.rows.length }));
+      return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
+    },
+    // Food dashboard: the Executive Officer sees the temple; the District Commissioner sees one line per temple in the jurisdiction. Read only.
+    async foodDashboard(session: string): Promise<{ level: 'temple' | 'jurisdiction'; today: string; generatedAt: string; temples: FoodDash[] }> {
+      const op = await operation(session, 'reports.food.dashboard');
+      const a = op.actor.assignment, today = istDay(op.at);
+      if (a && assignmentWorkspace(a.role) === 'ministry') {
+        if (!grantedPermissions(a).some(x => [...ministryReadPermissions, 'registry.approve'].includes(x))) return refuse(op, 'permission_denied', 403);
+        const lines: FoodDash[] = [];
+        for (const t of await templesInScope(op)) if ((await core.moduleOf(t.id, 'prasada')).state === 'active') lines.push(buildFoodDash(await foodData(t, op.at, today, today)));
+        await store.record(core.event(op, 'allowed', { id: a.institution ?? 'ministry', jurisdiction: a.jurisdiction } as never, a.institution ?? 'ministry', { module: 'prasada', dashboard: 'jurisdiction', temples: lines.length }));
+        return { level: 'jurisdiction', today, generatedAt: op.at.toISOString(), temples: lines };
+      }
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'prasada', dashboard: 'temple' }));
+      return { level: 'temple', today, generatedAt: op.at.toISOString(), temples: [buildFoodDash(await foodData(t, op.at, today, today))] };
     },
     // Accommodation dashboard (Phase 5 round 2): the temple's own picture for its Executive Officer, or one line per temple for the District Commissioner. Read only.
     async stayDashboard(session: string): Promise<{ level: 'temple' | 'jurisdiction'; today: string; generatedAt: string; temples: DashTemple[] }> {

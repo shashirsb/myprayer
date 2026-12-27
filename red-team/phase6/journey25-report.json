@@ -1,0 +1,54 @@
+{
+ "ranAt": "2026-12-27T16:12:02.980Z",
+ "results": [
+  {
+   "name": "A1 the Executive Officer asks for the three-step price route",
+   "ok": true
+  },
+  {
+   "name": "A2 the District Commissioner approves it",
+   "ok": true
+  },
+  {
+   "name": "B1 the administrator is offered \"Ask for a price\" with an approval reference and not the short form",
+   "ok": true
+  },
+  {
+   "name": "B2 the latest price-route change on record is approved and says \"Executive Officer, then District Commissioner\" (the administrator's form agrees, B1)",
+   "ok": true
+  },
+  {
+   "name": "C1 a new paid item is added",
+   "ok": true
+  },
+  {
+   "name": "C2 the administrator asks for ₹55 with an order reference",
+   "ok": true
+  },
+  {
+   "name": "C3 the Executive Officer reviews it",
+   "ok": true
+  },
+  {
+   "name": "C4 the District Commissioner approves it (with a reference)",
+   "ok": true
+  },
+  {
+   "name": "C5 the price is approved on the three-step route (₹55.00)",
+   "ok": true
+  },
+  {
+   "name": "D1 the golden people are all there: Meera Rao, Arjun Hegde, Lakshmi Gowda, Ravi Kumar, Kiran Shetty (Kitchen In-Charge) and Devaraj Naik (Distribution Worker)",
+   "ok": true
+  },
+  {
+   "name": "D2 every module opened by earlier phases is still open (5 open: E-tickets, Online Booking, Fund Collection, Accommodation, Food and Prasada)",
+   "ok": true
+  },
+  {
+   "name": "D3 one temple, as handed over from Phase 1 (disposable temples removed)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

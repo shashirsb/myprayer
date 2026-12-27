@@ -28,7 +28,7 @@ export type HospitalityPolicy = {
     // A cleaned room is released as ready only after an inspection by someone other than the cleaner (supervisor or permitted role).
     inspectionRequired: true; maxOutOfServiceDays: number;
   };
-  kitchen: { bestBeforeHours: number; shifts: ('morning' | 'midday' | 'evening')[] };
+  kitchen: { bestBeforeHours: number; shifts: ('morning' | 'midday' | 'evening')[]; checklist: string[] };
   payments: {
     // Online payment orders hold the rooms or places until they expire; a capture arriving after expiry is refunded, never applied.
     orderMinutes: number; currency: 'INR';
@@ -47,7 +47,7 @@ export type HospitalityPolicy = {
     booking: { read: string[]; write: string; checkIn: string; checkOut: string; blockApprove: string };
     coupon: { issue: string[]; fulfil: string; cancel: string[] };
     housekeeping: { read: string[]; work: string; supervise: string; release: string; dispatch: string };
-    kitchen: { read: string[]; stock: string; plan: string[]; wastage: string };
+    kitchen: { read: string[]; stock: string; plan: string[]; wastage: string; quality: string[] };
     accounts: { read: string[]; record: string; approve: string };
     guestId: { capture: string; reveal: string };
     slips: { booking: string[]; coupon: string[]; approveBooking: string; approveCoupon: string };
@@ -60,7 +60,9 @@ export const hospitalityPolicy: HospitalityPolicy = {
   accommodation: { maxNights: 7, advanceDays: 90, maxRoomsPerBooking: 4, refundBeforeArrival: 'full', refundFromArrival: 'none', earlyDepartureRefund: 'none', paymentModes: ['cash', 'upi', 'card'] },
   prasada: { advanceDays: 30, maxPerCoupon: 20, fulfilOnServiceDateOnly: true, refundUnfulfilled: 'before_window_end', paymentModes: ['cash', 'upi', 'card'] },
   housekeeping: { inspectionRequired: true, maxOutOfServiceDays: 30 },
-  kitchen: { bestBeforeHours: 4, shifts: ['morning', 'midday', 'evening'] },
+  kitchen: { bestBeforeHours: 4, shifts: ['morning', 'midday', 'evening'],
+    // Operational release checks (Phase 6, provisional DD-65): each must be ticked by the named verifier; none is a food-safety threshold.
+    checklist: ['Looks as expected', 'Tasted by the verifier', 'Packed and labelled correctly'] },
   payments: { orderMinutes: 15, currency: 'INR' },
   guestId: { fixture: { docTypes: ['synthetic-id-card', 'synthetic-voter-card'], purpose: 'guest_registration', retentionDays: 30, mandatoryAtCheckIn: false } },
   accounts: { accounts: { cashOnHand: 'HSP-1100', settlementReceivable: 'HSP-1300', bank: 'HSP-1200', accommodationIncome: 'HSP-4100', prasadaIncome: 'HSP-4200',
@@ -73,7 +75,7 @@ export const hospitalityPolicy: HospitalityPolicy = {
       // The front desk runs the stay from the booking page (Shashi, 2026-12-15): it sends a named person to clean or repair a room, sends a
       // vacated room to cleaning, and checks a cleaned room and puts it back for the next guest (never a room it cleaned itself).
       dispatch: 'room.checkin' },
-    kitchen: { read: ['meal.shift.read', 'meal.stock.record', 'slot.configure'], stock: 'meal.stock.record', plan: ['meal.stock.record', 'slot.configure'], wastage: 'meal.hygiene.record' },
+    kitchen: { read: ['meal.shift.read', 'meal.stock.record', 'slot.configure'], stock: 'meal.stock.record', plan: ['meal.stock.record', 'slot.configure'], wastage: 'meal.hygiene.record', quality: ['meal.hygiene.record', 'slot.configure'] },
     accounts: { read: ['finance.reconcile', 'adjustment.approve', 'audit.read', 'verify.refunds', 'refund.approve'], record: 'finance.reconcile', approve: 'adjustment.approve' },
     guestId: { capture: 'room.checkin', reveal: 'room.guest.id.reveal' },
     slips: { booking: ['room.booking.write', 'room.checkin'], coupon: ['meal.fulfil', 'ticket.issue'], approveBooking: 'room.block.approve', approveCoupon: 'ticket.reprint.approve' },

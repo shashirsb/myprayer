@@ -1,0 +1,46 @@
+{
+ "ranAt": "2026-12-27T15:48:24.187Z",
+ "results": [
+  {
+   "name": "A0 a paid item is added",
+   "ok": true
+  },
+  {
+   "name": "A1 its price ₹10 is approved",
+   "ok": true
+  },
+  {
+   "name": "A2 its serving time is added",
+   "ok": true
+  },
+  {
+   "name": "B1 the network drops after the order was made: the same request brings back the same coupon (no second coupon, no second payment)",
+   "ok": true
+  },
+  {
+   "name": "B2 the same serving request sent twice serves one packet only",
+   "ok": true
+  },
+  {
+   "name": "B3 the same cancellation sent twice refunds once (₹10.00 for the one unserved packet)",
+   "ok": true
+  },
+  {
+   "name": "C1 after the restart the reversed coupon is in one clear state: either not reversed or reversed, with nothing half done",
+   "ok": true
+  },
+  {
+   "name": "C2 repeating the reversal ends with it recorded exactly once",
+   "ok": true
+  },
+  {
+   "name": "C3 repeating the interrupted serving request serves exactly one packet (not two, not none)",
+   "ok": true
+  },
+  {
+   "name": "C4 the serving time's given count equals the quantity on its coupons less what was released (stock reserved, served and released add up)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,94 @@
+{
+ "ranAt": "2026-12-27T15:45:24.592Z",
+ "results": [
+  {
+   "name": "A1 an item whose batches need a laboratory result is added",
+   "ok": true
+  },
+  {
+   "name": "A2 its serving time is added",
+   "ok": true
+  },
+  {
+   "name": "A3 sugar is received",
+   "ok": true
+  },
+  {
+   "name": "A4 a second person counts it in",
+   "ok": true
+  },
+  {
+   "name": "A5 the plan is made",
+   "ok": true
+  },
+  {
+   "name": "B1 the cook records 20 packets cooked",
+   "ok": true
+  },
+  {
+   "name": "B1b the cashier gives a coupon for 2 packets (201 )",
+   "ok": true
+  },
+  {
+   "name": "B2 serving before the batch is released is refused",
+   "ok": true
+  },
+  {
+   "name": "C1 the cook cannot release their own batch (refused)",
+   "ok": true
+  },
+  {
+   "name": "D1 release with the checklist incomplete is refused",
+   "ok": true
+  },
+  {
+   "name": "D2 release with the laboratory result pending is refused",
+   "ok": true
+  },
+  {
+   "name": "D3 release with a failed laboratory result is refused",
+   "ok": true
+  },
+  {
+   "name": "D4 with every check ticked and the laboratory result passed, the verifier releases it",
+   "ok": true
+  },
+  {
+   "name": "E1 one packet of the coupon is served from the released batch",
+   "ok": true
+  },
+  {
+   "name": "F1 the verifier puts the part-served batch on hold",
+   "ok": true
+  },
+  {
+   "name": "F2 the answer lists the coupon already served from it",
+   "ok": true
+  },
+  {
+   "name": "F3 serving stops at once while the batch is on hold",
+   "ok": true
+  },
+  {
+   "name": "F4 the batch page shows the hold and the investigation form",
+   "ok": true
+  },
+  {
+   "name": "F5 the investigation result is recorded",
+   "ok": true
+  },
+  {
+   "name": "F6 the administrator disposes of the rest of the batch with a reason",
+   "ok": true
+  },
+  {
+   "name": "G1 the trail keeps every step: produced, released, held, investigated, disposed",
+   "ok": true
+  },
+  {
+   "name": "G2 the Executive Officer can open the prasada page after the event",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

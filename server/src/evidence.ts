@@ -37,6 +37,8 @@ const identifier = /^[\w.:@/-]{1,128}$/;
 const identifierFields = ['actor', 'action', 'role', 'assignmentId', 'institution', 'jurisdiction', 'station', 'record', 'corrects', 'correlation', 'policyVersion'] as const;
 const hasSensitiveText = (text: string) => forbiddenValue.some(pattern => pattern.test(text));
 // For request-derived text that must be recorded but may carry a lookalike value: redact instead of failing the request.
+// Free text that staff write into a business record (a hold reason, a closure reason, a concession reference) keeps its letters, Kannada included; only text that looks like an identifier, a card or a phone number is hidden.
+export const redactNote = (text: string, max = 250) => hasSensitiveText(text) ? '[redacted]' : text.slice(0, max);
 export const redactText = (text: string, max = 120) => hasSensitiveText(text) || !/^[\w.:@/ ,-]*$/.test(text) ? '[redacted]' : text.slice(0, max);
 export function assertSafe(input: EvidenceInput) {
   const scan = (value: unknown, path: string, free: boolean) => {

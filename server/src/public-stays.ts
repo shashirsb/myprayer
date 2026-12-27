@@ -93,7 +93,7 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
 
   // Phase 5: a kind of room is offered online only after its own approval (administrator asks, EO approves, DC approves; src/stay-governance.ts). Meals wait for Phase 6.
   const onlineRooms = async (temple: TempleRecord) => testOnlineOpen() && !testStayGate() ? null : new Set(await options.governance.onlineRoomTypes(temple.id));
-  const mealsOpen = () => testOnlineAreas().includes('stays');
+  const mealsOpen = () => true; // each paid item has its own online approval (Phase 6); free items are not online-booking items
 
   return {
     async info(code: string, from: string | null) {
@@ -132,12 +132,22 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
       const temple = await templeOf(code, action);
       const s = await precheck(temple, action, 'meals');
       if (!mealsOpen()) return dc.publicRefuse(action, 'not_available_online', 409, temple);
+      // The phone page nests "lines.0.quantity" names into an object keyed by position, so accept that as well as a list.
+      const basket = Array.isArray(body.lines) ? body.lines : body.lines && typeof body.lines === 'object' ? Object.entries(body.lines as Record<string, unknown>).sort((a, b) => Number(a[0]) - Number(b[0])).map(e => e[1]) : null;
       const quantity = Number(body.quantity);
       const phone = typeof body.phone === 'string' ? body.phone.replace(/[\s-]/g, '') : '';
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
-      const invalid = !requestKey ? 'request_key_required' : !Number.isInteger(quantity) || quantity < 1 || quantity > s.settings.publicMaxCoupons ? 'invalid_quantity' : !phonePattern.test(phone) ? 'phone_required' : null;
+      const invalid = !requestKey ? 'request_key_required' : !basket && (!Number.isInteger(quantity) || quantity < 1 || quantity > s.settings.publicMaxCoupons) ? 'invalid_quantity' : !phonePattern.test(phone) ? 'phone_required' : null;
       if (invalid) return dc.publicRefuse(action, invalid, 400, temple);
       const consentKey = await consentOf(temple, phone, body, s);
+      if (basket) {
+        // A basket of several items: one order, one payment, a coupon for each line.
+        const lines = (basket as Record<string, unknown>[]).map(l => ({ slot: l?.slot, quantity: Number(l?.quantity) }));
+        const o = await options.prasada.issueOrderPublic(publicOp(action), temple, { lines, requestKey: 'web-' + requestKey });
+        for (const c of o.coupons) await mark(temple, 'coupon', c, phone, consentKey);
+        const views = o.coupons.map(couponView);
+        return { order: { number: o.order.orderNumber, totalMinor: o.order.totalMinor }, coupon: views[0]!.id, id: views[0]!.id, number: o.order.orderNumber, status: views[0]!.status, amountMinor: o.order.totalMinor, coupons: views, replayed: o.replayed };
+      }
       const r = await options.prasada.issuePublic(publicOp(action), temple, { slot: body.slot, quantity, requestKey: 'web-' + requestKey });
       await mark(temple, 'coupon', r.coupon, phone, consentKey);
       const marker = (await store.find('publicStays', { targetId: r.coupon.id }, 1))[0];

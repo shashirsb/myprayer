@@ -1,0 +1,38 @@
+{
+ "ranAt": "2026-12-27T15:43:32.212Z",
+ "results": [
+  {
+   "name": "A1 two items with serving times are set up (one has a single portion left)",
+   "ok": true
+  },
+  {
+   "name": "B1 two counters ask for the last portion at the same instant: exactly one gets it, the other is told there is none left",
+   "ok": true
+  },
+  {
+   "name": "B2 the serving time shows room for 1, given 1, served 0, left 0 (reserved stock is not served stock)",
+   "ok": true
+  },
+  {
+   "name": "C1 a basket with one unavailable item is refused as a whole",
+   "ok": true
+  },
+  {
+   "name": "C2 the other item in that basket was not taken (given stays 0)",
+   "ok": true
+  },
+  {
+   "name": "D1 the same order sent twice at the same instant (a double tap) makes one coupon",
+   "ok": true
+  },
+  {
+   "name": "E1 two sessions of the distribution worker (one worker is assigned at the golden temple; two disposable workers are used in the multi-temple journey) serve the same coupon at the same instant: it is served once and the second is refused",
+   "ok": true
+  },
+  {
+   "name": "E2 the serving time shows given 1 and served 1 (stock reserved and served are counted apart)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,62 @@
+{
+ "ranAt": "2026-12-27T15:52:01.328Z",
+ "results": [
+  {
+   "name": "A0 the District Commissioner signs in",
+   "ok": true
+  },
+  {
+   "name": "A1 the shared employee gets the temple selector listing Seven and Eight",
+   "ok": true
+  },
+  {
+   "name": "B1 before anything is approved, no module is open at Seven (\"0 Open\" on a first run; a later run finds it already open)",
+   "ok": true
+  },
+  {
+   "name": "B2 Eight refuses to add a food item while Food is closed there",
+   "ok": true
+  },
+  {
+   "name": "C1 Seven's Executive Officer is offered \"Ask to open\" for Food and Prasada",
+   "ok": true
+  },
+  {
+   "name": "C2 the Executive Officer asks to open Food and Prasada (goes straight to the District Commissioner)",
+   "ok": true
+  },
+  {
+   "name": "C3 the District Commissioner sees Seven's ask and not Eight's",
+   "ok": true
+  },
+  {
+   "name": "C4 the District Commissioner approves Food and Prasada for Seven",
+   "ok": true
+  },
+  {
+   "name": "D1 Food and Prasada is now open at Seven (at least \"1 Open\")",
+   "ok": true
+  },
+  {
+   "name": "D2 Eight stays closed and says what to do (no bare error)",
+   "ok": true
+  },
+  {
+   "name": "D3 Eight still refuses food items after Seven opened",
+   "ok": true
+  },
+  {
+   "name": "D4 Seven can add a food item (it holds food roles as Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "E1 working at Eight, the shared employee's item lands at Eight (setup is allowed before opening, by design) and never at Seven",
+   "ok": true
+  },
+  {
+   "name": "E2 at Eight no coupon can be given while Food is closed there",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

@@ -42,6 +42,10 @@ export async function openOrder(tx: HospitalityTx, target: { kind: 'booking' | '
   if (await tx.insert('payments', order) === 'duplicate') throw new Refusal('payment_already_open', 409);
   return order;
 }
+// The other lines of a multi-item order (they share one payment, held by the lead line).
+async function basketSiblings(tx: HospitalityTx, lead: Coupon) {
+  return (await tx.find('coupons', { institution: lead.institution })).filter(x => x.basket?.orderId === lead.basket?.orderId && x.id !== lead.id);
+}
 // Release what an unpaid booking or coupon holds (failed or expired order). Exactly once: conditional on 'awaiting_payment'.
 async function releaseTarget(tx: HospitalityTx, order: PaymentOrder, reason: string, at: string) {
   if (order.target === 'booking') {
@@ -57,12 +61,22 @@ async function releaseTarget(tx: HospitalityTx, order: PaymentOrder, reason: str
   }
   const c = await tx.get('coupons', order.targetId);
   if (!c || c.status !== 'awaiting_payment') return null;
+  // A basket (several items, one payment): the other lines of the same order are released together with the lead line.
+  let extra = 0;
+  if (c.basket) for (const sib of await basketSiblings(tx, c)) {
+    if (sib.status !== 'awaiting_payment') continue;
+    const sl = (await tx.get('slots', sib.slotId))!;
+    if (!await tx.update('slots', sl.id, { version: sl.version }, { allocated: sl.allocated - sib.quantity, version: sl.version + 1 })) throw new Retry();
+    if (!await tx.update('coupons', sib.id, { version: sib.version, status: 'awaiting_payment' }, { status: 'expired', expired: { at, releasedQuantity: sib.quantity, reason }, version: sib.version + 1,
+      history: [...sib.history, { at, by: 'payment:provider', action: 'expired', detail: { reason } }] })) throw new Retry();
+    extra += sib.quantity;
+  }
   const slot = (await tx.get('slots', c.slotId))!;
   if (!await tx.update('slots', slot.id, { version: slot.version }, { allocated: slot.allocated - c.quantity, version: slot.version + 1 })) throw new Retry();
   const set: Partial<Coupon> = { status: 'expired', expired: { at, releasedQuantity: c.quantity, reason }, version: c.version + 1,
     history: [...c.history, { at, by: 'payment:provider', action: 'expired', detail: { reason } }] };
   if (!await tx.update('coupons', c.id, { version: c.version, status: 'awaiting_payment' }, set)) throw new Retry();
-  return { released: c.quantity };
+  return { released: c.quantity + extra };
 }
 
 export function makeHospitalityPayments(store: HospitalityStore, access: FundAccess, options: PaymentsOptions) {
@@ -171,7 +185,13 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
           const c = (await tx.get('coupons', order.targetId))!;
           const set: Partial<Coupon> = { status: 'reserved', payment: { mode: 'online', source: 'provider', orderId: order.id, amountMinor: order.amountMinor, ...capture }, version: c.version + 1,
             history: [...c.history, { at, by: 'payment:provider', action: 'paid_online' }] };
+          if (c.basket) set.payment = { mode: 'online', source: 'provider', orderId: order.id, amountMinor: c.amountMinor, ...capture };
           if (!await tx.update('coupons', c.id, { version: c.version, status: 'awaiting_payment' }, set, ['paymentExpiresAt'])) throw new Retry();
+          if (c.basket) for (const sib of await basketSiblings(tx, c)) {
+            if (sib.status !== 'awaiting_payment') continue;
+            if (!await tx.update('coupons', sib.id, { version: sib.version, status: 'awaiting_payment' }, { status: 'reserved', payment: { mode: 'online', source: 'provider', orderId: order.id, amountMinor: sib.amountMinor, ...capture }, version: sib.version + 1,
+              history: [...sib.history, { at, by: 'payment:provider', action: 'paid_online' }] }, ['paymentExpiresAt'])) throw new Retry();
+          }
         }
         if (!await tx.update('payments', order.id, { version: order.version }, { status: 'captured', ...capture, version: order.version + 1, updatedAt: at,
           history: [...order.history, { at, by: 'payment:provider', action: 'captured' }] })) throw new Retry();

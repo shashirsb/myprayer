@@ -54,7 +54,7 @@ export async function prasadaWorld() {
   names.set(doneSlot.id, '{slot cooked and closed}');
   const donePlan = (await ok(h.request('/v1/kitchen/plans', w.kitchen, { slot: doneSlot.id, shift: 'morning', plannedQty: 4, menu: [{ ingredient: rice.id, perUnit: 100 }] }))).plan;
   names.set(donePlan.id, '{plan closed}');
-  const doneBatch = (await ok(h.request('/v1/kitchen/batches', w.kitchen, { plan: donePlan.id, quantity: 4 }))).batch; names.set(doneBatch.id, '{batch closed}');
+  const doneBatch = (await ok(h.request('/v1/kitchen/batches', w.kitchen, { plan: donePlan.id, quantity: 4 }))).batch; names.set(doneBatch.id, '{batch closed}'); await w.release(doneBatch);
   const doneCoupon = await coupon('from closed plan', doneSlot.id, 4); await ok(w.fulfil(doneCoupon.id), 200);
   await ok(h.request('/v1/kitchen/plans/close', w.kitchen, { plan: donePlan.id }), 200);
 

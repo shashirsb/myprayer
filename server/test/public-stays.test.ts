@@ -71,6 +71,9 @@ test('public prasada coupon: paid held until capture, free at once, quantity lim
   const { h } = w;
   const k = await w.kitchenSetup('a');
   const code = w.code('a');
+  assert.ok(!(await h.request(`/v1/public/temples/${code}/stays`)).json().meals.slots.some((s: { slot: string }) => s.slot === k.paidSlot.id), 'a paid item is not shown online before its approval');
+  assert.equal((await h.request(`/v1/public/temples/${code}/stays/book-meal`, '', { slot: k.paidSlot.id, quantity: 1, phone: '9876500072', requestKey: rk() })).json().error, 'not_available_online');
+  await w.onlineMeal(k.paidSlot.offeringId);
   const pub = (verb: string, body: object, c = code) => h.request(`/v1/public/temples/${c}/stays/${verb}`, '', body);
   const info = (await h.request(`/v1/public/temples/${code}/stays`)).json();
   assert.ok(info.meals.slots.some((s: { slot: string; priceMinor: number }) => s.slot === k.paidSlot.id && s.priceMinor === 2500));

@@ -2,6 +2,7 @@
 // Identity & Access role decision on the record's own temple, refusals and bounded transaction retries; this file adds the per-temple module
 // gate for the two modules (two-person Ministry decision), rate revisions under the tariff convention, recorded-offline payments and the
 // Ministry aggregates. Every allowed and refused action writes an evidence event on the shared chain, which the outbox forwards to the mart.
+import { activeTariffRoute } from './tariff-route.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { FundRefusal, Retry, dayPattern, fundCore, refPattern, text, uuidPattern } from './fund-core.ts';
@@ -269,6 +270,8 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
         amountMinor: amountMinor!, effectiveFrom: effectiveFrom!, reason: reason!, status: 'pending', pending: true, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), ...synthetic(op) };
       return guarded(op, place!, rate.target, async tx => {
         await activeIn(tx, place!.id, module!, ['not_requested', 'suspended']);
+        // On the governed route a prasada price goes administrator, Executive Officer, District Commissioner (stay governance), never straight to the Executive Officer.
+        if (module === 'prasada' && await activeTariffRoute(tx, place!.id) === 'eo_then_dc') throw new FundRefusal('tariff_route_requires_dc', 409);
         if (await tx.insert('rates', rate) === 'duplicate') throw new FundRefusal('rate_already_pending', 409);
         await tx.append(core.event(op, 'allowed', place!, rate.id, { module: module!, target: rate.target, targetName: redactText(rate.targetName), amountMinor: rate.amountMinor,
           effectiveFrom: rate.effectiveFrom, proposalReason: redactText(reason!) }));
