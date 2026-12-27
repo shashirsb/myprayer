@@ -1,0 +1,29 @@
+PASS A1 the register lists each offering with its first and last serial, count and total 
+FAIL A2 the totals add up: collected minus refunded equals net (17 tickets: 12 seva, 5 darshan) ::null
+PASS A3 darshan and seva are kept apart: the darshan report has no seva line 
+PASS A4 the every-transaction list shows serials, counter, how paid and who recorded each sale 
+FAIL A5 online sales are in the same register as counter sales (online and counter share the report) ::Temple workspace | Reports and analytics | Every transaction | Focused view | ← REPORTS TODAY | Every transaction | Sri Vishnu Saraswathy Temple · 27 Dec 2026 | How it works | Who can help me? | Choos
+FAIL A6 the overview tile says it is after refunds and equals the register's net collection ::tile says ₹5,350.00
+PASS A7 the refund appears in money out with its amount 
+PASS B1 the register downloads as an A4 PDF 
+FAIL B2 the PDF names the temple, the period, the offerings and the totals ::                                                                                                     ಕನಾರ್ಟಕ ಸಕಾರ್ರ
+                                                                              ಹಿಂದೂ ಧಾಮಿರ್ಕ ಸಂಸೆ್ಥಗಳು ಮತು್ತ ಧಮಾರ್ದಾಯ ದತಿ್ತಗಳ ಇಲಾಖೆ
+
+
+Sri Vishnu Saraswathy Temple: collection summary
+Re
+PASS B3 the PDF has lines for the preparer, the accountant and the Executive Officer to sign 
+PASS B4 the A4 print sheet carries the department heading in Kannada and "Prepared by" names the person, not a login 
+FAIL B4b (finding ET-R2, fixed) the downloadable Register PDF carries the Kannada heading in an embedded Kannada font, and the English figures stay readable ::name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+CZZZZZ+NotoSansKannada-Bold          CID TrueType      Identity-H       yes yes yes      8  0
+Helvetica-Bold    
+FAIL B5 the CSV opens in Excel: header row, one row per offering, same totals as the page ::﻿Sri Vishnu Saraswathy Temple (TR-KARNATAKA-000001) collection summary 2026-12-27 to 2026-12-27
+Module,Transaction type,Item,First number,Last number,First day,Last day,Transactions,Quantity,Gross (INR),Cancelled or refunded,Refund (INR),Net collection (INR)
+E-tickets,Seva,Abhisheka,TR-KARNATAKA-000
+PASS B6 the every-transaction PDF paginates (pages numbered, no cut-off rows) 
+PASS C1 the cashier cannot read the collection reports 
+PASS C1 the gate verifier cannot read the collection reports 
+PASS D1 the District Commissioner has a reports page for the district 
+FAIL D2 the District Commissioner opens the temple's E-ticket collection summary (totals only, no individual sales) ::Ministry oversight | Reports and analytics | Collection summary | Focused view | ← Global administration · Choose a temple | ← TEMPLES IN MY AREA | Collection summary | Sri Vishnu Saraswathy Temple · 27 Dec 2026 | How it works | Who can help me? | Choose the module, transaction types and dates. Chec
+11/18 passed
