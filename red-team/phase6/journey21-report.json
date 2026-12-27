@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-27T00:41:13.209Z",
+ "ranAt": "2026-12-27T11:09:22.076Z",
  "results": [
   {
    "name": "N00 the District Commissioner signs in",
@@ -66,6 +66,24 @@
    "ok": true
   },
   {
+   "name": "N27 a cashier sells a paid coupon at the counter (for the reprint and reversal checks)",
+   "ok": true
+  },
+  {
+   "name": "N28 the acting seat, holding the price power, is refused a reprint and a payment reversal: \"not delegable\"",
+   "ok": false,
+   "info": "[403,\"{\\\"error\\\":\\\"permission_denied\\\"}\",403,\"{\\\"error\\\":\\\"permission_denied\\\"}\"]"
+  },
+  {
+   "name": "N29 the acting seat is refused complimentary food (\"not delegable\"), the officer's own seat is given it",
+   "ok": false,
+   "info": "[200,403,\"{\\\"error\\\":\\\"permission_denied\\\"}\",201,\"{\\\"coupons\\\":[{\\\"id\\\":\\\"07d72c1a-64e3-4069-a739-6da005237050\\\",\\\"institution\\\":\\\"kar-tm999809\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"registryCode\\\":\\\"TR-KARNATAKA-000002\\\",\\\"templeName\\\":\"]"
+  },
+  {
+   "name": "N30 the officer's own seat can reprint and reverse (the acts are not simply closed to everyone)",
+   "ok": true
+  },
+  {
    "name": "N11 a ₹6,000 price is above the order's ₹5,000 cap: refused for her, it stays waiting",
    "ok": true
   },
@@ -126,14 +144,14 @@
   "401 https://localhost:8232/temple/workload?approvals=1",
   "401 https://localhost:8232/temple/workload?approvals=1",
   "403 https://localhost:8232/v1/hospitality/rates/decide",
+  "403 https://localhost:8232/v1/prasada/coupons/reprint",
+  "403 https://localhost:8232/v1/prasada/coupons/reverse",
+  "403 https://localhost:8232/v1/prasada/orders",
   "403 https://localhost:8232/v1/hospitality/rates/decide",
   "403 https://localhost:8232/v1/prasada/fulfil",
   "401 https://localhost:8232/v1/prasada/fulfil",
   "403 https://localhost:8232/v1/prasada/fulfil",
   "401 https://localhost:8232/temple/workload?approvals=1",
-  "401 https://localhost:8232/temple",
-  "401 https://localhost:8232/temple",
-  "401 https://localhost:8232/temple",
   "401 https://localhost:8232/temple/workload?approvals=1"
  ]
 }

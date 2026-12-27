@@ -3,7 +3,7 @@
 // only: this record never creates income, never copies the amount into food sales, and a receipt can be linked to one live service at a time (no duplicate recognition). If the service is
 // cancelled the Executive Officer moves the sponsorship to another sponsored serving or releases it (any refund of the donation is a Fund Collection correction, not done here).
 import { randomUUID } from 'node:crypto';
-import { redactText } from './evidence.ts';
+import { redactNote, redactText } from './evidence.ts';
 import { Refusal, Retry, hospitalityCore, keyPattern, text, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess } from './fund-core.ts';
@@ -69,7 +69,7 @@ export function makeFoodSponsorship(store: HospitalityStore, access: FundAccess,
         if ((await tx.find('mealSponsors', { institution: temple.id, receiptId: receipt.id, live: true })).length) throw new Refusal('receipt_already_linked', 409);
         const doc: MealSponsorship = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, slotId: slot.id, offeringId: slot.offeringId, offeringName: slot.offeringName, date: slot.date, requestKey: requestKey!,
           receiptId: receipt.id, receiptNumber: receipt.number, fundId: receipt.fund.id, fundName: receipt.fund.name, amountMinor, donorKind: receipt.donorKind, ...(receipt.donorKind === 'named' ? { donorDisplay: receipt.donorDisplay } : {}),
-          status: 'linked', live: true, linkedBy: op.actor.personId, linkedAt: at, reason: redactText(reason!), history: [hist(op.actor.personId, at, 'linked', { receipt: receipt.number })], version: 1, ...synthetic(op) };
+          status: 'linked', live: true, linkedBy: op.actor.personId, linkedAt: at, reason: redactNote(reason!), history: [hist(op.actor.personId, at, 'linked', { receipt: receipt.number })], version: 1, ...synthetic(op) };
         if (await tx.insert('mealSponsors', doc) === 'duplicate') throw new Refusal('receipt_already_linked', 409);
         await tx.append(event(op, 'allowed', place, doc.id, { slot: slot.id, receipt: receipt.number, amountMinor, donorKind: receipt.donorKind }));
         return { sponsorship: view(doc, slot), replayed: false };
@@ -91,7 +91,7 @@ export function makeFoodSponsorship(store: HospitalityStore, access: FundAccess,
         if (!links.length) throw new Refusal('nothing_to_review', 409);
         if (fresh.status === 'closed' && servedOf(fresh) === 0) throw new Refusal('service_cancelled_move_or_release', 409);
         const served = servedOf(fresh);
-        for (const l of links) if (!await tx.update('mealSponsors', l.id, { version: l.version }, { status: 'reviewed' as const, reviewed: { by: op.actor.personId, at, served, note: redactText(note!) }, version: l.version + 1, history: [...l.history, hist(op.actor.personId, at, 'reviewed', { served })] })) throw new Retry();
+        for (const l of links) if (!await tx.update('mealSponsors', l.id, { version: l.version }, { status: 'reviewed' as const, reviewed: { by: op.actor.personId, at, served, note: redactNote(note!) }, version: l.version + 1, history: [...l.history, hist(op.actor.personId, at, 'reviewed', { served })] })) throw new Retry();
         await tx.append(event(op, 'allowed', place, slot.id, { slot: slot.id, sponsorships: links.length, served }));
         return { slot: slot.id, reviewed: links.length, served };
       });
@@ -114,9 +114,9 @@ export function makeFoodSponsorship(store: HospitalityStore, access: FundAccess,
         const cur = (await tx.get('mealSponsors', link.id))!;
         if (cur.status !== 'linked') throw new Refusal('not_linked', 409);
         const next: MealSponsorship = { ...cur, id: randomUUID(), slotId: target.id, offeringId: target.offeringId, offeringName: target.offeringName, date: target.date, requestKey: 'mv-' + randomUUID(), status: 'linked', live: true,
-          linkedBy: op.actor.personId, linkedAt: at, reason: redactText(why!), movedFrom: cur.id, history: [hist(op.actor.personId, at, 'moved_here', { from: cur.slotId })], version: 1 };
+          linkedBy: op.actor.personId, linkedAt: at, reason: redactNote(why!), movedFrom: cur.id, history: [hist(op.actor.personId, at, 'moved_here', { from: cur.slotId })], version: 1 };
         delete next.reviewed; delete next.movedTo; delete next.released;
-        if (!await tx.update('mealSponsors', cur.id, { version: cur.version }, { status: 'moved' as const, movedTo: { sponsorship: next.id, slot: target.id, by: op.actor.personId, at, reason: redactText(why!) }, version: cur.version + 1,
+        if (!await tx.update('mealSponsors', cur.id, { version: cur.version }, { status: 'moved' as const, movedTo: { sponsorship: next.id, slot: target.id, by: op.actor.personId, at, reason: redactNote(why!) }, version: cur.version + 1,
           history: [...cur.history, hist(op.actor.personId, at, 'moved', { to: target.id })] }, ['live'])) throw new Retry();
         if (await tx.insert('mealSponsors', next) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, next.id, { from: cur.slotId, to: target.id, receipt: cur.receiptNumber }));
@@ -135,7 +135,7 @@ export function makeFoodSponsorship(store: HospitalityStore, access: FundAccess,
       return guarded(op, place, link.id, async tx => {
         const cur = (await tx.get('mealSponsors', link.id))!;
         if (cur.status !== 'linked') throw new Refusal('not_linked', 409);
-        if (!await tx.update('mealSponsors', cur.id, { version: cur.version }, { status: 'released' as const, released: { by: op.actor.personId, at, reason: redactText(why!) }, version: cur.version + 1,
+        if (!await tx.update('mealSponsors', cur.id, { version: cur.version }, { status: 'released' as const, released: { by: op.actor.personId, at, reason: redactNote(why!) }, version: cur.version + 1,
           history: [...cur.history, hist(op.actor.personId, at, 'released')] }, ['live'])) throw new Retry();
         await tx.append(event(op, 'allowed', place, cur.id, { receipt: cur.receiptNumber, released: true }));
         return { sponsorship: cur.id };

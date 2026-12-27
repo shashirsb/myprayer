@@ -3602,7 +3602,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, reply.status, reply.body);
       }
       if (hospitality && path && Object.hasOwn(hospitalityRoutes, path)) {
-        const reply = await hospitalityRoutes[path](hospitality, session, await json(req));
+        // Phase 6 round 3: a food, kitchen, stay or payment request that names another temple than the one the session works in is refused, never silently done at the working temple.
+        const hospitalityBody = await json(req); if (/^\/v1\/(prasada|kitchen|food|hospitality|accommodation)\//.test(path)) await refuseForeignTemple(access, session, hospitalityBody);
+        const reply = await hospitalityRoutes[path](hospitality, session, hospitalityBody);
         // Governance records open in the workspace of whoever acted: the temple's board or the Ministry's case work.
         if (typeof reply.body.drawerUrl === 'string' && reply.body.drawerUrl.startsWith('@governance/')) {
           const [kind, id] = reply.body.drawerUrl.slice('@governance/'.length).split('/');

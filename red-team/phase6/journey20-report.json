@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T23:05:53.364Z",
+ "ranAt": "2026-12-27T11:16:50.624Z",
  "results": [
   {
    "name": "meals: opens on screen and downloads as CSV with a header row",
@@ -54,11 +54,11 @@
    "ok": true
   },
   {
-   "name": "orders (en): the PDF has 2 page(s), carries the temple name and code and is not blank",
+   "name": "orders (en): the PDF has 3 page(s), carries the temple name and code and is not blank",
    "ok": true
   },
   {
-   "name": "orders (kn): the PDF has 2 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "name": "orders (kn): the PDF has 3 page(s), carries the temple name and code, Kannada letters and is not blank",
    "ok": true
   },
   {
@@ -114,11 +114,11 @@
    "ok": true
   },
   {
-   "name": "shelf (en): the PDF has 2 page(s), carries the temple name and code and is not blank",
+   "name": "shelf (en): the PDF has 3 page(s), carries the temple name and code and is not blank",
    "ok": true
   },
   {
-   "name": "shelf (kn): the PDF has 2 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "name": "shelf (kn): the PDF has 3 page(s), carries the temple name and code, Kannada letters and is not blank",
    "ok": true
   },
   {
@@ -259,6 +259,67 @@
   },
   {
    "name": "R8 kind-of-service report: coupon counts add up to all coupons in the database",
+   "ok": true
+  },
+  {
+   "name": "R9 meals: one row for each serving time; \"given on coupons\" and \"counted at the door\" add up to the records",
+   "ok": true
+  },
+  {
+   "name": "R10 annadanam: one row for each open or token sitting, people counted equal the stored head counts",
+   "ok": true
+  },
+  {
+   "name": "R11 quality: one row for each batch that is not simply released, with the stored release state",
+   "ok": true
+  },
+  {
+   "name": "R12 shelf life: one row for each item, with the approved hours from the item record",
+   "ok": true
+  },
+  {
+   "name": "R13 closures: one row for each closed serving time, and the coupons cancelled add up",
+   "ok": true
+  },
+  {
+   "name": "R14 online: one row for each paid item, \"On\" exactly where the item record says approved and not suspended",
+   "ok": true
+  },
+  {
+   "name": "R15 compliance: one row for each active registration or licence, with its stored check result",
+   "ok": true
+  },
+  {
+   "name": "R16 kitchen entry register: one row for each entry in the period",
+   "ok": true
+  },
+  {
+   "name": "R17 limits: one row for each item that has a daily limit, with the stored limit",
+   "ok": true
+  },
+  {
+   "name": "R18 exceptions: one row for each uncollected coupon not yet re-issued, and none for batches that reconcile",
+   "ok": true
+  },
+  {
+   "name": "R19 ministry summary: serving times, free and paid coupons, meals given and batches cooked equal the records",
+   "ok": true
+  },
+  {
+   "name": "R20 CSV equals the screen for all 19 reports: same rows, same values, same totals",
+   "ok": false,
+   "info": "[[\"orders\",47,47],[\"uncollected\",1,1],[\"refunds\",10,10]]"
+  },
+  {
+   "name": "R21 all 19 reports open for the Executive Officer and the Prasada Administrator",
+   "ok": true
+  },
+  {
+   "name": "R22 the District Commissioner is refused all 19 (temple reports are for the temple), and the cashier and the Distribution Worker get the same answer for all 19 as for one",
+   "ok": true
+  },
+  {
+   "name": "R23 every column head of all 19 Kannada reports is in Kannada",
    "ok": true
   }
  ],

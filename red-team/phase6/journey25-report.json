@@ -1,0 +1,59 @@
+{
+ "ranAt": "2026-12-27T11:17:44.500Z",
+ "results": [
+  {
+   "name": "A1 the Executive Officer asks for the three-step price route",
+   "ok": true
+  },
+  {
+   "name": "A2 the District Commissioner approves it",
+   "ok": true
+  },
+  {
+   "name": "B1 the administrator is offered \"Ask for a price\" with an approval reference and not the short form",
+   "ok": true
+  },
+  {
+   "name": "B2 the stored setting says the price route has three steps",
+   "ok": false,
+   "info": "{}"
+  },
+  {
+   "name": "C1 a new paid item is added",
+   "ok": true
+  },
+  {
+   "name": "C2 the administrator asks for ₹55 with an order reference",
+   "ok": true
+  },
+  {
+   "name": "C3 the Executive Officer reviews it",
+   "ok": true
+  },
+  {
+   "name": "C4 the District Commissioner approves it",
+   "ok": false,
+   "info": "{\"missing\":[],\"posts\":[]}"
+  },
+  {
+   "name": "C5 the price is approved on the three-step route (₹55.00)",
+   "ok": false,
+   "info": "null"
+  },
+  {
+   "name": "D1 the golden people are all there: Meera Rao, Arjun Hegde, Lakshmi Gowda, Ravi Kumar, Kiran Shetty (Kitchen In-Charge) and Devaraj Naik (Distribution Worker)",
+   "ok": true
+  },
+  {
+   "name": "D2 every module opened by earlier phases is still open (E-tickets, Online Booking, Fund Collection, Accommodation, Food and Prasada)",
+   "ok": false,
+   "info": "Skip to content Menu mytempleModulesTemple workspace Sri Vishnu Saraswathy TempleExecutive officer 2026-12-27 (IST)Meera RaoExecutive officer · Sri Vishnu Saraswathy TempleOrg chart × Meera RaoSri Vishnu Saraswathy Temple Your jobs Executive officerSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart ! Pending approvals× No approvals waiting f"
+  },
+  {
+   "name": "D3 one temple, as handed over from Phase 1 (disposable temples removed)",
+   "ok": false,
+   "info": "0"
+  }
+ ],
+ "errors": []
+}

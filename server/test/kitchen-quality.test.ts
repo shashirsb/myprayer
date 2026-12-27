@@ -235,3 +235,16 @@ test('reports: nineteen food reports read, reconcile the batch to the unit, hide
   assert.equal(r.unexplained, 0);
   assert.equal(r.produced, r.freeServed + r.paidServed + r.headcount + r.wasted + r.rejected + r.available);
 });
+
+test('quality: a hold reason written in Kannada, with brackets, is kept as written (not replaced by "[redacted]"); an identifier-like text is still hidden', async () => {
+  const { w, k, produce } = await world();
+  const b = await produce(10); await w.release(b);
+  const c1 = (await w.ok(w.issue(k.freeSlot.id, 1))).coupon; await w.ok(w.fulfil(c1.id, 1), 200);
+  const reason = 'ವಾಸನೆ ಬರುತ್ತಿದೆ (ಅಡುಗೆಯವರು ತಿಳಿಸಿದ್ದಾರೆ)';
+  const held = await w.ok(quality(w, await w.verifier(), { batch: b.id, action: 'hold', reason }), 200);
+  assert.equal(held.batch.quality.holdReason, reason);
+  assert.equal(held.batch.quality.trail.find((t: { action: string }) => t.action === 'hold').reason, reason);
+  const b2 = await produce(10); await w.release(b2);
+  const hidden = await w.ok(quality(w, await w.verifier(), { batch: b2.id, action: 'hold', reason: 'Worker quoted Aadhaar 1234 5678 9012 in the note' }), 200);
+  assert.equal(hidden.batch.quality.holdReason, '[redacted]');
+});

@@ -8,7 +8,7 @@
 // coupon is refused (`already_fulfilled`). Cancellation releases the unfulfilled quantity once. Every issue, fulfilment and cancellation is
 // kept in the coupon's history and on the evidence chain, allowed or refused.
 import { createHash, randomUUID } from 'node:crypto';
-import { redactText } from './evidence.ts';
+import { redactNote, redactText } from './evidence.ts';
 import { Refusal, Retry, addDays, codePattern, daysBetween, hospitalityCore, istInstant, keyPattern, text, timePattern, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { TempleRecord } from './registry.ts';
@@ -121,7 +121,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const fresh = (await tx.get('slots', slot!.id))!;
         if (capacity < fresh.allocated) throw new Refusal('capacity_below_allocated', 409, { allocated: fresh.allocated });
         const at = tx.now().toISOString();
-        const set = { capacity, status, version: fresh.version + 1, history: [...fresh.history, history(op, at, 'stock_recorded', { from: fresh.capacity, capacity, status, reason: redactText(reason!) })] };
+        const set = { capacity, status, version: fresh.version + 1, history: [...fresh.history, history(op, at, 'stock_recorded', { from: fresh.capacity, capacity, status, reason: redactNote(reason!) })] };
         if (!await tx.update('slots', fresh.id, { version: fresh.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { fromCapacity: fresh.capacity, capacity, status, allocated: fresh.allocated, reason: redactText(reason!) }));
         return { ...fresh, ...set };
@@ -175,7 +175,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       if (invalid) return refuse(op, invalid, invalid === 'offering_not_found' ? 404 : 400, place, undefined, { field: invalid });
       return guarded(op, place, offering!.id, async tx => {
         await activeIn(tx, temple.id, 'prasada', ['not_requested', 'suspended']);
-        const set = { shelfLife: { hours, reference: redactText(reference!), status: 'proposed' as const, proposedBy: op.actor.personId, proposedAt: tx.now().toISOString() } };
+        const set = { shelfLife: { hours, reference: redactNote(reference!), status: 'proposed' as const, proposedBy: op.actor.personId, proposedAt: tx.now().toISOString() } };
         if (!await tx.update('offerings', offering!.id, {}, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place, offering!.id, { hours, reference: redactText(reference!) }));
         return { ...offering!, ...set };
@@ -193,7 +193,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const invalid = !decision ? 'invalid_decision' : !reason ? 'reason_required' : current?.status !== 'proposed' ? 'nothing_to_decide' : current.proposedBy === op.actor.personId ? 'self_approval_refused' : null;
       if (invalid) return refuse(op, invalid, 409, place!, offering!.id, { field: invalid });
       return guarded(op, place!, offering!.id, async tx => {
-        const set = { shelfLife: { ...current!, status: decision === 'approve' ? 'approved' as const : 'rejected' as const, decidedBy: op.actor.personId, decidedAt: tx.now().toISOString(), decisionReason: redactText(reason!) } };
+        const set = { shelfLife: { ...current!, status: decision === 'approve' ? 'approved' as const : 'rejected' as const, decidedBy: op.actor.personId, decidedAt: tx.now().toISOString(), decisionReason: redactNote(reason!) } };
         if (!await tx.update('offerings', offering!.id, {}, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, offering!.id, { decision: decision!, hours: current!.hours }));
         return { ...offering!, ...set };
@@ -291,7 +291,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (payment) await postPayment(tx, 'prasada', coupon, amountMinor, payment.mode, op.actor.personId, now);
         await tx.append(event(op, 'allowed', place, coupon.id, { number: coupon.number, series, seq, slot: fresh.id, offering: offering.id, kind: offering.kind, date: fresh.date, quantity,
           charge: offering.charge, amountMinor, ...(rate ? { rateId: rate.id } : {}), allocatedAfter: fresh.allocated + quantity, capacity: fresh.capacity,
-          ...(payment ? { paymentMode: payment.mode, paymentSource: payment.source, ...(payment.reference ? { paymentReference: redactText(payment.reference) } : {}) } : {}),
+          ...(payment ? { paymentMode: payment.mode, paymentSource: payment.source, ...(payment.reference ? { paymentReference: redactNote(payment.reference) } : {}) } : {}),
           ...(coupon.payment?.mode === 'online' ? { paymentMode: 'online', paymentSource: 'provider', paymentOrder: coupon.payment.orderId } : {}),
           ...(station ? { counter: station } : {}), shift: shiftOf(op.actor.assignment?.shift, now), businessDay: today, policy: policy.version }));
         return { coupon, replayed: false };
@@ -353,7 +353,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           if (l.entitlement.length < 4 || l.entitlement.length > 64) throw new Refusal('entitlement_required', 400, { offering: offering.name, field: 'entitlement' });
           const used = (await tx.find('coupons', { institution: temple.id, offeringId: offering.id })).filter(c => c.entitlement?.reference === l.entitlement && c.status !== 'cancelled');
           if (!comp && used.length) throw new Refusal('entitlement_already_used', 409, { offering: offering.name, number: used[0]!.number });
-          entitlement = { kind: comp ? 'complimentary' : 'seva', reference: redactText(l.entitlement), ...(comp ? { valueMinor: unit * l.quantity } : {}) };
+          entitlement = { kind: comp ? 'complimentary' : 'seva', reference: redactNote(l.entitlement), ...(comp ? { valueMinor: unit * l.quantity } : {}) };
           if (comp) unit = 0;
         }
         picked.push({ slot, offering, quantity: l.quantity, unit, ...(rate && !entitlement?.valueMinor && entitlement?.kind !== 'complimentary' ? { rateId: rate.id } : {}), ...(entitlement ? { entitlement } : {}) });
@@ -429,7 +429,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const cur = (await tx.get('coupons', coupon.id))!, at = tx.now().toISOString();
         if (cur.status === 'cancelled' || cur.status === 'expired') throw new Refusal('coupon_not_printable', 409, { number: cur.number });
         const n = (cur.reprints?.length ?? 0) + 1;
-        const set = { reprints: [...(cur.reprints ?? []), { n, at, by: op.actor.personId, reason: redactText(reason!) }], version: cur.version + 1, history: [...cur.history, history(op, at, 'reprinted', { n })] };
+        const set = { reprints: [...(cur.reprints ?? []), { n, at, by: op.actor.personId, reason: redactNote(reason!) }], version: cur.version + 1, history: [...cur.history, history(op, at, 'reprinted', { n })] };
         if (!await tx.update('coupons', cur.id, { version: cur.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place, cur.id, { number: cur.number, reprint: n, newRevenueMinor: 0, reason: redactText(reason!) }));
         return { coupon: { ...cur, ...set } as Coupon };
@@ -448,7 +448,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (cur.paymentReversed) throw new Refusal('already_reversed', 409, { number: cur.number });
         const open = cur.status === 'reserved' || cur.status === 'partially_fulfilled', released = open ? cur.quantity - cur.fulfilledQuantity : 0;
         if (released) { const slot = (await tx.get('slots', cur.slotId))!; if (!await tx.update('slots', slot.id, { version: slot.version }, { allocated: slot.allocated - released, version: slot.version + 1 })) throw new Retry(); }
-        const set = { paymentReversed: { at, by: op.actor.personId, reason: redactText(reason!), amountMinor: cur.amountMinor, servedQuantity: cur.fulfilledQuantity, releasedQuantity: released }, ...(open ? { status: 'cancelled' as const, cancelled: { at, by: op.actor.personId, reason: 'Payment reversed: ' + redactText(reason!), releasedQuantity: released, refundDueMinor: 0, cause: 'duplicate_payment' as CancelCause, policy: 'food-cancel-v1' } } : {}),
+        const set = { paymentReversed: { at, by: op.actor.personId, reason: redactNote(reason!), amountMinor: cur.amountMinor, servedQuantity: cur.fulfilledQuantity, releasedQuantity: released }, ...(open ? { status: 'cancelled' as const, cancelled: { at, by: op.actor.personId, reason: 'Payment reversed: ' + redactNote(reason!), releasedQuantity: released, refundDueMinor: 0, cause: 'duplicate_payment' as CancelCause, policy: 'food-cancel-v1' } } : {}),
           version: cur.version + 1, history: [...cur.history, history(op, at, 'payment_reversed', { amountMinor: cur.amountMinor, served: cur.fulfilledQuantity, released })] };
         if (!await tx.update('coupons', cur.id, { version: cur.version }, set)) throw new Retry();
         await postRefundDue(tx, 'prasada', cur, cur.amountMinor, op.actor.personId, now);
@@ -545,7 +545,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (!await tx.update('coupons', current.id, { version: current.version }, set)) throw new Retry();
         if (refundDueMinor) await postRefundDue(tx, 'prasada', current, refundDueMinor, op.actor.personId, now);
         await tx.append(event(op, 'allowed', place, current.id, { number: current.number, releasedQuantity: released, refundDueMinor, fulfilledQuantity: current.fulfilledQuantity, slot: slot.id,
-          reason: redactText(reason!), cause, committed, businessDay: istDay(now) }));
+          reason: redactNote(reason!), cause, committed, businessDay: istDay(now) }));
         return { coupon: { ...current, ...set } as Coupon, replayed: false };
       });
       if (!done.replayed && done.coupon.cancelled?.refundDueMinor && done.coupon.payment?.mode === 'online') await hooks.onCancelled?.(done.coupon);
@@ -576,7 +576,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           released += qty; refundMinor += refund; if (c.charge === 'paid') paid++; else free++;
         }
         if (!await tx.update('slots', slot.id, { version: slot.version }, { status: 'closed' as const, allocated: Math.max(slot.allocated - released, 0), version: slot.version + 1,
-          history: [...slot.history, history(op, at, 'closed', { reason: redactText(reason), cause })] })) throw new Retry();
+          history: [...slot.history, history(op, at, 'closed', { reason: redactNote(reason), cause })] })) throw new Retry();
         await tx.append(event(op, 'allowed', place, slot.id, { slot: slot.id, cancelledCoupons: coupons.length, paid, free, releasedQuantity: released, refundDueMinor: refundMinor, cause, reason: redactText(reason) }));
         return { slot: slot.id, cancelled: coupons.length, paid, free, releasedQuantity: released, refundDueMinor: refundMinor };
       });

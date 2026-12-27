@@ -1,0 +1,82 @@
+{
+ "ranAt": "2026-12-27T10:30:50.261Z",
+ "results": [
+  {
+   "name": "S1 a paid item sold online and a free item are set up",
+   "ok": true
+  },
+  {
+   "name": "A1 the counter cashier and an online devotee ask for the last portion at the same instant: exactly one gets it",
+   "ok": true
+  },
+  {
+   "name": "A2 two online devotees ask for the last portion at the same instant: one is held, the other is told there is none left, nothing is oversold",
+   "ok": true
+  },
+  {
+   "name": "A3a the first online devotee holds the last portion and owes ₹25.00",
+   "ok": true
+  },
+  {
+   "name": "A3b the hold ends: the coupon expires and the portion goes back on sale",
+   "ok": true
+  },
+  {
+   "name": "A3c a second devotee now takes the portion",
+   "ok": true
+  },
+  {
+   "name": "A3d the late payment of the first devotee does not give a second allocation: the coupon stays expired, the second devotee keeps the portion",
+   "ok": true
+  },
+  {
+   "name": "A3e the late payment is held as money owed back, never income: no new sale in the books, one entry crediting \"Refunds payable\", and the order says refund pending",
+   "ok": true
+  },
+  {
+   "name": "A4a a batch is cooked, counted in, and released by someone other than the cook",
+   "ok": true
+  },
+  {
+   "name": "A4b the hold is accepted; every serve either completed or was refused, and the served count of the batch equals the serves that completed",
+   "ok": true
+  },
+  {
+   "name": "A4c once the batch is on hold, further serving from it is refused safely",
+   "ok": true
+  },
+  {
+   "name": "B1 the provider does not answer: one order of ₹50.00 for both items, both lines wait for payment, nothing can be served, nothing taken",
+   "ok": true
+  },
+  {
+   "name": "B1b a pending coupon is refused at the serving point",
+   "ok": true
+  },
+  {
+   "name": "B2 the provider reports failure: both coupons are released together and both serving times get their places back",
+   "ok": true
+  },
+  {
+   "name": "B3 after the provider recovers a retry succeeds; the same provider message sent twice and a second capture change nothing: both coupons reserved once, one set of books",
+   "ok": true
+  },
+  {
+   "name": "B3b the money is recorded once, as one entry of ₹50.00 to income, whatever the number of messages",
+   "ok": true
+  },
+  {
+   "name": "B4 a payment message with the wrong amount does not confirm either coupon",
+   "ok": true
+  },
+  {
+   "name": "B5 a payment that arrives after the hold ended for a two-item order: both coupons stay expired, no place is taken, no income is recorded",
+   "ok": true
+  },
+  {
+   "name": "B6 the places of both items are what the one confirmed order holds, nothing more",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

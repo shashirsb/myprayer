@@ -9,7 +9,7 @@
 // The kitchen entry register is lightweight and optional: who entered the kitchen, when, why, under which supervisor, with an acknowledgement or exception.
 // It holds no biometric data. When the approver switches `kitchenEntryRequired` on, cooking a batch needs an open entry for the cook; off, it never obstructs.
 import { createHash, randomUUID } from 'node:crypto';
-import { redactText } from './evidence.ts';
+import { redactNote, redactText } from './evidence.ts';
 import { Refusal, Retry, hospitalityCore, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess } from './fund-core.ts';
@@ -87,7 +87,7 @@ export function makeFoodCompliance(store: HospitalityStore, access: FundAccess, 
       const invalid = !decision ? 'invalid_decision' : !note ? 'reason_required' : doc!.verification !== 'unverified' ? 'already_decided' : !held ? 'evidence_missing' : null;
       if (invalid) return refuse(op, invalid, invalid === 'already_decided' || invalid === 'evidence_missing' ? 409 : 400, place!, doc!.id, { field: invalid });
       return guarded(op, place!, doc!.id, async tx => {
-        const set = { verification: decision!, verifiedBy: op.actor.personId, verifiedAt: tx.now().toISOString(), verificationNote: redactText(note!), version: doc!.version + 1 };
+        const set = { verification: decision!, verifiedBy: op.actor.personId, verifiedAt: tx.now().toISOString(), verificationNote: redactNote(note!), version: doc!.version + 1 };
         if (!await tx.update('foodCompliance', doc!.id, { version: doc!.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, doc!.id, { decision: decision!, number: doc!.number }));
         return { ...doc!, ...set };
@@ -157,7 +157,7 @@ export function makeFoodCompliance(store: HospitalityStore, access: FundAccess, 
       return guarded(op, place, temple.id, async tx => {
         const [current] = await tx.find('foodSettings', { institution: temple.id });
         const at = tx.now().toISOString();
-        const next: FoodSettings = { id: current?.id ?? temple.id, institution: temple.id, jurisdiction: temple.jurisdiction, enforces: enforces!, kitchenEntryRequired: required, version: (current?.version ?? 0) + 1, updatedBy: op.actor.personId, updatedAt: at, reason: redactText(why!), ...synthetic(op) };
+        const next: FoodSettings = { id: current?.id ?? temple.id, institution: temple.id, jurisdiction: temple.jurisdiction, enforces: enforces!, kitchenEntryRequired: required, version: (current?.version ?? 0) + 1, updatedBy: op.actor.personId, updatedAt: at, reason: redactNote(why!), ...synthetic(op) };
         if (current) { if (!await tx.update('foodSettings', current.id, { version: current.version }, next)) throw new Retry(); } else if (await tx.insert('foodSettings', next) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, next.id, { enforces: enforces!, kitchenEntryRequired: required, fromEnforces: current?.enforces ?? 'none', fromEntryRequired: current?.kitchenEntryRequired ?? false, reason: redactText(why!) }));
         return next;
@@ -174,7 +174,7 @@ export function makeFoodCompliance(store: HospitalityStore, access: FundAccess, 
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
       const at = op.at.toISOString();
       const doc = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, who: who!, whoKind, ...(personId ? { personId } : {}), purpose: purpose!, supervisorId: op.actor.personId, enteredAt: at, day: istDay(op.at),
-        acknowledged: body.acknowledged === true || body.acknowledged === 'on' || body.acknowledged === 'true', ...(body.exception ? { exception: redactText(String(body.exception).slice(0, 200)) } : {}), recordedBy: op.actor.personId, version: 1, ...synthetic(op) };
+        acknowledged: body.acknowledged === true || body.acknowledged === 'on' || body.acknowledged === 'true', ...(body.exception ? { exception: redactNote(String(body.exception).slice(0, 200)) } : {}), recordedBy: op.actor.personId, version: 1, ...synthetic(op) };
       return guarded(op, place, doc.id, async tx => {
         if (await tx.insert('kitchenEntries', doc) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, doc.id, { whoKind, purpose: redactText(purpose!) }));

@@ -5,7 +5,7 @@
 //     produced = served + wasted (nothing left on hand), and served from batches = coupons served for the slot.
 // Slots without a plan keep the earlier behaviour (capacity set by stock records, no batch tracking).
 import { randomUUID } from 'node:crypto';
-import { redactText } from './evidence.ts';
+import { redactNote, redactText } from './evidence.ts';
 import { Refusal, Retry, codePattern, hospitalityCore, istInstant, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
@@ -106,7 +106,7 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
       if (invalid) return refuse(op, invalid, 400, place!, ingredient!.id, { field: invalid });
       const lot: StockLot = { id: randomUUID(), institution: ingredient!.institution, jurisdiction: ingredient!.jurisdiction, ingredientId: ingredient!.id, ingredientName: ingredient!.name,
         unit: ingredient!.unit, lotCode: lotCode!, supplier: supplier!, receivedQty: quantity, remaining: quantity, expiresOn: expiresOn!, receivedBy: op.actor.personId,
-        receivedAt: op.at.toISOString(), version: 1, status: 'available', usage: [], ...(sourceReference ? { sourceReference: redactText(sourceReference), ackRequired: true as const } : {}), ...synthetic(op) };
+        receivedAt: op.at.toISOString(), version: 1, status: 'available', usage: [], ...(sourceReference ? { sourceReference: redactNote(sourceReference), ackRequired: true as const } : {}), ...synthetic(op) };
       return guarded(op, place!, lot.id, async tx => {
         if (await tx.insert('lots', lot) === 'duplicate') throw new Refusal('lot_already_received', 409);
         await tx.append(event(op, 'allowed', place!, lot.id, { ingredient: lot.ingredientId, lotCode: lot.lotCode, quantity, unit: lot.unit, expiresOn: lot.expiresOn, supplier: redactText(lot.supplier) }));
@@ -126,7 +126,7 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         const fresh = (await tx.get('lots', lot.id))!;
         if (fresh.acknowledgement) throw new Refusal('already_acknowledged', 409);
         if (counted !== fresh.receivedQty) throw new Refusal('count_differs', 409, { received: fresh.receivedQty, counted });
-        const at = tx.now().toISOString(), set = { acknowledgement: { by: op.actor.personId, at, counted, note: redactText(note!) }, version: fresh.version + 1 };
+        const at = tx.now().toISOString(), set = { acknowledgement: { by: op.actor.personId, at, counted, note: redactNote(note!) }, version: fresh.version + 1 };
         if (!await tx.update('lots', fresh.id, { version: fresh.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place, fresh.id, { lotCode: fresh.lotCode, counted, source: fresh.sourceReference }));
         return { ...fresh, ...set };
@@ -194,7 +194,7 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         const slot = (await tx.get('slots', fresh.slotId))!;
         if (!await tx.update('plans', fresh.id, { version: fresh.version }, { plannedQty, version: fresh.version + 1 })) throw new Retry();
         if (!await tx.update('slots', slot.id, { version: slot.version }, { capacity: Math.max(slot.capacity, plannedQty), version: slot.version + 1,
-          history: [...slot.history, { at: tx.now().toISOString(), by: op.actor.personId, action: 'plan_raised', detail: { from: fresh.plannedQty, to: plannedQty, reason: redactText(why!) } }] })) throw new Retry();
+          history: [...slot.history, { at: tx.now().toISOString(), by: op.actor.personId, action: 'plan_raised', detail: { from: fresh.plannedQty, to: plannedQty, reason: redactNote(why!) } }] })) throw new Retry();
         await tx.append(event(op, 'allowed', place, fresh.id, { from: fresh.plannedQty, to: plannedQty, reason: redactText(why!) }));
         return { ...fresh, plannedQty };
       });
@@ -267,7 +267,7 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         const fresh = (await tx.get('batches', batch.id))!;
         const q: BatchQuality = fresh.quality ?? { status: 'released', trail: [] };
         const at = tx.now().toISOString(), by = op.actor.personId;
-        const log = (detail?: Record<string, unknown>) => ({ at, by, action, ...(note ? { reason: redactText(note) } : {}), ...(detail ? { detail } : {}) });
+        const log = (detail?: Record<string, unknown>) => ({ at, by, action, ...(note ? { reason: redactNote(note) } : {}), ...(detail ? { detail } : {}) });
         let next: BatchQuality = q, extra: Record<string, unknown> = {}, wastedQty = fresh.wastedQty, wastage = fresh.wastage;
         if (action === 'release') {
           if (q.status !== 'pending_release') throw new Refusal('not_awaiting_release', 409, { status: q.status });
@@ -285,11 +285,11 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         } else if (action === 'hold') {
           if (q.status !== 'pending_release' && q.status !== 'released') throw new Refusal('cannot_hold', 409, { status: q.status });
           const coupons = (await tx.find('coupons', { slotId: fresh.slotId })).filter(c => c.fulfilments.some(f => f.batches?.some(b => b.batchId === fresh.id)));
-          next = { ...q, status: 'held', heldBy: by, heldAt: at, holdReason: redactText(note!), trail: [...q.trail, log({ affectedCoupons: coupons.length })] };
+          next = { ...q, status: 'held', heldBy: by, heldAt: at, holdReason: redactNote(note!), trail: [...q.trail, log({ affectedCoupons: coupons.length })] };
           extra = { affectedCoupons: coupons.map(c => c.number), served: fresh.servedQty, remaining: remainingOf(fresh) };
         } else if (action === 'investigate') {
           if (q.status !== 'held') throw new Refusal('not_held', 409, { status: q.status });
-          next = { ...q, outcome: redactText(note!), trail: [...q.trail, log()] };
+          next = { ...q, outcome: redactNote(note!), trail: [...q.trail, log()] };
         } else if (action === 'release_hold') {
           if (q.status !== 'held') throw new Refusal('not_held', 409, { status: q.status });
           if (!q.outcome) throw new Refusal('investigation_outcome_required', 409);
@@ -301,7 +301,7 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
           if (q.status !== 'rejected' && q.status !== 'held') throw new Refusal('cannot_dispose', 409, { status: q.status });
           if (q.status === 'held' && !q.outcome) throw new Refusal('investigation_outcome_required', 409);
           const left = remainingOf(fresh);
-          if (left > 0) { wastedQty += left; wastage = [...wastage, { quantity: left, reason: 'Disposed: ' + redactText(note!), by, at }]; }
+          if (left > 0) { wastedQty += left; wastage = [...wastage, { quantity: left, reason: 'Disposed: ' + redactNote(note!), by, at }]; }
           next = { ...q, status: 'disposed', trail: [...q.trail, log({ quantity: left })] };
           extra = { disposed: left };
         }
