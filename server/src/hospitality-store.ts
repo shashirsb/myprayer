@@ -1158,6 +1158,8 @@ export type ProcIndent = {
 export type ProcQuote = {
   id: string; institution: string; jurisdiction?: string; indentId: string; indentNumber: string; number: string; seq: number; requestKey: string;
   vendorId: string; vendorName: string; vendorNumber: string; quoteRef: string; validUntil: string; rates: { n: number; rateMinor: number }[]; netMinor: number;
+  // Phase 7: the buyer declares whether they have any interest in this supplier; a declared interest is recorded and shown to the approver.
+  conflict?: { declared: boolean; note?: string }; documentRef?: string;
   recordedBy: string; recordedAt: string; synthetic?: boolean;
 };
 export type ProcOrderLine = ProcLine & { taxPercent: number; taxMinor: number; netMinor: number; requestId?: string; receivedQty: number; acceptedQty: number; invoicedQty: number };
@@ -1166,6 +1168,8 @@ export type ProcOrder = {
   budgetId: string; budgetHead: string; vendorId: string; vendorName: string; vendorRef: string;
   source: { kind: 'quotes'; quoteId: string; quotes: number; lowest: boolean; justification?: string } | { kind: 'tender'; tenderId: string; tenderNumber: string; awardNumber: string }
     | { kind: 'rate_contract'; rateContractId: string; rateContractNumber: string };
+  // Phase 7: a purchase made with fewer quotations than the pilot default records why; a quotation exercise never stands in for a formal tender (tenderReference names the external one, if any).
+  exception?: { reason: string; by: string }; tenderReference?: string;
   lines: ProcOrderLine[]; netMinor: number; taxMinor: number; grossMinor: number; status: 'pending' | 'approved' | 'rejected' | 'closed'; live?: true;
   preparedBy: string; preparedAt: string; decision?: ProcDecision; invoicedMinor: number; paidMinor: number; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };

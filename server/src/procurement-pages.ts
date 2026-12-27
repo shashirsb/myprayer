@@ -114,6 +114,7 @@ function indentsDrawer(v: Board, people: People = {}) {
   const quote = v.can.buyer && approved.length ? section('Record a quotation', form('/v1/procurement/quotes', 'quote-record', hidden('requestKey', key('qt')) + indentPicker() +
     select('vendor', 'Vendor', [['', 'Choose a vendor'], ...v.vendors.map((x): [string,string] => [x.id, x.name + ' (' + x.number + ')'])]) +
     input('quoteRef', 'Vendor quotation reference', 'required maxlength="40"') + input('validUntil', 'Valid until', 'required type="date"') +
+    select('conflict', 'Do you have any personal or family interest in this supplier?', [['none', 'No interest to declare'], ['', 'Yes, I will write it below']]) + input('conflictNote', 'If yes, describe the interest (at least 10 characters)', 'maxlength="300"') +
     '<fieldset data-pricing-lines hidden><legend>Quoted rate per unit (₹)</legend></fieldset>', 'Record quotation')) : '';
   const priceOption = (id: string, label: string, items: { code: string; description: string; unit: string }[]) => {
     const choices = items.map(i => [i.code, i.description + ' · ' + i.unit + ' (' + i.code + ')']);

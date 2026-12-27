@@ -60,7 +60,7 @@ export async function procurementWorld(options: { procurement?: T[]; sanitation?
     req('/v1/procurement/indents', await who_(t), { requestKey: w.next('ind'), budget: budgetId, purpose: 'Anna dana provisions for the month', requiredBy: w.day(10), lines });
   const approveIndent = async (id: string, t: T = 'a') => ok(req('/v1/procurement/indents/decide', await who.approver(t), { indent: id, decision: 'approve', reason: 'Synthetic indent approval' }), 200);
   const quote = async (indentId: string, vendorId: string, rates: Record<string, string>, t: T = 'a') =>
-    req('/v1/procurement/quotes', await who.buyer(t), { requestKey: w.next('qot'), indent: indentId, vendor: vendorId, quoteRef: 'Q-SYN-' + w.next('q').slice(-4), validUntil: w.day(20), rates });
+    req('/v1/procurement/quotes', await who.buyer(t), { requestKey: w.next('qot'), indent: indentId, vendor: vendorId, quoteRef: 'Q-SYN-' + w.next('q').slice(-4), conflict: 'none', validUntil: w.day(20), rates });
   const events = async (prefix = 'procurement.') => (await h.events()).filter(e => e.action.startsWith(prefix));
   return { w, h, ok, req, as, who, activate, vendor, ingredient, budget, indent, approveIndent, quote, events };
 }

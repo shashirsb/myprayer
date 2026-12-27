@@ -418,6 +418,13 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       });
     },
     // Waste in the kitchen against a line (spillage, spoilage): the kitchen lot's discarded quantity, with a reason, counted in the reconciliation.
+    // Emergency procurement is governed but OFF until the department approves a policy (explicit limit, approval before spend, evidence, review deadline, split-purchase protection). It is not a statutory exemption.
+    async emergencyProcurement(session: string, _body: Record<string, unknown>) {
+      const op = await operation(session, 'stores.emergency.request');
+      const a = op.actor.assignment;
+      const place = { id: a?.institution ?? 'none', institution: a?.institution ?? 'none' } as never;
+      return refuse(op, 'emergency_procurement_disabled', 409, place, a?.institution ?? 'none', { reason: 'No department-approved emergency procurement policy is configured. Use the normal purchase request, or ask the Executive Officer and District Commissioner to approve a policy first.' });
+    },
     async recordWaste(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'stores.material.waste');
       const doc = typeof body.materialRequest === 'string' && uuidPattern.test(body.materialRequest) ? await store.get('materialRequests', body.materialRequest) : null;

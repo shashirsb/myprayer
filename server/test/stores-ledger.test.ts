@@ -254,3 +254,10 @@ test('reports: twenty stores reports render, the item register equals the ledger
   assert.notEqual((await w.h.request('/temple/stores-reports?kind=items', w.kitchen)).status, 500);
   void keeper;
 });
+
+test('emergency procurement is refused until a department policy exists', async () => {
+  const w = await hospitalityWorld();
+  const r = await w.h.request('/v1/stores/emergency', w.kitchen, { reason: 'Synthetic emergency', amount: '1000' });
+  assert.equal(r.status, 409, r.text);
+  assert.equal(r.json().error, 'emergency_procurement_disabled');
+});

@@ -154,7 +154,7 @@ try {
     await shot(approver, 'p03-indent-to-approve');
     assert.equal(await submit(approver, 'indent-decide', { indent: state.indent, decision: 'approve', reason: 'Synthetic indent approval' }), '');
     await open(buyer, '/temple/procurement/indents');
-    assert.equal(await submit(buyer, 'quote-record', { indent: state.indent, vendor: vendor.id, quoteRef: 'Q-SYN-0001', validUntil: ist(20), rates: '1=0.50' }), '');
+    assert.equal(await submit(buyer, 'quote-record', { indent: state.indent, vendor: vendor.id, quoteRef: 'Q-SYN-0001', conflict: 'none', validUntil: ist(20), rates: '1=0.50' }), '');
     const q = (await getJson(accountant, '/v1/procurement')).body.quotes[0];
     await open(buyer, '/temple/procurement/indents');
     assert.equal(await submit(buyer, 'order-prepare', { indent: state.indent, source: 'quotes', quote: q.id }), '');
@@ -217,7 +217,7 @@ try {
     const ind = (await getJson(accountant, '/v1/procurement')).body.indents.find(i => i.purpose === 'Rice and hall lights');
     assert.deepEqual(ind.lines.map(l => [l.kind, l.name, l.unit, l.quantity]), [['ingredient', 'Synthetic rice', 'g', 1000], ['goods', 'LED bulb 9W', 'piece', 40]]);
     await ok(api(approver, '/v1/procurement/indents/decide', { indent: ind.id, decision: 'approve', reason: 'Within the budget' }));
-    const q = (await ok(api(buyer, '/v1/procurement/quotes', { requestKey: 'gk-ui-qot-0001', indent: ind.id, vendor: vendor.id, quoteRef: 'Q-GK-1', validUntil: ist(20), rates: { 1: '0.50', 2: '90' } }))).quote;
+    const q = (await ok(api(buyer, '/v1/procurement/quotes', { requestKey: 'gk-ui-qot-0001', indent: ind.id, vendor: vendor.id, quoteRef: 'Q-GK-1', conflict: 'none', validUntil: ist(20), rates: { 1: '0.50', 2: '90' } }))).quote;
     const po = (await ok(api(buyer, '/v1/procurement/orders', { requestKey: 'gk-ui-ord-0001', indent: ind.id, quote: q.id }))).order;
     const lines = (await ok(api(approver, '/v1/procurement/orders/decide', { order: po.id, decision: 'approve', reason: 'Within the budget' }))).order.lines;
     const receive = (n, qty, lot) => ok(api(keeper, '/v1/stores/receipts', { request: lines[n].requestId, requestKey: 'gk-ui-grn-000' + n, supplier: 'Synthetic Supplies 1', supplierRef: 'DC-GK-' + n, supplierLot: lot, receivedQty: qty, acceptedQty: qty, rejectedQty: 0 }));

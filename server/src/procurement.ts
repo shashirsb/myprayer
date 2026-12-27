@@ -325,7 +325,10 @@ export function makeProcurement(ctx: ProcurementCtx) {
       const requestKey = keyOf(body), vendorId = idOf(body.vendor), quoteRef = refOf(body.quoteRef), today = istDay(op.at);
       const validUntil = validDay(body.validUntil) ? body.validUntil : null;
       const rates = pairs(body.rates).map(([k, v]) => ({ n: Number(k), rateMinor: toPaise(v) }));
-      const invalid = !requestKey ? 'request_key_required' : !vendorId ? 'vendor_not_found' : !quoteRef ? 'quote_reference_required' : !validUntil || validUntil < today ? 'invalid_validity'
+      const conflictRaw = body.conflict === '' ? body.conflictNote : body.conflict;
+      const conflictText = conflictRaw === 'none' ? null : typeof conflictRaw === 'string' && conflictRaw.trim().length >= 10 && conflictRaw.length <= 300 ? conflictRaw.trim() : undefined;
+      const documentRef = typeof body.documentRef === 'string' && /^[A-Za-z0-9 ._\/-]{3,60}$/.test(body.documentRef) ? body.documentRef : undefined;
+      const invalid = !requestKey ? 'request_key_required' : !vendorId ? 'vendor_not_found' : !quoteRef ? 'quote_reference_required' : conflictText === undefined ? 'conflict_declaration_required' : !validUntil || validUntil < today ? 'invalid_validity'
         : rates.length !== d.lines.length || d.lines.some(l => !rates.some(r => r.n === l.n && r.rateMinor !== null && r.rateMinor > 0)) ? 'rates_required_for_every_line' : null;
       if (invalid) return refuse(op, invalid, invalid === 'vendor_not_found' ? 404 : 400, place, d.id, { field: invalid });
       const ordered = d.lines.map(l => ({ n: l.n, rateMinor: rates.find(r => r.n === l.n)!.rateMinor! }));
@@ -341,6 +344,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
         const at = tx.now().toISOString(), { seq, number } = await numberFor(tx, d.institution, 'QOT');
         const quote: ProcQuote = { id: randomUUID(), institution: d.institution, jurisdiction: d.jurisdiction, indentId: d.id, indentNumber: d.number, number, seq, requestKey: requestKey!,
           vendorId: v.id, vendorName: v.name, vendorNumber: v.number, quoteRef: quoteRef!, validUntil: validUntil!, rates: ordered, netMinor: d.lines.reduce((n, l) => n + l.quantity * ordered.find(r => r.n === l.n)!.rateMinor, 0),
+          conflict: { declared: conflictText !== null, ...(conflictText ? { note: redactText(conflictText) } : {}) }, ...(documentRef ? { documentRef } : {}),
           recordedBy: op.actor.personId, recordedAt: at, ...synthetic(op) };
         if (await tx.insert('procQuotes', quote) === 'duplicate') throw new Refusal('vendor_already_quoted', 409, { vendor: v.number });
         await tx.append(event(op, 'allowed', place, quote.id, { number, indent: d.number, vendor: v.number, netMinor: quote.netMinor, validUntil: validUntil!, quoteRef: redactText(quoteRef!) }));
@@ -365,10 +369,14 @@ export function makeProcurement(ctx: ProcurementCtx) {
         if (!chosen) return refuse(op, 'quote_not_found', 404, place, d.id);
         const net = chosen.netMinor, gross = priceLines(d.lines.map(l => ({ ...l, rateMinor: chosen.rates.find(r => r.n === l.n)!.rateMinor })), s).reduce((n, l) => n + l.netMinor + l.taxMinor, 0);
         if (gross > s.quoteCeilingMinor) return refuse(op, 'tender_or_rate_contract_required', 409, place, d.id, { grossMinor: gross, ceilingMinor: s.quoteCeilingMinor });
-        if (quotes.length < s.minQuotes && net >= s.singleQuoteBelowMinor) return refuse(op, 'not_enough_quotes', 409, place, d.id, { quotes: quotes.length, required: s.minQuotes });
+        const shortReason = typeof body.exception === 'string' && body.exception.trim().length >= 10 && body.exception.length <= 300 ? body.exception.trim() : null;
+        if (quotes.length < s.minQuotes && net >= s.singleQuoteBelowMinor && !shortReason) return refuse(op, 'not_enough_quotes', 409, place, d.id, { quotes: quotes.length, required: s.minQuotes });
+        if (chosen.conflict?.declared && !justification) return refuse(op, 'conflict_needs_justification', 400, place, d.id, { vendor: chosen.vendorNumber });
         const lowest = quotes.every(q => q.netMinor >= net);
         if (!lowest && s.lowestUnlessJustified && !justification) return refuse(op, 'justification_required', 400, place, d.id, { lowestMinor: Math.min(...quotes.map(q => q.netMinor)) });
-        source = { kind: 'quotes', quoteId: chosen.id, quotes: quotes.length, lowest, ...(justification && !lowest ? { justification } : {}) };
+        source = { kind: 'quotes', quoteId: chosen.id, quotes: quotes.length, lowest, ...(justification && (!lowest || chosen.conflict?.declared) ? { justification } : {}),
+          ...(quotes.length < s.minQuotes && net >= s.singleQuoteBelowMinor && shortReason ? { exception: { reason: redactText(shortReason), by: op.actor.personId } } : {}),
+          ...(typeof body.tenderReference === 'string' && /^[A-Za-z0-9 ._\/-]{3,60}$/.test(body.tenderReference) ? { tenderReference: body.tenderReference } : {}) };
         vendorId = chosen.vendorId; rates = new Map(chosen.rates.map(r => [r.n, r.rateMinor]));
       } else if (kind === 'tender') {
         const t = idOf(body.tender) ? await store.get('tenders', body.tender as string) : null;

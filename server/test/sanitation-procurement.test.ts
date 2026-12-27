@@ -55,7 +55,7 @@ test('M12-02: onboarding gates the engagement; invoice and payout post to the jo
   await ok(h.request('/v1/procurement/budgets/decide', x.approver.a, { budget: budget.id, decision: 'approve', reason: 'Synthetic allotment approval' }), 200);
   const indent = (await ok(h.request('/v1/procurement/indents', x.officer.a, { requestKey: w.next('ind'), budget: budget.id, purpose: 'Phenyl for the toilet blocks', requiredBy: addDays(x.today, 10), lines: `consumable:${item.id}; 20; 150` }))).indent;
   await ok(h.request('/v1/procurement/indents/decide', x.approver.a, { indent: indent.id, decision: 'approve', reason: 'Synthetic indent approval' }), 200);
-  const q = (await ok(h.request('/v1/procurement/quotes', buyer, { requestKey: w.next('qot'), indent: indent.id, vendor: supplier.id, quoteRef: 'Q-SYN-0001', validUntil: addDays(x.today, 20), rates: { 1: '150' } }))).quote;
+  const q = (await ok(h.request('/v1/procurement/quotes', buyer, { requestKey: w.next('qot'), indent: indent.id, vendor: supplier.id, quoteRef: 'Q-SYN-0001', conflict: 'none', validUntil: addDays(x.today, 20), rates: { 1: '150' } }))).quote;
   const po = (await ok(h.request('/v1/procurement/orders', buyer, { requestKey: w.next('po'), indent: indent.id, quote: q.id }))).order;
   assert.deepEqual([po.netMinor, po.taxMinor], [300_000, 15_000]);
   await ok(h.request('/v1/procurement/orders/decide', x.approver.a, { order: po.id, decision: 'approve', reason: 'Single quotation below the value' }), 200);

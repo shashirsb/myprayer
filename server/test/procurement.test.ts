@@ -36,6 +36,12 @@ test('M07-01/M07-03: indent → quotations → priced order → receipt → thre
   // With two quotations above the single-quote value the order is refused (PX-3 minimum three).
   assert.equal((await req('/v1/procurement/orders', await who.buyer(), { requestKey: w.next('po'), indent: indent.id, quote: q2.id })).json().error, 'not_enough_quotes');
   await ok(p.quote(indent.id, v3, { 1: '0.21', 2: '1.00' }));
+  // Phase 7: a quotation needs the buyer's conflict-of-interest declaration; a declared interest is recorded and the order then needs a written justification.
+  const v4 = await p.vendor(4);
+  assert.equal((await req('/v1/procurement/quotes', await who.buyer(), { requestKey: w.next('qot'), indent: indent.id, vendor: v4, quoteRef: 'Q-SYN-DECL', validUntil: w.day(20), rates: { 1: '0.30', 2: '1.10' } })).json().error, 'conflict_declaration_required');
+  const declared = (await ok(req('/v1/procurement/quotes', await who.buyer(), { requestKey: w.next('qot'), indent: indent.id, vendor: v4, quoteRef: 'Q-SYN-DECL', validUntil: w.day(20), rates: { 1: '0.30', 2: '1.10' }, conflict: 'My cousin works for this supplier' }))).quote;
+  assert.deepEqual(declared.conflict, { declared: true, note: 'My cousin works for this supplier' });
+  assert.equal((await req('/v1/procurement/orders', await who.buyer(), { requestKey: w.next('po'), indent: indent.id, quote: declared.id })).json().error, 'conflict_needs_justification');
   // Not the lowest without a justification is refused; the lowest is accepted.
   assert.equal((await req('/v1/procurement/orders', await who.buyer(), { requestKey: w.next('po'), indent: indent.id, quote: q1.id })).json().error, 'justification_required');
   const po = (await ok(req('/v1/procurement/orders', await who.buyer(), { requestKey: w.next('po'), indent: indent.id, quote: q2.id }))).order;
