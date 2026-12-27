@@ -65,8 +65,8 @@ function material(v: View) {
 function disposals(v: View) {
   const t = table({ caption: 'Damage, expiry, loss and disposal', head: ['Number', 'Kind', 'Supplier lot', 'Quantity', 'Reason', 'Status', 'Action'], numeric: [3], attrs: 'data-disposals',
     rows: v.disposals.map(d => [`<span data-disposal="${e(d.number)}">${e(d.number)}</span>`, e(d.kind), e(d.supplierLot), `${d.quantity} ${e(d.unit)}`, e(d.reason), `<span data-disposal-status="${e(d.number)}:${d.status}">${e(d.status)}</span>`,
-      d.status === 'pending' && v.can.approve && d.proposedBy !== v.personId ? form('/v1/stores/disposals/decide', 'disposal-approve', hidden('disposal', d.id) + hidden('decision', 'approve') + reason('Reason'), 'Approve') : '']), empty: 'None yet.' });
-  const f = v.can.receive && v.storesLots.length ? section('Record damage, expiry or loss', form('/v1/stores/disposals', 'disposal-propose', hidden('requestKey', key('dsp')) + select('storesLot', 'Stock batch', v.storesLots.map(l => [l.id, `${l.ingredientName} · ${l.supplierLot} · ${l.onHand} ${l.unit}`])) +
+      d.status === 'pending' && v.can.approve && d.proposedBy !== v.personId ? form('/v1/stores/disposals/decide', 'stock-writeoff-approve', hidden('disposal', d.id) + hidden('decision', 'approve') + reason('Reason'), 'Approve') : '']), empty: 'None yet.' });
+  const f = v.can.receive && v.storesLots.length ? section('Record damage, expiry or loss', form('/v1/stores/disposals', 'stock-writeoff-propose', hidden('requestKey', key('dsp')) + select('storesLot', 'Stock batch', v.storesLots.map(l => [l.id, `${l.ingredientName} · ${l.supplierLot} · ${l.onHand} ${l.unit}`])) +
     select('kind', 'What happened', [['damage', 'Damaged'], ['expired', 'Expired'], ['loss', 'Lost or short'], ['disposal', 'Authorised disposal']]) + input('quantity', 'Quantity', 'type="number" min="1" required') + reason('Reason') + input('evidenceRef', 'Evidence reference (photo or note number, optional)', 'maxlength="64"'), 'Send for approval')) : '';
   return t + f;
 }
