@@ -54,7 +54,7 @@ export function reconcileLot(lot: StoresLot, kitchenLot: StockLot | null, batche
     acceptedEqualsReceipts: lot.acceptedQty === receiptsAccepted,
     // M07-02: accepted plus count adjustments = on hand + issued + returned to the supplier; on hand = stock at the locations + in transit.
     // Batch 8 (M11-03): seva materials issued to rituals count separately (they never reach the kitchen lot).
-    acceptedEqualsOnHandPlusIssued: lot.acceptedQty + (lot.countAdjustedQty ?? 0) === lot.onHand + lot.issuedQty + (lot.ritualIssuedQty ?? 0) + (lot.returnedQty ?? 0),
+    acceptedEqualsOnHandPlusIssued: lot.acceptedQty + (lot.countAdjustedQty ?? 0) === lot.onHand + lot.issuedQty + (lot.ritualIssuedQty ?? 0) + (lot.returnedQty ?? 0) + (lot.disposedQty ?? 0),
     ritualIssuedEqualsRecords: (lot.ritualIssuedQty ?? 0) === sum(lot.ritualIssues ?? [], i => i.quantity),
     onHandEqualsLocations: lot.onHand === sum(Object.values(balancesOf(lot)), x => x) + (lot.inTransitQty ?? 0),
     issuedEqualsIssueRecords: lot.issuedQty === issuesSum,
@@ -397,9 +397,12 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
       const location = body.location === undefined || body.location === '' ? mainLocation : typeof body.location === 'string' && /^[a-z0-9][a-z0-9-]{1,23}$/.test(body.location) ? body.location : null;
       // GK-1: other goods are handed out to a person or place (free text); kitchen ingredients go to the kitchen lot as before.
       const handedTo = lot.goods ? text(body.handedTo, 3, 120) : null;
-      const invalid = !requestKey ? 'request_key_required' : !quantity ? 'invalid_quantity' : !location ? 'invalid_location' : lot.goods && !handedTo ? 'handed_to_required' : null;
+      // Phase 7: an issue may fulfil one line of a kitchen material request (src/stores-ledger.ts); it then draws on that line's reservation.
+      const mrId = typeof body.materialRequest === 'string' && uuidPattern.test(body.materialRequest) ? body.materialRequest : null, mrLine = Number(body.line);
+      const invalid = !requestKey ? 'request_key_required' : !quantity ? 'invalid_quantity' : !location ? 'invalid_location' : lot.goods && !handedTo ? 'handed_to_required'
+        : body.materialRequest !== undefined && body.materialRequest !== '' && (!mrId || !Number.isInteger(mrLine) || mrLine < 1) ? 'invalid_material_request' : null;
       if (invalid) return refuse(op, invalid, 400, place, lot.id, { field: invalid });
-      const print = fingerprint({ storesLot: lot.id, quantity, destination: lot.goods ? 'handout' : 'kitchen', ...(handedTo ? { handedTo } : {}), ...(location !== mainLocation ? { location } : {}) });
+      const print = fingerprint({ storesLot: lot.id, quantity, destination: lot.goods ? 'handout' : 'kitchen', ...(handedTo ? { handedTo } : {}), ...(location !== mainLocation ? { location } : {}), ...(mrId ? { mrId, mrLine } : {}) });
       return guarded(op, place, lot.id, async tx => {
         await gateFor(tx, lot.institution, !!lot.goods);
         const [existing] = await tx.find('storeIssues', { institution: lot.institution, requestKey });
@@ -415,18 +418,38 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         if (fresh.qc?.status === 'held' || fresh.qc?.status === 'failed') throw new Refusal(fresh.qc.status === 'held' ? 'stores_lot_qc_hold' : 'stores_lot_qc_failed', 409, { qc: fresh.qc.number });
         const atLocation = balancesOf(fresh)[location!] ?? 0;
         if (fresh.onHand < quantity! || atLocation < quantity!) throw new Refusal('insufficient_stores_stock', 409, { available: Math.min(fresh.onHand, atLocation), requested: quantity!, location: location! });
+        // Phase 7: stock reserved for approved material requests is not free; an issue against a request draws first on its own reservation at this lot.
+        const mr = mrId ? await tx.get('materialRequests', mrId) : null;
+        if (mrId && (!mr || mr.institution !== lot.institution)) throw new Refusal('material_request_not_found', 404);
+        const mrIdx = mr ? mr.lines.findIndex(l => l.n === mrLine) : -1;
+        if (mr && (mrIdx < 0 || !['reserved', 'partly_issued'].includes(mr.status))) throw new Refusal(mrIdx < 0 ? 'material_line_not_found' : 'material_request_not_open', 409, { status: mr.status });
+        if (mr && mr.lines[mrIdx]!.ingredientId !== fresh.ingredientId) throw new Refusal('material_line_item_mismatch', 409);
+        const ownReserved = mr ? (mr.lines[mrIdx]!.reserved.find(r => r.storesLotId === fresh.id)?.quantity ?? 0) : 0, release = Math.min(ownReserved, quantity!);
+        if (fresh.onHand - (fresh.reservedQty ?? 0) + release < quantity!) throw new Refusal('stock_reserved_for_other_requests', 409, { available: fresh.onHand - (fresh.reservedQty ?? 0) + release, reserved: fresh.reservedQty ?? 0 });
+        const reservedSet = { reservedQty: (fresh.reservedQty ?? 0) - release };
+        const linkRequest = async (issueId: string, issueNumber: string) => {
+          if (!mr) return;
+          const cur = (await tx.get('materialRequests', mr.id))!;
+          const lines = cur.lines.map(l => l.n !== mrLine ? l : { ...l, issuedQty: l.issuedQty + quantity!, issueIds: [...l.issueIds, issueId],
+            reserved: l.reserved.map(r => r.storesLotId === fresh.id ? { ...r, quantity: r.quantity - release } : r).filter(r => r.quantity > 0) });
+          const all = lines.every(l => l.issuedQty >= l.required);
+          const set = { lines, status: all ? 'issued' as const : 'partly_issued' as const, version: cur.version + 1,
+            history: [...cur.history, { at, by: op.actor.personId, action: 'issued', detail: { line: mrLine, quantity: quantity!, issue: issueNumber } }] };
+          if (!await tx.update('materialRequests', cur.id, { version: cur.version }, set)) throw new Retry();
+        };
         const { seq, number } = await numberFor(tx, lot.institution, 'ISS');
         const issueId = randomUUID();
         const entry = { issueId, number, quantity: quantity!, at };
         if (fresh.goods) {
           const left = fresh.onHand - quantity!;
           if (!await tx.update('storesLots', fresh.id, { version: fresh.version }, { onHand: left, issuedQty: fresh.issuedQty + quantity!, status: left ? 'available' : 'depleted',
-            issues: [...fresh.issues, entry], version: fresh.version + 1,
+            issues: [...fresh.issues, entry], version: fresh.version + 1, ...reservedSet,
             ...(fresh.locations || location !== mainLocation ? { locations: { ...balancesOf(fresh), [location!]: atLocation - quantity! } } : {}) })) throw new Retry();
           const handout: StoreIssue = { id: issueId, institution: fresh.institution, jurisdiction: fresh.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, storesLotId: fresh.id,
             supplierLot: fresh.supplierLot, ingredientId: fresh.ingredientId, ingredientName: fresh.ingredientName, unit: fresh.unit, quantity: quantity!, destination: 'handout', handedTo: handedTo!,
             goods: fresh.goods, issuedBy: op.actor.personId, issuedAt: at, ...(location !== mainLocation ? { location: location! } : {}), ...synthetic(op) };
           if (await tx.insert('storeIssues', handout) === 'duplicate') throw new Retry();
+          await linkRequest(issueId, number);
           await tx.append({ ...event(op, 'allowed', place, issueId, { number, storesLot: fresh.id, supplierLot: fresh.supplierLot, quantity: quantity!, unit: fresh.unit, storesOnHand: left,
             goodsKind: fresh.goods.kind, handedTo: redactText(handedTo!) }), action: 'stores.goods.handout' });
           return { issue: handout, kitchenLot: null, replayed: false };
@@ -449,12 +472,13 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         }
         const onHand = fresh.onHand - quantity!;
         if (!await tx.update('storesLots', fresh.id, { version: fresh.version }, { onHand, issuedQty: fresh.issuedQty + quantity!, status: onHand ? 'available' : 'depleted',
-          issues: [...fresh.issues, entry], kitchenLotId: kitchenLot.id, version: fresh.version + 1,
+          issues: [...fresh.issues, entry], kitchenLotId: kitchenLot.id, version: fresh.version + 1, ...reservedSet,
           ...(fresh.locations || location !== mainLocation ? { locations: { ...balancesOf(fresh), [location!]: atLocation - quantity! } } : {}) })) throw new Retry();
         const issue: StoreIssue = { id: issueId, institution: fresh.institution, jurisdiction: fresh.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, storesLotId: fresh.id,
           supplierLot: fresh.supplierLot, ingredientId: fresh.ingredientId, ingredientName: fresh.ingredientName, unit: fresh.unit, quantity: quantity!, destination: 'kitchen',
           kitchenLotId: kitchenLot.id, issuedBy: op.actor.personId, issuedAt: at, ...(location !== mainLocation ? { location: location! } : {}), ...synthetic(op) };
         if (await tx.insert('storeIssues', issue) === 'duplicate') throw new Retry();
+        await linkRequest(issueId, number);
         await tx.append(event(op, 'allowed', place, issue.id, { number, storesLot: fresh.id, supplierLot: fresh.supplierLot, quantity: quantity!, unit: fresh.unit,
           storesOnHand: onHand, kitchenLot: kitchenLot.id }));
         // The kitchen side of the same movement (same transaction): the lot the production batches will draw from.

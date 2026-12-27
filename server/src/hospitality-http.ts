@@ -45,6 +45,7 @@ export const hospitalityAccountsUrl = '/temple/hospitality-accounts';
 export const pilotRulesUrl = '/ministry/hospitality/rules';
 export const pilotRuleUrl = (rule: string, jurisdiction?: string) => pilotRulesUrl + '/' + encodeURIComponent(rule) + (jurisdiction ? '?jurisdiction=' + encodeURIComponent(jurisdiction) : '');
 export const storesUrl = '/temple/stores';
+export const storesLedgerUrl = storesUrl + '/ledger';
 export const storesRequestUrl = (id: string) => storesUrl + '/requests/' + encodeURIComponent(id);
 export const storesLotUrl = (id: string) => storesUrl + '/lots/' + encodeURIComponent(id);
 export const storesLineageUrl = (ref: string) => storesUrl + '/lineage?ref=' + encodeURIComponent(ref);
@@ -219,6 +220,20 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/counts': async (h, s, b) => { const r = await h.storesOps.count(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/counts/decide': async (h, s, b) => { const r = await h.storesOps.decideCount(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/issues/acknowledge': async (h, s, b) => { const r = await h.storesOps.acknowledge(s, b); return ok(200, { ...r, drawerUrl: storesUrl }); },
+  // Red Team Phase 7: catalogue, material requests, disposal, opening balance.
+  '/v1/stores/items': async (h, s, b) => { const r = await h.storesLedger.proposeItem(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLedgerUrl }); },
+  '/v1/stores/items/decide': async (h, s, b) => ok(200, { item: await h.storesLedger.decideItem(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/items/conversion': async (h, s, b) => ok(200, { item: await h.storesLedger.changeConversion(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/material': async (h, s, b) => { const r = await h.storesLedger.createMaterialRequest(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLedgerUrl }); },
+  '/v1/stores/material/reserve': async (h, s, b) => ok(200, { ...await h.storesLedger.reserveMaterial(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/material/cancel': async (h, s, b) => ok(200, { request: await h.storesLedger.cancelMaterialRequest(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/material/return': async (h, s, b) => { const r = await h.storesLedger.returnMaterial(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLedgerUrl }); },
+  '/v1/stores/material/verify': async (h, s, b) => ok(200, { ...await h.storesLedger.verifyReturn(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/material/waste': async (h, s, b) => ok(200, { ...await h.storesLedger.recordWaste(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/material/close': async (h, s, b) => ok(200, { request: await h.storesLedger.closeMaterialRequest(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/disposals': async (h, s, b) => { const r = await h.storesLedger.proposeDisposal(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLedgerUrl }); },
+  '/v1/stores/disposals/decide': async (h, s, b) => ok(200, { disposal: await h.storesLedger.decideDisposal(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/opening': async (h, s, b) => ok(200, { ...await h.storesLedger.recogniseKitchenStock(s, b), drawerUrl: storesLedgerUrl }),
   // Pre-GCP batch 4: procurement (M07-01, M07-03, M12-02).
   '/v1/procurement/budgets': async (h, s, b) => { const r = await h.procurement.recordBudget(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
   '/v1/procurement/budgets/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideBudget(s, b), drawerUrl: procurementUrl }),

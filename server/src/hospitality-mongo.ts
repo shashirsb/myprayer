@@ -28,7 +28,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   ritualOccurrences: 'ritual_occurrences', ritualSeries: 'ritual_series', ritualDays: 'ritual_calendar_days', ritualPriestDays: 'ritual_priest_days',
   ritualSources: 'ritual_calendar_sources', ritualAdoptions: 'ritual_calendar_adoptions', ritualQualifications: 'ritual_qualifications', ritualSevaProfiles: 'ritual_seva_profiles',
   ritualNotifications: 'ritual_notifications',
-  noticeConsents: 'notice_consents', floatRequests: 'ticket_float_requests', counterTills: 'ticket_counter_tills', storeMovements: 'stores_movements',
+  noticeConsents: 'notice_consents', floatRequests: 'ticket_float_requests', counterTills: 'ticket_counter_tills', storeMovements: 'stores_movements', storeItems: 'stores_items', materialRequests: 'stores_material_requests', storeOpeningBalances: 'stores_opening_balances', storeDisposals: 'stores_disposals',
   procBudgets: 'procurement_budgets', procIndents: 'procurement_indents', procQuotes: 'procurement_quotes', procOrders: 'procurement_orders', procInvoices: 'procurement_invoices',
   procJournal: 'procurement_journal', procOnboarding: 'procurement_onboarding', rateContracts: 'tender_rate_contracts', concessions: 'tender_concessions',
   tenderClarifications: 'tender_clarifications', tenderChallenges: 'tender_challenges', tenderSecurities: 'tender_securities', worksDefects: 'works_defects',

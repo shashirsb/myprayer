@@ -351,6 +351,8 @@ export type StoresLot = {
   // `locations` is absent until stock moves out of the main store: then everything on hand is at 'main'.
   qc?: { status: 'held' | 'passed' | 'failed'; by: string; at: string; note: string; certificateRef?: string; number: string };
   returnedQty?: number; countAdjustedQty?: number; inTransitQty?: number; locations?: Record<string, number>;
+  // Phase 7: reserved for approved kitchen material requests (reduces what is free to issue, never the physical balance); disposed = damage, expiry write-off, loss and disposal.
+  reservedQty?: number; disposedQty?: number;
   // Pre-GCP batch 8 (M11-03, RX-4): seva materials issued to rituals from this lot (src/ritual-ops.ts); absent means none.
   ritualIssuedQty?: number; ritualIssues?: { issueId: string; number: string; occurrenceNumber: string; quantity: number; at: string }[];
 };
@@ -1411,6 +1413,40 @@ export type RefundApproval = {
   amountMinor: number; requestedBy: string; requestedAt: string; status: 'checking' | 'awaiting_eo' | 'approved' | 'rejected' | 'used';
   check?: { by: string; at: string }; decided?: { by: string; at: string; decision: 'approve' | 'reject'; reason: string }; usedAt?: string; version: number;
 };
+
+// ---- Red Team Phase 7 (Procurement and Stores) ----
+// Item catalogue (storeItems): one approved identity per stocked item; quantities are integers of the base unit (g, ml, piece, or the goods unit); purchase units convert by an exact integer
+// factor (a change is a new version, history kept). A one-off item (occasional purchase) is a catalogue item flagged oneOff and can be promoted by approval; transactions keep the original id.
+export type StoreItem = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; code: string; nameEn: string; nameKn?: string; category: string; baseUnit: StoresUnit;
+  purchaseUnits: { name: string; factor: number }[]; conversionHistory: { at: string; by: string; purchaseUnits: { name: string; factor: number }[] }[];
+  batchTracked: boolean; expiryTracked: boolean; minQty?: number; reorderQty?: number; location?: string; ingredientId?: string; goods?: { kind: GoodsKind };
+  oneOff?: { reason: string; requester: string; estimatedPriceMinor?: number; promoted?: { at: string; by: string } };
+  status: 'pending' | 'active' | 'rejected' | 'retired'; proposedBy: string; proposedAt: string; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// Kitchen material request made from a production plan: availability check, reservation against stores lots, issue (existing StoreIssue), acknowledgement, consumption by batches,
+// return after quality verification, waste, and the reconciliation issued = consumed + returned + waste + remaining.
+export type MaterialRequestLine = { n: number; ingredientId: string; ingredientName: string; unit: StoresUnit; required: number; reserved: { storesLotId: string; supplierLot: string; quantity: number }[]; issuedQty: number;
+  issueIds: string[]; returnedQty: number; wasteQty: number };
+export type MaterialRequest = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; planId: string; planDate: string; offeringName: string;
+  lines: MaterialRequestLine[]; status: 'requested' | 'reserved' | 'partly_issued' | 'issued' | 'closed' | 'cancelled'; requestedBy: string; requestedAt: string;
+  returns: { id: string; number: string; line: number; quantity: number; kitchenLotId: string; status: 'awaiting_quality' | 'restocked' | 'quarantined' | 'discarded'; by: string; at: string; verified?: { by: string; at: string; outcome: string; note: string } }[];
+  waste: { line: number; quantity: number; reason: string; by: string; at: string }[]; history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
+// Phase 6 kitchen stock recognised by the Stores ledger exactly once (unique per kitchen lot): actual remaining only, original lot identity kept, no purchase or expenditure created.
+export type StoreOpeningBalance = {
+  id: string; institution: string; jurisdiction?: string; kitchenLotId: string; migrationRef: string; ingredientId: string; ingredientName: string; unit: StoresUnit; lotCode: string; supplier: string;
+  expiresOn: string; receivedQty: number; consumedQty: number; discardedQty: number; recognisedQty: number; location: string; valuation: 'unavailable'; recognisedBy: string; recognisedAt: string; runRef: string; synthetic?: boolean;
+};
+// Damage, expiry write-off, loss and disposal of stores stock: proposed by the custodian, approved by a different person (EO), DC where the value or authority requires it. The original lot is kept.
+export type StoreDisposal = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string; ingredientName: string; unit: StoresUnit;
+  kind: 'damage' | 'expired' | 'loss' | 'disposal'; quantity: number; location: string; reason: string; evidenceRef?: string; status: 'pending' | 'approved' | 'rejected'; proposedBy: string; proposedAt: string;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string }; pending?: true; version: number; synthetic?: boolean;
+};
+
 export type Kinds = {
   refundApprovals: RefundApproval;
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
@@ -1445,6 +1481,7 @@ export type Kinds = {
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   floatRequests: { id:string; institution:string; day:string; counter:string; person:string; pending:boolean };
   counterTills: CounterTill; storeMovements: StoreMovement;
+  storeItems: StoreItem; materialRequests: MaterialRequest; storeOpeningBalances: StoreOpeningBalance; storeDisposals: StoreDisposal;
   procBudgets: ProcBudget; procIndents: ProcIndent; procQuotes: ProcQuote; procOrders: ProcOrder; procInvoices: ProcInvoice; procJournal: HospitalityJournalEntry; procOnboarding: ProcOnboarding;
   rateContracts: RateContract; concessions: Concession; tenderClarifications: TenderClarification; tenderChallenges: TenderChallenge; tenderSecurities: TenderSecurity; worksDefects: WorksDefect;
   maintBills: MaintBill; maintReworks: MaintRework;
@@ -1492,7 +1529,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id', refundApprovals: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
-  floatRequests: 'id', counterTills: 'id', storeMovements: 'id',
+  floatRequests: 'id', counterTills: 'id', storeMovements: 'id', storeItems: 'id', materialRequests: 'id', storeOpeningBalances: 'id', storeDisposals: 'id',
   procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
@@ -1671,6 +1708,11 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   floatRequests: [['id']], counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
   // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
   storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
+  // Phase 7: item codes, numbers and request keys per temple; one recognition per kitchen lot (migration); one pending disposal per lot and location.
+  storeItems: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  materialRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  storeOpeningBalances: [['id'], ['kitchenLotId'], ['institution', 'migrationRef']],
+  storeDisposals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   // Pre-GCP batch 4: numbers and request keys per temple; one head per year; one quote per vendor per indent; one live order per indent; one invoice
   // reference per vendor; one journal entry per source; one open onboarding per vendor; one rate contract per tender; one open challenge per vendor and
   // tender; one security record per tender, bid or contract and kind; one live bill and one open rework per work order.
