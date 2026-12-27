@@ -1,24 +1,33 @@
-# Red Team Phase 6: Food and Prasada, final report
+# Red Team Phase 6: Food and Prasada, final report (round 2)
 
-Branch `red-team/phase6-food-and-prasada` from b456e48. One PR, no deploy. Merge only on ChatGPT's acceptance and green CI.
+Branch `red-team/phase6-food-and-prasada` from b456e48. One draft PR (103), no deploy. Merge only on ChatGPT's acceptance and green CI.
 
 ## Result in numbers
-- Full suite 1194/1194, `tsc` clean.
-- Browser journeys on a clean replay: J1 17/17, J2 31/33, J3 26/26, J4 23/23, J5 24/24, J6 23/23, J7 14/14, J8 22/22, J9 12/12.
-- 9 defects found and fixed (DEFECT-REGISTER.md). The most important: the phone page sent a several-item order in a shape the server refused (found only by driving the real page in Kannada).
+- 21 browser journeys plus the exhaustion test: 485 checks (J1 to J20 and exhaustion 457, J21 28), all passing; J1 to J20 and exhaustion on one clean replay from an empty environment (`replay.sh`), J21 on a freshly set-up disposable temple. See TEST-MATRIX.md.
+- All 19 food reports open, download as CSV and print to A4 PDF in English and Kannada (38 PDFs in `pdf19/`); eight of them reconcile to MongoDB records and the 19 are checked individually for structure.
+- Full suite and `tsc`: see REGRESSION.md.
+- 18 defects found and fixed (DEFECT-REGISTER.md). Round 2 found nine, among them free-only orders that could not be submitted, a refund report that missed reversed payments, and a clean-replay fault where a journey restarted the server with cascade approvals on.
 
-## What was built (ChatGPT's 12 decisions)
-Free meals open by default with optional capacity tokens; items with Kannada names and pack sizes; shelf life approved per item; a food registration record with warn and block (recorded, never certified); named batch release by someone other than the cook, with hold and suspect-batch handling; one order of several items with one payment and a coupon per line; cancellation by cause with the policy version kept on each purchase (full refund before production, temple non-supply refunds the unserved part, no automatic refund after commitment); closing a serving time refunds every unserved coupon; uncollected prepaid coupons are held to the collection deadline and the EO may re-issue once with no second revenue; per-item "sell online" (administrator asks, EO approves, DC approves, EO may pause at once); optional kitchen entry register; new Kitchen In-Charge and Distribution Worker roles; 19 reports with CSV and English and Kannada A4 PDFs; EO and DC dashboards that name who acts; batch reconciliation to the unit.
+## What round 2 added (ChatGPT's twelve items)
+1. **Price route** (DD-75): administrator asks, Executive Officer reviews, District Commissioner approves with an approval reference; the temple's route is chosen by the District Commissioner; both routes tested.
+2. **Sponsored Annadanam** linked to a Fund Collection receipt (DD-76); **seva-linked and complimentary** items (DD-77).
+3. **Kitchen receipt** with source reference, a second person's count, ingredient trace, unused and waste (DD-78).
+4. J2 and J9 pass on a clean replay (33/33, 12/12).
+5. Browser races (J14), quality, lab and hold (J15).
+6. Financial evidence: 64-bit coupon counter with refusal at the end and no wrap on real MongoDB; reprint adds no revenue; public check page; payment reversal after settlement (DD-79); reports reconcile.
+7. Outages and restarts (J17), server killed during a reversal and a serve.
+8. Governance: one employee at two disposable temples (J18); delegation, cap, taken back, expiry, worker suspension and Executive Officer replacement with food asks waiting (J21).
+9. First-time walkthrough of every role and a devotee in English and Kannada (J19); the counter catalogue searches and pages beyond 24 items (DD-80).
+10. Operational regression of Phases 3 to 5 (REGRESSION.md).
 
-## Where I differ from ChatGPT's answers, or did not finish
-1. **Tariff chain.** ChatGPT asked administrator, then EO, then DC with an approval reference. I reused the existing price approval, where the EO decides and the DC decides only above the limit. Needs ChatGPT's ruling.
-2. **Sponsored Annadanam link to Fund Collection and Stores-issue acknowledgement** are recorded as obligations (DD-74), not built.
-3. **Not done in a browser:** simultaneous requests for the last portions, payment and storage outage for food, a first-time-user walkthrough of every role, and the later journeys of Phases 3 to 5 (their activation journeys were replayed).
-4. Journey 2 checks E1 and E3 were script faults and were fixed, but not re-run on a clean stack.
-5. The role-contract baselines of other modules were not touched.
+## What is NOT done, stated plainly
+- **Storage outage:** not applicable to food (no uploads). **Payment provider outage:** the practice payment of Journey 5 was used; late callbacks, wrong amounts and provider downtime were not separately re-tested for food (Phase 5 proved the shared machinery).
+- **Races not separately run:** an online purchase against a counter purchase for the last portion, two devotees for the last package online, an expired hold with a late payment.
+- **Delegation of other food powers:** J21 hands over the price-approval power. Handing over the powers to reprint a coupon, reverse a payment or give a complimentary item is not separately tested; they are Executive Officer only and are refused for any other job (J7, J16).
+- **First-time walkthrough** is structural checks and screenshots; no real new user was observed.
+- **PDFs** were checked by text layer (temple name, code, Kannada letters, not blank) and a sample of screenshots; not every page of 38 PDFs was reviewed by eye.
+- **Accounting postings** and **Stores** links stay off by design (DD-74).
+- The tariff route is a synthetic pilot rule, not department policy. All policies DD-65 to DD-80 are provisional.
 
 ## Models
 Fable for research, Sonnet for building and testing, as Shashi directed.
-
-## Provisional policies
-DD-65 to DD-74 in `red-team/DEPARTMENTAL-DECISIONS.md`. These are synthetic working rules, not department-approved regulations.

@@ -1,7 +1,9 @@
 # Phase 6 regression
 
-- Full server suite on the final code: **1194 of 1194 pass** (`npm test` with cascade approvals, about 12 minutes). An earlier run had 6 failures and a second had 3; all were caused by this phase (role-contract fixtures, task words, workflow and guide entries, the development seed) and were fixed in this branch, not skipped.
-- `tsc --noEmit`: clean.
-- Clean replay from an empty environment (`replay.sh`): Phase 1 26/26 and 38/38; Phase 2 journey (ends on the deliberate weak-password 400 lines); Phase 3 43/43, 18/18, 23/23; Phase 4 23/23 and 19/19; Phase 5 16/16; then Phase 6 journeys 1 to 9 as in TEST-MATRIX.md.
-- Other modules' forms are unchanged: an early change that made every select with an empty choice optional broke three older role-contract tests (assets, governance, oversight); it was replaced by an opt-in used only by two food forms, and those three fixtures are back to their original content.
-- Not re-run in this phase: the later journeys of Phases 3 to 5 beyond their activation journeys.
+- **Full server suite and `tsc --noEmit`** on the final code: **1195 of 1195 pass** (`npm test` with cascade approvals, about 9 minutes); `tsc --noEmit` clean.
+- **Clean replay from empty** (`replay.sh`): Phase 1 26/26 and 38/38; Phase 2 journey (ends on the deliberate weak-password 400 lines); Phase 3 43/43, 18/18, 23/23; Phase 4 23/23 and 19/19; Phase 5 16/16; Phase 6 journeys 1 to 20 and the exhaustion test all pass (TEST-MATRIX.md). Journey 21 passes 28/28 on a freshly set-up disposable temple.
+- **Operational regression of earlier phases** (not only activation), run on a fresh golden after the Phase 6 changes: Phase 3 journey 3 (gate) 19/19, journey 4 (refund) 14/14, journey 5 (online) 23/23; Phase 4 journey 3 31/31, journey 4 34/34, journey 6 25/25, journey 7 20/20; Phase 5 journey 2 19/19, journey 3 20/20, journey 4 9/9, journey 5 17/17.
+- **One real regression found and fixed:** the District Commissioner's waiting-changes heading was renamed for food and broke the Phase 5 journey 3 check; the heading now depends on what is waiting.
+- **Not passing, and not caused by this phase:** Phase 3 journey 6 (reports) gives 11/18. It hard-codes the totals of the Phase 3 golden (₹5,500, 17 tickets). The same journey in its own order gives the same 11/18 on the code of main (b456e48) before any Phase 6 change (the tile reads ₹5,350), so it is a stale baseline in that old journey, not a Phase 6 regression. It was not rewritten here. Phase 4 and 5 later report journeys (reports, PDFs) pass.
+- **Not re-run:** the remaining Phase 3 journeys 7 to 15, Phase 4 journeys 8 to 22 and Phase 5 journeys 6 to 23 beyond those listed above, and Phase 1 and 2 beyond their golden journeys.
+- Other modules' forms are unchanged: shared form changes were made opt-in and role-contract fixtures changed by additions only.
