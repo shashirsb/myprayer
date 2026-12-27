@@ -248,7 +248,7 @@ export function registerWorkflows(path) {
   path('Kitchen materials', 'Compare the production plan with the stock. Whatever was issued must be used, returned or written off.',
     ['Ask','material-create'], ['Reserve','material-reserve'], ['Return or waste','material-return material-waste'], ['Quality check','material-verify'], ['Close','material-close']);
   path('Stock write-off', 'Check the batch, the quantity and the reason. A different person from the one who proposed it approves the write-off.',
-    ['Proposal','stock-writeoff-propose'], ['Decision','stock-writeoff-approve']);
+    ['Proposal','stock-writeoff-propose stock-writeoff-attach /v1/stores/disposal-file'], ['Decision','stock-writeoff-approve']);
   path('Kitchen stock conversion', 'Recognise the stock the kitchen already holds exactly once. Nothing is bought and no cost is invented.',
     ['Recognise','opening-recognise'], ['Record the cost','opening-cost'], ['Check the report','/v1/stores/opening']);
   path('Supplier payment details', 'Check the new destination with the supplier. A different person approves it and invoices keep the version they were recorded with.',

@@ -22,10 +22,10 @@ export function makeQuotationEvidence(store: HospitalityStore, access: FundAcces
     async attach(session: string, q: URLSearchParams, declaredType: string, data: Buffer) {
       const op = await operation(session, 'procurement.quotation.evidence.upload');
       // The paper behind a quotation, or behind an emergency purchase (?emergency=): the same private storage, kept against that record's id.
-      const emergency = q.get('emergency'), id = emergency ?? q.get('quotation');
-      const doc = id && uuidPattern.test(id) ? emergency ? await store.get('emergencyPurchases', id) : await store.get('procQuotes', id) : null;
+      const emergency = q.get('emergency'), disposal = q.get('disposal'), id = emergency ?? disposal ?? q.get('quotation');
+      const doc = id && uuidPattern.test(id) ? emergency ? await store.get('emergencyPurchases', id) : disposal ? await store.get('storeDisposals', id) : await store.get('procQuotes', id) : null;
       const place = doc ? placeOf(doc) : null;
-      await require(op, [P.buyer], place, id ? id.slice(0, 64) : undefined);
+      await require(op, disposal ? [P.receive, 'stores.issue.record'] : [P.buyer], place, id ? id.slice(0, 64) : undefined);
       if (op.actor.assignment?.institution !== doc!.institution) return refuse(op, 'permission_denied', 403, place!, doc!.id);
       const held = await store.find('quotationFiles', { institution: doc!.institution, quoteId: doc!.id }, 50);
       if (held.length >= quotationLimits.perQuotation) return refuse(op, 'too_many_files', 409, place!, doc!.id, { attached: held.length });
@@ -63,7 +63,7 @@ export function makeQuotationEvidence(store: HospitalityStore, access: FundAcces
       const f = uuidPattern.test(id) ? await store.get('quotationFiles', id) : null;
       const place = f ? placeOf(f) : null;
       if (!f) return refuse(op, 'not_found', 404, undefined, id.slice(0, 64));
-      await require(op, [P.buyer, P.approve, 'finance.review', 'procurement.review', P.invoiceRecord], place, f.id, core.readAs(op));
+      await require(op, [P.buyer, P.approve, P.receive, 'stores.issue.record', 'finance.review', 'procurement.review', P.invoiceRecord], place, f.id, core.readAs(op));
       if (op.actor.assignment?.institution !== f.institution) return refuse(op, 'permission_denied', 403, place!, f.id);
       if (!images) return refuse(op, 'image_storage_unavailable', 503, place!, f.id);
       const object = await images.get(f.key).catch(() => null);

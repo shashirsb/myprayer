@@ -128,6 +128,7 @@ export const extraUploads: Record<string, Upload> = {
   '/v1/food/evidence': async (h, s, q, t, d) => { const r = await h.foodCompliance.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/kitchen/compliance' }); },
   // Phase 7 round 2: the paper behind a quotation.
   '/v1/procurement/quotation-file': async (h, s, q, t, d) => { const r = await h.quotationEvidence.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/procurement' }); },
+  '/v1/stores/disposal-file': async (h, s, q, t, d) => { const r = await h.quotationEvidence.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/stores/ledger' }); },
   '/v1/procurement/emergency-file': async (h, s, q, t, d) => { const r = await h.quotationEvidence.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/stores/ledger' }); },
   '/v1/heritage/imports': async (h, s, q, t, d) => { const r = await records(h).stageImport(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },  ...batch10Uploads,
 };

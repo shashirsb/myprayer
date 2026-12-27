@@ -35,18 +35,19 @@ export function makeStoresStocktake(store: HospitalityStore, access: FundAccess,
       const location = body.location === undefined || body.location === '' ? mainLocation : typeof body.location === 'string' && locationPattern.test(body.location.trim()) ? body.location.trim() : null;
       const invalid = !requestKey ? 'request_key_required' : !location ? 'invalid_location' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
-      const print = fingerprint({ location });
+      const scope = typeof body.ingredient === 'string' && uuidPattern.test(body.ingredient) ? body.ingredient : null;
+      const print = fingerprint({ location, scope });
       return guarded(op, place, temple.id, async tx => {
         await gateFor(tx, temple.id, false);
         const [again] = await tx.find('stocktakes', { institution: temple.id, requestKey: requestKey! });
         if (again) { if (again.fingerprint !== print || again.openedBy !== op.actor.personId) throw new Refusal('request_key_reused', 409); return { stocktake: again, replayed: true }; }
-        const open = (await tx.find('stocktakes', { institution: temple.id, location })).find(s => s.status === 'counting' || s.status === 'submitted');
+        const open = (await tx.find('stocktakes', { institution: temple.id, location })).find(s => (s.status === 'counting' || s.status === 'submitted') && (s.scope ?? null) === scope);
         if (open) throw new Refusal('stocktake_already_open', 409, { number: open.number });
-        const lots = (await tx.find('storesLots', { institution: temple.id })).filter(l => (balancesOf(l)[location!] ?? 0) > 0 || l.onHand > 0 && location === mainLocation);
+        const lots = (await tx.find('storesLots', { institution: temple.id })).filter(l => (balancesOf(l)[location!] ?? 0) > 0 || l.onHand > 0 && location === mainLocation).filter(l => !scope || l.ingredientId === scope);
         if (!lots.length) throw new Refusal('nothing_to_count', 409);
         const seq = await tx.nextNumber(temple.id, 'STORES-STK'), at = tx.now().toISOString();
         const st: Stocktake = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number: `${temple.registryCode}/STK/${String(seq).padStart(6, '0')}`, requestKey: requestKey!, fingerprint: print, location: location!,
-          referenceAt: at, status: 'counting', openedBy: op.actor.personId, lines: lots.sort((a, b) => a.ingredientName.localeCompare(b.ingredientName) || a.supplierLot.localeCompare(b.supplierLot)).map((l, i) => ({ n: i + 1, storesLotId: l.id, supplierLot: l.supplierLot, ingredientName: l.ingredientName, unit: l.unit, expected: balancesOf(l)[location!] ?? 0, counts: [] })),
+          referenceAt: at, ...(scope ? { scope } : {}), status: 'counting', openedBy: op.actor.personId, lines: lots.sort((a, b) => a.ingredientName.localeCompare(b.ingredientName) || a.supplierLot.localeCompare(b.supplierLot)).map((l, i) => ({ n: i + 1, storesLotId: l.id, supplierLot: l.supplierLot, ingredientName: l.ingredientName, unit: l.unit, expected: balancesOf(l)[location!] ?? 0, counts: [] })),
           version: 1, ...synthetic(op) };
         if (await tx.insert('stocktakes', st) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, st.id, { number: st.number, location: location!, lines: st.lines.length }));

@@ -5,6 +5,7 @@
 //   Kitchen custody = remaining of the kitchen lots (fed by stores issues, or recognised once from direct Phase 6 receiving)
 //   physical = reserved + quarantined + available (reservation never changes the physical balance).
 // Roles and rules follow src/stores.ts: one transaction per change with its evidence, request keys for retries, version-fenced lots, own temple only.
+import { assertNotUnderStocktake } from './stores-hold.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { Refusal, Retry, hospitalityCore, keyPattern, refPattern, text, uuidPattern } from './hospitality-core.ts';
@@ -249,7 +250,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         .filter(x => x.onHand < x.min);
       const plans = (await store.find('plans', { institution: temple.id }, 500)).filter(p => p.status === 'planned' && p.date >= today && !d.requests.some(r => r.planId === p.id && r.status !== 'cancelled' && r.status !== 'closed'));
       const kitchenFromStores = d.kitchenLots.filter(k => k.source && k.remaining > 0).map(k => ({ id: k.id, lotCode: k.lotCode, ingredientId: k.ingredientId, ingredientName: k.ingredientName, unit: k.unit, remaining: k.remaining }));
-      const storesLots = d.lots.filter(l => !l.goods).map(l => ({ id: l.id, supplierLot: l.supplierLot, ingredientName: l.ingredientName, unit: l.unit, onHand: l.onHand, locations: balancesOf(l) }));
+      const storesLots = d.lots.filter(l => !l.goods).map(l => ({ id: l.id, ingredientId: l.ingredientId, supplierLot: l.supplierLot, ingredientName: l.ingredientName, unit: l.unit, onHand: l.onHand, locations: balancesOf(l) }));
       await store.record(event(op, 'allowed', place, temple.id, { rows: d.rows.length }));
       const verifications = d.receipts.filter(g => g.verification && (g.verification.status === 'pending' || g.verification.status === 'disputed')).map(g => ({ id: g.id, number: g.number, ingredientName: g.ingredientName, unit: g.unit, supplierLot: g.supplierLot, acceptedQty: g.acceptedQty, receivedBy: g.receivedBy, status: g.verification!.status, counted: g.verification!.counted ?? null }));
       return { temple, today, storesActive: active, verifications, plans, kitchenFromStores, storesLots, rows: d.rows, items: d.items.sort((a, b) => a.code.localeCompare(b.code)), requests: d.requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
@@ -565,6 +566,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
           return { disposal: existing, replayed: true };
         }
         const lot = (await tx.get('storesLots', lot0!.id))!, avail = balancesOf(lot)[location!] ?? 0;
+        await assertNotUnderStocktake(tx, lot.institution, lot.id);
         if (location === returnsLocation) throw new Refusal('use_return_verification', 409);
         if (quantity! > avail) throw new Refusal('insufficient_stores_stock', 409, { available: avail });
         if (kind === 'expired' && !(lot.expiresOn && lot.expiresOn < istDay(tx.now()))) throw new Refusal('lot_not_expired', 409);
@@ -595,6 +597,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         const at = tx.now().toISOString(), outcome = decision === 'approve' ? 'approved' as const : 'rejected' as const;
         if (outcome === 'approved') {
           const lot = (await tx.get('storesLots', fresh.storesLotId))!, bal = balancesOf(lot), here = bal[fresh.location] ?? 0;
+          await assertNotUnderStocktake(tx, lot.institution, lot.id);
           if (fresh.quantity > here || fresh.quantity > lot.onHand - (lot.reservedQty ?? 0) + 0 && fresh.quantity > lot.onHand) throw new Refusal('insufficient_stores_stock', 409, { available: here });
           if (fresh.quantity > lot.onHand - (lot.reservedQty ?? 0)) throw new Refusal('stock_reserved_for_requests', 409, { reserved: lot.reservedQty ?? 0 });
           const left = lot.onHand - fresh.quantity;

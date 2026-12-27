@@ -39,7 +39,10 @@ export function decideForms(r: PurchaseRequest) {
 export function receiveForm(v: StoresView, r: PurchaseRequest) {
   const remaining = r.quantity - r.receivedQty;
   return form('/v1/stores/receipts', 'receipt-record', hidden('request', r.id) + hidden('requestKey', key('grn')) +
-    (v.movements.some(m => m.type === 'return' && !m.replacedBy) ? select('replacementOf', 'This delivery replaces a return to the supplier (optional)', [['', 'No, it is a normal delivery'], ...v.movements.filter(m => m.type === 'return' && !m.replacedBy).map(m => [m.id, `${m.number}: ${m.quantity} ${m.unit} of ${m.ingredientName}`] as [string, string])]) : '') +
+    (() => { const done = new Set(v.receipts.map(g => g.replacementOf?.movementId).filter(Boolean)); const options: [string, string][] = [['', 'No, it is a normal delivery'],
+      ...v.movements.filter(m => m.type === 'return' && !done.has(m.id)).map(m => [m.id, `Return ${m.number}: ${m.quantity} ${m.unit} of ${m.ingredientName}`] as [string, string]),
+      ...v.receipts.filter(g => g.rejectedQty > 0 && !done.has(g.id)).map(g => [g.id, `Rejected part of ${g.number}: ${g.rejectedQty} ${g.unit} of ${g.ingredientName}`] as [string, string])];
+      return options.length > 1 ? select('replacementOf', 'This delivery replaces goods that went back or were rejected (optional)', options) : ''; })() +
     '<fieldset class="form-group"><legend>Who delivered</legend>' +
     input('supplier', 'Supplier name (for example: Mysuru Rice Traders)', 'required minlength="2" maxlength="80"') +
     input('supplierRef', 'Bill or delivery challan number', 'required maxlength="64" spellcheck="false"') +

@@ -63,17 +63,24 @@ function material(v: View) {
     select('plan', 'Production plan', v.plans.map(p => [p.id, `${p.offeringName} · ${p.date} · ${p.plannedQty}`])), 'Request ingredients')) : '';
   return make + (v.requests.length ? v.requests.map(m => materialCard(v, m)).join('') : '<p class="work-empty">No kitchen material requests yet.</p>');
 }
+const disposalPaper = (v: View, d: View['disposals'][number]) => {
+  const files = v.emergency.files.filter(f => f.quoteId === d.id);
+  const list = files.length ? `<ul class="hx-files-list" data-disposal-files>${files.map(f => `<li><a href="/temple/quotation-file/${e(f.id)}" target="_blank" rel="noopener">${e(f.name)}</a></li>`).join('')}</ul>` : '<span class="note" data-disposal-no-file>No photo or paper attached</span>';
+  const add = v.can.receive && d.status === 'pending' ? `<form class="hx-add-file" data-hx-add data-form="stock-writeoff-attach" data-hx-done="Added to the write-off." action="/v1/stores/disposal-file"><fieldset class="receipt-image hx-files" data-hx-files data-endpoint="/v1/stores/disposal-file" data-disposal="${e(d.id)}"><legend>Attach a photo or paper</legend>` +
+    `<div class="image-actions"><label class="btn btn-secondary file-pick">Choose photo or PDF<input type="file" accept="image/jpeg,image/png,application/pdf" multiple data-hx-file></label></div><ul class="hx-chosen" data-hx-chosen aria-live="polite"><li class="note" data-hx-none>Nothing added yet.</li></ul><p role="alert" data-hx-error></p></fieldset><button type="submit">Upload</button></form>` : '';
+  return list + add;
+};
 function disposals(v: View) {
   const t = table({ caption: 'Damage, expiry, loss and disposal', head: ['Number', 'Kind', 'Supplier lot', 'Quantity', 'Reason', 'Status', 'Action'], numeric: [3], attrs: 'data-disposals',
     rows: v.disposals.map(d => [`<span data-disposal="${e(d.number)}">${e(d.number)}</span>`, e(d.kind), e(d.supplierLot), `${d.quantity} ${e(d.unit)}`, e(d.reason), `<span data-disposal-status="${e(d.number)}:${d.status}">${e(d.status)}</span>`,
-      d.status === 'pending' && v.can.approve && d.proposedBy !== v.personId ? form('/v1/stores/disposals/decide', 'stock-writeoff-approve', hidden('disposal', d.id) + hidden('decision', 'approve') + reason('Reason'), 'Approve') : '']), empty: 'None yet.' });
+      disposalPaper(v, d) + (d.status === 'pending' && v.can.approve && d.proposedBy !== v.personId ? form('/v1/stores/disposals/decide', 'stock-writeoff-approve', hidden('disposal', d.id) + hidden('decision', 'approve') + reason('Reason'), 'Approve') : '')]), empty: 'None yet.' });
   const f = v.can.receive && v.storesLots.length ? section('Record damage, expiry or loss', form('/v1/stores/disposals', 'stock-writeoff-propose', hidden('requestKey', key('dsp')) + select('storesLot', 'Stock batch', v.storesLots.map(l => [l.id, `${l.ingredientName} · ${l.supplierLot} · ${l.onHand} ${l.unit}`])) +
     select('kind', 'What happened', [['damage', 'Damaged'], ['expired', 'Expired'], ['loss', 'Lost or short'], ['disposal', 'Authorised disposal']]) + input('quantity', 'Quantity', 'type="number" min="1" required') + reason('Reason') + input('evidenceRef', 'Evidence reference (photo or note number, optional)', 'maxlength="64"'), 'Send for approval')) : '';
   return t + f;
 }
 function stocktakes(v: View) {
   const locs = [...new Set(['main', ...v.storesLots.flatMap(l => Object.keys(l.locations))])];
-  const open = v.can.receive ? form('/v1/stores/stocktakes', 'stocktake-open', hidden('requestKey', key('stk')) + select('location', 'Store location to count', locs.map(l => [l, l])), 'Start a stocktake') : '';
+  const open = v.can.receive ? form('/v1/stores/stocktakes', 'stocktake-open', hidden('requestKey', key('stk')) + select('location', 'Store location to count', locs.map(l => [l, l])) + select('ingredient', 'What to count', [['', 'Every item in that location'], ...[...new Map(v.storesLots.map(l => [l.ingredientId, l.ingredientName])).entries()]]), 'Start a stocktake') : '';
   const list = v.stocktakes.map(st => {
     const rows = st.lines.map(l => { const c = l.counts[l.counts.length - 1]; return [String(l.n), e(l.ingredientName), e(l.supplierLot), `${l.expected} ${e(l.unit)}`, c ? `<span data-stocktake-counted="${st.number}:${l.n}:${c.qty}">${c.qty}</span>${l.counts.length > 1 ? ` (counted ${l.counts.length} times)` : ''}` : 'not counted', c ? `${c.qty - l.expected > 0 ? '+' : ''}${c.qty - l.expected}` : '']; });
     const t = table({ caption: `${st.number} · ${st.location} · counted against the book at ${st.referenceAt.slice(0, 16).replace('T', ' ')}`, head: ['Line', 'Item', 'Batch', 'Book', 'Counted', 'Difference'], numeric: [3, 5], rows, empty: 'No lines.', attrs: `data-stocktake="${e(st.number)}" data-stocktake-status="${st.status}"` });

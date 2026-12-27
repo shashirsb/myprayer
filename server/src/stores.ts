@@ -6,6 +6,7 @@
 // the reporting mart). Quantities reconcile per supplier lot:
 //     accepted (sum of receipts) = on hand in stores + issued;  issued = received by the kitchen lot = kitchen remaining + used by batches + discarded.
 // Tendering, prices, supplier payments and accounting postings are outside this slice (src/stores-policy.ts PS-5).
+import { assertNotUnderStocktake } from './stores-hold.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import type { EvidenceEvent } from './evidence.ts';
@@ -346,11 +347,26 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
           return { receipt: existing, replayed: true };
         }
         const fresh = (await tx.get('purchaseRequests', request.id))!;
-        if (fresh.status === 'received') throw new Refusal('request_fully_received', 409, { approved: fresh.quantity, received: fresh.receivedQty, accepted: fresh.acceptedQty });
-        if (fresh.status !== 'approved' && fresh.status !== 'partially_received') throw new Refusal('request_not_approved', 409, { status: fresh.status });
-        // PS-2: the cumulative RECEIVED quantity (accepted + rejected, over every receipt) never exceeds the approved quantity. Checked on the
-        // request as read in this transaction and written at that version, so two receipts racing for the remainder cannot both pass.
-        if (fresh.receivedQty + received! > fresh.quantity) throw new Refusal('over_receipt', 409, { approved: fresh.quantity, alreadyReceived: fresh.receivedQty, receiving: received! });
+        // Phase 7 round 2: a replacement delivery names the supplier return, or the rejected part of an earlier delivery, that it replaces. It is net-neutral for the request (the approved quantity is not
+        // used up twice), must be the same item, no more than what went back, and replaces each source once.
+        let replacementOf: GoodsReceipt['replacementOf'];
+        if (replacementOfId) {
+          const returned = await tx.get('storeMovements', replacementOfId), earlier = returned ? undefined : await tx.get('goodsReceipts', replacementOfId);
+          const lotOfReturn = returned?.type === 'return' ? await tx.get('storesLots', returned.storesLotId) : undefined;
+          const source = returned?.type === 'return' && returned.institution === request.institution ? { id: returned.id, number: returned.number, quantity: returned.quantity, ingredientId: lotOfReturn?.ingredientId }
+            : earlier && earlier.institution === request.institution && earlier.rejectedQty > 0 ? { id: earlier.id, number: earlier.number, quantity: earlier.rejectedQty, ingredientId: earlier.ingredientId } : undefined;
+          if (!source) throw new Refusal('replacement_not_a_return', 409);
+          if (source.ingredientId !== request.ingredientId) throw new Refusal('replacement_wrong_item', 409);
+          if ((await tx.find('goodsReceipts', { institution: request.institution })).some(g => g.replacementOf?.movementId === source.id)) throw new Refusal('already_replaced', 409);
+          if (received! > source.quantity) throw new Refusal('replacement_above_source', 409, { sourceQuantity: source.quantity });
+          replacementOf = { movementId: source.id, number: source.number };
+        } else {
+          if (fresh.status === 'received') throw new Refusal('request_fully_received', 409, { approved: fresh.quantity, received: fresh.receivedQty, accepted: fresh.acceptedQty });
+          if (fresh.status !== 'approved' && fresh.status !== 'partially_received') throw new Refusal('request_not_approved', 409, { status: fresh.status });
+          // PS-2: the cumulative RECEIVED quantity (accepted + rejected, over every receipt) never exceeds the approved quantity. Checked on the
+          // request as read in this transaction and written at that version, so two receipts racing for the remainder cannot both pass.
+          if (fresh.receivedQty + received! > fresh.quantity) throw new Refusal('over_receipt', 409, { approved: fresh.quantity, alreadyReceived: fresh.receivedQty, receiving: received! });
+        }
         const at = tx.now().toISOString();
         const { seq, number } = await numberFor(tx, request.institution, 'GRN');
         const receiptId = randomUUID();
@@ -362,6 +378,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
           const [lot] = await tx.find('storesLots', { institution: request.institution, ingredientId: request.ingredientId, supplierLot });
           const entry = { receiptId, number, requestId: fresh.id, requestNumber: fresh.number, supplierRef: supplierRef!, quantity: accepted!, at };
           if (lot) {
+            await assertNotUnderStocktake(tx, lot.institution, lot.id);
             if (lot.supplier.toLowerCase() !== supplier!.toLowerCase()) throw new Refusal('lot_supplier_mismatch', 409, { supplierLot: supplierLot! });
             if ((lot.expiresOn ?? null) !== (expiresOn ?? null)) throw new Refusal('lot_expiry_mismatch', 409, { supplierLot: supplierLot!, expiresOn: lot.expiresOn ?? 'none' });
             if (!await tx.update('storesLots', lot.id, { version: lot.version }, { acceptedQty: lot.acceptedQty + accepted!, onHand: lot.onHand + accepted!, status: 'available',
@@ -377,24 +394,17 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
             storesLotId = created.id;
           }
         }
-        const acceptedQty = fresh.acceptedQty + accepted!, receivedQty = fresh.receivedQty + received!;
-        const set = { receivedQty, acceptedQty, rejectedQty: fresh.rejectedQty + rejected!, receiptIds: [...fresh.receiptIds, receiptId],
-          status: receivedQty === fresh.quantity ? 'received' as const : 'partially_received' as const, version: fresh.version + 1,
+        const acceptedQty = fresh.acceptedQty + (replacementOf ? 0 : accepted!), receivedQty = fresh.receivedQty + (replacementOf ? 0 : received!);
+        const set = { receivedQty, acceptedQty, rejectedQty: fresh.rejectedQty + (replacementOf ? 0 : rejected!), receiptIds: [...fresh.receiptIds, receiptId],
+          status: replacementOf ? fresh.status : receivedQty === fresh.quantity ? 'received' as const : 'partially_received' as const, version: fresh.version + 1,
           history: [...fresh.history, { at, by: op.actor.personId, action: 'goods_received', detail: { receipt: number, received: received!, accepted: accepted!, rejected: rejected! } }] };
         if (!await tx.update('purchaseRequests', fresh.id, { version: fresh.version }, set)) throw new Retry();
-        let replacementOf: GoodsReceipt['replacementOf'];
-        if (replacementOfId) { // a replacement delivery names the supplier return it replaces: same temple, a return, not already replaced
-          const returned = await tx.get('storeMovements', replacementOfId);
-          if (!returned || returned.institution !== request.institution || returned.type !== 'return') throw new Refusal('replacement_not_a_return', 409);
-          if (returned.replacedBy) throw new Refusal('already_replaced', 409);
-          replacementOf = { movementId: returned.id, number: returned.number };
-        }
         const receipt: GoodsReceipt = { id: receiptId, institution: request.institution, jurisdiction: request.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print,
           requestId: fresh.id, requestNumber: fresh.number, ingredientId: fresh.ingredientId, ingredientName: fresh.ingredientName, unit: fresh.unit, supplier: supplier!, supplierRef: supplierRef!,
           supplierLot: supplierLot!, ...(fresh.goods ? { goods: fresh.goods } : {}), ...(expiresOn ? { expiresOn } : {}), receivedQty: received!, acceptedQty: accepted!, rejectedQty: rejected!, ...(rejectionReason ? { rejectionReason } : {}),
           ...(storesLotId ? { storesLotId } : {}), receivedBy: op.actor.personId, receivedAt: at, ...(replacementOf ? { replacementOf } : {}), ...(holdForVerification ? { verification: { status: 'pending' as const } } : {}), ...synthetic(op) };
         if (await tx.insert('goodsReceipts', receipt) === 'duplicate') throw new Retry();
-        if (replacementOf && !await tx.update('storeMovements', replacementOf.movementId, {}, { replacedBy: { receiptId: receipt.id, number, at } })) throw new Retry();
+        if (replacementOf && (await tx.get('storeMovements', replacementOf.movementId)) && !await tx.update('storeMovements', replacementOf.movementId, {}, { replacedBy: { receiptId: receipt.id, number, at } })) throw new Retry();
         await tx.append(event(op, 'allowed', place, receipt.id, { number, request: fresh.id, requestNumber: fresh.number, supplierLot: supplierLot!, supplierRef: redactText(supplierRef!),
           supplier: redactText(supplier!), received: received!, accepted: accepted!, rejected: rejected!, expiresOn: expiresOn ?? 'none', storesLot: storesLotId ?? 'none',
           requestReceived: receivedQty, requestAccepted: acceptedQty, requestQuantity: fresh.quantity }));
@@ -428,6 +438,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         }
         const now = tx.now(), at = now.toISOString(), today = istDay(now);
         const fresh = (await tx.get('storesLots', lot.id))!;
+        await assertNotUnderStocktake(tx, fresh.institution, fresh.id);
         if (fresh.expiresOn && fresh.expiresOn < today) throw new Refusal('stores_lot_expired', 409, { expiresOn: fresh.expiresOn });
         // M07-02: a lot held or failed at quality check is not issued; the location must hold the quantity.
         if (fresh.qc?.status === 'held' || fresh.qc?.status === 'failed') throw new Refusal(fresh.qc.status === 'held' ? 'stores_lot_qc_hold' : 'stores_lot_qc_failed', 409, { qc: fresh.qc.number });

@@ -1476,7 +1476,7 @@ export type StoreDisposal = {
 
 // Phase 7: a stocktake session of one store location (src/stores-stocktake.ts): reference time and book quantities fixed at opening, counts and recounts, independent approval, then the adjustments.
 export type Stocktake = {
-  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; location: string; referenceAt: string;
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; location: string; scope?: string; referenceAt: string;
   status: 'counting' | 'submitted' | 'approved' | 'rejected'; openedBy: string; submittedAt?: string;
   lines: { n: number; storesLotId: string; supplierLot: string; ingredientName: string; unit: StoresUnit; expected: number; counts: { qty: number; by: string; at: string }[] }[];
   decisions?: { by: string; at: string; outcome: string; reason: string; authorityReference: string }[]; adjustments?: { lot: string; delta: number }[]; version: number; synthetic?: boolean;

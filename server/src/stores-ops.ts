@@ -11,6 +11,7 @@
 //     adjustment applies only if the book at that location is still what was counted against (otherwise recount).
 //   - Issue acknowledgement: the kitchen lead (meal.stock.record), never the issuer; a short receipt is recorded as a discrepancy (resolution
 //     is a departmental decision, PS-10).
+import { assertNotUnderStocktake } from './stores-hold.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { toPaise } from './fund-policy.ts';
@@ -77,6 +78,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
         const again = await replay(tx, op, place, lot.institution, requestKey!, print);
         if (again) return again;
         const fresh = (await tx.get('storesLots', lot.id))!;
+        await assertNotUnderStocktake(tx, fresh.institution, fresh.id);
         if (fresh.qc?.status === 'failed') throw new Refusal('stores_lot_qc_failed', 409, { qc: fresh.qc.number });
         const at = tx.now().toISOString(), number = await numberFor(tx, lot.institution, 'QC');
         const movement: StoreMovement = { ...base(fresh, op, requestKey!, print, at, number), type: 'qc', quantity: fresh.onHand, location: mainLocation, qcResult: result!, reason: note!,
@@ -103,6 +105,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
         const again = await replay(tx, op, place, lot.institution, requestKey!, print);
         if (again) return again;
         const fresh = (await tx.get('storesLots', lot.id))!;
+        await assertNotUnderStocktake(tx, fresh.institution, fresh.id);
         const balances = balancesOf(fresh), here = balances[location!] ?? 0;
         if (here < quantity!) throw new Refusal('insufficient_stores_stock', 409, { available: here, requested: quantity!, location: location! });
         const at = tx.now().toISOString(), number = await numberFor(tx, lot.institution, 'RTS');
@@ -159,6 +162,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
         const again = await replay(tx, op, place, lot.institution, requestKey!, print);
         if (again) return again;
         const fresh = (await tx.get('storesLots', lot.id))!;
+        await assertNotUnderStocktake(tx, fresh.institution, fresh.id);
         if (fresh.qc?.status === 'failed') throw new Refusal('stores_lot_qc_failed', 409, { qc: fresh.qc.number });
         const balances = balancesOf(fresh), here = balances[from!] ?? 0;
         if (here < quantity!) throw new Refusal('insufficient_stores_stock', 409, { available: here, requested: quantity!, location: from! });
@@ -252,6 +256,7 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
         const again = await replay(tx, op, place, lot.institution, requestKey!, print);
         if (again) return again;
         const fresh = (await tx.get('storesLots', lot.id))!;
+        await assertNotUnderStocktake(tx, fresh.institution, fresh.id);
         const book = balancesOf(fresh)[location!] ?? 0, delta = counted! - book;
         if (delta && !reason) throw new Refusal('reason_required', 400, { deltaQty: delta });
         const at = tx.now().toISOString(), number = await numberFor(tx, lot.institution, 'CNT');
