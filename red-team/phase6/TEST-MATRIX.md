@@ -21,11 +21,16 @@ Browser journeys are in `server/dev/red-team/phase6/` (puppeteer, headless Chrom
 | J15 Quality and hold | Lab-required item gates release, hold part-served batch, stop serving, investigate, dispose, history | 22/22 |
 | J16 Reprint, public check, reversal | Reprint adds no revenue, public check shows no personal data, payment reversal after settlement releases unserved quantity and owes the whole amount back | 22/22 |
 | J17 Outages | Replayed order, serve and cancel are idempotent; the server killed during a reversal and a serve; state consistent after restart | 10/10 |
-| J18 Two temples, one employee | Food opened at one disposable temple only; the other refuses coupons; shared employee selector; item lands at the working temple | 14/14 |
+| J18 Two temples, one employee (one temple open) | Food opened at one disposable temple only; the other refuses coupons; shared employee selector; item lands at the working temple | 14/14 |
 | J19 First-time walkthrough | Kitchen in-charge, distribution worker, cashier, administrator, EO, DC, devotee in English and Kannada on a phone: structural checks and screenshots | 24/24 |
-| J20 Reports and PDFs | All 19 reports open, download as CSV, print on A4 to PDF in English and Kannada (38 PDFs, text layer, temple name and code, Kannada letters); sales, refunds, batches, orders, uncollected, reconciliation, wastage, classes reconcile to MongoDB | 65/65 |
+| J20 Reports and PDFs | All 19 reports open, download as CSV, print to A4 PDF in English and Kannada (38 PDFs); each of the 19 reconciled to stored records one by one, CSV equals screen for all 19, role access for all 19, Kannada column heads, hard-case data (long Kannada item name, kitchen entry) | 81/81 |
+| J21 Governance | Delegation, cap, taken back, expiry, suspension, replacement; N27 to N30: acting seat refused reprint, reversal and complimentary (403), own seat succeeds | 32/32 |
+| J22 Races and payment outage | Counter against online last portion, two online devotees, expired hold with late payment, batch hold during serving; provider pending, failed, retry, late, duplicate, wrong amount, basket | 19/19 |
+| J23 Two temples, Food open at both | Shared employee, separate records, reports for 19 kinds at both, forged ids refused | 18/18 |
+| J24 Paper behind registration | Upload, invalid file, access, storage outage and recovery, verification | 16/16 |
+| J25 Golden handover | Three-step price route with a price, Kitchen In-Charge and Distribution Worker, modules open | 11/11 |
 | Exhaustion | Coupon receipt series is a 64-bit counter; at the limit a refusal, no wrap, no duplicate, on real MongoDB | 7/7 |
 
-Total: 20 journeys and the exhaustion test, 457 checks, all passing on the clean replay. The earlier first replay of the same list found two script faults (J9 restarted the server with cascade approvals on, so J10 and J18 failed); J9 was fixed and everything re-run from empty.
+Total: 25 journeys and the exhaustion test. Round 2 list passed on one clean replay (457 checks for J1 to J20 and exhaustion); round 3 journeys J20 to J25 were run on the fixed code (counts above). J21 is listed here with its round 3 count of 32.
 
 Unit tests added or extended this round: `prasada-tariff-route`, `food-sponsorship`, kitchen acknowledgement and trace, entitlement and complimentary orders, reprint, reversal and public check, plus the existing hospitality, prasada, workflow-coverage and role-contract fixtures (additions only).

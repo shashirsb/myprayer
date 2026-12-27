@@ -16,11 +16,11 @@ ChatGPT's scope lists journeys J01 to J26 (round 1) and twelve mandatory items (
 | J10, J11 Food registration, kitchen entry register | J2, U | Done (recorded, never certified) |
 | J12 to J15 Cancellation, closure, uncollected, suspect batch | J4, J15, J16, U | Done |
 | J16 Reconciliation | J3, J6, J20 | Done |
-| J17, J18 Reports, dashboards | J6, J20 | Done (all 19 reconciled, 38 PDFs) |
+| J17, J18 Reports, dashboards | J6, J20 | Done: all 19 reports reconciled to source records one by one, CSV equals the screen for all 19, access checked for all 19, all 38 PDFs looked at (see REPORT.md for what was and was not viewed) |
 | J19 Financial lineage | J4, J9, J11, J12, J16, U | Done: paid, free, sponsored, seva-linked, complimentary, refund, reprint, reversal |
-| J20 to J22 Security, two temples, restart | J7, J8, J9, J17, J18 | Done |
-| J23 Simultaneous requests | J14 | Done in a browser (round 2) |
-| J24 Payment and storage outage | J17 (idempotent replay, server killed mid-reversal), J5 practice payment | Partly: storage outage not applicable (no uploads in food); payment provider outage beyond the practice payment not separately re-tested |
+| J20 to J22 Security, two temples, restart | J7, J8, J9, J17, J18, J23 | Done; Food open at both disposable temples in J23 (J18 opens it at one) |
+| J23 Simultaneous requests | J14, J22 | Done in a browser: two counters, counter against online, two online devotees, expired hold with late payment, batch put on hold while serving |
+| J24 Payment and storage outage | J17, J22 (payment provider: pending, failed, retry, duplicate message, wrong amount, late payment, multi-item order), J24 (object store down during paper upload) | Done (round 3); live provider certification excluded |
 | J25 First-time user | J19 | Done as structural checks and screenshots; not a human usability study |
 | J26 Phases 1 to 5 regression | REGRESSION.md | See REGRESSION.md |
 
@@ -36,7 +36,20 @@ ChatGPT's scope lists journeys J01 to J26 (round 1) and twelve mandatory items (
 | 6 | Quality, lab and hold | J15 |
 | 7 | Financial evidence: series of at least 10 billion, exhaustion without wrap on MongoDB, duplicate prevention, reprint with no extra revenue, public verification, reversal after settlement, reconciliation, partial refund, sponsorship and complimentary treatment | Exhaustion 7/7, J4, J9, J11, J12, J16, J20 |
 | 8 | Outage and restart | J9, J17 |
-| 9 | Governance: one employee at two temples, temple switching, conflicting temple ids | J18. **Not done for food:** delegated approval within and above limit, expired or revoked delegation, staff suspension during food work, EO replacement with pending food decisions (the shared employee has no food role; Phase 2 and 4 cover these paths for other modules) |
+| 9 | Governance: one employee at two temples, temple switching, conflicting temple ids; delegation within and above limit, expired or revoked, staff suspension during food work, EO replacement with pending food decisions | J18, J23 (two temples); J21 (delegation, cap, taken back, expiry, suspension, replacement, plus acts that are never handed over) |
 | 10 | First-time walkthrough for all roles, English and Kannada; catalogue beyond 24 items | J19, J12 |
-| 11 | All 19 reports reconcile and all 19 PDFs rendered and inspected, including Kannada | J20 |
+| 11 | All 19 reports reconcile and all 19 PDFs rendered and inspected, including Kannada | J20 (round 3: all 19 individually reconciled; CSV for all 19; 38 PDFs looked at) |
 | 12 | Operational regression of Phases 1 to 5 and the full suite | REGRESSION.md |
+
+## Round 3 mandatory items (ChatGPT, 2026-12-27)
+
+| Item | Evidence |
+|---|---|
+| A. Races on shared stock: online against counter for the last portion, two online devotees, expired hold then late payment, batch held during serving | J22 A1 to A4 (19/19) |
+| B. Payment provider through the real checkout: pending, failed, retry, late confirmation, repeated messages, wrong amount, multi-item order, no duplicate revenue or stock | J22 B1 to B6 |
+| C. Both disposable temples with Food open, one employee with food jobs at both, separate items, stock and orders, switching, scoped reports, queues, forged temple ids refused | J23 (18/18), J18 (one open, one closed) |
+| D. Reprint, reversal and complimentary: delegation refused | J21 N28 to N30, DD-82, `prasada.ts` |
+| E. Paper behind the food registration: upload, invalid file, other temple, storage outage, recovery, no false verification | J24 (16/16), U food-evidence, DD-81 |
+| Reports: 19 reconciled, CSV for 19, role access for 19, 38 PDFs viewed | J20 (81/81), REPORT.md |
+| Phase 3 J6 (₹5,500 against ₹5,350) | `j6-original-failure/README.md`: the report was right; the test numbers were stale; test now derives totals from the recorded sales; 18/18 |
+| Documentation and golden: consistent; golden ends on Administrator, EO, DC route with Kitchen In-Charge and Distribution Worker; earlier modules open | J25 (11/11), this file, REPORT.md |

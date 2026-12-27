@@ -21,4 +21,13 @@
 | P6-D17 | Journey 9 restarted the server with cascade approvals on, so the DC had no Ministry permission for the rest of the replay (J10 and J18 failed) | First clean replay | Journey restarts the server without cascade; the whole list re-run from empty |
 | P6-D18 | The DC card heading was renamed for food and broke the Phase 5 journey that expects "Accommodation changes waiting for you" | Phase 5 regression | Heading depends on the kinds of change waiting |
 
+| P6-D19 | Thirty-six Kannada report column heads were English | Round 3 look at PDFs | Translated; J20 R23 checks every head |
+| P6-D20 | English status, class and cause words inside Kannada reports | Round 3 look at PDFs | About seventy Kannada value words added |
+| P6-D21 | Totals row repeated on every printed page | Round 3 look at PDFs | Totals print once at the end |
+| P6-D22 | Footer text glued together in print | Round 3 look at PDFs | Footer spaced |
+| P6-D23 | Kannada or bracketed hold reasons shown as "[redacted]" | Round 3 look at PDFs | Stored notes keep Kannada; only sensitive patterns hidden (DD-84) |
+| P6-D24 | Real object store refused the food paper key (every upload a 503); the in-memory test store hides key rules | J24 | Key pattern allowed; unit test added |
+| P6-D25 | A forged temple on item creation or a food request was ignored instead of refused | J23 | Refused 409 (DD-83); guard limited to food and accommodation paths after a first version broke governance routes (found by the suite) |
+| P6-D26 | Phase 3 journey 6 expected stale totals | J6 investigation | Expected values derived from recorded sales; report was correct |
+
 No defect from this list is left open. Open limits are in REPORT.md.
