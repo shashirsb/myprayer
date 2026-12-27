@@ -901,6 +901,37 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Dispatch', kind: 'Create', anyOf: ['stores.issue.record'] },
     { label: 'Receive', kind: 'Modify', anyOf: ['stores.receipt.record'] },
   ],
+  'Delivery verification': [
+    { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
+    { label: 'Settle', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Item catalogue': [
+    { label: 'Propose', kind: 'Create', anyOf: ['purchase.request.raise'] },
+    { label: 'Approve', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Kitchen materials': [
+    { label: 'Ask', kind: 'Create', anyOf: ['purchase.request.raise'] },
+    { label: 'Reserve', kind: 'Modify', anyOf: ['stores.issue.record'] },
+    { label: 'Return or waste', kind: 'Modify', anyOf: ['stores.issue.record', 'purchase.request.raise'] },
+    { label: 'Quality check', kind: 'Review', anyOf: ['purchase.request.approve'] },
+    { label: 'Close', kind: 'Modify', anyOf: ['stores.issue.record', 'purchase.request.approve'] },
+  ],
+  'Stock write-off': [
+    { label: 'Proposal', kind: 'Create', anyOf: ['stores.receipt.record'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Kitchen stock conversion': [
+    { label: 'Recognise', kind: 'Modify', anyOf: ['purchase.request.approve'] },
+    { label: 'Check the report', kind: 'View', anyOf: ['purchase.request.approve', 'stores.receipt.record'] },
+  ],
+  'Supplier payment details': [
+    { label: 'Propose', kind: 'Create', anyOf: ['purchase.request.raise'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Order change': [
+    { label: 'Propose', kind: 'Create', anyOf: ['purchase.request.raise'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
   'Stock count': [
     { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
     { label: 'Review', kind: 'Review', anyOf: ['purchase.request.approve'] },
