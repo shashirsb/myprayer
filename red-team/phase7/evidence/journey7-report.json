@@ -1,0 +1,116 @@
+{
+ "ranAt": "2026-12-27T20:23:40.445Z",
+ "results": [
+  {
+   "name": "storekeeper: ledger opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "storekeeper: stores opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "storekeeper: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "procurement-officer: board opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "procurement-officer: indents opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "procurement-officer: budgets opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "procurement-officer: invoices opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "procurement-officer: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "kitchen-in-charge: stores opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "kitchen-in-charge: ledger opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "kitchen-in-charge: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: board opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: dashboard opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: reports opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: modules opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "executive-officer: how opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "district-commissioner: home opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "district-commissioner: hospitality opens with a heading and is not a bare error",
+   "ok": true
+  },
+  {
+   "name": "B1 a purchase request for the outage test exists",
+   "ok": true
+  },
+  {
+   "name": "B2 the Executive Officer approves it",
+   "ok": true
+  },
+  {
+   "name": "B3 after the kill and restart the retry with the same key leaves exactly one receipt",
+   "ok": true
+  },
+  {
+   "name": "B4 the delivery waits for a second person to count it, so it is not yet available",
+   "ok": true
+  },
+  {
+   "name": "B5 after the restart every stores lot still reconciles (accepted = on hand + issued + returned + written off)",
+   "ok": true
+  },
+  {
+   "name": "B6 the recognised opening balance is identical after the restart",
+   "ok": true
+  },
+  {
+   "name": "B7 repeating the conversion after the restart creates nothing",
+   "ok": true
+  },
+  {
+   "name": "B8 physical stock rose by exactly the one delivery (5,000 g) and nothing else",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/guide",
+  "404 https://localhost:8232/temple/guide",
+  "404 https://localhost:8232/temple/guide",
+  "404 https://localhost:8232/temple/guide",
+  "400 https://localhost:8232/v1/stores/opening"
+ ]
+}
