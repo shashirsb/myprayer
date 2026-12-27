@@ -1,6 +1,50 @@
 {
- "ranAt": "2026-12-27T19:50:29.029Z",
+ "ranAt": "2026-12-27T22:16:10.856Z",
  "results": [
+  {
+   "name": "A1 before any grant the page says nobody holds Procurement administrator and gives the next step",
+   "ok": true
+  },
+  {
+   "name": "A2 EO gives Arjun the Procurement administrator job through Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "A3 a worker (Lakshmi) is not offered \"Ask to open\" for Procurement",
+   "ok": true
+  },
+  {
+   "name": "A4 Arjun is offered \"Ask to open\" for Procurement",
+   "ok": true
+  },
+  {
+   "name": "A5 Procurement administrator asks to open Procurement (goes to the EO)",
+   "ok": true
+  },
+  {
+   "name": "A6 EO approves and sends to the DC",
+   "ok": true
+  },
+  {
+   "name": "A7 DC sees who asked (Arjun Hegde) and the EO approval (Meera Rao) for Procurement",
+   "ok": true
+  },
+  {
+   "name": "A8 DC approves; Procurement opens",
+   "ok": true
+  },
+  {
+   "name": "A9 EO modules page shows Procurement open",
+   "ok": true
+  },
+  {
+   "name": "B1 EO adds Sunita Pai (asset-custodian)",
+   "ok": true
+  },
+  {
+   "name": "B2 EO adds Sunita Pai's photo",
+   "ok": true
+  },
   {
    "name": "B1 EO adds Prakash Hebbar (procurement-administrator)",
    "ok": true
@@ -27,6 +71,7 @@
   }
  ],
  "errors": [
+  "403 https://localhost:8232/temple/modules",
   "404 https://localhost:8232/temple/users"
  ]
 }

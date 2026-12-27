@@ -4,25 +4,25 @@
   "lang": "en",
   "file": "pdf/stores-requisitions-en.pdf",
   "pages": 1,
-  "textLayerChars": 1450,
-  "screenRows": 3,
-  "csvRows": 4
+  "textLayerChars": 1306,
+  "screenRows": 2,
+  "csvRows": 3
  },
  {
   "report": "requisitions",
   "lang": "kn",
   "file": "pdf/stores-requisitions-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1365,
-  "screenRows": 3,
-  "csvRows": 4
+  "textLayerChars": 1206,
+  "screenRows": 2,
+  "csvRows": 3
  },
  {
   "report": "approvals",
   "lang": "en",
   "file": "pdf/stores-approvals-en.pdf",
   "pages": 1,
-  "textLayerChars": 1479,
+  "textLayerChars": 1483,
   "screenRows": 2,
   "csvRows": 3
  },
@@ -40,72 +40,72 @@
   "lang": "en",
   "file": "pdf/stores-budget-en.pdf",
   "pages": 1,
-  "textLayerChars": 1512,
-  "screenRows": 2,
-  "csvRows": 4
+  "textLayerChars": 1348,
+  "screenRows": 1,
+  "csvRows": 3
  },
  {
   "report": "budget",
   "lang": "kn",
   "file": "pdf/stores-budget-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1346,
-  "screenRows": 2,
-  "csvRows": 4
+  "textLayerChars": 1192,
+  "screenRows": 1,
+  "csvRows": 3
  },
  {
   "report": "vendors",
   "lang": "en",
   "file": "pdf/stores-vendors-en.pdf",
   "pages": 1,
-  "textLayerChars": 2067,
-  "screenRows": 7,
-  "csvRows": 8
+  "textLayerChars": 1450,
+  "screenRows": 3,
+  "csvRows": 4
  },
  {
   "report": "vendors",
   "lang": "kn",
   "file": "pdf/stores-vendors-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1945,
-  "screenRows": 7,
-  "csvRows": 8
+  "textLayerChars": 1320,
+  "screenRows": 3,
+  "csvRows": 4
  },
  {
   "report": "quotations",
   "lang": "en",
   "file": "pdf/stores-quotations-en.pdf",
   "pages": 1,
-  "textLayerChars": 2042,
-  "screenRows": 6,
-  "csvRows": 7
+  "textLayerChars": 1534,
+  "screenRows": 3,
+  "csvRows": 4
  },
  {
   "report": "quotations",
   "lang": "kn",
   "file": "pdf/stores-quotations-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1899,
-  "screenRows": 6,
-  "csvRows": 7
+  "textLayerChars": 1397,
+  "screenRows": 3,
+  "csvRows": 4
  },
  {
   "report": "orders",
   "lang": "en",
   "file": "pdf/stores-orders-en.pdf",
   "pages": 1,
-  "textLayerChars": 1470,
-  "screenRows": 2,
-  "csvRows": 4
+  "textLayerChars": 1289,
+  "screenRows": 1,
+  "csvRows": 3
  },
  {
   "report": "orders",
   "lang": "kn",
   "file": "pdf/stores-orders-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1397,
-  "screenRows": 2,
-  "csvRows": 4
+  "textLayerChars": 1236,
+  "screenRows": 1,
+  "csvRows": 3
  },
  {
   "report": "outstanding",
@@ -139,7 +139,7 @@
   "lang": "kn",
   "file": "pdf/stores-receipts-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1438,
+  "textLayerChars": 1435,
   "screenRows": 2,
   "csvRows": 4
  },
@@ -256,18 +256,18 @@
   "lang": "en",
   "file": "pdf/stores-kitchen-en.pdf",
   "pages": 1,
-  "textLayerChars": 1379,
-  "screenRows": 2,
-  "csvRows": 3
+  "textLayerChars": 1222,
+  "screenRows": 1,
+  "csvRows": 2
  },
  {
   "report": "kitchen",
   "lang": "kn",
   "file": "pdf/stores-kitchen-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1209,
-  "screenRows": 2,
-  "csvRows": 3
+  "textLayerChars": 1057,
+  "screenRows": 1,
+  "csvRows": 2
  },
  {
   "report": "stocktake",
@@ -310,7 +310,7 @@
   "lang": "en",
   "file": "pdf/stores-invoices-en.pdf",
   "pages": 1,
-  "textLayerChars": 2284,
+  "textLayerChars": 2281,
   "screenRows": 3,
   "csvRows": 5
  },
@@ -328,18 +328,18 @@
   "lang": "en",
   "file": "pdf/stores-expenditure-en.pdf",
   "pages": 1,
-  "textLayerChars": 1261,
-  "screenRows": 2,
-  "csvRows": 4
+  "textLayerChars": 1151,
+  "screenRows": 1,
+  "csvRows": 3
  },
  {
   "report": "expenditure",
   "lang": "kn",
   "file": "pdf/stores-expenditure-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1112,
-  "screenRows": 2,
-  "csvRows": 4
+  "textLayerChars": 1015,
+  "screenRows": 1,
+  "csvRows": 3
  },
  {
   "report": "ministry",

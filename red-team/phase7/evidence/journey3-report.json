@@ -1,33 +1,101 @@
 {
- "ranAt": "2026-12-27T20:01:10.361Z",
+ "ranAt": "2026-12-27T22:18:32.261Z",
  "results": [
   {
    "name": "A1 an open production plan for the Annadanam lunch exists (from Phase 6)",
-   "ok": false,
-   "info": "[\"Laddu box\",\"Chapati meal\",\"Lab prasada\",\"Hold prasadagk2\"]"
+   "ok": true
+  },
+  {
+   "name": "B1 the Kitchen In-Charge asks to buy 40,000 g of rice",
+   "ok": true
+  },
+  {
+   "name": "B2 the request is waiting for a decision",
+   "ok": true
+  },
+  {
+   "name": "B3 the requester sees no Approve button for their own request",
+   "ok": true
+  },
+  {
+   "name": "B4 the Executive Officer approves the request",
+   "ok": true
+  },
+  {
+   "name": "C2 the Storekeeper records the delivery (batch and expiry)",
+   "ok": true
+  },
+  {
+   "name": "C3 the delivery is held: waiting for an independent count, not yet available",
+   "ok": true
+  },
+  {
+   "name": "C4 the held rice is quarantined in the ledger, not available",
+   "ok": true
+  },
+  {
+   "name": "C5 the person who received it is not offered the count form",
+   "ok": true
+  },
+  {
+   "name": "C6 issuing before the count is refused",
+   "ok": true
   },
   {
    "name": "C7 the Kitchen In-Charge counts the delivery in: 40,000 g confirmed",
-   "ok": false,
-   "info": "{\"missing\":[\"no form receipt-verify\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "C8 the rice is now available to issue",
-   "ok": false,
-   "info": "{\"ingredientId\":\"fbe4101f-f9eb-4423-8120-057cf9fb6ac5\",\"name\":\"Rice\",\"unit\":\"g\",\"stores\":10000,\"returns\":0,\"kitchen\":301200,\"reserved\":0,\"quarantined\":0,\"expired\":0,\"physical\":311200,\"available\":10000,\"valueMinor\":null,\"avgCostMinor\":null,\"lots\":[{\"id\":\"43b1c62c-ad62-4bf5-9255-57b064825697\",\"supplierLot\":\"P7-RICE-1\",\"onHand\":10000,\"reserved\":0,\"qc\":\"none\",\"expiresOn\":\"2027-01-17\",\"locations\":{\"mai"
+   "ok": true
+  },
+  {
+   "name": "D1 the Kitchen In-Charge requests the ingredients of the planned meal",
+   "ok": true
+  },
+  {
+   "name": "D2 the request needs plan quantity × per-plate rice",
+   "ok": true
+  },
+  {
+   "name": "D3 the Storekeeper checks availability and reserves, earliest expiry first",
+   "ok": true
+  },
+  {
+   "name": "D4 reserving lowers available but not physical stock",
+   "ok": true
+  },
+  {
+   "name": "D5 the Storekeeper issues the reserved rice to the kitchen",
+   "ok": true
+  },
+  {
+   "name": "D6 the issue waits for the kitchen to acknowledge what arrived",
+   "ok": true
+  },
+  {
+   "name": "D7 the storekeeper cannot acknowledge their own issue",
+   "ok": true
+  },
+  {
+   "name": "D8 the Kitchen In-Charge acknowledges the quantity that arrived",
+   "ok": true
+  },
+  {
+   "name": "D9 physical stock is unchanged by the issue: stores −15,000, kitchen +15,000, reserved 0",
+   "ok": true
   },
   {
    "name": "E0 the kitchen board links to the Annadanam plan",
    "ok": true
   },
   {
-   "name": "E1 the Kitchen In-Charge cooks 10 plates",
+   "name": "E1 the Kitchen In-Charge cooks 40 plates",
    "ok": true
   },
   {
    "name": "E2 consumption by the batch is what the plan says (plates × per plate) and the rest is still with the kitchen",
-   "ok": false,
-   "info": "[{\"n\":1,\"ingredient\":\"Rice\",\"unit\":\"g\",\"required\":30000,\"reservedOutstanding\":0,\"issued\":30000,\"consumed\":1200,\"returned\":0,\"waste\":0,\"stillInKitchen\":28800,\"balanced\":true,\"shortOfRequirement\":0}]"
+   "ok": true
   },
   {
    "name": "E3 the kitchen returns the unused rice",
@@ -51,13 +119,11 @@
   },
   {
    "name": "E8 issued = used + returned + waste, nothing left in the kitchen, ready to close",
-   "ok": false,
-   "info": "[{\"n\":1,\"ingredient\":\"Rice\",\"unit\":\"g\",\"required\":30000,\"reservedOutstanding\":0,\"issued\":30000,\"consumed\":1200,\"returned\":22800,\"waste\":1200,\"stillInKitchen\":4800,\"balanced\":true,\"shortOfRequirement\":0}]"
+   "ok": true
   },
   {
    "name": "E9 the request closes only now",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[{\"status\":409,\"url\":\"/v1/stores/material/close\",\"body\":\"{\\\"error\\\":\\\"material_still_in_kitchen\\\"}\"}]}"
+   "ok": true
   },
   {
    "name": "E10 the stores balance is the delivery minus the issue plus the restocked return",
@@ -73,6 +139,6 @@
   }
  ],
  "errors": [
-  "409 https://localhost:8232/v1/stores/material/close"
+  "409 https://localhost:8232/v1/stores/issues"
  ]
 }

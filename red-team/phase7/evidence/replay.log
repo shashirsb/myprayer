@@ -61,3 +61,56 @@ phase6/exhaustion: 7/7 passed
 phase6/journey25: 12/12 passed; 0 unexpected console/network errors
 DONE
 [19:47:21] golden rebuilt (Phase 1 to 6); stack left running
+[21:00:26] commit under test: 9cf58dade314ed792672ef1a00bfc27fbe7fb9c5 (0 uncommitted changes under server/)
+[21:00:41] version check passed: the server (pid 16208) started after the newest source file
+[21:02:14] phase1/journey: 26/26 passed
+[21:04:11] phase1/journey2: 38/38 passed
+[21:08:32] phase2/journey: 400 https://localhost:8232/v1/password/change
+[21:11:05] phase3/journey1: 43/43 passed; 1 unexpected console/network errors
+[21:12:37] phase3/journey2: 18/18 passed
+[21:13:54] phase3/journey5: 23/23 passed
+[21:15:20] phase4/journey1: 23/23 passed; 0 unexpected console/network errors
+[21:16:33] phase4/journey2: 19/19 passed; 0 unexpected console/network errors
+[21:17:45] phase5/journey1: 16/16 passed; 1 unexpected console/network errors
+[21:19:51] phase6/journey1: 17/17 passed; 2 unexpected console/network errors
+[21:22:30] phase6/journey2: 33/33 passed; 0 unexpected console/network errors
+[21:24:12] phase6/journey3: 28/28 passed; 2 unexpected console/network errors
+phase6/journey4: 23/23 passed; 2 unexpected console/network errors
+phase6/journey5: 24/24 passed; 0 unexpected console/network errors
+phase6/journey6: 23/23 passed; 3 unexpected console/network errors
+phase6/journey7: 14/14 passed; 281 unexpected console/network errors
+phase6/journey8: 22/22 passed; 14 unexpected console/network errors
+phase6/journey9: 12/12 passed; 1 unexpected console/network errors
+phase6/journey10: 23/23 passed; 1 unexpected console/network errors
+phase6/journey11: 32/32 passed; 0 unexpected console/network errors
+phase6/journey12: 20/20 passed; 0 unexpected console/network errors
+phase6/journey13: 14/14 passed; 0 unexpected console/network errors
+phase6/journey14: 8/8 passed; 0 unexpected console/network errors
+phase6/journey15: 22/22 passed; 0 unexpected console/network errors
+phase6/journey16: 22/22 passed; 0 unexpected console/network errors
+phase6/journey17: 10/10 passed; 0 unexpected console/network errors
+phase4/setup15: 7/7 passed
+phase6/journey18: 14/14 passed; 0 unexpected console/network errors
+phase6/journey23: 18/18 passed; 0 unexpected console/network errors
+discard: {"discarded":{"staff_accounts":4,"staff_credentials":4,"staff_auth_limits":0,"temple_registry":2,"kitchen_ingredients":2
+phase4/setup19: 8/8 passed
+phase6/journey21: 32/32 passed
+discard: {"discarded":{"staff_accounts":5,"staff_credentials":5,"staff_auth_limits":0,"temple_registry":1,"hospitality_journal":2
+phase6/journey19: 24/24 passed; 0 unexpected console/network errors
+phase6/journey22: 19/19 passed; 0 unexpected console/network errors
+phase6/journey24: 15/16 passed; 0 unexpected console/network errors
+phase6/journey20: 81/81 passed; 0 unexpected console/network errors
+phase6/exhaustion: 7/7 passed
+phase6/journey25: 12/12 passed; 0 unexpected console/network errors
+DONE
+[22:16:11] phase7/journey1: 17/17 passed; 2 unexpected console/network errors
+[22:16:53] phase7/journey2: 13/13 passed; 0 unexpected console/network errors
+[22:18:32] phase7/journey3: 34/34 passed; 1 unexpected console/network errors
+[22:19:39] phase7/journey4: 32/32 passed; 8 unexpected console/network errors
+[22:22:02] phase7/journey5: 12/12 passed; 5 unexpected console/network errors
+[22:24:33] phase4/setup15: 7/7 passed
+[22:26:09] phase7/journey6: 15/15 passed; 0 unexpected console/network errors
+[22:26:10] discard: {"discarded":{"staff_accounts":4,"staff_credentials":4,"staff_auth_limits":0,"temple_registry":2,"staff_roster_requests"
+[22:28:23] phase7/journey7: 26/26 passed; 5 unexpected console/network errors
+[22:28:35] phase7/journey8: 6/6 passed; 0 unexpected console/network errors
+[22:28:35] DONE
