@@ -12,6 +12,8 @@
 //   - Issue acknowledgement: the kitchen lead (meal.stock.record), never the issuer; a short receipt is recorded as a discrepancy (resolution
 //     is a departmental decision, PS-10).
 import { createHash, randomUUID } from 'node:crypto';
+import { redactText } from './evidence.ts';
+import { toPaise } from './fund-policy.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { Refusal, Retry, hospitalityCore, keyPattern, refPattern, text, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
@@ -113,6 +115,33 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
         await tx.append(event(op, 'allowed', place, movement.id, { number, storesLot: lot.id, supplierLot: lot.supplierLot, supplier: fresh.supplier, quantity: quantity!, location: location!,
           qc: fresh.qc?.status ?? 'none', onHand }));
         return { movement, lot: saved, replayed: false };
+      });
+    },
+
+    // A credit note for a supplier return (damaged or wrong goods): recorded by a different person from the one who returned the goods, never above the value of what went back
+    // (the order rate when the cost is known). The amount is integer paise; nothing is paid or posted to Accounting here.
+    async creditReturn(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'stores.return.credit');
+      const mv0 = typeof body.movement === 'string' && uuidPattern.test(body.movement) ? await store.get('storeMovements', body.movement) : null;
+      const place = mv0 ? placeOf(mv0) : null;
+      await require(op, ['contract.invoice.record', P.approve], place, mv0?.id, core.readAs(op));
+      if (!mv0 || mv0.institution !== op.actor.assignment?.institution) return refuse(op, 'not_found', 404, place ?? undefined, mv0?.id);
+      const amount = toPaise(body.amount), reference = typeof body.reference === 'string' && refPattern.test(body.reference.trim()) ? body.reference.trim() : null, reason = text(body.reason, 5, 200);
+      const invalid = mv0.type !== 'return' ? 'not_a_return' : amount === null || amount <= 0 ? 'invalid_amount' : !reference ? 'credit_reference_required' : !reason ? 'reason_required' : null;
+      if (invalid) return refuse(op, invalid, 400, place!, mv0.id, { field: invalid });
+      if (mv0.by === op.actor.personId) return refuse(op, 'self_review_refused', 403, place!, mv0.id);
+      return guarded(op, place!, mv0.id, async tx => {
+        const mv = (await tx.get('storeMovements', mv0.id))!;
+        if (mv.credit) throw new Refusal('already_credited', 409);
+        const lot = (await tx.get('storesLots', mv.storesLotId))!;
+        const receipt = (await tx.find('goodsReceipts', { institution: mv.institution, storesLotId: lot.id }))[0];
+        const request = receipt ? await tx.get('purchaseRequests', receipt.requestId) : undefined;
+        const rate = request?.order?.rateMinor;
+        if (rate !== undefined && amount! > rate * mv.quantity * 1.2) throw new Refusal('credit_above_value', 409, { valueMinor: rate * mv.quantity });
+        const at = tx.now().toISOString(), credit = { amountMinor: amount!, reference: reference!, by: op.actor.personId, at };
+        if (!await tx.update('storeMovements', mv.id, { status: mv.status }, { credit })) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, mv.id, { number: mv.number, amountMinor: amount!, reference: redactText(reference!), reason: redactText(reason!), storesLot: mv.storesLotId }));
+        return { movement: { ...mv, credit } };
       });
     },
 

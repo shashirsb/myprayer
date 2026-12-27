@@ -220,6 +220,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/transfers/reject': async (h, s, b) => ok(200, await h.storesOps.closeTransfer(s, b, 'reject')),
   '/v1/stores/transfers/cancel': async (h, s, b) => ok(200, await h.storesOps.closeTransfer(s, b, 'cancel')),
   '/v1/stores/transfers/resolve': async (h, s, b) => ok(200, await h.storesOps.resolveTransfer(s, b)),
+  '/v1/stores/returns/credit': async (h, s, b) => ok(200, await h.storesOps.creditReturn(s, b)),
   '/v1/stores/stocktakes': async (h, s, b) => { const r = await h.storesStocktake.open(s, b); return ok(r.replayed ? 200 : 201, r); },
   '/v1/stores/stocktakes/count': async (h, s, b) => ok(200, await h.storesStocktake.count(s, b)),
   '/v1/stores/stocktakes/submit': async (h, s, b) => ok(200, await h.storesStocktake.submit(s, b)),

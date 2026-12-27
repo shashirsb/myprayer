@@ -618,7 +618,7 @@ export const stageButtons = {
   "Supplier payment details": {"Propose": ["Propose new payment details"], "Decision": ["Approve", "Reject"]},
   "Order change": {"Propose": ["Propose the change"], "Decision": ["Approve", "Reject"]},
   "Stock count": {"Review": ["Approve adjustment", "Reject"], "Count": ["Record count"]},
-  "Stock quality": {"Quality check": ["Record check"], "Return if needed": ["Record return"]},
+  "Stock quality": {"Quality check": ["Record check"], "Return if needed": ["Record return"], "Supplier credit": ["Record the credit note"]},
   "Stock transfer": {"Dispatch": ["Dispatch", "Cancel this transfer"], "Receive": ["Receive at", "Refuse and send back"], "Settle a difference": ["Settle the difference"]},
   "Supplies": {"Confirm": ["Acknowledge"], "Request": ["Submit request"], "Decision": ["Approve request", "Reject"], "Delivery": ["Record receipt"], "Send or hand out": ["Issue to kitchen", "Hand out"]},
   "Support restriction": {"Review": ["Approve block", "Reject", "Lift block"], "Request": ["Propose source block"]},

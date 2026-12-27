@@ -70,12 +70,14 @@ function storesPage(v: StoresView, templeName: string, people: People = {}) {
     : m.status === 'in_transit' && v.can.issue && m.by === v.personId ? form('/v1/stores/transfers/cancel', 'stock-transfer-cancel', hidden('movement', m.id) + reason('Why it is called back'), 'Cancel this transfer', true)
     : m.status === 'discrepancy' && v.can.approve && m.received?.by !== v.personId
       ? form('/v1/stores/transfers/resolve', 'stock-transfer-settle', hidden('movement', m.id) + select('outcome', `Missing ${m.shortfall} ${m.unit}`, [['return', 'It goes back to the sender'], ['write_off', 'It is lost in transit (written off)']]) + reason('Reason'), 'Settle the difference')
+    : m.type === 'return' && !m.credit && v.can.credit && m.by !== v.personId
+      ? form('/v1/stores/returns/credit', 'stock-return-credit', hidden('movement', m.id) + input('amount', 'Credit note amount (rupees)', 'required inputmode="decimal"') + input('reference', 'Credit note number', 'required maxlength="64" spellcheck="false"') + reason('Reason'), 'Record the credit note')
     : m.status === 'pending_approval' && v.can.approve && m.by !== v.personId
       ? form('/v1/stores/counts/decide', 'count-approve', hidden('movement', m.id) + hidden('decision', 'approve') + reason('Reason for approval'), 'Approve adjustment')
         + form('/v1/stores/counts/decide', 'count-reject', hidden('movement', m.id) + hidden('decision', 'reject') + reason('Reason for rejection'), 'Reject', true) : '';
   const movements = table({ caption: 'Quality checks, returns, transfers and counts', head: ['Number', 'Type', 'Supplier lot', 'Detail', 'Status', 'Action'], attrs: 'data-movements',
     rows: v.movements.slice(0, 50).map(m => [`<span data-movement="${e(m.number)}">${e(m.number)}</span><br><small>${e(who(m.by))} · ${e(ist(m.at))}</small>`, movementLabel[m.type], e(m.supplierLot),
-      m.type === 'qc' ? `${e(m.qcResult ?? '')}: ${e(m.reason ?? '')}` : m.type === 'return' ? `${m.quantity} ${e(m.unit)} from ${e(m.location)}: ${e(m.reason ?? '')}`
+      m.type === 'qc' ? `${e(m.qcResult ?? '')}: ${e(m.reason ?? '')}` : m.type === 'return' ? `${m.quantity} ${e(m.unit)} from ${e(m.location)}: ${e(m.reason ?? '')}${m.credit ? ` · <span data-return-credit="${e(m.number)}">credit note ${e(m.credit.reference)} for ₹${(m.credit.amountMinor / 100).toFixed(2)}</span>` : ''}${m.replacedBy ? ` · replaced by ${e(m.replacedBy.number)}` : ''}`
         : m.type === 'transfer' ? `${m.quantity} ${e(m.unit)} ${e(m.location)} → ${e(m.toLocation ?? '')}` : `${e(m.location)}: book ${m.bookQty}, counted ${m.countedQty} (${(m.deltaQty ?? 0) > 0 ? '+' : ''}${m.deltaQty})${m.reason ? ' · ' + e(m.reason) : ''}`,
       `<span data-movement-status="${e(m.number)}:${m.status}">${e(m.status.replace(/_/g, ' '))}</span>`, movementAction(m)]), empty: 'None yet.' });
   const x = v.exceptions;

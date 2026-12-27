@@ -6,7 +6,7 @@ import { escapeHtml } from './drawer.ts';
 import type { People } from './eticket-path.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PurchaseRequest } from './hospitality-store.ts';
-import { form, hidden, input, key } from './hospitality-view.ts';
+import { form, hidden, input, key, select } from './hospitality-view.ts';
 import { storesLotUrl, storesRequestUrl } from './hospitality-http.ts';
 import { amount, day, movingRow, nameOf, workCard, workPath } from './work-path.ts';
 import type { WorkStop } from './work-path.ts';
@@ -39,6 +39,7 @@ export function decideForms(r: PurchaseRequest) {
 export function receiveForm(v: StoresView, r: PurchaseRequest) {
   const remaining = r.quantity - r.receivedQty;
   return form('/v1/stores/receipts', 'receipt-record', hidden('request', r.id) + hidden('requestKey', key('grn')) +
+    (v.movements.some(m => m.type === 'return' && !m.replacedBy) ? select('replacementOf', 'This delivery replaces a return to the supplier (optional)', [['', 'No, it is a normal delivery'], ...v.movements.filter(m => m.type === 'return' && !m.replacedBy).map(m => [m.id, `${m.number}: ${m.quantity} ${m.unit} of ${m.ingredientName}`] as [string, string])]) : '') +
     '<fieldset class="form-group"><legend>Who delivered</legend>' +
     input('supplier', 'Supplier name (for example: Mysuru Rice Traders)', 'required minlength="2" maxlength="80"') +
     input('supplierRef', 'Bill or delivery challan number', 'required maxlength="64" spellcheck="false"') +

@@ -954,6 +954,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Stock quality': [
     { label: 'Quality check', kind: 'Review', anyOf: ['meal.hygiene.record'] },
     { label: 'Return if needed', kind: 'Modify', anyOf: ['stores.receipt.record'] },
+    { label: 'Supplier credit', kind: 'Create', anyOf: ['contract.invoice.record', 'purchase.request.approve'] },
   ],
   'Vendor register': [
     { label: 'Register', kind: 'Create', anyOf: ['tender.draft'] },

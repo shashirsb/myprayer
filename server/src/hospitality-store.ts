@@ -347,7 +347,7 @@ export type PurchaseRequest = {
 export type GoodsReceipt = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; requestId: string; requestNumber: string;
   ingredientId: string; ingredientName: string; unit: StoresUnit; supplier: string; supplierRef: string; supplierLot: string; expiresOn?: string; goods?: { kind: GoodsKind };
-  receivedQty: number; acceptedQty: number; rejectedQty: number; rejectionReason?: string; storesLotId?: string; receivedBy: string; receivedAt: string; synthetic?: boolean;
+  receivedQty: number; acceptedQty: number; rejectedQty: number; rejectionReason?: string; storesLotId?: string; receivedBy: string; receivedAt: string; synthetic?: boolean; replacementOf?: { movementId: string; number: string };
   // Phase 7: once Procurement and Stores is active, a delivery of kitchen ingredients, expiry-controlled goods or with rejections is held (not issuable) until a DIFFERENT person counts it.
   verification?: { status: 'pending' | 'confirmed' | 'disputed' | 'resolved'; by?: string; at?: string; counted?: number; note?: string; resolution?: { by: string; at: string; reason: string; writtenDown: number } };
 };
@@ -377,6 +377,8 @@ export type StoreMovement = {
   // Counts: the book balance at the location when counted, what was counted and the difference (applied only on an independent approval).
   bookQty?: number; countedQty?: number; deltaQty?: number;
   status: 'recorded' | 'in_transit' | 'received' | 'matched' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled' | 'discrepancy' | 'resolved';
+  // Phase 7 round 2: a return to a supplier may be credited (credit note recorded by a different person) and replaced (the later receipt names this return).
+  credit?: { amountMinor: number; reference: string; by: string; at: string }; replacedBy?: { receiptId: string; number: string; at: string };
   by: string; at: string; received?: { by: string; at: string; quantity?: number }; shortfall?: number; closed?: { by: string; at: string; reason: string; outcome: string }; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
   pending?: true; synthetic?: boolean;
 };

@@ -4,7 +4,7 @@
 // hold after every movement; temple isolation; retries; every step evidenced. Synthetic data only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoAssetCustodian, demoLogin, demoSecondCustodian } from '../dev/demo.ts';
+import { demoAssetCustodian, demoLogin, demoSecondCustodian, demoTenderAccountant } from '../dev/demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
 async function world() {
@@ -186,4 +186,25 @@ test('Phase 7 stocktake session: counts and a recount, movement during the count
   assert.equal((await st('/decide', w.rateApprover.a, { stocktake: o2.id, decision: 'reject', reason: 'Count looks wrong, a pallet was missed' })).status, 200);
   assert.equal((await recon()).lot.onHand, 6900);
   void lotId;
+});
+
+test('Phase 7 supplier return: credit note by a different person within the value, once; a replacement delivery names the return it replaces, once', async () => {
+  const { w, keeper, lotId, post, recon } = await world();
+  const ret = await post('returns', keeper, { quantity: 500, reason: 'Damaged bags, supplier to credit', supplierRef: 'RET-1' });
+  assert.equal(ret.status, 201, ret.text); const mv = ret.json().movement;
+  const acct = await w.h.signIn(demoTenderAccountant, 'accountant@temple-a');
+  const credit = (who: string, body: Record<string, unknown> = {}) => w.h.request('/v1/stores/returns/credit', who, { movement: mv.id, amount: '10.00', reference: 'CN-2027-1', reason: 'Supplier credit note for damaged bags', ...body });
+  assert.equal((await credit(keeper)).status, 403, 'a storekeeper cannot record a credit');
+  assert.equal((await credit(acct, { amount: '0' })).json().error, 'invalid_amount');
+  assert.equal((await credit(acct)).status, 200);
+  assert.equal((await credit(acct)).json().error, 'already_credited');
+  assert.equal((await recon()).ok, true);
+  // a replacement delivery on the request names the return; once only
+  const requests = (await w.ok(w.h.request('/v1/stores', keeper), 200)).requests ?? [];
+  const requestId = requests[0]?.id as string | undefined; assert.ok(requestId, 'the request is listed');
+  const repl = (body: Record<string, unknown>) => w.h.request('/v1/stores/receipts', keeper, { request: requestId, requestKey: w.next('grn'), supplier: 'Synthetic Rice Mills', supplierRef: 'INV-SYN-REPL', supplierLot: 'RL-2027-02', receivedQty: 500, acceptedQty: 500, rejectedQty: 0, expiresOn: w.day(170), ...body });
+  assert.equal((await repl({ replacementOf: lotId })).json().error, 'replacement_not_a_return');
+  const r1 = await repl({ replacementOf: mv.id }); assert.equal(r1.status, 201, r1.text);
+  assert.equal(r1.json().receipt.replacementOf.number, mv.number);
+  assert.equal((await repl({ replacementOf: mv.id, supplierRef: 'INV-SYN-REPL2', supplierLot: 'RL-2027-03' })).json().error, 'already_replaced');
 });

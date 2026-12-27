@@ -230,7 +230,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
       const extra = { initiatorPersonId: 'read-only:' + op.actor.personId, amountMinor: 0 };
       return { temple, today: istDay(op.at), personId: op.actor.personId, ...d, ingredients: d.ingredients.filter(i => i.status === 'active'),
         requests: d.requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)), issues: d.issues.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)),
-        can: { raise: can(op, P.raise, place), approve: can(op, P.approve, place, extra), receive: can(op, P.receive, place), issue: can(op, P.issue, place),
+        can: { credit: can(op, 'contract.invoice.record', place, extra) || can(op, P.approve, place, extra), raise: can(op, P.raise, place), approve: can(op, P.approve, place, extra), receive: can(op, P.receive, place), issue: can(op, P.issue, place),
           qc: can(op, 'meal.hygiene.record', place), acknowledge: can(op, 'meal.stock.record', place) },
         // M07-02 exceptions: issues not yet acknowledged by the kitchen or acknowledged short, counts awaiting approval, transfers in transit, lots on QC hold or failed.
         exceptions: { unacknowledged: d.issues.filter(i => !i.ack && i.destination !== 'handout').length, short: d.issues.filter(i => i.ack && !i.ack.matches).length,
@@ -334,7 +334,8 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         : rejected && !rejectionReason ? 'rejection_reason_required' : expiresOn === null ? 'invalid_expiry' : storesPolicy.expiryRequired && !expiresOn ? 'expiry_required'
         : expiresOn && expiresOn < today ? 'lot_already_expired' : null;
       if (invalid) return refuse(op, invalid, 400, place, request.id, { field: invalid });
-      const print = fingerprint({ request: request.id, supplier, supplierRef, supplierLot, received, accepted, rejected, rejectionReason, expiresOn: expiresOn ?? null });
+      const replacementOfId = typeof body.replacementOf === 'string' && uuidPattern.test(body.replacementOf) ? body.replacementOf : null;
+      const print = fingerprint({ request: request.id, supplier, supplierRef, supplierLot, received, accepted, rejected, rejectionReason, expiresOn: expiresOn ?? null, ...(replacementOfId ? { replacementOf: replacementOfId } : {}) });
       return guarded(op, place, request.id, async tx => {
         await gateFor(tx, request.institution, !!request.goods, ['suspended']);
         const [existing] = await tx.find('goodsReceipts', { institution: request.institution, requestKey });
@@ -380,11 +381,19 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
           status: receivedQty === fresh.quantity ? 'received' as const : 'partially_received' as const, version: fresh.version + 1,
           history: [...fresh.history, { at, by: op.actor.personId, action: 'goods_received', detail: { receipt: number, received: received!, accepted: accepted!, rejected: rejected! } }] };
         if (!await tx.update('purchaseRequests', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        let replacementOf: GoodsReceipt['replacementOf'];
+        if (replacementOfId) { // a replacement delivery names the supplier return it replaces: same temple, a return, not already replaced
+          const returned = await tx.get('storeMovements', replacementOfId);
+          if (!returned || returned.institution !== request.institution || returned.type !== 'return') throw new Refusal('replacement_not_a_return', 409);
+          if (returned.replacedBy) throw new Refusal('already_replaced', 409);
+          replacementOf = { movementId: returned.id, number: returned.number };
+        }
         const receipt: GoodsReceipt = { id: receiptId, institution: request.institution, jurisdiction: request.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print,
           requestId: fresh.id, requestNumber: fresh.number, ingredientId: fresh.ingredientId, ingredientName: fresh.ingredientName, unit: fresh.unit, supplier: supplier!, supplierRef: supplierRef!,
           supplierLot: supplierLot!, ...(fresh.goods ? { goods: fresh.goods } : {}), ...(expiresOn ? { expiresOn } : {}), receivedQty: received!, acceptedQty: accepted!, rejectedQty: rejected!, ...(rejectionReason ? { rejectionReason } : {}),
-          ...(storesLotId ? { storesLotId } : {}), receivedBy: op.actor.personId, receivedAt: at, ...(holdForVerification ? { verification: { status: 'pending' as const } } : {}), ...synthetic(op) };
+          ...(storesLotId ? { storesLotId } : {}), receivedBy: op.actor.personId, receivedAt: at, ...(replacementOf ? { replacementOf } : {}), ...(holdForVerification ? { verification: { status: 'pending' as const } } : {}), ...synthetic(op) };
         if (await tx.insert('goodsReceipts', receipt) === 'duplicate') throw new Retry();
+        if (replacementOf && !await tx.update('storeMovements', replacementOf.movementId, {}, { replacedBy: { receiptId: receipt.id, number, at } })) throw new Retry();
         await tx.append(event(op, 'allowed', place, receipt.id, { number, request: fresh.id, requestNumber: fresh.number, supplierLot: supplierLot!, supplierRef: redactText(supplierRef!),
           supplier: redactText(supplier!), received: received!, accepted: accepted!, rejected: rejected!, expiresOn: expiresOn ?? 'none', storesLot: storesLotId ?? 'none',
           requestReceived: receivedQty, requestAccepted: acceptedQty, requestQuantity: fresh.quantity }));

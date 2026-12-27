@@ -256,7 +256,7 @@ export function registerWorkflows(path) {
   path('Order change', 'Check the order and the line. A change can only reduce a line and never below what has already arrived.',
     ['Propose','order-amend'], ['Decision','order-amend-decide']);
   path('Stock quality', 'Check batch, expiry and inspection result before issuing stock or returning it to the supplier.',
-    ['Quality check','qc-record'], ['Return if needed','return-record']);
+    ['Quality check','qc-record'], ['Return if needed','return-record'], ['Supplier credit','stock-return-credit']);
   path('Vendor register', 'Check vendor identity, verification and restrictions before accepting a bid.',
     ['Register','vendor-register'], ['Verify','vendor-verify'], ['Restrict or reinstate','vendor-debar vendor-lift']);
   path('Tender changes', 'Check the published deadlines and affected bids before amending or cancelling the tender.',
