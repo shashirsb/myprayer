@@ -1,0 +1,58 @@
+{
+ "ranAt": "2026-12-27T19:51:14.629Z",
+ "results": [
+  {
+   "name": "A1 before the conversion the kitchen holds Phase 6 stock received directly and nothing is recognised yet",
+   "ok": true
+  },
+  {
+   "name": "A2 the ledger page says Procurement and Stores is active and shows the kitchen stock in the Kitchen column",
+   "ok": true
+  },
+  {
+   "name": "A3 the storekeeper is not offered the recognise button (approving role only)",
+   "ok": true
+  },
+  {
+   "name": "A4 the Kitchen In-Charge is not offered it either",
+   "ok": true
+  },
+  {
+   "name": "A5 the Executive Officer recognises the Phase 6 kitchen stock once",
+   "ok": true
+  },
+  {
+   "name": "A6 every kitchen lot with stock left is recognised (count equals the lots with remaining quantity)",
+   "ok": true
+  },
+  {
+   "name": "A7 the reconciliation report lists each lot once with a unique migration reference, original lot code and expiry",
+   "ok": true
+  },
+  {
+   "name": "A8 the recognised quantity is the actual remaining quantity (received − consumed − discarded), never the original received",
+   "ok": true
+  },
+  {
+   "name": "A9 unknown cost is marked unavailable, not invented",
+   "ok": true
+  },
+  {
+   "name": "A10 no purchase request and no goods receipt was created by the conversion",
+   "ok": true
+  },
+  {
+   "name": "A11 a second recognition run creates nothing new (idempotent)",
+   "ok": true
+  },
+  {
+   "name": "A12 the migration references and recognised quantities are unchanged after the second run",
+   "ok": true
+  },
+  {
+   "name": "A13 total physical stock and kitchen stock are the same before and after the conversion; nothing was added",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

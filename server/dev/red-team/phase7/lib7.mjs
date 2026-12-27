@@ -9,7 +9,7 @@ export const day = n => istDay(new Date(Date.now() + n * 86400e3));
 // The two employees the golden gets in Phase 7 (approved by ChatGPT): Storekeeper (asset-custodian) and Procurement Officer (procurement-officer). Synthetic names only.
 export const people6 = {
   sunita: { name: 'Sunita Pai', login: 'syn-sunita-pai', mobile: '9000000071', temp: 'Orchid-Basalt-Meadow-2841!', pass: 'Lantern-Cedar-Fjord-7715!', roles: ['asset-custodian'] },
-  prakash: { name: 'Prakash Hebbar', login: 'syn-prakash-hebbar', mobile: '9000000072', temp: 'Garnet-Willow-Summit-9053!', pass: 'Marigold-Slate-Brook-3368!', roles: ['procurement-officer'] },
+  prakash: { name: 'Prakash Hebbar', login: 'syn-prakash-hebbar', mobile: '9000000072', temp: 'Garnet-Willow-Summit-9053!', pass: 'Marigold-Slate-Brook-3368!', roles: ['procurement-administrator'] },
 };
 // Phase 6 employees (already on the golden): needed here to sign in as the Kitchen In-Charge.
 const earlier = { kiran: { login: 'syn-kiran-shetty', pass: 'Cardamom-Slate-River-4417!' }, devaraj: { login: 'syn-devaraj-naik', pass: 'Jasmine-Copper-Hill-6392!' } };

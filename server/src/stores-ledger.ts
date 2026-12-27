@@ -395,7 +395,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const doc = typeof body.materialRequest === 'string' && uuidPattern.test(body.materialRequest) ? await store.get('materialRequests', body.materialRequest) : null;
       const place = doc ? placeOf(doc) : null;
       await require(op, [K_QUALITY, 'slot.configure'], place, doc?.id);
-      const outcome = body.outcome === 'restock' || body.outcome === 'quarantine' || body.outcome === 'discard' ? body.outcome : null, note = text(body.note, 5, 250);
+      const outcome = body.outcome === 'restock' || body.outcome === 'quarantine' || body.outcome === 'discard' ? body.outcome : null, note = text(body.note ?? body.reason, 5, 250);
       const retId = typeof body.return === 'string' && uuidPattern.test(body.return) ? body.return : null;
       if (!outcome || !note || !retId) return refuse(op, !note ? 'note_required' : !retId ? 'return_required' : 'invalid_outcome', 400, place!, doc!.id);
       return guarded(op, place!, doc!.id, async tx => {
@@ -500,7 +500,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const doc = typeof body.receipt === 'string' && uuidPattern.test(body.receipt) ? await store.get('goodsReceipts', body.receipt) : null;
       const place = doc ? placeOf(doc) : null;
       await require(op, [K_STOCK, 'slot.configure', P.approve], place, doc?.id);
-      const counted = intIn(body.counted, 0), note = text(body.note, 5, 250);
+      const counted = intIn(body.counted, 0), note = text(body.note ?? body.reason, 5, 250);
       if (counted === null || !note) return refuse(op, !note ? 'note_required' : 'invalid_quantity', 400, place!, doc!.id, { field: !note ? 'note_required' : 'invalid_quantity' });
       if (doc!.receivedBy === op.actor.personId) return refuse(op, 'self_verification_refused', 403, place!, doc!.id, { number: doc!.number });
       return guarded(op, place!, doc!.id, async tx => {

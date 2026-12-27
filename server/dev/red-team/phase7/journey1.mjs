@@ -41,7 +41,7 @@ const photo = async (page, name, login) => {
   const input = await page.$('[data-staff-photo] input[type=file]'); await input.uploadFile(jpg); await wait(900); await page.click('[data-photo-save]'); await wait(2500); return href; };
 const changePassword = async (login, temp, next) => { const q = await newPage(b, []); await signIn(q, login, temp); await wait(1200); const i = await q.$$('input[type=password]'); await i[0].type(temp); await i[1].type(next); if (i[2]) await i[2].type(next);
   await q.click('button[type=submit]'); await wait(2500); await q.close(); };
-for (const [k, pp] of Object.entries(people6)) {
+for (const [k, pp] of Object.entries(people6)) { if (process.env.ONLY && k !== process.env.ONLY) continue;
   await go(eo, '/temple/users/new'); await eo.type('input[name=name]', pp.name); await eo.type('input[name=mobile]', pp.mobile); await fill(eo, 'input[name=login]', pp.login); await eo.type('input[name=password]', pp.temp);
   for (const role of pp.roles) await eo.$eval(`input[name="roles[]"][value="${role}"]`, el => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
   posts.length = 0; await shot(eo, 'B-' + k + '-form'); await eo.click('form[data-form=user-add] button[type=submit]'); await wait(2800);
@@ -54,6 +54,6 @@ await go(sunita, '/temple'); await shot(sunita, 'B-sunita-home'); const sl = awa
 check('B3 the Storekeeper signs in and is offered stores work', sl.some(l => /stores/i.test(l)), sl.slice(0, 30).join('; '));
 await go(prakash, '/temple'); await shot(prakash, 'B-prakash-home'); const pl = await prakash.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href') + ' | ' + a.innerText.trim().slice(0, 40)));
 check('B4 the Procurement Officer signs in and is offered procurement work', pl.some(l => /stores|procure/i.test(l)), pl.slice(0, 30).join('; '));
-await go(prakash, '/temple/users'); check('B5 the Procurement Officer cannot open Users & Roles', !/Add a person/.test(await text(prakash)));
+await go(prakash, '/temple/users'); check('B5 the Procurement Officer (administrator seat) cannot open Users & Roles', !/Add a person/.test(await text(prakash)));
 await go(sunita, '/temple/stores'); await shot(sunita, 'B-sunita-stores'); check('B6 the Storekeeper opens the stores page', /Procurement and stores|Stores/.test(await text(sunita)));
 await finish(b, 'journey1');
