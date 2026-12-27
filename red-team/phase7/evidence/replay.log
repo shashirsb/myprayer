@@ -1,0 +1,4 @@
+[17:53:03] commit under test: 1ae7ff318287d5b07f531755e5d4bc1c5bf18fb5 (0 uncommitted changes under server/)
+[17:53:17] version check passed: the server (pid 22864) started after the newest source file
+[17:54:50] phase1/journey: 26/26 passed
+[17:56:47] phase1/journey2: 38/38 passed

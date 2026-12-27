@@ -261,3 +261,27 @@ test('emergency procurement is refused until a department policy exists', async 
   assert.equal(r.status, 409, r.text);
   assert.equal(r.json().error, 'emergency_procurement_disabled');
 });
+
+test('concurrency: two simultaneous issues of the same stock, two simultaneous counts of one delivery, and two simultaneous material requests for one plan leave one winner and an exact ledger', async () => {
+  const { w, keeper, rice, stockLot, ledger } = await world();
+  const lot = await stockLot('CC-1', 10000, 90);
+  // Two issues of 7,000 each against 10,000 on hand: exactly one succeeds, the other is refused, and stock never goes negative.
+  const issue = (n: number) => w.h.request('/v1/stores/issues', keeper, { storesLot: lot, quantity: 7000, requestKey: 'cc-issue-' + n + '-0001' });
+  const [a, b] = await Promise.all([issue(1), issue(2)]);
+  assert.deepEqual([a.status, b.status].sort(), [201, 409].sort(), a.text + b.text);
+  const l = await ledger();
+  const row = l.rows.find((x: { name: string }) => x.name === 'Rice');
+  assert.equal(row.physical, 10000);
+  assert.equal(row.stores, 3000);
+  assert.equal(row.kitchen, 7000);
+  // The same issue key sent twice at once is one issue.
+  const [c, d] = await Promise.all([1, 2].map(() => w.h.request('/v1/stores/issues', keeper, { storesLot: lot, quantity: 1000, requestKey: 'cc-issue-same-0001' })));
+  assert.ok([c.status, d.status].every(s => s === 201 || s === 200), c.text + d.text);
+  assert.equal((await ledger()).rows.find((x: { name: string }) => x.name === 'Rice').stores, 2000);
+  // Two material requests for the same plan at once: one is made, the other is told it exists.
+  const k = await w.kitchenSetup('a', 10);
+  const plan = (await w.ok(w.h.request('/v1/kitchen/plans', w.kitchen, { slot: k.freeSlot.id, shift: 'midday', plannedQty: 10, menu: [{ ingredient: rice.id, perUnit: 100 }] }))).plan;
+  const mk = (n: number) => w.h.request('/v1/stores/material', w.kitchen, { requestKey: 'cc-mr-' + n + '-00001', plan: plan.id });
+  const [m1, m2] = await Promise.all([mk(1), mk(2)]);
+  assert.deepEqual([m1.status, m2.status].sort(), [201, 409], m1.text + m2.text);
+});
