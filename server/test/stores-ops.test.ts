@@ -126,3 +126,36 @@ test('M07-02: QC hold and pass, return, transfer, count with approval, issue ack
     'count.record:allowed', 'count.decide:allowed', 'count.decide:denied', 'issue.acknowledge:allowed', 'issue.acknowledge:denied']) assert.ok(actions.includes('stores.' + a), a);
   void selfKeeper;
 });
+
+test('Phase 7 transfers: a short delivery waits for a different person; refused and cancelled transfers go back; the total never rises; the lot reconciles', async () => {
+  const { w, keeper, keeper2, lotId, post, recon } = await world();
+  const total = async () => { const r = await recon(); return (Object.values(r.lot.locations ?? { main: r.lot.onHand }) as number[]).reduce((a, b) => a + b, 0) + (r.lot.inTransitQty ?? 0); };
+  const before = await total();
+  // 1. short delivery: 1,000 sent, 700 counted at the annex; 300 stay in transit as a discrepancy
+  const t1 = (await post('transfers', keeper, { quantity: 1000, from: 'main', to: 'annex' })).json().movement;
+  const got = await w.h.request('/v1/stores/transfers/receive', keeper2, { movement: t1.id, receivedQty: 700 });
+  assert.equal(got.status, 200, got.text); assert.equal(got.json().movement.status, 'discrepancy'); assert.equal(got.json().movement.shortfall, 300);
+  let r = await recon(); assert.equal(r.ok, true, JSON.stringify(r.checks)); assert.deepEqual([r.lot.locations.annex, r.lot.inTransitQty], [700, 300]);
+  assert.equal((await w.h.request('/v1/stores/transfers/receive', keeper2, { movement: t1.id, receivedQty: 1000 })).json().error, 'transfer_not_in_transit', 'a second acknowledgement is refused');
+  assert.equal((await w.h.request('/v1/stores/transfers/resolve', keeper2, { movement: t1.id, outcome: 'return', reason: 'Back to main' })).status, 403, 'the receiver cannot settle their own difference');
+  const settled = await w.h.request('/v1/stores/transfers/resolve', w.rateApprover.a, { movement: t1.id, outcome: 'write_off', reason: 'Spilled during carrying, witnessed' });
+  assert.equal(settled.status, 200, settled.text);
+  r = await recon(); assert.equal(r.ok, true, JSON.stringify(r.checks)); assert.equal(await total(), before - 300, 'only the written-off quantity left the temple');
+  assert.equal((await w.h.request('/v1/stores/transfers/resolve', w.rateApprover.a, { movement: t1.id, outcome: 'return', reason: 'Again' })).json().error, 'transfer_not_in_discrepancy');
+  // 2. refused at the destination: everything goes back
+  const t2 = (await post('transfers', keeper, { quantity: 500, from: 'main', to: 'annex' })).json().movement;
+  assert.equal((await w.h.request('/v1/stores/transfers/reject', keeper, { movement: t2.id, reason: 'Not mine to refuse' })).json().error, 'self_custody_refused');
+  assert.equal((await w.h.request('/v1/stores/transfers/reject', keeper2, { movement: t2.id, reason: 'Bags are torn' })).status, 200);
+  r = await recon(); assert.equal(r.ok, true, JSON.stringify(r.checks)); assert.equal(r.lot.inTransitQty, 0); assert.equal(await total(), before - 300);
+  // 3. called back by the sender; only the sender may
+  const t3 = (await post('transfers', keeper, { quantity: 400, from: 'main', to: 'annex' })).json().movement;
+  assert.equal((await w.h.request('/v1/stores/transfers/cancel', keeper2, { movement: t3.id, reason: 'Not my transfer' })).status, 403);
+  assert.equal((await w.h.request('/v1/stores/transfers/cancel', keeper, { movement: t3.id, reason: 'Sent to the wrong store' })).status, 200);
+  assert.equal((await w.h.request('/v1/stores/transfers/receive', keeper2, { movement: t3.id })).json().error, 'transfer_not_in_transit');
+  r = await recon(); assert.equal(r.ok, true, JSON.stringify(r.checks)); assert.equal(await total(), before - 300);
+  // 4. a short delivery returned to the sender keeps the total
+  const t4 = (await post('transfers', keeper, { quantity: 200, from: 'main', to: 'annex' })).json().movement;
+  await w.h.request('/v1/stores/transfers/receive', keeper2, { movement: t4.id, receivedQty: 150 });
+  assert.equal((await w.h.request('/v1/stores/transfers/resolve', w.rateApprover.a, { movement: t4.id, outcome: 'return', reason: 'Counted again at the main store' })).status, 200);
+  r = await recon(); assert.equal(r.ok, true, JSON.stringify(r.checks)); assert.equal(await total(), before - 300);
+});

@@ -1,13 +1,14 @@
 // Procurement and Stores reports (Red Team Phase 7): twenty read-only reports built from the temple's own requests, orders, receipts, stock lots, issues, movements, disposals and invoices.
 // Same shape as the food and accommodation reports (one page, one CSV, one A4 print). Supplier bank details are never read: vendors are shown by name and number only.
 import { escapeHtml } from './drawer.ts';
+import { valuate } from './stores-valuation.ts';
 import type { GoodsReceipt, MaterialRequest, ProcBudget, ProcIndent, ProcInvoice, ProcOrder, ProcQuote, PurchaseRequest, StoreDisposal, StoreIssue, StoreItem, StoreMovement, StoreOpeningBalance, StoresLot, TenderVendor } from './hospitality-store.ts';
 
 export const storesReportKinds = [
   ['requisitions', 'Requisition register'], ['approvals', 'Purchase approvals'], ['budget', 'Budget and commitment'], ['vendors', 'Vendor register'], ['quotations', 'Quotation comparison'],
   ['orders', 'Purchase order register'], ['outstanding', 'Outstanding orders'], ['receipts', 'Goods received'], ['items', 'Item stock register'], ['movements', 'Stock movement'],
   ['locations', 'Stock by location'], ['expiry', 'Batch and expiry'], ['reorder', 'Reorder'], ['consumption', 'Consumption by department'], ['kitchen', 'Kitchen issue reconciliation'],
-  ['stocktake', 'Physical stock count'], ['disposal', 'Damage and disposal'], ['invoices', 'Supplier invoice reconciliation'], ['expenditure', 'Procurement expenditure'], ['ministry', 'Ministry oversight'],
+  ['stocktake', 'Physical stock count'], ['disposal', 'Damage and disposal'], ['invoices', 'Supplier invoice reconciliation'], ['expenditure', 'Procurement expenditure'], ['valuation', 'Stock valuation'], ['ministry', 'Ministry oversight'],
 ] as const;
 export type StoresReportKind = typeof storesReportKinds[number][0];
 export const isStoresReportKind = (k: string | null): k is StoresReportKind => storesReportKinds.some(x => x[0] === k);
@@ -78,6 +79,12 @@ export function buildStoresReport(kind: StoresReportKind, d: StoresReportData): 
     case 'items': {
       const rows = byItem(d).map(x => [x.name, x.unit, n0(x.physical), n0(x.reserved), n0(x.quarantined), n0(x.available)]);
       return rep('Each item: what is physically held, what is set aside for kitchen requests, what is held back until counted, and what is free to issue.', [txt('Item'), txt('Unit'), num('Physical'), num('Reserved'), num('Held back'), num('Available')], rows);
+    }
+    case 'valuation': {
+      const v = valuate(d); const inrp = (m: number) => inr(m);
+      const rows = v.rows.map(r => [r.item, r.unit, n0(r.onHand), n0(r.knownQty), n0(r.unknownQty), r.knownQty ? inrp(r.avgCostMinor) : 'not available', inrp(r.valueMinor), inrp(r.writtenOffMinor), r.incomplete ? 'Incomplete: cost not known for part of the stock' : 'Complete']);
+      return rep('Provisional value of stock by weighted-average cost in whole paise. Stock whose cost is not known is counted but never valued at zero; the line says it is incomplete until an authorised cost is recorded.', [txt('Item'), txt('Unit'), num('On hand'), num('Cost known'), num('Cost not known'), num('Average cost'), num('Value'), num('Written off'), txt('Valuation')], rows,
+        { total: ['Total', '', '', '', '', '', inrp(v.totalValueMinor), inrp(sum(v.rows, r => r.writtenOffMinor)), v.incomplete ? 'Incomplete' : 'Complete'] });
     }
     case 'movements': {
       const rows: { at: string; r: string[] }[] = [];
@@ -157,7 +164,7 @@ export function storesReportCsv(r: StoresReport, d: Pick<StoresReportData, 'temp
 
 export const storesReportKn: Record<string, string> = {
   'Requisition register': 'ಖರೀದಿ ಕೋರಿಕೆ ನೋಂದಣಿ', 'Purchase approvals': 'ಖರೀದಿ ಅನುಮೋದನೆಗಳು', 'Budget and commitment': 'ಬಜೆಟ್ ಮತ್ತು ಬದ್ಧತೆ', 'Vendor register': 'ಪೂರೈಕೆದಾರರ ನೋಂದಣಿ', 'Quotation comparison': 'ದರಪಟ್ಟಿ ಹೋಲಿಕೆ',
-  'Purchase order register': 'ಖರೀದಿ ಆದೇಶ ನೋಂದಣಿ', 'Outstanding orders': 'ಬಾಕಿ ಆದೇಶಗಳು', 'Goods received': 'ಸ್ವೀಕರಿಸಿದ ಸರಕು', 'Item stock register': 'ವಸ್ತುವಾರು ದಾಸ್ತಾನು', 'Stock movement': 'ದಾಸ್ತಾನು ಚಲನೆ',
+  'Purchase order register': 'ಖರೀದಿ ಆದೇಶ ನೋಂದಣಿ', 'Outstanding orders': 'ಬಾಕಿ ಆದೇಶಗಳು', 'Goods received': 'ಸ್ವೀಕರಿಸಿದ ಸರಕು', 'Stock valuation': 'ಸ್ಟಾಕ್ ಮೌಲ್ಯಮಾಪನ', 'Written off': 'ಬರೆದು ಹಾಕಿದ್ದು', 'Average cost': 'ಸರಾಸರಿ ವೆಚ್ಚ', 'Valuation': 'ಮೌಲ್ಯಮಾಪನ', 'Complete': 'ಪೂರ್ಣ', 'Incomplete': 'ಅಪೂರ್ಣ', 'Cost known': 'ವೆಚ್ಚ ತಿಳಿದಿದೆ', 'Cost not known': 'ವೆಚ್ಚ ತಿಳಿದಿಲ್ಲ', 'not available': 'ಲಭ್ಯವಿಲ್ಲ', 'Incomplete: cost not known for part of the stock': 'ಅಪೂರ್ಣ: ಸ್ಟಾಕ್‌ನ ಒಂದು ಭಾಗದ ವೆಚ್ಚ ತಿಳಿದಿಲ್ಲ', 'Item stock register': 'ವಸ್ತುವಾರು ದಾಸ್ತಾನು', 'Stock movement': 'ದಾಸ್ತಾನು ಚಲನೆ',
   'Stock by location': 'ಸ್ಥಳವಾರು ದಾಸ್ತಾನು', 'Batch and expiry': 'ಬ್ಯಾಚ್ ಮತ್ತು ಅವಧಿ ಮುಕ್ತಾಯ', 'Reorder': 'ಮರು ಆದೇಶ', 'Consumption by department': 'ವಿಭಾಗವಾರು ಬಳಕೆ', 'Kitchen issue reconciliation': 'ಅಡುಗೆಮನೆ ವಿತರಣೆ ತಾಳೆ',
   'Physical stock count': 'ದಾಸ್ತಾನು ಎಣಿಕೆ', 'Damage and disposal': 'ಹಾನಿ ಮತ್ತು ವಿಲೇವಾರಿ', 'Supplier invoice reconciliation': 'ಪೂರೈಕೆದಾರ ಬಿಲ್ ತಾಳೆ', 'Procurement expenditure': 'ಖರೀದಿ ವೆಚ್ಚ', 'Ministry oversight': 'ಸಚಿವಾಲಯ ಮೇಲ್ವಿಚಾರಣೆ',
   'Number': 'ಸಂಖ್ಯೆ', 'Item': 'ವಸ್ತು', 'Unit': 'ಮಾನ', 'Quantity': 'ಪ್ರಮಾಣ', 'Needed by': 'ಬೇಕಾದ ದಿನ', 'Status': 'ಸ್ಥಿತಿ', 'Raised by': 'ಕೋರಿದವರು', 'Decision': 'ನಿರ್ಧಾರ', 'Decided by': 'ನಿರ್ಧರಿಸಿದವರು',

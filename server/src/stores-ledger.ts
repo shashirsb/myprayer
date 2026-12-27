@@ -637,6 +637,33 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         return { runRef, recognised, skipped, totalRecognised: all.length, alreadyRecognisedBefore: skipped.filter(s => s.reason === 'already_recognised').length };
       });
     },
+    // Phase 7 valuation: cost of recognised kitchen stock is unknown until an approver records it (a different person from the one who recognised the stock). Unknown cost is never treated as zero.
+    async recordOpeningCost(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'stores.opening.cost');
+      const institution = op.actor.assignment?.institution;
+      const temple = institution && assignmentWorkspace(op.actor.assignment!.role) === 'temple' ? await options.registry.temple(institution) : null;
+      if (!temple) return refuse(op, 'assignment_required', 403);
+      const place = { id: temple.id, jurisdiction: temple.jurisdiction };
+      const extra = { initiatorPersonId: 'opening:' + op.actor.personId, amountMinor: 0 };
+      await require(op, [P.approve], place, temple.id, extra);
+      const reference = typeof body.reference === 'string' && refPattern.test(body.reference.trim()) ? body.reference.trim() : null, reason = text(body.reason, 5, 250);
+      const rupees = typeof body.unitCost === 'string' || typeof body.unitCost === 'number' ? String(body.unitCost).trim() : '';
+      const m = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(rupees); const unitCostMinor = m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0') || 0) : null;
+      const id = typeof body.opening === 'string' && uuidPattern.test(body.opening) ? body.opening : null;
+      const invalid = !id ? 'opening_required' : !reference ? 'reference_required' : !reason ? 'reason_required' : !unitCostMinor ? 'invalid_cost' : null;
+      if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
+      decide(op, P.approve, place, extra);
+      return guarded(op, place, id!, async tx => {
+        const o = await tx.get('storeOpeningBalances', id!);
+        if (!o || o.institution !== temple.id) throw new Refusal('not_found', 404);
+        if (o.recognisedBy === op.actor.personId) throw new Refusal('self_approval_refused', 403);
+        if (o.valuation === 'recorded') throw new Refusal('cost_already_recorded', 409);
+        const at = tx.now().toISOString();
+        if (!await tx.update('storeOpeningBalances', o.id, { valuation: 'unavailable' }, { valuation: 'recorded', unitCostMinor: unitCostMinor!, costRecord: { by: op.actor.personId, at, reference: reference!, reason: reason! } })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, o.id, { migrationRef: o.migrationRef, unitCostMinor: unitCostMinor!, reference: reference! }));
+        return { opening: { ...o, valuation: 'recorded' as const, unitCostMinor: unitCostMinor! } };
+      });
+    },
     // Migration reconciliation report: per recognised kitchen lot, what was recognised versus what the kitchen lot still holds.
     async openingReport(session: string) {
       const op = await operation(session, 'stores.opening.read');

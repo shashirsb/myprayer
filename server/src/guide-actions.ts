@@ -900,6 +900,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Stock transfer': [
     { label: 'Dispatch', kind: 'Create', anyOf: ['stores.issue.record'] },
     { label: 'Receive', kind: 'Modify', anyOf: ['stores.receipt.record'] },
+    { label: 'Settle a difference', kind: 'Review', anyOf: ['purchase.request.approve'] },
   ],
   'Delivery verification': [
     { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
@@ -922,6 +923,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Kitchen stock conversion': [
     { label: 'Recognise', kind: 'Modify', anyOf: ['purchase.request.approve'] },
+    { label: 'Record the cost', kind: 'Modify', anyOf: ['purchase.request.approve'] },
     { label: 'Check the report', kind: 'View', anyOf: ['purchase.request.approve', 'stores.receipt.record'] },
   ],
   'Supplier payment details': [

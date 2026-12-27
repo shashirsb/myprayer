@@ -217,6 +217,9 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/returns': async (h, s, b) => { const r = await h.storesOps.returnToSupplier(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/transfers': async (h, s, b) => { const r = await h.storesOps.dispatchTransfer(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/transfers/receive': async (h, s, b) => { const r = await h.storesOps.receiveTransfer(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/transfers/reject': async (h, s, b) => ok(200, await h.storesOps.closeTransfer(s, b, 'reject')),
+  '/v1/stores/transfers/cancel': async (h, s, b) => ok(200, await h.storesOps.closeTransfer(s, b, 'cancel')),
+  '/v1/stores/transfers/resolve': async (h, s, b) => ok(200, await h.storesOps.resolveTransfer(s, b)),
   '/v1/stores/counts': async (h, s, b) => { const r = await h.storesOps.count(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/counts/decide': async (h, s, b) => { const r = await h.storesOps.decideCount(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/issues/acknowledge': async (h, s, b) => { const r = await h.storesOps.acknowledge(s, b); return ok(200, { ...r, drawerUrl: storesUrl }); },
@@ -239,6 +242,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/disposals': async (h, s, b) => { const r = await h.storesLedger.proposeDisposal(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLedgerUrl }); },
   '/v1/stores/disposals/decide': async (h, s, b) => ok(200, { disposal: await h.storesLedger.decideDisposal(s, b), drawerUrl: storesLedgerUrl }),
   '/v1/stores/opening': async (h, s, b) => ok(200, { ...await h.storesLedger.recogniseKitchenStock(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/opening/cost': async (h, s, b) => ok(200, await h.storesLedger.recordOpeningCost(s, b)),
   // Pre-GCP batch 4: procurement (M07-01, M07-03, M12-02).
   '/v1/procurement/budgets': async (h, s, b) => { const r = await h.procurement.recordBudget(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
   '/v1/procurement/budgets/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideBudget(s, b), drawerUrl: procurementUrl }),

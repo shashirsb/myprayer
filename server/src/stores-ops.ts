@@ -151,12 +151,60 @@ export function makeStoresOps(store: HospitalityStore, access: FundAccess, optio
       return guarded(op, place, m.id, async tx => {
         await gateFor(tx, m.institution, !!(await tx.get('storesLots', m.storesLotId))?.goods, ['suspended']);
         const at = tx.now().toISOString();
-        if (!await tx.update('storeMovements', m.id, { status: 'in_transit' }, { status: 'received', received: { by: op.actor.personId, at } })) throw new Refusal('transfer_not_in_transit', 409);
+        // A short delivery is recorded as it arrived: the destination holds what was counted, the shortfall stays in transit as a discrepancy until a different person resolves it.
+        const got = body.receivedQty === undefined || body.receivedQty === '' ? m.quantity : Number(body.receivedQty);
+        if (!Number.isInteger(got) || got < 0 || got > m.quantity) throw new Refusal('invalid_quantity', 400);
+        const shortfall = m.quantity - got, status = shortfall ? 'discrepancy' as const : 'received' as const;
+        if (!await tx.update('storeMovements', m.id, { status: 'in_transit' }, { status, received: { by: op.actor.personId, at, quantity: got }, ...(shortfall ? { shortfall } : {}) })) throw new Refusal('transfer_not_in_transit', 409);
         const lot = (await tx.get('storesLots', m.storesLotId))!;
         const balances = balancesOf(lot);
-        const saved = await saveLot(tx, lot, { locations: { ...balances, [m.toLocation!]: (balances[m.toLocation!] ?? 0) + m.quantity }, inTransitQty: (lot.inTransitQty ?? 0) - m.quantity });
-        await tx.append(event(op, 'allowed', place, m.id, { number: m.number, storesLot: lot.id, quantity: m.quantity, from: m.location, to: m.toLocation!, dispatchedBy: m.by }));
-        return { movement: { ...m, status: 'received' as const, received: { by: op.actor.personId, at } }, lot: saved };
+        const saved = await saveLot(tx, lot, { locations: { ...balances, [m.toLocation!]: (balances[m.toLocation!] ?? 0) + got }, inTransitQty: (lot.inTransitQty ?? 0) - got });
+        await tx.append(event(op, 'allowed', place, m.id, { number: m.number, storesLot: lot.id, quantity: m.quantity, received: got, shortfall, from: m.location, to: m.toLocation!, dispatchedBy: m.by }));
+        return { movement: { ...m, status, received: { by: op.actor.personId, at, quantity: got }, ...(shortfall ? { shortfall } : {}) }, lot: saved };
+      });
+    },
+
+
+    // ---- A transfer that is not received: the destination rejects it, or the sender cancels it while it is still in transit. The stock goes back to where it was dispatched from. ----
+    async closeTransfer(session: string, body: Record<string, unknown>, kind: 'reject' | 'cancel') {
+      const op = await operation(session, 'stores.transfer.' + kind);
+      const m0 = typeof body.movement === 'string' && uuidPattern.test(body.movement) ? await store.get('storeMovements', body.movement) : null;
+      await require(op, [kind === 'reject' ? P.receive : P.issue], m0 ? placeOf(m0) : null, typeof body.movement === 'string' ? body.movement.slice(0, 64) : undefined);
+      const m = m0!, place = placeOf(m);
+      if (m.type !== 'transfer') return refuse(op, 'not_found', 404, place, m.id);
+      const reason = text(body.reason, 5, 200); if (!reason) return refuse(op, 'reason_required', 400, place, m.id);
+      if (kind === 'reject' && m.by === op.actor.personId) return refuse(op, 'self_custody_refused', 403, place, m.id);
+      if (kind === 'cancel' && m.by !== op.actor.personId) return refuse(op, 'only_the_sender_may_cancel', 403, place, m.id);
+      return guarded(op, place, m.id, async tx => {
+        await gateFor(tx, m.institution, !!(await tx.get('storesLots', m.storesLotId))?.goods, ['suspended']);
+        const at = tx.now().toISOString(), status = kind === 'reject' ? 'rejected' as const : 'cancelled' as const;
+        if (!await tx.update('storeMovements', m.id, { status: 'in_transit' }, { status, closed: { by: op.actor.personId, at, reason, outcome: 'returned_to_' + m.location } })) throw new Refusal('transfer_not_in_transit', 409);
+        const lot = (await tx.get('storesLots', m.storesLotId))!, balances = balancesOf(lot);
+        const saved = await saveLot(tx, lot, { locations: { ...balances, [m.location]: (balances[m.location] ?? 0) + m.quantity }, inTransitQty: (lot.inTransitQty ?? 0) - m.quantity });
+        await tx.append(event(op, 'allowed', place, m.id, { number: m.number, outcome: status, quantity: m.quantity, from: m.location, to: m.toLocation!, reason }));
+        return { movement: { ...m, status, closed: { by: op.actor.personId, at, reason, outcome: 'returned_to_' + m.location } }, lot: saved };
+      });
+    },
+    // ---- A short delivery between locations: a different person from the receiver decides whether the missing quantity goes back to the sender or is written off as lost in transit. ----
+    async resolveTransfer(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'stores.transfer.resolve');
+      const m0 = typeof body.movement === 'string' && uuidPattern.test(body.movement) ? await store.get('storeMovements', body.movement) : null;
+      if (!m0 || m0.type !== 'transfer' || m0.institution !== op.actor.assignment?.institution) return refuse(op, 'not_found', 404);
+      const m = m0, place = placeOf(m);
+      const authority = decide(op, P.approve, place, { initiatorPersonId: m.received?.by ?? m.by, amountMinor: 0 });
+      if (!authority) return refuse(op, (m.received?.by ?? m.by) === op.actor.personId ? 'self_review_refused' : reasonFor(op, [P.approve], place), 403, place, m.id);
+      const outcome = body.outcome === 'return' ? 'return' as const : body.outcome === 'write_off' ? 'write_off' as const : null, reason = text(body.reason, 5, 200);
+      if (!outcome || !reason) return refuse(op, !outcome ? 'invalid_decision' : 'reason_required', 400, place, m.id);
+      return guarded(op, place, m.id, async tx => {
+        await gateFor(tx, m.institution, !!(await tx.get('storesLots', m.storesLotId))?.goods, ['suspended']);
+        const at = tx.now().toISOString(), short = m.shortfall ?? 0;
+        if (!short || !await tx.update('storeMovements', m.id, { status: 'discrepancy' }, { status: 'resolved', closed: { by: op.actor.personId, at, reason, outcome } })) throw new Refusal('transfer_not_in_discrepancy', 409);
+        const lot = (await tx.get('storesLots', m.storesLotId))!, balances = balancesOf(lot);
+        const saved = outcome === 'return'
+          ? await saveLot(tx, lot, { locations: { ...balances, [m.location]: (balances[m.location] ?? 0) + short }, inTransitQty: (lot.inTransitQty ?? 0) - short })
+          : await saveLot(tx, lot, { inTransitQty: (lot.inTransitQty ?? 0) - short, onHand: lot.onHand - short, countAdjustedQty: (lot.countAdjustedQty ?? 0) - short, disposedQty: (lot.disposedQty ?? 0) });
+        await tx.append(event(op, 'allowed', place, m.id, { number: m.number, outcome, shortfall: short, receivedBy: m.received?.by ?? '', authorityReference: authority.authorityReference ?? '' }));
+        return { movement: { ...m, status: 'resolved' as const, closed: { by: op.actor.personId, at, reason, outcome } }, lot: saved };
       });
     },
 

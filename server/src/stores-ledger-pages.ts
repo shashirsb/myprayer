@@ -71,9 +71,12 @@ function disposals(v: View) {
   return t + f;
 }
 function opening(v: View) {
+  const unpriced = v.openings.filter(o => o.valuation !== 'recorded' && o.recognisedBy !== v.personId);
+  const cost = v.can.approve && unpriced.length ? form('/v1/stores/opening/cost', 'opening-cost', select('opening', 'Recognised kitchen lot', unpriced.map(o => [o.id, `${o.ingredientName} · ${o.lotCode} · ${o.recognisedQty} ${o.unit}`])) + input('unitCost', 'Cost per base unit in rupees (for example 0.45)', 'required inputmode="decimal"') + input('reference', 'Authority reference', 'required maxlength="40"') + reason('Why this cost'), 'Record the cost') : '';
   const run = v.can.approve ? form('/v1/stores/opening', 'opening-recognise', hidden('runRef', 'RUN-' + key('ob').slice(3, 12).toUpperCase()) , 'Recognise kitchen stock from before Stores') : '';
   return `<p>Stock that the kitchen received directly before Procurement and Stores was switched on is counted once in the ledger, with its own lot code, expiry and use history. Nothing is bought and no cost is invented.</p>
-    <p data-opening-count="${v.openings.length}">${v.openings.length} kitchen lot${v.openings.length === 1 ? '' : 's'} recognised so far.</p>${run}`;
+    <p data-opening-count="${v.openings.length}">${v.openings.length} kitchen lot${v.openings.length === 1 ? '' : 's'} recognised so far.</p>${run}
+    <p data-opening-costless="${v.openings.filter(o => o.valuation !== 'recorded').length}">${v.openings.filter(o => o.valuation !== 'recorded').length} of them have no recorded cost, so the stock value is shown as incomplete (never as zero). <a href="/temple/stores-reports?kind=valuation">Open the stock valuation report</a>.</p>${cost}`;
 }
 type VendorView = Awaited<ReturnType<HospitalityServices['vendorPayments']['view']>>;
 function vendorPayments(pv: VendorView | null) {

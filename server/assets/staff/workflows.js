@@ -232,7 +232,7 @@ export function registerWorkflows(path) {
   path('Cleaning follow-up', 'Check the failed inspection, owner and due date before recording corrective work.',
     ['Assign','sanitation-action-reassign'], ['Complete','sanitation-action-complete']);
   path('Stock transfer', 'Check the lot and destination. Confirm quantities actually received at the new location.',
-    ['Dispatch','transfer-dispatch'], ['Receive','/v1/stores/transfers/receive']);
+    ['Dispatch','transfer-dispatch stock-transfer-cancel'], ['Receive','transfer-receive stock-transfer-refuse'], ['Settle a difference','stock-transfer-settle']);
   path('Stock count', 'Compare the physical count with the lot balance. Review differences before approving a correction.',
     ['Count','count-record'], ['Review','count-approve count-reject']);
   path('Delivery verification', 'Count the delivery yourself. A delivery counted by the person who received it does not release the stock. A difference is settled by the approver.',
@@ -244,7 +244,7 @@ export function registerWorkflows(path) {
   path('Stock write-off', 'Check the batch, the quantity and the reason. A different person from the one who proposed it approves the write-off.',
     ['Proposal','stock-writeoff-propose'], ['Decision','stock-writeoff-approve']);
   path('Kitchen stock conversion', 'Recognise the stock the kitchen already holds exactly once. Nothing is bought and no cost is invented.',
-    ['Recognise','opening-recognise'], ['Check the report','/v1/stores/opening']);
+    ['Recognise','opening-recognise'], ['Record the cost','opening-cost'], ['Check the report','/v1/stores/opening']);
   path('Supplier payment details', 'Check the new destination with the supplier. A different person approves it and invoices keep the version they were recorded with.',
     ['Propose','vendor-payment-propose'], ['Decision','vendor-payment-approve']);
   path('Order change', 'Check the order and the line. A change can only reduce a line and never below what has already arrived.',

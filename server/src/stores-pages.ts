@@ -65,7 +65,11 @@ function storesPage(v: StoresView, templeName: string, people: People = {}) {
       `${i.quantity} ${e(unitWord(i.unit))}${i.location ? `<br><small>from ${e(i.location)}</small>` : ''}`, e(ist(i.issuedAt)), ackCell(i)]), empty: 'No issues yet.' });
   const movementLabel = { qc: 'Quality check', return: 'Return to supplier', transfer: 'Transfer', count: 'Stock count' } as const;
   const movementAction = (m: StoresView['movements'][number]) => m.status === 'in_transit' && v.can.receive && m.by !== v.personId
-      ? form('/v1/stores/transfers/receive', 'transfer-receive', hidden('movement', m.id), 'Receive at ' + m.toLocation)
+      ? form('/v1/stores/transfers/receive', 'transfer-receive', hidden('movement', m.id) + input('receivedQty', `Quantity that arrived (up to ${m.quantity}; leave empty if all of it)`, 'type="number" min="0" max="' + m.quantity + '"'), 'Receive at ' + m.toLocation)
+        + form('/v1/stores/transfers/reject', 'stock-transfer-refuse', hidden('movement', m.id) + reason('Why it is refused'), 'Refuse and send back', true)
+    : m.status === 'in_transit' && v.can.issue && m.by === v.personId ? form('/v1/stores/transfers/cancel', 'stock-transfer-cancel', hidden('movement', m.id) + reason('Why it is called back'), 'Cancel this transfer', true)
+    : m.status === 'discrepancy' && v.can.approve && m.received?.by !== v.personId
+      ? form('/v1/stores/transfers/resolve', 'stock-transfer-settle', hidden('movement', m.id) + select('outcome', `Missing ${m.shortfall} ${m.unit}`, [['return', 'It goes back to the sender'], ['write_off', 'It is lost in transit (written off)']]) + reason('Reason'), 'Settle the difference')
     : m.status === 'pending_approval' && v.can.approve && m.by !== v.personId
       ? form('/v1/stores/counts/decide', 'count-approve', hidden('movement', m.id) + hidden('decision', 'approve') + reason('Reason for approval'), 'Approve adjustment')
         + form('/v1/stores/counts/decide', 'count-reject', hidden('movement', m.id) + hidden('decision', 'reject') + reason('Reason for rejection'), 'Reject', true) : '';

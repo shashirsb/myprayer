@@ -368,8 +368,8 @@ export type StoreMovement = {
   quantity: number; location: string; toLocation?: string; reason?: string; supplierRef?: string; qcResult?: 'held' | 'passed' | 'failed'; certificateRef?: string;
   // Counts: the book balance at the location when counted, what was counted and the difference (applied only on an independent approval).
   bookQty?: number; countedQty?: number; deltaQty?: number;
-  status: 'recorded' | 'in_transit' | 'received' | 'matched' | 'pending_approval' | 'approved' | 'rejected';
-  by: string; at: string; received?: { by: string; at: string }; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  status: 'recorded' | 'in_transit' | 'received' | 'matched' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled' | 'discrepancy' | 'resolved';
+  by: string; at: string; received?: { by: string; at: string; quantity?: number }; shortfall?: number; closed?: { by: string; at: string; reason: string; outcome: string }; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
   pending?: true; synthetic?: boolean;
 };
 export type StoreIssue = {
@@ -1454,7 +1454,7 @@ export type MaterialRequest = {
 // Phase 6 kitchen stock recognised by the Stores ledger exactly once (unique per kitchen lot): actual remaining only, original lot identity kept, no purchase or expenditure created.
 export type StoreOpeningBalance = {
   id: string; institution: string; jurisdiction?: string; kitchenLotId: string; migrationRef: string; ingredientId: string; ingredientName: string; unit: StoresUnit; lotCode: string; supplier: string;
-  expiresOn: string; receivedQty: number; consumedQty: number; discardedQty: number; recognisedQty: number; location: string; valuation: 'unavailable'; recognisedBy: string; recognisedAt: string; runRef: string; synthetic?: boolean;
+  expiresOn: string; receivedQty: number; consumedQty: number; discardedQty: number; recognisedQty: number; location: string; valuation: 'unavailable' | 'recorded'; unitCostMinor?: number; costRecord?: { by: string; at: string; reference: string; reason: string }; recognisedBy: string; recognisedAt: string; runRef: string; synthetic?: boolean;
 };
 // Damage, expiry write-off, loss and disposal of stores stock: proposed by the custodian, approved by a different person (EO), DC where the value or authority requires it. The original lot is kept.
 export type StoreDisposal = {
