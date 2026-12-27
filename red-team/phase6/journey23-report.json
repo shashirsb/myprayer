@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-27T11:01:23.239Z",
+ "ranAt": "2026-12-27T13:04:31.017Z",
  "results": [
   {
    "name": "A1 Food and Prasada is open at Eight (at least \"1 Open\"), as it already is at Seven",
@@ -35,8 +35,7 @@
   },
   {
    "name": "D2 stock at Seven shows Seven's ingredient only; at Eight, Eight's only",
-   "ok": false,
-   "info": "a/b8"
+   "ok": true
   },
   {
    "name": "E1 each officer's queue shows only their own temple's price ask (₹30 at Seven, ₹45 at Eight)",
@@ -56,8 +55,7 @@
   },
   {
    "name": "F2 an item that names Seven's temple id while working at Eight is refused with \"temple mismatch\", nothing is stored",
-   "ok": false,
-   "info": "{\"status\":201,\"text\":\"{\\\"offering\\\":{\\\"id\\\":\\\"06aac661-992f-48b2-919e-bde0833d068d\\\",\\\"institution\\\":\\\"kar-tm999808\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"code\\\":\\\"FRG\\\",\\\"name\\\":\\\"Forged\\\",\\\"kind\\\":\\\"prasad"
+   "ok": true
   },
   {
    "name": "F3 a serving time for Seven's item, a stock lot for Seven's ingredient and serving Seven's coupon are each refused from Eight",

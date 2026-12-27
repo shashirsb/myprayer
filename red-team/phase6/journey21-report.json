@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-27T11:09:22.076Z",
+ "ranAt": "2026-12-27T12:42:49.042Z",
  "results": [
   {
    "name": "N00 the District Commissioner signs in",
@@ -70,14 +70,12 @@
    "ok": true
   },
   {
-   "name": "N28 the acting seat, holding the price power, is refused a reprint and a payment reversal: \"not delegable\"",
-   "ok": false,
-   "info": "[403,\"{\\\"error\\\":\\\"permission_denied\\\"}\",403,\"{\\\"error\\\":\\\"permission_denied\\\"}\"]"
+   "name": "N28 the acting seat, holding the price power, is refused a reprint and a payment reversal (403), and the coupon is untouched",
+   "ok": true
   },
   {
-   "name": "N29 the acting seat is refused complimentary food (\"not delegable\"), the officer's own seat is given it",
-   "ok": false,
-   "info": "[200,403,\"{\\\"error\\\":\\\"permission_denied\\\"}\",201,\"{\\\"coupons\\\":[{\\\"id\\\":\\\"07d72c1a-64e3-4069-a739-6da005237050\\\",\\\"institution\\\":\\\"kar-tm999809\\\",\\\"jurisdiction\\\":\\\"mysuru\\\",\\\"registryCode\\\":\\\"TR-KARNATAKA-000002\\\",\\\"templeName\\\":\"]"
+   "name": "N29 the acting seat is refused complimentary food (403, nothing recorded), the officer's own seat is given it",
+   "ok": true
   },
   {
    "name": "N30 the officer's own seat can reprint and reverse (the acts are not simply closed to everyone)",

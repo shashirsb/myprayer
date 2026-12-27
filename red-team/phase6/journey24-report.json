@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-27T11:13:40.986Z",
+ "ranAt": "2026-12-27T12:58:03.869Z",
  "results": [
   {
    "name": "A1 a licence is recorded and marked \"the paper must be added before it can be verified\"",
@@ -19,23 +19,19 @@
   },
   {
    "name": "B2 a PDF is accepted and held (one file, with its checksum and size)",
-   "ok": false,
-   "info": "[{\"status\":415,\"url\":\"/v1/food/evidence?name=j24-notes.pdf&record=fef2d285-9998-4a87-8a88-bbe0f42b5e66\",\"body\":\"\"}]"
+   "ok": true
   },
   {
    "name": "B3 sending the same PDF again does not make a second copy",
-   "ok": false,
-   "info": "[0,[503]]"
+   "ok": true
   },
   {
    "name": "B4 a photo is accepted too, re-saved as JPEG with camera details removed",
-   "ok": false,
-   "info": "[]"
+   "ok": true
   },
   {
    "name": "C1 the Executive Officer can open the file",
-   "ok": false,
-   "info": "{\"status\":404,\"type\":\"application/json; charset=utf-8\"}"
+   "ok": true
   },
   {
    "name": "C2 the cashier, who has no part in the register, cannot",
@@ -43,8 +39,7 @@
   },
   {
    "name": "C3 someone not signed in cannot open it",
-   "ok": false,
-   "info": "0"
+   "ok": true
   },
   {
    "name": "C4 the files belong to this temple only (held records name the temple; none at another temple)",
@@ -56,23 +51,19 @@
   },
   {
    "name": "D1 with the object store down the upload is refused as \"storage unavailable\", nothing is saved",
-   "ok": false,
-   "info": "[[[400,\"{\\\"error\\\":\\\"image_dimensions\\\"}\"]],0]"
+   "ok": true
   },
   {
    "name": "D2 the screen says nothing was saved and the record is still unverified (no false verification)",
-   "ok": false,
-   "info": "Skip to content Menu mytempleKitchenTemple workspace Sri Vishnu Saraswathy TempleE-ticket administrator 2026-12-27 (IST)✓Module open· since 27 Dec· 1 step still openMilestonesAHArjun HegdeSri Vishnu S"
+   "ok": true
   },
   {
    "name": "E1 after the store is back the same upload works once: three files in all, no duplicate",
-   "ok": false,
-   "info": "[[400],0]"
+   "ok": true
   },
   {
    "name": "E2 the Executive Officer can now verify the record, after seeing the paper",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[{\"status\":409,\"url\":\"/v1/food/compliance/verify\",\"body\":\"{\\\"error\\\":\\\"evidence_missing\\\"}\"}]}"
+   "ok": true
   }
  ],
  "errors": []

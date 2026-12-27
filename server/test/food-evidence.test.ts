@@ -46,3 +46,11 @@ test('food registration paper: upload, private read, invalid files, storage outa
   // Now it can be verified.
   assert.equal((await verify()).status, 200);
 });
+
+import { randomUUID } from 'node:crypto';
+import { foodEvidenceKeyPattern } from '../src/object-store.ts';
+test('food evidence: the key the service writes is one the real object store accepts (found on the live stack, where the store checks key shapes)', () => {
+  assert.ok(foodEvidenceKeyPattern.test(`food-evidence/v1/${randomUUID()}.pdf`));
+  assert.ok(foodEvidenceKeyPattern.test(`food-evidence/v1/${randomUUID()}.jpg`));
+  assert.ok(!foodEvidenceKeyPattern.test('food-evidence/v1/../secrets.pdf'));
+});

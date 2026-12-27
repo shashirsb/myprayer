@@ -4232,6 +4232,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/prasada/coupons/cancel': {
           if (!hospitality) throw new AccessError(404, 'not_found');
           const body = await json(req);
+          // Phase 6 round 3: a request that names another temple than the one the session works in is refused, never silently done at the working temple.
+          if (/^\/v1\/(prasada|accommodation)\//.test(path)) await refuseForeignTemple(access, session, body);
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
             case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : change.module === 'heritage' ? '/ministry/heritage' : change.module === 'tenders' ? '/ministry/tenders' : change.module === 'oversight' ? '/ministry/oversight' : ministryHospitalityUrl }); }

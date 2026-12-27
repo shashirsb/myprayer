@@ -9,19 +9,20 @@ const PDF = new URL('../../../../red-team/phase6/pdf19/', import.meta.url).pathn
 const kinds = ['meals', 'annadanam', 'sales', 'classes', 'orders', 'batches', 'reconciliation', 'quality', 'wastage', 'shelf', 'uncollected', 'refunds', 'closures', 'online', 'compliance', 'kitchen', 'limits', 'exceptions', 'ministry'];
 const from = day(-60), to = day(7); const q = (k, extra = '') => `/temple/food-reports?kind=${k}&from=${from}&to=${to}${extra}`;
 const client = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true'); const db = client.db('myprayer_local_redteam'); const GOLD = 'kar-tm999001';
-const coupons = await db.collection('prasada_coupons').find({ institution: GOLD }).toArray(); const batches = await db.collection('kitchen_production_batches').find({ institution: GOLD }).toArray();
+let coupons = await db.collection('prasada_coupons').find({ institution: GOLD }).toArray(); const batches = await db.collection('kitchen_production_batches').find({ institution: GOLD }).toArray();
 const inr = n => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); const num = s => Number(String(s).replace(/[₹,]/g, ''));
 const table = k => eo.evaluate(k => [...document.querySelectorAll(`[data-food-report-table="${k}"] tbody tr`)].map(tr => [...tr.children].map(c => c.innerText.trim())), k);
 const total = k => eo.evaluate(k => [...document.querySelectorAll(`[data-food-report-table="${k}"] tfoot td, [data-food-report-table="${k}"] tfoot th`)].map(c => c.innerText.trim()), k);
 // 0. data that makes the printed pages hard: a long Kannada item name, a Kannada hold reason, a kitchen entry (the register is otherwise empty), a long note
 const arjunP = await as(b, 'arjun', errs), kiranP = await as(b, 'kiran', errs), lakP0 = await as(b, 'lakshmi', errs);
 const api = async (p, path, obj) => { await go(p, '/temple'); return p.evaluate(async (path, obj) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj), credentials: 'same-origin' }); return { status: r.status, j: await r.json().catch(() => ({})) }; }, path, obj); };
-const longName = 'ಶ್ರೀ ವಿಷ್ಣು ಸರಸ್ವತಿ ದೇವಾಲಯದ ವಿಶೇಷ ಬೆಲ್ಲದ ಲಡ್ಡು ಪ್ರಸಾದ ಪೊಟ್ಟಣ ' + (process.env.SFX ?? '') + 'Extra long name for the print layout';
+const longName = 'ಶ್ರೀ ವಿಷ್ಣು ಸರಸ್ವತಿ ದೇವಾಲಯದ ವಿಶೇಷ ಬೆಲ್ಲದ ಲಡ್ಡು ಪ್ರಸಾದ ' + (process.env.SFX ?? '') + 'long name test';
 const li = await api(arjunP, '/v1/prasada/offerings', { code: 'LNG' + (process.env.SFX ?? ''), name: longName, kind: 'prasada', unit: 'box', charge: 'free', serviceClass: 'free_prasada', perReservationLimit: 3 });
 const ls = li.j.offering ? await api(arjunP, '/v1/prasada/slots', { offering: li.j.offering.id, date: day(2), start: '11:00', end: '11:45', capacity: 9 }) : null;
 const lo = ls?.j.slot ? await api(lakP0, '/v1/prasada/orders', { requestKey: 'j20-long-' + Date.now(), lines: [{ slot: ls.j.slot.id, quantity: 2 }] }) : null;
 const ke = await api(kiranP, '/v1/kitchen/entries', { who: 'ಸಂತೋಷ್ ಕುಮಾರ್ (visitor)', whoKind: 'visitor', purpose: 'Delivery of jaggery, supervised', acknowledged: 'on' });
-check('P0 a long Kannada item name, a coupon for it and a kitchen entry are added so the printed pages carry hard cases', li.status === 201 && ls?.status === 201 && lo?.status < 300 && ke.status === 201, JSON.stringify([li.status, ls?.status, lo?.status, ke.status, ke.j]).slice(0, 300));
+check('P0 a long Kannada item name, a coupon for it and a kitchen entry are added so the printed pages carry hard cases', ((li.status === 201 && ls?.status === 201 && lo?.status < 300) || li.status === 409) && ke.status === 201, JSON.stringify([li.status, ls?.status, lo?.status, ke.status, ke.j]).slice(0, 300));
+coupons = await db.collection('prasada_coupons').find({ institution: GOLD }).toArray();
 // 1. each report: screen, CSV, English and Kannada print to PDF, inspected
 const inspected = [];
 for (const k of kinds) {

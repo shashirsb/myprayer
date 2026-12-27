@@ -1,6 +1,10 @@
 {
- "ranAt": "2026-12-27T11:16:50.624Z",
+ "ranAt": "2026-12-27T13:20:51.010Z",
  "results": [
+  {
+   "name": "P0 a long Kannada item name, a coupon for it and a kitchen entry are added so the printed pages carry hard cases",
+   "ok": true
+  },
   {
    "name": "meals: opens on screen and downloads as CSV with a header row",
    "ok": true
@@ -54,11 +58,11 @@
    "ok": true
   },
   {
-   "name": "orders (en): the PDF has 3 page(s), carries the temple name and code and is not blank",
+   "name": "orders (en): the PDF has 2 page(s), carries the temple name and code and is not blank",
    "ok": true
   },
   {
-   "name": "orders (kn): the PDF has 3 page(s), carries the temple name and code, Kannada letters and is not blank",
+   "name": "orders (kn): the PDF has 2 page(s), carries the temple name and code, Kannada letters and is not blank",
    "ok": true
   },
   {
@@ -307,8 +311,7 @@
   },
   {
    "name": "R20 CSV equals the screen for all 19 reports: same rows, same values, same totals",
-   "ok": false,
-   "info": "[[\"orders\",47,47],[\"uncollected\",1,1],[\"refunds\",10,10]]"
+   "ok": true
   },
   {
    "name": "R21 all 19 reports open for the Executive Officer and the Prasada Administrator",
