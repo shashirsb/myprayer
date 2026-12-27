@@ -131,7 +131,14 @@ export async function generateKarnataka(now: Date, secrets?: { paymentSecret: st
     const { booking } = await h.accommodation.book(desk,{requestKey:randomUUID(),roomType:room.id,checkIn:day,checkOut:addDays(day,1),rooms:1,guests:qty,guest:{name:guests[n%6],phone:'9000012345'}});
     await h.accommodation.checkIn(desk,{booking:booking.id,roomLabels:'201'});
     const lunch = await h.prasada.createSlot(setup,{offering:offering.id,date:day,start:'06:00',end:'22:00',capacity:100});
-    await h.kitchen.receiveLot(cook,{ingredient:rice.id,lotCode:'RICE-'+n,supplier:'Mysuru Rice Cooperative',quantity:1000,expiresOn:addDays(day,5)});
+    // Phase 7: with Procurement and Stores active the kitchen receives stock only through stores: request, approval, delivery, independent count, issue, acknowledgement.
+    { const keeper = 'asset-custodian';
+      const pr = (await h.stores.createRequest(cook,{requestKey:randomUUID(),ingredient:rice.id,quantity:1000,purpose:'Weekly rice for Anna dana',requiredBy:addDays(day,2)})).request;
+      await h.stores.decideRequest(approver,{request:pr.id,decision:'approve',reason});
+      const g = (await h.stores.receive(keeper,{request:pr.id,requestKey:randomUUID(),supplier:'Mysuru Rice Cooperative',supplierRef:'DN-'+n,supplierLot:'RICE-'+n,receivedQty:1000,acceptedQty:1000,rejectedQty:0,expiresOn:addDays(day,5)})).receipt;
+      await h.storesLedger.verifyReceipt(cook,{receipt:g.id,counted:1000,note:'Counted on delivery'});
+      const iss = (await h.stores.issue(keeper,{storesLot:g.storesLotId,quantity:1000,requestKey:randomUUID()})).issue;
+      await h.storesOps.acknowledge(cook,{issue:iss.id,receivedQty:1000}); }
     const plan = await h.kitchen.createPlan(cook,{slot:lunch.id,shift:'midday',plannedQty:qty,menu:[{ingredient:rice.id,perUnit:100}]});
     at = new Date(day+'T12:00:00+05:30');
     if(at > now) break;
@@ -154,7 +161,7 @@ export async function generateKarnataka(now: Date, secrets?: { paymentSecret: st
   await p.decideBudget(approver,{budget:budget.id,decision:'approve',reason});
   const {indent} = await p.raiseIndent(cook,{requestKey:randomUUID(),budget:budget.id,purpose:'Anna dana rice for the week',requiredBy:addDays(today,10),lines:'ingredient:'+rice.id+'; 10000; 0.50'});
   await p.decideIndent(approver,{indent:indent.id,decision:'approve',reason});
-  const {quote} = await p.recordQuote(buyer,{requestKey:randomUUID(),indent:indent.id,vendor:vendor.id,quoteRef:'Q-SYN-3159',validUntil:addDays(today,20),rates:{1:'0.50'}});
+  const {quote} = await p.recordQuote(buyer,{requestKey:randomUUID(),indent:indent.id,vendor:vendor.id,quoteRef:'Q-SYN-3159',conflict:'none',validUntil:addDays(today,20),rates:{1:'0.50'}});
   const {order} = await p.prepareOrder(buyer,{requestKey:randomUUID(),indent:indent.id,quote:quote.id});
   await p.decideOrder(approver,{order:order.id,decision:'approve',reason:'Single quotation below the value'});
   const worker = await actor('works-contractor');

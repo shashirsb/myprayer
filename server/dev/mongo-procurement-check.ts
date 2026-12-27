@@ -83,7 +83,7 @@ const budget = (await P.recordBudget('accountantA', { requestKey: key('bgt'), he
 await P.decideBudget('approverA', { budget: budget.id, decision: 'approve', reason: 'Synthetic allotment approval' });
 const indent = (await P.raiseIndent('kitchenA', { requestKey: key('ind'), budget: budget.id, purpose: 'Anna dana rice for the week', requiredBy: addDays(today, 10), lines: `ingredient:${rice.id}; 10000; 0.50` })).indent;
 await P.decideIndent('approverA', { indent: indent.id, decision: 'approve', reason: 'Synthetic indent approval' });
-const quote = (await P.recordQuote('buyerA', { requestKey: key('qot'), indent: indent.id, vendor: vendor.id, quoteRef: 'Q-SYN-0001', validUntil: addDays(today, 20), rates: { 1: '0.50' } })).quote;
+const quote = (await P.recordQuote('buyerA', { requestKey: key('qot'), indent: indent.id, vendor: vendor.id, quoteRef: 'Q-SYN-0001', conflict: 'none', validUntil: addDays(today, 20), rates: { 1: '0.50' } })).quote;
 let orderId = '', invoiceId = '';
 
 await check('eight racing orders for one indent by two buyers: exactly one live order', async () => {

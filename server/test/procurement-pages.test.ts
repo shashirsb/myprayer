@@ -95,5 +95,8 @@ test('every /v1/procurement and /v1/maintenance route is reachable by a form in 
   const source = await readFile(new URL('../src/procurement-pages.ts', import.meta.url), 'utf8');
   const actions = [...new Set([...source.matchAll(/form\('(\/v1\/[^']+)'/g)].map(m => m[1]!))];
   for (const a of actions) assert.ok(Object.hasOwn(hospitalityRoutes, a), 'unknown ' + a);
-  for (const r of Object.keys(hospitalityRoutes).filter(r => r.startsWith('/v1/procurement') || r.startsWith('/v1/maintenance'))) assert.ok(actions.includes(r), 'no form posts to ' + r);
+  // The supplier payment destination forms live on the stock ledger page (Phase 7), which has its own page test.
+  const ledger = await readFile(new URL('../src/stores-ledger-pages.ts', import.meta.url), 'utf8');
+  const elsewhere = new Set([...ledger.matchAll(/form\('(\/v1\/[^']+)'/g)].map(m => m[1]!));
+  for (const r of Object.keys(hospitalityRoutes).filter(r => r.startsWith('/v1/procurement') || r.startsWith('/v1/maintenance'))) assert.ok(actions.includes(r) || elsewhere.has(r), 'no form posts to ' + r);
 });
