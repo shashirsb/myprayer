@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-27T12:14:59.293Z",
+ "ranAt": "2026-12-27T15:34:54.012Z",
  "results": [
   {
    "name": "M1 both disposable officers sign in",
@@ -91,14 +91,14 @@
   }
  ],
  "errors": [
-  "401 https://localhost:8232/temple/prasada/coupons/7d04b092-6935-4025-ad93-27f5b50448bd",
+  "401 https://localhost:8232/temple/prasada/coupons/f0ab14dd-8ce9-48e9-bb56-757036484a0d",
   "401 https://localhost:8232/temple/food-reports?kind=sales&format=csv",
   "401 https://localhost:8232/temple/food-reports?kind=reconciliation&format=csv",
   "401 https://localhost:8232/temple/kitchen/compliance",
   "401 https://localhost:8232/temple/prasada/setup",
   "401 https://localhost:8232/temple/food-dashboard",
   "401 https://localhost:8232/v1/prasada/coupons/cancel",
-  "401 https://localhost:8232/temple/prasada/coupons/7d04b092-6935-4025-ad93-27f5b50448bd",
+  "401 https://localhost:8232/temple/prasada/coupons/f0ab14dd-8ce9-48e9-bb56-757036484a0d",
   "401 https://localhost:8232/temple/food-reports?kind=sales&format=csv",
   "401 https://localhost:8232/temple/food-reports?kind=reconciliation&format=csv",
   "401 https://localhost:8232/temple/kitchen/compliance",

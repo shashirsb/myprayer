@@ -19,7 +19,7 @@ Branch `red-team/phase6-food-and-prasada` from b456e48. One draft PR (103), no d
 - **Looking at PDFs** found: untranslated Kannada column heads and values, totals repeated on every page, footer text glued together, Kannada or bracketed reasons replaced by "[redacted]" (DD-84). All fixed and the PDFs regenerated.
 
 ## What is NOT done, stated plainly
-- The final order of runs was not one uninterrupted replay: fixes were re-run on the same stack (J24, J18, J23, J20, J25). The long replay was done earlier on the code before these fixes; the changes since are covered by the full suite and the re-runs above.
+- Final clean replay (27 December, final code, from an empty environment, one uninterrupted run): Phase 1 26/26 and 38/38; Phase 3 and 4 and 5 activation as before; Phase 6 J1 17, J2 33, J3 28, J4 23, J5 24, J6 23, J7 14, J8 22, J9 12, J10 23, J11 32, J12 20, J13 14, J14 8, J15 22, J16 22, J17 10, J18 14, J23 18, J21 32, J19 24, J22 19, J24 16, J20 81, exhaustion 7, J25 12 (all pass). Disposable temples discarded; golden ends on the three-step price route with Kitchen In-Charge and Distribution Worker, five modules open. An earlier attempt of this replay showed J23, J24, J20 and J25 failing on a server left in a stale state; a clean restart and a full rerun from empty passed everything, and no code changed in between.
 - Live payment-provider and SMS certification, physical printing and real face recognition are outside this phase.
 - **First-time walkthrough** is structural checks and screenshots; no real new user was observed.
 - **Accounting postings** and **Stores** links stay off by design (DD-74); Stores integration is Phase 7.
