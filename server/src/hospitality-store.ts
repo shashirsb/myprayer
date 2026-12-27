@@ -196,6 +196,8 @@ export type FoodCompliance = {
   evidenceExpected?: boolean; status: 'active' | 'superseded'; createdBy: string; createdAt: string; version: number; synthetic?: boolean;
 };
 // A scan or photo of the paper behind a registration or licence (Phase 6 round 3). Bytes live in private object storage; this keeps metadata only.
+// Phase 7: the paper behind a quotation (private object storage, src/quotation-evidence.ts).
+export type QuotationFile = { id: string; institution: string; jurisdiction?: string; quoteId: string; name: string; key: string; sha256: string; size: number; contentType: 'image/jpeg' | 'application/pdf'; uploadedBy: string; uploadedAt: string; synthetic?: boolean };
 export type FoodEvidenceFile = { id: string; institution: string; jurisdiction?: string; recordId: string; name: string; key: string; sha256: string; size: number; contentType: 'image/jpeg' | 'application/pdf'; uploadedBy: string; uploadedAt: string; synthetic?: boolean };
 // Per-temple food rules: what an expired, missing or unverified registration does ('warn' only shows it, 'block_paid' stops paid prasada, 'block_all' stops all food service),
 // and whether the kitchen entry register must be used before cooking. Both are set by the approver and start permissive until a rule is confirmed.
@@ -1173,7 +1175,8 @@ export type ProcOrder = {
   // Phase 7: a purchase made with fewer quotations than the pilot default records why; a quotation exercise never stands in for a formal tender (tenderReference names the external one, if any).
   exception?: { reason: string; by: string }; tenderReference?: string;
   // Phase 7 amendments (reduce the quantity of a line not yet received; versioned, approved by a different person; the budget commitment and the linked purchase request follow).
-  revision?: number; amendments?: { n: number; line: number; fromQty: number; toQty: number; reason: string; proposedBy: string; proposedAt: string; status: 'pending' | 'approved' | 'rejected'; deltaGrossMinor: number; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string } }[];
+  revision?: number; versions?: { revision: number; at: string; by: string; netMinor: number; taxMinor: number; grossMinor: number; lines: { n: number; quantity: number; rateMinor: number; netMinor: number; taxMinor: number }[] }[];
+  amendments?: { n: number; line: number; fromQty: number; toQty: number; fromRateMinor?: number; toRateMinor?: number; reason: string; proposedBy: string; proposedAt: string; status: 'pending' | 'approved' | 'rejected'; deltaGrossMinor: number; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string } }[];
   lines: ProcOrderLine[]; netMinor: number; taxMinor: number; grossMinor: number; status: 'pending' | 'approved' | 'rejected' | 'closed'; live?: true;
   preparedBy: string; preparedAt: string; decision?: ProcDecision; invoicedMinor: number; paidMinor: number; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
@@ -1527,7 +1530,7 @@ export type Kinds = {
   ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
   ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
   bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
-  foodCompliance: FoodCompliance; foodEvidence: FoodEvidenceFile; foodSettings: FoodSettings; kitchenEntries: KitchenEntry; mealSponsors: MealSponsorship;
+  foodCompliance: FoodCompliance; foodEvidence: FoodEvidenceFile; quotationFiles: QuotationFile; foodSettings: FoodSettings; kitchenEntries: KitchenEntry; mealSponsors: MealSponsorship;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1566,7 +1569,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
-  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodEvidence: 'id', foodSettings: 'id', kitchenEntries: 'id', mealSponsors: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodEvidence: 'id', quotationFiles: 'id', foodSettings: 'id', kitchenEntries: 'id', mealSponsors: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1837,6 +1840,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   helperSuggestions: [['id'], ['institution', 'helper', 'subjectId', 'open']],
   foodCompliance: [['id'], ['institution', 'kind', 'number']],
   foodEvidence: [['id']],
+  quotationFiles: [['id']],
   foodSettings: [['id'], ['institution']],
   kitchenEntries: [['id']],
   mealSponsors: [['id'], ['institution', 'requestKey'], ['institution', 'receiptId', 'live']],
