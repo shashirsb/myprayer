@@ -1,0 +1,143 @@
+{
+ "ranAt": "2026-12-27T20:05:36.470Z",
+ "results": [
+  {
+   "name": "A1 the Procurement Officer registers a synthetic supplier",
+   "ok": true
+  },
+  {
+   "name": "A2 the person who registered the supplier cannot verify it",
+   "ok": true
+  },
+  {
+   "name": "A3 the Executive Officer verifies the supplier",
+   "ok": true
+  },
+  {
+   "name": "B1 the Procurement Officer records a budget head",
+   "ok": true
+  },
+  {
+   "name": "B2 the recorder is not offered the approval form",
+   "ok": true
+  },
+  {
+   "name": "B3 the Executive Officer approves it",
+   "ok": true
+  },
+  {
+   "name": "B4 the head is approved with the allotment in whole rupees",
+   "ok": true
+  },
+  {
+   "name": "C1 a purchase request is raised against the approved head",
+   "ok": true
+  },
+  {
+   "name": "C2 the raiser cannot approve their own request",
+   "ok": true
+  },
+  {
+   "name": "C3 the Executive Officer approves the request",
+   "ok": true
+  },
+  {
+   "name": "D1 a quotation without a conflict declaration is refused",
+   "ok": true
+  },
+  {
+   "name": "D2 three quotations are recorded, one with a declared interest",
+   "ok": true
+  },
+  {
+   "name": "D3 the declaration is kept with the quotation",
+   "ok": true
+  },
+  {
+   "name": "D4 the cheapest quotation with a declared interest cannot be ordered without a justification",
+   "ok": true
+  },
+  {
+   "name": "D5 ordering a dearer quotation over the cheaper one without a reason is refused",
+   "ok": true
+  },
+  {
+   "name": "D6 the order is prepared from the lowest quotation without an interest",
+   "ok": true
+  },
+  {
+   "name": "D7 the preparer is not offered the approval form",
+   "ok": true
+  },
+  {
+   "name": "D8 the Executive Officer approves the order",
+   "ok": true
+  },
+  {
+   "name": "D9 the budget commitment equals the order value",
+   "ok": true
+  },
+  {
+   "name": "E1 the Procurement Officer proposes reducing the line to 16,000 g",
+   "ok": true
+  },
+  {
+   "name": "E2 a different person approves the change",
+   "ok": true
+  },
+  {
+   "name": "E3 the order is a new revision for 16,000 g and the budget commitment fell",
+   "ok": true
+  },
+  {
+   "name": "E4 an order line cannot be raised through an amendment",
+   "ok": true
+  },
+  {
+   "name": "F1 the Storekeeper receives 16,000 g against the order",
+   "ok": true
+  },
+  {
+   "name": "F2 the Storekeeper cannot count their own delivery",
+   "ok": true
+  },
+  {
+   "name": "F3 a different person counts the delivery in",
+   "ok": true
+  },
+  {
+   "name": "G1 a bill at a higher rate than the order is held as an exception, not matched",
+   "ok": true
+  },
+  {
+   "name": "G2 a bill that agrees with the order and the delivery matches",
+   "ok": true
+  },
+  {
+   "name": "G3 a bill for more than was delivered is not matched",
+   "ok": true
+  },
+  {
+   "name": "H1 emergency purchase is refused until a department policy exists",
+   "ok": true
+  },
+  {
+   "name": "H2 the board shows the order, delivery and bills with no payment made",
+   "ok": true
+  },
+  {
+   "name": "H3 the order lineage lists request, quotations, approval, amendment and delivery",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/tenders/vendors/verify",
+  "403 https://localhost:8232/v1/procurement/indents/decide",
+  "400 https://localhost:8232/v1/procurement/quotes",
+  "400 https://localhost:8232/v1/procurement/orders",
+  "400 https://localhost:8232/v1/procurement/orders",
+  "409 https://localhost:8232/v1/procurement/orders/amend",
+  "403 https://localhost:8232/v1/stores/receipts/verify",
+  "409 https://localhost:8232/v1/stores/emergency"
+ ]
+}
