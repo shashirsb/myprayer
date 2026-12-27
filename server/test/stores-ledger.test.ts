@@ -220,3 +220,37 @@ test('stock ledger page renders for the storekeeper, the kitchen and the approve
   assert.equal((await w.h.request('/temple/stores', keeper)).status, 200);
   void rice;
 });
+
+test('reports: twenty stores reports render, the item register equals the ledger, CSV matches, Kannada print, dashboard names who acts, no bank details', async () => {
+  const { w, keeper, stockLot, ledger } = await world();
+  await stockLot('RP-A', 8000, 90);
+  await stockLot('RP-B', 2000, 20);
+  await w.ok(w.h.request('/v1/stores/requests', w.kitchen, { requestKey: w.next('pr'), ingredient: (await w.h.request('/v1/stores', keeper)).json().ingredients?.[0]?.id ?? (await w.ok(w.h.request('/v1/kitchen/ingredients', w.kitchen, { code: 'DAL', name: 'Dal', unit: 'g' }))).ingredient.id, quantity: 500, purpose: 'Anna dana supplies', requiredBy: w.day(3) }));
+  const { storesReportKinds } = await import('../src/stores-reports.ts');
+  assert.equal(storesReportKinds.length, 20);
+  const day = w.day(0);
+  const get = (kind: string, extra = '') => w.h.request(`/temple/stores-reports?kind=${kind}&from=${day}&to=${day}${extra}`, w.rateApprover.a);
+  for (const [kind] of storesReportKinds) {
+    const r = await get(kind);
+    assert.equal(r.status, 200, kind + ' ' + r.text.slice(0, 200));
+    assert.match(r.text, new RegExp(`data-stores-report="${kind}"`));
+    assert.doesNotMatch(r.text, /IFSC|accountLast4|digest/);
+    assert.equal((await get(kind, '&format=csv')).status, 200, kind);
+  }
+  // The item register reconciles to the derived ledger: physical = 10000.
+  const l = await ledger();
+  const row = l.rows.find((x: { name: string }) => x.name === 'Rice');
+  const csv = (await get('items', '&format=csv')).text.trim().split(/\r\n/);
+  assert.match(csv[2]!, new RegExp(`"Rice","g","${row.physical}"`));
+  assert.equal(row.physical, 10000);
+  assert.match((await get('expiry', '&format=csv')).text, /"RP-B".*"Within 30 days"/);
+  assert.match((await get('receipts', '&format=csv')).text, /"RP-A"/);
+  assert.match((await get('items', '&format=print&lang=kn')).text, /ಕರ್ನಾಟಕ ಸರ್ಕಾರ/);
+  assert.match((await get('items', '&lang=kn')).text, /ವಸ್ತುವಾರು ದಾಸ್ತಾನು/);
+  // Dashboard: the waiting purchase request is an exception with a named role and next action.
+  const dash = await w.h.request('/temple/stores-dashboard', w.rateApprover.a);
+  assert.equal(dash.status, 200, dash.text.slice(0, 200));
+  assert.match(dash.text, /purchase request\(s\) wait for a decision[\s\S]*Who: Executive Officer/);
+  assert.notEqual((await w.h.request('/temple/stores-reports?kind=items', w.kitchen)).status, 500);
+  void keeper;
+});
