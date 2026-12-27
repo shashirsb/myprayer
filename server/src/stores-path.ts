@@ -7,7 +7,7 @@ import type { People } from './eticket-path.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PurchaseRequest } from './hospitality-store.ts';
 import { form, hidden, input, key, select } from './hospitality-view.ts';
-import { storesLotUrl, storesRequestUrl } from './hospitality-http.ts';
+import { storesLedgerUrl, storesLotUrl, storesRequestUrl } from './hospitality-http.ts';
 import { amount, day, movingRow, nameOf, workCard, workPath } from './work-path.ts';
 import type { WorkStop } from './work-path.ts';
 
@@ -129,6 +129,7 @@ export function requestPath(v: StoresView, r: PurchaseRequest, people: People, m
 }
 
 // "Your work": only what this viewer must do now, each with one action.
+const storesUrlOf = () => storesLedgerUrl.replace(/\/ledger$/, '');
 export function yourWork(v: StoresView, people: People) {
   const me = v.personId, cards: string[] = [];
   for (const r of v.requests) {
@@ -162,6 +163,12 @@ export function yourWork(v: StoresView, people: People) {
     if (m.status === 'in_transit' && v.can.receive && m.by !== me)
       cards.push(workCard({ eyebrow: 'Transfer to receive', title: `${amount(m.quantity ?? 0, m.unit)} at ${m.toLocation ?? ''}`, detail: `Batch ${m.supplierLot} · ${m.number}`,
         action: form('/v1/stores/transfers/receive', 'transfer-receive', hidden('movement', m.id), 'Receive at ' + (m.toLocation ?? '')), attr: `data-work="transfer:${e(m.number)}"` }));
+    if (m.status === 'discrepancy' && v.can.approve && m.received?.by !== me)
+      cards.push(workCard({ eyebrow: 'Transfer difference to settle', tone: 'urgent', title: `${m.shortfall ?? 0} ${m.unit} missing from ${m.number}`, detail: `Batch ${m.supplierLot}: ${m.location} to ${m.toLocation ?? ''}`,
+        action: form('/v1/stores/transfers/resolve', 'stock-transfer-settle', hidden('movement', m.id) + select('outcome', 'What happened', [['return', 'It goes back to the sender'], ['write_off', 'It is lost in transit (written off)']]) + input('reason', 'Reason', 'required minlength="5" maxlength="200"'), 'Settle the difference'), attr: `data-work="settle:${e(m.number)}"` }));
+    if (m.type === 'return' && !m.credit && v.can.credit && m.by !== me)
+      cards.push(workCard({ eyebrow: 'Credit note to record', title: `${m.quantity} ${m.unit} of ${m.ingredientName} went back to the supplier`, detail: `${m.number} · ${m.reason ?? ''}`,
+        action: `<a class="button" data-opens-drawer href="${e(storesUrlOf())}">Open returns</a>`, attr: `data-work="credit:${e(m.number)}"` }));
     if (m.status === 'pending_approval' && v.can.approve && m.by !== me)
       cards.push(workCard({ eyebrow: 'Stock count to decide', title: `Batch ${m.supplierLot} at ${m.location}: book ${m.bookQty}, counted ${m.countedQty}`, detail: m.reason ?? '',
         from: nameOf(people, m.by) ? { person: nameOf(people, m.by)!, role: 'asset-custodian', heading: 'Counted by' } : undefined,
@@ -169,6 +176,12 @@ export function yourWork(v: StoresView, people: People) {
           `<details class="decide-back"><summary>Reject instead</summary>${form('/v1/stores/counts/decide', 'count-reject', hidden('movement', m.id) + hidden('decision', 'reject') + input('reason', 'Why', 'minlength="5" maxlength="250" required'), 'Reject', true)}</details>`,
         attr: `data-work="count:${e(m.number)}"` }));
   }
+  for (const g of v.receipts) if (g.verification?.status === 'pending' && v.can.receive && g.receivedBy !== me)
+    cards.push(workCard({ eyebrow: 'Delivery to count', tone: 'urgent', title: `${amount(g.acceptedQty, g.unit)} ${g.ingredientName} delivered`, detail: `Counted by someone else before it can be used · ${g.number} · batch ${g.supplierLot}`,
+      action: `<a class="button" data-opens-drawer href="${e(storesLedgerUrl)}#verifications">Count it</a>`, attr: `data-work="verify:${e(g.number)}"` }));
+  for (const s of v.openStocktakes ?? []) if (v.can.receive || v.can.approve)
+    cards.push(workCard({ eyebrow: s.status === 'counting' ? 'Stocktake to count' : 'Stocktake to approve', title: `${s.number} at ${s.location}`, detail: s.status === 'counting' ? 'Enter what is on the shelf for each batch' : 'Counted. A different person approves the adjustments.',
+      action: `<a class="button" data-opens-drawer href="${e(storesLedgerUrl)}#stocktake">Open the stocktake</a>`, attr: `data-work="stocktake:${e(s.number)}"` }));
   return cards;
 }
 
