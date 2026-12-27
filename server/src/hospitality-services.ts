@@ -285,7 +285,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     verification, accommodation, stayGovernance, prasada, payments, guestIds,
     housekeeping: makeHousekeeping(store, access, base),
     kitchen: makeKitchen(store, access, base),
-    foodCompliance: makeFoodCompliance(store, access, base),
+    foodCompliance: makeFoodCompliance(store, access, base, options.images),
     foodSponsorship: makeFoodSponsorship(store, access, base, options.heritageFunds),
     accounts: makeHospitalityAccounts(store, access, base),
     slips: makeHospitalitySlips(store, access, { ...base, templates: receiptTemplates }),

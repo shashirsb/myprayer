@@ -20,6 +20,7 @@ import { postPayment, postRefundDue } from './hospitality-accounts.ts';
 import { openOrder } from './hospitality-payments.ts';
 import { drawFromBatches } from './kitchen.ts';
 import { foodStanding } from './food-compliance.ts';
+import { placeSeatsFor } from './roles.ts';
 
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
 
@@ -296,6 +297,9 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         return { coupon, replayed: false };
       });
   }
+  // Phase 6 round 3: reprinting a coupon, taking a payment back and giving complimentary food are the Executive Officer's own acts. A seat handed over by the officer
+  // (an acting seat that copies the officer's role name and holds the price-approval power) never does them: the hand-over covers prices only.
+  const ownOfficerSeat = (op: Operation, institution: string) => !!op.actor.assignment && placeSeatsFor(op.actor.assignment).some(x => x.institution === institution && x.role === 'executive-officer' && !x.delegation);
   // ---- Basket (Phase 6): one order for several items. One transaction, one request key, one payment for the total; each line is its own coupon. ----
   async function orderAs(op: Operation, temple: TempleRecord, place: { id: string; jurisdiction?: string }, body: Record<string, unknown>, pub = false) {
     const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
@@ -345,6 +349,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           const comp = offering.serviceClass === 'complimentary';
           if (pub) throw new Refusal('not_available_online', 409);
           if (comp && !officerOnly && op.actor.assignment?.role !== 'executive-officer') throw new Refusal('complimentary_needs_officer', 403, { offering: offering.name });
+          if (comp && !ownOfficerSeat(op, temple.id)) throw new Refusal('not_delegable', 403, { offering: offering.name });
           if (l.entitlement.length < 4 || l.entitlement.length > 64) throw new Refusal('entitlement_required', 400, { offering: offering.name, field: 'entitlement' });
           const used = (await tx.find('coupons', { institution: temple.id, offeringId: offering.id })).filter(c => c.entitlement?.reference === l.entitlement && c.status !== 'cancelled');
           if (!comp && used.length) throw new Refusal('entitlement_already_used', 409, { offering: offering.name, number: used[0]!.number });
@@ -417,6 +422,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
     async reprint(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'prasada.coupon.reprint');
       const { coupon, place } = await couponIn(op, body.coupon, [P.rates.approve], readAs(op));
+      if (!ownOfficerSeat(op, coupon.institution)) return refuse(op, 'not_delegable', 403, place, coupon.id);
       const reason = text(body.reason, 5, 250);
       if (!reason) return refuse(op, 'reason_required', 400, place, coupon.id);
       return guarded(op, place, coupon.id, async tx => {
@@ -433,6 +439,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
     async reversePayment(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'prasada.coupon.reverse');
       const { coupon, place } = await couponIn(op, body.coupon, [P.rates.approve], readAs(op));
+      if (!ownOfficerSeat(op, coupon.institution)) return refuse(op, 'not_delegable', 403, place, coupon.id);
       const reason = text(body.reason, 5, 250);
       if (!reason) return refuse(op, 'reason_required', 400, place, coupon.id);
       return guarded(op, place, coupon.id, async tx => {

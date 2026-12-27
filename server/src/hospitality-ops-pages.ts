@@ -15,6 +15,7 @@ import { hospitalityPolicy } from './hospitality-policy.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { chip, section, table } from './layout.ts';
 import type { FoodCompliance_ } from './food-compliance.ts';
+import { foodEvidenceUrl } from './food-compliance.ts';
 import { workOrderUrl } from './assets-pages.ts';
 import { accountsBoard, housekeepingBoard, kitchenBoard, planSignpost, taskSignpost, taskWords } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
@@ -205,12 +206,20 @@ export function complianceDrawer(v: FoodView, closeTo = kitchenUrl) {
   const st = v.standing;
   const standing = st.status === 'valid' ? chip(`Registered: ${st.number}${st.validTo ? ' until ' + st.validTo : ''}`, 'ok') : st.status === 'missing' ? chip('No food registration recorded', 'warn') : st.status === 'expired' ? chip('Registration has expired', 'danger') : chip('Waiting for someone to verify the paper', 'warn');
   const rule = st.enforces === 'warn' ? 'It only shows a warning.' : st.enforces === 'block_paid' ? 'Paid prasada cannot be given while it is not valid.' : 'No food can be given or cooked while it is not valid.';
-  const records = table({ caption: 'Registrations and licences', head: ['Kind', 'Number', 'Issued by', 'Valid', 'Applies to', 'Checked'], attrs: 'data-compliance', empty: 'Nothing recorded yet.',
-    rows: v.records.map(r => [e(r.kind), `<b>${e(r.number)}</b>`, e(r.issuingAuthority), e((r.validFrom ?? '') + ' to ' + (r.validTo ?? 'no end date')), e(r.appliesTo),
+  const paper = (r: FoodView['records'][number]) => {
+    const files = v.evidence.filter(f => f.recordId === r.id);
+    const list = files.length ? `<ul class="hx-files-list" data-evidence-list>${files.map(f => `<li><a href="${foodEvidenceUrl(f.id)}" data-evidence-file target="_blank" rel="noopener">${e(f.name)}</a></li>`).join('')}</ul>` : r.evidenceExpected ? chip('Paper expected, not attached yet', 'warn') : '<span class="note">No file</span>';
+    const add = v.can.attach && r.verification === 'unverified' ? `<form class="hx-add-file" data-hx-add data-form="evidence-attach" data-hx-done="Added to the record." action="/v1/food/evidence"><fieldset class="receipt-image hx-files" data-hx-files data-endpoint="/v1/food/evidence" data-record="${e(r.id)}"><legend>Add the paper</legend>` +
+      `<div class="image-actions"><label class="btn file-pick">Take photo<input type="file" accept="image/*" capture="environment" data-hx-file></label><label class="btn btn-secondary file-pick">Choose photo or PDF<input type="file" accept="image/jpeg,image/png,image/*,application/pdf" multiple data-hx-file></label></div>` +
+      `<ul class="hx-chosen" data-hx-chosen aria-live="polite"><li class="note" data-hx-none>Nothing added yet.</li></ul><p class="note">JPEG, PNG or PDF, up to 5 MB each. Camera details are removed from photos.</p><p role="alert" data-hx-error></p></fieldset><button type="submit">Upload</button></form>` : '';
+    return list + add;
+  };
+  const records = table({ caption: 'Registrations and licences', head: ['Kind', 'Number', 'Issued by', 'Valid', 'Applies to', 'Paper', 'Checked'], attrs: 'data-compliance', empty: 'Nothing recorded yet.',
+    rows: v.records.map(r => [e(r.kind), `<b>${e(r.number)}</b>`, e(r.issuingAuthority), e((r.validFrom ?? '') + ' to ' + (r.validTo ?? 'no end date')), e(r.appliesTo), paper(r),
       r.verification === 'verified' ? chip('Verified', 'ok') : r.verification === 'rejected' ? chip('Not accepted', 'danger') : v.can.verify ? form('/v1/food/compliance/verify', 'compliance-verify', hidden('record', r.id) + select('decision', 'Decision', [['verify', 'The paper is genuine and current'], ['reject', 'Do not accept']]) + reason('Why'), 'Record') : chip('Waiting', 'warn')]) });
   const add = v.can.record ? section('Record a registration or licence', form('/v1/food/compliance', 'compliance-record', select('kind', 'Kind', [['registration', 'Food registration'], ['licence', 'Food licence'], ['bhog', 'BHOG certificate'], ['other', 'Other']]) +
     input('number', 'Number on the paper', 'required minlength="4" maxlength="40"') + input('issuingAuthority', 'Issued by', 'required minlength="3" maxlength="80"') + input('validFrom', 'Valid from', 'type="date"') + input('validTo', 'Valid until', 'type="date"') +
-    input('appliesTo', 'Which kitchen or food service it covers', 'required minlength="3" maxlength="80"') + input('reference', 'Where the paper is kept (optional)', 'maxlength="200"'), 'Record it') +
+    input('appliesTo', 'Which kitchen or food service it covers', 'required minlength="3" maxlength="80"') + input('reference', 'Where the paper is kept (optional)', 'maxlength="200"') + '<label class="check"><input type="checkbox" name="evidenceExpected" value="on"> The paper (scan, photo or PDF) must be added before anyone can verify it</label>', 'Record it') +
     '<p class="consequence">This only records what the temple holds. Someone else then checks the paper and verifies it. Only a verified, current record is printed on paid receipts.</p>') : '';
   const settings = v.can.settings ? section('What happens when it is missing or expired', form('/v1/food/settings', 'food-settings', select('enforces', 'Rule', [['warn', 'Only show a warning'], ['block_paid', 'Stop paid prasada'], ['block_all', 'Stop all food service']], st.enforces) +
     `<label class="check"><input type="checkbox" name="kitchenEntryRequired" value="on"${st.kitchenEntryRequired ? ' checked' : ''}> The kitchen entry register must be used before cooking</label>` + reason('Why (the rule is provisional until the department confirms it)'), 'Save the rule')) : '';

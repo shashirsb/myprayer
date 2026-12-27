@@ -123,6 +123,8 @@ export const extraUploads: Record<string, Upload> = {
   '/v1/heritage/appraisals': async (h, s, q, t, d) => { const r = await records(h).attachAppraisal(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsItemUrl(r.appraisal.valuableId) }); },
   // Photo or document of an ornament: held for the intake form, or added to an item (?valuable=) from its drawer.
   '/v1/heritage/evidence': async (h, s, q, t, d) => { const r = await records(h).uploadEvidence(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, ...(r.file.valuableId ? { drawerUrl: heritageItemUrl(r.file.valuableId) } : {}) }); },
+  // Phase 6 round 3: the paper behind a food registration or licence.
+  '/v1/food/evidence': async (h, s, q, t, d) => { const r = await h.foodCompliance.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/kitchen/compliance' }); },
   '/v1/heritage/imports': async (h, s, q, t, d) => { const r = await records(h).stageImport(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },  ...batch10Uploads,
 };
 
@@ -169,6 +171,8 @@ export async function extraTempleFile(h: HospitalityServices, session: string, p
   { const r = /^\/temple\/reports\/report\.(csv|pdf)$/.exec(path); if (r) return reportFile(h.reports, session, query, r[1] as 'csv' | 'pdf'); }
   const b10 = await batch10TempleFile(h, session, path);
   if (b10) return b10;
+  const fe = /^\/temple\/kitchen\/compliance\/evidence\/([0-9a-f-]{36})\/file$/.exec(path);
+  if (fe) { const f = await h.foodCompliance.readEvidence(session, fe[1]); return { type: f.contentType, body: f.body, disposition: `${f.contentType === 'application/pdf' ? 'attachment' : 'inline'}; filename="${f.name.replace(/[^A-Za-z0-9._-]/g, '-')}"` }; }
   const ev = /^\/temple\/heritage-records\/evidence\/([0-9a-f-]{36})\/file$/.exec(path);
   if (ev) { const f = await records(h).readEvidence(session, ev[1]); return { type: f.contentType, body: f.body, disposition: `${f.contentType === 'application/pdf' ? 'attachment' : 'inline'}; filename="${f.name.replace(/[^A-Za-z0-9._-]/g, '-')}"` }; }
   const ap = /^\/temple\/heritage-records\/appraisals\/([0-9a-f-]{36})\/image$/.exec(path);

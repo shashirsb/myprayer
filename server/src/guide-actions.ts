@@ -1034,6 +1034,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Food registration': [
     { label: 'Record', kind: 'Modify', anyOf: ['slot.configure'] },
+    { label: 'Add the paper', kind: 'Modify', anyOf: ['slot.configure'] },
     { label: 'Verify', kind: 'Modify', anyOf: ['tariff.approve'] },
     { label: 'Settings', kind: 'Modify', anyOf: ['slot.configure'] },
   ],

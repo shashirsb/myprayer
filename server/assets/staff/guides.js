@@ -464,7 +464,7 @@ export const stageButtons = {
   "Counter setup": {"Assign tickets": ["Save ticket assignments"], "Register counter": ["Register counter"], "Register printer": ["Register printer"]},
   "Coupon cancellation": {"Cancel coupon": ["Cancel coupon"]},
   "Batch release": {"Release or hold": ["Release the batch", "Hold the batch", "Reject the batch"]},
-  "Food registration": {"Record": ["Record registration"], "Verify": ["Verify", "Do not accept"], "Settings": ["Save"]},
+  "Food registration": {"Record": ["Record registration"], "Add the paper": ["Upload"], "Verify": ["Verify", "Do not accept"], "Settings": ["Save"]},
   "Kitchen entry": {"Record entry": ["Write in"], "Record exit": ["Record exit"]},
   "Uncollected prasada": {"Mark uncollected": ["Mark uncollected"], "Re-issue once": ["Re-issue once"]},
   "Shelf life": {"Propose": ["Ask for approval"], "Decide": ["Record the decision"]},

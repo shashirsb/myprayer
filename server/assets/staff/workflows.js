@@ -296,7 +296,7 @@ export function registerWorkflows(path) {
   path('Batch release', 'Check the batch, who cooked it and every release check before it is served. Someone other than the cook releases it; a suspect batch is held.',
     ['Release or hold','/v1/kitchen/quality batch-release'], ['Check served coupons']);
   path('Food registration', 'Check the registration number, name and dates. The Executive Officer or approver records who verified it; this is a record, not a food-safety certificate.',
-    ['Record','compliance-record /v1/food/compliance'], ['Verify','compliance-verify /v1/food/compliance/verify'], ['Settings','food-settings /v1/food/settings']);
+    ['Record','compliance-record /v1/food/compliance'], ['Add the paper','evidence-attach /v1/food/evidence'], ['Verify','compliance-verify /v1/food/compliance/verify'], ['Settings','food-settings /v1/food/settings']);
   path('Kitchen entry', 'Check who entered the kitchen and when. The register is optional and holds no devotee details.',
     ['Record entry','entry-record /v1/kitchen/entries'], ['Record exit','entry-exit /v1/kitchen/entries/exit']);
   path('Uncollected prasada', 'Check the coupon and the collection time before marking it uncollected. There is no automatic refund; the Executive Officer may re-issue once.',
