@@ -3091,7 +3091,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const main = ministryHospitalityPage(await hospitality.accommodation.core.ministryView(session));
           const dash = await hospitality.reports.stayDashboard(session).catch(() => null);
           const food = await hospitality.reports.foodDashboard(session).catch(() => null);
-          const top = (dash ? dcStayDashboard(dash) : '') + (food?.temples.length ? `<div data-food-dashboard>${foodDashHtml(food.temples)}</div>` : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
+          const stores = await hospitality.reports.storesDashboard(session).catch(() => null);
+          const top = (dash ? dcStayDashboard(dash) : '') + (food?.temples.length ? `<div data-food-dashboard>${foodDashHtml(food.temples)}</div>` : '') + (stores?.temples.length && stores.level === 'jurisdiction' ? `<div data-stores-dashboard>${storesDashHtml(stores.temples)}</div>` : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
           return page(top ? buildPanel({ ...main.options, body: `<div class="acc-page">${top}</div>` + (main.options.body ?? '') }) : main);
         }
         if (a === 'modules' && b && !c) {

@@ -26,6 +26,8 @@ const topics: Record<string, string> = {
   'counter/tills': 'Check the counter and shift. The opening float is the cash handed to the cashier before sales.',
   'seva-list': 'Pick the day, then read each devotee’s name, gothra, nakshatra and rashi for the sankalpa. These are personal details: use them for the sankalpa only.',
   reprints: 'Match the original ticket to the request and check why a replacement is needed.',
+  'stores-reports': 'Pick a report and the days, then read the figures. Print it for the file or download it for Excel. Supplier bank details never appear.',
+  'stores-dashboard': 'What needs a person today: deliveries waiting for a second count, requests waiting, write-offs, items below minimum, stock past its date and invoices that do not match. Each line says who acts.',
   'food-reports': 'Pick a report and the days, then read the figures. Print it for the file or download it for Excel. No devotee names or phone numbers appear.',
   'food-dashboard': 'What needs a person today: batches waiting for release, batches on hold, uncollected coupons, and food registration. Each line says who acts.',
   'stay-reports': 'Pick a report and the days, then read the figures. Print it for the file or download it for Excel. Guest names and phone numbers are masked.',
