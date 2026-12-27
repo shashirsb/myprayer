@@ -15,6 +15,7 @@ import { chip, countLinks, section, table } from './layout.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { balancesOf } from './stores.ts';
 import { personCard, roleEmptyCard } from './eticket-path.ts';
+import { storesLedgerPage } from './stores-ledger-pages.ts';
 import type { People } from './eticket-path.ts';
 import { acknowledgeForm, movingNow, requestPath, yourWork } from './stores-path.ts';
 import { amount, day, personName } from './work-path.ts';
@@ -95,7 +96,7 @@ function storesPage(v: StoresView, templeName: string, people: People = {}) {
       pendingNote(v.pending) + section('Purchase requests', requests) + section('Stock batches in stores', lots, { id: 'lots' }) +
       section('Sent out from stores', issues, { id: 'issues' }) + section('Quality checks, returns, transfers and counts', movements, { id: 'movements' });
   return drawer({ id: 'page-title', title: 'Procurement and stores', subtitle: `${templeName} · buy what the temple needs, receive deliveries, send ingredients to the kitchen and hand out other goods`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>New purchase request</a>` : '',
+    actions: (v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>New purchase request</a> ` : '') + `<a class="button btn-secondary" href="${storesUrl}/ledger" data-stock-ledger>Stock ledger</a>`,
     body: banner + mine + moving + `<details class="path-more stores-more" data-stores-more><summary>More details: counts, tracing, rules and every record</summary><div class="path-more-body">${old}</div></details>` });
 }
 function newRequestDrawer(v: StoresView, people: People = {}) {
@@ -231,6 +232,7 @@ async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
 export async function storesTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams, people: People = {}): Promise<Routed> {
+  if (b === 'ledger' && !c) { const lv = await h.storesLedger.ledger(session, { ingredient: query.get('ingredient') }); return { main: storesLedgerPage(lv, name) }; }
   const v = await h.stores.overview(session);
   const main = storesPage(v, name, people);
   if (!b) return { main };

@@ -350,6 +350,9 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         const at = tx.now().toISOString();
         const { seq, number } = await numberFor(tx, request.institution, 'GRN');
         const receiptId = randomUUID();
+        // Phase 7: independent verification of this delivery (only once the temple has activated Procurement and Stores).
+        const storesOn = ((await tx.get('modules', moduleKey(request.institution, 'procurement')))?.state ?? 'not_requested') === 'active';
+        const holdForVerification = storesOn && accepted! > 0 && (!request.goods || !!expiresOn || rejected! > 0);
         let storesLotId: string | undefined;
         if (accepted) {
           const [lot] = await tx.find('storesLots', { institution: request.institution, ingredientId: request.ingredientId, supplierLot });
@@ -358,14 +361,14 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
             if (lot.supplier.toLowerCase() !== supplier!.toLowerCase()) throw new Refusal('lot_supplier_mismatch', 409, { supplierLot: supplierLot! });
             if ((lot.expiresOn ?? null) !== (expiresOn ?? null)) throw new Refusal('lot_expiry_mismatch', 409, { supplierLot: supplierLot!, expiresOn: lot.expiresOn ?? 'none' });
             if (!await tx.update('storesLots', lot.id, { version: lot.version }, { acceptedQty: lot.acceptedQty + accepted!, onHand: lot.onHand + accepted!, status: 'available',
-              receipts: [...lot.receipts, entry], version: lot.version + 1,
+              receipts: [...lot.receipts, entry], version: lot.version + 1, ...(holdForVerification ? { unverifiedQty: (lot.unverifiedQty ?? 0) + accepted! } : {}),
               // M07-02: deliveries arrive at the main store.
               ...(lot.locations ? { locations: { ...lot.locations, [mainLocation]: (lot.locations[mainLocation] ?? 0) + accepted! } } : {}) })) throw new Retry();
             storesLotId = lot.id;
           } else {
             const created: StoresLot = { id: randomUUID(), institution: request.institution, jurisdiction: request.jurisdiction, ingredientId: request.ingredientId,
               ingredientName: request.ingredientName, unit: request.unit, supplierLot: supplierLot!, supplier: supplier!, ...(request.goods ? { goods: request.goods } : {}), ...(expiresOn ? { expiresOn } : {}), acceptedQty: accepted!, issuedQty: 0,
-              onHand: accepted!, status: 'available', receipts: [entry], issues: [], version: 1, createdAt: at, ...synthetic(op) };
+              onHand: accepted!, status: 'available', receipts: [entry], issues: [], version: 1, createdAt: at, ...(holdForVerification ? { unverifiedQty: accepted! } : {}), ...synthetic(op) };
             if (await tx.insert('storesLots', created) === 'duplicate') throw new Retry();
             storesLotId = created.id;
           }
@@ -378,7 +381,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         const receipt: GoodsReceipt = { id: receiptId, institution: request.institution, jurisdiction: request.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print,
           requestId: fresh.id, requestNumber: fresh.number, ingredientId: fresh.ingredientId, ingredientName: fresh.ingredientName, unit: fresh.unit, supplier: supplier!, supplierRef: supplierRef!,
           supplierLot: supplierLot!, ...(fresh.goods ? { goods: fresh.goods } : {}), ...(expiresOn ? { expiresOn } : {}), receivedQty: received!, acceptedQty: accepted!, rejectedQty: rejected!, ...(rejectionReason ? { rejectionReason } : {}),
-          ...(storesLotId ? { storesLotId } : {}), receivedBy: op.actor.personId, receivedAt: at, ...synthetic(op) };
+          ...(storesLotId ? { storesLotId } : {}), receivedBy: op.actor.personId, receivedAt: at, ...(holdForVerification ? { verification: { status: 'pending' as const } } : {}), ...synthetic(op) };
         if (await tx.insert('goodsReceipts', receipt) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, receipt.id, { number, request: fresh.id, requestNumber: fresh.number, supplierLot: supplierLot!, supplierRef: redactText(supplierRef!),
           supplier: redactText(supplier!), received: received!, accepted: accepted!, rejected: rejected!, expiresOn: expiresOn ?? 'none', storesLot: storesLotId ?? 'none',
@@ -425,6 +428,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         if (mr && (mrIdx < 0 || !['reserved', 'partly_issued'].includes(mr.status))) throw new Refusal(mrIdx < 0 ? 'material_line_not_found' : 'material_request_not_open', 409, { status: mr.status });
         if (mr && mr.lines[mrIdx]!.ingredientId !== fresh.ingredientId) throw new Refusal('material_line_item_mismatch', 409);
         const ownReserved = mr ? (mr.lines[mrIdx]!.reserved.find(r => r.storesLotId === fresh.id)?.quantity ?? 0) : 0, release = Math.min(ownReserved, quantity!);
+        if (fresh.onHand - (fresh.unverifiedQty ?? 0) < quantity!) throw new Refusal('delivery_awaiting_verification', 409, { unverified: fresh.unverifiedQty ?? 0 });
         if (fresh.onHand - (fresh.reservedQty ?? 0) + release < quantity!) throw new Refusal('stock_reserved_for_other_requests', 409, { available: fresh.onHand - (fresh.reservedQty ?? 0) + release, reserved: fresh.reservedQty ?? 0 });
         const reservedSet = { reservedQty: (fresh.reservedQty ?? 0) - release };
         const linkRequest = async (issueId: string, issueNumber: string) => {

@@ -231,6 +231,8 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/material/verify': async (h, s, b) => ok(200, { ...await h.storesLedger.verifyReturn(s, b), drawerUrl: storesLedgerUrl }),
   '/v1/stores/material/waste': async (h, s, b) => ok(200, { ...await h.storesLedger.recordWaste(s, b), drawerUrl: storesLedgerUrl }),
   '/v1/stores/material/close': async (h, s, b) => ok(200, { request: await h.storesLedger.closeMaterialRequest(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/receipts/verify': async (h, s, b) => ok(200, { ...await h.storesLedger.verifyReceipt(s, b), drawerUrl: storesLedgerUrl }),
+  '/v1/stores/receipts/resolve': async (h, s, b) => ok(200, { ...await h.storesLedger.resolveDispute(s, b), drawerUrl: storesLedgerUrl }),
   '/v1/stores/disposals': async (h, s, b) => { const r = await h.storesLedger.proposeDisposal(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLedgerUrl }); },
   '/v1/stores/disposals/decide': async (h, s, b) => ok(200, { disposal: await h.storesLedger.decideDisposal(s, b), drawerUrl: storesLedgerUrl }),
   '/v1/stores/opening': async (h, s, b) => ok(200, { ...await h.storesLedger.recogniseKitchenStock(s, b), drawerUrl: storesLedgerUrl }),

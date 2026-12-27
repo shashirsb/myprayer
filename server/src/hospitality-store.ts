@@ -338,6 +338,8 @@ export type GoodsReceipt = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; requestId: string; requestNumber: string;
   ingredientId: string; ingredientName: string; unit: StoresUnit; supplier: string; supplierRef: string; supplierLot: string; expiresOn?: string; goods?: { kind: GoodsKind };
   receivedQty: number; acceptedQty: number; rejectedQty: number; rejectionReason?: string; storesLotId?: string; receivedBy: string; receivedAt: string; synthetic?: boolean;
+  // Phase 7: once Procurement and Stores is active, a delivery of kitchen ingredients, expiry-controlled goods or with rejections is held (not issuable) until a DIFFERENT person counts it.
+  verification?: { status: 'pending' | 'confirmed' | 'disputed' | 'resolved'; by?: string; at?: string; counted?: number; note?: string; resolution?: { by: string; at: string; reason: string; writtenDown: number } };
 };
 // One stores lot per temple, ingredient and supplier lot code: every accepted receipt of that supplier lot adds to it.
 //   acceptedQty = onHand + issuedQty (always)
@@ -352,7 +354,7 @@ export type StoresLot = {
   qc?: { status: 'held' | 'passed' | 'failed'; by: string; at: string; note: string; certificateRef?: string; number: string };
   returnedQty?: number; countAdjustedQty?: number; inTransitQty?: number; locations?: Record<string, number>;
   // Phase 7: reserved for approved kitchen material requests (reduces what is free to issue, never the physical balance); disposed = damage, expiry write-off, loss and disposal.
-  reservedQty?: number; disposedQty?: number;
+  reservedQty?: number; disposedQty?: number; unverifiedQty?: number;
   // Pre-GCP batch 8 (M11-03, RX-4): seva materials issued to rituals from this lot (src/ritual-ops.ts); absent means none.
   ritualIssuedQty?: number; ritualIssues?: { issueId: string; number: string; occurrenceNumber: string; quantity: number; at: string }[];
 };

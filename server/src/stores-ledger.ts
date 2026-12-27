@@ -78,9 +78,10 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       valueMinor: null, avgCostMinor: null, lots: [], recognised: 0 }; rows.set(id, r); } return r; };
     for (const l of lots) {
       const r = row(l.ingredientId, l.ingredientName, l.unit), bal = balancesOf(l), atReturns = bal[returnsLocation] ?? 0, usable = l.onHand - atReturns - (l.inTransitQty ?? 0);
-      const held = l.qc && (l.qc.status === 'held' || l.qc.status === 'failed'), isExpired = !!l.expiresOn && l.expiresOn < today;
+      const held = l.qc && (l.qc.status === 'held' || l.qc.status === 'failed'), unverified = l.unverifiedQty ?? 0, isExpired = !!l.expiresOn && l.expiresOn < today;
       r.stores += l.onHand; r.returns += atReturns; r.reserved += l.reservedQty ?? 0;
-      if (held) r.quarantined += usable; else if (isExpired) r.expired += usable;
+      r.quarantined += unverified;
+      if (held) r.quarantined += Math.max(0, usable - unverified); else if (isExpired) r.expired += Math.max(0, usable - unverified);
       r.lots.push({ id: l.id, supplierLot: l.supplierLot, onHand: l.onHand, reserved: l.reservedQty ?? 0, qc: l.qc?.status ?? 'none', expiresOn: l.expiresOn ?? null, locations: bal });
       // Weighted-average value from receipts that came from an approved purchase order line (rate in paise per base unit); unknown cost stays unknown.
       const rec = receipts.filter(g => g.storesLotId === l.id && g.acceptedQty > 0);
@@ -242,7 +243,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const op = await operation(session, 'stores.ledger.read');
       const { temple, place } = await readOwn(op);
       const today = istDay(op.at), d = await templeLedger(temple.id, today);
-      const active = await storesActive(store, temple.id);
+      const active = await storesActive(store, temple.id), ro = { initiatorPersonId: 'read-only:' + op.actor.personId, amountMinor: 0 };
       const detail = query.ingredient ? { ingredientId: query.ingredient, movements: movementsOf(d, query.ingredient) } : null;
       const low = d.items.filter(i => i.status === 'active' && i.minQty !== undefined && i.ingredientId).map(i => ({ item: i.code, name: i.nameEn, min: i.minQty!, onHand: d.rows.find(r => r.ingredientId === i.ingredientId)?.available ?? 0 }))
         .filter(x => x.onHand < x.min);
@@ -250,9 +251,11 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const kitchenFromStores = d.kitchenLots.filter(k => k.source && k.remaining > 0).map(k => ({ id: k.id, lotCode: k.lotCode, ingredientId: k.ingredientId, ingredientName: k.ingredientName, unit: k.unit, remaining: k.remaining }));
       const storesLots = d.lots.filter(l => !l.goods).map(l => ({ id: l.id, supplierLot: l.supplierLot, ingredientName: l.ingredientName, unit: l.unit, onHand: l.onHand, locations: balancesOf(l) }));
       await store.record(event(op, 'allowed', place, temple.id, { rows: d.rows.length }));
-      return { temple, today, storesActive: active, plans, kitchenFromStores, storesLots, rows: d.rows, items: d.items.sort((a, b) => a.code.localeCompare(b.code)), requests: d.requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
+      const verifications = d.receipts.filter(g => g.verification && (g.verification.status === 'pending' || g.verification.status === 'disputed')).map(g => ({ id: g.id, number: g.number, ingredientName: g.ingredientName, unit: g.unit, supplierLot: g.supplierLot, acceptedQty: g.acceptedQty, receivedBy: g.receivedBy, status: g.verification!.status, counted: g.verification!.counted ?? null }));
+      return { temple, today, storesActive: active, verifications, plans, kitchenFromStores, storesLots, rows: d.rows, items: d.items.sort((a, b) => a.code.localeCompare(b.code)), requests: d.requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
         disposals: d.disposals.sort((a, b) => b.proposedAt.localeCompare(a.proposedAt)), openings: d.openings, lowStock: low, detail,
-        can: { propose: can(op, P.raise, place) || can(op, P.receive, place), approve: can(op, P.approve, place), receive: can(op, P.receive, place), issue: can(op, P.issue, place), kitchen: can(op, K_STOCK, place), quality: can(op, K_QUALITY, place) }, personId: op.actor.personId };
+        can: { propose: can(op, P.raise, place) || can(op, P.receive, place), approve: can(op, P.approve, place, ro), receive: can(op, P.receive, place), issue: can(op, P.issue, place), kitchen: can(op, K_STOCK, place),
+          quality: can(op, K_QUALITY, place) || can(op, 'slot.configure', place) }, personId: op.actor.personId };
     },
 
     // ---------- kitchen material request from a production plan ----------
@@ -309,7 +312,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
             .sort((a, b) => (a.expiresOn ?? '9999').localeCompare(b.expiresOn ?? '9999'));
           for (const c of candidates) {
             if (still <= 0) break;
-            const cur = (await tx.get('storesLots', c.id))!, usable = cur.onHand - (balancesOf(cur)[returnsLocation] ?? 0) - (cur.inTransitQty ?? 0) - (cur.reservedQty ?? 0);
+            const cur = (await tx.get('storesLots', c.id))!, usable = cur.onHand - (balancesOf(cur)[returnsLocation] ?? 0) - (cur.inTransitQty ?? 0) - (cur.reservedQty ?? 0) - (cur.unverifiedQty ?? 0);
             const take = Math.min(still, usable);
             if (take <= 0) continue;
             if (!await tx.update('storesLots', cur.id, { version: cur.version }, { reservedQty: (cur.reservedQty ?? 0) + take, version: cur.version + 1 })) throw new Retry();
@@ -480,6 +483,53 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         if (!await tx.update('materialRequests', fresh.id, { version: fresh.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, closed: true }));
         return { ...fresh, ...set };
+      });
+    },
+
+    // ---------- independent verification of a delivery ----------
+    // A person who did not receive the goods counts them. A matching count releases the hold; a different count disputes the delivery until an approver resolves it.
+    async verifyReceipt(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'stores.receipt.verify');
+      const doc = typeof body.receipt === 'string' && uuidPattern.test(body.receipt) ? await store.get('goodsReceipts', body.receipt) : null;
+      const place = doc ? placeOf(doc) : null;
+      await require(op, [K_STOCK, 'slot.configure', P.approve], place, doc?.id);
+      const counted = intIn(body.counted, 0), note = text(body.note, 5, 250);
+      if (counted === null || !note) return refuse(op, !note ? 'note_required' : 'invalid_quantity', 400, place!, doc!.id, { field: !note ? 'note_required' : 'invalid_quantity' });
+      if (doc!.receivedBy === op.actor.personId) return refuse(op, 'self_verification_refused', 403, place!, doc!.id, { number: doc!.number });
+      return guarded(op, place!, doc!.id, async tx => {
+        const fresh = (await tx.get('goodsReceipts', doc!.id))!;
+        if (fresh.verification?.status !== 'pending') throw new Refusal('receipt_not_awaiting_verification', 409, { status: fresh.verification?.status ?? 'none' });
+        const lot = (await tx.get('storesLots', fresh.storesLotId!))!, at = tx.now().toISOString(), ok = counted === fresh.acceptedQty;
+        if (ok && !await tx.update('storesLots', lot.id, { version: lot.version }, { unverifiedQty: Math.max(0, (lot.unverifiedQty ?? 0) - fresh.acceptedQty), version: lot.version + 1 })) throw new Retry();
+        const verification = { status: ok ? 'confirmed' as const : 'disputed' as const, by: op.actor.personId, at, counted: counted!, note: redactText(note!) };
+        if (!await tx.update('goodsReceipts', fresh.id, {}, { verification })) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, counted: counted!, accepted: fresh.acceptedQty, outcome: verification.status, note: redactText(note!) }));
+        return { receipt: { ...fresh, verification }, matches: ok };
+      });
+    },
+    // An approver closes a disputed delivery: the counted quantity becomes the accepted one (the difference is written down against the lot as a count adjustment) and the hold ends.
+    async resolveDispute(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'stores.receipt.resolve');
+      const doc = typeof body.receipt === 'string' && uuidPattern.test(body.receipt) ? await store.get('goodsReceipts', body.receipt) : null;
+      const place = doc ? placeOf(doc) : null;
+      const extra = { initiatorPersonId: doc?.verification?.by ?? doc?.receivedBy, amountMinor: 0 };
+      await require(op, [P.approve], place, doc?.id, extra);
+      decide(op, P.approve, place!, extra);
+      const reason = text(body.reason, 5, 250);
+      if (!reason) return refuse(op, 'reason_required', 400, place!, doc!.id, { field: 'reason_required' });
+      return guarded(op, place!, doc!.id, async tx => {
+        const fresh = (await tx.get('goodsReceipts', doc!.id))!;
+        if (fresh.verification?.status !== 'disputed') throw new Refusal('receipt_not_disputed', 409, { status: fresh.verification?.status ?? 'none' });
+        const lot = (await tx.get('storesLots', fresh.storesLotId!))!, at = tx.now().toISOString(), counted = fresh.verification.counted ?? 0, diff = counted - fresh.acceptedQty;
+        if (counted > fresh.acceptedQty) throw new Refusal('count_above_accepted', 409, { counted, accepted: fresh.acceptedQty });
+        const left = lot.onHand + diff;
+        if (left < 0) throw new Refusal('insufficient_stores_stock', 409);
+        if (!await tx.update('storesLots', lot.id, { version: lot.version }, { unverifiedQty: Math.max(0, (lot.unverifiedQty ?? 0) - fresh.acceptedQty), onHand: left, countAdjustedQty: (lot.countAdjustedQty ?? 0) + diff,
+          locations: { ...balancesOf(lot), [mainLocation]: (balancesOf(lot)[mainLocation] ?? 0) + diff }, status: left ? 'available' : 'depleted', version: lot.version + 1 })) throw new Retry();
+        const verification = { ...fresh.verification, status: 'resolved' as const, resolution: { by: op.actor.personId, at, reason: redactText(reason!), writtenDown: -diff } };
+        if (!await tx.update('goodsReceipts', fresh.id, {}, { verification })) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, resolved: true, writtenDown: -diff, decisionReason: redactText(reason!) }));
+        return { receipt: { ...fresh, verification } };
       });
     },
 

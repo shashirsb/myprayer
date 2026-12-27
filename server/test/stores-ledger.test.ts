@@ -174,3 +174,49 @@ test('Phase 6 kitchen stock is recognised once: retry and a second run create no
   assert.equal(overview.requests.length, 0); assert.equal(overview.lots.length, 0);                    // no fictitious purchase or stores lot
   void a;
 });
+
+test('activated Procurement and Stores: delivery held until a different person counts it; dispute resolved by an approver; direct kitchen receiving closed', async () => {
+  const { w, keeper, rice } = await world();
+  // Before activation the Phase 6 direct kitchen receipt still works (backward compatible).
+  await w.ok(w.h.request('/v1/kitchen/lots', w.kitchen, { ingredient: rice.id, lotCode: 'P6-OLD', quantity: 1000, supplier: 'Synthetic Mills', expiresOn: w.day(90) }));
+  await w.setModule('a', 'procurement' as 'prasada', 'active');
+  const direct = await w.h.request('/v1/kitchen/lots', w.kitchen, { ingredient: rice.id, lotCode: 'P6-NEW', quantity: 1000, supplier: 'Synthetic Mills', expiresOn: w.day(90) });
+  assert.equal(direct.json().error, 'stores_controls_kitchen_receiving');
+  const r = (await w.ok(w.h.request('/v1/stores/requests', w.kitchen, { requestKey: w.next('pr'), ingredient: rice.id, quantity: 4000, purpose: 'Anna dana supplies', requiredBy: w.day(3) }))).request;
+  await w.ok(w.h.request('/v1/stores/requests/decide', w.rateApprover.a, { request: r.id, decision: 'approve', reason: 'Synthetic decision' }), 200);
+  const g = (await w.ok(w.h.request('/v1/stores/receipts', keeper, { request: r.id, requestKey: w.next('grn'), supplier: 'Synthetic Rice Mills', supplierRef: 'INV-V1', supplierLot: 'RL-V1',
+    receivedQty: 4000, acceptedQty: 4000, rejectedQty: 0, expiresOn: w.day(120) }))).receipt;
+  assert.equal(g.verification.status, 'pending');
+  const issue = (q: number) => w.h.request('/v1/stores/issues', keeper, { storesLot: g.storesLotId, quantity: q, requestKey: w.next('iss') });
+  assert.equal((await issue(100)).json().error, 'delivery_awaiting_verification');
+  const verify = (who: string, counted: number) => w.h.request('/v1/stores/receipts/verify', who, { receipt: g.id, counted, note: 'Counted bag by bag at the store' });
+  assert.equal((await verify(keeper, 4000)).status, 403);                       // the storekeeper cannot verify their own receipt
+  const row = (await w.ok(w.h.request('/v1/stores/ledger', keeper), 200)).rows.find((x: { name: string }) => x.name === 'Rice');
+  assert.deepEqual([row.stores, row.quarantined, row.available], [4000, 4000, 0]);
+  const miss = await w.ok(verify(w.kitchen, 3900), 200);
+  assert.equal(miss.receipt.verification.status, 'disputed');
+  assert.equal((await issue(100)).json().error, 'delivery_awaiting_verification');   // a disputed delivery stays held
+  assert.equal((await w.h.request('/v1/stores/receipts/resolve', w.kitchen, { receipt: g.id, reason: 'Counted again' })).status, 403);
+  const resolved = await w.ok(w.h.request('/v1/stores/receipts/resolve', w.rateApprover.a, { receipt: g.id, reason: 'Supplier confirmed one short bag' }), 200);
+  assert.equal(resolved.receipt.verification.resolution.writtenDown, 100);
+  assert.equal((await issue(100)).status, 201);
+  const overview = await w.ok(w.h.request('/v1/stores', keeper), 200);
+  const rec = overview.recon.find((x: { lot: { id: string } }) => x.lot.id === g.storesLotId);
+  assert.equal(rec.ok, true, JSON.stringify(rec.checks));
+  assert.equal(rec.onHand, 3800);
+});
+
+test('stock ledger page renders for the storekeeper, the kitchen and the approver with only their own forms', async () => {
+  const { w, keeper, keeperB, rice, stockLot } = await world();
+  await stockLot('RL-PAGE', 3000, 90);
+  const page = async (who: string) => { const r = await w.h.request('/temple/stores/ledger', who); assert.equal(r.status, 200, r.text.slice(0, 300)); return r.text; };
+  const k = await page(keeper);
+  assert.match(k, /data-ledger-table/); assert.match(k, /data-ledger="Rice:available:3000"/); assert.match(k, /data-stores-inactive/);
+  assert.doesNotMatch(k, /data-form="item-approve"/);
+  const o = await page(w.rateApprover.a);
+  assert.match(o, /data-opening-count="0"/); assert.match(o, /data-form="opening-recognise"/);
+  const b = await page(keeperB);
+  assert.doesNotMatch(b, /Rice/);
+  assert.equal((await w.h.request('/temple/stores', keeper)).status, 200);
+  void rice;
+});

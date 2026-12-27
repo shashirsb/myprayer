@@ -10,6 +10,7 @@ import { Refusal, Retry, codePattern, hospitalityCore, istInstant, text, uuidPat
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
 import type { BatchQuality, HospitalityStore, HospitalityTx, Ingredient, ProductionBatch, ProductionPlan, StockLot } from './hospitality-store.ts';
+import { moduleKey } from './hospitality-store.ts';
 import { istDay } from './settlement.ts';
 import { foodStanding } from './food-compliance.ts';
 
@@ -108,6 +109,8 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         unit: ingredient!.unit, lotCode: lotCode!, supplier: supplier!, receivedQty: quantity, remaining: quantity, expiresOn: expiresOn!, receivedBy: op.actor.personId,
         receivedAt: op.at.toISOString(), version: 1, status: 'available', usage: [], ...(sourceReference ? { sourceReference: redactNote(sourceReference), ackRequired: true as const } : {}), ...synthetic(op) };
       return guarded(op, place!, lot.id, async tx => {
+        // Phase 7: once the temple has activated Procurement and Stores, kitchen stock arrives only by a stores issue (an exceptional arrival goes through a stores receipt).
+        if (((await tx.get('modules', moduleKey(lot.institution, 'procurement')))?.state ?? 'not_requested') === 'active') throw new Refusal('stores_controls_kitchen_receiving', 409);
         if (await tx.insert('lots', lot) === 'duplicate') throw new Refusal('lot_already_received', 409);
         await tx.append(event(op, 'allowed', place!, lot.id, { ingredient: lot.ingredientId, lotCode: lot.lotCode, quantity, unit: lot.unit, expiresOn: lot.expiresOn, supplier: redactText(lot.supplier) }));
         return lot;
