@@ -184,6 +184,8 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
   }
 
   // GK-1: a purchase request for other goods (any kind but kitchen ingredients). Same approval, receipt and numbering as the kitchen path.
+  const departments = ['kitchen', 'housekeeping', 'accommodation', 'maintenance', 'pooja', 'office', 'other'];
+  const departmentOf = (b: Record<string, unknown>, fallback: string) => typeof b.department === 'string' && departments.includes(b.department) ? b.department : fallback;
   async function createGoodsRequest(op: Operation, temple: TempleRecord, place: Place, body: Record<string, unknown>, kind: unknown) {
     const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
     const item = text(body.item, 2, 80), unit = isGoodsUnit(body.unit) ? body.unit : null;
@@ -208,7 +210,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
       const { seq, number } = await numberFor(tx, temple.id, 'PR');
       const request: PurchaseRequest = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print,
         ingredientId: goodsKey(goods.kind, item!, unit!), ingredientName: item!, unit: unit!, goods, quantity: quantity!, purpose: purpose!, requiredBy: requiredBy!, status: 'pending',
-        requestedBy: op.actor.personId, requestedAt: at, receivedQty: 0, acceptedQty: 0, rejectedQty: 0, receiptIds: [], version: 1,
+        department: departmentOf(body, 'other'), requestedBy: op.actor.personId, requestedAt: at, receivedQty: 0, acceptedQty: 0, rejectedQty: 0, receiptIds: [], version: 1,
         history: [{ at, by: op.actor.personId, action: 'requested', detail: { quantity: quantity!, requiredBy: requiredBy! } }], policy, ...synthetic(op) };
       if (await tx.insert('purchaseRequests', request) === 'duplicate') throw new Retry();
       await tx.append(event(op, 'allowed', place, request.id, { number, goodsKind: goods.kind, item: redactText(item!), quantity: request.quantity, unit: request.unit, requiredBy: request.requiredBy,
@@ -271,7 +273,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         const { seq, number } = await numberFor(tx, temple.id, 'PR');
         const request: PurchaseRequest = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print,
           ingredientId: ingredient!.id, ingredientName: ingredient!.name, unit: ingredient!.unit, quantity: quantity!, purpose: purpose!, requiredBy: requiredBy!, status: 'pending',
-          requestedBy: op.actor.personId, requestedAt: at, receivedQty: 0, acceptedQty: 0, rejectedQty: 0, receiptIds: [], version: 1,
+          department: departmentOf(body, 'kitchen'), requestedBy: op.actor.personId, requestedAt: at, receivedQty: 0, acceptedQty: 0, rejectedQty: 0, receiptIds: [], version: 1,
           history: [{ at, by: op.actor.personId, action: 'requested', detail: { quantity: quantity!, requiredBy: requiredBy! } }], policy, ...synthetic(op) };
         if (await tx.insert('purchaseRequests', request) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, request.id, { number, ingredient: request.ingredientId, quantity: request.quantity, unit: request.unit, requiredBy: request.requiredBy,

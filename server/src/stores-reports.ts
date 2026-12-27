@@ -36,7 +36,7 @@ export function buildStoresReport(kind: StoresReportKind, d: StoresReportData): 
   switch (kind) {
     case 'requisitions': {
       const l = d.requests.filter(r => inPeriod(d, r.requestedAt));
-      return rep('Every purchase request raised in the period, whoever raised it.', [txt('Number'), txt('Item'), txt('Unit'), num('Quantity'), txt('Needed by'), txt('Status'), txt('Raised by')], l.map(r => [r.number, r.ingredientName, r.unit, n0(r.quantity), r.requiredBy, words(r.status), r.requestedBy]));
+      return rep('Every purchase request raised in the period, whoever raised it.', [txt('Number'), txt('Item'), txt('Unit'), num('Quantity'), txt('Needed by'), txt('Department'), txt('Status'), txt('Raised by')], l.map(r => [r.number, r.ingredientName, r.unit, n0(r.quantity), r.requiredBy, r.department ?? 'kitchen', words(r.status), r.requestedBy]));
     }
     case 'approvals': {
       const l = d.requests.filter(r => r.decision && inPeriod(d, r.decision.at));

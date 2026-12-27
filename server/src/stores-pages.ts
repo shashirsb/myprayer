@@ -129,6 +129,7 @@ function newRequestDrawer(v: StoresView, people: People = {}) {
     form('/v1/stores/requests', 'request-create', hidden('requestKey', key('pr')) +
       `<label>What kind of purchase is this? <select name="kind" required data-kind-switch>${kinds.map(([k, l]) => `<option value="${e(k)}"${k === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>` +
       kitchen + goods +
+      select('department', 'Which department is it for?', [['kitchen', 'Kitchen'], ['housekeeping', 'Housekeeping'], ['accommodation', 'Accommodation'], ['maintenance', 'Maintenance'], ['pooja', 'Pooja and rituals'], ['office', 'Office'], ['other', 'Other']]) +
       input('purpose', 'What it is for (for example: replace fused bulbs in the main hall)', 'required minlength="5" maxlength="200"') +
       input('requiredBy', 'Needed by', `type="date" min="${e(v.today)}" value="${e(soon)}" required`) +
       '', 'Send for approval');

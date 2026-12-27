@@ -325,6 +325,8 @@ export type PurchaseRequestStatus = 'pending' | 'approved' | 'rejected' | 'parti
 export type PurchaseRequest = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
   ingredientId: string; ingredientName: string; unit: StoresUnit; quantity: number; purpose: string; requiredBy: string; goods?: { kind: GoodsKind };
+  // Phase 7: the department the purchase is for (any department may ask through a person who can raise requests); absent on older records.
+  department?: string;
   status: PurchaseRequestStatus; requestedBy: string; requestedAt: string;
   decision?: { outcome: 'approved' | 'rejected'; by: string; at: string; reason: string; authorityReference: string };
   // Cumulative over every goods receipt against this request: received (= accepted + rejected) never exceeds quantity (PS-2);
