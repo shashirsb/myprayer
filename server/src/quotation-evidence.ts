@@ -21,8 +21,9 @@ export function makeQuotationEvidence(store: HospitalityStore, access: FundAcces
   return {
     async attach(session: string, q: URLSearchParams, declaredType: string, data: Buffer) {
       const op = await operation(session, 'procurement.quotation.evidence.upload');
-      const id = q.get('quotation');
-      const doc = id && uuidPattern.test(id) ? await store.get('procQuotes', id) : null;
+      // The paper behind a quotation, or behind an emergency purchase (?emergency=): the same private storage, kept against that record's id.
+      const emergency = q.get('emergency'), id = emergency ?? q.get('quotation');
+      const doc = id && uuidPattern.test(id) ? emergency ? await store.get('emergencyPurchases', id) : await store.get('procQuotes', id) : null;
       const place = doc ? placeOf(doc) : null;
       await require(op, [P.buyer], place, id ? id.slice(0, 64) : undefined);
       if (op.actor.assignment?.institution !== doc!.institution) return refuse(op, 'permission_denied', 403, place!, doc!.id);

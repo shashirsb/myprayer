@@ -2628,6 +2628,7 @@ async function uploadHeritageFiles(box) {
       if (box.dataset.valuable) q.set('valuable', box.dataset.valuable);
       if (box.dataset.record) q.set('record', box.dataset.record);
       if (box.dataset.quotation) q.set('quotation', box.dataset.quotation);
+      if (box.dataset.emergency) q.set('emergency', box.dataset.emergency);
       const response = await fetch((box.dataset.endpoint || '/v1/heritage/evidence') + '?' + q, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': entry.file.type === 'application/pdf' ? 'application/pdf' : 'image/jpeg' }, body });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.file?.id) throw new Error(result.error || 'upload_failed');

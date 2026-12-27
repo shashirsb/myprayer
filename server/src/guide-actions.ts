@@ -902,6 +902,15 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Receive', kind: 'Modify', anyOf: ['stores.receipt.record'] },
     { label: 'Settle a difference', kind: 'Review', anyOf: ['purchase.request.approve'] },
   ],
+  'Emergency purchase': [
+    { label: 'Raise', kind: 'Create', anyOf: ['tender.draft'] },
+    { label: 'Decide', kind: 'Review', anyOf: ['purchase.request.approve', 'registry.approve'] },
+    { label: 'Review', kind: 'Review', anyOf: ['contract.payment.approve', 'purchase.request.approve'] },
+  ],
+  'Emergency purchase policy': [
+    { label: 'Propose', kind: 'Create', anyOf: ['purchase.request.approve'] },
+    { label: 'Approve', kind: 'Review', anyOf: ['registry.approve'] },
+  ],
   'Stocktake': [
     { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
     { label: 'Approve', kind: 'Review', anyOf: ['purchase.request.approve'] },

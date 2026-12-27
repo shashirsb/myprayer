@@ -1,5 +1,6 @@
 // Red Team Phase 7 screens: the stock ledger page (balances, deliveries awaiting a count, catalogue, material requests from plans, disposals, Phase 6 stock recognition).
 // Every action is authorised by src/stores-ledger.ts; the page only shows the forms the signed-in role can use.
+import { emergencySection } from './emergency-pages.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { storesLedgerUrl } from './hospitality-http.ts';
@@ -107,5 +108,5 @@ export function storesLedgerPage(v: View, templeName: string, pv: VendorView | n
   const low = v.lowStock.length ? `<p class="note" data-low-stock>Below the minimum: ${v.lowStock.map(x => `${e(x.name)} (${x.onHand} of ${x.min})`).join(', ')}</p>` : '';
   return drawer({ id: 'page-title', title: 'Stock ledger', subtitle: `${templeName} · what is in stores and the kitchen, what is reserved, held and free to issue`, close: storesUrl, back: storesUrl, backLabel: 'Procurement and stores',
     body: banner + low + section('Stock position', balances(v)) + section('Deliveries waiting for an independent count', verifications(v), { id: 'verifications' }) + section('Item catalogue', catalogue(v), { id: 'catalogue' }) +
-      section('Kitchen material requests', material(v), { id: 'material' }) + section('Stocktake', stocktakes(v), { id: 'stocktake' }) + section('Damage, expiry, loss and disposal', disposals(v), { id: 'disposals' }) + section('Kitchen stock from before Stores', opening(v), { id: 'opening' }) + section('Supplier payment details', vendorPayments(pv), { id: 'vendor-payments' }) });
+      section('Kitchen material requests', material(v), { id: 'material' }) + section('Stocktake', stocktakes(v), { id: 'stocktake' }) + section('Emergency purchase', emergencySection({ ...v.emergency, can: { raise: v.can.emergencyRaise, approve: v.can.emergencyApprove, review: v.can.emergencyReview }, personId: v.personId }), { id: 'emergency' }) + section('Damage, expiry, loss and disposal', disposals(v), { id: 'disposals' }) + section('Kitchen stock from before Stores', opening(v), { id: 'opening' }) + section('Supplier payment details', vendorPayments(pv), { id: 'vendor-payments' }) });
 }

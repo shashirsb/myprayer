@@ -51,6 +51,7 @@ const topics: Record<string, string> = {
   'prasada/setup': 'Check the offering, approved price and stock for the service date.',
   kitchen: 'Choose the meal and date. Compare the planned quantity with the available ingredients.',
   stores: 'Match deliveries to the approved purchase request, quantities and supplier lots.',
+  'quotation-file': 'This is the supplier paper kept with a quotation or an emergency purchase. Only people who work on purchasing can open it.',
   procurement: 'An indent is a purchase request. Check its budget, quotations and approval before placing an order.',
   assets: 'Find the asset by tag or name. Check its custodian and any open repairs.',
   rituals: 'Choose the date and service. Check the priest assignment and any schedule conflicts.',

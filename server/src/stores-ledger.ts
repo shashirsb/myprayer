@@ -254,8 +254,10 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const verifications = d.receipts.filter(g => g.verification && (g.verification.status === 'pending' || g.verification.status === 'disputed')).map(g => ({ id: g.id, number: g.number, ingredientName: g.ingredientName, unit: g.unit, supplierLot: g.supplierLot, acceptedQty: g.acceptedQty, receivedBy: g.receivedBy, status: g.verification!.status, counted: g.verification!.counted ?? null }));
       return { temple, today, storesActive: active, verifications, plans, kitchenFromStores, storesLots, rows: d.rows, items: d.items.sort((a, b) => a.code.localeCompare(b.code)), requests: d.requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
         disposals: d.disposals.sort((a, b) => b.proposedAt.localeCompare(a.proposedAt)), openings: d.openings, lowStock: low, detail,
+        emergency: { policies: await store.find('emergencyPolicies', { institution: temple.id }, 20), purchases: (await store.find('emergencyPurchases', { institution: temple.id }, 200)).sort((a, b) => b.raisedAt.localeCompare(a.raisedAt)).map(x => ({ ...x, overdue: x.status === 'approved' && !x.review && x.reviewDueOn < today })),
+          files: (await store.find('quotationFiles', { institution: temple.id }, 1000)).map(({ key: _k, ...meta }) => { void _k; return meta; }) },
         stocktakes: (await store.find('stocktakes', { institution: temple.id }, 100)).sort((a, b) => b.referenceAt.localeCompare(a.referenceAt)),
-        can: { propose: can(op, P.raise, place) || can(op, P.receive, place), approve: can(op, P.approve, place, ro), receive: can(op, P.receive, place), issue: can(op, P.issue, place), kitchen: can(op, K_STOCK, place),
+        can: { emergencyRaise: can(op, 'tender.draft', place), emergencyApprove: can(op, P.approve, place, ro), emergencyReview: can(op, 'contract.payment.approve', place, ro) || can(op, P.approve, place, ro), propose: can(op, P.raise, place) || can(op, P.receive, place), approve: can(op, P.approve, place, ro), receive: can(op, P.receive, place), issue: can(op, P.issue, place), kitchen: can(op, K_STOCK, place),
           quality: can(op, K_QUALITY, place) || can(op, 'slot.configure', place) }, personId: op.actor.personId };
     },
 

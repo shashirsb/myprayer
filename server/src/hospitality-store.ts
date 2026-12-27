@@ -196,6 +196,12 @@ export type FoodCompliance = {
   evidenceExpected?: boolean; status: 'active' | 'superseded'; createdBy: string; createdAt: string; version: number; synthetic?: boolean;
 };
 // A scan or photo of the paper behind a registration or licence (Phase 6 round 3). Bytes live in private object storage; this keeps metadata only.
+// Phase 7 round 2: emergency procurement under a provisional temple policy (src/emergency-procurement.ts).
+export type EmergencyPolicy = { id: string; institution: string; jurisdiction?: string; requestKey: string; status: 'proposed' | 'approved' | 'rejected' | 'superseded'; eoLimitMinor: number; dcLimitMinor: number; reviewDays: number; splitWindowDays: number;
+  provisional: true; reason: string; proposedBy: string; proposedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; version: number; synthetic?: boolean };
+export type EmergencyPurchase = { id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; policyId: string; item: string; vendor: string; reason: string; amountMinor: number; aggregateMinor: number; route: 'eo' | 'dc'; splitSuspected: boolean;
+  status: 'pending' | 'approved' | 'rejected'; raisedBy: string; raisedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; reviewDueOn: string;
+  review?: { by: string; at: string; finding: 'justified' | 'not_justified'; reason: string; late: boolean }; version: number; synthetic?: boolean };
 // Phase 7: the paper behind a quotation (private object storage, src/quotation-evidence.ts).
 export type QuotationFile = { id: string; institution: string; jurisdiction?: string; quoteId: string; name: string; key: string; sha256: string; size: number; contentType: 'image/jpeg' | 'application/pdf'; uploadedBy: string; uploadedAt: string; synthetic?: boolean };
 export type FoodEvidenceFile = { id: string; institution: string; jurisdiction?: string; recordId: string; name: string; key: string; sha256: string; size: number; contentType: 'image/jpeg' | 'application/pdf'; uploadedBy: string; uploadedAt: string; synthetic?: boolean };
@@ -1530,7 +1536,7 @@ export type Kinds = {
   ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
   ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
   bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
-  foodCompliance: FoodCompliance; foodEvidence: FoodEvidenceFile; quotationFiles: QuotationFile; foodSettings: FoodSettings; kitchenEntries: KitchenEntry; mealSponsors: MealSponsorship;
+  foodCompliance: FoodCompliance; foodEvidence: FoodEvidenceFile; quotationFiles: QuotationFile; emergencyPolicies: EmergencyPolicy; emergencyPurchases: EmergencyPurchase; foodSettings: FoodSettings; kitchenEntries: KitchenEntry; mealSponsors: MealSponsorship;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1569,7 +1575,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
-  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodEvidence: 'id', quotationFiles: 'id', foodSettings: 'id', kitchenEntries: 'id', mealSponsors: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodEvidence: 'id', quotationFiles: 'id', emergencyPolicies: 'id', emergencyPurchases: 'id', foodSettings: 'id', kitchenEntries: 'id', mealSponsors: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1841,6 +1847,8 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   foodCompliance: [['id'], ['institution', 'kind', 'number']],
   foodEvidence: [['id']],
   quotationFiles: [['id']],
+  emergencyPolicies: [['id'], ['institution', 'requestKey']],
+  emergencyPurchases: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   foodSettings: [['id'], ['institution']],
   kitchenEntries: [['id']],
   mealSponsors: [['id'], ['institution', 'requestKey'], ['institution', 'receiptId', 'live']],
