@@ -1,17 +1,31 @@
 # Phase 6 Food and Prasada: test matrix
 
-Browser journeys are in `server/dev/red-team/phase6/` (puppeteer, headless Chrome, signed in as real golden people). Results below are from the clean replay of 2026-12-26 (`replay.sh`, then journeys in this order).
+Browser journeys are in `server/dev/red-team/phase6/` (puppeteer, headless Chrome, signed in as real golden people, real MongoDB). Results are from the clean replay of 2026-12-27 (`replay.sh` rebuilds the golden environment from empty through Phase 5 activation, then the journeys in this order). Counts are the journey's own checks.
 
-| Journey | What it proves | Result |
+| Journey | What it proves | Clean replay |
 |---|---|---|
-| J1 Activation and new people | Administrator asks, EO sends, DC approves Food and Prasada; Kitchen In-Charge and Distribution Worker are added through Users & Roles | 17/17 |
-| J2 Catalogue, shelf life, registration | Items (free Annadanam, free prasada, paid laddu), prices through the existing rate approval, shelf life approved per item, serving times, food registration recorded then verified by someone else | 31/33 (the 2 misses were my script reading the wrong part of the page; fixed, screenshot `shots/j2-E1-compliance-empty.png` shows the page is right; not re-run on a clean stack) |
-| J3 Kitchen day | Stock lot, plan, production, release by someone other than the cook, head count, reconciliation, dashboard | 26/26 |
-| J4 Serving, cancel, close, uncollected | Multi-item counter order, cancellation by cause and refund, closing a serving time, uncollected, one re-issue by the EO | 23/23 |
-| J5 Online sale | Paid item not offered online until administrator asks, EO approves, DC approves; phone order in Kannada with several items and one payment; EO pauses at once; resume through the same chain | 24/24 |
-| J6 Reports and dashboards | 19 reports on screen and as CSV, A4 PDFs in English and Kannada, reconciliation to the unit, dashboards name who acts, cashier refused | 23/23 |
-| J7 Security | Every role posts directly to endpoints it must not use; anonymous refused; garbage never a server error; public order endpoint | 14/14 (the 281 "errors" are the deliberate refusals) |
-| J8 Two-temple isolation | Disposable Iso Seven and Iso Eight officers and the golden staff cannot see or change each other's coupons, batches, reports, registration, items | 22/22 |
-| J9 Restart and lineage | Same request repeated gives the same order, no second revenue; full stop and start; reports identical; numbers continue | 12/12 (first run 9/12, the failure was a script sending a payment with a free item, which the server rightly refused) |
+| J1 Activation and new people | Administrator asks, EO sends, DC approves Food and Prasada; Kitchen In-Charge and Distribution Worker added through Users & Roles | 17/17 |
+| J2 Catalogue, shelf life, registration | Items, prices, shelf life per item, serving times, food registration recorded then verified by someone else (re-run clean this round) | 33/33 |
+| J3 Kitchen day | Stock receipt with source reference and a second person's count, plan, production, release by someone other than the cook, head count, reconciliation | 28/28 |
+| J4 Serving, cancel, close, uncollected | Multi-item counter order, cancellation by cause and refund, closing a serving time, uncollected, one re-issue | 23/23 |
+| J5 Online sale | Per-item online tick (administrator, EO, DC), phone order in Kannada, EO pauses at once | 24/24 |
+| J6 Reports and dashboards | 19 reports on screen and CSV, PDFs, reconciliation, dashboards name who acts | 23/23 |
+| J7 Security | Every role posts to endpoints it must not use; garbage never a server error | 14/14 (the 281 "errors" are the deliberate refusals) |
+| J8 Two-temple isolation | Disposable Iso Seven and Iso Eight officers and golden staff cannot see or change each other's food records | 22/22 |
+| J9 Restart and lineage | Repeated request gives the same order; full restart; reports identical; numbers continue (re-run clean) | 12/12 |
+| J10 Price route | Administrator asks, EO reviews, DC approves with a reference; short route refused while on; back to short route through the same chain | 23/23 |
+| J11 Sponsored Annadanam | Fund Collection receipt linked to a meal, review, move, release, masked donor, no sale made | 32/32 |
+| J12 Seva-linked and complimentary | Reference used once, EO-only complimentary, value recorded, free orders usable, search and paging beyond 24 items | 20/20 |
+| J13 Kitchen delivery acknowledgement | Source reference, second person's count, differing count needs a note, trace of each ingredient lot, waste | 14/14 |
+| J14 Races | Two counters, last portion; basket with an unavailable item; double tap; two distribution workers on one coupon; stock stays distinct | 8/8 |
+| J15 Quality and hold | Lab-required item gates release, hold part-served batch, stop serving, investigate, dispose, history | 22/22 |
+| J16 Reprint, public check, reversal | Reprint adds no revenue, public check shows no personal data, payment reversal after settlement releases unserved quantity and owes the whole amount back | 22/22 |
+| J17 Outages | Replayed order, serve and cancel are idempotent; the server killed during a reversal and a serve; state consistent after restart | 10/10 |
+| J18 Two temples, one employee | Food opened at one disposable temple only; the other refuses coupons; shared employee selector; item lands at the working temple | 14/14 |
+| J19 First-time walkthrough | Kitchen in-charge, distribution worker, cashier, administrator, EO, DC, devotee in English and Kannada on a phone: structural checks and screenshots | 24/24 |
+| J20 Reports and PDFs | All 19 reports open, download as CSV, print on A4 to PDF in English and Kannada (38 PDFs, text layer, temple name and code, Kannada letters); sales, refunds, batches, orders, uncollected, reconciliation, wastage, classes reconcile to MongoDB | 65/65 |
+| Exhaustion | Coupon receipt series is a 64-bit counter; at the limit a refusal, no wrap, no duplicate, on real MongoDB | 7/7 |
 
-Unit tests added or extended: `prasada-orders` (4), `kitchen-quality` (8), `public-stays`, plus existing hospitality, prasada, stay and report suites.
+Total: 20 journeys and the exhaustion test, 457 checks, all passing on the clean replay. The earlier first replay of the same list found two script faults (J9 restarted the server with cascade approvals on, so J10 and J18 failed); J9 was fixed and everything re-run from empty.
+
+Unit tests added or extended this round: `prasada-tariff-route`, `food-sponsorship`, kitchen acknowledgement and trace, entitlement and complimentary orders, reprint, reversal and public check, plus the existing hospitality, prasada, workflow-coverage and role-contract fixtures (additions only).
