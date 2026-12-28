@@ -12,7 +12,7 @@ ChatGPT's scope (`chatgpt-scope.md`, section 25) lists journeys J01 to J28 and t
 | J04 | Suppliers | J4 A1 to A3 (register, a different person verifies); J6 C (per-temple suppliers) | Built and run |
 | J05 | Purchase requests | J4 C1 to C3; J3 A (kitchen request); department field | Housekeeping and accommodation raise through the same form with a department; no separate workflow |
 | J06 | Budget and approvals | J4 B1 to B4, C2 | Built and run |
-| J07 | Quotations | J4 D1 to D6 (conflict declaration, justification, lowest-quote rule) | Built and run; document upload is a reference only |
+| J07 | Quotations | J4 D1 to D6 (conflict declaration, justification, lowest-quote rule) | Built and run; the quotation paper is uploaded (photo or PDF, up to 5 MB, protected link, invalid, oversize and cross-temple refused), see J12 (journey 12) |
 | J08 | Orders and changes | J4 D6 to D9, E1 to E4 | Built and run |
 | J09 | Receipt | J4 F1 to F3, J3 C | Built and run |
 | J10 | Quality and rejected goods | J3 C, `stores-ledger.test.ts` (reject, hold, dispute) | Browser: count and return check; rejected-goods paths in tests |
@@ -25,7 +25,7 @@ ChatGPT's scope (`chatgpt-scope.md`, section 25) lists journeys J01 to J28 and t
 | J17 | Stocktake | Report `stocktake` lists the existing count movements; delivery counting is J3 C | Built: stocktake sessions, J10 and `stores-ops.test.ts` (DD-104) |
 | J18 | Supplier returns, damage, disposal | `stores-ledger.test.ts` (disposal needs a different approver) | Browser: J10 B, C, D (damage, replacement, return, credit, write-off with paper) |
 | J19 | Bill matching and lineage | J4 G1 to G3, H3 | Built and run; payment release not in scope (accounting off) |
-| J20 | Emergency purchase | J4 H1 (refused, disabled); J13 at a disposable temple | Built and run (DD-107); golden stays off |
+| J20 | Emergency purchase | J4 H1 (refused, disabled); J13 at a disposable temple; J19 overdue review blocks and clears (moved clock); J20 review and decisions after the Officer is replaced | Built and run (DD-107, DD-110); golden stays off |
 | J21 | Concurrency | `stores-ledger.test.ts` (two simultaneous issues; same key twice; two requests for one plan) | Browser: J15, two signed-in sessions per race |
 | J22 | Reports, Kannada, PDF, CSV | J5 R1 to R9, J17 matrix (21 reports, 42 PDFs inspected) | Built and run |
 | J23 | EO and DC dashboards | J5 R10 to R12 | Built and run |

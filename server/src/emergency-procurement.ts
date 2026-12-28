@@ -149,14 +149,14 @@ export function makeEmergencyProcurement(store: HospitalityStore, access: FundAc
     // The District Commissioner's inbox: policies proposed and above-limit purchases waiting, only for temples this person has authority over.
     async ministryBoard(session: string) {
       const op = await operation(session, 'procurement.emergency.ministry.read');
-      const out: { temple: string; templeId: string; policies: EmergencyPolicy[]; purchases: (EmergencyPurchase & { files: number })[] }[] = [];
+      const today = istDay(op.at), out: { temple: string; templeId: string; policies: EmergencyPolicy[]; purchases: (EmergencyPurchase & { files: number; overdue: boolean })[] }[] = [];
       const [policies, purchases] = await Promise.all([store.find('emergencyPolicies', { status: 'proposed' }, 500), Promise.all([store.find('emergencyPurchases', { status: 'pending' }, 1000), store.find('emergencyPurchases', { status: 'approved' }, 2000)]).then(([a, b]) => [...a, ...b])]);
       for (const id of [...new Set([...policies.map(x => x.institution), ...purchases.map(x => x.institution)])]) {
         const t = await options.registry.temple(id); if (!t) continue;
         const state = { id: t.stateScope, jurisdiction: t.jurisdiction };
         if (!decide(op, DC, state, { initiatorPersonId: 'read-only:' + op.actor.personId, amountMinor: 0 })) continue;
         const mine = purchases.filter(x => x.institution === id && ((x.status === 'pending' && x.route === 'dc') || (x.status === 'approved' && !x.review)));
-        out.push({ temple: t.name, templeId: id, policies: policies.filter(x => x.institution === id), purchases: await Promise.all(mine.map(async x => ({ ...x, files: (await store.find('quotationFiles', { institution: id, quoteId: x.id }, 10)).length }))) });
+        out.push({ temple: t.name, templeId: id, policies: policies.filter(x => x.institution === id), purchases: await Promise.all(mine.map(async x => ({ ...x, files: (await store.find('quotationFiles', { institution: id, quoteId: x.id }, 10)).length, overdue: x.status === 'approved' && !x.review && x.reviewDueOn < today }))) });
       }
       await store.record(event(op, 'allowed', { id: op.actor.assignment?.institution ?? 'none' } as never, 'emergency-inbox', { temples: out.length }));
       return { temples: out, personId: op.actor.personId };
