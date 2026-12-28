@@ -32,7 +32,7 @@ check('B2 the screen says so in plain words, with no stack trace or internal add
 const down = await get(href);
 check('B3 the earlier paper cannot be opened now, and the answer is a plain error, not a crash', down.status >= 400 && down.status < 600 && !/ECONN|at Object|127\.0\.0\.1/.test(down.text), JSON.stringify(down));
 check('B4 the rest of the system keeps working: the procurement board still loads', (await api(pr, '/v1/procurement')).status === 200);
-for (let attempt = 0; attempt < 4 && !s3Up(); attempt++) { startS3(); for (let i = 0; i < 25 && !s3Up(); i++) await wait(1000); if (!s3Up()) { try { execSync('pkill -f "weed server" || true'); } catch {} await wait(8000); } } await wait(5000);
+for (let attempt = 0; attempt < 4 && !s3Up(); attempt++) { startS3(); for (let i = 0; i < 25 && !s3Up(); i++) await wait(1000); if (!s3Up()) { try { execSync('pkill -f "weed server" || true'); } catch {} await wait(8000); } } for (let i = 0; i < 90; i++) { const c = (() => { try { return execSync(`echo probe | curl -s -m 5 -o /dev/null -w '%{http_code}' --aws-sigv4 'aws:amz:us-east-1:s3' --user red-team-local-access-key:red-team-local-secret-synthetic-only -T - http://127.0.0.1:8333/redteam-local/_probe-${Date.now()}.txt`, { shell: '/bin/bash' }).toString().trim(); } catch { return '0'; } })(); if (c === '200') break; execSync('sleep 1'); } /* a real object write must succeed before the first upload: the bucket call answers earlier */ await wait(5000);
 check('C0 the object store is back', s3Up());
 u = await attach(pdf('b'), 9000);
 check('C1 the same upload now works and is held once', u.some(x => x.status === 201) && (await files()).length === 2, JSON.stringify(u.map(x => x.status)) + (await files()).length);

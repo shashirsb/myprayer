@@ -67,7 +67,7 @@
   "lang": "kn",
   "file": "pdf/stores-vendors-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1339,
+  "textLayerChars": 1336,
   "screenRows": 3,
   "csvRows": 4
  },
@@ -85,7 +85,7 @@
   "lang": "kn",
   "file": "pdf/stores-quotations-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1437,
+  "textLayerChars": 1422,
   "screenRows": 3,
   "csvRows": 4
  },
@@ -94,7 +94,7 @@
   "lang": "en",
   "file": "pdf/stores-orders-en.pdf",
   "pages": 1,
-  "textLayerChars": 1297,
+  "textLayerChars": 1290,
   "screenRows": 1,
   "csvRows": 3
  },
@@ -103,7 +103,7 @@
   "lang": "kn",
   "file": "pdf/stores-orders-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1233,
+  "textLayerChars": 1237,
   "screenRows": 1,
   "csvRows": 3
  },
@@ -319,7 +319,7 @@
   "lang": "kn",
   "file": "pdf/stores-invoices-kn.pdf",
   "pages": 1,
-  "textLayerChars": 2220,
+  "textLayerChars": 2213,
   "screenRows": 3,
   "csvRows": 5
  },
@@ -355,7 +355,7 @@
   "lang": "kn",
   "file": "pdf/stores-valuation-kn.pdf",
   "pages": 1,
-  "textLayerChars": 1770,
+  "textLayerChars": 1771,
   "screenRows": 4,
   "csvRows": 6
  },

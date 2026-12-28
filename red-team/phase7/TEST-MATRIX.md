@@ -23,6 +23,6 @@ Browser journeys are in `server/dev/red-team/phase7/` (puppeteer, headless Chrom
 | 17 | 21 reports: screen = CSV = independent figure, Kannada, 42 PDFs, access, no bank detail | 10/10 |
 | 18 | Object store down while a paper is attached: refused, plain message, nothing saved, works once after recovery | 11/11 |
 
-Unit and API tests added or extended: `stores-ledger.test.ts` (9), `vendor-payment.test.ts`, `procurement-amend.test.ts`, `procurement.test.ts`. Full suite **1209 of 1209**, `tsc --noEmit` clean.
+Unit and API tests added or extended: `stores-ledger.test.ts` (9), `vendor-payment.test.ts`, `procurement-amend.test.ts`, `procurement.test.ts`. Full suite **1221 of 1221**, `tsc --noEmit` clean.
 
 The "unexpected console/network errors" counts (up to 8) are the deliberate refusals (403, 409, 400) the journeys provoke through `fetch`; each is asserted as a refusal in the journey.
