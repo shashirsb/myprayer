@@ -541,9 +541,17 @@ export type RitualOccurrence = {
   priestId?: string; assignment?: { priestId: string; priestRole: string; priestAssignmentId: string; by: string; role: string; at: string; reason?: string; qualifications?: string[] };
   reschedules?: { by: string; at: string; from: { day: string; start: string; end: string }; to: { day: string; start: string; end: string }; reason: string }[];
   fulfilment?: { by: string; role: string; at: string; onBehalf: boolean; note?: string };
+  // Phase 8: operational stage of a scheduled occurrence (absent = plain scheduled), the explicit booking slot it owns and an open exception.
+  stage?: 'preparation_required' | 'ready' | 'in_progress' | 'exception'; slotId?: string; bookingCapacity?: number;
+  exception?: { reason: string; by: string; at: string; from?: 'preparation_required' | 'ready' | 'in_progress' };
   cancellation?: { by: string; role: string; at: string; category: string; reason: string };
   impact?: RitualImpact; impactPending?: true;
   scheduledBy: string; scheduledRole: string; scheduledAt: string; requests: RitualRequest[]; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// Phase 8: the outcome of ONE devotee booking at ONE occurrence (`id` = the booking id, so a booking has at most one outcome). Unrecorded = unresolved.
+export type RitualBookingOutcome = {
+  id: string; institution: string; jurisdiction?: string; occurrenceId: string; occurrenceNumber: string; orderId: string; slotId: string; quantity: number;
+  outcome: 'fulfilled_in_person' | 'fulfilled_proxy' | 'absent' | 'unfulfilled'; note?: string; by: string; role: string; at: string; version: number; synthetic?: boolean;
 };
 // The scheduling request that created one or more occurrences ({registry code}/RSR/000001): a single date, a bounded recurrence, a festival
 // or a tithi from an approved calendar source (with its provenance).
@@ -1495,7 +1503,7 @@ export type Kinds = {
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
   estateRecords: EstateRecord; supportRecords: SupportRecord;
-  ritualOccurrences: RitualOccurrence; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
+  ritualOccurrences: RitualOccurrence; ritualBookingOutcomes: RitualBookingOutcome; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
   ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification; noticeConsents: NoticeConsent;
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
@@ -1550,7 +1558,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
   grievances: 'id', grievanceChecks: 'id',
   estateRecords: 'id', supportRecords: 'id',
-  ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
+  ritualOccurrences: 'id', ritualBookingOutcomes: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
@@ -1637,6 +1645,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   supportRecords: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'openKey'], ['institution', 'dedupeKey']],
   // Module 11: numbers and request keys per temple; one live occurrence per seva, day and start; one calendar day and one priest fence each.
   ritualOccurrences: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['slotKey', 'live']],
+  ritualBookingOutcomes: [['id']],
   ritualSeries: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   ritualDays: [['key']],
   ritualPriestDays: [['key']],

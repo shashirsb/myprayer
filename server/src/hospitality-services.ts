@@ -102,6 +102,7 @@ import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
 import { makeRitualOps } from './ritual-ops.ts';
+import { makeRitualLifecycle } from './ritual-lifecycle.ts';
 import { makeSanitationInsights } from './sanitation-insights.ts';
 import { makePublicTickets } from './public-tickets.ts';
 import { makeOfferingRevisions } from './offering-revisions.ts';
@@ -209,6 +210,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
   // Pre-GCP batch 8: ritual operations (M11-02 partial-day blackouts and priest remuneration, M11-03 endowment sevas, materials, promised vs
   // performed; src/ritual-ops.ts) and sanitation insights (M12-01 location report and repeat failures; src/sanitation-insights.ts).
+  // Phase 8: occurrence stages, the explicit booking slot and per-booking outcomes (src/ritual-lifecycle.ts).
+  const ritualLifecycle = makeRitualLifecycle(store, access, { ...base, bookings: options.ritualBookings });
   const ritualOps = makeRitualOps(store, access, { ...base, schedule: (s, b) => rituals.schedule(s, b), payout: options.sanitationPayout });
   const sanitationInsights = makeSanitationInsights(store, access, base);
   // Deity Home Booking (Calendar & Rituals): deities sent to devotees' houses, charged per day (src/deity-visits.ts).
@@ -332,7 +335,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
     // Pre-GCP batch 8.
-    ritualOps, sanitationInsights, deityVisits,
+    ritualOps, ritualLifecycle, sanitationInsights, deityVisits,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.

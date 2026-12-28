@@ -46,7 +46,11 @@ export type AffectedBookings = {
   orders: { orderId: string; slotId: string; receiptNumber?: string; amountMinor: number; status: string; refundId?: string; consentKey?: string }[];
 };
 export type RitualBookingLink = {
-  affected(input: { institution: string; itemId: string; day: string; start: string; end: string }): Promise<AffectedBookings>;
+  affected(input: { institution: string; itemId: string; day: string; start: string; end: string; occurrenceId?: string }): Promise<AffectedBookings>;
+  // Phase 8: the explicit link. openSlot creates the booking slot that belongs to one occurrence (capacity shared by counter and online sales);
+  // bookingsOf lists the confirmed bookings on that slot.
+  openSlot(input: { occurrenceId: string; institution: string; jurisdiction?: string; itemId: string; kind: 'seva' | 'darshan'; day: string; start: string; end: string; capacity: number; by: string }): Promise<{ result: 'saved' | 'conflict' | 'closed'; slotId: string }>;
+  bookingsOf(input: { slotId: string; institution: string }): Promise<{ bookingId: string; orderId: string; quantity: number; amountMinor: number; receiptNumber?: string; onBehalfAllowed: boolean }[]>;
   closeSlot(input: { slotId: string; institution: string; jurisdiction?: string; by: string; role: string; reason: string }): Promise<'closed' | 'already_closed' | 'failed'>;
   requestRefund(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; source: string }): Promise<{ refundId: string; created: boolean } | { error: string }>;
   refunds(institution: string, orderIds: string[]): Promise<{ orderId: string; refundId: string; status: string; amountMinor: number }[]>;
@@ -247,7 +251,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
     const temple = (await options.registry.temple(o.institution))!;
     const s = (await settingsOf(temple)).settings;
     const at = (actor?.at ?? core.clock()), iso = at.toISOString();
-    const found = await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end });
+    const found = await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id });
     const slots: RitualImpact['slots'] = [];
     for (const slot of found.slots) {
       const outcome = !s.closeSlotsOnCancel ? 'left_open' as const : slot.status === 'closed' ? 'already_closed' as const
@@ -463,7 +467,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       await store.record(event(op, 'allowed', place, o.id, occFacts(o)));
       const lead = can(op, P.schedule, place), full = fullReader(op, place);
       const scheduled = o.status === 'scheduled', ended = Date.parse(o.endsAt) <= at.getTime(), started = Date.parse(o.startsAt) <= at.getTime();
-      const bookings = full && options.bookings && scheduled ? await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end }) : null;
+      const bookings = full && options.bookings && scheduled ? await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id }) : null;
       const paid = bookings ? bookings.orders.filter(x => x.status === 'paid') : [];
       const refunds = full && options.bookings && o.impact?.orders.length ? await options.bookings.refunds(o.institution, o.impact.orders.map(x => x.orderId)) : [];
       const required = (await store.get('ritualSevaProfiles', profileKey(o.institution, o.itemId)))?.required ?? [];
@@ -666,7 +670,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       const end = timeOf(minutesOf(start!) + duration!);
       const print = fingerprint({ occurrence: o.id, day, start, duration, reason });
       if (!o.requests.some(r => r.key === requestKey) && options.bookings && !S.rescheduleWithBookings) {
-        const b = await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end });
+        const b = await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id });
         const paid = b.orders.filter(x => x.status === 'paid');
         if (paid.length) return refuse(op, 'devotee_bookings_attached', 409, place, o.id, { ...occFacts(o), paidOrders: paid.length });
       }
@@ -734,6 +738,9 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         await activeIn(tx, temple.id, 'rituals', ['suspended']);
         if (fresh.status !== 'scheduled') throw new Refusal('occurrence_not_scheduled', 409, { ...occFacts(fresh), status: fresh.status });
         if (!fresh.priestId) throw new Refusal('no_priest_assigned', 409, occFacts(fresh));
+        // Phase 8: an occurrence still in preparation, or with an open exception, cannot be performed.
+        if (fresh.stage === 'preparation_required') throw new Refusal('preparation_incomplete', 409, occFacts(fresh));
+        if (fresh.stage === 'exception') throw new Refusal('exception_open', 409, occFacts(fresh));
         if ((fresh.priestId !== me) !== onBehalf) throw new Refusal('assignment_changed_meanwhile', 409, occFacts(fresh));
         if (Date.parse(fresh.startsAt) > at.getTime()) throw new Refusal('not_started', 409, { ...occFacts(fresh), startsAt: fresh.startsAt });
         if (at.getTime() > fulfilmentCloses(fresh, S)) throw new Refusal('fulfilment_window_closed', 409, occFacts(fresh));
@@ -873,7 +880,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       for (const o of cancelled) {
         const orders = o.impact?.orders ?? [];
         const refunds = options.bookings && orders.length ? await options.bookings.refunds(o.institution, orders.map(x => x.orderId)) : [];
-        const now2 = options.bookings ? await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end }) : { slots: [], orders: [] };
+        const now2 = options.bookings ? await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id }) : { slots: [], orders: [] };
         const exceptions: string[] = [];
         if (o.impactPending || o.impact?.state === 'pending') exceptions.push('impact_not_settled');
         if (o.impact && now2.slots.some(x => x.status === 'open')) exceptions.push('slot_still_open');

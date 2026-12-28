@@ -26,6 +26,8 @@ export type Slot = {
   // Invariant: held (active holds) + booked (confirmed bookings) <= capacity. `booked` is absent on slots from before bookings (= 0).
   date: string; start: string; end: string; startsAt: string; endsAt?: string; capacity: number; held: number; booked?: number; status: 'open' | 'closed'; version: number;
   createdBy: string; createdAt: string; updatedAt: string;
+  // Phase 8: the ritual occurrence this slot belongs to (explicit link, set only by the ritual calendar). Absent on every earlier slot.
+  occurrenceId?: string;
 };
 export type PriceSnapshot = { tariffId: string; amountMinor: number; effectiveOn: string; approvedBy: string; approvedAt: string; rule: 'approved_at_hold_effective_on_or_before_slot_date' };
 export type Hold = {

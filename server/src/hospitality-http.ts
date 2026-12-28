@@ -327,6 +327,10 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/cancel': async (h, s, b) => { const r = await h.rituals.cancel(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/blackouts': async (h, s, b) => { const r = await h.rituals.declareBlackout(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: blackoutsUrl }); },
   '/v1/rituals/blackouts/lift': async (h, s, b) => { const r = await h.rituals.liftBlackout(s, b); return ok(200, { ...r, drawerUrl: blackoutsUrl }); },
+  '/v1/rituals/bookings/open': async (h, s, b) => { const r = await h.ritualLifecycle.openBookings(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/stage': async (h, s, b) => { const r = await h.ritualLifecycle.setStage(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/exception/resolve': async (h, s, b) => { const r = await h.ritualLifecycle.resolveException(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/outcomes': async (h, s, b) => { const r = await h.ritualLifecycle.recordOutcome(s, b); return ok(r.replayed ? 200 : 201, r); },
   '/v1/rituals/reschedule': async (h, s, b) => { const r = await h.rituals.reschedule(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   // Calendar sources: statewide panchanga editions (Ministry) and temple utsava calendars, two-person approval and temple adoption.
   '/v1/rituals/sources': async (h, s, b) => { const r = await h.rituals.config.proposeSource(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.source.scope === 'state' ? ministrySourceUrl(r.source.id) : ritualSourceUrl(r.source.id) }); },
