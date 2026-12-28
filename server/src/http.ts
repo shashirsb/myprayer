@@ -2407,7 +2407,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               ...(scope?.stateScope ? await access.roleHolders(session, scope.stateScope, ['deputy-commissioner'], scope.jurisdiction).catch(() => ({})) : {}) };
             { const m = await templeModulesPage(hospitality.moduleCatalogue, hospitality.templeIdentity, session, people, navReach()); return page(m.main, undefined, m.scripts); }
           }
-          const extraPeople = a === 'ritual-operations' ? ritualPeople(await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({}))) : undefined;
+          const extraPeople = a === 'ritual-operations' || a === 'ritual-day' ? ritualPeople(await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({}))) : undefined;
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, extraPeople,
             a === 'identity-lifecycle' && !b ? await staffPeople(session, active.institution) : undefined);
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
