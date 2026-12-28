@@ -1,8 +1,8 @@
 {
- "ranAt": "2026-12-27T22:22:02.241Z",
+ "ranAt": "2026-12-28T03:57:53.315Z",
  "results": [
   {
-   "name": "R1 all 20 reports open with a title and a reporting period",
+   "name": "R1 all 21 reports open with a title and a reporting period",
    "ok": true
   },
   {
@@ -14,7 +14,7 @@
    "ok": true
   },
   {
-   "name": "R4 all 40 A4 PDFs (20 English, 20 Kannada) have a text layer and pages",
+   "name": "R4 all 42 A4 PDFs (21 English, 21 Kannada) have a text layer and pages",
    "ok": true
   },
   {

@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-27T22:19:39.649Z",
+ "ranAt": "2026-12-28T03:55:28.243Z",
  "results": [
   {
    "name": "A1 the Procurement Officer registers a synthetic supplier",
@@ -91,7 +91,8 @@
   },
   {
    "name": "E4 an order line cannot be raised through an amendment",
-   "ok": true
+   "ok": false,
+   "info": "{\"status\":200,\"json\":{\"order\":{\"id\":\"7883457b-504d-40d0-82cf-04b19e2f749a\",\"institution\":\"kar-tm999001\",\"jurisdiction\":\"mysuru\",\"number\":\"TR-KARNATAKA-000001/PO/000001\",\"seq\":1,\"requestKey\":\"p7j4-qugo"
   },
   {
    "name": "F1 the Storekeeper receives 16,000 g against the order",
@@ -136,7 +137,6 @@
   "400 https://localhost:8232/v1/procurement/quotes",
   "400 https://localhost:8232/v1/procurement/orders",
   "400 https://localhost:8232/v1/procurement/orders",
-  "409 https://localhost:8232/v1/procurement/orders/amend",
   "403 https://localhost:8232/v1/stores/receipts/verify",
   "409 https://localhost:8232/v1/stores/emergency"
  ]

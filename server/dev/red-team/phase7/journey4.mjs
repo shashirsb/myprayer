@@ -72,8 +72,14 @@ r = await submitForm(eo, posts, 'order-amend-decide', { decision: 'approve', rea
 check('E2 a different person approves the change', okPost(r, /amend\/decide/), JSON.stringify(r).slice(0, 300));
 o1 = (await board()).orders.find(x => x.id === ord.id);
 check('E3 the order is a new revision for 16,000 g and the budget commitment fell', (o1.revision ?? 1) >= 2 && o1.lines[0].quantity === 16000 && (o1.amendments ?? []).length === 1, JSON.stringify({ rev: o1.revision, q: o1.lines?.[0]?.quantity }));
+// Round 2 policy (ChatGPT, round-1 verdict J13): an increase is allowed, but only as a proposal that needs its own approval and budget check; until then the order stays at the approved quantity.
 r = await api(pr, '/v1/procurement/orders/amend', { order: ord.id, line: 1, quantity: 17000, reason: 'Try to increase' });
-check('E4 an order line cannot be raised through an amendment', r.status >= 400, JSON.stringify(r).slice(0, 200));
+const o1b = (await board()).orders.find(x => x.id === ord.id);
+check('E4 an increase is only a proposal: the order still says 16,000 g until a different person approves', r.status === 200 && o1b.lines[0].quantity === 16000 && (o1b.amendments ?? []).some(a => a.status === 'pending'), JSON.stringify({ s: r.status, q: o1b.lines?.[0]?.quantity }));
+await go(eo, '/temple/procurement/indents');
+r = await submitForm(eo, posts, 'order-amend-decide', { decision: 'reject', reason: 'Synthetic: keep the reduced quantity' });
+o1 = (await board()).orders.find(x => x.id === ord.id);
+check('E5 the Executive Officer declines the increase and the order stays at 16,000 g', okPost(r, /amend\/decide/) && o1.lines[0].quantity === 16000 && !(o1.amendments ?? []).some(a => a.status === 'pending'), JSON.stringify({ q: o1.lines?.[0]?.quantity }));
 // F. delivery
 const lineReq = o1.lines[0].requestId;
 r = await api(sunita, '/v1/stores/receipts', { request: lineReq, requestKey: K('grn'), supplier: v2.name, supplierRef: 'DC-' + sfx, supplierLot: 'LOT-' + sfx, receivedQty: 16000, acceptedQty: 16000, rejectedQty: 0, expiryDate: day(300) });
