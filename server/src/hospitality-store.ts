@@ -386,7 +386,7 @@ export type StoreIssue = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string;
   ingredientId: string; ingredientName: string; unit: StoresUnit; quantity: number;
   // 'kitchen': an ingredient that became (or added to) the kitchen lot; 'handout': other goods given to a person or place (GK-1), no kitchen lot.
-  destination: 'kitchen' | 'handout'; kitchenLotId?: string; handedTo?: string; goods?: { kind: GoodsKind };
+  destination: 'kitchen' | 'handout' | 'ritual'; kitchenLotId?: string; occurrenceId?: string; handedTo?: string; goods?: { kind: GoodsKind };
   issuedBy: string; issuedAt: string; synthetic?: boolean;
   // M07-02: the store location issued from (absent: main) and the kitchen's acknowledgement (a different person counts what arrived).
   location?: string; ack?: { by: string; at: string; receivedQty: number; matches: boolean; note?: string };
@@ -1463,12 +1463,14 @@ export type StoreItem = {
 // Kitchen material request made from a production plan: availability check, reservation against stores lots, issue (existing StoreIssue), acknowledgement, consumption by batches,
 // return after quality verification, waste, and the reconciliation issued = consumed + returned + waste + remaining.
 export type MaterialRequestLine = { n: number; ingredientId: string; ingredientName: string; unit: StoresUnit; required: number; reserved: { storesLotId: string; supplierLot: string; quantity: number }[]; issuedQty: number;
-  issueIds: string[]; returnedQty: number; wasteQty: number };
+  issueIds: string[]; returnedQty: number; wasteQty: number; consumedQty?: number };
 export type MaterialRequest = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; planId: string; planDate: string; offeringName: string;
   lines: MaterialRequestLine[]; status: 'requested' | 'reserved' | 'partly_issued' | 'issued' | 'closed' | 'cancelled'; requestedBy: string; requestedAt: string;
-  returns: { id: string; number: string; line: number; quantity: number; kitchenLotId: string; status: 'awaiting_quality' | 'restocked' | 'quarantined' | 'discarded'; by: string; at: string; verified?: { by: string; at: string; outcome: string; note: string } }[];
+  returns: { id: string; number: string; line: number; quantity: number; kitchenLotId: string; storesLotId?: string; status: 'awaiting_quality' | 'restocked' | 'quarantined' | 'discarded'; by: string; at: string; verified?: { by: string; at: string; outcome: string; note: string } }[];
   waste: { line: number; quantity: number; reason: string; by: string; at: string }[]; history: HistoryEntry[]; version: number; synthetic?: boolean;
+  // Phase 8: a request for the materials of one ritual occurrence (planId = the occurrence id). Same ledger, same reservations, same lots as the kitchen requests.
+  ritual?: { occurrenceId: string; occurrenceNumber: string; priestId?: string; itemId: string }; consumed?: { line: number; quantity: number; by: string; at: string; requestKey: string }[];
 };
 // Phase 6 kitchen stock recognised by the Stores ledger exactly once (unique per kitchen lot): actual remaining only, original lot identity kept, no purchase or expenditure created.
 export type StoreOpeningBalance = {
