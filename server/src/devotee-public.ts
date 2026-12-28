@@ -12,7 +12,7 @@ import { entitlementLabels } from './devotee-services-policy.ts';
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 const services = [
   ['tickets', 'Tickets', 'ಟಿಕೆಟ್‌ಗಳು'], ['stays', 'Stay and prasada', 'ವಸತಿ ಮತ್ತು ಪ್ರಸಾದ'],
-  ['giving', 'Donations', 'ದೇಣಿಗೆ'], ['amenity-booking', 'Amenities', 'ಸೌಲಭ್ಯಗಳು'],
+  ['giving', 'Donations', 'ದೇಣಿಗೆ'], ['deity-visits', 'Deity at home', 'ಮನೆಗೆ ದೇವರು'], ['amenity-booking', 'Amenities', 'ಸೌಲಭ್ಯಗಳು'],
   ['grievances', 'Help and complaints', 'ಸಹಾಯ ಮತ್ತು ದೂರುಗಳು'],
 ] as const;
 type Service = typeof services[number][0];
@@ -239,6 +239,28 @@ export function staysPage(s: StaysInfo, today = '', lang: 'en' | 'kn' = 'en') {
     `<div class="service-page" data-today="${e(today)}">` + (s.rooms || s.meals ? serviceDate('from', s.rooms?.from ?? s.meals!.date, today) : '') +
     `<nav class="public-jumps" aria-label="Stay and prasada"><a href="#rooms">Rooms</a><a href="#meals">Prasada coupons</a></nav><section id="rooms"><h2>Rooms</h2>${rooms}</section><section id="meals"><h2>Prasada coupons</h2>${meals}</section></div>` +
     `<p class="lang-switch">${lang === 'kn' ? `<a href="?lang=en">English</a> · <strong>ಕನ್ನಡ</strong> <span class="muted">(ಕರಡು ಅನುವಾದ)</span>` : `<strong>English</strong> · <a href="?lang=kn">ಕನ್ನಡ</a>`}</p>`, [s.temple.registryCode, 'stays', lang]);
+}
+
+// Phase 8: the deity home booking page. Only deities approved for online booking appear; the days already taken are listed; the devotee gives a name,
+// a mobile number and the house address (where the deity goes) and nothing else. Payment is at the temple within the hold.
+type DeityInfo = { temple: { registryCode: string; name: string }; today: string; lastDay: string; holdHours: number;
+  deities: { id: string; name: string; note?: string; rateMinor: number; maxDays: number; takenDays: string[] }[] };
+export function deityVisitsPage(d: DeityInfo, today = '', lang: 'en' | 'kn' = 'en') {
+  const base = `/v1/public/temples/${encodeURIComponent(d.temple.registryCode)}/deity-visits`;
+  const list = d.deities.length ? '<ul class="link-list" data-deities>' + d.deities.map(x => `<li data-deity="${e(x.name)}"><strong>${e(x.name)}</strong> · ${money(x.rateMinor)} per day · up to ${x.maxDays} days${x.note ? ' · ' + e(x.note) : ''}` +
+    (x.takenDays.length ? `<br><span class="muted">Not available on: ${x.takenDays.slice(0, 20).map(e).join(', ')}${x.takenDays.length > 20 ? ' and more' : ''}</span>` : '') + '</li>').join('') + '</ul>'
+    : '<p class="banner" data-deity-closed>No deity is offered for home visits online at this temple today. Please ask at the temple counter.</p>';
+  const phone = field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"');
+  const form = d.deities.length ? publicForm('deity-book', base + '/book', hiddenField('requestKey') +
+    `<label>Deity <select name="deity">${d.deities.map(x => `<option value="${e(x.id)}">${e(x.name)}</option>`).join('')}</select></label>` +
+    field('First day', 'from', `type="date" required min="${e(today || d.today)}" max="${e(d.lastDay)}"`) + field('Last day (counts as a day)', 'to', `type="date" required min="${e(today || d.today)}" max="${e(d.lastDay)}"`) +
+    field('Your name', 'name', 'required maxlength="80" autocomplete="name"') + phone + field('House address where the deity will be taken', 'address', 'required maxlength="300" autocomplete="street-address"') +
+    field('Occasion (optional)', 'occasion', 'maxlength="80"') +
+    `<p class="hint">You pay at the temple. The days are held for you for ${d.holdHours} hours; if nothing is paid by then they are released. We ask only for what the visit needs.</p>`, 'Book the deity', '[data-deity-result]') : '';
+  const status = publicForm('deity-status', base + '/status', field('Booking number', 'number', 'required maxlength="60"') + phone, 'Check my booking', '[data-deity-result]');
+  return publicShell('Deity at home', d.temple.name, `<div class="service-page" data-today="${e(today)}"><section id="deities"><h2>Deities that can visit your home</h2>${list}${form}</section>` +
+    `<section id="result" class="service-result"><h2>Your booking</h2><div data-deity-result hidden></div>${status}</section></div>` +
+    `<p class="lang-switch">${lang === 'kn' ? `<a href="?lang=en">English</a> · <strong>ಕನ್ನಡ</strong> <span class="muted">(ಕರಡು ಅನುವಾದ)</span>` : `<strong>English</strong> · <a href="?lang=kn">ಕನ್ನಡ</a>`}</p>`, [d.temple.registryCode, 'deity-visits', lang]);
 }
 
 // M14-01: public pre-booking of tonsure appointments and vehicle services.

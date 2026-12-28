@@ -45,7 +45,7 @@ export function devoteeHubPage(templeName: string, code: string | null = null) {
   return panel({ id: 'page-title', title: 'Devotee services', subtitle: templeName, close: '/temple',
     body: '<p class="note">Pre-GCP batch 6 features. Each page shows which provisional rules (DS-1 … DS-12) apply.</p><ul class="link-list" data-devotee-links>' +
       links.map(([href, label, text]) => `<li><a href="${e(href)}">${e(label)}</a><br><span class="muted">${e(text)}</span></li>`).join('') + '</ul>' +
-      (code ? '<h3>Public pages of this temple</h3><ul class="link-list" data-public-links>' + [['tickets', 'Darshan and seva tickets'], ['stays', 'Stay and prasada'], ['giving', 'Give online'],
+      (code ? '<h3>Public pages of this temple</h3><ul class="link-list" data-public-links>' + [['tickets', 'Darshan and seva tickets'], ['stays', 'Stay and prasada'], ['deity-visits', 'Deity at home'], ['giving', 'Give online'],
         ['amenity-booking', 'Tonsure and vehicle services'], ['queue?area=tickets', 'Counter call-out display'], ['queue?area=amenities', 'Amenity desks call-out display']]
         .map(([p, l]) => `<li><a href="/temples/${encodeURIComponent(code)}/${p}" data-public-link="${e(p)}">${e(l)}</a></li>`).join('') + '</ul>' : '') });
 }

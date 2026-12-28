@@ -26,7 +26,7 @@ function body(form) {
 const labels = { persons: 'Persons', vehicleClass: 'Vehicle class', sponsorship: 'Sponsorship', instalment: 'Instalment', offerExpiresAt: 'Accept before', number: 'Booking number', status: 'Status', offering: 'Offering', date: 'Date', start: 'Starts', end: 'Ends', quantity: 'Places', paidCount: 'Paid places',
   amountMinor: 'Amount', expiresAt: 'Pay before', receiptNumber: 'Ticket number', reason: 'Reason', position: 'Place in the waitlist', token: 'Token', fund: 'Fund',
   nights: 'Nights', rooms: 'Rooms', coupons: 'Coupons', from: 'From', to: 'To', service: 'Service', callback: 'Payment', receipt: 'Receipt', instalments: 'Instalments', kind: 'Kind',
-  roomType: 'Room type', facility: 'Guest house', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', window: 'Time', paid: 'Paid', lateBy: 'Arriving by', upi: 'Pay by UPI' };
+  roomType: 'Room type', facility: 'Guest house', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', window: 'Time', paid: 'Paid', lateBy: 'Arriving by', upi: 'Pay by UPI', deity: 'Deity', days: 'Days', holdUntil: 'Held until' };
 function render(box, result) {
   const dl = el('dl');
   const numberLabel = result.entry ? 'Waitlist number' : result.intent ? 'Payment reference' :
@@ -200,6 +200,13 @@ const issues = {
   invalid_date: ['Choose a date within the available range.', 'on', 'checkIn'],
   too_many_nights: ['Shorten your stay to the maximum number of nights shown above.', 'checkOut'],
   too_many_rooms: ['Reduce the number of rooms to the limit shown above.', 'rooms'],
+  deity_already_booked: ['The deity is already booked on one of these days. Choose other days.', 'from'],
+  deity_not_online: ['This deity is not offered for online booking. Please book at the temple counter.', 'deity'],
+  deity_not_found: ['Choose a deity from the list.', 'deity'], deity_paused: ['This deity cannot be booked just now.', 'deity'],
+  invalid_from: ['Choose the first day of the visit.', 'from'], invalid_to: ['Choose a last day on or after the first day.', 'to'], visit_in_past: ['Choose today or a later day.', 'from'],
+  visit_too_far_ahead: ['Choose days closer to today.', 'to'], too_many_days: ['Shorten the visit to the most days shown for this deity.', 'to'],
+  invalid_name: ['Enter your name.', 'name'], invalid_devotee_phone: ['Enter a 10-digit mobile number.', 'phone'], invalid_address: ['Enter the house address where the deity will be taken.', 'address'],
+  booking_not_found: ['Check the booking number and the mobile number used when booking.', 'number'],
   offer_expired: ['This offer has expired. Check your waitlist status.'],
   public_booking_closed: ['Online booking is closed. Please contact the temple counter.'],
   request_key_reused: ['A previous request used different details. Check its status before starting a new request.'],

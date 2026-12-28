@@ -39,6 +39,10 @@ const kn = {
 };
 // Stays and prasada page (Phase 5): provisional wording, awaiting the department's language review.
 Object.assign(kn, {
+  'Deity at home': 'ಮನೆಗೆ ದೇವರು', 'Deities that can visit your home': 'ನಿಮ್ಮ ಮನೆಗೆ ಬರಬಹುದಾದ ದೇವರುಗಳು', 'Deity': 'ದೇವರು', 'First day': 'ಮೊದಲ ದಿನ', 'Last day (counts as a day)': 'ಕೊನೆಯ ದಿನ (ಅದೂ ಒಂದು ದಿನ)',
+  'Your name': 'ನಿಮ್ಮ ಹೆಸರು', 'House address where the deity will be taken': 'ದೇವರನ್ನು ಕರೆದೊಯ್ಯಬೇಕಾದ ಮನೆಯ ವಿಳಾಸ', 'Occasion (optional)': 'ಸಂದರ್ಭ (ಐಚ್ಛಿಕ)', 'Book the deity': 'ದೇವರನ್ನು ಕಾಯ್ದಿರಿಸಿ',
+  'Your booking': 'ನಿಮ್ಮ ಬುಕಿಂಗ್', 'Booking number': 'ಬುಕಿಂಗ್ ಸಂಖ್ಯೆ', 'Check my booking': 'ನನ್ನ ಬುಕಿಂಗ್ ಪರಿಶೀಲಿಸಿ',
+  'No deity is offered for home visits online at this temple today. Please ask at the temple counter.': 'ಈ ದೇವಾಲಯದಲ್ಲಿ ಇಂದು ಮನೆ ಭೇಟಿಗೆ ಯಾವ ದೇವರೂ ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ದೇವಾಲಯದ ಕೌಂಟರ್‌ನಲ್ಲಿ ಕೇಳಿ.',
   'Stay and prasada': 'ವಸತಿ ಮತ್ತು ಪ್ರಸಾದ', 'Rooms': 'ಕೊಠಡಿಗಳು', 'Prasada coupons': 'ಪ್ರಸಾದ ಕೂಪನ್‌ಗಳು', 'Room type': 'ಕೊಠಡಿ ಪ್ರಕಾರ', 'Per night': 'ಒಂದು ರಾತ್ರಿಗೆ',
   'Visit date (IST)': 'ಭೇಟಿ ದಿನಾಂಕ (IST)', 'Check availability': 'ಲಭ್ಯತೆ ನೋಡಿ', 'Check-in': 'ಬರುವ ದಿನ', 'Check-out': 'ಹೊರಡುವ ದಿನ', 'Guests': 'ಅತಿಥಿಗಳು', 'Guest name': 'ಅತಿಥಿಯ ಹೆಸರು',
   'Mobile number': 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', 'Book the room': 'ಕೊಠಡಿ ಕಾಯ್ದಿರಿಸಿ', 'Refresh status': 'ಸ್ಥಿತಿ ನೋಡಿ', 'Tell the temple': 'ದೇವಾಲಯಕ್ಕೆ ತಿಳಿಸಿ', 'Your stay': 'ನಿಮ್ಮ ವಾಸ್ತವ್ಯ',

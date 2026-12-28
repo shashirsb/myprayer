@@ -43,6 +43,8 @@ export type DeityVisit = {
     settled?: { by: string; at: string; note: string } };
   cancel?: { by: string; role: string; at: string; reason: string;
     refund?: { amountMinor: number; status: 'pending' | 'approved' | 'rejected'; by?: string; at?: string; note?: string } };
+  // Phase 8: a visit asked for on the temple's public page is held unpaid until holdUntil, then released by the sweep (the devotee pays at the temple).
+  channel?: 'online'; holdUntil?: string;
   bookedBy: string; bookedRole: string; bookedAt: string; version: number; history: DeityHistory[]; synthetic?: boolean;
 };
 export type DeityDay = { key: string; institution: string; deityId: string; day: string; visitId?: string; version: number };
@@ -59,7 +61,7 @@ export const deityHomePermissions = {
   approverRead: ['tariff.approve', 'refund.approve'],
 } as const;
 const P = deityHomePermissions;
-const horizonDays = 180, maxDaysCap = 30, maxRateRupees = 100000;
+const horizonDays = 180, maxDaysCap = 30, maxRateRupees = 100000, holdHours = 24;
 const phonePattern = /^[6-9]\d{9}$/;
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
 const entry = (by: string, at: string, action: string, detail?: Record<string, string | number | boolean>): DeityHistory => ({ at, by, action, ...(detail ? { detail } : {}) });
@@ -182,6 +184,10 @@ export function makeDeityVisits(store: HospitalityStore, access: FundAccess, opt
     const op = await operation(session, 'ritual.deity.book');
     const { temple, place } = await core.ownTemple(op, [...P.book]);
     await gate(op, place);
+    return bookAs(op, temple, place, body, false);
+  }
+  // The temple's public page books through the same rules (anonymous actor; online eligibility and the temple-wide switch are checked by the caller).
+  async function bookAs(op: Operation, temple: { id: string; jurisdiction?: string; registryCode?: string }, place: Place, body: Record<string, unknown>, pub: boolean) {
     const requestKey = keyOf(body), today = istDay(op.at);
     const { doc: deity } = await load('deityHomeDeities', body.deity);
     const from = validDay(body.from) ? body.from : null, to = validDay(body.to) ? body.to : null;
@@ -191,7 +197,7 @@ export function makeDeityVisits(store: HospitalityStore, access: FundAccess, opt
     const priest = typeof body.priest === 'string' && /^[A-Za-z0-9._:@-]{3,80}$/.test(body.priest) ? body.priest : undefined;
     const days = from && to && to >= from ? visitDays(from, to) : [];
     // Phase 8: a booking that comes from the online channel needs the deity's own online approval (default: counter only) and is refused while the EO has paused it.
-    const online = body.channel === 'online';
+    const online = pub || body.channel === 'online';
     const invalid = !requestKey ? 'request_key_required' : !deity || deity.institution !== temple.id ? 'deity_not_found'
       : online && (!deity.online?.enabled || deity.online.suspended) ? 'deity_not_online'
       : deity.rateMinor === undefined ? 'deity_rate_not_approved' : deity.status !== 'active' ? 'deity_paused'
@@ -203,11 +209,11 @@ export function makeDeityVisits(store: HospitalityStore, access: FundAccess, opt
     if (invalid) return refuse(op, invalid, invalid === 'deity_not_found' ? 404 : invalid.startsWith('deity_') ? 409 : 400, place, deity?.id ?? temple.id,
       { field: fieldOf[invalid] ?? 'requestKey', ...(invalid === 'too_many_days' ? { maxDays: deity!.maxDays! } : {}) });
     const amountMinor = deity!.rateMinor! * days.length;
-    const later = !body.payment || (typeof body.payment === 'object' && (body.payment as Record<string, unknown>).mode === 'later');
+    const later = pub || !body.payment || (typeof body.payment === 'object' && (body.payment as Record<string, unknown>).mode === 'later');
     const payment = later ? null : parsePayment(body, ['cash', 'upi'], amountMinor);
     if (payment && 'invalid' in payment) return refuse(op, payment.invalid, 400, place, deity!.id, { field: 'payment.mode' });
-    const me = op.actor.personId, iso = op.at.toISOString();
-    const print = fingerprint({ deity: deity!.id, from, to, name, phone, address, occasion, priest, payment });
+    const me = pub ? 'public:online' : op.actor.personId, iso = op.at.toISOString();
+    const print = fingerprint({ deity: deity!.id, from, to, name, phone, address, occasion, priest, payment, online });
     return guarded(op, place, deity!.id, async tx => {
       const [seen] = await tx.find('deityHomeVisits', { institution: temple.id, requestKey });
       if (seen) {
@@ -232,8 +238,9 @@ export function makeDeityVisits(store: HospitalityStore, access: FundAccess, opt
         deityId: d.id, deityName: d.name, from: from!, to: to!, days, rateMinor: d.rateMinor!, amountMinor, devotee: { name: name!, phone, address: address! },
         ...(occasion ? { occasion } : {}), ...(priest ? { priest } : {}), status: payment ? 'paid' : 'booked',
         ...(payment ? { payment: { ...payment, by: me, at: iso } } : {}),
-        bookedBy: me, bookedRole: op.actor.assignment!.role, bookedAt: iso, version: 1,
-        history: [entry(me, iso, 'booked', { days: days.length, amountMinor }), ...(payment ? [entry(me, iso, 'paid', { mode: payment.mode, amountMinor })] : [])], ...synthetic(op) };
+        ...(online ? { channel: 'online' as const, ...(payment ? {} : { holdUntil: new Date(op.at.getTime() + holdHours * 3_600_000).toISOString() }) } : {}),
+        bookedBy: me, bookedRole: pub ? 'devotee-online' : op.actor.assignment!.role, bookedAt: iso, version: 1,
+        history: [entry(me, iso, 'booked', { days: days.length, amountMinor, ...(online ? { online: true } : {}) }), ...(payment ? [entry(me, iso, 'paid', { mode: payment.mode, amountMinor })] : [])], ...synthetic(op) };
       await tx.insert('deityHomeVisits', visit);
       await tx.append(event(op, 'allowed', place, visit.id, { visit: visit.id, number: visit.number, deity: d.id, from: from!, to: to!, days: days.length, amountMinor, paid: !!payment }));
       return { visit, replayed: false };
@@ -359,6 +366,47 @@ export function makeDeityVisits(store: HospitalityStore, access: FundAccess, opt
     const deity = await store.get('deityHomeDeities', v.deityId);
     return { temple: { id: temple.id, name: temple.name, registryCode: temple.registryCode }, today: istDay(op.at), me: op.actor.personId, can: abilities(op, place), visit: v, deity };
   }
-  return { addDeity, changeRate, decideRate, setDeityStatus, book, pay, sendOut, bringBack, settleIssue, cancel, decideRefund, overview, visit };
+  // ---------------- The temple's public page (Phase 8) ----------------
+  // What a devotee may see: the deities this temple offers online (approved online eligibility, not paused, not suspended, an approved rate) and which days are taken. No names or addresses.
+  async function publicInfo(temple: { id: string }, now: Date) {
+    const today = istDay(now), last = addDays(today, horizonDays);
+    const deities = (await store.find('deityHomeDeities', { institution: temple.id }, 500))
+      .filter(d => d.status === 'active' && d.rateMinor !== undefined && d.online?.enabled && !d.online.suspended);
+    const days = await store.find('deityHomeDays', { institution: temple.id }, 20000);
+    return { today, lastDay: last, holdHours, deities: deities.sort((a, b) => a.name.localeCompare(b.name)).map(d => ({ id: d.id, name: d.name, ...(d.note ? { note: d.note } : {}), rateMinor: d.rateMinor!, maxDays: d.maxDays!,
+      takenDays: days.filter(x => x.deityId === d.id && x.visitId && x.day >= today && x.day <= last).map(x => x.day).sort() })) };
+  }
+  // A devotee's own visit: the temple's number and the mobile number given when booking; the address is never returned.
+  async function publicStatus(temple: { id: string }, number: unknown, phoneRaw: unknown) {
+    const phone = typeof phoneRaw === 'string' ? phoneRaw.replace(/[\s-]/g, '').replace(/^(\+91|0)/, '') : '';
+    const n = typeof number === 'string' ? number.trim().slice(0, 60) : '';
+    const [v] = n && phonePattern.test(phone) ? (await store.find('deityHomeVisits', { institution: temple.id, number: n }, 1)) : [];
+    if (!v || v.devotee.phone !== phone) return null;
+    return { number: v.number, deity: v.deityName, from: v.from, to: v.to, days: v.days.length, amountMinor: v.amountMinor, status: v.status, online: v.channel === 'online',
+      ...(v.status === 'booked' && v.holdUntil ? { holdUntil: v.holdUntil } : {}) };
+  }
+  // Release the days of an online visit nobody paid for within the hold. Each visit once: conditional on it still being 'booked'.
+  async function sweepHolds() {
+    const now = core.clock(), due = (await store.find('deityHomeVisits', { status: 'booked' }, 5000)).filter(v => v.channel === 'online' && v.holdUntil && v.holdUntil <= now.toISOString());
+    let released = 0;
+    for (const v of due) {
+      const done = await store.transact(async tx => {
+        const f = await tx.get('deityHomeVisits', v.id);
+        if (!f || f.status !== 'booked' || f.payment) return false;
+        const at = tx.now().toISOString();
+        for (const day of f.days) {
+          const d = await tx.get('deityHomeDays', dayKey(f.deityId, day));
+          if (d?.visitId === f.id && !await tx.update('deityHomeDays', d.key, { version: d.version }, { version: d.version + 1 }, ['visitId'])) throw new Retry();
+        }
+        const set = { status: 'cancelled' as const, cancel: { by: 'system:hold-expired', role: 'system', at, reason: 'Not paid within the hold' }, version: f.version + 1,
+          history: [...f.history, entry('system:hold-expired', at, 'hold expired', { holdHours })] };
+        if (!await tx.update('deityHomeVisits', f.id, { version: f.version }, set)) throw new Retry();
+        return true;
+      }).catch(() => false);
+      if (done) released++;
+    }
+    return released;
+  }
+  return { addDeity, changeRate, decideRate, setDeityStatus, book, bookAs, pay, sendOut, bringBack, settleIssue, cancel, decideRefund, overview, visit, publicInfo, publicStatus, sweepHolds };
 }
 export type DeityVisits = ReturnType<typeof makeDeityVisits>;

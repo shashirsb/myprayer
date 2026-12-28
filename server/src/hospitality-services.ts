@@ -114,6 +114,7 @@ import { makeTicketClosures } from './ticket-closures.ts';
 import { makeTicketWaitlist } from './ticket-waitlist.ts';
 import { makeQueueTokens } from './queue-tokens.ts';
 import { makeReceiptTemplates } from './receipt-templates.ts';
+import { makePublicDeity } from './public-deity.ts';
 import { makePublicStays } from './public-stays.ts';
 import { makeGuestDocuments } from './guest-documents.ts';
 import { makeStayOperations } from './stay-operations.ts';
@@ -291,6 +292,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const receiptTemplates = makeReceiptTemplates(store, access, devoteeBase);
   const donationPrints = makeDonationPrints(store, access, { ...devoteeBase, funds: options.heritageFunds, devices: options.devices, adapter: options.adapter, printVerification: options.printVerification, templates: receiptTemplates });
   const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator, upi: options.upiCollect });
+  const publicDeity = makePublicDeity(store, access, { ...devoteeBase, deityVisits });
   const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, governance: stayGovernance, prasada, notices: options.ritualDelivery ? notices : undefined, upi: options.tickets?.upi,
     simulate: payments && options.simulator && !options.production ? (orderId, outcome) => payments.simulateOrder(orderId, outcome) : undefined });
   const guestDocuments = makeGuestDocuments(store, access, { ...devoteeBase, guestIds, objects: options.guestDocs ?? options.images });
@@ -378,7 +380,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       if (!temple) return true;
       return (await store.get('modules', moduleKey(temple.id, 'onlinebooking')))?.state === 'active';
     },
-    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints, publicStays, guestDocuments, stayOperations, amenityPrebooking,
+    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints, publicStays, publicDeity, guestDocuments, stayOperations, amenityPrebooking,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -401,7 +403,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const heritageWork = heritageOps ? { ...await heritageOps.sweep(), records: heritageRecords ? await heritageRecords.sweep() : null } : null;
       const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep(), giving: await onlineGiving.sweep() } : null;
       const staysWork = await publicStays.sweep();
-      return { support: supportWork, devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, batch8: batch8Work, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork, batch10 };
+      const deityHolds = await publicDeity.sweep();
+      return { support: supportWork, devotee: devoteeWork, stays: staysWork, deityHolds, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, batch8: batch8Work, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork, batch10 };
     },
   };
 }
