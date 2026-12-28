@@ -232,7 +232,8 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
       return { temple, today: istDay(op.at), personId: op.actor.personId, ...d, ingredients: d.ingredients.filter(i => i.status === 'active'),
         requests: d.requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)), issues: d.issues.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)),
         can: { credit: can(op, 'contract.invoice.record', place, extra) || can(op, P.approve, place, extra), raise: can(op, P.raise, place), approve: can(op, P.approve, place, extra), receive: can(op, P.receive, place), issue: can(op, P.issue, place),
-          qc: can(op, 'meal.hygiene.record', place), acknowledge: can(op, 'meal.stock.record', place) },
+          qc: can(op, 'meal.hygiene.record', place), acknowledge: can(op, 'meal.stock.record', place),
+          verify: can(op, 'meal.stock.record', place) || can(op, 'slot.configure', place) || can(op, P.approve, place, extra) },
         // M07-02 exceptions: issues not yet acknowledged by the kitchen or acknowledged short, counts awaiting approval, transfers in transit, lots on QC hold or failed.
         openStocktakes: (await store.find('stocktakes', { institution: temple.id }, 50)).filter(x => x.status === 'counting' || x.status === 'submitted').map(x => ({ id: x.id, number: x.number, status: x.status, location: x.location, openedBy: x.openedBy })),
         exceptions: { unacknowledged: d.issues.filter(i => !i.ack && i.destination !== 'handout').length, short: d.issues.filter(i => i.ack && !i.ack.matches).length,

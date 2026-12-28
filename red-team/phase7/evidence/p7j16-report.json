@@ -1,0 +1,58 @@
+{
+ "ranAt": "2026-12-28T01:33:46.865Z",
+ "results": [
+  {
+   "name": "W1 the people who may count a delivery (the Kitchen In-Charge, the Module Administrator, the Executive Officer) are asked to count the one Arjun received, the Storekeeper who may not is not",
+   "ok": true
+  },
+  {
+   "name": "W2 the Storekeeper is offered the approved request to receive and the counted stock to send to the kitchen",
+   "ok": true
+  },
+  {
+   "name": "W3 the person who dispatched the transfer is not asked to receive it; the Module Administrator is",
+   "ok": true
+  },
+  {
+   "name": "W4 the Kitchen In-Charge is asked to confirm what arrived from stores and is not shown the storekeeper's receive cards",
+   "ok": true
+  },
+  {
+   "name": "W5 the Storekeeper who made the issue is not asked to confirm it",
+   "ok": true
+  },
+  {
+   "name": "W6 the Executive Officer is asked to decide the count and to settle the transfer difference",
+   "ok": true
+  },
+  {
+   "name": "W7 the person who made the count is not asked to decide it",
+   "ok": true
+  },
+  {
+   "name": "W8 the credit note is offered to people who can record it, not to the one who made the return",
+   "ok": true
+  },
+  {
+   "name": "W9 the open stocktake is offered to the people who count and approve",
+   "ok": true
+  },
+  {
+   "name": "W10 the Procurement Officer, who cannot approve counts or acknowledge kitchen issues, is not shown those cards (but is offered the credit notes and transfers their job covers)",
+   "ok": true
+  },
+  {
+   "name": "W11 every card button on every person's list opens a page that exists",
+   "ok": true
+  },
+  {
+   "name": "W12 the Kitchen In-Charge confirms the issue and the card is gone",
+   "ok": true
+  },
+  {
+   "name": "W13 the Kitchen In-Charge counts the delivery and the card is gone for everyone, the stock appears to the Storekeeper as \"send to the kitchen\"",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

@@ -186,7 +186,7 @@ export function yourWork(v: StoresView, people: People) {
           `<details class="decide-back"><summary>Reject instead</summary>${form('/v1/stores/counts/decide', 'count-reject', hidden('movement', m.id) + hidden('decision', 'reject') + input('reason', 'Why', 'minlength="5" maxlength="250" required'), 'Reject', true)}</details>`,
         attr: `data-work="count:${e(m.number)}"` }));
   }
-  for (const g of v.receipts) if (g.verification?.status === 'pending' && v.can.receive && g.receivedBy !== me)
+  for (const g of v.receipts) if (g.verification?.status === 'pending' && v.can.verify && g.receivedBy !== me)
     cards.push(workCard({ eyebrow: 'Delivery to count', tone: 'urgent', title: `${amount(g.acceptedQty, g.unit)} ${g.ingredientName} delivered`, detail: `Counted by someone else before it can be used · ${g.number} · batch ${g.supplierLot}`,
       action: `<a class="button" data-opens-drawer href="${e(storesLedgerUrl)}#verifications">Count it</a>`, attr: `data-work="verify:${e(g.number)}"` }));
   for (const s of v.openStocktakes ?? []) if (v.can.receive || v.can.approve)
