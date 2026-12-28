@@ -18,7 +18,7 @@ import type { Operation, Place } from './fund-core.ts';
 import type { FundAccess } from './fund-core.ts';
 import { Refusal, Retry, addDays, hospitalityCore, istInstant, keyPattern, text, timePattern, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
-import type { HospitalityTx, HospitalityStore, RitualCalendarRef, RitualDay, RitualImpact, RitualNotification, RitualOccurrence, RitualRequest, RitualSeries, RitualSource } from './hospitality-store.ts';
+import type { HospitalityTx, HospitalityStore, RitualCalendarRef, RitualDay, RitualImpact, RitualNotification, RitualOccurrence, RitualRequest, RitualSeries, RitualSource, RitualSubstitution } from './hospitality-store.ts';
 import type { Definition } from './offerings.ts';
 import { reviewOf } from './offerings.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
@@ -629,17 +629,32 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         // Qualifications (CR-5), re-read inside the transaction.
         const missing = await missingQualifications(tx, fresh.institution, fresh.itemId, priestId!, fresh.day, S);
         if (missing.length) throw new Refusal('priest_not_qualified', 409, { ...occFacts(fresh), priest: priestId!, missing: missing.join(',') });
+        // Phase 8: replacing the priest of an occurrence that has confirmed devotee bookings needs the Executive Officer's approval of that substitution.
+        let approved: RitualSubstitution | undefined;
+        if (fresh.priestId && options.bookings) {
+          const found = await options.bookings.affected({ institution: fresh.institution, itemId: fresh.itemId, day: fresh.day, start: fresh.start, end: fresh.end, occurrenceId: fresh.id });
+          const confirmed = found.orders.filter(x => x.status === 'paid').length;
+          if (confirmed) {
+            approved = (await tx.find('ritualSubstitutions', { institution: fresh.institution, occurrenceId: fresh.id })).find(x => x.status === 'approved' && x.replacementId === priestId && x.originalId === fresh.priestId);
+            if (!approved) throw new Refusal('eo_approval_required', 409, { ...occFacts(fresh), priest: priestId!, confirmedBookings: confirmed });
+          }
+        }
         // Overlap at this and other temples (CR-6); the previous priest's time is released.
         await occupy(tx, priestId!, fresh, S);
         if (fresh.priestId) await release(tx, fresh.priestId, fresh.id, fresh.day);
         const iso = at.toISOString();
         const required = (await tx.get('ritualSevaProfiles', profileKey(fresh.institution, fresh.itemId)))?.required ?? [];
         const set = { priestId: priestId!, version: fresh.version + 1,
+          ...(fresh.assignment ? { assignmentHistory: [...(fresh.assignmentHistory ?? []), { ...fresh.assignment, replacedAt: iso, replacedBy: me, ...(approved ? { substitutionId: approved.id } : {}) }] } : {}),
           assignment: { priestId: priestId!, priestRole: chosen!.role, priestAssignmentId: chosen!.assignmentId, by: me, role: op.actor.assignment!.role, at: iso, ...(reason ? { reason } : {}),
             ...(S.requireQualifications && required.length ? { qualifications: required } : {}) },
           requests: [...fresh.requests, { key: requestKey!, action: 'assign' as const, fingerprint: print, by: me, at: iso }],
           history: [...fresh.history, entry(me, iso, fresh.priestId ? 'reassigned' : 'assigned', { priest: priestId!, ...(fresh.priestId ? { from: fresh.priestId } : {}) })] };
         if (!await tx.update('ritualOccurrences', fresh.id, { version: fresh.version, status: 'scheduled' }, set)) throw new Retry();
+        if (approved) {
+          const sub = (await tx.get('ritualSubstitutions', approved.id))!;
+          if (!await tx.update('ritualSubstitutions', sub.id, { version: sub.version }, { status: 'applied' as const, appliedAt: iso, version: sub.version + 1, history: [...sub.history, entry(me, iso, 'applied', { replacement: priestId! })] })) throw new Retry();
+        }
         const tag = fresh.id + ':v' + set.version;
         await notify(tx, S, fresh, 'assigned', [priestId!], tag, { occurrence: fresh, title: `Ritual assigned: ${fresh.itemName}`, body: `You are assigned ${fresh.itemName} (${fresh.number}) on ${when(fresh)}${fresh.location ? ' at ' + fresh.location : ''}.` });
         if (fresh.priestId) await notify(tx, S, fresh, 'unassigned', [fresh.priestId], tag, { occurrence: fresh, title: `Ritual reassigned: ${fresh.itemName}`, body: `${fresh.itemName} (${fresh.number}) on ${when(fresh)} is now assigned to another priest.` });

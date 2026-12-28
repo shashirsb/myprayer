@@ -544,6 +544,8 @@ export type RitualOccurrence = {
   // Phase 8: operational stage of a scheduled occurrence (absent = plain scheduled), the explicit booking slot it owns and an open exception.
   stage?: 'preparation_required' | 'ready' | 'in_progress' | 'exception'; slotId?: string; bookingCapacity?: number;
   exception?: { reason: string; by: string; at: string; from?: 'preparation_required' | 'ready' | 'in_progress' };
+  // Phase 8: every earlier priest assignment is kept (the one replaced, when and by whom, and the substitution it came from).
+  assignmentHistory?: (NonNullable<RitualOccurrence['assignment']> & { replacedAt: string; replacedBy: string; substitutionId?: string })[];
   cancellation?: { by: string; role: string; at: string; category: string; reason: string };
   impact?: RitualImpact; impactPending?: true;
   scheduledBy: string; scheduledRole: string; scheduledAt: string; requests: RitualRequest[]; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
@@ -561,6 +563,17 @@ export type RitualPrasadaEntitlement = {
   release?: { at: string; by: string; basis: 'performed' | 'performed_proxy' | 'exception'; reason?: string };
   cancelled?: { at: string; by: string; cause: 'refunded' | 'rescheduled' | 'absent' | 'not_performed' | 'other'; reason: string };
   grantedBy: string; grantedAt: string; history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
+// Phase 8: a priest's leave (their days are blocked like an occupied time) and the substitution of the priest of ONE occurrence.
+export type RitualLeave = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; personId: string; fromDay: string; toDay: string; reason: string;
+  status: 'recorded' | 'cancelled'; recordedBy: string; recordedAt: string; history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
+export type RitualSubstitution = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; occurrenceId: string; occurrenceNumber: string;
+  originalId: string; replacementId: string; leaveId?: string; reason: string; confirmedBookings: number; status: 'awaiting_approval' | 'approved' | 'rejected' | 'applied' | 'withdrawn';
+  approval: { required: boolean; by?: string; role?: string; at?: string; reason?: string; auto?: string }; appliedAt?: string; proposedBy: string; proposedAt: string;
+  history: HistoryEntry[]; version: number; synthetic?: boolean;
 };
 // The scheduling request that created one or more occurrences ({registry code}/RSR/000001): a single date, a bounded recurrence, a festival
 // or a tithi from an approved calendar source (with its provenance).
@@ -1514,7 +1527,7 @@ export type Kinds = {
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
   estateRecords: EstateRecord; supportRecords: SupportRecord;
-  ritualOccurrences: RitualOccurrence; ritualBookingOutcomes: RitualBookingOutcome; ritualPrasadaEntitlements: RitualPrasadaEntitlement; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
+  ritualOccurrences: RitualOccurrence; ritualBookingOutcomes: RitualBookingOutcome; ritualPrasadaEntitlements: RitualPrasadaEntitlement; ritualLeaves: RitualLeave; ritualSubstitutions: RitualSubstitution; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
   ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification; noticeConsents: NoticeConsent;
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
@@ -1569,7 +1582,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
   grievances: 'id', grievanceChecks: 'id',
   estateRecords: 'id', supportRecords: 'id',
-  ritualOccurrences: 'id', ritualBookingOutcomes: 'id', ritualPrasadaEntitlements: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
+  ritualOccurrences: 'id', ritualBookingOutcomes: 'id', ritualPrasadaEntitlements: 'id', ritualLeaves: 'id', ritualSubstitutions: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
@@ -1656,7 +1669,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   supportRecords: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'openKey'], ['institution', 'dedupeKey']],
   // Module 11: numbers and request keys per temple; one live occurrence per seva, day and start; one calendar day and one priest fence each.
   ritualOccurrences: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['slotKey', 'live']],
-  ritualBookingOutcomes: [['id']], ritualPrasadaEntitlements: [['id'], ['institution', 'number']],
+  ritualBookingOutcomes: [['id']], ritualPrasadaEntitlements: [['id'], ['institution', 'number']], ritualLeaves: [['id'], ['institution', 'requestKey'], ['institution', 'number']], ritualSubstitutions: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   ritualSeries: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   ritualDays: [['key']],
   ritualPriestDays: [['key']],
