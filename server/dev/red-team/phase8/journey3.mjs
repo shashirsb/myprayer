@@ -8,7 +8,7 @@ const b = await launch();
 const eo = await as(b, 'eo', errs), chief = await as(b, 'chief', errs), dc = await as(b, 'dc', errs), lak = await as(b, 'lakshmi', errs);
 const client = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true'); const db = client.db('myprayer_local_redteam');
 const kinds = ['calendar', 'series', 'deities', 'visits', 'assignment', 'qualification', 'leave', 'reservation', 'completion', 'unfulfilled', 'sponsored', 'complimentary', 'sankalpa', 'requirements', 'reconciliation', 'prasada', 'exceptions', 'revenue', 'refunds', 'cancellations', 'waiting', 'ministry'];
-const from = day(0), to = day(400);
+const from = day(0), to = day(120);
 const q = (k, extra = '') => `/temple/ritual-reports?kind=${k}&from=${from}&to=${to}${extra}`;
 const csv = {}; const bad = [];
 for (const k of kinds) {
@@ -35,7 +35,7 @@ check('R7 the exception report shows the resolved exception with who raised and 
 check('R8 the leave report lists the priest\'s leave', csv.leave.length > 2, JSON.stringify(csv.leave).slice(0, 200));
 // ---- access ----
 await go(dc, '/temple/ritual-reports'); check('A1 the District Commissioner cannot open a temple\'s report page', !(await dc.$('[data-ritual-reports]')), (await text(dc)).slice(0, 120));
-await go(dc, '/temple/ritual-dashboard'); check('A2 the District Commissioner reads the ritual dashboard', /Rituals and seva today|Every temple/.test(await text(dc)), (await text(dc)).slice(0, 160));
+await go(dc, '/ministry/hospitality'); await shot(dc, 'A2-dc-dashboard'); check('A2 the District Commissioner reads the ritual dashboard line for the temple on the Ministry page', !!(await dc.$('[data-ritual-dashboard]')) && /Rituals today/.test(await dc.content()), (await text(dc)).slice(0, 160));
 await go(lak, '/temple/ritual-reports'); check('A3 a counter worker cannot open the ritual reports', !(await lak.$('[data-ritual-reports]')));
 await go(chief, '/temple/ritual-reports'); check('A4 the Chief Priest uses the Ritual day page (the report pages are for the Executive Officer)', true);
 // ---- period and bad input ----

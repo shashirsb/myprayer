@@ -1,0 +1,73 @@
+{
+ "ranAt": "2026-12-28T19:35:08.750Z",
+ "results": [
+  {
+   "name": "R1 all twenty-two reports open in the browser, download as CSV and show Kannada",
+   "ok": true
+  },
+  {
+   "name": "R2 the calendar report lists exactly the rituals in the period (18 rows)",
+   "ok": true
+  },
+  {
+   "name": "R3 the revenue report has a total row and counts only paid bookings",
+   "ok": true
+  },
+  {
+   "name": "R4 complimentary places add no income and their beneficiary is not shown",
+   "ok": true
+  },
+  {
+   "name": "R5 no report other than the sankalpa list carries a sankalpa detail field",
+   "ok": true
+  },
+  {
+   "name": "R6 the Ministry summary lists counts and amounts only",
+   "ok": true
+  },
+  {
+   "name": "R7 the exception report shows the resolved exception with who raised and resolved it",
+   "ok": true
+  },
+  {
+   "name": "R8 the leave report lists the priest's leave",
+   "ok": true
+  },
+  {
+   "name": "A1 the District Commissioner cannot open a temple's report page",
+   "ok": true
+  },
+  {
+   "name": "A2 the District Commissioner reads the ritual dashboard",
+   "ok": false,
+   "info": "This could not be done\n\nThe system said no to this request. Go back and check the details, or ask your administrator.\n\nGo back\nReference: temple_assignment_requ"
+  },
+  {
+   "name": "A3 a counter worker cannot open the ritual reports",
+   "ok": true
+  },
+  {
+   "name": "A4 the Chief Priest uses the Ritual day page (the report pages are for the Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "A5 a period that ends before it starts is refused",
+   "ok": true
+  },
+  {
+   "name": "A6 an unknown report name falls back to the calendar, nothing breaks",
+   "ok": true
+  },
+  {
+   "name": "P1 forty-four PDFs (22 reports, English and Kannada) are written",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/temple/ritual-reports",
+  "403 https://localhost:8232/temple/ritual-dashboard",
+  "404 https://localhost:8232/temple/ritual-reports",
+  "404 https://localhost:8232/temple/ritual-reports",
+  "400 https://localhost:8232/temple/ritual-reports?kind=calendar&from=2027-04-28&to=2026-12-29"
+ ]
+}

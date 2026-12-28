@@ -39,7 +39,8 @@ const n0 = (v: number) => String(v);
 const when = (o: RitualOccurrence) => o.day + ' ' + o.start;
 const stageOf = (o: RitualOccurrence) => o.status === 'cancelled' ? 'cancelled' : o.status === 'fulfilled' ? 'performed' : words(o.stage ?? 'scheduled');
 const orderOf = (d: RitualReportData, o: RitualOccurrence) => d.orders[o.id] ?? [];
-const paid = (d: RitualReportData, o: RitualOccurrence) => orderOf(d, o).filter(x => x.status === 'paid');
+// A booking whose refund has been asked for is no longer counted as paid (it shows under refunds); a refund that is later rejected puts it back.
+const paid = (d: RitualReportData, o: RitualOccurrence) => orderOf(d, o).filter(x => x.status === 'paid' && !x.refundId);
 const inRange = (d: RitualReportData) => d.occurrences.filter(o => o.day >= d.from && o.day <= d.to).sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.number.localeCompare(b.number));
 const numberOf = (d: RitualReportData, id: string) => d.occurrences.find(o => o.id === id)?.number ?? id;
 const outcomesOf = (d: RitualReportData, o: RitualOccurrence) => d.outcomes.filter(x => x.occurrenceId === o.id);
@@ -124,7 +125,7 @@ export function buildRitualReport(kind: RitualReportKind, d: RitualReportData): 
     }
     case 'revenue': {
       const by = new Map<string, { seva: string; sales: number; amount: number; refunded: number }>();
-      for (const o of occs) { const x = by.get(o.itemId) ?? { seva: o.itemName, sales: 0, amount: 0, refunded: 0 }; for (const s of orderOf(d, o)) { if (s.status === 'paid') { x.sales++; x.amount += s.amountMinor; } else if (s.status === 'refunded') x.refunded += s.amountMinor; } by.set(o.itemId, x); }
+      for (const o of occs) { const x = by.get(o.itemId) ?? { seva: o.itemName, sales: 0, amount: 0, refunded: 0 }; for (const s of orderOf(d, o)) { if (s.status === 'paid' && !s.refundId) { x.sales++; x.amount += s.amountMinor; } else if (s.status === 'refunded' || s.refundId) x.refunded += s.amountMinor; } by.set(o.itemId, x); }
       const l = [...by.values()].sort((a, b) => a.seva.localeCompare(b.seva));
       return rep('Money from paid seva bookings by seva. Places given without a charge or paid by a donation are not counted here.', [txt('Seva'), num('Paid bookings'), num('Amount'), num('Refunded')],
         l.map(x => [x.seva, n0(x.sales), inr(x.amount), inr(x.refunded)]), { total: ['Total', n0(sum(l, x => x.sales)), inr(sum(l, x => x.amount)), inr(sum(l, x => x.refunded))] });
@@ -197,7 +198,7 @@ export function buildRitualDash(d: RitualReportData): RitualDash {
   const inException = d.occurrences.filter(o => o.status === 'scheduled' && o.stage === 'exception').length, noPriest = upcoming.filter(o => !o.priestId).length;
   const seriesWaiting = d.series.filter(s => s.approval?.status === 'awaiting_eo').length, substitutionsWaiting = d.substitutions.filter(s => s.status === 'awaiting_approval').length, concessionsWaiting = d.concessions.filter(c => c.status === 'awaiting_approval').length;
   const past = d.occurrences.filter(o => o.status === 'fulfilled' && o.day >= d.today.slice(0, 8) + '01');
-  const unrecorded = sum(past, o => Math.max(0, (d.orders[o.id] ?? []).filter(x => x.status === 'paid').length - d.outcomes.filter(x => x.occurrenceId === o.id).length));
+  const unrecorded = sum(past, o => Math.max(0, (d.orders[o.id] ?? []).filter(x => x.status === 'paid' && !x.refundId).length - d.outcomes.filter(x => x.occurrenceId === o.id).length));
   const onLeave = d.leaves.filter(l => l.status === 'recorded' && l.fromDay <= d.today && l.toDay >= d.today).length;
   const ex: RitualDash['exceptions'] = [];
   if (inException) ex.push({ text: `${inException} ritual(s) are stopped by an exception`, who: 'Ritual lead', next: 'Settle each booking, then resolve the exception', link: '/temple/ritual-day' });

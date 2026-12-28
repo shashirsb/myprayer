@@ -8,7 +8,7 @@ for (const d of ['shots', 'evidence', 'pdf']) mkdirSync(OUT8 + d, { recursive: t
 export const shot = (p, n) => p.screenshot({ path: OUT8 + 'shots/' + n + '.png' });
 // The two employees the golden gets in Phase 8 (approved by ChatGPT): Chief Priest (ritual-lead) and Archaka (ritual-worker, the priest). Synthetic names only.
 export const people8 = {
-  chief: { name: 'Gopalakrishna Bhat', login: 'syn-gopalakrishna-bhat', mobile: '9000000081', temp: 'Saffron-Granite-Valley-4471!', pass: 'Tulsi-Marble-Harbor-9926!', roles: ['ritual-lead'] },
+  chief: { name: 'Gopalakrishna Bhat', login: 'syn-gopalakrishna-bhat', mobile: '9000000081', temp: 'Saffron-Granite-Valley-4471!', pass: 'Tulsi-Marble-Harbor-9926!', roles: ['rituals-administrator'] },
   archaka: { name: 'Narasimha Joshi', login: 'syn-narasimha-joshi', mobile: '9000000082', temp: 'Conch-Willow-Ember-6038!', pass: 'Bilva-Copper-Stream-2753!', roles: ['ritual-worker'] },
 };
 for (const [k, v] of Object.entries(people8)) { logins[k] = v.login; pw[k] = v.pass; }
