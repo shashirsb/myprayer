@@ -88,7 +88,8 @@ function stocktakes(v: View) {
       + form('/v1/stores/stocktakes/submit', 'stocktake-submit', hidden('stocktake', st.id), 'Send for approval') : '';
     const dec = st.status === 'submitted' && v.can.approve && ![st.openedBy, ...st.lines.flatMap(l => l.counts.map(c => c.by))].includes(v.personId)
       ? form('/v1/stores/stocktakes/decide', 'stocktake-approve', hidden('stocktake', st.id) + select('decision', 'Decision', [['approve', 'Approve the adjustments'], ['recount', 'Send back for a recount'], ['reject', 'Reject']]) + reason('Reason'), 'Record decision') : '';
-    return t + count + dec;
+    const history = `<p data-stocktake-history="${e(st.number)}">${chip(st.status === 'approved' ? 'Approved' : st.status === 'rejected' ? 'Rejected' : st.status === 'submitted' ? 'Waiting for approval' : 'Being counted', st.status === 'rejected' ? 'danger' : st.status === 'approved' ? 'ok' : 'warn')}${(st.decisions ?? []).map(d => ` · ${e(d.outcome)}: ${e(d.reason)}`).join('')}</p>`;
+    return history + t + count + dec;
   }).join('');
   return `<p>A stocktake fixes the book quantity of every batch in one store location at the moment it starts. Counters enter what is on the shelf, and any line can be counted again. A different person approves, and only then does the ledger change. Stock that moved after the start is not undone.</p>${open}${list || '<p class="work-empty">No stocktake yet.</p>'}`;
 }
