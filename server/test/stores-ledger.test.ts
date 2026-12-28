@@ -294,3 +294,10 @@ test('concurrency: two simultaneous issues of the same stock, two simultaneous c
   const [m1, m2] = await Promise.all([mk(1), mk(2)]);
   assert.deepEqual([m1.status, m2.status].sort(), [201, 409], m1.text + m2.text);
 });
+
+test('a form posts the purchase unit as an object keyed by position and it is kept like a list', async () => {
+  const { w } = await world();
+  const r = await w.h.request('/v1/stores/items', w.kitchen, { requestKey: w.next('itm'), code: 'OIL15', nameEn: 'Oil tin', category: 'Kitchen ingredients', baseUnit: 'ml', purchaseUnits: { 0: { name: 'tin15', factor: '15000' } } });
+  assert.equal(r.status, 201, r.text);
+  assert.deepEqual(r.json().item.purchaseUnits, [{ name: 'tin15', factor: 15000 }]);
+});

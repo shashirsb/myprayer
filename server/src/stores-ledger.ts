@@ -28,6 +28,8 @@ const codePat = /^[A-Z0-9][A-Z0-9-]{1,23}$/;
 const kannada = /[\u0C80-\u0CFF]/;
 const intIn = (v: unknown, min: number, max = storesPolicy.maxQuantity) => { const n = typeof v === 'number' ? v : typeof v === 'string' && /^\d{1,10}$/.test(v.trim()) ? Number(v) : NaN; return Number.isInteger(n) && n >= min && n <= max ? n : null; };
 
+// A form posts nested names such as purchaseUnits.0.name as an object keyed by position; an API client posts a list. Both mean the same list.
+function listOf(v: unknown): unknown[] { return Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).filter(k => /^\d{1,2}$/.test(k)).sort((a, b) => Number(a) - Number(b)).map(k => (v as Record<string, unknown>)[k]) : []; }
 // Exact purchase-unit conversion: a decimal purchase quantity (at most three decimals) times an integer factor must be a whole number of the base unit, never rounded.
 export function toBaseUnits(item: Pick<StoreItem, 'baseUnit' | 'purchaseUnits'>, unitName: string, quantity: string | number): { ok: true; base: number } | { ok: false; error: string } {
   const unit = item.purchaseUnits.find(u => u.name === unitName);
@@ -139,7 +141,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const baseUnit = (baseUnits as readonly string[]).includes(body.baseUnit as string) ? body.baseUnit as StoresUnit : null;
       const units: { name: string; factor: number }[] = [];
       let unitsBad = false;
-      for (const u of Array.isArray(body.purchaseUnits) ? body.purchaseUnits : []) {
+      for (const u of listOf(body.purchaseUnits)) {
         const name = text((u as Record<string, unknown>)?.name, 2, 24), factor = intIn((u as Record<string, unknown>)?.factor, 2, 1_000_000);
         if (!name || !factor || name === baseUnit || units.some(x => x.name === name)) unitsBad = true; else units.push({ name, factor });
       }
@@ -212,7 +214,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       await require(op, [P.approve], place, doc?.id, { initiatorPersonId: 'conversion:' + op.actor.personId, amountMinor: 0 });
       const units: { name: string; factor: number }[] = [];
       let bad = false;
-      for (const u of Array.isArray(body.purchaseUnits) ? body.purchaseUnits : []) {
+      for (const u of listOf(body.purchaseUnits)) {
         const name = text((u as Record<string, unknown>)?.name, 2, 24), factor = intIn((u as Record<string, unknown>)?.factor, 2, 1_000_000);
         if (!name || !factor || name === doc!.baseUnit || units.some(x => x.name === name)) bad = true; else units.push({ name, factor });
       }

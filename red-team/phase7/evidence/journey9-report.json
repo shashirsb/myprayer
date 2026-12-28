@@ -1,0 +1,118 @@
+{
+ "ranAt": "2026-12-27T23:47:43.599Z",
+ "results": [
+  {
+   "name": "A1 two deliveries of the same item are bought at 40 paise and 46 paise a gram and counted in",
+   "ok": true
+  },
+  {
+   "name": "A2 the valuation report lists the item with 15,000 g on hand, cost known for all of it",
+   "ok": true
+  },
+  {
+   "name": "A3 the weighted-average cost is 42 paise a gram (₹0.42) and the value is ₹6,300.00 in whole paise",
+   "ok": true
+  },
+  {
+   "name": "A4 the Storekeeper issues 3,000 g to the kitchen",
+   "ok": true
+  },
+  {
+   "name": "A5 after the issue the average is unchanged and the value falls to 12,000 g × 42 paise = ₹5,040.00",
+   "ok": true
+  },
+  {
+   "name": "A6 a supplier return leaves the average at 42 paise and the value is 11,500 g × 42 = ₹4,830.00",
+   "ok": true
+  },
+  {
+   "name": "A7 the report on screen shows the same row as the CSV",
+   "ok": true
+  },
+  {
+   "name": "A8 stock recognised from before Stores with no known cost keeps the whole valuation incomplete, never valued at zero",
+   "ok": true
+  },
+  {
+   "name": "B1 the ledger offers to record a cost for a lot that has none",
+   "ok": true
+  },
+  {
+   "name": "B2 the person who recognised the stock cannot record its cost",
+   "ok": true
+  },
+  {
+   "name": "B3 a different approver records the cost of the opening lot",
+   "ok": true
+  },
+  {
+   "name": "B4 the quantity with a known cost rose by exactly the recorded lot and the unknown quantity fell by the same amount",
+   "ok": true
+  },
+  {
+   "name": "C1 the Storekeeper dispatches 2,000 g to the annex: it is in transit",
+   "ok": true
+  },
+  {
+   "name": "C2 total stock of the item has not risen while the transfer is in transit",
+   "ok": true
+  },
+  {
+   "name": "C3 the sender is not offered the receive form for their own transfer",
+   "ok": true
+  },
+  {
+   "name": "C4 a different storekeeper (the Module Administrator) acknowledges 1,800 g of the 2,000 g that left",
+   "ok": true
+  },
+  {
+   "name": "C5 the transfer is a discrepancy with 200 g still unaccounted for",
+   "ok": true
+  },
+  {
+   "name": "C6 a second acknowledgement of the same transfer is refused",
+   "ok": true
+  },
+  {
+   "name": "C7 total stock still has not risen, the missing 200 g is still counted at the sender",
+   "ok": true
+  },
+  {
+   "name": "C8 the receiver is not offered the settlement form",
+   "ok": true
+  },
+  {
+   "name": "C9 the Executive Officer settles the difference as a loss in transit",
+   "ok": true
+  },
+  {
+   "name": "C10 the 200 g is written off: total falls by exactly 200 g, never rises",
+   "ok": true
+  },
+  {
+   "name": "C11 the lot still reconciles after the transfer and the write-off",
+   "ok": true
+  },
+  {
+   "name": "C12 the receiver refuses a transfer: the stock goes back to the sender, total unchanged",
+   "ok": true
+  },
+  {
+   "name": "C13 the sender calls back a transfer that has not arrived: stock returns, total unchanged",
+   "ok": true
+  },
+  {
+   "name": "C14 a transfer already cancelled cannot be received",
+   "ok": true
+  },
+  {
+   "name": "C15 every lot reconciles after all transfers",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/stores/opening/cost",
+  "409 https://localhost:8232/v1/stores/transfers/receive",
+  "409 https://localhost:8232/v1/stores/transfers/receive"
+ ]
+}

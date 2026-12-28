@@ -1,0 +1,92 @@
+{
+ "ranAt": "2026-12-28T00:23:24.712Z",
+ "results": [
+  {
+   "name": "A1 the Storekeeper proposes a catalogue item with a 25 kg bag on the catalogue page",
+   "ok": true
+  },
+  {
+   "name": "A2 the item waits for approval and shows \"1 bag25 = 25000 g\"",
+   "ok": true
+  },
+  {
+   "name": "A3 the page shows the conversion in words",
+   "ok": true
+  },
+  {
+   "name": "A4 the proposer cannot approve the item",
+   "ok": true
+  },
+  {
+   "name": "A5 the Executive Officer approves it on the page",
+   "ok": true
+  },
+  {
+   "name": "A6 2 bags are exactly 50,000 g, half a bag 12,500 g",
+   "ok": true
+  },
+  {
+   "name": "A7 a quantity that is not a whole number of grams, or an unknown unit, is refused and never rounded",
+   "ok": true
+  },
+  {
+   "name": "A8 a changed bag size applies from now (2 bags = 52,000 g) and the earlier factor stays in the history",
+   "ok": true
+  },
+  {
+   "name": "A9 the Storekeeper cannot change the conversion",
+   "ok": true
+  },
+  {
+   "name": "B1 three batches of one ingredient arrive out of date order (day 40, 10, 25)",
+   "ok": true
+  },
+  {
+   "name": "B2 the Kitchen In-Charge plans 20 portions needing 100 g each: 2,000 g",
+   "ok": true
+  },
+  {
+   "name": "B3 the Kitchen In-Charge asks stores for the ingredients of the plan on the page",
+   "ok": true
+  },
+  {
+   "name": "B4 the Storekeeper reserves on the page",
+   "ok": true
+  },
+  {
+   "name": "B5 the reservation takes the earliest expiry first: all 1,000 g of the day-10 batch, then 1,000 g of the day-25 batch, nothing from the day-40 batch",
+   "ok": true
+  },
+  {
+   "name": "B6 the lot that was not reserved stays fully available and the reserved lot shows 1,000 g reserved",
+   "ok": true
+  },
+  {
+   "name": "B7 the Storekeeper issues the day-10 batch to the kitchen on the page",
+   "ok": true
+  },
+  {
+   "name": "B8 that batch is now empty in stores, nothing reserved, and the books balance",
+   "ok": true
+  },
+  {
+   "name": "B9 issuing more than the batch holds is refused",
+   "ok": true
+  },
+  {
+   "name": "B10 a second plan needing 3,000 g finds only the 1,000 g not held for the first plan and reserves just that (the day-25 batch stays held), saying \"partly available\"",
+   "ok": true
+  },
+  {
+   "name": "B11 every batch still reconciles after reserve, issue and partial reserve",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/stores/items/decide",
+  "400 https://localhost:8232/v1/stores/convert?item=b8f42d9a-6667-48ff-9d0d-718339119751&unit=bag25&quantity=0.0001",
+  "400 https://localhost:8232/v1/stores/convert?item=b8f42d9a-6667-48ff-9d0d-718339119751&unit=crate&quantity=1",
+  "403 https://localhost:8232/v1/stores/items/conversion",
+  "409 https://localhost:8232/v1/stores/issues"
+ ]
+}

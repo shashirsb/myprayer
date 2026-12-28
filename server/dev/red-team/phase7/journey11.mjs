@@ -1,0 +1,75 @@
+// Red Team Phase 7 round 2, journey 11 (browser, golden temple): purchase-unit conversion and first-expiring-first-out across several batches (J14).
+// A catalogue item with a bag of 25 kg is proposed and approved on the page; the conversion is exact and refuses fractions of a gram; a change of the bag size keeps the earlier history.
+// Three batches of one ingredient arrive out of date order; a planned meal's material request reserves and issues from the earliest expiry first, a short stock reserves only part, and every lot still reconciles.
+import { launch, as, mkCheck, go, watch, errs, finish, submitForm, okPost, day, shot as shot0 } from './lib7.mjs';
+import { api, kit, formAt } from './lib7b.mjs';
+const check = mkCheck('p7j11'); const shot = (p, n) => shot0(p, 'p7j11-' + n);
+const posts = []; const b = await launch();
+const eo = await as(b, 'eo', errs), pr = await as(b, 'prakash', errs), sunita = await as(b, 'sunita', errs), kiran = await as(b, 'kiran', errs), arjun = await as(b, 'arjun', errs);
+for (const p of [eo, pr, sunita, kiran, arjun]) watch(p, posts);
+const sfx = Date.now().toString(36).slice(-5), K = n => `p7j11-${sfx}-${n}-0001`;
+const k = kit({ pr, eo, sunita, kiran }, sfx);
+const stores = async () => (await api(eo, '/v1/stores')).json;
+let r;
+// A. purchase-unit conversion
+const code = 'RICE' + sfx.toUpperCase();
+await go(sunita, '/temple/stores/ledger'); await shot(sunita, 'A0-catalogue');
+r = await submitForm(sunita, posts, 'item-propose', { code, nameEn: 'Sona rice ' + sfx, category: 'Kitchen ingredients', baseUnit: 'g', 'purchaseUnits.0.name': 'bag25', 'purchaseUnits.0.factor': 25000, minQty: 5000 }, { wait: 3000 });
+check('A1 the Storekeeper proposes a catalogue item with a 25 kg bag on the catalogue page', okPost(r, /stores\/items/), JSON.stringify(r).slice(0, 400));
+let item = ((await api(eo, '/v1/stores/ledger')).json.items ?? []).find(i => i.code === code);
+check('A2 the item waits for approval and shows "1 bag25 = 25000 g"', item?.status === 'pending', JSON.stringify(item).slice(0, 200));
+await go(sunita, '/temple/stores/ledger');
+check('A3 the page shows the conversion in words', /1 bag25 = 25000 g/.test(await sunita.evaluate(() => document.body.textContent)));
+r = await api(sunita, '/v1/stores/items/decide', { item: item.id, decision: 'approve', reason: 'Self approval attempt' });
+check('A4 the proposer cannot approve the item', r.status === 403 || r.status === 409, JSON.stringify(r).slice(0, 200));
+await go(eo, '/temple/stores/ledger'); r = await submitForm(eo, posts, 'item-approve', { reason: 'Checked the bag size on the supplier note (synthetic)' }, { wait: 2500, nth: await formAt(eo, 'item-approve', new RegExp(code)) });
+check('A5 the Executive Officer approves it on the page', okPost(r, /items\/decide/), JSON.stringify(r).slice(0, 300));
+const conv = async (unit, qty) => (await api(sunita, `/v1/stores/convert?item=${item.id}&unit=${unit}&quantity=${qty}`)).json;
+const c1 = await conv('bag25', '2'), c2 = await conv('bag25', '0.5'), c3 = await conv('bag25', '0.0001'), c4 = await conv('crate', '1');
+check('A6 2 bags are exactly 50,000 g, half a bag 12,500 g', c1.base === 50000 && c2.base === 12500, JSON.stringify([c1, c2]));
+check('A7 a quantity that is not a whole number of grams, or an unknown unit, is refused and never rounded', !!c3.error && !!c4.error && c3.base === undefined, JSON.stringify([c3, c4]));
+r = await api(eo, '/v1/stores/items/conversion', { item: item.id, purchaseUnits: [{ name: 'bag25', factor: 26000 }], reason: 'Supplier now packs 26 kg bags (synthetic)' });
+const c5 = await conv('bag25', '2'); item = ((await api(eo, '/v1/stores/ledger')).json.items ?? []).find(i => i.code === code);
+check('A8 a changed bag size applies from now (2 bags = 52,000 g) and the earlier factor stays in the history', c5.base === 52000 && item.conversionHistory.length === 2 && item.conversionHistory[0].purchaseUnits[0].factor === 25000, JSON.stringify([r.status, c5, item.conversionHistory]));
+r = await api(sunita, '/v1/stores/items/conversion', { item: item.id, purchaseUnits: [{ name: 'bag25', factor: 1 }], reason: 'Storekeeper change attempt' });
+check('A9 the Storekeeper cannot change the conversion', r.status === 403, JSON.stringify(r).slice(0, 200));
+// B. first-expiring-first-out across three batches
+const sugar = await k.ingredient('Jaggery');
+const lA = await k.deliver(sugar, { qty: 1000, rate: '0.06', lot: 'JG-' + sfx + '-A', expiry: day(40) });
+const lB = await k.deliver(sugar, { qty: 1000, rate: '0.07', lot: 'JG-' + sfx + '-B', expiry: day(10) });
+const lC = await k.deliver(sugar, { qty: 1000, rate: '0.08', lot: 'JG-' + sfx + '-C', expiry: day(25) });
+check('B1 three batches of one ingredient arrive out of date order (day 40, 10, 25)', !!lA.storesLotId && !!lB.storesLotId && !!lC.storesLotId);
+const off = (await api(arjun, '/v1/prasada/offerings', { code: 'FEF' + sfx.toUpperCase(), name: 'FEFO sweet ' + sfx, kind: 'prasada', unit: 'box', charge: 'free', serviceClass: 'free_prasada', perReservationLimit: 4 })).json.offering;
+const slot = (await api(arjun, '/v1/prasada/slots', { offering: off.id, date: day(1), start: '05:00', end: '06:00', capacity: 40 })).json.slot;
+const plan = (await api(kiran, '/v1/kitchen/plans', { slot: slot.id, shift: 'midday', plannedQty: 20, menu: [{ ingredient: sugar.id, perUnit: 100 }] })).json.plan;
+check('B2 the Kitchen In-Charge plans 20 portions needing 100 g each: 2,000 g', !!plan, JSON.stringify(plan).slice(0, 200));
+await go(kiran, '/temple/stores/ledger'); await shot(kiran, 'B2-material-form');
+r = await submitForm(kiran, posts, 'material-create', { plan: { text: 'FEFO sweet ' + sfx } }, { wait: 3000 });
+check('B3 the Kitchen In-Charge asks stores for the ingredients of the plan on the page', okPost(r, /stores\/material/), JSON.stringify(r).slice(0, 300));
+await go(sunita, '/temple/stores/ledger');
+const mr = ((await api(sunita, '/v1/stores/ledger')).json.requests ?? []).find(m => m.planId === plan.id || m.lines?.some(l => l.ingredientId === sugar.id));
+r = await submitForm(sunita, posts, 'material-reserve', {}, { wait: 3000, nth: await formAt(sunita, 'material-reserve', new RegExp('FEFO sweet ' + sfx)) });
+check('B4 the Storekeeper reserves on the page', okPost(r, /material\/reserve/), JSON.stringify(r).slice(0, 300));
+const mr2 = ((await api(sunita, '/v1/stores/ledger')).json.requests ?? []).find(m => m.id === mr?.id);
+const res = mr2?.lines[0].reserved ?? [];
+check('B5 the reservation takes the earliest expiry first: all 1,000 g of the day-10 batch, then 1,000 g of the day-25 batch, nothing from the day-40 batch', res.length === 2 && res[0].supplierLot === 'JG-' + sfx + '-B' && res[0].quantity === 1000 && res[1].supplierLot === 'JG-' + sfx + '-C' && res[1].quantity === 1000, JSON.stringify(res));
+const s0 = await stores(); const A = s0.recon.find(x => x.lot.id === lA.storesLotId), B = s0.recon.find(x => x.lot.id === lB.storesLotId);
+check('B6 the lot that was not reserved stays fully available and the reserved lot shows 1,000 g reserved', (A.lot.reservedQty ?? 0) === 0 && B.lot.reservedQty === 1000, JSON.stringify([A.lot.reservedQty, B.lot.reservedQty]));
+await go(sunita, '/temple/stores/ledger');
+r = await submitForm(sunita, posts, 'material-issue', { quantity: 1000 }, { wait: 3000, nth: await formAt(sunita, 'material-issue', new RegExp('JG-' + sfx + '-B')) });
+check('B7 the Storekeeper issues the day-10 batch to the kitchen on the page', okPost(r, /stores\/issues/), JSON.stringify(r).slice(0, 300));
+const ki = async () => (await api(kiran, '/v1/kitchen')).json;
+const s1 = await stores(), B1 = s1.recon.find(x => x.lot.id === lB.storesLotId);
+check('B8 that batch is now empty in stores, nothing reserved, and the books balance', B1.lot.onHand === 0 && (B1.lot.reservedQty ?? 0) === 0 && B1.ok !== false, JSON.stringify([B1.lot.onHand, B1.lot.reservedQty, B1.ok]));
+r = await api(sunita, '/v1/stores/issues', { storesLot: lC.storesLotId, requestKey: K('over'), quantity: 5000, destination: 'kitchen' });
+check('B9 issuing more than the batch holds is refused', r.status === 409 || r.status === 400, JSON.stringify(r).slice(0, 200));
+// short stock: a second plan needing more than what is free reserves only part
+const plan2 = (await api(kiran, '/v1/kitchen/plans', { slot: (await api(arjun, '/v1/prasada/slots', { offering: off.id, date: day(1), start: '07:00', end: '08:00', capacity: 40 })).json.slot.id, shift: 'midday', plannedQty: 30, menu: [{ ingredient: sugar.id, perUnit: 100 }] })).json.plan;
+await go(kiran, '/temple/stores/ledger'); r = await submitForm(kiran, posts, 'material-create', { plan: { text: 'FEFO sweet ' + sfx + ' · ' + day(1) + ' · 30' } }, { wait: 3000 });
+const mr3 = ((await api(sunita, '/v1/stores/ledger')).json.requests ?? []).find(m => m.id !== mr?.id && m.lines?.some(l => l.ingredientId === sugar.id));
+const rv = await api(sunita, '/v1/stores/material/reserve', { materialRequest: mr3?.id });
+const free = (await stores()).recon.filter(x => [lA.storesLotId, lC.storesLotId].includes(x.lot.id)).reduce((a, x) => a + x.lot.onHand - (x.lot.reservedQty ?? 0), 0);
+check('B10 a second plan needing 3,000 g finds only the 1,000 g not held for the first plan and reserves just that (the day-25 batch stays held), saying "partly available"', rv.status === 200 && rv.json.availability?.[0]?.status === 'partly_available' && rv.json.availability[0].reserved === 1000, JSON.stringify([rv.status, rv.json.availability, free]));
+const s2 = await stores();
+check('B11 every batch still reconciles after reserve, issue and partial reserve', s2.recon.filter(x => [lA.storesLotId, lB.storesLotId, lC.storesLotId].includes(x.lot.id)).every(x => x.ok !== false), JSON.stringify(s2.recon.filter(x => x.ok === false).length));
+await finish(b, 'p7j11', posts);
