@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-28T07:18:35.467Z",
+ "ranAt": "2026-12-28T11:37:54.890Z",
  "results": [
   {
    "name": "A1 the Storekeeper proposes a catalogue item with a 25 kg bag on the catalogue page",
@@ -84,8 +84,8 @@
  ],
  "errors": [
   "403 https://localhost:8232/v1/stores/items/decide",
-  "400 https://localhost:8232/v1/stores/convert?item=66a5c3b7-e0bb-48a9-8177-b2c2fba412ac&unit=bag25&quantity=0.0001",
-  "400 https://localhost:8232/v1/stores/convert?item=66a5c3b7-e0bb-48a9-8177-b2c2fba412ac&unit=crate&quantity=1",
+  "400 https://localhost:8232/v1/stores/convert?item=8eb28e9d-d1fe-475e-b085-09762f2d53c8&unit=bag25&quantity=0.0001",
+  "400 https://localhost:8232/v1/stores/convert?item=8eb28e9d-d1fe-475e-b085-09762f2d53c8&unit=crate&quantity=1",
   "403 https://localhost:8232/v1/stores/items/conversion",
   "409 https://localhost:8232/v1/stores/issues"
  ]
