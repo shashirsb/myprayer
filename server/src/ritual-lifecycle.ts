@@ -65,6 +65,9 @@ export function makeRitualLifecycle(store: HospitalityStore, access: FundAccess,
       const cutoffRaw = body.cutoffMinutes, cutoff = cutoffRaw === undefined || cutoffRaw === '' || cutoffRaw === null ? 0 : typeof cutoffRaw === 'number' ? cutoffRaw : /^\d{1,5}$/.test(String(cutoffRaw).trim()) ? Number(String(cutoffRaw).trim()) : NaN;
       if (!Number.isInteger(cutoff) || cutoff < 0 || cutoff > 14 * 24 * 60) return refuse(op, 'invalid_cutoff', 400, place, o.id, { ...facts(o), field: 'cutoffMinutes' });
       if (!options.bookings) return refuse(op, 'booking_link_unavailable', 409, place, o.id, facts(o));
+      // A recurring or festival series takes devotee bookings only once the Executive Officer has approved it.
+      const series = await store.get('ritualSeries', o.seriesId);
+      if (series?.approval && series.approval.status !== 'approved') return refuse(op, series.approval.status === 'rejected' ? 'series_rejected' : 'series_awaiting_approval', 409, place, o.id, { ...facts(o), series: series.number });
       return guarded(op, place, o.id, async tx => {
         await activeIn(tx, o.institution, 'rituals');
         const fresh = (await tx.get('ritualOccurrences', o.id))!;
@@ -182,6 +185,39 @@ export function makeRitualLifecycle(store: HospitalityStore, access: FundAccess,
         await tx.append(event(op, 'allowed', place, fresh.id, { ...facts(fresh), booking: bookingId!, order: mine.orderId, outcome: outcome!, quantity: mine.quantity }));
         return { outcome: doc, replayed: false };
       });
+    },
+
+    // ---- 4b. The Executive Officer approves or rejects a recurring or festival series (until then its occurrences take no bookings). ----
+    async decideSeries(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ritual.series.decide');
+      const s0 = typeof body.series === 'string' && uuidPattern.test(body.series) ? await store.get('ritualSeries', body.series) : null;
+      const place = s0 ? { id: s0.institution, jurisdiction: s0.jurisdiction } : undefined;
+      await require(op, [...P.read], place ?? null, typeof body.series === 'string' ? body.series.slice(0, 64) : undefined);
+      const requestKey = keyOf(body), decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null, reason = text(body.reason, 5, 250);
+      const bad = !s0 ? 'series_not_found' : !requestKey ? 'request_key_required' : !decision ? 'invalid_decision' : !reason ? 'reason_required' : null;
+      if (bad || !s0 || !place) return refuse(op, bad ?? 'series_not_found', bad === 'series_not_found' ? 404 : 400, place, s0?.id, { field: bad ?? 'series' });
+      if (op.actor.assignment?.role !== 'executive-officer') return refuse(op, 'executive_officer_only', 403, place, s0.id, { series: s0.number });
+      return guarded(op, place, s0.id, async tx => {
+        const s = (await tx.get('ritualSeries', s0.id))!;
+        if (s.versions?.some(v => v.action === decision + 'd' && v.reason === reason && v.by === op.actor.personId)) return { series: s, replayed: true };
+        if (!s.approval) throw new Refusal('series_needs_no_approval', 409, { series: s.number });
+        if (s.approval.status !== 'awaiting_eo') throw new Refusal('series_already_decided', 409, { series: s.number, status: s.approval.status });
+        const iso = op.at.toISOString();
+        const set = { approval: { status: decision === 'approve' ? 'approved' as const : 'rejected' as const, by: op.actor.personId, at: iso, reason: reason! },
+          versions: [...(s.versions ?? []), { n: (s.versions?.length ?? 0) + 1, at: iso, by: op.actor.personId, action: decision + 'd', reason: reason! }] };
+        if (!await tx.update('ritualSeries', s.id, {}, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, s.id, { series: s.number, decision: decision!, reason: reason!, occurrences: s.occurrenceIds.length }));
+        return { series: { ...s, ...set }, replayed: false };
+      });
+    },
+    async pendingSeries(session: string) {
+      const op = await operation(session, 'ritual.series.read');
+      const place = op.actor.assignment?.institution ? { id: op.actor.assignment.institution, jurisdiction: op.actor.assignment.jurisdiction } : undefined;
+      await require(op, [P.schedule, ...P.read], place ?? null, undefined);
+      if (!place) return refuse(op, 'assignment_required', 400, undefined, undefined);
+      const all = (await store.find('ritualSeries', { institution: place.id }, 2000)).filter(s => s.approval).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return { series: all.map(s => ({ id: s.id, number: s.number, seva: s.itemName, repeat: s.repeat, startDay: s.startDay, until: s.until, occurrences: s.occurrenceIds.length, approval: s.approval, versions: s.versions ?? [], createdBy: s.createdBy })),
+        awaiting: all.filter(s => s.approval?.status === 'awaiting_eo').length, canDecide: op.actor.assignment?.role === 'executive-officer' };
     },
 
     // ---- 5. Who booked and what happened: counts and booking references only (no devotee details). ----

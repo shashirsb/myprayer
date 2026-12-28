@@ -341,6 +341,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/concession/decide': async (h, s, b) => ok(200, await h.ritualConcessions.decide(s, b)),
   '/v1/rituals/concession/cancel': async (h, s, b) => ok(200, await h.ritualConcessions.cancel(s, b)),
   '/v1/rituals/concession/complete': async (h, s, b) => ok(200, await h.ritualConcessions.complete(s, b)),
+  '/v1/rituals/series/decide': async (h, s, b) => ok(200, await h.ritualLifecycle.decideSeries(s, b)),
   '/v1/rituals/prasada/grant': async (h, s, b) => { const r = await h.ritualPrasada.grant(s, b); return ok(r.replayed ? 200 : 201, r); },
   '/v1/rituals/prasada/release': async (h, s, b) => ok(200, await h.ritualPrasada.release(s, b)),
   '/v1/rituals/prasada/cancel': async (h, s, b) => ok(200, await h.ritualPrasada.cancel(s, b)),

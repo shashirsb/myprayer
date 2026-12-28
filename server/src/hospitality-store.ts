@@ -594,6 +594,10 @@ export type RitualSeries = {
   itemId: string; itemName: string; repeat: 'once' | 'daily' | 'weekly' | 'festival' | 'tithi'; startDay: string; until: string; weekdays: number[]; start: string; durationMinutes: number;
   festival?: string; tithi?: string; provenance?: Omit<RitualCalendarRef, 'entryRef' | 'festival' | 'tithi'> & { entryRefs: string[]; title: string; publisher: string };
   location?: string; occurrenceIds: string[]; skipped: { day: string; reason: string }[]; createdBy: string; createdRole: string; createdAt: string; policy: AppliedPolicy; synthetic?: boolean;
+  // Phase 8: a recurring or festival series needs the Executive Officer's approval before its occurrences take devotee bookings (an Executive Officer's own series is approved at once, marked
+  // auto; a single date needs none). Absent = a series made before this rule. `versions` is the history of the series' decisions.
+  approval?: { status: 'awaiting_eo' | 'approved' | 'rejected'; by?: string; at?: string; reason?: string; auto?: boolean };
+  versions?: { n: number; at: string; by: string; action: string; reason?: string }[];
 };
 // One temple calendar day (`key` = temple:day): the temple's blackout for that day, if any. Every scheduling write and every blackout write
 // on the day changes its version, so a blackout and a new occurrence on the same day can never both commit.

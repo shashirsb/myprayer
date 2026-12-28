@@ -572,7 +572,9 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         const series: RitualSeries = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number: sn.number, seq: sn.seq, requestKey: requestKey!, fingerprint: print,
           itemId: item.id, itemName: item.name, repeat: repeat!, startDay: startDay!, until: until!, weekdays: weekdays as number[], start: start!, durationMinutes: duration!,
           ...(festival ? { festival } : {}), ...(tithi ? { tithi } : {}), ...(provenance ? { provenance } : {}),
-          ...(location ? { location } : {}), occurrenceIds: [], skipped, createdBy: me, createdRole: op.actor.assignment!.role, createdAt: iso, policy: policyRef(eff), ...synthetic(op) };
+          ...(location ? { location } : {}), occurrenceIds: [], skipped, createdBy: me, createdRole: op.actor.assignment!.role, createdAt: iso, policy: policyRef(eff), ...synthetic(op),
+          ...(repeat !== 'once' ? { approval: op.actor.assignment!.role === 'executive-officer' ? { status: 'approved' as const, by: me, at: iso, auto: true } : { status: 'awaiting_eo' as const } } : {}),
+          versions: [{ n: 1, at: iso, by: me, action: 'created' }] };
         const occurrences: RitualOccurrence[] = [];
         for (const [i, { day }] of kept.entries()) {
           const n = await numberFor(tx, temple.id, 'RIT');
