@@ -90,6 +90,8 @@ import { stayReportCsv, stayReportKinds, isStayReportKind, translateStayReport, 
 import { foodDashHtml, foodReportCsv, foodReportKinds, isFoodReportKind, translateFoodReport } from './food-reports.ts';
 import { storesDashHtml, storesReportCsv, storesReportKinds, storesReportKn, isStoresReportKind, translateStoresReport } from './stores-reports.ts';
 import type { StoresReportKind } from './stores-reports.ts';
+import { ritualDashHtml, ritualReportCsv, ritualReportKinds, ritualReportKn, isRitualReportKind, translateRitualReport } from './ritual-reports.ts';
+import type { RitualReportKind } from './ritual-reports.ts';
 import type { FoodReportKind } from './food-reports.ts';
 import type { StayReportKind } from './stay-reports.ts';
 import type { FundReportKind } from './fund-reports.ts';
@@ -2124,6 +2126,49 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             `<p class="report-downloads"><a class="btn btn-secondary" href="/temple/stores-reports?kind=${kind}&from=${from}&to=${to}${kn ? '' : '&lang=kn'}" data-stores-report-lang>${kn ? 'English' : 'ಕನ್ನಡ'}</a> <a class="btn" href="/temple/stores-reports?${qs}&format=print" data-stores-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/stores-reports?${qs}&format=csv" data-stores-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
           return page(panel({ id: 'page-title', title: kn ? 'ಖರೀದಿ ಮತ್ತು ದಾಸ್ತಾನು ವರದಿಗಳು' : 'Procurement and stores reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
         }
+        // Stores dashboard (Phase 8): what the Executive Officer looks at today, with who acts on each exception. The District Commissioner sees the same cards for every temple on the Ministry hospitality page.
+        if (a === 'ritual-dashboard' && !b && !c) {
+          if (!hospitality || !caps.reports) return notFound();
+          const dash = await hospitality.reports.ritualDashboard(session);
+          return page(panel({ id: 'page-title', title: 'Calendar, rituals and seva today', subtitle: dash.level === 'jurisdiction' ? 'Every temple in your district' : dash.temples[0]?.name ?? '', close: '/temple', back: '/temple/reports', backLabel: 'Reports today',
+            body: `<div data-ritual-dashboard>${ritualDashHtml(dash.temples) || '<p class="muted">No temple here runs Calendar and rituals yet.</p>'}<p><a class="btn" href="/temple/ritual-reports">Calendar, rituals and seva reports</a></p></div>` }));
+        }
+        // Calendar, rituals and seva reports (Red Team Phase 8): twenty-two read-only reports, a period filter, CSV and an A4 print with the temple's logo, header, footer and page numbers.
+        if (a === 'ritual-reports' && !b && !c) {
+          if (!hospitality || !caps.reports) return notFound();
+          const kind = isRitualReportKind(query.get('kind')) ? query.get('kind') as RitualReportKind : 'calendar';
+          const istDayOf = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+          const realDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+          const today = istDayOf(new Date());
+          const to = realDay(query.get('to')) ? query.get('to')! : today, from = realDay(query.get('from')) ? query.get('from')! : to.slice(0, 8) + '01';
+          if (from > to || Date.parse(to) - Date.parse(from) > 366 * 86400e3) throw new AccessError(400, 'invalid_period');
+          const { report: english, data, by } = await hospitality.reports.ritualReport(session, kind, from, to);
+          const kn = query.get('lang') === 'kn';
+          const report = kn ? translateRitualReport(english) : english;
+          const qs = `kind=${kind}&from=${from}&to=${to}${kn ? '&lang=kn' : ''}`;
+          if (query.get('format') === 'csv') {
+            res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="rituals-${kind}-${from}-to-${to}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(ritualReportCsv(english, data));
+          }
+          const cell = (v: string, num?: boolean) => `<td${num ? ' class="n"' : ''}>${escapeHtml(v)}</td>`;
+          const table = report.rows.length ? `<div class="table-wrap"><table class="report-table" data-ritual-report-table="${kind}"><thead><tr>${report.columns.map(c => `<th scope="col"${c.num ? ' class="n"' : ''}>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>` +
+            report.rows.map((r, ri) => `<tr>${r.map((v, i) => i === 0 ? `<th scope="row">${report.links?.[ri] ? `<a href="${escapeHtml(report.links[ri]!)}" data-ritual-report-open>${escapeHtml(v)}</a>` : escapeHtml(v)}</th>` : cell(v, report.columns[i]?.num)).join('')}</tr>`).join('') + '</tbody>' +
+            (report.total ? `<tfoot><tr class="report-total">${report.total.map((v, i) => i === 0 ? `<th scope="row">${escapeHtml(v)}</th>` : cell(v, report.columns[i]?.num)).join('')}</tr></tfoot>` : '') + '</table></div>' : `<p class="muted" data-ritual-report-empty>${escapeHtml(report.empty)}</p>`;
+          const generated = new Date(data.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+          if (query.get('format') === 'print') {
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+            return res.end(`<!doctype html><html lang="${kn ? 'kn' : 'en'}"><head><meta charset="utf-8"><title>${escapeHtml(report.title)} · ${escapeHtml(data.temple.name)}</title><link rel="stylesheet" href="/staff/report-print.css"></head><body data-report-print data-ritual-report-print="${kind}">` +
+              `<p class="bar"><button type="button" data-print>Print or save as PDF</button></p>` +
+              `<header><img src="/temple/logo" alt="" width="56" height="56"><div><p class="kn">ಕರ್ನಾಟಕ ಸರ್ಕಾರ · ಹಿಂದೂ ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು ಮತ್ತು ಧರ್ಮಾದಾಯ ದತ್ತಿಗಳ ಇಲಾಖೆ</p><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</p><p>Period ${escapeHtml(from)} to ${escapeHtml(to)} · Prepared by ${escapeHtml(by)} · ${escapeHtml(generated)}</p><p class="muted">${escapeHtml(report.lead)}</p></div></header>` +
+              table + `<p class="muted">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+              `<footer class="foot"><span>${escapeHtml(data.temple.name)} · ${escapeHtml(data.temple.registryCode)}</span><span>Synthetic demonstration data where marked</span></footer><script src="/staff/report-print.js"></script></body></html>`);
+          }
+          const tabs = ritualReportKinds.map(k => `<a class="chip${k[0] === kind ? ' on' : ''}" href="/temple/ritual-reports?kind=${k[0]}&from=${from}&to=${to}${kn ? '&lang=kn' : ''}"${k[0] === kind ? ' aria-current="page"' : ''}>${escapeHtml(kn ? (ritualReportKn[k[1]] ?? k[1]) : k[1])}</a>`).join(' ');
+          const filter = `<form method="get" action="/temple/ritual-reports" class="filters" data-ritual-report-period><input type="hidden" name="kind" value="${kind}"><label>From <input type="date" name="from" value="${from}" required></label><label>To <input type="date" name="to" value="${to}" required></label>${kn ? '<input type="hidden" name="lang" value="kn">' : ''}<button class="btn" type="submit">Show</button></form>`;
+          const body = `<div data-ritual-reports data-ritual-report="${kind}"><nav class="chips" aria-label="Calendar, rituals and seva reports">${tabs}</nav>${filter}<h2 data-ritual-report-title>${escapeHtml(report.title)}</h2><p class="pa-lead">${escapeHtml(report.lead)}</p>${table}<p class="note">${escapeHtml(report.note)}${data.truncated ? ' The period has more records than one report reads: choose a shorter period.' : ''}</p>` +
+            `<p class="report-downloads"><a class="btn btn-secondary" href="/temple/ritual-reports?kind=${kind}&from=${from}&to=${to}${kn ? '' : '&lang=kn'}" data-ritual-report-lang>${kn ? 'English' : 'ಕನ್ನಡ'}</a> <a class="btn" href="/temple/ritual-reports?${qs}&format=print" data-ritual-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/ritual-reports?${qs}&format=csv" data-ritual-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
+          return page(panel({ id: 'page-title', title: kn ? 'ಪೂಜೆ ಮತ್ತು ಸೇವಾ ವರದಿಗಳು' : 'Calendar, rituals and seva reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
+        }
         // Food dashboard (Phase 6): what the Executive Officer looks at today, with who acts on each exception. The District Commissioner sees the same cards for every temple on the Ministry hospitality page.
         if (a === 'food-dashboard' && !b && !c) {
           if (!hospitality || !caps.reports) return notFound();
@@ -3092,7 +3137,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const dash = await hospitality.reports.stayDashboard(session).catch(() => null);
           const food = await hospitality.reports.foodDashboard(session).catch(() => null);
           const stores = await hospitality.reports.storesDashboard(session).catch(() => null);
-          const top = (dash ? dcStayDashboard(dash) : '') + (food?.temples.length ? `<div data-food-dashboard>${foodDashHtml(food.temples)}</div>` : '') + (stores?.temples.length && stores.level === 'jurisdiction' ? `<div data-stores-dashboard>${storesDashHtml(stores.temples)}</div>` : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
+          const rituals = await hospitality.reports.ritualDashboard(session).catch(() => null);
+          const top = (dash ? dcStayDashboard(dash) : '') + (food?.temples.length ? `<div data-food-dashboard>${foodDashHtml(food.temples)}</div>` : '') + (stores?.temples.length && stores.level === 'jurisdiction' ? `<div data-stores-dashboard>${storesDashHtml(stores.temples)}</div>` : '') + (rituals?.temples.length && rituals.level === 'jurisdiction' ? `<div data-ritual-dashboard>${ritualDashHtml(rituals.temples)}</div>` : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
           return page(top ? buildPanel({ ...main.options, body: `<div class="acc-page">${top}</div>` + (main.options.body ?? '') }) : main);
         }
         if (a === 'modules' && b && !c) {

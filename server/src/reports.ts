@@ -24,7 +24,7 @@ import { admissionTicketNumber } from './bookings.ts';
 import type { LedgerEntry } from './settlement.ts';
 import { istDay } from './settlement.ts';
 import { amenityKindLabels } from './amenities-policy.ts';
-import { assignmentWorkspace, grantedPermissions } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, roleDecision } from './roles.ts';
 import type { TempleRecord } from './registry.ts';
 import { buildFundReport } from './fund-reports.ts';
 import { buildStayReport, buildDashTemple } from './stay-reports.ts';
@@ -32,6 +32,9 @@ import { buildFoodReport, buildFoodDash } from './food-reports.ts';
 import type { FoodDash, FoodReport, FoodReportData, FoodReportKind } from './food-reports.ts';
 import { buildStoresReport, buildStoresDash } from './stores-reports.ts';
 import type { StoresDash, StoresReport, StoresReportData, StoresReportKind } from './stores-reports.ts';
+import { buildRitualReport, buildRitualDash } from './ritual-reports.ts';
+import type { RitualDash, RitualOrderLine, RitualReport, RitualReportData, RitualReportKind } from './ritual-reports.ts';
+import type { RitualBookingLink } from './rituals.ts';
 import type { DashTemple, StayReport, StayReportData, StayReportKind } from './stay-reports.ts';
 import type { FundReport, FundReportData, FundReportKind } from './fund-reports.ts';
 
@@ -110,6 +113,8 @@ const modeLabel = (m?: string) => !m ? '' : m === 'upi' || m === 'upi-sim' ? 'UP
 export type ReportDeps = {
   funds?: FundStore;
   bookings?: Partial<Pick<BookingStore, 'receipts' | 'receiptsBetween'>>;
+  // Phase 8: the link to the booking slots of rituals (orders and refunds of each occurrence).
+  ritualBookings?: RitualBookingLink;
   ticketLedger?: (institution: string, fromDay: string, toDay: string) => Promise<LedgerEntry[]>;
   // Counter names (Counter 1) for the counter column; people are named from the temple's roster.
   devices?: { counter(institution: string, id: string): Promise<{ id: string; name: string } | null> };
@@ -435,6 +440,35 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     return { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: at.toISOString(), today: istDay(at), requests, receipts, lots, issues, movements, items, materials, disposals, openings, budgets, indents, quotes, orders, invoices, vendors,
       truncated: requests.length >= sourceLimit || receipts.length >= sourceLimit };
   };
+  // Calendar, rituals and seva (src/ritual-reports.ts): everything is read from the temple's own records. Sankalpa details are read only when `withSankalpa` is set.
+  const ritualData = async (t: { id: string; name: string; registryCode: string }, at: Date, from: string, to: string, withSankalpa?: { jurisdiction?: string }): Promise<RitualReportData> => {
+    const inst = { institution: t.id };
+    const [occurrences, series, outcomes, entitlements, leaves, substitutions, concessions, qualifications, profiles, deities, visits, materialProfiles, materialIssues] = await Promise.all([
+      store.find('ritualOccurrences', inst, sourceLimit), store.find('ritualSeries', inst, sourceLimit), store.find('ritualBookingOutcomes', inst, sourceLimit), store.find('ritualPrasadaEntitlements', inst, sourceLimit),
+      store.find('ritualLeaves', inst, sourceLimit), store.find('ritualSubstitutions', inst, sourceLimit), store.find('ritualConcessions', inst, sourceLimit), store.find('ritualQualifications', inst, 5000), store.find('ritualSevaProfiles', inst, 2000),
+      store.find('deityHomeDeities', inst, 1000), store.find('deityHomeVisits', inst, sourceLimit), store.find('ritualMaterialProfiles', inst, 2000), store.find('ritualMaterialIssues', inst, sourceLimit)]);
+    const orders: Record<string, RitualOrderLine[]> = {}, refunds: RitualReportData['refunds'] = [];
+    const link = options.ritualBookings;
+    if (link) {
+      for (const o of occurrences) {
+        if (o.day < from || o.day > to) continue;
+        const found = await link.affected({ institution: t.id, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id }).catch(() => null);
+        if (found?.orders.length) orders[o.id] = found.orders.map(x => ({ orderId: x.orderId, ...(x.receiptNumber ? { receiptNumber: x.receiptNumber } : {}), amountMinor: x.amountMinor, status: x.status, ...(x.refundId ? { refundId: x.refundId } : {}) }));
+      }
+      const withRefund = Object.values(orders).flat().filter(x => x.refundId || x.status === 'refunded').map(x => x.orderId);
+      if (withRefund.length) refunds.push(...await link.refunds(t.id, withRefund).catch(() => []));
+    }
+    const data: RitualReportData = { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: at.toISOString(), today: istDay(at), occurrences, series, outcomes, entitlements, leaves, substitutions, concessions, qualifications, profiles, deities, visits,
+      materialProfiles, materialIssues, orders, refunds, truncated: occurrences.length >= sourceLimit };
+    if (withSankalpa) {
+      data.sankalpaAllowed = true;
+      const receipts = await options.bookings?.receiptsBetween?.(t.id, istStart(from), istEnd(to), sourceLimit).catch(() => []) ?? [];
+      data.sankalpa = receipts.filter(r => r.sankalpa && r.status !== 'refunded' && r.slot.date >= from && r.slot.date <= to).sort((a, b) => a.slot.date.localeCompare(b.slot.date) || a.number.localeCompare(b.number))
+        .map(r => ({ receipt: r.number, day: r.slot.date, offering: r.offeringName, ...(r.sankalpa!.name ? { name: r.sankalpa!.name } : {}), ...(r.sankalpa!.gothra ? { gothra: r.sankalpa!.gothra } : {}), ...(r.sankalpa!.nakshatra ? { nakshatra: r.sankalpa!.nakshatra } : {}),
+          ...(r.sankalpa!.rashi ? { rashi: r.sankalpa!.rashi } : {}), ...(r.sankalpa!.onBehalf ? { onBehalf: true } : {}) }));
+    }
+    return data;
+  };
   return {
     modules: reportModules,
     // The transaction list (report 1). Refused for Ministry officers: they read aggregates only.
@@ -559,6 +593,37 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
       await store.record(core.event(op, 'allowed', place, t.id, { module: 'procurement', dashboard: 'temple' }));
       return { level: 'temple', today, generatedAt: op.at.toISOString(), temples: [buildStoresDash(await storesData(t, op.at, today, today))] };
+    },
+    // Calendar, rituals and seva reports (src/ritual-reports.ts): twenty-two read-only reports; temple staff only. Sankalpa details appear only in the sankalpa list and only for a role that holds sankalpa.read.
+    async ritualReport(session: string, kind: RitualReportKind, from: string, to: string): Promise<{ report: RitualReport; data: RitualReportData; by: string }> {
+      const op = await operation(session, 'reports.rituals.read');
+      const a = op.actor.assignment;
+      if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
+      const { temple: t, place } = await core.ownTemple(op, [...reportReadPermissions, 'ritual.schedule.propose'], true);
+      const sankalpaOk = !!a && roleDecision(a, 'sankalpa.read', { institution: a.institution, jurisdiction: a.jurisdiction } as never, op.actor.personId, op.at);
+      if (kind === 'sankalpa' && !sankalpaOk) return refuse(op, 'permission_denied', 403, place);
+      const data = await ritualData(t, op.at, from, to, kind === 'sankalpa' ? {} : undefined);
+      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'rituals-administrator', 'ritual-lead', 'ritual-worker', 'module-supervisor']).catch(() => undefined);
+      const people = new Map<string, string>();
+      for (const list of Object.values(holders ?? {})) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
+      const report = buildRitualReport(kind, data);
+      report.rows = report.rows.map(r => r.map(v => people.get(v) ?? v));
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'rituals', kind, from, to, rows: report.rows.length }));
+      return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
+    },
+    async ritualDashboard(session: string): Promise<{ level: 'temple' | 'jurisdiction'; today: string; generatedAt: string; temples: RitualDash[] }> {
+      const op = await operation(session, 'reports.rituals.dashboard');
+      const a = op.actor.assignment, today = istDay(op.at);
+      if (a && assignmentWorkspace(a.role) === 'ministry') {
+        if (!grantedPermissions(a).some(x => [...ministryReadPermissions, 'registry.approve'].includes(x))) return refuse(op, 'permission_denied', 403);
+        const lines: RitualDash[] = [];
+        for (const t of await templesInScope(op)) if ((await core.moduleOf(t.id, 'rituals')).state === 'active') lines.push(buildRitualDash(await ritualData(t, op.at, today, today)));
+        await store.record(core.event(op, 'allowed', { id: a.institution ?? 'ministry', jurisdiction: a.jurisdiction } as never, a.institution ?? 'ministry', { module: 'rituals', dashboard: 'jurisdiction', temples: lines.length }));
+        return { level: 'jurisdiction', today, generatedAt: op.at.toISOString(), temples: lines };
+      }
+      const { temple: t, place } = await core.ownTemple(op, [...reportReadPermissions, 'ritual.schedule.propose'], true);
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'rituals', dashboard: 'temple' }));
+      return { level: 'temple', today, generatedAt: op.at.toISOString(), temples: [buildRitualDash(await ritualData(t, op.at, today, today))] };
     },
     // Food dashboard: the Executive Officer sees the temple; the District Commissioner sees one line per temple in the jurisdiction. Read only.
     async foodDashboard(session: string): Promise<{ level: 'temple' | 'jurisdiction'; today: string; generatedAt: string; temples: FoodDash[] }> {
