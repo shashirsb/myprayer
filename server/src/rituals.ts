@@ -38,6 +38,8 @@ export type RitualCatalogue = {
   item(id: string): Promise<CatalogueItem | null>;
   list(scope: { institution: string; jurisdiction?: string }): Promise<CatalogueItem[]>;
   definition?(id: string): Promise<Definition | null>;
+  // Phase 8: every tariff revision of one item (the price of a complimentary place is read from the approved tariff, never typed).
+  revisions?(item: CatalogueItem): Promise<{ id: string; amountMinor: number; effectiveOn: string; approval?: unknown }[]>;
 };
 export type RitualWorkforce = (institution: string) => Promise<Pick<Account, 'personId' | 'enabled' | 'assignments'>[]>;
 // Devotee bookings of the same seva (ticketing slots, orders and the existing refund workflow; src/ritual-bookings.ts). Synthetic payments only.

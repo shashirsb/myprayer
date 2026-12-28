@@ -616,7 +616,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     // M04-02: ticket-counter tills read the counter_till policy and the ticket settlement ledger.
     tillPolicies: policies, ticketLedger: (institution, from, to) => refundStore.ledger(institution, from, to),
     // Module 11: the ritual calendar reads the temple's seva catalogue (read only).
-    catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
+    catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id), revisions: it => ticketingStore.revisions(it) },
     // Module 11: cancellations close seva slots and request refunds through the refund workflow (local synthetic refund provider only);
     // SMS-channel notifications go to the local test delivery (nothing leaves the process).
     ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore, clock }), ritualDelivery,
@@ -654,7 +654,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   if (demoRitualsSeedAllowed(env)) {
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
     await seedRituals(hospitalityStore, { clock, registry: registryStore, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
-      catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) } },
+      catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id), revisions: it => ticketingStore.revisions(it) } },
       ticketingStore.items, pair as { id: string; stateScope: string; jurisdiction: string }[], { lead: demoPerson, officer: demoPerson, priest: demoPriest, secondPriest: demoSecondPriest,
         operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, reviewer: demoCatalogueReviewer, grantApprover: demoGrantApprover });
   }
@@ -674,7 +674,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
     const b8 = await seedBatch8(hospitalityStore, { clock, registry: registryStore, evidenceLog: evidence,
       workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
-      catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) } },
+      catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id), revisions: it => ticketingStore.revisions(it) } },
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson, lead: demoPerson, financeApprover: demoFinanceApprover });
     console.log('Batch 8 seed (synthetic): ' + JSON.stringify(b8) + '. Pages: /temple/ritual-operations, /temple/sanitation-locations, /ministry/ritual-operations, /ministry/sanitation-locations.');
   }

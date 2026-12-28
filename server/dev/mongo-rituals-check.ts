@@ -100,7 +100,7 @@ const refundStore = await mongoRefunds(db, evidence, clock);
 const refundService = makeRefunds(refundStore, access as never, localRefundProvider(), { clock });
 const delivery = localRitualDelivery();
 const services = makeHospitalityServices(store, access as never, { registry: registryStore, clock, evidenceLog: evidence, workforce: workforce as never,
-  catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
+  catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id), revisions: it => ticketingStore.revisions(it) },
   ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds: refundService, refundStore, clock }), ritualDelivery: delivery });
 const m = services.rituals;
 // The module is activated per temple by the two-person Ministry decision (refused for every write before).

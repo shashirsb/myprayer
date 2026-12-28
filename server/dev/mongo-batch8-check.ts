@@ -74,7 +74,7 @@ await db.collection('ticketing_items').insertMany([...items.values()].map(i => (
 const store = await mongoHospitality(db, evidence, clock);
 const payout = localPayoutProvider(clock);
 const services = makeHospitalityServices(store, access as never, { registry: registryStore, clock, evidenceLog: evidence, workforce: workforce as never, sanitationPayout: payout,
-  catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) } });
+  catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id), revisions: it => ticketingStore.revisions(it) } });
 const ops = services.ritualOps, m = services.rituals;
 const C = hospitalityCollections;
 for (const t of [A, B]) for (const module of ['rituals', 'sanitation']) {

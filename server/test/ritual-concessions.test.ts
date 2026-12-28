@@ -55,7 +55,7 @@ test('complimentary seva: only the Executive Officer authorises; places leave sa
   const o = await w.schedule('07:00', '60');
   assert.equal((await h.request('/v1/rituals/assign', w.lead.a, { occurrence: o.id, priest: demoPriest, requestKey: 'asg-cn-00001' })).status, 200);
   const slotId = (await h.request('/v1/rituals/bookings/open', w.lead.a, { occurrence: o.id, capacity: '4', requestKey: 'opn-cn-00001' })).json().slotId as string;
-  const propose = (who: string, key: string, extra: Record<string, unknown> = {}) => h.request('/v1/rituals/concession', who, { occurrence: o.id, kind: 'complimentary', quantity: 2, valueMinor: 15000, beneficiary: 'Devotee Anand (synthetic)', reason: 'Temple guest, Executive Officer order', requestKey: key, ...extra });
+  const propose = (who: string, key: string, extra: Record<string, unknown> = {}) => h.request('/v1/rituals/concession', who, { occurrence: o.id, kind: 'complimentary', quantity: 2, valueMinor: 1, beneficiary: 'Devotee Anand (synthetic)', reason: 'Temple guest, Executive Officer order', requestKey: key, ...extra });
   // Anyone else is refused; the lead may only ask.
   assert.equal((await propose(w.priest, 'cn-key-000001')).status, 403);
   assert.equal((await propose(w.lead.a, 'cn-key-000002', { beneficiary: '' })).json().error, 'beneficiary_required');

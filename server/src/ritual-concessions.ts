@@ -13,14 +13,22 @@ import type { FundStore } from './funds-store.ts';
 import { Refusal, Retry, hospitalityCore, keyPattern, text, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { HospitalityStore, RitualConcession, RitualOccurrence } from './hospitality-store.ts';
-import type { RitualBookingLink } from './rituals.ts';
+import type { RitualBookingLink, RitualCatalogue } from './rituals.ts';
 import { ritualsPolicy } from './rituals-policy.ts';
 
 const P = ritualsPolicy.permissions;
 const MAX_PLACES = 10;
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
-export type RitualConcessionOptions = HospitalityOptions & { bookings?: RitualBookingLink };
+export type RitualConcessionOptions = HospitalityOptions & { bookings?: RitualBookingLink; catalogue?: RitualCatalogue };
 export const concessionLabels: [RitualConcession['kind'], string][] = [['complimentary', 'Complimentary (by the Executive Officer)'], ['sponsored', 'Sponsored by a donation']];
+
+// The approved tariff of a seva in force on a day: the latest approved revision that has taken effect.
+async function tariffOf(catalogue: RitualCatalogue, itemId: string, day: string) {
+  const item = await catalogue.item(itemId);
+  if (!item || !catalogue.revisions) return null;
+  const live = (await catalogue.revisions(item)).filter(t => t.approval && t.effectiveOn <= day).sort((a, b) => b.effectiveOn.localeCompare(a.effectiveOn));
+  return live[0] ? { id: live[0].id, amountMinor: live[0].amountMinor } : null;
+}
 
 export function makeRitualConcessions(store: HospitalityStore, access: FundAccess, options: RitualConcessionOptions, funds?: FundStore) {
   const core = hospitalityCore(store, access, options);
@@ -46,11 +54,13 @@ export function makeRitualConcessions(store: HospitalityStore, access: FundAcces
       const requestKey = keyOf(body);
       const kind = concessionLabels.map(l => l[0]).find(k => k === body.kind);
       const quantity = typeof body.quantity === 'number' ? body.quantity : /^\d{1,2}$/.test(String(body.quantity ?? '')) ? Number(body.quantity) : NaN;
-      const value = typeof body.valueMinor === 'number' ? body.valueMinor : /^\d{1,9}$/.test(String(body.valueMinor ?? '')) ? Number(body.valueMinor) : NaN;
+      // The value of a place is the approved tariff of the seva in force on the day of the ritual; a typed value is ignored (Red Team Lead, Phase 8).
+      const priced = o && options.catalogue?.revisions ? await tariffOf(options.catalogue, o.itemId, o.day) : null;
+      const value = priced ? priced.amountMinor : NaN;
       const beneficiary = text(body.beneficiary, 3, 80), reason = text(body.reason, 5, 250);
       const receiptNumber = body.receipt === undefined || body.receipt === '' ? undefined : text(body.receipt, 4, 64);
       const bad = !o ? 'occurrence_not_found' : !requestKey ? 'request_key_required' : !kind ? 'invalid_kind' : !(Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_PLACES) ? 'invalid_quantity'
-        : !(Number.isInteger(value) && value >= 0) ? 'invalid_value' : !beneficiary ? 'beneficiary_required' : !reason ? 'reason_required' : kind === 'sponsored' && !receiptNumber ? 'receipt_required' : receiptNumber === null ? 'invalid_receipt' : null;
+        : !priced ? 'no_approved_tariff' : !beneficiary ? 'beneficiary_required' : !reason ? 'reason_required' : kind === 'sponsored' && !receiptNumber ? 'receipt_required' : receiptNumber === null ? 'invalid_receipt' : null;
       if (bad || !o || !place) return refuse(op, bad ?? 'occurrence_not_found', bad === 'occurrence_not_found' ? 404 : 400, place, o?.id, { field: bad ?? 'occurrence' });
       const receipt = kind === 'sponsored' && funds ? (await funds.find('donations', { institution: o.institution, number: receiptNumber! }, 1))[0] : undefined;
       if (kind === 'sponsored') {
@@ -76,7 +86,7 @@ export function makeRitualConcessions(store: HospitalityStore, access: FundAcces
         const iso = op.at.toISOString();
         const doc: RitualConcession = { id, institution: o.institution, ...(o.jurisdiction ? { jurisdiction: o.jurisdiction } : {}), number: `${o.number.split('/')[0]}/RCN/${String(seq).padStart(6, '0')}`, seq,
           requestKey: requestKey!, fingerprint: print, kind: kind!, occurrenceId: o.id, occurrenceNumber: o.number, ...(fresh.slotId ? { slotId: fresh.slotId } : {}), itemId: o.itemId, itemName: o.itemName,
-          quantity, valueMinor: value, beneficiary: beneficiary!, reason: reason!, ...(receipt ? { sponsor: { receiptId: receipt.id, receiptNumber: receipt.number, fundId: receipt.fund.id, amountMinor: receipt.amountMinor - (receipt.returnedMinor ?? 0) } } : {}),
+          quantity, valueMinor: value, tariffId: priced!.id, beneficiary: beneficiary!, reason: reason!, ...(receipt ? { sponsor: { receiptId: receipt.id, receiptNumber: receipt.number, fundId: receipt.fund.id, amountMinor: receipt.amountMinor - (receipt.returnedMinor ?? 0) } } : {}),
           receiptLive: receipt ? receipt.id : 'none:' + id, status: 'awaiting_approval', reserved: false, proposedBy: op.actor.personId, proposedRole: op.actor.assignment!.role, proposedAt: iso,
           history: [entry(op.actor.personId, iso, 'proposed', { kind: kind!, quantity })], version: 1, ...(op.actor.synthetic ? { synthetic: true as const } : {}) };
         if (await tx.insert('ritualConcessions', doc) === 'duplicate') throw new Retry();

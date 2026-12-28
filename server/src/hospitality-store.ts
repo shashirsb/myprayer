@@ -581,7 +581,7 @@ export type RitualSubstitution = {
 // a donation that stays in Fund Collection (linked by its receipt, one live link for each receipt). The beneficiary name is private to the temple.
 export type RitualConcession = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; kind: 'complimentary' | 'sponsored';
-  occurrenceId: string; occurrenceNumber: string; slotId?: string; itemId: string; itemName: string; quantity: number; valueMinor: number; beneficiary: string; reason: string;
+  occurrenceId: string; occurrenceNumber: string; slotId?: string; itemId: string; itemName: string; quantity: number; valueMinor: number; tariffId?: string; beneficiary: string; reason: string;
   sponsor?: { receiptId: string; receiptNumber: string; fundId: string; amountMinor: number };
   // Unique for each live sponsor receipt (the receipt id), or 'none:' + id for a record that holds no receipt (or has released it): the same donation cannot back two places.
   receiptLive: string;

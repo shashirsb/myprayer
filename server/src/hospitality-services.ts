@@ -216,7 +216,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // performed; src/ritual-ops.ts) and sanitation insights (M12-01 location report and repeat failures; src/sanitation-insights.ts).
   // Phase 8: occurrence stages, the explicit booking slot and per-booking outcomes (src/ritual-lifecycle.ts).
   const ritualPrasada = makeRitualPrasada(store, access, { ...base, bookings: options.ritualBookings });
-  const ritualConcessions = makeRitualConcessions(store, access, { ...base, bookings: options.ritualBookings }, options.heritageFunds);
+  const ritualConcessions = makeRitualConcessions(store, access, { ...base, bookings: options.ritualBookings, catalogue: options.catalogue }, options.heritageFunds);
   const ritualLeave = makeRitualLeave(store, access, { ...base, bookings: options.ritualBookings });
   const ritualLifecycle = makeRitualLifecycle(store, access, { ...base, bookings: options.ritualBookings });
   const ritualMaterials = makeRitualMaterials(store, access, base);

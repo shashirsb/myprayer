@@ -55,7 +55,7 @@ r = await submitForm(chief, posts, 'bookings-open', { capacity: '6', cutoffMinut
 const cslot = await db.collection('ticketing_slots').findOne({ occurrenceId: o2.id });
 check('C0b the slot records when online booking closes (120 minutes before the start)', cslot?.onlineClosesAt && Math.round((Date.parse(cslot.startsAt) - Date.parse(cslot.onlineClosesAt)) / 60000) === 120, JSON.stringify(cslot));
 await go(chief, '/temple/ritual-day/' + o2.id);
-r = await submitForm(chief, posts, 'concession-propose', { kind: 'complimentary', quantity: '2', valueMinor: '50000', beneficiary: 'Temple guest (synthetic)', reason: 'Guest of the temple, Executive Officer order (synthetic)' });
+r = await submitForm(chief, posts, 'concession-propose', { kind: 'complimentary', quantity: '2', beneficiary: 'Temple guest (synthetic)', reason: 'Guest of the temple, Executive Officer order (synthetic)' });
 check('C1 the Chief Priest asks for 2 complimentary places', okPost(r, /rituals\/concession/), JSON.stringify(r));
 await go(eo, '/temple/ritual-day'); await shot(eo, 'C2-eo-waiting');
 check('C2 the EO sees the request under "Waiting for the Executive Officer"', /Complimentary place/.test(await fullText(eo)), (await fullText(eo)).slice(0, 300));
