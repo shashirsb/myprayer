@@ -61,6 +61,9 @@ export function makeRitualLifecycle(store: HospitalityStore, access: FundAccess,
       const n = typeof body.capacity === 'number' ? body.capacity : typeof body.capacity === 'string' && /^\d{1,5}$/.test(body.capacity.trim()) ? Number(body.capacity.trim()) : NaN;
       const capacity = unlimited ? NO_LIMIT : n;
       if (!requestKey || !(Number.isInteger(capacity) && capacity >= 1 && capacity <= NO_LIMIT)) return refuse(op, !requestKey ? 'request_key_required' : 'invalid_capacity', 400, place, o.id, facts(o));
+      // The advance-booking cutoff: online and public booking stops this many minutes before the start (blank = at the start). Counters keep selling until the slot ends.
+      const cutoffRaw = body.cutoffMinutes, cutoff = cutoffRaw === undefined || cutoffRaw === '' || cutoffRaw === null ? 0 : typeof cutoffRaw === 'number' ? cutoffRaw : /^\d{1,5}$/.test(String(cutoffRaw).trim()) ? Number(String(cutoffRaw).trim()) : NaN;
+      if (!Number.isInteger(cutoff) || cutoff < 0 || cutoff > 14 * 24 * 60) return refuse(op, 'invalid_cutoff', 400, place, o.id, { ...facts(o), field: 'cutoffMinutes' });
       if (!options.bookings) return refuse(op, 'booking_link_unavailable', 409, place, o.id, facts(o));
       return guarded(op, place, o.id, async tx => {
         await activeIn(tx, o.institution, 'rituals');
@@ -73,16 +76,16 @@ export function makeRitualLifecycle(store: HospitalityStore, access: FundAccess,
         if ('replayed' in r) return r as { occurrence: RitualOccurrence; slotId: string; replayed: boolean };
         const fresh = (r as { fresh: RitualOccurrence }).fresh;
         const made = await options.bookings!.openSlot({ occurrenceId: fresh.id, institution: fresh.institution, jurisdiction: fresh.jurisdiction, itemId: fresh.itemId, kind: 'seva',
-          day: fresh.day, start: fresh.start, end: fresh.end, capacity, by: op.actor.personId });
+          day: fresh.day, start: fresh.start, end: fresh.end, capacity, by: op.actor.personId, ...(cutoff ? { onlineClosesAt: new Date(Date.parse(fresh.startsAt) - cutoff * 60_000).toISOString() } : {}) });
         if (made.result === 'conflict') return refuse(op, 'slot_already_exists', 409, place, fresh.id, facts(fresh));
         if (made.result === 'closed') return refuse(op, 'ticketing_not_active', 409, place, fresh.id, facts(fresh));
         return guarded(op, place, fresh.id, async tx => {
           const again = (await tx.get('ritualOccurrences', fresh.id))!;
           const iso = op.at.toISOString();
-          if (!await tx.update('ritualOccurrences', again.id, { version: again.version }, { version: again.version + 1, slotId: made.slotId, bookingCapacity: capacity,
-            history: [...again.history, entry(op.actor.personId, iso, 'bookings_opened', { slot: made.slotId, capacity })] })) throw new Retry();
+          if (!await tx.update('ritualOccurrences', again.id, { version: again.version }, { version: again.version + 1, slotId: made.slotId, bookingCapacity: capacity, ...(cutoff ? { bookingCutoffMinutes: cutoff } : {}),
+            history: [...again.history, entry(op.actor.personId, iso, 'bookings_opened', { slot: made.slotId, capacity, cutoffMinutes: cutoff })] })) throw new Retry();
           await tx.append(event(op, 'allowed', place, again.id, { ...facts(again), slot: made.slotId, capacity }));
-          return { occurrence: { ...again, slotId: made.slotId, bookingCapacity: capacity }, slotId: made.slotId, replayed: false };
+          return { occurrence: { ...again, slotId: made.slotId, bookingCapacity: capacity, ...(cutoff ? { bookingCutoffMinutes: cutoff } : {}) }, slotId: made.slotId, replayed: false };
         });
       });
     },

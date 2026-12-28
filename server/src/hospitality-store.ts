@@ -65,7 +65,7 @@ export type RoomNight = { key: string; institution: string; roomTypeId: string; 
 export type CancelRules = { beforeArrivalDay: 'full' | 'none'; arrivalDay: 'full' | 'none'; noShow: 'full' | 'none'; templeBeforeCheckIn: 'full'; templeInterrupt: 'unused'; earlyDeparture: 'none' | 'unused';
   ladderEnabled: boolean; ladder: { minDaysBefore: number; refundPercent: number }[] };
 export const defaultCancelRules: CancelRules = { beforeArrivalDay: 'full', arrivalDay: 'none', noShow: 'none', templeBeforeCheckIn: 'full', templeInterrupt: 'unused', earlyDeparture: 'none', ladderEnabled: false, ladder: [] };
-export type StayChangeKind = 'online' | 'online_meal' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits' | 'meal_tariff' | 'tariff_route';
+export type StayChangeKind = 'online' | 'online_meal' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits' | 'meal_tariff' | 'tariff_route' | 'online_deity';
 export type StayChange = {
   id: string; institution: string; jurisdiction?: string; kind: StayChangeKind; subject: string; requestKey: string; payload: Record<string, unknown>;
   status: 'proposed' | 'eo_approved' | 'approved' | 'rejected' | 'withdrawn' | 'used' | 'superseded';
@@ -542,7 +542,7 @@ export type RitualOccurrence = {
   reschedules?: { by: string; at: string; from: { day: string; start: string; end: string }; to: { day: string; start: string; end: string }; reason: string }[];
   fulfilment?: { by: string; role: string; at: string; onBehalf: boolean; note?: string };
   // Phase 8: operational stage of a scheduled occurrence (absent = plain scheduled), the explicit booking slot it owns and an open exception.
-  stage?: 'preparation_required' | 'ready' | 'in_progress' | 'exception'; slotId?: string; bookingCapacity?: number;
+  stage?: 'preparation_required' | 'ready' | 'in_progress' | 'exception'; slotId?: string; bookingCapacity?: number; bookingCutoffMinutes?: number;
   exception?: { reason: string; by: string; at: string; from?: 'preparation_required' | 'ready' | 'in_progress' };
   // Phase 8: every earlier priest assignment is kept (the one replaced, when and by whom, and the substitution it came from).
   assignmentHistory?: (NonNullable<RitualOccurrence['assignment']> & { replacedAt: string; replacedBy: string; substitutionId?: string })[];

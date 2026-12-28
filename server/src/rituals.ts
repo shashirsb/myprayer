@@ -49,7 +49,7 @@ export type RitualBookingLink = {
   affected(input: { institution: string; itemId: string; day: string; start: string; end: string; occurrenceId?: string }): Promise<AffectedBookings>;
   // Phase 8: the explicit link. openSlot creates the booking slot that belongs to one occurrence (capacity shared by counter and online sales);
   // bookingsOf lists the confirmed bookings on that slot.
-  openSlot(input: { occurrenceId: string; institution: string; jurisdiction?: string; itemId: string; kind: 'seva' | 'darshan'; day: string; start: string; end: string; capacity: number; by: string }): Promise<{ result: 'saved' | 'conflict' | 'closed'; slotId: string }>;
+  openSlot(input: { occurrenceId: string; institution: string; jurisdiction?: string; itemId: string; kind: 'seva' | 'darshan'; day: string; start: string; end: string; capacity: number; by: string; onlineClosesAt?: string }): Promise<{ result: 'saved' | 'conflict' | 'closed'; slotId: string }>;
   bookingsOf(input: { slotId: string; institution: string }): Promise<{ bookingId: string; orderId: string; quantity: number; amountMinor: number; receiptNumber?: string; onBehalfAllowed: boolean }[]>;
   adjustCapacity(input: { slotId: string; institution: string; by: string; delta: number; reason: string }): Promise<'saved' | 'unlimited' | 'no_capacity' | 'failed'>;
   closeSlot(input: { slotId: string; institution: string; jurisdiction?: string; by: string; role: string; reason: string }): Promise<'closed' | 'already_closed' | 'failed'>;

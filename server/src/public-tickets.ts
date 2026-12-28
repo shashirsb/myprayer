@@ -31,7 +31,7 @@ import { offeringEligibility } from './offerings.ts';
 import { qrSvg } from './qr-image.ts';
 import type { TempleRecord } from './registry.ts';
 import type { Hold, Slot, SlotStore } from './slots.ts';
-import { isWholeDay, sankalpaOf, slotStart, slotTimeLabel } from './slots.ts';
+import { isWholeDay, sankalpaOf, publicCutoff, slotStart, slotTimeLabel } from './slots.ts';
 import type { CatalogueItem, Tariff } from './ticketing.ts';
 import { localDay, onlineBookable } from './ticketing.ts';
 
@@ -185,6 +185,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     const startsAt = slotStart(slot);
     if (slot.status !== 'open') return refuse('slot_closed', 409, slot.id);
     if (startsAt <= at) return refuse('slot_started', 409, slot.id);
+    if (!staff && publicCutoff(slot) <= at) return refuse('booking_cutoff_passed', 409, slot.id);
     const item = await t.items.item(slot.itemId);
     const elig = item ? await eligibility(item, temple, slot.date) : null;
     if (!item || !elig?.eligible) return refuse('offering_not_eligible', 409, slot.id, { reasons: (elig?.reasons ?? ['offering_not_found']).join(',') });
@@ -325,7 +326,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
             amountMinor: pe.tariff.amountMinor, effectiveOn: pe.tariff.effectiveOn, upcoming });
         }
         for (const slot of await t.slots.slots(temple.id, item.id)) {
-          if (slot.status !== 'open' || (slot.date !== date && !calendar?.includes(slot.date)) || slotStart(slot) <= at) continue;
+          if (slot.status !== 'open' || (slot.date !== date && !calendar?.includes(slot.date)) || publicCutoff(slot) <= at) continue;
           if (slot.date !== date) {
             if (!scheduled.has(slot.date) && onDay(slot.date).eligible) scheduled.add(slot.date);
             continue;

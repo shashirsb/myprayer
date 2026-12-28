@@ -107,11 +107,11 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
           // before the end for cashiers, before the start for public bookings.
           const cutoff = channel === 'counter' ? 'endsAt' : 'startsAt';
           const taken = await slots.updateOne(
-            { id: hold.slotId, institution: hold.institution, status: 'open', [cutoff]: { $gt: now }, $expr: { $lte: [{ $add: ['$held', { $ifNull: ['$booked', 0] }, hold.quantity] }, '$capacity'] } },
+            { id: hold.slotId, institution: hold.institution, status: 'open', [cutoff]: { $gt: now }, ...(channel === 'counter' ? {} : { $or: [{ onlineClosesAt: { $exists: false } }, { onlineClosesAt: { $gt: now } }] }), $expr: { $lte: [{ $add: ['$held', { $ifNull: ['$booked', 0] }, hold.quantity] }, '$capacity'] } },
             { $inc: { held: hold.quantity } }, { session });
           if (!taken.modifiedCount) {
             const current = await slots.findOne({ id: hold.slotId }, { session });
-            throw new Stop<HoldResult>({ result: current?.status !== 'open' ? 'slot_closed' : (current[cutoff] ?? '') <= now ? (channel === 'counter' ? 'slot_ended' : 'slot_started') : 'sold_out' });
+            throw new Stop<HoldResult>({ result: current?.status !== 'open' ? 'slot_closed' : ((current[cutoff] ?? '') <= now || (channel !== 'counter' && current.onlineClosesAt && current.onlineClosesAt <= now)) ? (channel === 'counter' ? 'slot_ended' : 'slot_started') : 'sold_out' });
           }
           await evidence.append(event, session);
           await holds.insertOne({ ...hold }, { session, forceServerObjectId: true });

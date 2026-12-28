@@ -45,11 +45,11 @@ export function makeRitualBookingLink(deps: { slots: Pick<SlotStore, 'slots' | '
       }
       return 'failed';
     },
-    async openSlot({ occurrenceId, institution, jurisdiction, itemId, kind, day, start, end, capacity, by }) {
+    async openSlot({ occurrenceId, institution, jurisdiction, itemId, kind, day, start, end, capacity, by, onlineClosesAt }) {
       const at = clock();
       const slot = { id: randomUUID(), institution, ...(jurisdiction ? { jurisdiction } : {}), itemId, kind, date: day, start, end,
         startsAt: new Date(`${day}T${start}:00+05:30`).toISOString(), endsAt: new Date(`${day}T${end}:00+05:30`).toISOString(), capacity, held: 0, booked: 0,
-        status: 'open' as const, version: 1, createdBy: by, createdAt: at.toISOString(), updatedAt: at.toISOString(), occurrenceId };
+        status: 'open' as const, version: 1, createdBy: by, createdAt: at.toISOString(), updatedAt: at.toISOString(), occurrenceId, ...(onlineClosesAt ? { onlineClosesAt } : {}) };
       const event = { actor: by, role: 'ritual-lead', action: 'ticketing.slot.create', outcome: 'allowed', institution, jurisdiction, record: slot.id, correlation: randomUUID(), at, policyVersion,
         detail: { source: 'ritual.open_bookings', occurrenceId, itemId, date: day, start, end, capacity } } as unknown as EvidenceInput;
       return { result: await deps.slots.createSlot(slot, event), slotId: slot.id };

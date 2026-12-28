@@ -24,7 +24,7 @@ export type Slot = {
   // `startsAt`: the slot's start as an absolute instant (IST date + start time, stored in UTC ISO form). Public bookings close at the start.
   // Counter sales and all outstanding counter holds close at the exclusive end instant.
   // Invariant: held (active holds) + booked (confirmed bookings) <= capacity. `booked` is absent on slots from before bookings (= 0).
-  date: string; start: string; end: string; startsAt: string; endsAt?: string; capacity: number; held: number; booked?: number; status: 'open' | 'closed'; version: number;
+  date: string; start: string; end: string; startsAt: string; onlineClosesAt?: string; endsAt?: string; capacity: number; held: number; booked?: number; status: 'open' | 'closed'; version: number;
   createdBy: string; createdAt: string; updatedAt: string;
   // Phase 8: the ritual occurrence this slot belongs to (explicit link, set only by the ritual calendar). Absent on every earlier slot.
   occurrenceId?: string;
@@ -51,6 +51,8 @@ export type HoldResult = { result: 'saved' } | { result: 'replay' | 'key_reused'
 // The setting without its decision stamp.
 export const sankalpaOf = ({ decidedAt: _decidedAt, ...config }: SankalpaConfig & { decidedAt?: string }): SankalpaConfig => config;
 export const startInstant = (date: string, start: string) => new Date(`${date}T${start}:00+05:30`);
+// Phase 8: a ritual occurrence may stop online and public bookings earlier than its start (an advance-booking cutoff); counters keep selling until the slot ends.
+export const publicCutoff = (slot: Pick<Slot, 'date' | 'start'> & { startsAt?: string; onlineClosesAt?: string }) => slot.onlineClosesAt && slot.onlineClosesAt < slotStart(slot) ? slot.onlineClosesAt : slotStart(slot);
 export const slotStart = (slot: Pick<Slot, 'date' | 'start'> & { startsAt?: string }) => slot.startsAt ?? startInstant(slot.date, slot.start).toISOString();
 export const slotEnd = (slot: Pick<Slot, 'date' | 'end' | 'endsAt'>) => slot.endsAt ?? startInstant(slot.date, slot.end).toISOString();
 // Whole-day slots (Shashi 2026-12-18): the temple picks only the date; the slot runs 00:00–24:00 IST.

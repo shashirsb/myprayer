@@ -20,10 +20,12 @@ export { activeTariffRoute } from './tariff-route.ts';
 export const stayProposerRoles = ['accommodation-administrator', 'accommodation-supervisor', 'executive-officer'];
 // Phase 6: the same ask, EO and DC route for putting a paid prasada item online; the prasada administrator (and the kitchen lead who runs it) may ask.
 export const mealProposerRoles = ['prasada-administrator', 'module-supervisor', 'kitchen-lead', 'executive-officer'];
+// Phase 8: the same ask, EO and DC route for putting a deity home booking online; the ritual lead (and the EO) may ask.
+export const ritualProposerRoles = ['rituals-administrator', 'ritual-lead', 'executive-officer'];
 export const stayDeciderRole = 'executive-officer';
 export const defaultCompLimits = { maxNights: 3, maxValueMinor: 200_000 };
 export type CompLimits = typeof defaultCompLimits;
-const kinds: StayChangeKind[] = ['online', 'online_meal', 'cancel_policy', 'comp_limits', 'complimentary', 'closure', 'deposits', 'channel_limits', 'meal_tariff', 'tariff_route'];
+const kinds: StayChangeKind[] = ['online', 'online_meal', 'cancel_policy', 'comp_limits', 'complimentary', 'closure', 'deposits', 'channel_limits', 'meal_tariff', 'tariff_route', 'online_deity'];
 const mealKinds: StayChangeKind[] = ['online_meal', 'meal_tariff', 'tariff_route'];
 const readPermissions = ['room.booking.read', 'room.booking.write', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read', 'registry.approve'];
 
@@ -140,7 +142,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       const op = await operation(session, 'stay.governance.propose');
       const { temple, place } = await core.ownTemple(op, readPermissions, true);
       const kind = kinds.find(k => k === body.kind);
-      const seats = seatsWith(op, temple.id, kind && mealKinds.includes(kind) ? mealProposerRoles : stayProposerRoles);
+      const seats = seatsWith(op, temple.id, kind === 'online_deity' ? ritualProposerRoles : kind && mealKinds.includes(kind) ? mealProposerRoles : stayProposerRoles);
       if (!seats.length) return refuse(op, 'permission_denied', 403, place, temple.id);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       const reason = text(body.reason, 5, 250);
@@ -174,6 +176,15 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         const on = !!o.online?.enabled && !o.online.suspended;
         if (enable === on && !(enable && o.online?.suspended)) return refuse(op, 'setting_unchanged', 409, place, o.id);
         subject = o.id; payload = { enable, resume: enable && !!o.online?.suspended };
+      } else if (kind === 'online_deity') {
+        const d = typeof body.deity === 'string' && uuidPattern.test(body.deity) ? await store.get('deityHomeDeities', body.deity) : null;
+        if (!d || d.institution !== temple.id || d.status !== 'active') return refuse(op, 'deity_not_found', 404, place, temple.id);
+        if (d.rateMinor === undefined) return refuse(op, 'deity_rate_not_approved', 409, place, d.id);
+        const enable = body.enable === true || body.enable === 'true' || body.enable === 'yes' ? true : body.enable === false || body.enable === 'false' || body.enable === 'no' ? false : null;
+        if (enable === null) return refuse(op, 'invalid_setting', 400, place, d.id);
+        const on = !!d.online?.enabled && !d.online.suspended;
+        if (enable === on && !(enable && d.online?.suspended)) return refuse(op, 'setting_unchanged', 409, place, d.id);
+        subject = d.id; payload = { enable, resume: enable && !!d.online?.suspended, deityName: d.name };
       } else if (kind === 'online') {
         const rt = typeof body.roomType === 'string' && uuidPattern.test(body.roomType) ? await store.get('roomTypes', body.roomType) : null;
         if (!rt || rt.institution !== temple.id || rt.status !== 'active') return refuse(op, 'room_type_not_found', 404, place, temple.id);
@@ -240,7 +251,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         payload = { roomType: rt.id, roomTypeName: rt.name, rooms, guests, checkIn, checkOut, nights, guestName, guestPhone: phone, beneficiary, concession, percent, fullMinor: full, valueMinor };
       }
       return guarded(op, place, subject, async tx => {
-        await activeIn(tx, temple.id, mealKinds.includes(kind) ? 'prasada' : 'accommodation', ['suspended']);
+        await activeIn(tx, temple.id, kind === 'online_deity' ? 'rituals' : mealKinds.includes(kind) ? 'prasada' : 'accommodation', ['suspended']);
         const open = (await tx.find('stayChanges', { institution: temple.id, kind, subject })).find(c => c.status === 'proposed' || c.status === 'eo_approved');
         if (open && kind !== 'complimentary' && kind !== 'closure') throw new Refusal('change_pending', 409);
         const [again] = await tx.find('stayChanges', { institution: temple.id, requestKey });
@@ -283,7 +294,7 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       if (found.kind === 'meal_tariff' && stage === 'dc' && decision === 'approve' && !reference) return refuse(op, 'reference_required', 400, place, found.id);
       const at = op.at.toISOString(), by = op.actor.personId;
       return guarded(op, place, found.id, async tx => {
-        await activeIn(tx, temple.id, mealKinds.includes(found.kind) ? 'prasada' : 'accommodation', ['suspended']);
+        await activeIn(tx, temple.id, found.kind === 'online_deity' ? 'rituals' : mealKinds.includes(found.kind) ? 'prasada' : 'accommodation', ['suspended']);
         const cur = await tx.get('stayChanges', found.id);
         if (!cur || cur.status !== found.status) throw new Refusal('change_already_decided', 409);
         const history = [...cur.history, entry(op, at, `${stage}_${decision}`)];
@@ -296,6 +307,10 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
         if (final && cur.kind === 'online') {
           const rt = (await tx.get('roomTypes', cur.subject))!;
           if (!await tx.update('roomTypes', rt.id, { version: rt.version }, { version: rt.version + 1, online: { enabled: cur.payload.enable === true, decidedAt: at } })) throw new Refusal('concurrent_change', 409);
+        }
+        if (final && cur.kind === 'online_deity') {
+          const d = (await tx.get('deityHomeDeities', cur.subject))!;
+          if (!await tx.update('deityHomeDeities', d.id, { version: d.version }, { version: d.version + 1, online: { enabled: cur.payload.enable === true, decidedAt: at } })) throw new Refusal('concurrent_change', 409);
         }
         if (final && cur.kind === 'online_meal') {
           const o = (await tx.get('offerings', cur.subject))!;
@@ -350,6 +365,24 @@ export function makeStayGovernance(store: HospitalityStore, access: FundAccess, 
       });
     },
 
+    // The EO stops online booking of one deity at once; resuming is a new ask decided by the DC (Phase 8).
+    async suspendDeityOnline(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'deity.online.suspend');
+      const { temple, place } = await core.ownTemple(op, readPermissions, true);
+      if (!seatsWith(op, temple.id, [stayDeciderRole]).length) return refuse(op, 'permission_denied', 403, place, temple.id);
+      const d = typeof body.deity === 'string' && uuidPattern.test(body.deity) ? await store.get('deityHomeDeities', body.deity) : null;
+      const reason = text(body.reason, 5, 250);
+      if (!d || d.institution !== temple.id) return refuse(op, 'deity_not_found', 404, place, temple.id);
+      if (!reason) return refuse(op, 'reason_required', 400, place, d.id);
+      const at = op.at.toISOString();
+      return guarded(op, place, d.id, async tx => {
+        const cur = (await tx.get('deityHomeDeities', d.id))!;
+        if (!cur.online?.enabled || cur.online.suspended) throw new Refusal('not_online', 409);
+        if (!await tx.update('deityHomeDeities', cur.id, { version: cur.version }, { version: cur.version + 1, online: { ...cur.online, suspended: { at, by: op.actor.personId, reason } } })) throw new Refusal('concurrent_change', 409);
+        await tx.append(event(op, 'allowed', place, cur.id, { deity: cur.id, suspended: true, decisionReason: redactText(reason) }));
+        return { deity: cur.id, status: 'suspended' };
+      });
+    },
     // The EO stops online sale of one prasada item at once; resuming is a new ask decided by the DC (Phase 6).
     async suspendMealOnline(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'meal.online.suspend');

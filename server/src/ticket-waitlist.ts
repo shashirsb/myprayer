@@ -19,6 +19,7 @@ import type { HospitalityStore } from './hospitality-store.ts';
 import type { PublicTickets, TicketLink } from './public-tickets.ts';
 import type { RegistryStore } from './registry.ts';
 import { localDay, onlineBookable } from './ticketing.ts';
+import { publicCutoff } from './slots.ts';
 
 export type WaitlistOptions = DevoteeOptions & { tickets?: TicketLink; publicTickets: PublicTickets };
 type TempleRecord = NonNullable<Awaited<ReturnType<RegistryStore['temple']>>>;
@@ -55,7 +56,7 @@ export function makeTicketWaitlist(store: HospitalityStore, access: FundAccess, 
     const now = dc.clock(), at = now.toISOString();
     let offered = 0, lapsed = 0;
     const open = await store.find('ticketWaitlist', { slotId, open: true }, 500);
-    const closing = slot.status !== 'open' || slotStart(slot) <= at;
+    const closing = slot.status !== 'open' || publicCutoff(slot) <= at;
     for (const w of open.filter(x => closing || (x.status === 'offered' && (x.offer?.expiresAt ?? '') <= at))) {
       const status = closing ? 'closed' as const : 'lapsed' as const;
       const ok = await store.transact(async tx => {
@@ -108,7 +109,7 @@ export function makeTicketWaitlist(store: HospitalityStore, access: FundAccess, 
     const at = dc.clock().toISOString();
     const invalid = !requestKey ? 'request_key_required' : !Number.isInteger(quantity) || quantity < 1 || quantity > s.settings.maxPerBooking ? 'invalid_quantity'
       : !phonePattern.test(phone) ? 'phone_required' : assistance.some(a => !s.settings.assistedNeeds.includes(a)) ? 'invalid_assistance'
-      : slot.status !== 'open' ? 'slot_closed' : slotStart(slot) <= at ? 'slot_started' : null;
+      : slot.status !== 'open' ? 'slot_closed' : publicCutoff(slot) <= at ? 'slot_started' : null;
     if (invalid) return refuse(invalid, invalid === 'slot_closed' || invalid === 'slot_started' ? 409 : 400, slot.id);
     const digest = dc.digest('ticket-phone', phone);
     const print = fingerprint({ slot: slot.id, quantity, digest, assistance });

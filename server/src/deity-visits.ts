@@ -27,6 +27,8 @@ export type HomeDeity = {
   // The approved rate and day limit (none until the EO approves the first one) and a change waiting for the EO.
   rateMinor?: number; maxDays?: number;
   pending?: { rateMinor: number; maxDays: number; by: string; role: string; at: string };
+  // Phase 8: online eligibility, set only by an approved stay-governance change (kind online_deity: administrator asks, EO approves, DC approves); the EO may suspend. Absent = counter only.
+  online?: { enabled: boolean; decidedAt: string; suspended?: { at: string; by: string; reason: string } };
   status: 'active' | 'paused'; version: number; history: DeityHistory[]; createdBy: string; createdAt: string; synthetic?: boolean;
 };
 export type DeityVisitStatus = 'booked' | 'paid' | 'out' | 'returned' | 'cancelled';
@@ -188,12 +190,15 @@ export function makeDeityVisits(store: HospitalityStore, access: FundAccess, opt
     const occasion = body.occasion === undefined || body.occasion === '' ? undefined : text(body.occasion, 2, 80);
     const priest = typeof body.priest === 'string' && /^[A-Za-z0-9._:@-]{3,80}$/.test(body.priest) ? body.priest : undefined;
     const days = from && to && to >= from ? visitDays(from, to) : [];
+    // Phase 8: a booking that comes from the online channel needs the deity's own online approval (default: counter only) and is refused while the EO has paused it.
+    const online = body.channel === 'online';
     const invalid = !requestKey ? 'request_key_required' : !deity || deity.institution !== temple.id ? 'deity_not_found'
+      : online && (!deity.online?.enabled || deity.online.suspended) ? 'deity_not_online'
       : deity.rateMinor === undefined ? 'deity_rate_not_approved' : deity.status !== 'active' ? 'deity_paused'
       : !from ? 'invalid_from' : !to || to < from ? 'invalid_to' : from < today ? 'visit_in_past' : to > addDays(today, horizonDays) ? 'visit_too_far_ahead'
       : days.length > deity.maxDays! ? 'too_many_days' : !name ? 'invalid_name' : !phonePattern.test(phone) ? 'invalid_devotee_phone' : !address ? 'invalid_address'
       : occasion === null ? 'invalid_occasion' : null;
-    const fieldOf: Record<string, string> = { deity_not_found: 'deity', deity_rate_not_approved: 'deity', deity_paused: 'deity', invalid_from: 'from', visit_in_past: 'from', invalid_to: 'to',
+    const fieldOf: Record<string, string> = { deity_not_found: 'deity', deity_rate_not_approved: 'deity', deity_paused: 'deity', deity_not_online: 'deity', invalid_from: 'from', visit_in_past: 'from', invalid_to: 'to',
       visit_too_far_ahead: 'to', too_many_days: 'to', invalid_name: 'name', invalid_devotee_phone: 'phone', invalid_address: 'address', invalid_occasion: 'occasion' };
     if (invalid) return refuse(op, invalid, invalid === 'deity_not_found' ? 404 : invalid.startsWith('deity_') ? 409 : 400, place, deity?.id ?? temple.id,
       { field: fieldOf[invalid] ?? 'requestKey', ...(invalid === 'too_many_days' ? { maxDays: deity!.maxDays! } : {}) });
