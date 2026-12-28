@@ -6,8 +6,8 @@ import { escapeHtml } from './drawer.ts';
 import type { People } from './eticket-path.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PurchaseRequest } from './hospitality-store.ts';
-import { form, hidden, input, key } from './hospitality-view.ts';
-import { storesLotUrl, storesRequestUrl } from './hospitality-http.ts';
+import { form, hidden, input, key, select } from './hospitality-view.ts';
+import { storesLedgerUrl, storesLotUrl, storesRequestUrl } from './hospitality-http.ts';
 import { amount, day, movingRow, nameOf, workCard, workPath } from './work-path.ts';
 import type { WorkStop } from './work-path.ts';
 
@@ -37,16 +37,20 @@ export function decideForms(r: PurchaseRequest) {
 }
 // The goods receipt, grouped into who delivered and how much; same fields and names as before. The live sum is a client-side hint only.
 export function receiveForm(v: StoresView, r: PurchaseRequest) {
-  const remaining = r.quantity - r.receivedQty;
+  const remaining = r.quantity - r.receivedQty, replacing = remaining <= 0;   // a fully received request can still take a replacement delivery
   return form('/v1/stores/receipts', 'receipt-record', hidden('request', r.id) + hidden('requestKey', key('grn')) +
+    (() => { const done = new Set(v.receipts.map(g => g.replacementOf?.movementId).filter(Boolean)); const options: [string, string][] = [['', 'No, it is a normal delivery'],
+      ...v.movements.filter(m => m.type === 'return' && !done.has(m.id) && v.lots.find(l => l.id === m.storesLotId)?.ingredientId === r.ingredientId).map(m => [m.id, `Return ${m.number}: ${m.quantity} ${m.unit} of ${m.ingredientName}`] as [string, string]),
+      ...v.receipts.filter(g => g.rejectedQty > 0 && !done.has(g.id) && g.ingredientId === r.ingredientId).map(g => [g.id, `Rejected part of ${g.number}: ${g.rejectedQty} ${g.unit} of ${g.ingredientName}`] as [string, string])];
+      return options.length > 1 ? select('replacementOf', 'This delivery replaces goods that went back or were rejected (optional)', options, undefined, true) : ''; })() +
     '<fieldset class="form-group"><legend>Who delivered</legend>' +
     input('supplier', 'Supplier name (for example: Mysuru Rice Traders)', 'required minlength="2" maxlength="80"') +
     input('supplierRef', 'Bill or delivery challan number', 'required maxlength="64" spellcheck="false"') +
     (r.goods ? input('supplierLot', 'Batch number on the box: 2 to 32 letters, digits or / . _ - (optional: the bill number is used when empty)', 'maxlength="32" spellcheck="false" pattern="[A-Za-z0-9][A-Za-z0-9\\/._\\-]{1,31}" title="2 to 32 letters, digits or / . _ - with no spaces." autocomplete="off" autocapitalize="characters"')
       : input('supplierLot', 'Batch number printed on the sack or box: 2 to 32 letters, digits or / . _ -', 'required maxlength="32" spellcheck="false" pattern="[A-Za-z0-9][A-Za-z0-9\\/._\\-]{1,31}" title="2 to 32 letters, digits or / . _ - with no spaces." autocomplete="off" autocapitalize="characters"')) + '</fieldset>' +
     `<fieldset class="form-group" data-receipt-sum><legend>How much (in ${e(r.unit)}; ${e(amount(remaining, r.unit))} still to come)</legend>` +
-    input('receivedQty', `Received (${r.unit}, at most ${remaining} more of ${r.quantity} approved)`, `type="number" min="1" max="${remaining}" value="${remaining}" required`) +
-    input('acceptedQty', `Accepted (${r.unit}): good to use`, `type="number" min="0" value="${remaining}" required`) +
+    input('receivedQty', replacing ? `Received (${r.unit}): the replacement` : `Received (${r.unit}, at most ${remaining} more of ${r.quantity} approved)`, replacing ? 'type="number" min="1" required' : `type="number" min="1" max="${remaining}" value="${remaining}" required`) +
+    input('acceptedQty', `Accepted (${r.unit}): good to use`, replacing ? 'type="number" min="0" required' : `type="number" min="0" value="${remaining}" required`) +
     input('rejectedQty', `Rejected (${r.unit}): sent back to the supplier`, 'type="number" min="0" value="0" required') +
     input('rejectionReason', 'Why anything was rejected (needed when rejected is more than 0)', 'maxlength="200"') +
     '<p class="form-sum" data-sum-check aria-live="polite"></p></fieldset>' +
@@ -83,6 +87,11 @@ export function requestStops(v: StoresView, r: PurchaseRequest, people: People):
       wait: r.requestedBy === me ? 'Nothing to do. Call the approver if it is needed sooner than the date you gave.' : undefined },
   ];
   if (rejected) return stops;
+  // Phase 7 round 2: goods that were rejected at delivery or went back to the supplier can be replaced by a later delivery that names them (the approved quantity is not used up twice).
+  const replaced = new Set(v.receipts.map(g => g.replacementOf?.movementId).filter(Boolean));
+  const replaceable = v.receipts.filter(g => g.requestId === r.id && g.rejectedQty > 0 && !replaced.has(g.id)).length + v.movements.filter(m => m.type === 'return' && !replaced.has(m.id) && lots.some(l => l.id === m.storesLotId)).length;
+  const replaceStop: WorkStop[] = replaceable && decided && v.can.receive ? [{ id: 'replace', title: 'Receive a replacement', who: ['asset-custodian'], mine: true, optional: true, state: 'now',
+    detail: `${replaceable} part${replaceable === 1 ? '' : 's'} of this order went back or was rejected. When the supplier brings the replacement, record it and say which it replaces.`, form: receiveForm(v, r), after: 'The replacement is counted in by a different person before it can be used.' }] : [];
   // GK-1: other goods end with a hand-out to a person or place; there is no kitchen and no kitchen confirmation.
   if (r.goods) {
     const handedTo = [...new Set(issues.map(i => i.handedTo).filter(Boolean))].join(', ');
@@ -99,6 +108,7 @@ export function requestStops(v: StoresView, r: PurchaseRequest, people: People):
         status: sent ? `${amount(sent, r.unit)} handed out${handedTo ? ' to ' + handedTo : ''}` : fullyReceived && stock === 0 ? 'Nothing in stores to hand out' : undefined,
         form: lots.filter(l => l.onHand > 0).map(l => `<a class="button path-action" data-opens-drawer href="${e(storesLotUrl(l.id))}" data-open-lot="${e(l.supplierLot)}">Open stock ${e(l.supplierLot)} (${e(amount(l.onHand, l.unit))} in stock) →</a>`).join(' ') },
     );
+    stops.splice(stops.findIndex(x => x.id === 'receive') + 1, 0, ...replaceStop);
     return stops;
   }
   stops.push(
@@ -119,6 +129,7 @@ export function requestStops(v: StoresView, r: PurchaseRequest, people: People):
       status: sent && !unconfirmed.length ? 'Confirmed' : undefined,
       form: unconfirmed.filter(i => i.issuedBy !== me).slice(0, 1).map(acknowledgeForm).join('') },
   );
+  stops.splice(stops.findIndex(x => x.id === 'receive') + 1, 0, ...replaceStop);
   return stops;
 }
 export function requestPath(v: StoresView, r: PurchaseRequest, people: People, more: string) {
@@ -128,6 +139,7 @@ export function requestPath(v: StoresView, r: PurchaseRequest, people: People, m
 }
 
 // "Your work": only what this viewer must do now, each with one action.
+const storesUrlOf = () => storesLedgerUrl.replace(/\/ledger$/, '');
 export function yourWork(v: StoresView, people: People) {
   const me = v.personId, cards: string[] = [];
   for (const r of v.requests) {
@@ -161,6 +173,12 @@ export function yourWork(v: StoresView, people: People) {
     if (m.status === 'in_transit' && v.can.receive && m.by !== me)
       cards.push(workCard({ eyebrow: 'Transfer to receive', title: `${amount(m.quantity ?? 0, m.unit)} at ${m.toLocation ?? ''}`, detail: `Batch ${m.supplierLot} · ${m.number}`,
         action: form('/v1/stores/transfers/receive', 'transfer-receive', hidden('movement', m.id), 'Receive at ' + (m.toLocation ?? '')), attr: `data-work="transfer:${e(m.number)}"` }));
+    if (m.status === 'discrepancy' && v.can.approve && m.received?.by !== me)
+      cards.push(workCard({ eyebrow: 'Transfer difference to settle', tone: 'urgent', title: `${m.shortfall ?? 0} ${m.unit} missing from ${m.number}`, detail: `Batch ${m.supplierLot}: ${m.location} to ${m.toLocation ?? ''}`,
+        action: form('/v1/stores/transfers/resolve', 'stock-transfer-settle', hidden('movement', m.id) + select('outcome', 'What happened', [['return', 'It goes back to the sender'], ['write_off', 'It is lost in transit (written off)']]) + input('reason', 'Reason', 'required minlength="5" maxlength="200"'), 'Settle the difference'), attr: `data-work="settle:${e(m.number)}"` }));
+    if (m.type === 'return' && !m.credit && v.can.credit && m.by !== me)
+      cards.push(workCard({ eyebrow: 'Credit note to record', title: `${m.quantity} ${m.unit} of ${m.ingredientName} went back to the supplier`, detail: `${m.number} · ${m.reason ?? ''}`,
+        action: `<a class="button" data-opens-drawer href="${e(storesUrlOf())}">Open returns</a>`, attr: `data-work="credit:${e(m.number)}"` }));
     if (m.status === 'pending_approval' && v.can.approve && m.by !== me)
       cards.push(workCard({ eyebrow: 'Stock count to decide', title: `Batch ${m.supplierLot} at ${m.location}: book ${m.bookQty}, counted ${m.countedQty}`, detail: m.reason ?? '',
         from: nameOf(people, m.by) ? { person: nameOf(people, m.by)!, role: 'asset-custodian', heading: 'Counted by' } : undefined,
@@ -168,6 +186,12 @@ export function yourWork(v: StoresView, people: People) {
           `<details class="decide-back"><summary>Reject instead</summary>${form('/v1/stores/counts/decide', 'count-reject', hidden('movement', m.id) + hidden('decision', 'reject') + input('reason', 'Why', 'minlength="5" maxlength="250" required'), 'Reject', true)}</details>`,
         attr: `data-work="count:${e(m.number)}"` }));
   }
+  for (const g of v.receipts) if (g.verification?.status === 'pending' && v.can.verify && g.receivedBy !== me)
+    cards.push(workCard({ eyebrow: 'Delivery to count', tone: 'urgent', title: `${amount(g.acceptedQty, g.unit)} ${g.ingredientName} delivered`, detail: `Counted by someone else before it can be used · ${g.number} · batch ${g.supplierLot}`,
+      action: `<a class="button" data-opens-drawer href="${e(storesLedgerUrl)}#verifications">Count it</a>`, attr: `data-work="verify:${e(g.number)}"` }));
+  for (const s of v.openStocktakes ?? []) if (v.can.receive || v.can.approve)
+    cards.push(workCard({ eyebrow: s.status === 'counting' ? 'Stocktake to count' : 'Stocktake to approve', title: `${s.number} at ${s.location}`, detail: s.status === 'counting' ? 'Enter what is on the shelf for each batch' : 'Counted. A different person approves the adjustments.',
+      action: `<a class="button" data-opens-drawer href="${e(storesLedgerUrl)}#stocktake">Open the stocktake</a>`, attr: `data-work="stocktake:${e(s.number)}"` }));
   return cards;
 }
 

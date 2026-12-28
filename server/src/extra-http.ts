@@ -1,5 +1,6 @@
 // Routes added in pre-GCP batch 7, kept in one table so the shared router (src/http.ts) carries only small hooks: JSON writes (merged into the
 // hospitality route table), JSON reads, temple and Ministry pages, and public pages. Every service authorizes; this file only maps paths.
+import { emergencyMinistryPage } from './emergency-pages.ts';
 import { readFile } from 'node:fs/promises';
 import { assetLifecyclePage, lifecycleAssetUrl, lifecycleDisposalUrl, lifecycleSpareUrl, lifecycleTagUrl, lifecycleTransferUrl, lifecycleUrl, lifecycleValuationUrl, publicTagPage } from './assets-lifecycle-pages.ts';
 import { workOrderUrl } from './assets-pages.ts';
@@ -125,6 +126,10 @@ export const extraUploads: Record<string, Upload> = {
   '/v1/heritage/evidence': async (h, s, q, t, d) => { const r = await records(h).uploadEvidence(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, ...(r.file.valuableId ? { drawerUrl: heritageItemUrl(r.file.valuableId) } : {}) }); },
   // Phase 6 round 3: the paper behind a food registration or licence.
   '/v1/food/evidence': async (h, s, q, t, d) => { const r = await h.foodCompliance.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/kitchen/compliance' }); },
+  // Phase 7 round 2: the paper behind a quotation.
+  '/v1/procurement/quotation-file': async (h, s, q, t, d) => { const r = await h.quotationEvidence.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/procurement' }); },
+  '/v1/stores/disposal-file': async (h, s, q, t, d) => { const r = await h.quotationEvidence.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/stores/ledger' }); },
+  '/v1/procurement/emergency-file': async (h, s, q, t, d) => { const r = await h.quotationEvidence.attach(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/stores/ledger' }); },
   '/v1/heritage/imports': async (h, s, q, t, d) => { const r = await records(h).stageImport(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },  ...batch10Uploads,
 };
 
@@ -171,6 +176,8 @@ export async function extraTempleFile(h: HospitalityServices, session: string, p
   { const r = /^\/temple\/reports\/report\.(csv|pdf)$/.exec(path); if (r) return reportFile(h.reports, session, query, r[1] as 'csv' | 'pdf'); }
   const b10 = await batch10TempleFile(h, session, path);
   if (b10) return b10;
+  const qf = /^\/temple\/quotation-file\/([0-9a-f-]{36})$/.exec(path);
+  if (qf) { const f = await h.quotationEvidence.read(session, qf[1]); return { type: f.contentType, body: f.body, disposition: `${f.contentType === 'application/pdf' ? 'attachment' : 'inline'}; filename="${f.name.replace(/[^A-Za-z0-9._-]/g, '-')}"` }; }
   const fe = /^\/temple\/kitchen\/compliance\/evidence\/([0-9a-f-]{36})\/file$/.exec(path);
   if (fe) { const f = await h.foodCompliance.readEvidence(session, fe[1]); return { type: f.contentType, body: f.body, disposition: `${f.contentType === 'application/pdf' ? 'attachment' : 'inline'}; filename="${f.name.replace(/[^A-Za-z0-9._-]/g, '-')}"` }; }
   const ev = /^\/temple\/heritage-records\/evidence\/([0-9a-f-]{36})\/file$/.exec(path);
@@ -208,5 +215,6 @@ export async function extraMinistryPage(h: HospitalityServices, session: string,
   { const fx = await festivalExtraMinistryPage(h, session, [a, b], query); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return ministryModulesPage(h.moduleCatalogue, h.templeIdentity, session, query);
   if (a === 'reports' && !b) return reportsPage(h.reports, session, query, true);
+  if (a === 'emergency' && !b) return emergencyMinistryPage(h.emergency, session);
   return batch10MinistryPage(h, session, [a, b]);
 }

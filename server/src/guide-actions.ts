@@ -900,6 +900,52 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Stock transfer': [
     { label: 'Dispatch', kind: 'Create', anyOf: ['stores.issue.record'] },
     { label: 'Receive', kind: 'Modify', anyOf: ['stores.receipt.record'] },
+    { label: 'Settle a difference', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Emergency purchase': [
+    { label: 'Raise', kind: 'Create', anyOf: ['tender.draft'] },
+    { label: 'Decide', kind: 'Review', anyOf: ['purchase.request.approve', 'registry.approve'] },
+    { label: 'Review', kind: 'Review', anyOf: ['contract.payment.approve', 'purchase.request.approve'] },
+  ],
+  'Emergency purchase policy': [
+    { label: 'Propose', kind: 'Create', anyOf: ['purchase.request.approve'] },
+    { label: 'Approve', kind: 'Review', anyOf: ['registry.approve'] },
+  ],
+  'Stocktake': [
+    { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
+    { label: 'Approve', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Delivery verification': [
+    { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
+    { label: 'Settle', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Item catalogue': [
+    { label: 'Propose', kind: 'Create', anyOf: ['purchase.request.raise'] },
+    { label: 'Approve', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Kitchen materials': [
+    { label: 'Ask', kind: 'Create', anyOf: ['purchase.request.raise'] },
+    { label: 'Reserve', kind: 'Modify', anyOf: ['stores.issue.record'] },
+    { label: 'Return or waste', kind: 'Modify', anyOf: ['stores.issue.record', 'purchase.request.raise'] },
+    { label: 'Quality check', kind: 'Review', anyOf: ['purchase.request.approve'] },
+    { label: 'Close', kind: 'Modify', anyOf: ['stores.issue.record', 'purchase.request.approve'] },
+  ],
+  'Stock write-off': [
+    { label: 'Proposal', kind: 'Create', anyOf: ['stores.receipt.record'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Kitchen stock conversion': [
+    { label: 'Recognise', kind: 'Modify', anyOf: ['purchase.request.approve'] },
+    { label: 'Record the cost', kind: 'Modify', anyOf: ['purchase.request.approve'] },
+    { label: 'Check the report', kind: 'View', anyOf: ['purchase.request.approve', 'stores.receipt.record'] },
+  ],
+  'Supplier payment details': [
+    { label: 'Propose', kind: 'Create', anyOf: ['purchase.request.raise'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['purchase.request.approve'] },
+  ],
+  'Order change': [
+    { label: 'Propose', kind: 'Create', anyOf: ['purchase.request.raise'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['purchase.request.approve'] },
   ],
   'Stock count': [
     { label: 'Count', kind: 'Create', anyOf: ['stores.receipt.record'] },
@@ -908,6 +954,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Stock quality': [
     { label: 'Quality check', kind: 'Review', anyOf: ['meal.hygiene.record'] },
     { label: 'Return if needed', kind: 'Modify', anyOf: ['stores.receipt.record'] },
+    { label: 'Supplier credit', kind: 'Create', anyOf: ['contract.invoice.record', 'purchase.request.approve'] },
   ],
   'Vendor register': [
     { label: 'Register', kind: 'Create', anyOf: ['tender.draft'] },

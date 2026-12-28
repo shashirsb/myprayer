@@ -1,0 +1,60 @@
+{
+ "ranAt": "2026-12-28T11:33:32.191Z",
+ "results": [
+  {
+   "name": "R1 all 21 reports open with a title and a reporting period",
+   "ok": true
+  },
+  {
+   "name": "R2 every report downloads as CSV with at least as many rows as shown (no row lost)",
+   "ok": true
+  },
+  {
+   "name": "R3 every report has a Kannada version",
+   "ok": true
+  },
+  {
+   "name": "R4 all 42 A4 PDFs (21 English, 21 Kannada) have a text layer and pages",
+   "ok": true
+  },
+  {
+   "name": "R5 bank account details never appear in any report or CSV",
+   "ok": true
+  },
+  {
+   "name": "R6 the Stock by location report reconciles with the ledger (physical stock)",
+   "ok": true
+  },
+  {
+   "name": "R7 the purchase order register lists the Phase 7 orders and the expenditure report agrees on count",
+   "ok": true
+  },
+  {
+   "name": "R8 the Storekeeper has no report desk (reports are for the Executive Officer and report holders) but reads the stock ledger and its movements",
+   "ok": true
+  },
+  {
+   "name": "R9 the Kitchen In-Charge cannot download the purchase budget report",
+   "ok": true
+  },
+  {
+   "name": "R10 the EO dashboard shows pending approvals, outstanding orders, stock value, expiry and shortage",
+   "ok": true
+  },
+  {
+   "name": "R11 the District Commissioner sees the temple on the Procurement and Stores dashboard without any bank detail",
+   "ok": true
+  },
+  {
+   "name": "R12 the dashboard is for the Executive Officer and report holders: the Storekeeper and the Kitchen In-Charge are not shown it",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/v1/stores/reports?kind=locations&from=2026-11-28&to=2026-12-29",
+  "404 https://localhost:8232/temple/stores-reports?kind=movements&from=2026-11-28&to=2026-12-29",
+  "404 https://localhost:8232/temple/stores-reports?kind=budget&from=2026-11-28&to=2026-12-29&format=csv",
+  "404 https://localhost:8232/temple/stores-dashboard",
+  "404 https://localhost:8232/temple/stores-dashboard"
+ ]
+}

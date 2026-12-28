@@ -15,6 +15,7 @@ import { chip, countLinks, section, table } from './layout.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { balancesOf } from './stores.ts';
 import { personCard, roleEmptyCard } from './eticket-path.ts';
+import { storesLedgerPage } from './stores-ledger-pages.ts';
 import type { People } from './eticket-path.ts';
 import { acknowledgeForm, movingNow, requestPath, yourWork } from './stores-path.ts';
 import { amount, day, personName } from './work-path.ts';
@@ -64,13 +65,19 @@ function storesPage(v: StoresView, templeName: string, people: People = {}) {
       `${i.quantity} ${e(unitWord(i.unit))}${i.location ? `<br><small>from ${e(i.location)}</small>` : ''}`, e(ist(i.issuedAt)), ackCell(i)]), empty: 'No issues yet.' });
   const movementLabel = { qc: 'Quality check', return: 'Return to supplier', transfer: 'Transfer', count: 'Stock count' } as const;
   const movementAction = (m: StoresView['movements'][number]) => m.status === 'in_transit' && v.can.receive && m.by !== v.personId
-      ? form('/v1/stores/transfers/receive', 'transfer-receive', hidden('movement', m.id), 'Receive at ' + m.toLocation)
+      ? form('/v1/stores/transfers/receive', 'transfer-receive', hidden('movement', m.id) + input('receivedQty', `Quantity that arrived (up to ${m.quantity}; leave empty if all of it)`, 'type="number" min="0" max="' + m.quantity + '"'), 'Receive at ' + m.toLocation)
+        + form('/v1/stores/transfers/reject', 'stock-transfer-refuse', hidden('movement', m.id) + reason('Why it is refused'), 'Refuse and send back', true)
+    : m.status === 'in_transit' && v.can.issue && m.by === v.personId ? form('/v1/stores/transfers/cancel', 'stock-transfer-cancel', hidden('movement', m.id) + reason('Why it is called back'), 'Cancel this transfer', true)
+    : m.status === 'discrepancy' && v.can.approve && m.received?.by !== v.personId
+      ? form('/v1/stores/transfers/resolve', 'stock-transfer-settle', hidden('movement', m.id) + select('outcome', `Missing ${m.shortfall} ${m.unit}`, [['return', 'It goes back to the sender'], ['write_off', 'It is lost in transit (written off)']]) + reason('Reason'), 'Settle the difference')
+    : m.type === 'return' && !m.credit && v.can.credit && m.by !== v.personId
+      ? form('/v1/stores/returns/credit', 'stock-return-credit', hidden('movement', m.id) + input('amount', 'Credit note amount (rupees)', 'required inputmode="decimal"') + input('reference', 'Credit note number', 'required maxlength="64" spellcheck="false"') + reason('Reason'), 'Record the credit note')
     : m.status === 'pending_approval' && v.can.approve && m.by !== v.personId
       ? form('/v1/stores/counts/decide', 'count-approve', hidden('movement', m.id) + hidden('decision', 'approve') + reason('Reason for approval'), 'Approve adjustment')
         + form('/v1/stores/counts/decide', 'count-reject', hidden('movement', m.id) + hidden('decision', 'reject') + reason('Reason for rejection'), 'Reject', true) : '';
   const movements = table({ caption: 'Quality checks, returns, transfers and counts', head: ['Number', 'Type', 'Supplier lot', 'Detail', 'Status', 'Action'], attrs: 'data-movements',
     rows: v.movements.slice(0, 50).map(m => [`<span data-movement="${e(m.number)}">${e(m.number)}</span><br><small>${e(who(m.by))} · ${e(ist(m.at))}</small>`, movementLabel[m.type], e(m.supplierLot),
-      m.type === 'qc' ? `${e(m.qcResult ?? '')}: ${e(m.reason ?? '')}` : m.type === 'return' ? `${m.quantity} ${e(m.unit)} from ${e(m.location)}: ${e(m.reason ?? '')}`
+      m.type === 'qc' ? `${e(m.qcResult ?? '')}: ${e(m.reason ?? '')}` : m.type === 'return' ? `${m.quantity} ${e(m.unit)} from ${e(m.location)}: ${e(m.reason ?? '')}${m.credit ? ` · <span data-return-credit="${e(m.number)}">credit note ${e(m.credit.reference)} for ₹${(m.credit.amountMinor / 100).toFixed(2)}</span>` : ''}${m.replacedBy ? ` · replaced by ${e(m.replacedBy.number)}` : ''}`
         : m.type === 'transfer' ? `${m.quantity} ${e(m.unit)} ${e(m.location)} → ${e(m.toLocation ?? '')}` : `${e(m.location)}: book ${m.bookQty}, counted ${m.countedQty} (${(m.deltaQty ?? 0) > 0 ? '+' : ''}${m.deltaQty})${m.reason ? ' · ' + e(m.reason) : ''}`,
       `<span data-movement-status="${e(m.number)}:${m.status}">${e(m.status.replace(/_/g, ' '))}</span>`, movementAction(m)]), empty: 'None yet.' });
   const x = v.exceptions;
@@ -95,7 +102,7 @@ function storesPage(v: StoresView, templeName: string, people: People = {}) {
       pendingNote(v.pending) + section('Purchase requests', requests) + section('Stock batches in stores', lots, { id: 'lots' }) +
       section('Sent out from stores', issues, { id: 'issues' }) + section('Quality checks, returns, transfers and counts', movements, { id: 'movements' });
   return drawer({ id: 'page-title', title: 'Procurement and stores', subtitle: `${templeName} · buy what the temple needs, receive deliveries, send ingredients to the kitchen and hand out other goods`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>New purchase request</a>` : '',
+    actions: (v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>New purchase request</a> ` : '') + `<a class="button btn-secondary" href="${storesUrl}/ledger" data-stock-ledger>Stock ledger</a>`,
     body: banner + mine + moving + `<details class="path-more stores-more" data-stores-more><summary>More details: counts, tracing, rules and every record</summary><div class="path-more-body">${old}</div></details>` });
 }
 function newRequestDrawer(v: StoresView, people: People = {}) {
@@ -128,6 +135,7 @@ function newRequestDrawer(v: StoresView, people: People = {}) {
     form('/v1/stores/requests', 'request-create', hidden('requestKey', key('pr')) +
       `<label>What kind of purchase is this? <select name="kind" required data-kind-switch>${kinds.map(([k, l]) => `<option value="${e(k)}"${k === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>` +
       kitchen + goods +
+      select('department', 'Which department is it for?', [['kitchen', 'Kitchen'], ['housekeeping', 'Housekeeping'], ['accommodation', 'Accommodation'], ['maintenance', 'Maintenance'], ['pooja', 'Pooja and rituals'], ['office', 'Office'], ['other', 'Other']]) +
       input('purpose', 'What it is for (for example: replace fused bulbs in the main hall)', 'required minlength="5" maxlength="200"') +
       input('requiredBy', 'Needed by', `type="date" min="${e(v.today)}" value="${e(soon)}" required`) +
       '', 'Send for approval');
@@ -231,6 +239,7 @@ async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
 export async function storesTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams, people: People = {}): Promise<Routed> {
+  if (b === 'ledger' && !c) { const lv = await h.storesLedger.ledger(session, { ingredient: query.get('ingredient') }); const pv = await optional(() => h.vendorPayments.view(session)).catch(() => null) as Awaited<ReturnType<HospitalityServices['vendorPayments']['view']>> | null; return { main: storesLedgerPage(lv, name, pv) }; }
   const v = await h.stores.overview(session);
   const main = storesPage(v, name, people);
   if (!b) return { main };

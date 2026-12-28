@@ -1,0 +1,53 @@
+{
+ "ranAt": "2026-12-28T11:48:06.070Z",
+ "results": [
+  {
+   "name": "A1 with storage running a paper is attached",
+   "ok": true
+  },
+  {
+   "name": "A2 and it opens",
+   "ok": true
+  },
+  {
+   "name": "B0 the object store is stopped",
+   "ok": true
+  },
+  {
+   "name": "B1 with storage down the upload is refused as unavailable and nothing is listed or saved",
+   "ok": true
+  },
+  {
+   "name": "B2 the screen says so in plain words, with no stack trace or internal address",
+   "ok": true
+  },
+  {
+   "name": "B3 the earlier paper cannot be opened now, and the answer is a plain error, not a crash",
+   "ok": true
+  },
+  {
+   "name": "B4 the rest of the system keeps working: the procurement board still loads",
+   "ok": true
+  },
+  {
+   "name": "C0 the object store is back",
+   "ok": true
+  },
+  {
+   "name": "C1 the same upload now works and is held once",
+   "ok": true
+  },
+  {
+   "name": "C2 sending it a third time does not make another copy",
+   "ok": true
+  },
+  {
+   "name": "C3 the earlier paper opens again",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "503 https://localhost:8232/v1/procurement/quotation-file?name=p7j18-7ly67-b.pdf&quotation=f44eddf7-f036-4518-95b2-478b807fca8b",
+  "404 https://localhost:8232/temple/quotation-file/27877ff0-26d5-40cc-bf69-9eb7aceb62e3"
+ ]
+}

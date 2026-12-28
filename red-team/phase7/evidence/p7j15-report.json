@@ -1,0 +1,42 @@
+{
+ "ranAt": "2026-12-28T11:40:07.881Z",
+ "results": [
+  {
+   "name": "R1 two storekeepers issue the last 500 g at the same moment: exactly one succeeds, the other is refused, stock is 0 and not negative",
+   "ok": true
+  },
+  {
+   "name": "R2 one issue acknowledged from two tabs at once: exactly one acknowledgement, the kitchen holds 500 g not 1,000 g",
+   "ok": true
+  },
+  {
+   "name": "R3 two people each receive the whole 1,000 g against one order line at the same moment: exactly one is accepted, the other is told the order is already received",
+   "ok": true
+  },
+  {
+   "name": "R4 a transfer and an issue race for the same 400 g: exactly one wins and nothing goes below zero",
+   "ok": true
+  },
+  {
+   "name": "R5 the same supplier invoice number sent twice at once is recorded once, the second is refused as a duplicate",
+   "ok": true
+  },
+  {
+   "name": "R6 two material requests of 800 g each race for 1,000 g: the stock reserved is exactly what exists (1,000 g, never 1,600 g)",
+   "ok": true
+  },
+  {
+   "name": "R7 after every race the books of every batch still balance",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/stores/issues",
+  "409 https://localhost:8232/v1/stores/issues/acknowledge",
+  "409 https://localhost:8232/v1/stores/receipts",
+  "409 https://localhost:8232/v1/stores/issues",
+  "409 https://localhost:8232/v1/procurement/invoices",
+  "403 https://localhost:8232/v1/prasada/offerings",
+  "403 https://localhost:8232/v1/prasada/offerings"
+ ]
+}

@@ -30,6 +30,8 @@ import { buildFundReport } from './fund-reports.ts';
 import { buildStayReport, buildDashTemple } from './stay-reports.ts';
 import { buildFoodReport, buildFoodDash } from './food-reports.ts';
 import type { FoodDash, FoodReport, FoodReportData, FoodReportKind } from './food-reports.ts';
+import { buildStoresReport, buildStoresDash } from './stores-reports.ts';
+import type { StoresDash, StoresReport, StoresReportData, StoresReportKind } from './stores-reports.ts';
 import type { DashTemple, StayReport, StayReportData, StayReportKind } from './stay-reports.ts';
 import type { FundReport, FundReportData, FundReportKind } from './fund-reports.ts';
 
@@ -424,6 +426,15 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     return { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: at.toISOString(), today: istDay(at), coupons, slots, batches, plans, offerings, compliance, entries,
       changes: changes.filter(c => c.kind === 'online_meal').map(c => ({ kind: c.kind, status: c.status, subject: c.subject, proposedAt: c.proposedAt })), truncated: coupons.length >= sourceLimit };
   };
+  const storesData = async (t: { id: string; name: string; registryCode: string }, at: Date, from: string, to: string): Promise<StoresReportData> => {
+    const inst = { institution: t.id };
+    const [requests, receipts, lots, issues, movements, items, materials, disposals, openings, budgets, indents, quotes, orders, invoices, vendors] = await Promise.all([
+      store.find('purchaseRequests', inst, sourceLimit), store.find('goodsReceipts', inst, sourceLimit), store.find('storesLots', inst, sourceLimit), store.find('storeIssues', inst, sourceLimit), store.find('storeMovements', inst, sourceLimit),
+      store.find('storeItems', inst, 2000), store.find('materialRequests', inst, sourceLimit), store.find('storeDisposals', inst, sourceLimit), store.find('storeOpeningBalances', inst, sourceLimit), store.find('procBudgets', inst, 1000),
+      store.find('procIndents', inst, sourceLimit), store.find('procQuotes', inst, sourceLimit), store.find('procOrders', inst, sourceLimit), store.find('procInvoices', inst, sourceLimit), store.find('tenderVendors', inst, 2000)]);
+    return { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: at.toISOString(), today: istDay(at), requests, receipts, lots, issues, movements, items, materials, disposals, openings, budgets, indents, quotes, orders, invoices, vendors,
+      truncated: requests.length >= sourceLimit || receipts.length >= sourceLimit };
+  };
   return {
     modules: reportModules,
     // The transaction list (report 1). Refused for Ministry officers: they read aggregates only.
@@ -519,6 +530,35 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       report.rows = report.rows.map(r => r.map(v => people.get(v) ?? v));
       await store.record(core.event(op, 'allowed', place, t.id, { module: 'prasada', kind, from, to, rows: report.rows.length }));
       return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
+    },
+    // Procurement and stores reports (src/stores-reports.ts): twenty read-only reports from the temple's own records; temple staff only. Supplier bank details are never read.
+    async storesReport(session: string, kind: StoresReportKind, from: string, to: string): Promise<{ report: StoresReport; data: StoresReportData; by: string }> {
+      const op = await operation(session, 'reports.stores.read');
+      const a = op.actor.assignment;
+      if (a && assignmentWorkspace(a.role) === 'ministry') return refuse(op, 'temple_only', 403);
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      const data = await storesData(t, op.at, from, to);
+      const holders = await access.roleHolders?.(session, t.id, ['executive-officer', 'asset-custodian', 'procurement-officer', 'procurement-administrator', 'storekeeper', 'kitchen-lead', 'module-supervisor', 'appointed-administrator', 'accountant']).catch(() => undefined);
+      const people = new Map<string, string>();
+      for (const list of Object.values(holders ?? {})) for (const h of list) { if (h.personId) people.set(h.personId, h.name); if (h.login) people.set(h.login, h.name); }
+      const report = buildStoresReport(kind, data);
+      report.rows = report.rows.map(r => r.map(v => people.get(v) ?? v));
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'procurement', kind, from, to, rows: report.rows.length }));
+      return { report, data, by: people.get(op.actor.personId) ?? 'Staff' };
+    },
+    async storesDashboard(session: string): Promise<{ level: 'temple' | 'jurisdiction'; today: string; generatedAt: string; temples: StoresDash[] }> {
+      const op = await operation(session, 'reports.stores.dashboard');
+      const a = op.actor.assignment, today = istDay(op.at);
+      if (a && assignmentWorkspace(a.role) === 'ministry') {
+        if (!grantedPermissions(a).some(x => [...ministryReadPermissions, 'registry.approve'].includes(x))) return refuse(op, 'permission_denied', 403);
+        const lines: StoresDash[] = [];
+        for (const t of await templesInScope(op)) if ((await core.moduleOf(t.id, 'procurement')).state === 'active') lines.push(buildStoresDash(await storesData(t, op.at, today, today)));
+        await store.record(core.event(op, 'allowed', { id: a.institution ?? 'ministry', jurisdiction: a.jurisdiction } as never, a.institution ?? 'ministry', { module: 'procurement', dashboard: 'jurisdiction', temples: lines.length }));
+        return { level: 'jurisdiction', today, generatedAt: op.at.toISOString(), temples: lines };
+      }
+      const { temple: t, place } = await core.ownTemple(op, reportReadPermissions, true);
+      await store.record(core.event(op, 'allowed', place, t.id, { module: 'procurement', dashboard: 'temple' }));
+      return { level: 'temple', today, generatedAt: op.at.toISOString(), temples: [buildStoresDash(await storesData(t, op.at, today, today))] };
     },
     // Food dashboard: the Executive Officer sees the temple; the District Commissioner sees one line per temple in the jurisdiction. Read only.
     async foodDashboard(session: string): Promise<{ level: 'temple' | 'jurisdiction'; today: string; generatedAt: string; temples: FoodDash[] }> {

@@ -1,0 +1,123 @@
+{
+ "ranAt": "2026-12-28T11:39:02.582Z",
+ "results": [
+  {
+   "name": "A1 the Procurement Officer proposes raising the order from 10,000 g to 12,000 g on the page",
+   "ok": true
+  },
+  {
+   "name": "A2 nothing changes until it is approved: the order still shows 10,000 g and the budget commitment is unchanged",
+   "ok": true
+  },
+  {
+   "name": "A3 the person who proposed the change cannot approve it",
+   "ok": true
+  },
+  {
+   "name": "A4 the Executive Officer sees the change with the amount it adds",
+   "ok": true
+  },
+  {
+   "name": "A5 the Executive Officer approves the increase",
+   "ok": true
+  },
+  {
+   "name": "A6 the order is revision 2 for 12,000 g and the budget commitment rose by exactly the extra ₹1,000.00",
+   "ok": true
+  },
+  {
+   "name": "A7 the original order version (10,000 g at ₹0.50) is kept next to the new one",
+   "ok": true
+  },
+  {
+   "name": "A8 a new rate is proposed before anything has arrived (same quantity)",
+   "ok": true
+  },
+  {
+   "name": "A9 the Executive Officer can send a change back and the order stays at revision 2",
+   "ok": true
+  },
+  {
+   "name": "A10 a raise beyond what is left in the budget is refused and the order is unchanged",
+   "ok": true
+  },
+  {
+   "name": "A11 after 5,000 g have arrived the rate can no longer change",
+   "ok": true
+  },
+  {
+   "name": "A12 a further increase after a partial delivery is allowed: 14,000 g, revision 3, both earlier versions kept",
+   "ok": true
+  },
+  {
+   "name": "A13 a quantity below the 5,000 g that arrived is refused",
+   "ok": true
+  },
+  {
+   "name": "A14 the new total of 14,000 g can be received in full against the same order",
+   "ok": true
+  },
+  {
+   "name": "B1 the Procurement Officer attaches a photo of the supplier quotation on the page",
+   "ok": true
+  },
+  {
+   "name": "B2 and a PDF",
+   "ok": true
+  },
+  {
+   "name": "B3 the quotation lists both papers as protected links",
+   "ok": true
+  },
+  {
+   "name": "B4 the Executive Officer and the Storekeeper can open the paper; the file comes back as an image or a PDF",
+   "ok": true
+  },
+  {
+   "name": "B5 the Kitchen In-Charge cannot open it",
+   "ok": true
+  },
+  {
+   "name": "B6 a person who is not signed in cannot open it",
+   "ok": true
+  },
+  {
+   "name": "B7 a file that only pretends to be a PDF is refused and nothing is saved",
+   "ok": true
+  },
+  {
+   "name": "B8 the quotation still holds exactly the two good papers",
+   "ok": true
+  },
+  {
+   "name": "B9 a 6 MB file is refused as too large",
+   "ok": true
+  },
+  {
+   "name": "B10 a quotation that does not exist is refused",
+   "ok": true
+  },
+  {
+   "name": "B11 the Kitchen In-Charge cannot attach a paper",
+   "ok": true
+  },
+  {
+   "name": "B12 after all of this there are still exactly two papers on the quotation",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/procurement/orders/amend/decide",
+  "409 https://localhost:8232/v1/procurement/orders/amend",
+  "409 https://localhost:8232/v1/procurement/orders/amend",
+  "409 https://localhost:8232/v1/procurement/orders/amend/decide",
+  "409 https://localhost:8232/v1/procurement/orders/amend",
+  "403 https://localhost:8232/temple/quotation-file/3ec3bc27-493b-43df-8c42-653b02057811",
+  "401 https://localhost:8232/temple/quotation-file/3ec3bc27-493b-43df-8c42-653b02057811",
+  "415 https://localhost:8232/v1/procurement/quotation-file?name=p7j12-fake-7elr9.pdf&quotation=b8d9c754-351e-42a0-a17a-3d021e8cc4d4",
+  "400 https://localhost:8232/v1/procurement/quotation-file?quotation=b8d9c754-351e-42a0-a17a-3d021e8cc4d4",
+  "413 https://localhost:8232/v1/procurement/quotation-file?quotation=b8d9c754-351e-42a0-a17a-3d021e8cc4d4",
+  "404 https://localhost:8232/v1/procurement/quotation-file?quotation=00000000-0000-4000-8000-000000000000&name=x.pdf",
+  "403 https://localhost:8232/v1/procurement/quotation-file?quotation=b8d9c754-351e-42a0-a17a-3d021e8cc4d4"
+ ]
+}

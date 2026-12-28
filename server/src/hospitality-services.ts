@@ -25,6 +25,11 @@ import { makePilotRules } from './pilot-rules.ts';
 import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
 import { makeStoresOps } from './stores-ops.ts';
+import { makeStoresLedger } from './stores-ledger.ts';
+import { makeEmergencyProcurement } from './emergency-procurement.ts';
+import { makeQuotationEvidence } from './quotation-evidence.ts';
+import { makeStoresStocktake } from './stores-stocktake.ts';
+import { makeVendorPayments } from './vendor-payment.ts';
 import { makeProcurement, makeProcurementContext } from './procurement.ts';
 import { makeTenderMarket } from './tenders-market.ts';
 import { makeTenderControls } from './tenders-controls.ts';
@@ -294,6 +299,12 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     stores: makeStores(store, access, base),
     // M07-02: quality checks, returns, transfers, stock counts and issue acknowledgement (src/stores-ops.ts).
     storesOps: makeStoresOps(store, access, base),
+    // Red Team Phase 7: catalogue, ledger view, material requests, disposal, opening balance (src/stores-ledger.ts).
+    storesLedger: makeStoresLedger(store, access, base),
+    storesStocktake: makeStoresStocktake(store, access, base),
+    emergency: makeEmergencyProcurement(store, access, base),
+    quotationEvidence: makeQuotationEvidence(store, access, base, options.images),
+    vendorPayments: makeVendorPayments(store, access, base),
     // Pre-GCP batch 4 (M07-01, M07-03, M12-02): src/procurement.ts.
     procurementCtx, procurement: makeProcurement(procurementCtx),
     // Module 8: temple asset register, custody, verification and maintenance work orders (src/assets.ts).

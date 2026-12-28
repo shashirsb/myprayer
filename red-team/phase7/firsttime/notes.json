@@ -1,0 +1,156 @@
+{
+ "storekeeper": [
+  {
+   "page": "ledger",
+   "url": "/temple/stores/ledger",
+   "heading": "Stock ledger",
+   "chars": 17621,
+   "forms": 13,
+   "firstScreen": "Skip to content Menu mytempleStock ledgerTemple workspace Sri Vishnu Saraswathy TempleAsset custodian what is in stores and the kitchen, what is reserved, held and free to issueSPSunita PaiAsset custodian · Sri Vishnu Saraswathy TempleOrg chart × SPSunita PaiSri Vishnu Saraswathy Temple Your jobs Asset custodianSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart ! Pending approvals× No approvals waiting for you. Sign out mytempleClose Today"
+  },
+  {
+   "page": "stores",
+   "url": "/temple/stores",
+   "heading": "Procurement and stores",
+   "chars": 22595,
+   "forms": 2,
+   "firstScreen": "Skip to content Menu mytempleProcurement and storesTemple workspace Sri Vishnu Saraswathy TempleAsset custodian buy what the temple needs, receive deliveries, send ingredients to the kitchen and hand out other goodsSPSunita PaiAsset custodian · Sri Vishnu Saraswathy TempleOrg chart × SPSunita PaiSri Vishnu Saraswathy Temple Your jobs Asset custodianSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart ! Pending approvals× No approvals waiting"
+  },
+  {
+   "page": "how",
+   "url": "/temple/guide",
+   "heading": "Not found",
+   "chars": 109,
+   "forms": 0,
+   "firstScreen": "Not foundThis item does not exist any more, or it belongs to another temple.Go backReference: not_found (404)"
+  }
+ ],
+ "procurement-officer": [
+  {
+   "page": "board",
+   "url": "/temple/procurement",
+   "heading": "Procurement",
+   "chars": 24280,
+   "forms": 0,
+   "firstScreen": "Skip to content Menu mytempleProcurementTemple workspace Sri Vishnu Saraswathy TempleProcurement administrator ask, approve, order, receive and pay the supplier, against a budget✓Module open· since 28 Dec· 2 steps still openMilestonesPHPrakash HebbarProcurement administrator · Sri Vishnu Saraswathy TempleOrg chart × PHPrakash HebbarSri Vishnu Saraswathy Temple Your jobs Procurement administratorSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org "
+  },
+  {
+   "page": "indents",
+   "url": "/temple/procurement/indents",
+   "heading": "Procurement",
+   "chars": 42507,
+   "forms": 34,
+   "firstScreen": "Skip to content Menu mytempleProcurementTemple workspace Sri Vishnu Saraswathy TempleProcurement administrator ask, approve, order, receive and pay the supplier, against a budget✓Module open· since 28 Dec· 2 steps still openMilestonesPHPrakash HebbarProcurement administrator · Sri Vishnu Saraswathy TempleOrg chart × PHPrakash HebbarSri Vishnu Saraswathy Temple Your jobs Procurement administratorSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org "
+  },
+  {
+   "page": "budgets",
+   "url": "/temple/procurement/budgets",
+   "heading": "Procurement",
+   "chars": 25694,
+   "forms": 1,
+   "firstScreen": "Skip to content Menu mytempleProcurementTemple workspace Sri Vishnu Saraswathy TempleProcurement administrator ask, approve, order, receive and pay the supplier, against a budget✓Module open· since 28 Dec· 2 steps still openMilestonesPHPrakash HebbarProcurement administrator · Sri Vishnu Saraswathy TempleOrg chart × PHPrakash HebbarSri Vishnu Saraswathy Temple Your jobs Procurement administratorSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org "
+  },
+  {
+   "page": "invoices",
+   "url": "/temple/procurement/invoices",
+   "heading": "Procurement",
+   "chars": 27319,
+   "forms": 1,
+   "firstScreen": "Skip to content Menu mytempleProcurementTemple workspace Sri Vishnu Saraswathy TempleProcurement administrator ask, approve, order, receive and pay the supplier, against a budget✓Module open· since 28 Dec· 2 steps still openMilestonesPHPrakash HebbarProcurement administrator · Sri Vishnu Saraswathy TempleOrg chart × PHPrakash HebbarSri Vishnu Saraswathy Temple Your jobs Procurement administratorSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org "
+  },
+  {
+   "page": "how",
+   "url": "/temple/guide",
+   "heading": "Not found",
+   "chars": 109,
+   "forms": 0,
+   "firstScreen": "Not foundThis item does not exist any more, or it belongs to another temple.Go backReference: not_found (404)"
+  }
+ ],
+ "kitchen-in-charge": [
+  {
+   "page": "stores",
+   "url": "/temple/stores",
+   "heading": "Procurement and stores",
+   "chars": 23532,
+   "forms": 6,
+   "firstScreen": "Skip to content Menu mytempleProcurement and storesTemple workspace Sri Vishnu Saraswathy TempleKitchen lead buy what the temple needs, receive deliveries, send ingredients to the kitchen and hand out other goodsKSKiran ShettyKitchen lead · Sri Vishnu Saraswathy TempleOrg chart × KSKiran ShettySri Vishnu Saraswathy Temple Your jobs Kitchen leadSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart ! Pending approvals× No approvals waiting for "
+  },
+  {
+   "page": "ledger",
+   "url": "/temple/stores/ledger",
+   "heading": "Stock ledger",
+   "chars": 16743,
+   "forms": 7,
+   "firstScreen": "Skip to content Menu mytempleStock ledgerTemple workspace Sri Vishnu Saraswathy TempleKitchen lead what is in stores and the kitchen, what is reserved, held and free to issueKSKiran ShettyKitchen lead · Sri Vishnu Saraswathy TempleOrg chart × KSKiran ShettySri Vishnu Saraswathy Temple Your jobs Kitchen leadSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart ! Pending approvals× No approvals waiting for you. Sign out mytempleClose TodayServi"
+  },
+  {
+   "page": "how",
+   "url": "/temple/guide",
+   "heading": "Not found",
+   "chars": 109,
+   "forms": 0,
+   "firstScreen": "Not foundThis item does not exist any more, or it belongs to another temple.Go backReference: not_found (404)"
+  }
+ ],
+ "executive-officer": [
+  {
+   "page": "board",
+   "url": "/temple/procurement",
+   "heading": "Procurement",
+   "chars": 23575,
+   "forms": 0,
+   "firstScreen": "Skip to content Menu mytempleProcurementTemple workspace Sri Vishnu Saraswathy TempleExecutive officer ask, approve, order, receive and pay the supplier, against a budget✓Module open· since 28 Dec· 2 steps still openMilestonesMeera RaoExecutive officer · Sri Vishnu Saraswathy TempleOrg chart × Meera RaoSri Vishnu Saraswathy Temple Your jobs Executive officerSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart 6 Pending approvals× 6 decisions"
+  },
+  {
+   "page": "dashboard",
+   "url": "/temple/stores-dashboard",
+   "heading": "Procurement and stores today",
+   "chars": 11033,
+   "forms": 0,
+   "firstScreen": "Skip to content Menu mytempleProcurement and stores todayTemple workspace Sri Vishnu Saraswathy TempleExecutive officer Meera RaoExecutive officer · Sri Vishnu Saraswathy TempleOrg chart × Meera RaoSri Vishnu Saraswathy Temple Your jobs Executive officerSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart 6 Pending approvals× 6 decisions for this assignmentProcurementIndent · TR-KARNATAKA-000001/IND/000028ProcurementInvoice · TR-KARNATAKA-00"
+  },
+  {
+   "page": "reports",
+   "url": "/temple/stores-reports",
+   "heading": "Procurement and stores reports",
+   "chars": 13514,
+   "forms": 0,
+   "firstScreen": "Skip to content Menu mytempleProcurement and stores reportsTemple workspace Sri Vishnu Saraswathy TempleExecutive officer 2026-12-01 to 2026-12-28Meera RaoExecutive officer · Sri Vishnu Saraswathy TempleOrg chart × Meera RaoSri Vishnu Saraswathy Temple Your jobs Executive officerSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart 6 Pending approvals× 6 decisions for this assignmentProcurementIndent · TR-KARNATAKA-000001/IND/000028Procuremen"
+  },
+  {
+   "page": "modules",
+   "url": "/temple/modules",
+   "heading": "Modules",
+   "chars": 24865,
+   "forms": 23,
+   "firstScreen": "Skip to content Menu mytempleModulesTemple workspace Sri Vishnu Saraswathy TempleExecutive officer 2026-12-28 (IST)Meera RaoExecutive officer · Sri Vishnu Saraswathy TempleOrg chart × Meera RaoSri Vishnu Saraswathy Temple Your jobs Executive officerSri Vishnu Saraswathy Temple TempleSri Vishnu Saraswathy TempleJurisdictionmysuru Where do I fit? Org chart 6 Pending approvals× 6 decisions for this assignmentProcurementIndent · TR-KARNATAKA-000001/IND/000028ProcurementInvoice · TR-KARNATAKA-000001/"
+  },
+  {
+   "page": "how",
+   "url": "/temple/guide",
+   "heading": "Not found",
+   "chars": 109,
+   "forms": 0,
+   "firstScreen": "Not foundThis item does not exist any more, or it belongs to another temple.Go backReference: not_found (404)"
+  }
+ ],
+ "district-commissioner": [
+  {
+   "page": "home",
+   "url": "/ministry",
+   "heading": "Today",
+   "chars": 19515,
+   "forms": 0,
+   "firstScreen": "Skip to content Menu mytempleTodayMinistry oversight Karnataka · HRI&CEDistrict Commissioner · Mysuru Girish BhatDistrict Commissioner · Karnataka · HRI&CEOrg chart × Girish BhatKarnataka · HRI&CE Your jobs District CommissionerKarnataka · HRI&CE · Case syn-case-1 OfficeKarnataka · HRI&CEJurisdictionMysuruCasesyn-case-1 Where do I fit? Org chart Pending approvals× Checking your assignment… Sign out mytempleClose TodayServicesHow it works All servicesWaiting for my approvalWaiting for my approval"
+  },
+  {
+   "page": "hospitality",
+   "url": "/ministry/hospitality",
+   "heading": "Accommodation and prasada oversight",
+   "chars": 13054,
+   "forms": 0,
+   "firstScreen": "Skip to content Menu mytempleAccommodation and prasada oversightMinistry oversight Karnataka · HRI&CEDistrict Commissioner · Mysuru Girish BhatDistrict Commissioner · Karnataka · HRI&CEOrg chart × Girish BhatKarnataka · HRI&CE Your jobs District CommissionerKarnataka · HRI&CE · Case syn-case-1 OfficeKarnataka · HRI&CEJurisdictionMysuruCasesyn-case-1 Where do I fit? Org chart ! Pending approvals× No approvals waiting for you. Sign out mytempleClose TodayServicesHow it works All servicesWaiting fo"
+  }
+ ]
+}

@@ -1,0 +1,204 @@
+{
+ "ranAt": "2026-12-28T11:36:42.766Z",
+ "results": [
+  {
+   "name": "A1 the Storekeeper opens a stocktake of one item in the main store",
+   "ok": true
+  },
+  {
+   "name": "A2 the session fixes a reference time and the book quantity of each batch (2,000 g and 1,000 g)",
+   "ok": true
+  },
+  {
+   "name": "A3 a batch under count cannot be issued while the count is open",
+   "ok": true
+  },
+  {
+   "name": "A4 nor returned to the supplier, nor transferred",
+   "ok": true
+  },
+  {
+   "name": "A5 sending the count before every line is counted is refused",
+   "ok": true
+  },
+  {
+   "name": "A6 the first count of the 2,000 g batch is 1,850 g",
+   "ok": true
+  },
+  {
+   "name": "A7 a recount of the same line replaces the count and keeps the earlier one in the history",
+   "ok": true
+  },
+  {
+   "name": "A8 a second person counts the other batch: 1,020 g, an excess of 20 g",
+   "ok": true
+  },
+  {
+   "name": "A9 both counts and the earlier first count are kept with who counted and when",
+   "ok": true
+  },
+  {
+   "name": "A10 the count is sent for approval",
+   "ok": true
+  },
+  {
+   "name": "A11 neither the opener nor a counter is offered the approval form",
+   "ok": true
+  },
+  {
+   "name": "A12 the second counter is not offered it either",
+   "ok": true
+  },
+  {
+   "name": "A13 the Executive Officer sends it back for a recount",
+   "ok": true
+  },
+  {
+   "name": "A14 nothing in the ledger changed yet",
+   "ok": true
+  },
+  {
+   "name": "A15 the recount is entered and the count sent again",
+   "ok": true
+  },
+  {
+   "name": "A16 the Executive Officer approves the adjustments",
+   "ok": true
+  },
+  {
+   "name": "A17 the ledger moved by the difference only: 2,000 → 1,900 g and 1,000 → 1,020 g, both batches reconcile",
+   "ok": true
+  },
+  {
+   "name": "A18 once approved the batch can move again",
+   "ok": true
+  },
+  {
+   "name": "A19 a rejected stocktake changes no stock",
+   "ok": true
+  },
+  {
+   "name": "A20 both sessions stay in the history with their status, counts and decision",
+   "ok": true
+  },
+  {
+   "name": "B1 a delivery of 3,000 g is received with 2,400 g accepted and 600 g rejected as damaged",
+   "ok": true
+  },
+  {
+   "name": "B2 the supplier replaces the 600 g with a later delivery that names the rejection, although the request is fully received",
+   "ok": true
+  },
+  {
+   "name": "B3 the replacement is linked to the original receipt and held for an independent count",
+   "ok": true
+  },
+  {
+   "name": "B4 the approved quantity is not used up twice (received still 3,000 g of 3,000 g)",
+   "ok": true
+  },
+  {
+   "name": "B5 the same rejection cannot be replaced twice",
+   "ok": true
+  },
+  {
+   "name": "B6 a different person counts the replacement in",
+   "ok": true
+  },
+  {
+   "name": "C1 the whole delivery of the wrong item is returned to the supplier",
+   "ok": true
+  },
+  {
+   "name": "C2 the storekeeper who returned it is not offered the credit form",
+   "ok": true
+  },
+  {
+   "name": "C3 a credit note above the value that went back (₹800.00) is refused",
+   "ok": true
+  },
+  {
+   "name": "C4 the Procurement Officer records the credit note for ₹800.00",
+   "ok": true
+  },
+  {
+   "name": "C5 the return shows its credit note and amount",
+   "ok": true
+  },
+  {
+   "name": "C6 a second credit for the same return is refused",
+   "ok": true
+  },
+  {
+   "name": "C7 the returned lot has nothing left and reconciles",
+   "ok": true
+  },
+  {
+   "name": "D0 writing stock off as expired before its date is refused: the date on the batch decides",
+   "ok": true
+  },
+  {
+   "name": "D1 the Storekeeper proposes an authorised disposal of 300 g of curry leaves that expire tomorrow, with an evidence reference",
+   "ok": true
+  },
+  {
+   "name": "D2 the stock is not reduced until it is approved",
+   "ok": true
+  },
+  {
+   "name": "D3 a photo or paper of the spoiled stock is attached to the write-off",
+   "ok": true
+  },
+  {
+   "name": "D4 a file that is not what it says is refused",
+   "ok": true
+  },
+  {
+   "name": "D5 the proposer is not offered the approval",
+   "ok": true
+  },
+  {
+   "name": "D6 the approver sees the file and approves",
+   "ok": true
+  },
+  {
+   "name": "D7 the Executive Officer approves the write-off",
+   "ok": true
+  },
+  {
+   "name": "D8 the lot falls to 500 g, reconciles, and the written-off value (300 g × 50 paise = ₹150.00) is in the valuation",
+   "ok": true
+  },
+  {
+   "name": "D9 the valuation shows ₹150.00 written off for the item",
+   "ok": true
+  },
+  {
+   "name": "D10 a shortage of unknown cause is proposed as a loss",
+   "ok": true
+  },
+  {
+   "name": "D11 the approver refuses it until the cause is found: the stock is untouched",
+   "ok": true
+  },
+  {
+   "name": "D12 internal damage is written off on approval: 500 → 450 g",
+   "ok": true
+  },
+  {
+   "name": "D13 every stores lot still reconciles after all of this",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/stores/issues",
+  "409 https://localhost:8232/v1/stores/returns",
+  "409 https://localhost:8232/v1/stores/transfers",
+  "409 https://localhost:8232/v1/stores/stocktakes/submit",
+  "409 https://localhost:8232/v1/stores/receipts",
+  "409 https://localhost:8232/v1/stores/returns/credit",
+  "409 https://localhost:8232/v1/stores/returns/credit",
+  "409 https://localhost:8232/v1/stores/disposals",
+  "415 https://localhost:8232/v1/stores/disposal-file?disposal=89a8bda1-ee77-403d-b225-72a886f16e7c&name=bad.pdf"
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "ranAt": "2026-12-28T12:13:23.429Z",
+ "results": [
+  {
+   "name": "H1 the golden temple has its people: the Executive Officer, administrator, two workers, Kitchen In-Charge, Distribution Worker, Storekeeper and Procurement Officer",
+   "ok": true
+  },
+  {
+   "name": "H2 the modules page shows Procurement and Stores open together with the earlier modules",
+   "ok": true
+  },
+  {
+   "name": "H3 no disposable temple keeps any procurement record",
+   "ok": true
+  },
+  {
+   "name": "H4 every Phase 6 kitchen lot with stock is recognised once and none is waiting",
+   "ok": true
+  },
+  {
+   "name": "H5 every stores lot reconciles",
+   "ok": true
+  },
+  {
+   "name": "H6 Procurement and every earlier module is active at the golden temple (Accounting is not)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,144 @@
+{
+ "ranAt": "2026-12-28T11:29:56.090Z",
+ "results": [
+  {
+   "name": "A1 an open production plan for the Annadanam lunch exists (from Phase 6)",
+   "ok": true
+  },
+  {
+   "name": "B1 the Kitchen In-Charge asks to buy 40,000 g of rice",
+   "ok": true
+  },
+  {
+   "name": "B2 the request is waiting for a decision",
+   "ok": true
+  },
+  {
+   "name": "B3 the requester sees no Approve button for their own request",
+   "ok": true
+  },
+  {
+   "name": "B4 the Executive Officer approves the request",
+   "ok": true
+  },
+  {
+   "name": "C2 the Storekeeper records the delivery (batch and expiry)",
+   "ok": true
+  },
+  {
+   "name": "C3 the delivery is held: waiting for an independent count, not yet available",
+   "ok": true
+  },
+  {
+   "name": "C4 the held rice is quarantined in the ledger, not available",
+   "ok": true
+  },
+  {
+   "name": "C5 the person who received it is not offered the count form",
+   "ok": true
+  },
+  {
+   "name": "C6 issuing before the count is refused",
+   "ok": true
+  },
+  {
+   "name": "C7 the Kitchen In-Charge counts the delivery in: 40,000 g confirmed",
+   "ok": true
+  },
+  {
+   "name": "C8 the rice is now available to issue",
+   "ok": true
+  },
+  {
+   "name": "D1 the Kitchen In-Charge requests the ingredients of the planned meal",
+   "ok": true
+  },
+  {
+   "name": "D2 the request needs plan quantity × per-plate rice",
+   "ok": true
+  },
+  {
+   "name": "D3 the Storekeeper checks availability and reserves, earliest expiry first",
+   "ok": true
+  },
+  {
+   "name": "D4 reserving lowers available but not physical stock",
+   "ok": true
+  },
+  {
+   "name": "D5 the Storekeeper issues the reserved rice to the kitchen",
+   "ok": true
+  },
+  {
+   "name": "D6 the issue waits for the kitchen to acknowledge what arrived",
+   "ok": true
+  },
+  {
+   "name": "D7 the storekeeper cannot acknowledge their own issue",
+   "ok": true
+  },
+  {
+   "name": "D8 the Kitchen In-Charge acknowledges the quantity that arrived",
+   "ok": true
+  },
+  {
+   "name": "D9 physical stock is unchanged by the issue: stores −15,000, kitchen +15,000, reserved 0",
+   "ok": true
+  },
+  {
+   "name": "E0 the kitchen board links to the Annadanam plan",
+   "ok": true
+  },
+  {
+   "name": "E1 the Kitchen In-Charge cooks 40 plates",
+   "ok": true
+  },
+  {
+   "name": "E2 consumption by the batch is what the plan says (plates × per plate) and the rest is still with the kitchen",
+   "ok": true
+  },
+  {
+   "name": "E3 the kitchen returns the unused rice",
+   "ok": true
+  },
+  {
+   "name": "E4 the returned rice waits for a quality check: quarantined, not available",
+   "ok": true
+  },
+  {
+   "name": "E5 the person who returned it cannot verify it",
+   "ok": true
+  },
+  {
+   "name": "E6 a different person (module administrator) checks quality and restocks it",
+   "ok": true
+  },
+  {
+   "name": "E7 the kitchen records the waste with a reason",
+   "ok": true
+  },
+  {
+   "name": "E8 issued = used + returned + waste, nothing left in the kitchen, ready to close",
+   "ok": true
+  },
+  {
+   "name": "E9 the request closes only now",
+   "ok": true
+  },
+  {
+   "name": "E10 the stores balance is the delivery minus the issue plus the restocked return",
+   "ok": true
+  },
+  {
+   "name": "E11 every movement of rice is in the history with a running balance ending on today's stores balance",
+   "ok": true
+  },
+  {
+   "name": "E12 every stores lot reconciles (accepted = on hand + issued + returned + written off)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/stores/issues"
+ ]
+}

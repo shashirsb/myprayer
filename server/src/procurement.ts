@@ -18,7 +18,7 @@
 // (separate Ministry activation) and, in production, every PX rule decided by the department (src/procurement-policy.ts).
 import { createHash, randomUUID } from 'node:crypto';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
-import { redactText } from './evidence.ts';
+import { redactNote, redactText } from './evidence.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { toPaise } from './fund-policy.ts';
 import { Refusal, Retry, addDays, hospitalityCore, keyPattern, refPattern, text, uuidPattern, validDay } from './hospitality-core.ts';
@@ -325,7 +325,10 @@ export function makeProcurement(ctx: ProcurementCtx) {
       const requestKey = keyOf(body), vendorId = idOf(body.vendor), quoteRef = refOf(body.quoteRef), today = istDay(op.at);
       const validUntil = validDay(body.validUntil) ? body.validUntil : null;
       const rates = pairs(body.rates).map(([k, v]) => ({ n: Number(k), rateMinor: toPaise(v) }));
-      const invalid = !requestKey ? 'request_key_required' : !vendorId ? 'vendor_not_found' : !quoteRef ? 'quote_reference_required' : !validUntil || validUntil < today ? 'invalid_validity'
+      const conflictRaw = body.conflict === '' ? body.conflictNote : body.conflict;
+      const conflictText = conflictRaw === 'none' ? null : typeof conflictRaw === 'string' && conflictRaw.trim().length >= 10 && conflictRaw.length <= 300 ? conflictRaw.trim() : undefined;
+      const documentRef = typeof body.documentRef === 'string' && /^[A-Za-z0-9 ._\/-]{3,60}$/.test(body.documentRef) ? body.documentRef : undefined;
+      const invalid = !requestKey ? 'request_key_required' : !vendorId ? 'vendor_not_found' : !quoteRef ? 'quote_reference_required' : conflictText === undefined ? 'conflict_declaration_required' : !validUntil || validUntil < today ? 'invalid_validity'
         : rates.length !== d.lines.length || d.lines.some(l => !rates.some(r => r.n === l.n && r.rateMinor !== null && r.rateMinor > 0)) ? 'rates_required_for_every_line' : null;
       if (invalid) return refuse(op, invalid, invalid === 'vendor_not_found' ? 404 : 400, place, d.id, { field: invalid });
       const ordered = d.lines.map(l => ({ n: l.n, rateMinor: rates.find(r => r.n === l.n)!.rateMinor! }));
@@ -341,6 +344,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
         const at = tx.now().toISOString(), { seq, number } = await numberFor(tx, d.institution, 'QOT');
         const quote: ProcQuote = { id: randomUUID(), institution: d.institution, jurisdiction: d.jurisdiction, indentId: d.id, indentNumber: d.number, number, seq, requestKey: requestKey!,
           vendorId: v.id, vendorName: v.name, vendorNumber: v.number, quoteRef: quoteRef!, validUntil: validUntil!, rates: ordered, netMinor: d.lines.reduce((n, l) => n + l.quantity * ordered.find(r => r.n === l.n)!.rateMinor, 0),
+          conflict: { declared: conflictText !== null, ...(conflictText ? { note: redactNote(conflictText, 250) } : {}) }, ...(documentRef ? { documentRef } : {}),
           recordedBy: op.actor.personId, recordedAt: at, ...synthetic(op) };
         if (await tx.insert('procQuotes', quote) === 'duplicate') throw new Refusal('vendor_already_quoted', 409, { vendor: v.number });
         await tx.append(event(op, 'allowed', place, quote.id, { number, indent: d.number, vendor: v.number, netMinor: quote.netMinor, validUntil: validUntil!, quoteRef: redactText(quoteRef!) }));
@@ -365,10 +369,14 @@ export function makeProcurement(ctx: ProcurementCtx) {
         if (!chosen) return refuse(op, 'quote_not_found', 404, place, d.id);
         const net = chosen.netMinor, gross = priceLines(d.lines.map(l => ({ ...l, rateMinor: chosen.rates.find(r => r.n === l.n)!.rateMinor })), s).reduce((n, l) => n + l.netMinor + l.taxMinor, 0);
         if (gross > s.quoteCeilingMinor) return refuse(op, 'tender_or_rate_contract_required', 409, place, d.id, { grossMinor: gross, ceilingMinor: s.quoteCeilingMinor });
-        if (quotes.length < s.minQuotes && net >= s.singleQuoteBelowMinor) return refuse(op, 'not_enough_quotes', 409, place, d.id, { quotes: quotes.length, required: s.minQuotes });
+        const shortReason = typeof body.exception === 'string' && body.exception.trim().length >= 10 && body.exception.length <= 300 ? body.exception.trim() : null;
+        if (quotes.length < s.minQuotes && net >= s.singleQuoteBelowMinor && !shortReason) return refuse(op, 'not_enough_quotes', 409, place, d.id, { quotes: quotes.length, required: s.minQuotes });
+        if (chosen.conflict?.declared && !justification) return refuse(op, 'conflict_needs_justification', 400, place, d.id, { vendor: chosen.vendorNumber });
         const lowest = quotes.every(q => q.netMinor >= net);
         if (!lowest && s.lowestUnlessJustified && !justification) return refuse(op, 'justification_required', 400, place, d.id, { lowestMinor: Math.min(...quotes.map(q => q.netMinor)) });
-        source = { kind: 'quotes', quoteId: chosen.id, quotes: quotes.length, lowest, ...(justification && !lowest ? { justification } : {}) };
+        source = { kind: 'quotes', quoteId: chosen.id, quotes: quotes.length, lowest, ...(justification && (!lowest || chosen.conflict?.declared) ? { justification } : {}),
+          ...(quotes.length < s.minQuotes && net >= s.singleQuoteBelowMinor && shortReason ? { exception: { reason: redactNote(shortReason, 250), by: op.actor.personId } } : {}),
+          ...(typeof body.tenderReference === 'string' && /^[A-Za-z0-9 ._\/-]{3,60}$/.test(body.tenderReference) ? { tenderReference: body.tenderReference } : {}) };
         vendorId = chosen.vendorId; rates = new Map(chosen.rates.map(r => [r.n, r.rateMinor]));
       } else if (kind === 'tender') {
         const t = idOf(body.tender) ? await store.get('tenders', body.tender as string) : null;
@@ -464,6 +472,83 @@ export function makeProcurement(ctx: ProcurementCtx) {
     },
 
     // ---- M12-02: receipt of sanitation consumables on an approved order line into the sanitation store (storekeeper). ----
+    // Phase 7: amend an approved order by reducing the quantity of one line (short-close). The buyer proposes; a different approver decides; the order gets a new revision, the budget
+    // commitment is released by the difference and the linked purchase request is reduced. Quantity can never go below what has already been received or invoiced.
+    async proposeAmendment(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'procurement.order.amend');
+      const { doc: o, place, s } = await load(op, 'procOrders', body.order, [P.buyer]);
+      const line = intOf(body.line, 1, 50), toQty = intOf(body.quantity, 0, 10_000_000), reason = reasonOf(body);
+      const rateGiven = body.rate !== undefined && body.rate !== '', toRate = rateGiven ? toPaise(body.rate) : undefined;
+      if (!line || toQty === null || !reason || (rateGiven && (toRate === null || toRate === undefined || toRate <= 0))) return refuse(op, !reason ? 'reason_required' : 'invalid_amendment', 400, place, o.id);
+      return guarded(op, place, o.id, async tx => {
+        await activeIn(tx, o.institution, 'procurement');
+        const f = (await tx.get('procOrders', o.id))!;
+        if (f.status !== 'approved') throw new Refusal('order_not_approved', 409, { status: f.status });
+        if ((f.amendments ?? []).some(a => a.status === 'pending')) throw new Refusal('amendment_already_pending', 409);
+        const l = f.lines.find(x => x.n === line);
+        if (!l) throw new Refusal('line_not_found', 404);
+        const newRate = toRate ?? l.rateMinor;
+        if (toQty === l.quantity && newRate === l.rateMinor) throw new Refusal('amendment_changes_nothing', 409, { quantity: l.quantity });
+        const linked = l.requestId ? await tx.get('purchaseRequests', l.requestId) : undefined, got = Math.max(l.receivedQty, linked?.receivedQty ?? 0);
+        if (newRate !== l.rateMinor && (l.invoicedQty > 0 || got > 0)) throw new Refusal('rate_locked_after_receipt', 409, { received: got, invoiced: l.invoicedQty });
+        if (toQty < Math.max(got, l.invoicedQty)) throw new Refusal('below_received_or_invoiced', 409, { received: got, invoiced: l.invoicedQty });
+        const priced = priceLines([{ ...l, quantity: toQty, rateMinor: newRate }], s)[0]!, delta = (priced.netMinor + priced.taxMinor) - (l.netMinor + l.taxMinor);
+        if (delta > 0) { // an increase must fit the budget head: what is still free after commitments and spend
+          const b = await tx.get('procBudgets', f.budgetId);
+          if (!b || b.allottedMinor - b.committedMinor - b.spentMinor < delta) throw new Refusal('budget_exceeded', 409, { needed: delta, available: b ? b.allottedMinor - b.committedMinor - b.spentMinor : 0 });
+        }
+        const at = tx.now().toISOString();
+        const a = { n: (f.amendments?.length ?? 0) + 1, line, fromQty: l.quantity, toQty, ...(newRate !== l.rateMinor ? { fromRateMinor: l.rateMinor, toRateMinor: newRate } : {}), reason: reason!, proposedBy: op.actor.personId, proposedAt: at, status: 'pending' as const, deltaGrossMinor: delta };
+        if (!await tx.update('procOrders', f.id, { version: f.version }, { amendments: [...(f.amendments ?? []), a], version: f.version + 1, history: [...f.history, entry(op.actor.personId, at, 'amendment_proposed', { line, toQty, ...(newRate !== l.rateMinor ? { rateMinor: newRate } : {}) })] })) throw new Retry();
+        await tx.append(event(op, 'allowed', place, f.id, { number: f.number, line, fromQty: l.quantity, toQty, deltaGrossMinor: delta, reason: redactText(reason!) }));
+        return { order: (await tx.get('procOrders', f.id))! };
+      });
+    },
+    async decideAmendment(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'procurement.order.amend.decide');
+      const pre = idOf(body.order) ? await store.get('procOrders', body.order as string) : null;
+      const pend = pre?.amendments?.find(a => a.status === 'pending');
+      const { doc: o, place } = await load(op, 'procOrders', body.order, [P.approve], x => ({ initiatorPersonId: x.amendments?.find(a => a.status === 'pending')?.proposedBy ?? x.preparedBy, amountMinor: Math.abs(pend?.deltaGrossMinor ?? 0) }));
+      const decision = body.decision === 'approve' ? 'approved' as const : body.decision === 'reject' ? 'rejected' as const : null, reason = reasonOf(body);
+      if (!decision || !reason) return refuse(op, !reason ? 'reason_required' : 'invalid_decision', 400, place, o.id);
+      if (!pend) return refuse(op, 'no_pending_amendment', 409, place, o.id);
+      if (pend.proposedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, o.id);
+      const authority = decide(op, P.approve, place, { initiatorPersonId: pend.proposedBy, amountMinor: Math.abs(pend.deltaGrossMinor) });
+      return guarded(op, place, o.id, async tx => {
+        await activeIn(tx, o.institution, 'procurement');
+        const f = (await tx.get('procOrders', o.id))!;
+        const a = f.amendments?.find(x => x.status === 'pending');
+        if (!a) throw new Refusal('no_pending_amendment', 409);
+        const at = tx.now().toISOString(), dec = { by: op.actor.personId, at, outcome: decision!, reason: reason!, authorityReference: authority?.authorityReference ?? '' };
+        const amendments = f.amendments!.map(x => x === a ? { ...x, status: decision!, decision: dec } : x);
+        if (decision === 'rejected') {
+          if (!await tx.update('procOrders', f.id, { version: f.version }, { amendments, version: f.version + 1, history: [...f.history, entry(op.actor.personId, at, 'amendment_rejected', { line: a.line })] })) throw new Retry();
+          return { order: (await tx.get('procOrders', f.id))! };
+        }
+        const l = f.lines.find(x => x.n === a.line)!;
+        const lr = l.requestId ? await tx.get('purchaseRequests', l.requestId) : undefined;
+        if (a.toQty < Math.max(l.receivedQty, lr?.receivedQty ?? 0, l.invoicedQty)) throw new Refusal('below_received_or_invoiced', 409);
+        const s = (await gate(op, await templeOf(f.institution), place)).settings;
+        const rate = a.toRateMinor ?? l.rateMinor;
+        if (a.toRateMinor !== undefined && (l.receivedQty > 0 || (lr?.receivedQty ?? 0) > 0 || l.invoicedQty > 0)) throw new Refusal('rate_locked_after_receipt', 409);
+        const priced = priceLines([{ ...l, quantity: a.toQty, rateMinor: rate }], s)[0]!;
+        const lines = f.lines.map(x => x.n === l.n ? { ...x, quantity: a.toQty, rateMinor: rate, netMinor: priced.netMinor, taxMinor: priced.taxMinor } : x);
+        const nowDelta = (priced.netMinor + priced.taxMinor) - (l.netMinor + l.taxMinor);
+        const net = lines.reduce((n, x) => n + x.netMinor, 0), tax = lines.reduce((n, x) => n + x.taxMinor, 0);
+        const b = await tx.get('procBudgets', f.budgetId);
+        if (nowDelta > 0 && (!b || b.allottedMinor - b.committedMinor - b.spentMinor < nowDelta)) throw new Refusal('budget_exceeded', 409, { needed: nowDelta, available: b ? b.allottedMinor - b.committedMinor - b.spentMinor : 0 });
+        if (b && !await tx.update('procBudgets', b.id, { version: b.version }, { committedMinor: Math.max(0, b.committedMinor + nowDelta), version: b.version + 1, history: [...b.history, entry(op.actor.personId, at, nowDelta >= 0 ? 'commitment_increased' : 'commitment_reduced', { order: f.number, amountMinor: nowDelta })] })) throw new Retry();
+        if (l.requestId) {
+          const r = await tx.get('purchaseRequests', l.requestId);
+          if (r && !await tx.update('purchaseRequests', r.id, { version: r.version }, { quantity: a.toQty, ...(r.receivedQty >= a.toQty && r.receivedQty > 0 ? { status: 'received' as const } : {}), version: r.version + 1, history: [...r.history, entry(op.actor.personId, at, 'order_amended', { order: f.number, quantity: a.toQty })] })) throw new Retry();
+        }
+        const snapshot = { revision: f.revision ?? 1, at, by: op.actor.personId, netMinor: f.netMinor, taxMinor: f.taxMinor, grossMinor: f.grossMinor, lines: f.lines.map(x => ({ n: x.n, quantity: x.quantity, rateMinor: x.rateMinor, netMinor: x.netMinor, taxMinor: x.taxMinor })) };
+        const set = { lines, netMinor: net, taxMinor: tax, grossMinor: net + tax, versions: [...(f.versions ?? []), snapshot], amendments, revision: (f.revision ?? 1) + 1, version: f.version + 1, history: [...f.history, entry(op.actor.personId, at, 'amended', { line: a.line, toQty: a.toQty, revision: (f.revision ?? 1) + 1 })] };
+        if (!await tx.update('procOrders', f.id, { version: f.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place, f.id, { number: f.number, line: a.line, toQty: a.toQty, deltaGrossMinor: nowDelta, revision: set.revision, authorityReference: redactText(dec.authorityReference), reason: redactText(reason!) }));
+        return { order: { ...f, ...set } as ProcOrder };
+      });
+    },
     async receiveConsumables(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'procurement.consumables.receive');
       const { doc: o, place } = await load(op, 'procOrders', body.order, [P.receive]);
@@ -525,12 +610,14 @@ export function makeProcurement(ctx: ProcurementCtx) {
           lines.push({ n: r.n, quantity: r.quantity!, rateMinor: r.rateMinor!, taxMinor: r.taxMinor!, netMinor: r.quantity! * r.rateMinor!, expected: { maxQty: m.maxQty, rateMinor: m.rateMinor, taxMinor: m.taxMinor }, issues: m.issues });
         }
         const exceptions = [...new Set(lines.flatMap(l => l.issues))];
+        // Phase 7: the invoice keeps the supplier payment-detail version that was approved when it was recorded (a later change never rewrites it).
+        const payDetail = (await tx.find('vendorPayments', { vendorId: f.vendorId })).filter(x => x.status === 'approved').sort((a, b) => b.version - a.version)[0];
         const net = lines.reduce((n, l) => n + l.netMinor, 0), tax = lines.reduce((n, l) => n + l.taxMinor, 0), tds = pct(net, s.tdsSuppliesPercent);
         const at = tx.now().toISOString(), { seq, number } = await numberFor(tx, o.institution, 'INV');
         const status = exceptions.length ? 'exception' as const : 'matched' as const;
         const invoice: ProcInvoice = { id: randomUUID(), institution: o.institution, jurisdiction: o.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, orderId: f.id, orderNumber: f.number,
           vendorId: f.vendorId, vendorName: f.vendorName, vendorInvoiceRef: ref!, invoiceDay: invoiceDay!, lines, netMinor: net, taxMinor: tax, grossMinor: net + tax, tdsMinor: tds, payableMinor: net + tax - tds,
-          exceptions, status, recordedBy: op.actor.personId, recordedAt: at, version: 1, history: [entry(op.actor.personId, at, status, { exceptions: exceptions.join(',') || 'none' })], ...synthetic(op) };
+          exceptions, ...(payDetail ? { paymentDetail: { version: payDetail.version, last4: payDetail.accountLast4 } } : {}), status, recordedBy: op.actor.personId, recordedAt: at, version: 1, history: [entry(op.actor.personId, at, status, { exceptions: exceptions.join(',') || 'none' })], ...synthetic(op) };
         if (await tx.insert('procInvoices', invoice) === 'duplicate') throw new Refusal('duplicate_invoice', 409, { vendorInvoiceRef: ref! });
         // A matched invoice reserves its quantities on the order (a second invoice for the same goods then fails the match).
         if (status === 'matched') {
@@ -560,6 +647,8 @@ export function makeProcurement(ctx: ProcurementCtx) {
       return guarded(op, place, inv.id, async tx => {
         const f = await tx.get('procInvoices', inv.id);
         if (!f || !['approved', 'payout_failed'].includes(f.status)) throw new Refusal('invoice_not_approved', 409);
+        // Phase 7: no release while a change of the supplier's payment destination is waiting for its independent approval.
+        if ((await tx.find('vendorPayments', { vendorId: f.vendorId })).some(x => x.status === 'pending')) throw new Refusal('vendor_payment_change_pending', 409, { vendor: f.vendorName });
         const at = tx.now().toISOString(), attempts = (f.payout?.attempts ?? 0) + 1;
         const payout = outcome.ok ? { releasedBy: op.actor.personId, releasedAt: at, attempts, reference: outcome.reference, paidAt: at } : { releasedBy: op.actor.personId, releasedAt: at, attempts, lastError: outcome.error };
         const status = outcome.ok ? 'paid' as const : 'payout_failed' as const;
@@ -662,7 +751,8 @@ export function makeProcurement(ctx: ProcurementCtx) {
       for (const i of invoices) if (i.status === 'matched') pending(i,'invoices','Invoice · ' + i.number,i.recordedBy,i.payableMinor,P.invoiceApprove);
       for (const i of invoices) if (i.status === 'exception') pending(i,'invoices','Invoice exception · ' + i.number,i.recordedBy,i.payableMinor,P.invoiceApprove);
       for (const o of onboarding) if (o.status === 'pending') pending(o,'onboarding','Vendor onboarding · ' + o.number,o.recordedBy,0);
-      return { approvals, above, temple, today: istDay(op.at), personId: op.actor.personId, settings: eff.settings, sources: eff.sources, policy: eff.policy, pending: procurementPending,
+      const quotationFiles = (await store.find('quotationFiles', { institution }, 2000)).map(({ key: _k, ...meta }) => { void _k; return meta; });
+      return { approvals, above, temple, quotationFiles, today: istDay(op.at), personId: op.actor.personId, settings: eff.settings, sources: eff.sources, policy: eff.policy, pending: procurementPending,
         moduleState: (await moduleOf(temple.id, 'procurement')).state, budgets: desc(budgets), indents: desc(indents), quotes: desc(quotes), orders: desc(orders).map(o => withReceipts(o, storesRequests)), invoices: desc(invoices),
         journal: journal.sort((a, b) => b.postedAt.localeCompare(a.postedAt)), journalBalanced: debit === credit, onboarding: desc(onboarding),
         vendors: vendors.filter(v => v.status === 'verified'), ingredients: ingredients.filter(i => i.status === 'active'), consumables: items.filter(i => i.status === 'active'), goodsKinds, goodsUnits, rateContracts, awarded,

@@ -196,6 +196,14 @@ export type FoodCompliance = {
   evidenceExpected?: boolean; status: 'active' | 'superseded'; createdBy: string; createdAt: string; version: number; synthetic?: boolean;
 };
 // A scan or photo of the paper behind a registration or licence (Phase 6 round 3). Bytes live in private object storage; this keeps metadata only.
+// Phase 7 round 2: emergency procurement under a provisional temple policy (src/emergency-procurement.ts).
+export type EmergencyPolicy = { id: string; institution: string; jurisdiction?: string; requestKey: string; status: 'proposed' | 'approved' | 'rejected' | 'superseded'; eoLimitMinor: number; dcLimitMinor: number; reviewDays: number; splitWindowDays: number;
+  provisional: true; reason: string; proposedBy: string; proposedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; version: number; synthetic?: boolean };
+export type EmergencyPurchase = { id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; policyId: string; item: string; vendor: string; reason: string; amountMinor: number; aggregateMinor: number; route: 'eo' | 'dc'; splitSuspected: boolean;
+  status: 'pending' | 'approved' | 'rejected'; raisedBy: string; raisedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string; reviewDueOn: string;
+  review?: { by: string; at: string; finding: 'justified' | 'not_justified'; reason: string; late: boolean }; version: number; synthetic?: boolean };
+// Phase 7: the paper behind a quotation (private object storage, src/quotation-evidence.ts).
+export type QuotationFile = { id: string; institution: string; jurisdiction?: string; quoteId: string; name: string; key: string; sha256: string; size: number; contentType: 'image/jpeg' | 'application/pdf'; uploadedBy: string; uploadedAt: string; synthetic?: boolean };
 export type FoodEvidenceFile = { id: string; institution: string; jurisdiction?: string; recordId: string; name: string; key: string; sha256: string; size: number; contentType: 'image/jpeg' | 'application/pdf'; uploadedBy: string; uploadedAt: string; synthetic?: boolean };
 // Per-temple food rules: what an expired, missing or unverified registration does ('warn' only shows it, 'block_paid' stops paid prasada, 'block_all' stops all food service),
 // and whether the kitchen entry register must be used before cooking. Both are set by the approver and start permissive until a rule is confirmed.
@@ -325,6 +333,8 @@ export type PurchaseRequestStatus = 'pending' | 'approved' | 'rejected' | 'parti
 export type PurchaseRequest = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
   ingredientId: string; ingredientName: string; unit: StoresUnit; quantity: number; purpose: string; requiredBy: string; goods?: { kind: GoodsKind };
+  // Phase 7: the department the purchase is for (any department may ask through a person who can raise requests); absent on older records.
+  department?: string;
   status: PurchaseRequestStatus; requestedBy: string; requestedAt: string;
   decision?: { outcome: 'approved' | 'rejected'; by: string; at: string; reason: string; authorityReference: string };
   // Cumulative over every goods receipt against this request: received (= accepted + rejected) never exceeds quantity (PS-2);
@@ -337,7 +347,9 @@ export type PurchaseRequest = {
 export type GoodsReceipt = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; requestId: string; requestNumber: string;
   ingredientId: string; ingredientName: string; unit: StoresUnit; supplier: string; supplierRef: string; supplierLot: string; expiresOn?: string; goods?: { kind: GoodsKind };
-  receivedQty: number; acceptedQty: number; rejectedQty: number; rejectionReason?: string; storesLotId?: string; receivedBy: string; receivedAt: string; synthetic?: boolean;
+  receivedQty: number; acceptedQty: number; rejectedQty: number; rejectionReason?: string; storesLotId?: string; receivedBy: string; receivedAt: string; synthetic?: boolean; replacementOf?: { movementId: string; number: string };
+  // Phase 7: once Procurement and Stores is active, a delivery of kitchen ingredients, expiry-controlled goods or with rejections is held (not issuable) until a DIFFERENT person counts it.
+  verification?: { status: 'pending' | 'confirmed' | 'disputed' | 'resolved'; by?: string; at?: string; counted?: number; note?: string; resolution?: { by: string; at: string; reason: string; writtenDown: number } };
 };
 // One stores lot per temple, ingredient and supplier lot code: every accepted receipt of that supplier lot adds to it.
 //   acceptedQty = onHand + issuedQty (always)
@@ -351,6 +363,8 @@ export type StoresLot = {
   // `locations` is absent until stock moves out of the main store: then everything on hand is at 'main'.
   qc?: { status: 'held' | 'passed' | 'failed'; by: string; at: string; note: string; certificateRef?: string; number: string };
   returnedQty?: number; countAdjustedQty?: number; inTransitQty?: number; locations?: Record<string, number>;
+  // Phase 7: reserved for approved kitchen material requests (reduces what is free to issue, never the physical balance); disposed = damage, expiry write-off, loss and disposal.
+  reservedQty?: number; disposedQty?: number; unverifiedQty?: number;
   // Pre-GCP batch 8 (M11-03, RX-4): seva materials issued to rituals from this lot (src/ritual-ops.ts); absent means none.
   ritualIssuedQty?: number; ritualIssues?: { issueId: string; number: string; occurrenceNumber: string; quantity: number; at: string }[];
 };
@@ -362,8 +376,10 @@ export type StoreMovement = {
   quantity: number; location: string; toLocation?: string; reason?: string; supplierRef?: string; qcResult?: 'held' | 'passed' | 'failed'; certificateRef?: string;
   // Counts: the book balance at the location when counted, what was counted and the difference (applied only on an independent approval).
   bookQty?: number; countedQty?: number; deltaQty?: number;
-  status: 'recorded' | 'in_transit' | 'received' | 'matched' | 'pending_approval' | 'approved' | 'rejected';
-  by: string; at: string; received?: { by: string; at: string }; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  status: 'recorded' | 'in_transit' | 'received' | 'matched' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled' | 'discrepancy' | 'resolved';
+  // Phase 7 round 2: a return to a supplier may be credited (credit note recorded by a different person) and replaced (the later receipt names this return).
+  credit?: { amountMinor: number; reference: string; by: string; at: string }; replacedBy?: { receiptId: string; number: string; at: string };
+  by: string; at: string; received?: { by: string; at: string; quantity?: number }; shortfall?: number; closed?: { by: string; at: string; reason: string; outcome: string }; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
   pending?: true; synthetic?: boolean;
 };
 export type StoreIssue = {
@@ -1154,6 +1170,8 @@ export type ProcIndent = {
 export type ProcQuote = {
   id: string; institution: string; jurisdiction?: string; indentId: string; indentNumber: string; number: string; seq: number; requestKey: string;
   vendorId: string; vendorName: string; vendorNumber: string; quoteRef: string; validUntil: string; rates: { n: number; rateMinor: number }[]; netMinor: number;
+  // Phase 7: the buyer declares whether they have any interest in this supplier; a declared interest is recorded and shown to the approver.
+  conflict?: { declared: boolean; note?: string }; documentRef?: string;
   recordedBy: string; recordedAt: string; synthetic?: boolean;
 };
 export type ProcOrderLine = ProcLine & { taxPercent: number; taxMinor: number; netMinor: number; requestId?: string; receivedQty: number; acceptedQty: number; invoicedQty: number };
@@ -1162,6 +1180,11 @@ export type ProcOrder = {
   budgetId: string; budgetHead: string; vendorId: string; vendorName: string; vendorRef: string;
   source: { kind: 'quotes'; quoteId: string; quotes: number; lowest: boolean; justification?: string } | { kind: 'tender'; tenderId: string; tenderNumber: string; awardNumber: string }
     | { kind: 'rate_contract'; rateContractId: string; rateContractNumber: string };
+  // Phase 7: a purchase made with fewer quotations than the pilot default records why; a quotation exercise never stands in for a formal tender (tenderReference names the external one, if any).
+  exception?: { reason: string; by: string }; tenderReference?: string;
+  // Phase 7 amendments (reduce the quantity of a line not yet received; versioned, approved by a different person; the budget commitment and the linked purchase request follow).
+  revision?: number; versions?: { revision: number; at: string; by: string; netMinor: number; taxMinor: number; grossMinor: number; lines: { n: number; quantity: number; rateMinor: number; netMinor: number; taxMinor: number }[] }[];
+  amendments?: { n: number; line: number; fromQty: number; toQty: number; fromRateMinor?: number; toRateMinor?: number; reason: string; proposedBy: string; proposedAt: string; status: 'pending' | 'approved' | 'rejected'; deltaGrossMinor: number; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string } }[];
   lines: ProcOrderLine[]; netMinor: number; taxMinor: number; grossMinor: number; status: 'pending' | 'approved' | 'rejected' | 'closed'; live?: true;
   preparedBy: string; preparedAt: string; decision?: ProcDecision; invoicedMinor: number; paidMinor: number; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
@@ -1169,7 +1192,7 @@ export type ProcInvoiceLine = { n: number; quantity: number; rateMinor: number; 
 export type ProcInvoice = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; orderId: string; orderNumber: string;
   vendorId: string; vendorName: string; vendorInvoiceRef: string; invoiceDay: string; lines: ProcInvoiceLine[]; netMinor: number; taxMinor: number; grossMinor: number; tdsMinor: number; payableMinor: number;
-  exceptions: string[]; status: 'matched' | 'exception' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; recordedBy: string; recordedAt: string; decision?: ProcDecision; payout?: ProcPayout;
+  exceptions: string[]; paymentDetail?: { version: number; last4: string }; status: 'matched' | 'exception' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; recordedBy: string; recordedAt: string; decision?: ProcDecision; payout?: ProcPayout;
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 // Contractor onboarding (M12-02, PX-13): synthetic identity formats and a simulated bank penny-drop, approved by a different person.
@@ -1411,6 +1434,54 @@ export type RefundApproval = {
   amountMinor: number; requestedBy: string; requestedAt: string; status: 'checking' | 'awaiting_eo' | 'approved' | 'rejected' | 'used';
   check?: { by: string; at: string }; decided?: { by: string; at: string; decision: 'approve' | 'reject'; reason: string }; usedAt?: string; version: number;
 };
+
+// ---- Red Team Phase 7 (Procurement and Stores) ----
+// Supplier payment destination: versioned, changed only by an independent approval; only the last four digits, the IFSC and a salted digest are kept (synthetic accounts only).
+export type VendorPayment = {
+  id: string; institution: string; jurisdiction?: string; vendorId: string; vendorName: string; vendorNumber: string; version: number; requestKey: string; accountLast4: string; ifsc: string; holder: string; digest: string;
+  status: 'pending' | 'approved' | 'rejected' | 'superseded'; reason: string; proposedBy: string; proposedAt: string; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  pending?: true; synthetic?: boolean;
+};
+// Item catalogue (storeItems): one approved identity per stocked item; quantities are integers of the base unit (g, ml, piece, or the goods unit); purchase units convert by an exact integer
+// factor (a change is a new version, history kept). A one-off item (occasional purchase) is a catalogue item flagged oneOff and can be promoted by approval; transactions keep the original id.
+export type StoreItem = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; code: string; nameEn: string; nameKn?: string; category: string; baseUnit: StoresUnit;
+  purchaseUnits: { name: string; factor: number }[]; conversionHistory: { at: string; by: string; purchaseUnits: { name: string; factor: number }[] }[];
+  batchTracked: boolean; expiryTracked: boolean; minQty?: number; reorderQty?: number; location?: string; ingredientId?: string; goods?: { kind: GoodsKind };
+  oneOff?: { reason: string; requester: string; estimatedPriceMinor?: number; promoted?: { at: string; by: string } };
+  status: 'pending' | 'active' | 'rejected' | 'retired'; proposedBy: string; proposedAt: string; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// Kitchen material request made from a production plan: availability check, reservation against stores lots, issue (existing StoreIssue), acknowledgement, consumption by batches,
+// return after quality verification, waste, and the reconciliation issued = consumed + returned + waste + remaining.
+export type MaterialRequestLine = { n: number; ingredientId: string; ingredientName: string; unit: StoresUnit; required: number; reserved: { storesLotId: string; supplierLot: string; quantity: number }[]; issuedQty: number;
+  issueIds: string[]; returnedQty: number; wasteQty: number };
+export type MaterialRequest = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; planId: string; planDate: string; offeringName: string;
+  lines: MaterialRequestLine[]; status: 'requested' | 'reserved' | 'partly_issued' | 'issued' | 'closed' | 'cancelled'; requestedBy: string; requestedAt: string;
+  returns: { id: string; number: string; line: number; quantity: number; kitchenLotId: string; status: 'awaiting_quality' | 'restocked' | 'quarantined' | 'discarded'; by: string; at: string; verified?: { by: string; at: string; outcome: string; note: string } }[];
+  waste: { line: number; quantity: number; reason: string; by: string; at: string }[]; history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
+// Phase 6 kitchen stock recognised by the Stores ledger exactly once (unique per kitchen lot): actual remaining only, original lot identity kept, no purchase or expenditure created.
+export type StoreOpeningBalance = {
+  id: string; institution: string; jurisdiction?: string; kitchenLotId: string; migrationRef: string; ingredientId: string; ingredientName: string; unit: StoresUnit; lotCode: string; supplier: string;
+  expiresOn: string; receivedQty: number; consumedQty: number; discardedQty: number; recognisedQty: number; location: string; valuation: 'unavailable' | 'recorded'; unitCostMinor?: number; costRecord?: { by: string; at: string; reference: string; reason: string }; recognisedBy: string; recognisedAt: string; runRef: string; synthetic?: boolean;
+};
+// Damage, expiry write-off, loss and disposal of stores stock: proposed by the custodian, approved by a different person (EO), DC where the value or authority requires it. The original lot is kept.
+export type StoreDisposal = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string; ingredientName: string; unit: StoresUnit;
+  kind: 'damage' | 'expired' | 'loss' | 'disposal'; quantity: number; location: string; reason: string; evidenceRef?: string; status: 'pending' | 'approved' | 'rejected'; proposedBy: string; proposedAt: string;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string }; pending?: true; version: number; synthetic?: boolean;
+};
+
+// Phase 7: a stocktake session of one store location (src/stores-stocktake.ts): reference time and book quantities fixed at opening, counts and recounts, independent approval, then the adjustments.
+export type Stocktake = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; location: string; scope?: string; referenceAt: string;
+  status: 'counting' | 'submitted' | 'approved' | 'rejected'; openedBy: string; submittedAt?: string;
+  lines: { n: number; storesLotId: string; supplierLot: string; ingredientName: string; unit: StoresUnit; expected: number; counts: { qty: number; by: string; at: string }[] }[];
+  decisions?: { by: string; at: string; outcome: string; reason: string; authorityReference: string }[]; adjustments?: { lot: string; delta: number }[]; version: number; synthetic?: boolean;
+};
+
 export type Kinds = {
   refundApprovals: RefundApproval;
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
@@ -1445,6 +1516,7 @@ export type Kinds = {
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   floatRequests: { id:string; institution:string; day:string; counter:string; person:string; pending:boolean };
   counterTills: CounterTill; storeMovements: StoreMovement;
+  vendorPayments: VendorPayment; storeItems: StoreItem; materialRequests: MaterialRequest; storeOpeningBalances: StoreOpeningBalance; storeDisposals: StoreDisposal; stocktakes: Stocktake;
   procBudgets: ProcBudget; procIndents: ProcIndent; procQuotes: ProcQuote; procOrders: ProcOrder; procInvoices: ProcInvoice; procJournal: HospitalityJournalEntry; procOnboarding: ProcOnboarding;
   rateContracts: RateContract; concessions: Concession; tenderClarifications: TenderClarification; tenderChallenges: TenderChallenge; tenderSecurities: TenderSecurity; worksDefects: WorksDefect;
   maintBills: MaintBill; maintReworks: MaintRework;
@@ -1466,7 +1538,7 @@ export type Kinds = {
   ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
   ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
   bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
-  foodCompliance: FoodCompliance; foodEvidence: FoodEvidenceFile; foodSettings: FoodSettings; kitchenEntries: KitchenEntry; mealSponsors: MealSponsorship;
+  foodCompliance: FoodCompliance; foodEvidence: FoodEvidenceFile; quotationFiles: QuotationFile; emergencyPolicies: EmergencyPolicy; emergencyPurchases: EmergencyPurchase; foodSettings: FoodSettings; kitchenEntries: KitchenEntry; mealSponsors: MealSponsorship;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1492,7 +1564,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id', refundApprovals: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
-  floatRequests: 'id', counterTills: 'id', storeMovements: 'id',
+  floatRequests: 'id', counterTills: 'id', storeMovements: 'id', vendorPayments: 'id', storeItems: 'id', materialRequests: 'id', storeOpeningBalances: 'id', storeDisposals: 'id', stocktakes: 'id',
   procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
@@ -1505,7 +1577,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
-  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodEvidence: 'id', foodSettings: 'id', kitchenEntries: 'id', mealSponsors: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id', foodCompliance: 'id', foodEvidence: 'id', quotationFiles: 'id', emergencyPolicies: 'id', emergencyPurchases: 'id', foodSettings: 'id', kitchenEntries: 'id', mealSponsors: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1671,6 +1743,13 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   floatRequests: [['id']], counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
   // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
   storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
+  // Phase 7: item codes, numbers and request keys per temple; one recognition per kitchen lot (migration); one pending disposal per lot and location.
+  vendorPayments: [['id'], ['vendorId', 'version'], ['vendorId', 'pending'], ['institution', 'requestKey']],
+  storeItems: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  materialRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  storeOpeningBalances: [['id'], ['kitchenLotId'], ['institution', 'migrationRef']],
+  storeDisposals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  stocktakes: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   // Pre-GCP batch 4: numbers and request keys per temple; one head per year; one quote per vendor per indent; one live order per indent; one invoice
   // reference per vendor; one journal entry per source; one open onboarding per vendor; one rate contract per tender; one open challenge per vendor and
   // tender; one security record per tender, bid or contract and kind; one live bill and one open rework per work order.
@@ -1769,6 +1848,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   helperSuggestions: [['id'], ['institution', 'helper', 'subjectId', 'open']],
   foodCompliance: [['id'], ['institution', 'kind', 'number']],
   foodEvidence: [['id']],
+  quotationFiles: [['id']],
+  emergencyPolicies: [['id'], ['institution', 'requestKey']],
+  emergencyPurchases: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   foodSettings: [['id'], ['institution']],
   kitchenEntries: [['id']],
   mealSponsors: [['id'], ['institution', 'requestKey'], ['institution', 'receiptId', 'live']],
