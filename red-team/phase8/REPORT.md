@@ -1,6 +1,6 @@
 # Phase 8 Calendar, Rituals and Seva: report to the Red Team Lead
 
-Branch `red-team/phase8-calendar-and-rituals` from main `716311f`. One PR, no deploy, merge only on ChatGPT's acceptance. Model plan: ChatGPT planned Fable (research) and Opus (build); Shashi's standing rule is Sonnet for everything, so **Sonnet did research, build and test** (substitution recorded).
+Branch `red-team/phase8-calendar-and-rituals` from main `716311f`. One PR, no deploy, merge only on ChatGPT's acceptance. Model plan: Fable is preferred for research, Sonnet is approved for build and browser testing. **Research substitution recorded: Sonnet did the research too** (Shashi's standing rule is Sonnet for everything).
 
 ## What was built (against the 18 approved answers, DD-112 to DD-122)
 - **Booking to one occurrence.** A ritual owns one booking slot (`Slot.occurrenceId`); counters and online sales share its places. Each booking has its own outcome (performed, performed on behalf, absent, not performed); completing a ritual marks no booking.
