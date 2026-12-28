@@ -1,4 +1,4 @@
-// Red Team Phase 7, journey 5 (browser, golden temple): the 20 Procurement and Stores reports (J22) and the EO and DC dashboards (J23). Each report is opened on screen, downloaded as CSV (rows must equal
+// Red Team Phase 7, journey 5 (browser, golden temple): the 21 Procurement and Stores reports (J22) and the EO and DC dashboards (J23). Each report is opened on screen, downloaded as CSV (rows must equal
 // the rows on screen), printed to an A4 PDF in English and Kannada (PDFs are written to red-team/phase7/pdf/ for visual inspection). Bank details must never appear. Needs journeys 1 to 4.
 import { launch, as, wait, mkCheck, go, watch, results, errs, finish, fullText, day, shot as shot0 } from './lib7.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs'; import { execSync } from 'node:child_process';
@@ -6,7 +6,7 @@ const check = mkCheck('p7j5'); const shot = (p, n) => shot0(p, 'p7j5-' + n);
 const PDF = new URL('../../../../red-team/phase7/pdf/', import.meta.url).pathname; mkdirSync(PDF, { recursive: true });
 const b = await launch(); const eo = await as(b, 'eo', errs), sunita = await as(b, 'sunita', errs), kiran = await as(b, 'kiran', errs), dc = await as(b, 'dc', errs);
 const from = day(-30), to = day(1), q = (k, x = '') => `/temple/stores-reports?kind=${k}&from=${from}&to=${to}${x}`;
-const kinds = ['requisitions','approvals','budget','vendors','quotations','orders','outstanding','receipts','items','movements','locations','expiry','reorder','consumption','kitchen','stocktake','disposal','invoices','expenditure','ministry'];
+const kinds = ['requisitions','approvals','budget','vendors','quotations','orders','outstanding','receipts','items','movements','locations','expiry','reorder','consumption','kitchen','stocktake','disposal','invoices','expenditure','valuation','ministry'];
 const csvOf = (p, url) => p.evaluate(async u => { const r = await fetch(u); return { status: r.status, type: r.headers.get('content-type'), text: await r.text() }; }, url);
 const inspected = []; let bank = false, kannadaOk = 0, csvOk = 0, pdfOk = 0, shown = 0;
 for (const k of kinds) {
@@ -25,10 +25,10 @@ for (const k of kinds) {
   }
 }
 await go(eo, q('movements')); await shot(eo, 'R0-movements-report'); await go(eo, q('expiry', '&lang=kn')); await shot(eo, 'R1-expiry-kannada');
-check('R1 all 20 reports open with a title and a reporting period', shown === 20, `${shown}/20`);
-check('R2 every report downloads as CSV with at least as many rows as shown (no row lost)', csvOk === 20, `${csvOk}/20`);
-check('R3 every report has a Kannada version', kannadaOk === 20, `${kannadaOk}/20`);
-check('R4 all 40 A4 PDFs (20 English, 20 Kannada) have a text layer and pages', pdfOk === 40, `${pdfOk}/40`);
+check('R1 all 21 reports open with a title and a reporting period', shown === 21, `${shown}/21`);
+check('R2 every report downloads as CSV with at least as many rows as shown (no row lost)', csvOk === 21, `${csvOk}/21`);
+check('R3 every report has a Kannada version', kannadaOk === 21, `${kannadaOk}/21`);
+check('R4 all 42 A4 PDFs (21 English, 21 Kannada) have a text layer and pages', pdfOk === 42, `${pdfOk}/42`);
 check('R5 bank account details never appear in any report or CSV', !bank);
 // numbers reconcile with the ledger
 const led = (await eo.evaluate(async () => (await (await fetch('/v1/stores/ledger')).json()))).rows ?? [];

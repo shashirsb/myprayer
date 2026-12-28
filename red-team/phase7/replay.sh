@@ -34,7 +34,7 @@ else log "VERSION CHECK FAILED: no server process"; exit 5; fi
 alive() { curl -sk -m 5 https://localhost:8232/healthz | grep -q '"ok":true'; }
 cd server; export MYPRAYER_MINISTRY_APPROVALS=cascade
 P16="phase1/journey phase1/journey2 phase2/journey phase3/journey1 phase3/journey2 phase3/journey5 phase4/journey1 phase4/journey2 phase5/journey1 phase6/journey1 phase6/journey2 phase6/journey3"
-JOURNEYS7="phase7/journey1 phase7/journey2 phase7/journey3 phase7/journey4 phase7/journey5"
+JOURNEYS7="phase7/journey1 phase7/journey2 phase7/journey3 phase7/journey4 phase7/journey5 phase7/journey9 phase7/journey10 phase7/journey11 phase7/journey12 phase7/journey15 phase7/journey16 phase7/journey17 phase7/journey18"
 run() { n=$(echo "$1" | tr / -); alive || { log "LIVENESS FAILED before $1: the stack is not answering. Stopping."; exit 6; }; timeout 1500 node dev/red-team/$1.mjs > /tmp/replay-$n.log 2>&1; log "$1: $(tail -1 /tmp/replay-$n.log | cut -c1-120)"; }
 if [ "${1:-}" = "--golden-only" ]; then for j in $P16; do run "$j"; done; bash "$root/red-team/phase6/replay-rest.sh" | tee -a "$ev/replay.log"; log "golden rebuilt (Phase 1 to 6); stack left running"; exit 0; fi
 if [ $# -gt 0 ]; then for j in "$@"; do run "$j"; done; exit 0; fi
@@ -42,7 +42,7 @@ for j in $P16; do run "$j"; done
 bash "$root/red-team/phase6/replay-rest.sh" | tee -a "$ev/replay.log"
 for j in $JOURNEYS7; do run "$j"; done
 # two-temple isolation on disposable temples (removed straight after), then the outage journey (it restarts the server), then the golden handover
-run phase4/setup15; run phase7/journey6
+run phase4/setup15; run phase7/journey6; run phase7/journey13; run phase7/journey14
 node dev/red-team/discard-disposable.mjs --confirm-red-team-local --phase4 > /tmp/replay-discard7.log 2>&1; log "discard: $(tail -1 /tmp/replay-discard7.log | cut -c1-120)"
 run phase7/journey7; run phase7/journey8
 log "DONE"

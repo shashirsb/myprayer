@@ -90,7 +90,7 @@ export function requestStops(v: StoresView, r: PurchaseRequest, people: People):
   // Phase 7 round 2: goods that were rejected at delivery or went back to the supplier can be replaced by a later delivery that names them (the approved quantity is not used up twice).
   const replaced = new Set(v.receipts.map(g => g.replacementOf?.movementId).filter(Boolean));
   const replaceable = v.receipts.filter(g => g.requestId === r.id && g.rejectedQty > 0 && !replaced.has(g.id)).length + v.movements.filter(m => m.type === 'return' && !replaced.has(m.id) && lots.some(l => l.id === m.storesLotId)).length;
-  const replaceStop: WorkStop[] = replaceable && decided && v.can.receive ? [{ id: 'replace', title: 'Receive a replacement', who: ['asset-custodian'], mine: true, state: 'now',
+  const replaceStop: WorkStop[] = replaceable && decided && v.can.receive ? [{ id: 'replace', title: 'Receive a replacement', who: ['asset-custodian'], mine: true, optional: true, state: 'now',
     detail: `${replaceable} part${replaceable === 1 ? '' : 's'} of this order went back or was rejected. When the supplier brings the replacement, record it and say which it replaces.`, form: receiveForm(v, r), after: 'The replacement is counted in by a different person before it can be used.' }] : [];
   // GK-1: other goods end with a hand-out to a person or place; there is no kitchen and no kitchen confirmation.
   if (r.goods) {

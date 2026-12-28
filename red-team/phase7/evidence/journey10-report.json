@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-28T00:13:19.497Z",
+ "ranAt": "2026-12-28T02:36:17.532Z",
  "results": [
   {
    "name": "A1 the Storekeeper opens a stocktake of one item in the main store",
@@ -199,6 +199,6 @@
   "409 https://localhost:8232/v1/stores/returns/credit",
   "409 https://localhost:8232/v1/stores/returns/credit",
   "409 https://localhost:8232/v1/stores/disposals",
-  "415 https://localhost:8232/v1/stores/disposal-file?disposal=81e129a2-1e35-4f1b-a00f-3356cf3961da&name=bad.pdf"
+  "415 https://localhost:8232/v1/stores/disposal-file?disposal=01c45e59-d5ab-4249-bd19-d837e8269f54&name=bad.pdf"
  ]
 }

@@ -12,6 +12,8 @@ export type WorkStop = {
   // Roles that act here (people come from the roster); `mine`: the viewer acts here now; `holder`: the one person already known (who asked).
   who: string[]; mine: boolean; holder?: Person & { role: string };
   status?: string; form?: string; wait?: string; after?: string;
+  // An optional stop (such as receiving a replacement) is offered but never keeps the work from being finished.
+  optional?: boolean;
 };
 const phoneHref = (phone: string) => 'tel:' + (phone.startsWith('+') ? phone : '+91' + phone.replace(/\D/g, ''));
 
@@ -42,8 +44,8 @@ export function needHelp(stop: Pick<WorkStop, 'who' | 'holder'>, people: People,
 
 // The stepper. `kicker` names the journey ("Purchase request PR/000001"); one stop is open, the others are one line each.
 export function workPath(stops: WorkStop[], people: People, options: { kicker: string; done?: string; more?: string; moreLabel?: string; viewer?: string; attr?: string }) {
-  const current = stops.find(s => s.state === 'now' || s.state === 'waiting') ?? stops.find(s => s.state === 'later') ?? stops[stops.length - 1]!;
-  const total = stops.length, done = stops.filter(s => s.state === 'done').length;
+  const current = stops.find(s => !s.optional && (s.state === 'now' || s.state === 'waiting')) ?? stops.find(s => s.state === 'now' || s.state === 'waiting') ?? stops.find(s => s.state === 'later') ?? stops[stops.length - 1]!;
+  const required = stops.filter(s => !s.optional), total = required.length, done = required.filter(s => s.state === 'done').length;
   const allDone = done === total;
   const waitingOn = holdersOf(current, people, options.viewer)[0];
   const n = stops.indexOf(current) + 1;
@@ -55,6 +57,9 @@ export function workPath(stops: WorkStop[], people: People, options: { kicker: s
   const items = stops.map((stop, i) => {
     const mark = stop.state === 'done' ? '✓' : stop.state === 'waiting' ? '◷' : String(i + 1);
     const head = `<span class="path-mark" data-mark="${stop.state}" aria-hidden="true">${mark}</span>`;
+    if (stop.optional && stop.state === 'now' && stop.mine && stop.form && stop !== current) {
+      return `<li data-stop="${e(stop.id)}:${stop.state}">${head}<div class="path-row"><details><summary><b>${e(stop.title)}</b> <small>optional</small></summary><p>${e(stop.detail)}</p><div class="path-act">${stop.form}</div></details></div></li>`;
+    }
     if (stop !== current || allDone) {
       const who = stop.holder ? stop.holder.name : stop.who.map(r => people[r]?.[0]?.name ?? roleLabel(r)).join(' or ');
       return `<li data-stop="${e(stop.id)}:${stop.state}">${head}<div class="path-row"><b>${e(stop.title)}</b><small>${e(stop.status ?? (stop.state === 'later' ? who : ''))}</small></div></li>`;
