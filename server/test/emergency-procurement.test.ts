@@ -46,6 +46,12 @@ test('emergency procurement: disabled by default, enabled by a DC-approved provi
   // split purchase: two purchases to the same vendor within the window add up past the EO limit, so the second goes to the DC
   const s1 = (await ok(raise({ vendor: 'Split Works', amount: '6000' }), 201)).purchase, s2 = (await ok(raise({ vendor: 'Split Works', amount: '6000' }), 201)).purchase;
   assert.equal(s1.route, 'eo'); assert.equal(s2.route, 'dc'); assert.equal(s2.splitSuspected, true);
+  // the District Commissioner can review a purchase the temple decided; not one the DC decided
+  const dcr = (await ok(raise({ vendor: 'Review Works', amount: '2000' }), 201)).purchase;
+  await w.h.raw('/v1/procurement/emergency-file?' + new URLSearchParams({ emergency: dcr.id, name: 'quote.pdf' }), await who.buyer(), pdf, 'application/pdf');
+  assert.equal((await decide(dcr.id, await who.approver())).status, 200);
+  assert.equal((await req('/v1/stores/emergency/review', w.approver, { purchase: dcr.id, finding: 'justified', reason: 'The District Commissioner checked the bill' })).status, 200, 'the DC reviews a purchase the temple decided');
+  assert.equal((await req('/v1/stores/emergency/review', w.approver, { purchase: big.id, finding: 'justified', reason: 'I decided this one myself' })).status, 403, 'the DC does not review what the DC decided');
   // mandatory review and overdue: after the due date the temple cannot raise another until reviewed
   const fin = await who.finance();
   const reviewed = await req('/v1/stores/emergency/review', fin, { purchase: small.id, finding: 'justified', reason: 'The bill matches the breakdown report' });

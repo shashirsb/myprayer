@@ -38,8 +38,11 @@ export async function emergencyMinistryPage(svc: EmergencyProcurement, session: 
   const v = await svc.ministryBoard(session);
   const body = v.temples.length ? v.temples.map(t => section(t.temple, t.policies.map(p => `<p data-emergency-policy-waiting="${e(p.id)}">Proposed limits: Executive Officer ${money(p.eoLimitMinor)}, District Commissioner ${money(p.dcLimitMinor)}, review in ${p.reviewDays} days, purchases to one supplier added over ${p.splitWindowDays} days. ${e(p.reason)}</p>` +
     form('/v1/stores/emergency/policy/decide', 'emergency-policy-decide', hidden('policy', p.id) + select('decision', 'Decision', [['approve', 'Approve as a provisional policy'], ['reject', 'Do not approve']]) + reason('Why'), 'Record')).join('') +
-    t.purchases.map(p => `<p data-emergency-waiting="${e(p.number)}"><b>${e(p.number)}</b> ${e(p.item)} · ${e(p.vendor)} · ${money(p.amountMinor)}${p.splitSuspected ? ' (adds up with earlier purchases)' : ''} · ${p.files} file(s) attached · ${e(p.reason)}</p>` +
-      form('/v1/stores/emergency/decide', 'emergency-decide', hidden('purchase', p.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Do not approve']]) + reason('Why'), 'Record')).join(''))).join('')
+    t.purchases.map(p => p.status === 'approved'
+      ? `<p data-emergency-review-waiting="${e(p.number)}"><b>${e(p.number)}</b> ${e(p.item)} · ${e(p.vendor)} · ${money(p.amountMinor)} · approved, review due by ${e(p.reviewDueOn)} · ${p.files} file(s) attached</p>` +
+        form('/v1/stores/emergency/review', 'emergency-review', hidden('purchase', p.id) + select('finding', 'Was it justified?', [['justified', 'Justified'], ['not_justified', 'Not justified']]) + reason('Why'), 'Record the review')
+      : `<p data-emergency-waiting="${e(p.number)}"><b>${e(p.number)}</b> ${e(p.item)} · ${e(p.vendor)} · ${money(p.amountMinor)}${p.splitSuspected ? ' (adds up with earlier purchases)' : ''} · ${p.files} file(s) attached · ${e(p.reason)}</p>` +
+        form('/v1/stores/emergency/decide', 'emergency-decide', hidden('purchase', p.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Do not approve']]) + reason('Why'), 'Record')).join(''))).join('')
     : '<p class="work-empty" data-emergency-empty>Nothing is waiting for you.</p>';
-  return { main: drawer({ id: 'page-title', title: 'Emergency purchases', subtitle: 'Policies and purchases above a temple Executive Officer limit', close: '/ministry', back: '/ministry', backLabel: 'Ministry', body }) };
+  return { main: drawer({ id: 'page-title', title: 'Emergency purchases', subtitle: 'Policies, purchases above a temple Executive Officer limit, and approved purchases waiting for their review', close: '/ministry', back: '/ministry', backLabel: 'Ministry', body }) };
 }

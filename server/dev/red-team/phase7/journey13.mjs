@@ -1,0 +1,130 @@
+// Red Team Phase 7 round 2, journey 13 (browser, DISPOSABLE temples Iso Seven and Iso Eight, after phase4/setup15, phase6/journey18 and phase7/journey6): emergency purchasing under a provisional policy (J13).
+// Golden stays disabled. At Seven: no policy means the normal purchase request; the Executive Officer proposes limits on the page; the District Commissioner approves on his inbox page; purchases route to the Officer, to the
+// District Commissioner above the Officer's limit, or because the same supplier was used twice in the week; nobody decides or reviews their own; a bill is attached on the page and is protected from the other temple; a
+// finance reviewer (a third person) records the review. Eight has no policy. Removed by discard-disposable.mjs --phase4.
+import { writeFileSync } from 'node:fs';
+import { as, errs as gerrs, shot as shot0, okPost } from './lib7.mjs';
+import { launch, newPage, signIn, dcPassword, base, wait } from '../phase1/lib.mjs';
+import { mkCheck, finish } from '../phase6/lib6.mjs';
+const check = mkCheck('p7j13'); const errs = []; const shot = (p, n) => shot0(p, 'p7j13-' + n);
+const P = { eo7: ['syn-iso-eo7', 'Quartz-Lantern-Harbor-9701a!'], eo8: ['syn-iso-eo8', 'Quartz-Lantern-Harbor-9702b!'], s: ['syn-iso-shared', 'Pepper-Violet-Dune-9703c!'], c7: ['syn-iso-cash7', 'Pepper-Violet-Dune-9704d!'] };
+const b = await launch(); const posts = [];
+const mk = async () => { const p = await newPage(b, errs); p.on('dialog', d => d.accept().catch(() => {})); p.on('response', async r => { if (r.request().method() === 'POST' && /\/v1\//.test(r.url())) posts.push({ status: r.status(), url: r.url().replace(base, ''), body: (await r.text().catch(() => '')).slice(0, 300) }); }); return p; };
+const go = async (p, path) => { await p.goto(base + path, { waitUntil: 'load' }); await wait(900); };
+const body = p => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+const status = async (p, path, obj) => { await go(p, '/temple'); return p.evaluate(async (path, obj) => { const r = await fetch(path, obj ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj) } : {}); return { status: r.status, text: (await r.text().catch(() => '')).slice(0, 200) }; }, path, obj); };
+const clickIn = async (p, sel) => { posts.length = 0; await p.$eval(sel, e => { e.scrollIntoView({ block: 'center' }); e.click(); }); await wait(2500); return posts.slice(); };
+const fill = (p, sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+const opts = p => p.evaluate(() => { const s = document.querySelector('[data-temple-switcher] select'); return s ? [...s.options].map(o => [o.value, o.textContent.trim(), o.selected]) : null; });
+const pick = async (p, label) => { await p.evaluate(w => { const c = [...document.querySelectorAll('button, a, label, [role=button], li, div')].filter(e => e.innerText && e.innerText.includes(w) && !e.innerText.includes('Open workspace')); c.sort((a, b) => a.innerText.length - b.innerText.length); c[0]?.click(); }, label); await wait(600); await p.evaluate(() => [...document.querySelectorAll('button')].find(e => /Open workspace/.test(e.innerText))?.click()); await wait(2800); };
+const login = async who => { const p = await mk(); const s = await signIn(p, ...P[who]); await wait(1500); if (!/\/temple/.test(p.url())) await pick(p, 'Synthetic Iso Seven'); return { p, s }; };
+const here = async p => { const o = await opts(p); return o?.find(x => x[2])?.[1] ?? null; };
+const switchTo = async (p, label) => { await go(p, '/temple'); const o = await opts(p); const t = o?.find(x => x[1].includes(label)); if (!t) return false; await p.select('[data-temple-switcher] select', t[0]); await wait(3000); return (await here(p))?.includes(label); };
+import { ok } from '../phase4/lib4.mjs';
+
+const base2 = base; const sfx = process.env.SFX ?? ''; const T7 = 'kar-tm999807', T8 = 'kar-tm999808';
+const { MongoClient } = await import('mongodb'); const client = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true'); const db = client.db('myprayer_local_redteam');
+const day = n => new Date(Date.now() + 5.5 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+const grant = async (eo, login, roles) => { await go(eo, '/temple/users/' + login); for (const r of roles) await eo.$eval(`input[name="roles[]"][value="${r}"]`, el => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); }).catch(() => {}); return clickIn(eo, 'form[data-form=user-roles] button[type=submit]'); };
+const api = async (p, path, obj) => { await go(p, '/temple'); const r = await p.evaluate(async (path, obj) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj), credentials: 'same-origin' }); return { status: r.status, text: (await r.text().catch(() => '')).slice(0, 6000) }; }, path, obj); let j = {}; try { j = JSON.parse(r.text); } catch {} return { ...r, j }; };
+const dc = await mk(); await signIn(dc, 'syn-girish-bhat', dcPassword);
+let { p: eo7 } = await login('eo7'); const { p: eo8 } = await login('eo8'); const sh = (await login('s')).p; const c7 = (await login('c7')).p;
+const gEo = await as(b, 'eo', errs);
+const at = async (p, label) => { const cur = await here(p); if (cur && cur.includes(label)) return true; return switchTo(p, label); };
+const ledgerOf = async p => { await go(p, '/temple'); return p.evaluate(async () => (await (await fetch('/v1/stores/ledger')).json())); };
+const emg = async p => (await ledgerOf(p)).emergency ?? { policies: [], purchases: [] };
+const apiM = async (p, path, obj) => { await go(p, '/ministry/emergency'); const r = await p.evaluate(async (path, obj) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj), credentials: 'same-origin' }); return { status: r.status, text: (await r.text().catch(() => '')).slice(0, 6000) }; }, path, obj); let j = {}; try { j = JSON.parse(r.text); } catch {} return { ...r, j }; };
+const tx = p => p.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
+const KEY = n => `p7j13-${Date.now().toString(36)}${n}-0001`;
+check('S0 Procurement and Stores is open at Seven and Eight (from journey 6)', await at(sh, 'Iso Seven'));
+// ---- A. no policy: emergency purchasing is off
+await at(sh, 'Iso Seven'); let r = await api(sh, '/v1/stores/emergency', { requestKey: KEY('a1'), item: 'Generator diesel', vendor: 'Local fuel station', amount: '4000', reason: 'Generator ran dry before the evening aarti (synthetic)' });
+check('A1 with no policy the emergency purchase is refused as "disabled" and the normal purchase request is the way', r.status === 409 && /emergency_procurement_disabled/.test(r.text), JSON.stringify(r).slice(0, 250));
+await go(sh, '/temple/stores/ledger'); const offTxt = await tx(sh);
+check('A2 the page says it is off and points to the normal purchase request', /No emergency policy is approved/.test(offTxt), offTxt.slice(0, 100));
+// ---- B. the Executive Officer proposes, the District Commissioner decides on his inbox page
+await go(eo7, '/temple/stores/ledger'); r = await clickIn(eo7, 'form[data-form=emergency-policy-propose] button[type=submit]');
+check('B0 the form will not submit empty (browser validation) and nothing is sent', !r.some(x => /emergency\/policy/.test(x.url)), JSON.stringify(r).slice(0, 200));
+for (const [n, v] of [['eoLimit', '10000'], ['dcLimit', '50000'], ['reviewDays', '3'], ['splitWindowDays', '7'], ['reason', 'Fuel, oil and urgent repairs that cannot wait for the order process (synthetic provisional policy)']]) await fill(eo7, `form[data-form=emergency-policy-propose] [name=${n}]`, v);
+r = await clickIn(eo7, 'form[data-form=emergency-policy-propose] button[type=submit]');
+check('B1 the Executive Officer proposes the limits on the page: ₹10,000 for the Officer, ₹50,000 for the District Commissioner, review within 3 days', r.some(x => x.status === 201 && /emergency\/policy/.test(x.url)), JSON.stringify(r).slice(0, 300));
+await go(eo7, '/temple/stores/ledger'); const waiting = await tx(eo7);
+check('B2 the page says it is waiting for the District Commissioner and no emergency purchase can be raised yet', /Waiting for the District Commissioner/.test(waiting) && (await api(sh, '/v1/stores/emergency', { requestKey: KEY('b2'), item: 'Generator diesel', vendor: 'Local fuel station', amount: '4000', reason: 'Still waiting for the department (synthetic)' })).status === 409);
+r = await api(eo7, '/v1/stores/emergency/policy/decide', { policy: (await emg(eo7)).policies.find(p => p.status === 'proposed')?.id, decision: 'approve', reason: 'Approve my own policy' });
+check('B3 the Executive Officer cannot approve their own policy', r.status === 403, JSON.stringify(r).slice(0, 200));
+await go(dc, '/ministry/emergency'); await shot(dc, 'B-dc-inbox'); const dcTxt = await tx(dc);
+check('B4 the District Commissioner sees the proposed policy in his emergency inbox with the temple name', /Iso Seven/.test(dcTxt) && /10,000/.test(dcTxt), dcTxt.slice(0, 200));
+const di = await dc.evaluate(() => [...document.querySelectorAll('form[data-form=emergency-policy-decide]')].findIndex(f => /Iso Seven/.test(f.closest('section,article,li,tr,div')?.parentElement?.innerText ?? document.body.innerText)));
+await fill(dc, 'form[data-form=emergency-policy-decide] [name=reason]', 'Provisional for the pilot; the department decides the final limits (synthetic)');
+r = await clickIn(dc, 'form[data-form=emergency-policy-decide] button[type=submit]');
+check('B5 the District Commissioner approves it as a provisional policy on the page', r.some(x => x.status === 200 && /policy\/decide/.test(x.url)), JSON.stringify(r).slice(0, 300));
+await go(sh, '/temple/stores/ledger'); const onTxt = await tx(sh);
+check('B6 the temple page now says "On under a provisional policy" with both limits', /On under a provisional policy/.test(onTxt) && /10,000/.test(onTxt) && /50,000/.test(onTxt), onTxt.slice(0, 200));
+// ---- C. purchases
+await at(sh, 'Iso Seven');
+const raise = (amount, item, vendor, n) => api(sh, '/v1/stores/emergency', { requestKey: KEY(n), item, vendor, amount, reason: 'It cannot wait for the normal purchase request (synthetic)' });
+const p1 = await raise('4000', 'Generator diesel', 'Local fuel station', 'c1');
+check('C1 the Procurement administrator records a ₹4,000 emergency purchase: it goes to the Executive Officer', p1.status === 201 && p1.j.purchase?.route === 'eo' && p1.j.purchase.status === 'pending', JSON.stringify(p1).slice(0, 300));
+check('C2 above the District Commissioner\'s ceiling (₹60,000) is refused', (await raise('60000', 'Gold lamp', 'Bangalore Jewellers', 'c2')).status === 409);
+const p2 = await raise('12000', 'Motor rewinding', 'Sri Ganesh Motors', 'c3');
+check('C3 ₹12,000 is above the Officer\'s ₹10,000, so it is routed to the District Commissioner', p2.status === 201 && p2.j.purchase?.route === 'dc', JSON.stringify(p2).slice(0, 200));
+const s1 = await raise('6000', 'Pooja oil', 'Divya Oil Mart', 'c4'), s2 = await raise('6000', 'Pooja oil again', 'divya oil mart', 'c5');
+check('C4 the same supplier twice in the week (₹6,000 + ₹6,000) is added together, flagged as possible splitting and sent to the District Commissioner', s1.j.purchase?.route === 'eo' && s2.j.purchase?.route === 'dc' && s2.j.purchase?.splitSuspected === true && s2.j.purchase.aggregateMinor === 1200000, JSON.stringify([s1.j.purchase?.route, s2.j.purchase?.route, s2.j.purchase?.splitSuspected, s2.j.purchase?.aggregateMinor]));
+r = await api(sh, '/v1/stores/emergency/decide', { purchase: p1.j.purchase.id, decision: 'approve', reason: 'Approve my own purchase' });
+check('C5 the person who raised it cannot decide it', r.status === 403, JSON.stringify(r).slice(0, 200));
+r = await api(eo7, '/v1/stores/emergency/decide', { purchase: p2.j.purchase.id, decision: 'approve', reason: 'Try to decide above my limit' });
+check('C6 the Executive Officer cannot decide the one above the limit', r.status === 403, JSON.stringify(r).slice(0, 200));
+// paper
+await go(sh, '/temple/stores/ledger'); const pdfFile = '/tmp/p7j13-' + Date.now() + '.pdf'; writeFileSync(pdfFile, '%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+const attachTo = async (p, n) => { const idx = await p.evaluate(num => [...document.querySelectorAll('form[data-form=emergency-attach]')].findIndex(f => (f.closest('li,tr,article,section,div')?.innerText ?? '').includes(num)), n);
+  if (idx < 0) return { none: true }; const inp = (await p.$$('form[data-form=emergency-attach] input[type=file]'))[idx]; await inp.uploadFile(pdfFile); await wait(400); posts.length = 0;
+  await p.evaluate(i => document.querySelectorAll('form[data-form=emergency-attach]')[i].querySelector('button[type=submit]').click(), idx); await wait(3500); return posts.filter(x => /emergency-file/.test(x.url)); };
+const up = await attachTo(sh, p1.j.purchase.number);
+check('C7 the Procurement administrator attaches the bill to the emergency purchase on the page', Array.isArray(up) && up.some(x => x.status === 201), JSON.stringify(up).slice(0, 300));
+const fileId = (await ledgerOf(sh)).emergency?.files?.find(f => f.quoteId === p1.j.purchase.id)?.id;
+const openF = (p, id) => p.evaluate(async id => { const r = await fetch('/temple/quotation-file/' + id); return r.status; }, fileId);
+check('C8 the Executive Officer at Seven can open the bill', await openF(eo7) === 200, String(fileId));
+await at(sh, 'Iso Eight');
+check('C9 the same employee switched to Eight cannot open Seven\'s bill, nor attach to Seven\'s purchase', await openF(sh) !== 200, 'status ' + await openF(sh));
+const cross = await sh.evaluate(async id => (await fetch('/v1/procurement/emergency-file?emergency=' + id + '&name=x.pdf', { method: 'POST', headers: { 'content-type': 'application/pdf' }, body: new TextEncoder().encode('%PDF-1.4\n%%EOF\n') })).status, p1.j.purchase.id);
+check('C10 attaching to Seven\'s purchase while working at Eight is refused', cross === 403 || cross === 404, String(cross));
+r = await raise('2000', 'Eight test', 'Some vendor', 'c6');
+check('C11 Eight has no policy: the same employee at Eight is told it is disabled', r.status === 409 && /emergency_procurement_disabled/.test(r.text), JSON.stringify(r).slice(0, 200));
+await at(sh, 'Iso Seven');
+// decisions
+await go(eo7, '/temple/stores/ledger'); await shot(eo7, 'C-eo-queue');
+r = await api(eo7, '/v1/stores/emergency/decide', { purchase: p1.j.purchase.id, decision: 'approve', reason: 'Genuine and small; the bill is attached (synthetic)' });
+check('C12 the Executive Officer approves the ₹4,000 purchase and a review date 3 days ahead is set', r.status === 200 && r.j.purchase?.status === 'approved' && r.j.purchase.reviewDueOn === day(3), JSON.stringify(r).slice(0, 300));
+await go(dc, '/ministry/emergency'); const dcq = await tx(dc);
+check('C13 the District Commissioner\'s inbox lists the ₹12,000 purchase and the possible split with the supplier name', /Sri Ganesh Motors/.test(dcq) && /Divya Oil/i.test(dcq), dcq.slice(0, 300));
+r = await apiM(dc, '/v1/stores/emergency/decide', { purchase: p2.j.purchase.id, decision: 'approve', reason: 'Approve with no paper (synthetic)' });
+check('C14a without the paper the District Commissioner\'s approval is refused', r.status === 409 && /evidence_missing/.test(r.text), JSON.stringify(r).slice(0, 200));
+await at(sh, 'Iso Seven'); await sh.evaluate(async id => (await fetch('/v1/procurement/emergency-file?emergency=' + id + '&name=bill.pdf', { method: 'POST', headers: { 'content-type': 'application/pdf' }, body: new TextEncoder().encode('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n') })).status, p2.j.purchase.id);
+r = await apiM(dc, '/v1/stores/emergency/decide', { purchase: p2.j.purchase.id, decision: 'approve', reason: 'Genuine urgent repair (synthetic)' });
+check('C14 the District Commissioner approves the ₹12,000 one', r.status === 200 && r.j.purchase?.status === 'approved', JSON.stringify(r).slice(0, 250));
+r = await apiM(dc, '/v1/stores/emergency/decide', { purchase: s2.j.purchase.id, decision: 'reject', reason: 'Looks like one purchase split in two; raise one request (synthetic)' });
+check('C15 the District Commissioner refuses the split purchase with a reason', r.status === 200 && r.j.purchase?.status === 'rejected', JSON.stringify(r).slice(0, 250));
+// ---- D. the review
+r = await api(eo7, '/v1/stores/emergency/review', { purchase: p1.j.purchase.id, finding: 'justified', reason: 'I decided it myself' });
+check('D1 the Executive Officer who approved it cannot also review it', r.status === 403, JSON.stringify(r).slice(0, 200));
+r = await api(sh, '/v1/stores/emergency/review', { purchase: p1.j.purchase.id, finding: 'justified', reason: 'I raised it myself' });
+check('D2 the person who raised it cannot review it', r.status === 403, JSON.stringify(r).slice(0, 200));
+r = await api(c7, '/v1/stores/emergency/review', { purchase: p1.j.purchase.id, finding: 'justified', reason: 'A cashier tries to review' });
+check('D3 a cashier cannot review it', r.status === 403, JSON.stringify(r).slice(0, 200));
+await go(dc, '/ministry/emergency'); const rvTxt = await tx(dc);
+check('D4 the District Commissioner\'s inbox lists the approved ₹4,000 purchase as waiting for its review, with the due date', /waiting|review due by/.test(rvTxt) && new RegExp(day(3)).test(rvTxt), rvTxt.slice(0, 300));
+await fill(dc, 'form[data-form=emergency-review][data-form] [name=reason]', 'Bill and diesel register agree (synthetic)');
+r = await clickIn(dc, 'form[data-form=emergency-review] button[type=submit]');
+check('D5 the District Commissioner records the review "justified" on the page, within the 3 days', r.some(x => x.status === 200 && /emergency\/review/.test(x.url)), JSON.stringify(r).slice(0, 300));
+const after = (await emg(eo7)).purchases.filter(x => x.status === 'approved' && x.review);
+check('D6 the review is stored once with who made it and it is not late', after.length >= 1 && after.every(x => x.review.finding === 'justified' && x.review.late === false), JSON.stringify(after.map(x => x.review)));
+r = await apiM(dc, '/v1/stores/emergency/review', { purchase: p1.j.purchase.id, finding: 'not_justified', reason: 'Change my mind (synthetic)' });
+check('D7 a purchase is reviewed once; a second review is refused', r.status === 409, JSON.stringify(r).slice(0, 200));
+await go(eo7, '/temple/stores/ledger'); const rv = await tx(eo7);
+check('D8 the temple page shows the finding', /justified/i.test(rv), rv.slice(0, 120));
+// ---- E. golden stays off; Eight stays off; the policy at Seven is its own
+const gP = await emg(gEo);
+check('E1 the golden temple still has emergency purchasing off: no policy and no purchase', (gP.policies ?? []).length === 0 && (gP.purchases ?? []).length === 0, JSON.stringify([gP.policies?.length, gP.purchases?.length]));
+const e8 = await emg(eo8);
+check('E2 Eight sees none of Seven\'s policy or purchases', (e8.policies ?? []).length === 0 && (e8.purchases ?? []).length === 0, JSON.stringify([e8.policies?.length, e8.purchases?.length]));
+await client.close(); await finish(b, 'journey13');

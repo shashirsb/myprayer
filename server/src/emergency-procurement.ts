@@ -130,7 +130,9 @@ export function makeEmergencyProcurement(store: HospitalityStore, access: FundAc
       const temple = p0 ? await options.registry.temple(p0.institution) : null;
       if (!p0 || !temple) return refuse(op, 'not_found', 404);
       const place = { id: temple.id, jurisdiction: temple.jurisdiction };
-      await require(op, [P.invoiceApprove, P.approve], place, p0.id, core.readAs(op));
+      // A second approver or finance reviewer of the temple; or the District Commissioner, who is outside the temple's own chain and can always review.
+      const state = { id: temple.stateScope, jurisdiction: temple.jurisdiction };
+      if (!decide(op, DC, state, { initiatorPersonId: p0.raisedBy, amountMinor: 0 })) await require(op, [P.invoiceApprove, P.approve], place, p0.id, core.readAs(op));
       if ([p0.raisedBy, p0.decidedBy].includes(op.actor.personId)) return refuse(op, 'self_review_refused', 403, place, p0.id);
       const finding = body.finding === 'justified' || body.finding === 'not_justified' ? body.finding : null, reason = text(body.reason, 5, 250);
       if (!finding || !reason) return refuse(op, !finding ? 'invalid_finding' : 'reason_required', 400, place, p0.id);
@@ -148,12 +150,12 @@ export function makeEmergencyProcurement(store: HospitalityStore, access: FundAc
     async ministryBoard(session: string) {
       const op = await operation(session, 'procurement.emergency.ministry.read');
       const out: { temple: string; templeId: string; policies: EmergencyPolicy[]; purchases: (EmergencyPurchase & { files: number })[] }[] = [];
-      const [policies, purchases] = await Promise.all([store.find('emergencyPolicies', { status: 'proposed' }, 500), store.find('emergencyPurchases', { status: 'pending', route: 'dc' }, 500)]);
+      const [policies, purchases] = await Promise.all([store.find('emergencyPolicies', { status: 'proposed' }, 500), Promise.all([store.find('emergencyPurchases', { status: 'pending' }, 1000), store.find('emergencyPurchases', { status: 'approved' }, 2000)]).then(([a, b]) => [...a, ...b])]);
       for (const id of [...new Set([...policies.map(x => x.institution), ...purchases.map(x => x.institution)])]) {
         const t = await options.registry.temple(id); if (!t) continue;
         const state = { id: t.stateScope, jurisdiction: t.jurisdiction };
         if (!decide(op, DC, state, { initiatorPersonId: 'read-only:' + op.actor.personId, amountMinor: 0 })) continue;
-        const mine = purchases.filter(x => x.institution === id);
+        const mine = purchases.filter(x => x.institution === id && ((x.status === 'pending' && x.route === 'dc') || (x.status === 'approved' && !x.review)));
         out.push({ temple: t.name, templeId: id, policies: policies.filter(x => x.institution === id), purchases: await Promise.all(mine.map(async x => ({ ...x, files: (await store.find('quotationFiles', { institution: id, quoteId: x.id }, 10)).length }))) });
       }
       await store.record(event(op, 'allowed', { id: op.actor.assignment?.institution ?? 'none' } as never, 'emergency-inbox', { temples: out.length }));
