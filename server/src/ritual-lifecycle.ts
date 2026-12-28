@@ -187,6 +187,54 @@ export function makeRitualLifecycle(store: HospitalityStore, access: FundAccess,
       });
     },
 
+    // ---- 4a. A disrupted occurrence (open exception): settle each booking by itself. No silent moves: a full refund through the refund workflow, or another occurrence of the
+    // same seva that the devotee agreed to (how and what was agreed is kept, and the places are set aside there). ----
+    async resolveBooking(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ritual.booking.resolve');
+      const o0 = await loadOccurrence(body.occurrence);
+      const { o, place } = await actorFor(op, o0, typeof body.occurrence === 'string' ? body.occurrence.slice(0, 64) : undefined, true);
+      const requestKey = keyOf(body);
+      const bookingId = typeof body.booking === 'string' && uuidPattern.test(body.booking) ? body.booking : null;
+      const kind = body.resolution === 'refund' || body.resolution === 'alternative' ? body.resolution : null;
+      const how = (['phone', 'in_person', 'message'] as const).find(h => h === body.how);
+      const agreement = body.agreement === undefined ? undefined : text(body.agreement, 5, 250);
+      const reason = text(body.reason, 5, 250);
+      const alt = kind === 'alternative' && typeof body.alternative === 'string' && uuidPattern.test(body.alternative) ? await store.get('ritualOccurrences', body.alternative) : null;
+      const bad = !requestKey ? 'request_key_required' : !bookingId ? 'invalid_booking' : !kind ? 'invalid_resolution' : !reason ? 'reason_required'
+        : kind === 'alternative' && (!how ? 'agreement_how_required' : !agreement ? 'agreement_note_required' : !alt ? 'alternative_not_found' : null) || null;
+      if (bad) return refuse(op, bad, 400, place, o.id, { ...facts(o), field: bad });
+      if (o.stage !== 'exception') return refuse(op, 'occurrence_not_in_exception', 409, place, o.id, facts(o));
+      if (!o.slotId || !options.bookings) return refuse(op, 'no_bookings_on_occurrence', 409, place, o.id, facts(o));
+      const mine = (await options.bookings.bookingsOf({ slotId: o.slotId, institution: o.institution })).find(b => b.bookingId === bookingId);
+      if (!mine) return refuse(op, 'booking_not_on_occurrence', 409, place, o.id, { ...facts(o), booking: bookingId ?? '' });
+      if (await store.get('ritualBookingOutcomes', bookingId!)) {
+        const done = await store.get('ritualBookingOutcomes', bookingId!);
+        if (done?.resolution?.kind === kind && done.by === op.actor.personId) return { outcome: done, replayed: true };
+        return refuse(op, 'booking_already_resolved', 409, place, o.id, { ...facts(o), booking: bookingId ?? '' });
+      }
+      let resolution: NonNullable<RitualBookingOutcome['resolution']>;
+      if (kind === 'refund') {
+        const r = await options.bookings.requestRefund({ orderId: mine.orderId, institution: o.institution, reason: `Ritual ${o.number} disrupted: ${reason}`, requestedBy: op.actor.personId, requestedRole: op.actor.assignment!.role, source: 'ritual.exception' });
+        if ('error' in r) return refuse(op, r.error, 409, place, o.id, { ...facts(o), booking: bookingId ?? '' });
+        resolution = { kind: 'refund', refundId: r.refundId };
+      } else {
+        if (!alt || alt.institution !== o.institution || alt.itemId !== o.itemId || alt.id === o.id || alt.status !== 'scheduled' || Date.parse(alt.startsAt) <= op.at.getTime() || alt.stage === 'exception')
+          return refuse(op, 'alternative_not_suitable', 409, place, o.id, facts(o));
+        if (!alt.slotId) return refuse(op, 'alternative_bookings_not_open', 409, place, o.id, { ...facts(o), alternative: alt.number });
+        const held = await options.bookings.adjustCapacity({ slotId: alt.slotId, institution: o.institution, by: op.actor.personId, delta: -mine.quantity, reason: `Booking moved from ${o.number}` });
+        if (held === 'no_capacity' || held === 'failed') return refuse(op, 'no_capacity_at_alternative', 409, place, o.id, { ...facts(o), alternative: alt.number });
+        resolution = { kind: 'alternative', occurrenceId: alt.id, occurrenceNumber: alt.number, day: alt.day, start: alt.start, agreement: { how: how!, note: agreement!, by: op.actor.personId, at: op.at.toISOString() } };
+      }
+      return guarded(op, place, o.id, async tx => {
+        const doc: RitualBookingOutcome = { id: bookingId!, institution: o.institution, ...(o.jurisdiction ? { jurisdiction: o.jurisdiction } : {}), occurrenceId: o.id, occurrenceNumber: o.number,
+          orderId: mine.orderId, slotId: o.slotId!, quantity: mine.quantity, outcome: 'unfulfilled', note: kind === 'refund' ? 'Refunded: ' + reason : 'Moved by agreement to ' + (resolution as { occurrenceNumber: string }).occurrenceNumber,
+          resolution, by: op.actor.personId, role: op.actor.assignment!.role, at: op.at.toISOString(), version: 1, ...(op.actor.synthetic ? { synthetic: true as const } : {}) };
+        if (await tx.insert('ritualBookingOutcomes', doc) === 'duplicate') throw new Refusal('booking_already_resolved', 409, { ...facts(o), booking: bookingId! });
+        await tx.append(event(op, 'allowed', place, o.id, { ...facts(o), booking: bookingId!, resolution: kind!, quantity: mine.quantity, ...(resolution.kind === 'alternative' ? { alternative: resolution.occurrenceNumber, how: resolution.agreement.how } : { refund: resolution.refundId }) }));
+        return { outcome: doc, replayed: false };
+      });
+    },
+
     // ---- 4b. The Executive Officer approves or rejects a recurring or festival series (until then its occurrences take no bookings). ----
     async decideSeries(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ritual.series.decide');
@@ -230,10 +278,12 @@ export function makeRitualLifecycle(store: HospitalityStore, access: FundAccess,
       const o = o0!;
       const list = o.slotId && options.bookings ? await options.bookings.bookingsOf({ slotId: o.slotId, institution: o.institution }) : [];
       const done = new Map((await store.find('ritualBookingOutcomes', { institution: o.institution, occurrenceId: o.id })).map(x => [x.id, x]));
+      const movedIn = (await store.find('ritualBookingOutcomes', { institution: o.institution }, 5000)).filter(x => x.resolution?.kind === 'alternative' && x.resolution.occurrenceId === o.id)
+        .map(x => ({ bookingId: x.id, quantity: x.quantity, from: x.occurrenceNumber, agreedBy: (x.resolution as { agreement: { how: string } }).agreement.how }));
       const rows = list.map(b => ({ ...b, outcome: done.get(b.bookingId)?.outcome ?? 'unresolved', ...(done.get(b.bookingId)?.note ? { note: done.get(b.bookingId)!.note } : {}) }));
       const count = (k: string) => rows.filter(r => r.outcome === k).reduce((n, r) => n + r.quantity, 0);
       return { occurrence: { id: o.id, number: o.number, status: o.status, stage: o.stage ?? 'scheduled', slotId: o.slotId ?? '', capacity: o.bookingCapacity ?? 0 },
-        bookings: rows, summary: { confirmed: rows.reduce((n, r) => n + r.quantity, 0), fulfilledInPerson: count('fulfilled_in_person'), proxy: count('fulfilled_proxy'),
+        bookings: rows, movedIn, summary: { confirmed: rows.reduce((n, r) => n + r.quantity, 0), fulfilledInPerson: count('fulfilled_in_person'), proxy: count('fulfilled_proxy'),
           absent: count('absent'), unfulfilled: count('unfulfilled'), unresolved: count('unresolved') } };
     },
   };

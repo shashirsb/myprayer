@@ -331,6 +331,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/bookings/open': async (h, s, b) => { const r = await h.ritualLifecycle.openBookings(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/stage': async (h, s, b) => { const r = await h.ritualLifecycle.setStage(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/exception/resolve': async (h, s, b) => { const r = await h.ritualLifecycle.resolveException(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/bookings/resolve': async (h, s, b) => { const r = await h.ritualLifecycle.resolveBooking(s, b); return ok(r.replayed ? 200 : 201, r); },
   '/v1/rituals/outcomes': async (h, s, b) => { const r = await h.ritualLifecycle.recordOutcome(s, b); return ok(r.replayed ? 200 : 201, r); },
   '/v1/rituals/leave': async (h, s, b) => { const r = await h.ritualLeave.recordLeave(s, b); return ok(r.replayed ? 200 : 201, r); },
   '/v1/rituals/leave/cancel': async (h, s, b) => ok(200, await h.ritualLeave.cancelLeave(s, b)),

@@ -554,6 +554,8 @@ export type RitualOccurrence = {
 export type RitualBookingOutcome = {
   id: string; institution: string; jurisdiction?: string; occurrenceId: string; occurrenceNumber: string; orderId: string; slotId: string; quantity: number;
   outcome: 'fulfilled_in_person' | 'fulfilled_proxy' | 'absent' | 'unfulfilled'; note?: string; by: string; role: string; at: string; version: number; synthetic?: boolean;
+  // How a disrupted booking was settled (no silent moves): a full refund through the refund workflow, or a move to another occurrence that the devotee agreed to (how and what was agreed is kept).
+  resolution?: { kind: 'refund'; refundId: string } | { kind: 'alternative'; occurrenceId: string; occurrenceNumber: string; day: string; start: string; agreement: { how: 'phone' | 'in_person' | 'message'; note: string; by: string; at: string } };
 };
 // Phase 8: the prasada a seva booking is entitled to (`id` = the booking id: one for each booking). `claimedQty` is what coupons hold now; `servedQty` what was handed over.
 export type RitualPrasadaEntitlement = {
