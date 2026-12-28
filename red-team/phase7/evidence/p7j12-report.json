@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-28T04:03:23.710Z",
+ "ranAt": "2026-12-28T05:30:35.183Z",
  "results": [
   {
    "name": "A1 the Procurement Officer proposes raising the order from 10,000 g to 12,000 g on the page",
@@ -59,23 +59,19 @@
   },
   {
    "name": "B1 the Procurement Officer attaches a photo of the supplier quotation on the page",
-   "ok": false,
-   "info": "[[503,\"{\\\"error\\\":\\\"image_storage_unavailable\\\"}\"]]"
+   "ok": true
   },
   {
    "name": "B2 and a PDF",
-   "ok": false,
-   "info": "[[503,\"\"]]"
+   "ok": true
   },
   {
    "name": "B3 the quotation lists both papers as protected links",
-   "ok": false,
-   "info": "[]"
+   "ok": true
   },
   {
    "name": "B4 the Executive Officer and the Storekeeper can open the paper; the file comes back as an image or a PDF",
-   "ok": false,
-   "info": "[{\"status\":404,\"type\":\"application/json; charset=utf-8\",\"size\":21},{\"status\":404,\"type\":\"application/json; charset=utf-8\",\"size\":21}]"
+   "ok": true
   },
   {
    "name": "B5 the Kitchen In-Charge cannot open it",
@@ -91,8 +87,7 @@
   },
   {
    "name": "B8 the quotation still holds exactly the two good papers",
-   "ok": false,
-   "info": "0"
+   "ok": true
   },
   {
    "name": "B9 a 6 MB file is refused as too large",
@@ -108,8 +103,7 @@
   },
   {
    "name": "B12 after all of this there are still exactly two papers on the quotation",
-   "ok": false,
-   "info": "0"
+   "ok": true
   }
  ],
  "errors": [
@@ -118,16 +112,12 @@
   "409 https://localhost:8232/v1/procurement/orders/amend",
   "409 https://localhost:8232/v1/procurement/orders/amend/decide",
   "409 https://localhost:8232/v1/procurement/orders/amend",
-  "503 https://localhost:8232/v1/procurement/quotation-file?name=p7j12-r4nw3.jpg&quotation=9950104f-0d6b-4bf6-9a04-4f78745ba73d",
-  "503 https://localhost:8232/v1/procurement/quotation-file?name=p7j12-r4nw3.pdf&quotation=9950104f-0d6b-4bf6-9a04-4f78745ba73d",
-  "404 https://localhost:8232/temple/undefined",
-  "404 https://localhost:8232/undefined",
-  "404 https://localhost:8232/undefined",
-  "401 https://localhost:8232/temple/undefined",
-  "415 https://localhost:8232/v1/procurement/quotation-file?name=p7j12-fake-r4nw3.pdf&quotation=9950104f-0d6b-4bf6-9a04-4f78745ba73d",
-  "400 https://localhost:8232/v1/procurement/quotation-file?quotation=9950104f-0d6b-4bf6-9a04-4f78745ba73d",
-  "413 https://localhost:8232/v1/procurement/quotation-file?quotation=9950104f-0d6b-4bf6-9a04-4f78745ba73d",
+  "403 https://localhost:8232/temple/quotation-file/ea2025f4-25ff-4407-827d-4348ec33f456",
+  "401 https://localhost:8232/temple/quotation-file/ea2025f4-25ff-4407-827d-4348ec33f456",
+  "415 https://localhost:8232/v1/procurement/quotation-file?name=p7j12-fake-u8sf5.pdf&quotation=de8ac359-6bd1-4162-b46a-10811da1f11c",
+  "400 https://localhost:8232/v1/procurement/quotation-file?quotation=de8ac359-6bd1-4162-b46a-10811da1f11c",
+  "413 https://localhost:8232/v1/procurement/quotation-file?quotation=de8ac359-6bd1-4162-b46a-10811da1f11c",
   "404 https://localhost:8232/v1/procurement/quotation-file?quotation=00000000-0000-4000-8000-000000000000&name=x.pdf",
-  "403 https://localhost:8232/v1/procurement/quotation-file?quotation=9950104f-0d6b-4bf6-9a04-4f78745ba73d"
+  "403 https://localhost:8232/v1/procurement/quotation-file?quotation=de8ac359-6bd1-4162-b46a-10811da1f11c"
  ]
 }

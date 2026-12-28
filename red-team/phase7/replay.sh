@@ -42,7 +42,7 @@ for j in $P16; do run "$j"; done
 bash "$root/red-team/phase6/replay-rest.sh" | tee -a "$ev/replay.log"
 for j in $JOURNEYS7; do run "$j"; done
 # two-temple isolation on disposable temples (removed straight after), then the outage journey (it restarts the server), then the golden handover
-run phase4/setup15; run phase7/journey6; run phase7/journey13; run phase7/journey14
+run phase4/setup15; run phase6/journey18; run phase7/journey6; run phase7/journey13; run phase7/journey14
 node dev/red-team/discard-disposable.mjs --confirm-red-team-local --phase4 > /tmp/replay-discard7.log 2>&1; log "discard: $(tail -1 /tmp/replay-discard7.log | cut -c1-120)"
 run phase7/journey7; run phase7/journey8
 log "DONE"

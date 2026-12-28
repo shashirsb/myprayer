@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-28T03:55:28.243Z",
+ "ranAt": "2026-12-28T05:22:39.955Z",
  "results": [
   {
    "name": "A1 the Procurement Officer registers a synthetic supplier",
@@ -90,9 +90,12 @@
    "ok": true
   },
   {
-   "name": "E4 an order line cannot be raised through an amendment",
-   "ok": false,
-   "info": "{\"status\":200,\"json\":{\"order\":{\"id\":\"7883457b-504d-40d0-82cf-04b19e2f749a\",\"institution\":\"kar-tm999001\",\"jurisdiction\":\"mysuru\",\"number\":\"TR-KARNATAKA-000001/PO/000001\",\"seq\":1,\"requestKey\":\"p7j4-qugo"
+   "name": "E4 an increase is only a proposal: the order still says 16,000 g until a different person approves",
+   "ok": true
+  },
+  {
+   "name": "E5 the Executive Officer declines the increase and the order stays at 16,000 g",
+   "ok": true
   },
   {
    "name": "F1 the Storekeeper receives 16,000 g against the order",
