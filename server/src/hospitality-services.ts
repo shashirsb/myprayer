@@ -105,6 +105,7 @@ import { makeRitualOps } from './ritual-ops.ts';
 import { makeRitualLifecycle } from './ritual-lifecycle.ts';
 import { makeRitualPrasada } from './ritual-prasada.ts';
 import { makeRitualLeave } from './ritual-leave.ts';
+import { makeRitualConcessions } from './ritual-concessions.ts';
 import { makeRitualMaterials } from './ritual-materials.ts';
 import { makeSanitationInsights } from './sanitation-insights.ts';
 import { makePublicTickets } from './public-tickets.ts';
@@ -215,6 +216,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // performed; src/ritual-ops.ts) and sanitation insights (M12-01 location report and repeat failures; src/sanitation-insights.ts).
   // Phase 8: occurrence stages, the explicit booking slot and per-booking outcomes (src/ritual-lifecycle.ts).
   const ritualPrasada = makeRitualPrasada(store, access, { ...base, bookings: options.ritualBookings });
+  const ritualConcessions = makeRitualConcessions(store, access, { ...base, bookings: options.ritualBookings }, options.heritageFunds);
   const ritualLeave = makeRitualLeave(store, access, { ...base, bookings: options.ritualBookings });
   const ritualLifecycle = makeRitualLifecycle(store, access, { ...base, bookings: options.ritualBookings });
   const ritualMaterials = makeRitualMaterials(store, access, base);
@@ -341,7 +343,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
     // Pre-GCP batch 8.
-    ritualOps, ritualLifecycle, ritualPrasada, ritualLeave, ritualMaterials, sanitationInsights, deityVisits,
+    ritualOps, ritualLifecycle, ritualPrasada, ritualLeave, ritualConcessions, ritualMaterials, sanitationInsights, deityVisits,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.

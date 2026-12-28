@@ -8,6 +8,7 @@ import type { EvidenceInput } from './evidence.ts';
 import type { RefundStore, makeRefunds } from './refunds.ts';
 import type { RitualBookingLink } from './rituals.ts';
 import { policyVersion } from './roles.ts';
+import { NO_LIMIT } from './slots.ts';
 import type { SlotStore } from './slots.ts';
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -63,6 +64,24 @@ export function makeRitualBookingLink(deps: { slots: Pick<SlotStore, 'slots' | '
         out.push({ bookingId: b.id, orderId: o.id, quantity: b.quantity, amountMinor: o.amountMinor, ...(receipt ? { receiptNumber: receipt.number } : {}), onBehalfAllowed: !!b.sankalpa?.onBehalf });
       }
       return out;
+    },
+    // Phase 8: places set aside for an approved concession (complimentary or sponsored seva) leave the sale capacity of the occurrence's slot, so a paid sale cannot take
+    // them. A slot with no limit has nothing to reserve. The slot's own guard refuses to go below the places already held or sold.
+    async adjustCapacity({ slotId, institution, by, delta, reason }) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const slot = await deps.slots.slot(slotId);
+        if (!slot || slot.institution !== institution) return 'failed';
+        if (slot.capacity >= NO_LIMIT) return 'unlimited';
+        if (slot.capacity + delta < 1) return 'no_capacity';
+        const at = clock();
+        const event = { actor: by, role: 'ritual-lead', action: 'ticketing.slot.update', outcome: 'allowed', institution, jurisdiction: slot.jurisdiction, record: slot.id, correlation: randomUUID(), at, policyVersion,
+          detail: { source: 'ritual.concession', before: slot.capacity, after: slot.capacity + delta, reason: reason.slice(0, 120), itemId: slot.itemId, date: slot.date } } as unknown as EvidenceInput;
+        const r = await deps.slots.updateSlot(slot, { capacity: slot.capacity + delta }, event, at.toISOString());
+        if (r === 'saved') return 'saved';
+        if (r === 'below_held') return 'no_capacity';
+        if (r !== 'conflict') return 'failed';
+      }
+      return 'failed';
     },
     async requestRefund({ orderId, institution, reason, requestedBy, requestedRole, source }) {
       return deps.refunds.requestForTempleCancellation({ orderId, institution, reason, requestedBy, requestedRole, source });

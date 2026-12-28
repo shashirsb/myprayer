@@ -51,6 +51,7 @@ export type RitualBookingLink = {
   // bookingsOf lists the confirmed bookings on that slot.
   openSlot(input: { occurrenceId: string; institution: string; jurisdiction?: string; itemId: string; kind: 'seva' | 'darshan'; day: string; start: string; end: string; capacity: number; by: string }): Promise<{ result: 'saved' | 'conflict' | 'closed'; slotId: string }>;
   bookingsOf(input: { slotId: string; institution: string }): Promise<{ bookingId: string; orderId: string; quantity: number; amountMinor: number; receiptNumber?: string; onBehalfAllowed: boolean }[]>;
+  adjustCapacity(input: { slotId: string; institution: string; by: string; delta: number; reason: string }): Promise<'saved' | 'unlimited' | 'no_capacity' | 'failed'>;
   closeSlot(input: { slotId: string; institution: string; jurisdiction?: string; by: string; role: string; reason: string }): Promise<'closed' | 'already_closed' | 'failed'>;
   requestRefund(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; source: string }): Promise<{ refundId: string; created: boolean } | { error: string }>;
   refunds(institution: string, orderIds: string[]): Promise<{ orderId: string; refundId: string; status: string; amountMinor: number }[]>;
