@@ -1,0 +1,51 @@
+{
+ "ranAt": "2026-12-28T01:40:38.433Z",
+ "results": [
+  {
+   "name": "M1 all 21 reports open with a title, headings and a table",
+   "ok": true
+  },
+  {
+   "name": "M2 for each report the CSV equals the screen cell by cell, headings included, total row included (a cell that starts with + or - carries a leading apostrophe in the CSV so a spreadsheet cannot run it as a formula)",
+   "ok": true
+  },
+  {
+   "name": "M3 each Kannada version shows Kannada text and the same number of rows",
+   "ok": true
+  },
+  {
+   "name": "M4 17 reports agree with figures worked out independently from the raw records (counts or totals)",
+   "ok": true
+  },
+  {
+   "name": "M5 all 42 A4 PDFs have a text layer, at least one page and the first row of the report",
+   "ok": true
+  },
+  {
+   "name": "M6 on the valuation report every item's value equals its known quantity times its average cost (to rounding), and stock with no known cost says \"Incomplete\"",
+   "ok": true
+  },
+  {
+   "name": "M7 the stock-by-location report adds up to the physical stock in the stores ledger",
+   "ok": true
+  },
+  {
+   "name": "M8 the Storekeeper and the Kitchen In-Charge cannot read or download the reports",
+   "ok": true
+  },
+  {
+   "name": "M9 no bank account detail appears in any CSV (no account numbers, no bank codes)",
+   "ok": true
+  },
+  {
+   "name": "M10 the District Commissioner sees the temple on the Procurement and Stores summary but cannot open the temple's detailed reports",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/stores-reports?kind=budget&from=2026-11-28&to=2026-12-29",
+  "404 https://localhost:8232/temple/stores-reports?kind=budget&from=2026-11-28&to=2026-12-29&format=csv",
+  "404 https://localhost:8232/temple/stores-reports?kind=orders&from=2026-11-28&to=2026-12-29",
+  "403 https://localhost:8232/temple/stores-reports?kind=budget&from=2026-11-28&to=2026-12-29"
+ ]
+}
