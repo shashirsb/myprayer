@@ -3296,12 +3296,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/ministry/sanitation/temple') return respond(res, 200, await sn.ministryTemple(session, q.get('temple') ?? ''));
         return respond(res, 404, { error: 'not_found' });
       }
-      if (req.method === 'GET' && hospitality && (path === '/v1/rituals' || path === '/v1/rituals/occurrence' || path === '/v1/rituals/occurrence/bookings' || path === '/v1/rituals/materials' || path === '/v1/rituals/series' || path === '/v1/ministry/rituals' || path === '/v1/ministry/rituals/temple' || path === '/v1/rituals/notifications' || path === '/v1/rituals/reconciliation' || path === '/v1/rituals/sources' || path === '/v1/rituals/source' || path === '/v1/rituals/qualifications')) {
+      if (req.method === 'GET' && hospitality && (path === '/v1/rituals' || path === '/v1/rituals/occurrence' || path === '/v1/rituals/occurrence/bookings' || path === '/v1/rituals/prasada' || path === '/v1/rituals/materials' || path === '/v1/rituals/series' || path === '/v1/ministry/rituals' || path === '/v1/ministry/rituals/temple' || path === '/v1/rituals/notifications' || path === '/v1/rituals/reconciliation' || path === '/v1/rituals/sources' || path === '/v1/rituals/source' || path === '/v1/rituals/qualifications')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         if (path === '/v1/rituals') { const { place: _place, ...v } = await hospitality.rituals.overview(session, { from: q.get('from') ?? undefined, days: q.get('days') ?? undefined }); return respond(res, 200, v); }
         if (path === '/v1/rituals/occurrence') return respond(res, 200, await hospitality.rituals.occurrence(session, q.get('id') ?? ''));
         if (path === '/v1/rituals/materials') return respond(res, 200, await hospitality.ritualMaterials.reconcile(session, q.get('id') ?? ''));
         if (path === '/v1/rituals/occurrence/bookings') return respond(res, 200, await hospitality.ritualLifecycle.bookingsOfOccurrence(session, q.get('id') ?? ''));
+        if (path === '/v1/rituals/prasada') return respond(res, 200, await hospitality.ritualPrasada.ofOccurrence(session, q.get('occurrence') ?? ''));
         if (path === '/v1/rituals/series') return respond(res, 200, await hospitality.rituals.series(session, q.get('id') ?? ''));
         if (path === '/v1/ministry/rituals') return respond(res, 200, await hospitality.rituals.ministryView(session));
         if (path === '/v1/rituals/notifications') return respond(res, 200, await hospitality.rituals.notifications(session));

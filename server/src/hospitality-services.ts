@@ -103,6 +103,7 @@ import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
 import { makeRitualOps } from './ritual-ops.ts';
 import { makeRitualLifecycle } from './ritual-lifecycle.ts';
+import { makeRitualPrasada } from './ritual-prasada.ts';
 import { makeRitualMaterials } from './ritual-materials.ts';
 import { makeSanitationInsights } from './sanitation-insights.ts';
 import { makePublicTickets } from './public-tickets.ts';
@@ -212,6 +213,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // Pre-GCP batch 8: ritual operations (M11-02 partial-day blackouts and priest remuneration, M11-03 endowment sevas, materials, promised vs
   // performed; src/ritual-ops.ts) and sanitation insights (M12-01 location report and repeat failures; src/sanitation-insights.ts).
   // Phase 8: occurrence stages, the explicit booking slot and per-booking outcomes (src/ritual-lifecycle.ts).
+  const ritualPrasada = makeRitualPrasada(store, access, { ...base, bookings: options.ritualBookings });
   const ritualLifecycle = makeRitualLifecycle(store, access, { ...base, bookings: options.ritualBookings });
   const ritualMaterials = makeRitualMaterials(store, access, base);
   const ritualOps = makeRitualOps(store, access, { ...base, schedule: (s, b) => rituals.schedule(s, b), payout: options.sanitationPayout });
@@ -337,7 +339,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
     // Pre-GCP batch 8.
-    ritualOps, ritualLifecycle, ritualMaterials, sanitationInsights, deityVisits,
+    ritualOps, ritualLifecycle, ritualPrasada, ritualMaterials, sanitationInsights, deityVisits,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.

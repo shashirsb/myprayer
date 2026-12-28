@@ -155,7 +155,7 @@ export type Coupon = {
   fssaiNumber?: string;
   // Phase 6 round 2: a seva-linked coupon carries the seva booking or ticket number it belongs to (one coupon per reference); a complimentary coupon is a priced item given free
   // under an Executive Officer's concession reference, with the value it would have cost (not income).
-  entitlement?: { kind: 'seva' | 'complimentary'; reference: string; valueMinor?: number };
+  entitlement?: { kind: 'seva' | 'complimentary'; reference: string; valueMinor?: number; entitlementId?: string };
   // Phase 6 round 2: the private reference for the public check page; authorised reprints (same number, no new income); a payment reversed by the provider or bank after the coupon was paid.
   verifyRef?: string; reprints?: { n: number; at: string; by: string; reason: string }[]; paymentReversed?: { at: string; by: string; reason: string; amountMinor: number; servedQuantity: number; releasedQuantity: number };
   // Phase 6 basket: several items bought together share one order number, one payment (same mode and reference) and, online, one provider order held
@@ -552,6 +552,15 @@ export type RitualOccurrence = {
 export type RitualBookingOutcome = {
   id: string; institution: string; jurisdiction?: string; occurrenceId: string; occurrenceNumber: string; orderId: string; slotId: string; quantity: number;
   outcome: 'fulfilled_in_person' | 'fulfilled_proxy' | 'absent' | 'unfulfilled'; note?: string; by: string; role: string; at: string; version: number; synthetic?: boolean;
+};
+// Phase 8: the prasada a seva booking is entitled to (`id` = the booking id: one for each booking). `claimedQty` is what coupons hold now; `servedQty` what was handed over.
+export type RitualPrasadaEntitlement = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  occurrenceId: string; occurrenceNumber: string; orderId: string; offeringId: string; offeringName: string; quantity: number; claimedQty: number; servedQty: number; couponIds: string[];
+  state: 'pending' | 'available' | 'cancelled';
+  release?: { at: string; by: string; basis: 'performed' | 'performed_proxy' | 'exception'; reason?: string };
+  cancelled?: { at: string; by: string; cause: 'refunded' | 'rescheduled' | 'absent' | 'not_performed' | 'other'; reason: string };
+  grantedBy: string; grantedAt: string; history: HistoryEntry[]; version: number; synthetic?: boolean;
 };
 // The scheduling request that created one or more occurrences ({registry code}/RSR/000001): a single date, a bounded recurrence, a festival
 // or a tithi from an approved calendar source (with its provenance).
@@ -1505,7 +1514,7 @@ export type Kinds = {
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
   estateRecords: EstateRecord; supportRecords: SupportRecord;
-  ritualOccurrences: RitualOccurrence; ritualBookingOutcomes: RitualBookingOutcome; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
+  ritualOccurrences: RitualOccurrence; ritualBookingOutcomes: RitualBookingOutcome; ritualPrasadaEntitlements: RitualPrasadaEntitlement; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
   ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification; noticeConsents: NoticeConsent;
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
@@ -1560,7 +1569,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
   grievances: 'id', grievanceChecks: 'id',
   estateRecords: 'id', supportRecords: 'id',
-  ritualOccurrences: 'id', ritualBookingOutcomes: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
+  ritualOccurrences: 'id', ritualBookingOutcomes: 'id', ritualPrasadaEntitlements: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
@@ -1647,7 +1656,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   supportRecords: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'openKey'], ['institution', 'dedupeKey']],
   // Module 11: numbers and request keys per temple; one live occurrence per seva, day and start; one calendar day and one priest fence each.
   ritualOccurrences: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['slotKey', 'live']],
-  ritualBookingOutcomes: [['id']],
+  ritualBookingOutcomes: [['id']], ritualPrasadaEntitlements: [['id'], ['institution', 'number']],
   ritualSeries: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   ritualDays: [['key']],
   ritualPriestDays: [['key']],
