@@ -3646,9 +3646,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const chunks: Buffer[] = [];
         let length = 0;
         const cap = 5 * 1024 * 1024 + 1;
+        // Read past the limit (without keeping it) so the 413 reaches a client that is still sending; stop reading for good at 32 MB.
+        let seen = 0;
         for await (const chunk of req as AsyncIterable<Buffer>) {
+          seen += chunk.length;
+          if (seen > 32 * 1024 * 1024) break;
           const room = cap - length;
-          if (room <= 0) break;
+          if (room <= 0) continue;
           chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
           length += Math.min(chunk.length, room);
         }

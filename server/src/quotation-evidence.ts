@@ -25,6 +25,7 @@ export function makeQuotationEvidence(store: HospitalityStore, access: FundAcces
       const emergency = q.get('emergency'), disposal = q.get('disposal'), id = emergency ?? disposal ?? q.get('quotation');
       const doc = id && uuidPattern.test(id) ? emergency ? await store.get('emergencyPurchases', id) : disposal ? await store.get('storeDisposals', id) : await store.get('procQuotes', id) : null;
       const place = doc ? placeOf(doc) : null;
+      if (!doc) return refuse(op, 'not_found', 404);
       await require(op, disposal ? [P.receive, 'stores.issue.record'] : [P.buyer], place, id ? id.slice(0, 64) : undefined);
       if (op.actor.assignment?.institution !== doc!.institution) return refuse(op, 'permission_denied', 403, place!, doc!.id);
       const held = await store.find('quotationFiles', { institution: doc!.institution, quoteId: doc!.id }, 50);

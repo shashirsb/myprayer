@@ -28,6 +28,7 @@ test('quotation paper: buyer uploads, procurement staff read, invalid files and 
   assert.equal((await upload(buyer, Buffer.from('plain'), 'text/plain')).status, 415);
   assert.equal((await upload(buyer, Buffer.alloc(5 * 1024 * 1024 + 10, 1), 'application/pdf')).status, 413);
   assert.equal((await upload(await who.kitchen(), pdf, 'application/pdf')).status, 403, 'only a buyer attaches');
+  assert.equal((await w.h.raw('/v1/procurement/quotation-file?quotation=00000000-0000-4000-8000-000000000000&name=x.pdf', await who.buyer(), pdf, 'application/pdf')).status, 404, 'an unknown quotation is not found, not a server fault');
   assert.equal((await upload(await who.buyer('b'), pdf, 'application/pdf')).status, 403, 'another temple cannot attach');
   const first = await upload(buyer, pdf, 'application/pdf');
   assert.equal(first.status, 201, first.text); const f = first.json().file;
