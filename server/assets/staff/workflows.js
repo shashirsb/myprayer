@@ -252,7 +252,7 @@ export function registerWorkflows(path) {
   path('Kitchen stock conversion', 'Recognise the stock the kitchen already holds exactly once. Nothing is bought and no cost is invented.',
     ['Recognise','opening-recognise'], ['Record the cost','opening-cost'], ['Check the report','/v1/stores/opening']);
   path('Supplier payment details', 'Check the new destination with the supplier. A different person approves it and invoices keep the version they were recorded with.',
-    ['Propose','vendor-payment-propose'], ['Decision','vendor-payment-approve']);
+    ['Propose','vendor-payment-propose'], ['Decision','vendor-payment-approve vendor-payment-reject']);
   path('Order change', 'Check the order and the line. A change can only reduce a line and never below what has already arrived.',
     ['Propose','order-amend'], ['Decision','order-amend-decide']);
   path('Stock quality', 'Check batch, expiry and inspection result before issuing stock or returning it to the supplier.',

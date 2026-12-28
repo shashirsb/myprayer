@@ -4,14 +4,14 @@ export const api = (p, path, body) => p.evaluate(async (path, body) => { const r
 export const csvOf = (p, url) => p.evaluate(async u => { const r = await fetch(u); return { status: r.status, type: r.headers.get('content-type'), text: await r.text() }; }, url);
 export const parseCsv = text => text.trim().split(/\r?\n/).map(line => { const out = []; let cur = '', q = false; for (const ch of line) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; });
 export const money = s => Math.round(Number(String(s).replace(/[^0-9.]/g, '')) * 100);
-export function kit({ pr, eo, sunita, kiran }, sfx) {
+export function kit({ pr, eo, sunita, kiran }, sfx, opts = {}) {
   const K = n => `p7k-${sfx}-${n}-0001`; let seq = 0, budget, vendor;
   const must = (r, what) => { if (r.status >= 300) throw new Error(`${what}: ${r.status} ${JSON.stringify(r.json).slice(0, 300)}`); return r.json; };
   const ready = async () => {
     if (!vendor) { const v = must(await api(pr, '/v1/tenders/vendors', { requestKey: K('ven'), name: 'Kit Supplier ' + sfx, registrationRef: 'SYN-KIT-' + sfx, categories: ['goods'], city: 'Mysuru' }), 'vendor').vendor;
       must(await api(eo, '/v1/tenders/vendors/verify', { vendor: v.id, outcome: 'verified', note: 'Synthetic documents seen and checked' }), 'verify vendor'); vendor = v; }
     if (!budget) { const head = 'K' + sfx.toUpperCase().slice(0, 5);
-      const b = must(await api(pr, '/v1/procurement/budgets', { requestKey: K('bud'), head, name: 'Phase 7 kit ' + sfx, fiscalYear: '2026-27', amount: '2000000' }), 'budget').budget;
+      const b = must(await api(pr, '/v1/procurement/budgets', { requestKey: K('bud'), head, name: 'Phase 7 kit ' + sfx, fiscalYear: '2026-27', amount: opts.budget ?? '2000000' }), 'budget').budget;
       must(await api(eo, '/v1/procurement/budgets/decide', { budget: b.id, decision: 'approve', reason: 'Synthetic allotment approved' }), 'approve budget'); budget = b; }
   };
   // A new catalogue item (grams), a request for qty at rate (rupees per gram), an order, and a delivery received and counted in by a different person.

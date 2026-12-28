@@ -18,7 +18,7 @@
 // (separate Ministry activation) and, in production, every PX rule decided by the department (src/procurement-policy.ts).
 import { createHash, randomUUID } from 'node:crypto';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
-import { redactText } from './evidence.ts';
+import { redactNote, redactText } from './evidence.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { toPaise } from './fund-policy.ts';
 import { Refusal, Retry, addDays, hospitalityCore, keyPattern, refPattern, text, uuidPattern, validDay } from './hospitality-core.ts';
@@ -344,7 +344,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
         const at = tx.now().toISOString(), { seq, number } = await numberFor(tx, d.institution, 'QOT');
         const quote: ProcQuote = { id: randomUUID(), institution: d.institution, jurisdiction: d.jurisdiction, indentId: d.id, indentNumber: d.number, number, seq, requestKey: requestKey!,
           vendorId: v.id, vendorName: v.name, vendorNumber: v.number, quoteRef: quoteRef!, validUntil: validUntil!, rates: ordered, netMinor: d.lines.reduce((n, l) => n + l.quantity * ordered.find(r => r.n === l.n)!.rateMinor, 0),
-          conflict: { declared: conflictText !== null, ...(conflictText ? { note: redactText(conflictText) } : {}) }, ...(documentRef ? { documentRef } : {}),
+          conflict: { declared: conflictText !== null, ...(conflictText ? { note: redactNote(conflictText, 250) } : {}) }, ...(documentRef ? { documentRef } : {}),
           recordedBy: op.actor.personId, recordedAt: at, ...synthetic(op) };
         if (await tx.insert('procQuotes', quote) === 'duplicate') throw new Refusal('vendor_already_quoted', 409, { vendor: v.number });
         await tx.append(event(op, 'allowed', place, quote.id, { number, indent: d.number, vendor: v.number, netMinor: quote.netMinor, validUntil: validUntil!, quoteRef: redactText(quoteRef!) }));
@@ -375,7 +375,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
         const lowest = quotes.every(q => q.netMinor >= net);
         if (!lowest && s.lowestUnlessJustified && !justification) return refuse(op, 'justification_required', 400, place, d.id, { lowestMinor: Math.min(...quotes.map(q => q.netMinor)) });
         source = { kind: 'quotes', quoteId: chosen.id, quotes: quotes.length, lowest, ...(justification && (!lowest || chosen.conflict?.declared) ? { justification } : {}),
-          ...(quotes.length < s.minQuotes && net >= s.singleQuoteBelowMinor && shortReason ? { exception: { reason: redactText(shortReason), by: op.actor.personId } } : {}),
+          ...(quotes.length < s.minQuotes && net >= s.singleQuoteBelowMinor && shortReason ? { exception: { reason: redactNote(shortReason, 250), by: op.actor.personId } } : {}),
           ...(typeof body.tenderReference === 'string' && /^[A-Za-z0-9 ._\/-]{3,60}$/.test(body.tenderReference) ? { tenderReference: body.tenderReference } : {}) };
         vendorId = chosen.vendorId; rates = new Map(chosen.rates.map(r => [r.n, r.rateMinor]));
       } else if (kind === 'tender') {

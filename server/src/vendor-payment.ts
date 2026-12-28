@@ -2,7 +2,7 @@
 // authority decides. Each approved destination is a numbered version; invoices keep the version in force when they were recorded; the account number is never stored
 // or shown (last four digits, IFSC and holder name only; synthetic accounts only). Oversight users never receive these records. No payment is made here.
 import { createHash, randomUUID } from 'node:crypto';
-import { redactText } from './evidence.ts';
+import { redactNote, redactText } from './evidence.ts';
 import { Refusal, Retry, hospitalityCore, keyPattern, text, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess } from './fund-core.ts';
@@ -40,7 +40,7 @@ export function makeVendorPayments(store: HospitalityStore, access: FundAccess, 
         if (all.some(x => x.status === 'approved' && x.digest === print)) throw new Refusal('payment_details_unchanged', 409);
         const at = tx.now().toISOString(), version = Math.max(0, ...all.map(x => x.version)) + 1;
         const payment: VendorPayment = { id: randomUUID(), institution: vendor!.institution, jurisdiction: vendor!.jurisdiction, vendorId: vendor!.id, vendorName: vendor!.name, vendorNumber: vendor!.number, version, requestKey: requestKey!,
-          accountLast4: account!.slice(-4), ifsc: ifsc!, holder: holder!, digest: print, status: 'pending', reason: redactText(reason!), proposedBy: op.actor.personId, proposedAt: at, pending: true, ...synthetic(op) };
+          accountLast4: account!.slice(-4), ifsc: ifsc!, holder: holder!, digest: print, status: 'pending', reason: redactNote(reason!, 200), proposedBy: op.actor.personId, proposedAt: at, pending: true, ...synthetic(op) };
         if (await tx.insert('vendorPayments', payment) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place!, payment.id, { vendor: vendor!.number, version, last4: payment.accountLast4, ifsc: payment.ifsc, changeReason: payment.reason }));
         return { payment, replayed: false };
@@ -61,7 +61,7 @@ export function makeVendorPayments(store: HospitalityStore, access: FundAccess, 
         if (fresh.status !== 'pending') throw new Refusal('payment_already_decided', 409, { status: fresh.status });
         const at = tx.now().toISOString(), outcome = decision === 'approve' ? 'approved' as const : 'rejected' as const;
         if (outcome === 'approved') for (const old of (await tx.find('vendorPayments', { vendorId: fresh.vendorId })).filter(x => x.status === 'approved')) if (!await tx.update('vendorPayments', old.id, {}, { status: 'superseded' })) throw new Retry();
-        const set = { status: outcome, decision: { by: op.actor.personId, at, outcome, reason: redactText(reason!), authorityReference: authority?.authorityReference ?? '' } };
+        const set = { status: outcome, decision: { by: op.actor.personId, at, outcome, reason: redactNote(reason!, 250), authorityReference: authority?.authorityReference ?? '' } };
         if (!await tx.update('vendorPayments', fresh.id, {}, set, ['pending'])) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { vendor: fresh.vendorNumber, version: fresh.version, decision: outcome, decisionReason: redactText(reason!) }));
         return { ...fresh, ...set, pending: undefined };

@@ -7,7 +7,7 @@
 // Roles and rules follow src/stores.ts: one transaction per change with its evidence, request keys for retries, version-fenced lots, own temple only.
 import { assertNotUnderStocktake } from './stores-hold.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import { redactText } from './evidence.ts';
+import { redactNote, redactText } from './evidence.ts';
 import { Refusal, Retry, hospitalityCore, keyPattern, refPattern, text, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
@@ -416,7 +416,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         if (outcome === 'discard') lotSet = { onHand: sl.onHand - r.quantity, disposedQty: (sl.disposedQty ?? 0) + r.quantity, locations: { ...bal, [returnsLocation]: (bal[returnsLocation] ?? 0) - r.quantity }, status: sl.onHand - r.quantity ? 'available' : 'depleted' };
         if (lotSet && !await tx.update('storesLots', sl.id, { version: sl.version }, { ...lotSet, version: sl.version + 1 })) throw new Retry();
         const status = outcome === 'restock' ? 'restocked' as const : outcome === 'discard' ? 'discarded' as const : 'quarantined' as const;
-        const returns = fresh.returns.map(x => x.id === retId ? { ...x, status, verified: { by: op.actor.personId, at, outcome, note: redactText(note!) } } : x);
+        const returns = fresh.returns.map(x => x.id === retId ? { ...x, status, verified: { by: op.actor.personId, at, outcome, note: redactNote(note!, 250) } } : x);
         const set = { returns, version: fresh.version + 1, history: [...fresh.history, { at, by: op.actor.personId, action: 'return_' + outcome, detail: { number: r.number } }] };
         if (!await tx.update('materialRequests', fresh.id, { version: fresh.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, returnNumber: r.number, outcome, quantity: r.quantity, note: redactText(note!) }));
@@ -450,7 +450,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         if (!await tx.update('lots', kl.id, { version: kl.version }, { remaining: kl.remaining - quantity!, status: kl.remaining - quantity! ? kl.status : 'depleted', version: kl.version + 1,
           discarded: { quantity: (prev?.quantity ?? 0) + quantity!, reason: reason!, by: op.actor.personId, at } })) throw new Retry();
         const lines = fresh.lines.map(x => x.n === line ? { ...x, wasteQty: x.wasteQty + quantity! } : x);
-        const set = { lines, waste: [...fresh.waste, { line: line!, quantity: quantity!, reason: redactText(reason!), by: op.actor.personId, at }], version: fresh.version + 1,
+        const set = { lines, waste: [...fresh.waste, { line: line!, quantity: quantity!, reason: redactNote(reason!, 250), by: op.actor.personId, at }], version: fresh.version + 1,
           history: [...fresh.history, { at, by: op.actor.personId, action: 'waste', detail: { line: line!, quantity: quantity! } }] };
         if (!await tx.update('materialRequests', fresh.id, { version: fresh.version }, set)) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, line: line!, quantity: quantity!, wasteReason: redactText(reason!) }));
@@ -514,7 +514,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         if (fresh.verification?.status !== 'pending') throw new Refusal('receipt_not_awaiting_verification', 409, { status: fresh.verification?.status ?? 'none' });
         const lot = (await tx.get('storesLots', fresh.storesLotId!))!, at = tx.now().toISOString(), ok = counted === fresh.acceptedQty;
         if (ok && !await tx.update('storesLots', lot.id, { version: lot.version }, { unverifiedQty: Math.max(0, (lot.unverifiedQty ?? 0) - fresh.acceptedQty), version: lot.version + 1 })) throw new Retry();
-        const verification = { status: ok ? 'confirmed' as const : 'disputed' as const, by: op.actor.personId, at, counted: counted!, note: redactText(note!) };
+        const verification = { status: ok ? 'confirmed' as const : 'disputed' as const, by: op.actor.personId, at, counted: counted!, note: redactNote(note!, 250) };
         if (!await tx.update('goodsReceipts', fresh.id, {}, { verification })) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, counted: counted!, accepted: fresh.acceptedQty, outcome: verification.status, note: redactText(note!) }));
         return { receipt: { ...fresh, verification }, matches: ok };
@@ -539,7 +539,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         if (left < 0) throw new Refusal('insufficient_stores_stock', 409);
         if (!await tx.update('storesLots', lot.id, { version: lot.version }, { unverifiedQty: Math.max(0, (lot.unverifiedQty ?? 0) - fresh.acceptedQty), onHand: left, countAdjustedQty: (lot.countAdjustedQty ?? 0) + diff,
           locations: { ...balancesOf(lot), [mainLocation]: (balancesOf(lot)[mainLocation] ?? 0) + diff }, status: left ? 'available' : 'depleted', version: lot.version + 1 })) throw new Retry();
-        const verification = { ...fresh.verification, status: 'resolved' as const, resolution: { by: op.actor.personId, at, reason: redactText(reason!), writtenDown: -diff } };
+        const verification = { ...fresh.verification, status: 'resolved' as const, resolution: { by: op.actor.personId, at, reason: redactNote(reason!, 250), writtenDown: -diff } };
         if (!await tx.update('goodsReceipts', fresh.id, {}, { verification })) throw new Retry();
         await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, resolved: true, writtenDown: -diff, decisionReason: redactText(reason!) }));
         return { receipt: { ...fresh, verification } };
@@ -576,7 +576,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
         if (sum(pending, x => x.quantity) + quantity! > lot.onHand) throw new Refusal('disposal_exceeds_stock', 409);
         const at = tx.now().toISOString(), { seq, number } = await numberFor(tx, lot.institution, 'DSP');
         const disposal: StoreDisposal = { id: randomUUID(), institution: lot.institution, jurisdiction: lot.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, storesLotId: lot.id, supplierLot: lot.supplierLot,
-          ingredientName: lot.ingredientName, unit: lot.unit, kind: kind!, quantity: quantity!, location: location!, reason: redactText(reason!), ...(evidenceRef ? { evidenceRef } : {}), status: 'pending', proposedBy: op.actor.personId,
+          ingredientName: lot.ingredientName, unit: lot.unit, kind: kind!, quantity: quantity!, location: location!, reason: redactNote(reason!, 250), ...(evidenceRef ? { evidenceRef } : {}), status: 'pending', proposedBy: op.actor.personId,
           proposedAt: at, pending: true, version: 1, ...synthetic(op) };
         if (await tx.insert('storeDisposals', disposal) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place!, disposal.id, { number, kind: kind!, quantity: quantity!, storesLot: lot.id, supplierLot: lot.supplierLot }));
