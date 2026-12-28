@@ -30,3 +30,9 @@ Dharmasthala sevas and prasada (hindupad, gokshetra), Guruvayur vazhipadu lists 
 - No source read describes priest leave, substitution, or conflict handling.
 - No verified Panchang data source was fetched. Rule: do not invent tithi dates; the existing approved-source model (statewide panchanga edition proposed and decided, tithi from an approved source) is the fallback, and manual authorised dates are acceptable.
 - Practice differs between temples; the product must stay configurable and impose no one tradition.
+
+## Second official-source round (2026-12-28)
+- **TTD** (tirumala.org FAQ, read): "You can reserve seva/accommodation tickets 60 days from Quota availability"; it publishes monthly quota release schedules. The FAQ says nothing about cancellation, refund or a closing time for bookings. Supports: a fixed advance window and quota-by-release, and the product's per-occurrence cutoff stays a temple setting, not a copied rule.
+- **Kukke Subramanya** (kukkesubramanya.org): the search reached only the home page ("Timings, Sevas, History and Guide"); no seva booking rules were readable. Press reports (Udayavani, Deccan Herald) describe a new online seva site and the department app at select temples. Limitation: no rule from this temple is relied on.
+- **Udupi, Dharmasthala, Guruvayur and the Karnataka department portal**: no official rule page was reachable through the search tool; only news coverage of department apps and online room booking. Limitation: no rule from these is relied on; every cutoff, cancellation and eligibility rule in Phase 8 is therefore a configurable temple policy awaiting the department, as DD-112 onward records.
+- Conclusion unchanged from round 1: no source supports one universal cutoff, refund or priest-substitution rule, so the product stays configurable (no temple-wide default cutoff), and all priest leave, substitution and complimentary-place rules are marked provisional.
