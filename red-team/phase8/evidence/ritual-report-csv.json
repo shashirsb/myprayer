@@ -16,36 +16,27 @@
    "Paid bookings"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000010",
+   "TR-KARNATAKA-000001/RIT/000001",
    "Abhisheka",
-   "2026-12-29 00:45",
-   "cancelled",
-   "Narasimha Joshi",
-   "open",
-   "2"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000012",
-   "Abhisheka",
-   "2026-12-29 00:55",
-   "scheduled",
-   "not assigned",
-   "counter only",
-   "0"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000014",
-   "Abhisheka",
-   "2026-12-29 01:00",
+   "2026-12-29 16:30",
    "in progress",
    "Narasimha Joshi",
    "open",
-   "2"
+   "3"
   ],
   [
    "TR-KARNATAKA-000001/RIT/000002",
    "Abhisheka",
-   "2027-01-11 07:00",
+   "2027-01-29 08:10",
+   "scheduled",
+   "Narasimha Joshi",
+   "open",
+   "1"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000003",
+   "Abhisheka",
+   "2027-03-02 10:30",
    "scheduled",
    "not assigned",
    "counter only",
@@ -54,54 +45,18 @@
   [
    "TR-KARNATAKA-000001/RIT/000004",
    "Abhisheka",
-   "2027-01-13 07:00",
+   "2027-03-20 08:30",
    "scheduled",
    "not assigned",
-   "counter only",
+   "open",
    "0"
   ],
   [
    "TR-KARNATAKA-000001/RIT/000005",
    "Abhisheka",
-   "2027-01-26 09:10",
-   "scheduled",
-   "Gopalakrishna Bhat",
-   "open",
-   "0"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000001",
-   "Abhisheka",
-   "2027-01-30 07:00",
+   "2027-03-21 08:30",
    "scheduled",
    "not assigned",
-   "counter only",
-   "0"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000013",
-   "Abhisheka",
-   "2027-01-30 09:40",
-   "scheduled",
-   "not assigned",
-   "counter only",
-   "0"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000015",
-   "Abhisheka",
-   "2027-01-31 06:05",
-   "scheduled",
-   "Narasimha Joshi",
-   "open",
-   "1"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000011",
-   "Abhisheka",
-   "2027-02-10 10:45",
-   "cancelled",
-   "Narasimha Joshi",
    "counter only",
    "0"
   ]
@@ -128,8 +83,8 @@
    "TR-KARNATAKA-000001/RSR/000001",
    "Abhisheka",
    "once",
-   "2027-01-30",
-   "2027-01-30",
+   "2026-12-29",
+   "2026-12-29",
    "1",
    "not needed",
    "",
@@ -139,8 +94,8 @@
    "TR-KARNATAKA-000001/RSR/000002",
    "Abhisheka",
    "once",
-   "2027-01-11",
-   "2027-01-11",
+   "2027-01-29",
+   "2027-01-29",
    "1",
    "not needed",
    "",
@@ -150,8 +105,8 @@
    "TR-KARNATAKA-000001/RSR/000003",
    "Abhisheka",
    "once",
-   "2027-02-18",
-   "2027-02-18",
+   "2027-03-02",
+   "2027-03-02",
    "1",
    "not needed",
    "",
@@ -160,79 +115,13 @@
   [
    "TR-KARNATAKA-000001/RSR/000004",
    "Abhisheka",
-   "once",
-   "2027-01-13",
-   "2027-01-13",
-   "1",
-   "not needed",
-   "",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RSR/000005",
-   "Abhisheka",
-   "once",
-   "2027-01-26",
-   "2027-01-26",
-   "1",
-   "not needed",
-   "",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RSR/000006",
-   "Abhisheka",
-   "once",
-   "2027-02-14",
-   "2027-02-14",
-   "1",
-   "not needed",
-   "",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RSR/000007",
-   "Abhisheka",
-   "once",
-   "2027-02-26",
-   "2027-02-26",
-   "1",
-   "not needed",
-   "",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RSR/000008",
-   "Abhisheka",
    "daily",
-   "2027-03-24",
-   "2027-03-25",
+   "2027-03-20",
+   "2027-03-21",
    "2",
    "approved",
    "Meera Rao",
    "Daily puja agreed with the priests (synthetic)"
-  ],
-  [
-   "TR-KARNATAKA-000001/RSR/000009",
-   "Abhisheka",
-   "once",
-   "2026-12-29",
-   "2026-12-29",
-   "1",
-   "not needed",
-   "",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RSR/000010",
-   "Abhisheka",
-   "once",
-   "2027-02-10",
-   "2027-02-10",
-   "1",
-   "not needed",
-   "",
-   ""
   ]
  ],
  "deities": [
@@ -294,73 +183,38 @@
    "Earlier priests"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000010",
-   "2026-12-29 00:45",
-   "Narasimha Joshi",
-   "Gopalakrishna Bhat",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000012",
-   "2026-12-29 00:55",
-   "not assigned",
-   "",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000014",
-   "2026-12-29 01:00",
+   "TR-KARNATAKA-000001/RIT/000001",
+   "2026-12-29 16:30",
    "Narasimha Joshi",
    "Gopalakrishna Bhat",
    ""
   ],
   [
    "TR-KARNATAKA-000001/RIT/000002",
-   "2027-01-11 07:00",
+   "2027-01-29 08:10",
+   "Narasimha Joshi",
+   "Gopalakrishna Bhat",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000003",
+   "2027-03-02 10:30",
    "not assigned",
    "",
    ""
   ],
   [
    "TR-KARNATAKA-000001/RIT/000004",
-   "2027-01-13 07:00",
+   "2027-03-20 08:30",
    "not assigned",
    "",
    ""
   ],
   [
    "TR-KARNATAKA-000001/RIT/000005",
-   "2027-01-26 09:10",
-   "Gopalakrishna Bhat",
-   "Gopalakrishna Bhat",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000001",
-   "2027-01-30 07:00",
+   "2027-03-21 08:30",
    "not assigned",
    "",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000013",
-   "2027-01-30 09:40",
-   "not assigned",
-   "",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000015",
-   "2027-01-31 06:05",
-   "Narasimha Joshi",
-   "Gopalakrishna Bhat",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000011",
-   "2027-02-10 10:45",
-   "Narasimha Joshi",
-   "Gopalakrishna Bhat",
    ""
   ]
  ],
@@ -400,17 +254,8 @@
   [
    "TR-KARNATAKA-000001/RLV/000001",
    "Narasimha Joshi",
-   "2027-02-26",
-   "2027-02-27",
-   "Leave",
-   "recorded",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RLV/000002",
-   "Narasimha Joshi",
-   "2027-03-01",
    "2027-03-02",
+   "2027-03-03",
    "Leave",
    "recorded",
    ""
@@ -433,62 +278,26 @@
    "Series approval"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000010",
-   "2026-12-29 00:45",
+   "TR-KARNATAKA-000001/RIT/000001",
+   "2026-12-29 16:30",
    "4",
-   "2",
-   "0",
-   "at the start",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000014",
-   "2026-12-29 01:00",
-   "4",
-   "2",
-   "0",
-   "at the start",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000005",
-   "2027-01-26 09:10",
-   "4",
-   "0",
-   "0",
-   "120 minutes before the start",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000015",
-   "2027-01-31 06:05",
-   "6",
-   "1",
-   "2",
-   "120 minutes before the start",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000006",
-   "2027-02-14 08:15",
-   "6",
-   "1",
-   "2",
-   "at the start",
-   ""
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000017",
-   "2027-03-22 08:55",
    "3",
    "0",
-   "0",
    "at the start",
-   "approved"
+   ""
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000008",
-   "2027-03-24 07:00",
+   "TR-KARNATAKA-000001/RIT/000002",
+   "2027-01-29 08:10",
+   "6",
+   "1",
+   "2",
+   "120 minutes before the start",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000004",
+   "2027-03-20 08:30",
    "3",
    "0",
    "0",
@@ -514,38 +323,18 @@
    "Not recorded"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000010",
-   "2026-12-29 00:45",
-   "cancelled",
-   "0",
-   "0",
-   "0",
-   "0",
-   "2"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000014",
-   "2026-12-29 01:00",
+   "TR-KARNATAKA-000001/RIT/000001",
+   "2026-12-29 16:30",
    "in progress",
    "1",
    "0",
    "1",
    "0",
-   "0"
+   "1"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000005",
-   "2027-01-26 09:10",
-   "scheduled",
-   "0",
-   "0",
-   "0",
-   "0",
-   "0"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000015",
-   "2027-01-31 06:05",
+   "TR-KARNATAKA-000001/RIT/000002",
+   "2027-01-29 08:10",
    "scheduled",
    "0",
    "0",
@@ -554,28 +343,8 @@
    "0"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000006",
-   "2027-02-14 08:15",
-   "scheduled",
-   "0",
-   "0",
-   "0",
-   "0",
-   "1"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000017",
-   "2027-03-22 08:55",
-   "scheduled",
-   "0",
-   "0",
-   "0",
-   "0",
-   "0"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000008",
-   "2027-03-24 07:00",
+   "TR-KARNATAKA-000001/RIT/000004",
+   "2027-03-20 08:30",
    "scheduled",
    "0",
    "0",
@@ -600,19 +369,19 @@
    "Note"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000014",
-   "117d38c3",
+   "TR-KARNATAKA-000001/RIT/000001",
+   "176b3b84",
    "1",
    "absent",
    "not settled",
    "Devotee did not come (synthetic)"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000015",
-   "5385aaff",
+   "TR-KARNATAKA-000001/RIT/000002",
+   "95dac4f3",
    "1",
    "unfulfilled",
-   "refund 8f14e504",
+   "refund 4ba81b75",
    "Refunded: Door repair, full refund (synthetic)"
   ]
  ],
@@ -659,17 +428,8 @@
    "Donation receipt"
   ],
   [
-   "TR-KARNATAKA-000001/RCN/000002",
-   "TR-KARNATAKA-000001/RIT/000015",
-   "2",
-   "₹1,000.00",
-   "approved",
-   "Meera Rao",
-   ""
-  ],
-  [
    "TR-KARNATAKA-000001/RCN/000001",
-   "TR-KARNATAKA-000001/RIT/000006",
+   "TR-KARNATAKA-000001/RIT/000002",
    "2",
    "₹1,000.00",
    "approved",
@@ -679,8 +439,8 @@
   [
    "Total",
    "",
-   "4",
-   "₹2,000.00",
+   "2",
+   "₹1,000.00",
    "Income: ₹0.00",
    "",
    ""
@@ -773,22 +533,13 @@
    "Bookings settled"
   ],
   [
-   "TR-KARNATAKA-000001/RIT/000015",
-   "2027-01-31 06:05",
+   "TR-KARNATAKA-000001/RIT/000002",
+   "2027-01-29 08:10",
    "Shrine door under repair (synthetic)",
    "Gopalakrishna Bhat",
    "Gopalakrishna Bhat",
    "no",
    "1"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000006",
-   "2027-02-14 08:15",
-   "Shrine door under repair (synthetic)",
-   "Gopalakrishna Bhat",
-   "Gopalakrishna Bhat",
-   "no",
-   "0"
   ]
  ],
  "revenue": [
@@ -806,14 +557,14 @@
   ],
   [
    "Abhisheka",
-   "6",
-   "₹3,000.00",
+   "4",
+   "₹6,500.00",
    "₹0.00"
   ],
   [
    "Total",
-   "6",
-   "₹3,000.00",
+   "4",
+   "₹6,500.00",
    "₹0.00"
   ]
  ],
@@ -851,22 +602,6 @@
    "Cancelled by",
    "Refunds asked",
    "Settlement"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000010",
-   "2026-12-29 00:45",
-   "Clean-up of an earlier journey run (synthetic)",
-   "Gopalakrishna Bhat",
-   "2",
-   "complete"
-  ],
-  [
-   "TR-KARNATAKA-000001/RIT/000011",
-   "2027-02-10 10:45",
-   "Clean-up of an earlier journey run (synthetic)",
-   "Gopalakrishna Bhat",
-   "0",
-   "complete"
   ]
  ],
  "waiting": [
@@ -896,7 +631,7 @@
   ],
   [
    "Rituals in the period",
-   "18"
+   "5"
   ],
   [
    "Performed",
@@ -904,7 +639,7 @@
   ],
   [
    "Cancelled",
-   "2"
+   "0"
   ],
   [
    "Stopped by an exception",
@@ -912,15 +647,15 @@
   ],
   [
    "Paid bookings",
-   "6"
+   "4"
   ],
   [
    "Money from paid bookings",
-   "₹3,000.00"
+   "₹6,500.00"
   ],
   [
    "Places given free (complimentary)",
-   "4"
+   "2"
   ],
   [
    "Places paid by a donation (sponsored)",

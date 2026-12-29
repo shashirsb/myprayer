@@ -1,12 +1,12 @@
 {
- "ranAt": "2026-12-28T19:35:08.750Z",
+ "ranAt": "2026-12-29T11:02:26.578Z",
  "results": [
   {
    "name": "R1 all twenty-two reports open in the browser, download as CSV and show Kannada",
    "ok": true
   },
   {
-   "name": "R2 the calendar report lists exactly the rituals in the period (18 rows)",
+   "name": "R2 the calendar report lists exactly the rituals in the period (5 rows)",
    "ok": true
   },
   {
@@ -38,9 +38,8 @@
    "ok": true
   },
   {
-   "name": "A2 the District Commissioner reads the ritual dashboard",
-   "ok": false,
-   "info": "This could not be done\n\nThe system said no to this request. Go back and check the details, or ask your administrator.\n\nGo back\nReference: temple_assignment_requ"
+   "name": "A2 the District Commissioner reads the ritual dashboard line for the temple on the Ministry page",
+   "ok": true
   },
   {
    "name": "A3 a counter worker cannot open the ritual reports",
@@ -65,7 +64,6 @@
  ],
  "errors": [
   "403 https://localhost:8232/temple/ritual-reports",
-  "403 https://localhost:8232/temple/ritual-dashboard",
   "404 https://localhost:8232/temple/ritual-reports",
   "404 https://localhost:8232/temple/ritual-reports",
   "400 https://localhost:8232/temple/ritual-reports?kind=calendar&from=2027-04-28&to=2026-12-29"

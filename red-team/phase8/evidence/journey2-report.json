@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-28T19:30:54.438Z",
+ "ranAt": "2026-12-29T11:00:53.422Z",
  "results": [
   {
    "name": "S0 the golden temple has the Abhisheka seva from Phase 3",
@@ -127,8 +127,7 @@
   },
   {
    "name": "G1 the Archaka sees only their own rituals and no decisions",
-   "ok": false,
-   "info": "Skip to content Menu mytempleMy rituals todayTemple workspace Sri Vishnu Saraswathy TempleRitual worker 2026-12-29 (IST)✓Module open· since 29 Dec· 2 steps still openMilestonesNJNarasimha JoshiRitual worker · Sri Vishnu Saraswathy TempleOrg chart × NJNarasimha JoshiSri Vishnu Saraswathy Temple Your "
+   "ok": true
   },
   {
    "name": "G2 the EO's dashboard shows the temple",
