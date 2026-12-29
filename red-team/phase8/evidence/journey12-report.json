@@ -1,0 +1,90 @@
+{
+ "ranAt": "2026-12-29T14:50:44.297Z",
+ "results": [
+  {
+   "name": "A chief /temple/ritual-day: plain words, no internal terms",
+   "ok": true
+  },
+  {
+   "name": "A chief /temple/ritual-day: has the \"Who can help me?\" help",
+   "ok": true
+  },
+  {
+   "name": "A chief /temple/rituals: plain words, no internal terms",
+   "ok": true
+  },
+  {
+   "name": "A chief /temple/rituals: has the \"Who can help me?\" help",
+   "ok": true
+  },
+  {
+   "name": "A chief /temple/ritual-operations: plain words, no internal terms",
+   "ok": true
+  },
+  {
+   "name": "A chief /temple/ritual-operations: has the \"Who can help me?\" help",
+   "ok": true
+  },
+  {
+   "name": "A eo /temple/ritual-day: plain words, no internal terms",
+   "ok": true
+  },
+  {
+   "name": "A eo /temple/ritual-day: has the \"Who can help me?\" help",
+   "ok": true
+  },
+  {
+   "name": "A eo /temple/rituals: plain words, no internal terms",
+   "ok": true
+  },
+  {
+   "name": "A eo /temple/rituals: has the \"Who can help me?\" help",
+   "ok": true
+  },
+  {
+   "name": "A storekeeper /temple/stores: plain words, no internal terms",
+   "ok": true
+  },
+  {
+   "name": "A storekeeper /temple/stores: has the \"Who can help me?\" help",
+   "ok": true
+  },
+  {
+   "name": "B1 the Chief Priest's menu offers Calendar & Rituals",
+   "ok": true
+  },
+  {
+   "name": "B2 the Chief Priest's menu does not offer Stores, Accounts or Users & Roles administration",
+   "ok": true
+  },
+  {
+   "name": "B3 the Storekeeper's menu offers Procurement and stores and not Calendar & Rituals",
+   "ok": true
+  },
+  {
+   "name": "B4 the Cashier's menu offers sales and not Stores or Calendar & Rituals administration",
+   "ok": true
+  },
+  {
+   "name": "C /temple on a phone: no sideways scrolling and every button and field at least 40 px",
+   "ok": true
+  },
+  {
+   "name": "C /temple/ritual-day on a phone: no sideways scrolling and every button and field at least 40 px",
+   "ok": true
+  },
+  {
+   "name": "C3 the Archaka's page is called \"My rituals today\" and offers no scheduling or approval forms",
+   "ok": true
+  },
+  {
+   "name": "C4 (no scheduled ritual of the Archaka now; the sentence is checked on the Chief Priest's ritual page)",
+   "ok": true
+  },
+  {
+   "name": "D1 the materials page says plainly what is planned or that nothing is, and who acts next",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

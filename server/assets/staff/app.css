@@ -3888,3 +3888,6 @@ body.app .topbar:has(.job-pill) .search-trigger{flex:0 1 200px}
 [data-dash-exceptions] li { border-left: 4px solid #b00020; padding-left: .5rem; }
 .acc-lang { display: flex; justify-content: flex-end; margin: 0 0 .5rem; }
 html[lang="kn"] .acc-page { font-family: "Noto Sans Kannada", system-ui, sans-serif; line-height: 1.6; }
+/* Phase 8 (Red Team, first-time-user journey): on a phone every stand-alone link and button is at least 40 px tall, so a priest at the shrine can touch it. */
+.tap{display:inline-flex;align-items:center;min-height:40px}
+@media (max-width:699px){body .task-layout>button,body .task-layout>a,body .crumb a,body .module-line a,body .skip{display:inline-flex!important;align-items:center;min-height:40px!important;height:auto!important}}
