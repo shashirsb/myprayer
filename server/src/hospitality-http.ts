@@ -326,14 +326,22 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/occurrences': async (h, s, b) => { const r = await h.rituals.schedule(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.occurrences.length === 1 ? occurrenceUrl(r.occurrences[0].id) : seriesUrl(r.series.id) }); },
   '/v1/rituals/assign': async (h, s, b) => { const r = await h.rituals.assign(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/fulfil': async (h, s, b) => { const r = await h.rituals.fulfil(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
-  '/v1/rituals/cancel': async (h, s, b) => { const r = await h.rituals.cancel(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/cancel': async (h, s, b) => { const r = await h.rituals.cancel(s, b); try { await h.ritualPrasada.cancelPendingOf(s, r.occurrence.id, 'not_performed', 'The ritual was cancelled'); } catch { /* the ritual is cancelled either way; a retry of the cancel finishes this */ } return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/blackouts': async (h, s, b) => { const r = await h.rituals.declareBlackout(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: blackoutsUrl }); },
   '/v1/rituals/blackouts/lift': async (h, s, b) => { const r = await h.rituals.liftBlackout(s, b); return ok(200, { ...r, drawerUrl: blackoutsUrl }); },
   '/v1/rituals/bookings/open': async (h, s, b) => { const r = await h.ritualLifecycle.openBookings(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/stage': async (h, s, b) => { const r = await h.ritualLifecycle.setStage(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/exception/resolve': async (h, s, b) => { const r = await h.ritualLifecycle.resolveException(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/bookings/resolve': async (h, s, b) => { const r = await h.ritualLifecycle.resolveBooking(s, b); return ok(r.replayed ? 200 : 201, r); },
-  '/v1/rituals/outcomes': async (h, s, b) => { const r = await h.ritualLifecycle.recordOutcome(s, b); return ok(r.replayed ? 200 : 201, r); },
+  '/v1/rituals/outcomes': async (h, s, b) => {
+    const r = await h.ritualLifecycle.recordOutcome(s, b);
+    // A devotee who was absent, or a booking not performed, gets no seva prasada: its packets go back at once instead of staying pending for ever.
+    const outcome = (b as { outcome?: unknown }).outcome;
+    if ((outcome === 'absent' || outcome === 'unfulfilled') && typeof b.booking === 'string' && typeof b.requestKey === 'string') {
+      try { await h.ritualPrasada.cancel(s, { booking: b.booking, cause: outcome === 'absent' ? 'absent' : 'not_performed', reason: typeof b.note === 'string' && b.note.trim().length >= 5 ? b.note : 'Recorded as ' + outcome + ' (no prasada)', requestKey: (b.requestKey as string).slice(0, 40) + '-pc' }); } catch { /* no entitlement for this booking, or already cancelled */ }
+    }
+    return ok(r.replayed ? 200 : 201, r);
+  },
   '/v1/rituals/leave': async (h, s, b) => { const r = await h.ritualLeave.recordLeave(s, b); return ok(r.replayed ? 200 : 201, r); },
   '/v1/rituals/leave/cancel': async (h, s, b) => ok(200, await h.ritualLeave.cancelLeave(s, b)),
   '/v1/rituals/substitution': async (h, s, b) => { const r = await h.ritualLeave.propose(s, b); return ok(r.replayed ? 200 : 201, r); },

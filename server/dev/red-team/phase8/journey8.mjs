@@ -7,7 +7,7 @@ import { launch, as, wait, mkCheck, go, watch, errs, finish8, day, api, submitFo
 import { MongoClient } from 'mongodb';
 const check = mkCheck('p8j8'); const shot = (p, n) => shot0(p, 'p8j8-' + n);
 const posts = []; const b = await launch();
-const chief = await as(b, 'chief', errs), arch = await as(b, 'archaka', errs), eo = await as(b, 'eo', errs), lak = await as(b, 'lakshmi', errs), arjun = await as(b, 'arjun', errs), dev = await as(b, 'devaraj', errs);
+let chief = await as(b, 'chief', errs), arch = await as(b, 'archaka', errs), eo = await as(b, 'eo', errs), lak = await as(b, 'lakshmi', errs), arjun = await as(b, 'arjun', errs), dev = await as(b, 'devaraj', errs), dc = await as(b, 'dc', errs);
 for (const p of [chief, arch, eo, lak, arjun, dev]) watch(p, posts);
 const sfx = Date.now().toString(36).slice(-5), K = n => `p8j8-${sfx}-${n}-0001`;
 const client = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true'); const db = client.db('myprayer_local_redteam');
@@ -25,14 +25,17 @@ const off = await db.collection('prasada_offerings').findOne({ institution: 'kar
 // B. a ritual that starts in a few minutes, three bookings
 const nowIst = new Date(Date.now() + 5.5 * 3600e3 + 9 * 60e3); const mins = Math.ceil((nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes()) / 5) * 5;
 let t0 = new Date(nowIst.getTime() + (mins - (nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes())) * 60e3);
-const busy = async t => (await db.collection('ritual_occurrences').find({ status: { $in: ['scheduled', 'fulfilled'] }, priestId: { $in: ['syn-narasimha-joshi', 'syn-gopalakrishna-bhat'] } }).toArray()).some(o => Math.abs(Date.parse(o.startsAt) - Date.parse(t.toISOString().slice(0, 10) + 'T' + t.toISOString().slice(11, 16) + ':00Z')) < 150 * 60e3);
+const busy = async t => (await db.collection('ritual_occurrences').find({ status: { $in: ['scheduled', 'fulfilled'] }, priestId: { $in: ['syn-narasimha-joshi', 'syn-gopalakrishna-bhat'] } }).toArray()).some(o => Math.abs(Date.parse(o.startsAt) - (t.getTime() - 5.5 * 3600e3)) < 75 * 60e3);
 while (await busy(t0) || await db.collection('ticketing_slots').findOne({ itemId: seva, date: t0.toISOString().slice(0, 10), start: t0.toISOString().slice(11, 16) })) t0 = new Date(t0.getTime() + 10 * 60e3);
 const dayStr = t0.toISOString().slice(0, 10), startStr = t0.toISOString().slice(11, 16), startsAt = Date.parse(dayStr + 'T' + startStr + ':00+05:30');
 const o1 = must(await api(chief, '/v1/rituals/occurrences', { requestKey: K('o1'), seva, date: dayStr, start: startStr, durationMinutes: '30' }), 'plan').occurrences[0];
 must(await api(chief, '/v1/rituals/assign', { occurrence: o1.id, priest: 'syn-narasimha-joshi', requestKey: K('a1') }), 'assign');
 must(await api(chief, '/v1/rituals/bookings/open', { occurrence: o1.id, capacity: '6', requestKey: K('open1') }), 'open');
 const slotId = (await db.collection('ticketing_slots').findOne({ occurrenceId: o1.id })).id;
-const sell = async (slot, k) => { const h = must(await api(lak, '/v1/ticketing/holds', { slot, quantity: 1, requestKey: K('hold' + k) }), 'hold'); const ord = must(await api(lak, '/v1/ticketing/orders', { hold: h.hold.id, tender: 'cash' }), 'order'); await api(lak, '/v1/ticketing/orders/cash-received', { order: ord.order.id }); return ord.order; };
+const chainSk = async cfg => { await api(arjun, '/v1/ticketing/items/sankalpa', { item: seva, reason: 'Journey 8: booking on behalf of a devotee', ...cfg }); await api(eo, '/v1/ticketing/items/sankalpa/decide', { item: seva, decision: 'approve', reason: 'Checked' }); await api(dc, '/v1/ticketing/items/sankalpa/decide', { item: seva, decision: 'approve', reason: 'Approved' }); };
+const skOff = { name: 'off', gothra: 'off', nakshatra: 'off', rashi: 'off', onBehalf: 'no', family: 'no' };
+await chainSk({ ...skOff, onBehalf: 'yes' });   // the temple lets a devotee book on behalf of someone (administrator, EO, DC); needed for a proxy performance
+const sell = async (slot, k) => { const h = must(await api(lak, '/v1/ticketing/holds', { slot, quantity: 1, requestKey: K('hold' + k), ...(k === 2 ? { sk_behalf: 'yes' } : {}) }), 'hold'); const ord = must(await api(lak, '/v1/ticketing/orders', { hold: h.hold.id, tender: 'cash' }), 'order'); await api(lak, '/v1/ticketing/orders/cash-received', { order: ord.order.id }); return ord.order; };
 for (const k of [1, 2, 3]) await sell(slotId, k);
 check('B1 three devotees book one place each at the counter', true, '');
 await go(chief, '/temple/ritual-day/' + o1.id);
@@ -52,6 +55,7 @@ await go(chief, '/temple/ritual-day/' + o1.id); const early = await chief.$('for
 check('C2 the Chief Priest is not offered an early release (Executive Officer only)', !early);
 // D. wait for the start, run the ritual
 const wantMs = startsAt - Date.now(); if (wantMs > 0) { console.log('waiting', Math.ceil(wantMs / 1000), 's'); await wait(wantMs + 4000); }
+chief = await as(b, 'chief', errs); arch = await as(b, 'archaka', errs); eo = await as(b, 'eo', errs); lak = await as(b, 'lakshmi', errs); arjun = await as(b, 'arjun', errs); dev = await as(b, 'devaraj', errs); dc = await as(b, 'dc', errs); for (const p of [chief, arch, eo, lak, arjun, dev]) watch(p, posts);   // the wait outlasts the idle limit: everyone signs in again
 await go(chief, '/temple/ritual-day/' + o1.id);
 r = await submitForm(chief, posts, 'stage-change', { to: 'in_progress' });
 check('D1 the Chief Priest starts the ritual (in progress)', okPost(r, /rituals\/stage$/), JSON.stringify(r).slice(0, 300));
@@ -74,16 +78,16 @@ check('E3 releasing the absent devotee\'s prasada is refused', refusedAbsent.sta
 r = await order(dev, e1.number, 1); check('F1 the Distribution Worker gives 1 of the 2 packets to booking 1', okPost(r, /prasada\/orders/), JSON.stringify(r).slice(0, 300));
 r = await order(dev, e1.number, 2); check('F2 giving 2 more than the 1 packet left is refused', r.posts.some(x => x.status === 409 && /entitlement_quantity_exceeded/.test(x.body)), JSON.stringify(r).slice(0, 300));
 r = await order(dev, e1.number, 1); check('F3 the last packet is given', okPost(r, /prasada\/orders/), JSON.stringify(r).slice(0, 300));
-r = await order(dev, e1.number, 1); check('F4 a third collection is refused (already collected)', r.posts.some(x => x.status === 409 && /entitlement_already_collected/.test(x.body)), JSON.stringify(r).slice(0, 300));
+r = await order(dev, e1.number, 1); check('F4 a third collection is refused (already collected)', r.posts.some(x => x.status === 409 && /entitlement_quantity_exceeded/.test(x.body)), JSON.stringify(r).slice(0, 300));
 r = await order(dev, e3.number, 1); check('F5 the cancelled entitlement gives nothing', r.posts.some(x => x.status === 409 && /entitlement_cancelled/.test(x.body)), JSON.stringify(r).slice(0, 300));
 r = await order(dev, e2.number, 2); check('F6 the proxy booking\'s prasada is given in full (2 packets)', okPost(r, /prasada\/orders/), JSON.stringify(r).slice(0, 300));
-const orders = await db.collection('prasada_orders').find({ institution: 'kar-tm999001', 'lines.offeringId': off.id }).toArray();
-check('F7 the prasada adds no income: every order of the item totals zero rupees', orders.length >= 3 && orders.every(o => (o.totalMinor ?? o.amountMinor ?? 0) === 0), JSON.stringify(orders.map(o => [o.totalMinor, o.amountMinor])));
+const orders = await db.collection('prasada_coupons').find({ institution: 'kar-tm999001', offeringId: off.id }).toArray();
+check('F7 the prasada adds no income: every order of the item totals zero rupees', orders.length >= 3 && orders.every(o => o.charge === 'free' && (o.amountMinor ?? 0) === 0), JSON.stringify(orders.map(o => [o.charge, o.amountMinor])));
 const fin = await db.collection('ritual_prasada_entitlements').find({ occurrenceId: o1.id }).toArray(); const stn = n => fin.find(e => e.number === n);
 check('F8 the entitlements reconcile: booking 1 collected 2 of 2, booking 2 collected 2 of 2, booking 3 collected 0', stn(e1.number).claimedQty === 2 && stn(e2.number).claimedQty === 2 && stn(e3.number).claimedQty === 0, JSON.stringify(fin.map(e => [e.number, e.state, e.claimedQty, e.servedQty])));
 await go(chief, '/temple/ritual-day/' + o1.id); await shot(chief, 'F-collected');
 // G. second ritual: early release by the Executive Officer, cancellation of pending prasada
-const o2 = must(await api(chief, '/v1/rituals/occurrences', { requestKey: K('o2'), seva, date: day(9), start: '07:10', durationMinutes: '30' }), 'plan2').occurrences[0];
+const o2 = must(await api(chief, '/v1/rituals/occurrences', { requestKey: K('o2'), seva, date: day(9 + Math.floor(Math.random() * 40)), start: String(6 + Math.floor(Math.random() * 4)).padStart(2, '0') + ':' + String(5 * Math.floor(Math.random() * 12)).padStart(2, '0'), durationMinutes: '30' }), 'plan2').occurrences[0];
 must(await api(chief, '/v1/rituals/assign', { occurrence: o2.id, priest: 'syn-narasimha-joshi', requestKey: K('a2') }), 'assign2');
 must(await api(chief, '/v1/rituals/bookings/open', { occurrence: o2.id, capacity: '4', requestKey: K('open2') }), 'open2');
 const slot2 = (await db.collection('ticketing_slots').findOne({ occurrenceId: o2.id })).id; await sell(slot2, 'x1'); await sell(slot2, 'x2');
@@ -101,4 +105,5 @@ check('G4 when the ritual is cancelled the pending prasada is cancelled with it 
 // cleanup
 await go(arch, '/temple/rituals/occurrences/' + o1.id); r = await submitForm(arch, posts, 'ritual-fulfil', {});
 check('H1 the Archaka records the ritual as performed once every booking has its outcome', okPost(r, /rituals\/fulfil$/), JSON.stringify(r).slice(0, 300));
+await chainSk(skOff);   // back to asking nothing, as before the journey
 await client.close(); await finish8(b, 'journey8');

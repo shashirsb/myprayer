@@ -144,6 +144,30 @@ export function makeRitualPrasada(store: HospitalityStore, access: FundAccess, o
       });
     },
 
+    // Called by the route that cancels a ritual (already authorised there): every packet still waiting for that ritual goes back, whoever cancelled it. Released ones are not taken back.
+    async cancelPendingOf(session: string, occurrenceId: string, cause: 'not_performed' | 'refunded' | 'other', reason: string) {
+      const op = await operation(session, 'ritual.prasada.cancel');
+      const o = await loadOccurrence(occurrenceId);
+      if (!o) return { cancelled: 0 };
+      const place = placeOf(o);
+      const all = await store.find('ritualPrasadaEntitlements', { institution: o.institution, occurrenceId: o.id });
+      let cancelled = 0;
+      for (const e0 of all.filter(e => stateOf(e) === 'pending')) {
+        await guarded(op, place, o.id, async tx => {
+          const e = (await tx.get('ritualPrasadaEntitlements', e0.id))!;
+          if (stateOf(e) !== 'pending' || e.servedQty > 0 || e.claimedQty > 0) return { skipped: true };
+          const iso = op.at.toISOString();
+          const set: Partial<RitualPrasadaEntitlement> = { state: 'cancelled', cancelled: { at: iso, by: op.actor.personId, cause, reason }, version: e.version + 1,
+            history: [...e.history, entry(op.actor.personId, iso, 'cancelled', { cause, reason })] };
+          if (!await tx.update('ritualPrasadaEntitlements', e.id, { version: e.version }, set)) throw new Retry();
+          await tx.append(event(op, 'allowed', place, o.id, { ...facts(e), cancelled: true, cause, reason }));
+          cancelled++;
+          return { skipped: false };
+        });
+      }
+      return { cancelled };
+    },
+
     // ---- 4. Move to another occurrence (devotee agreed to another day): only while nothing was claimed; goes back to pending. ----
     async move(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ritual.prasada.move');

@@ -1,0 +1,126 @@
+{
+ "ranAt": "2026-12-29T17:42:31.808Z",
+ "results": [
+  {
+   "name": "A1 the Prasada administrator adds a seva-linked item (part of a seva, no price)",
+   "ok": true
+  },
+  {
+   "name": "A2 a serving time for today is added",
+   "ok": true
+  },
+  {
+   "name": "B1 three devotees book one place each at the counter",
+   "ok": true
+  },
+  {
+   "name": "B2 the Chief Priest links 2 packets of the seva prasada to each of the three bookings",
+   "ok": true
+  },
+  {
+   "name": "B3 all three entitlements are pending and the page says so",
+   "ok": true
+  },
+  {
+   "name": "C1 the Distribution Worker cannot give the prasada while the ritual has not been performed for that booking",
+   "ok": true
+  },
+  {
+   "name": "C2 the Chief Priest is not offered an early release (Executive Officer only)",
+   "ok": true
+  },
+  {
+   "name": "D1 the Chief Priest starts the ritual (in progress)",
+   "ok": true
+  },
+  {
+   "name": "D2 booking 1 is recorded as performed with the devotee present",
+   "ok": true
+  },
+  {
+   "name": "D3 booking 2 is recorded as performed on behalf of the devotee",
+   "ok": true
+  },
+  {
+   "name": "D4 booking 3 is recorded as absent",
+   "ok": true
+  },
+  {
+   "name": "D5 the absent devotee's prasada is cancelled by the outcome; the other two stay pending until released",
+   "ok": true
+  },
+  {
+   "name": "E1 the Chief Priest releases the prasada of the two performed bookings",
+   "ok": true
+  },
+  {
+   "name": "E2 both are now available; the absent one stays cancelled",
+   "ok": true
+  },
+  {
+   "name": "E3 releasing the absent devotee's prasada is refused",
+   "ok": true
+  },
+  {
+   "name": "F1 the Distribution Worker gives 1 of the 2 packets to booking 1",
+   "ok": true
+  },
+  {
+   "name": "F2 giving 2 more than the 1 packet left is refused",
+   "ok": true
+  },
+  {
+   "name": "F3 the last packet is given",
+   "ok": true
+  },
+  {
+   "name": "F4 a third collection is refused (already collected)",
+   "ok": true
+  },
+  {
+   "name": "F5 the cancelled entitlement gives nothing",
+   "ok": true
+  },
+  {
+   "name": "F6 the proxy booking's prasada is given in full (2 packets)",
+   "ok": true
+  },
+  {
+   "name": "F7 the prasada adds no income: every order of the item totals zero rupees",
+   "ok": true
+  },
+  {
+   "name": "F8 the entitlements reconcile: booking 1 collected 2 of 2, booking 2 collected 2 of 2, booking 3 collected 0",
+   "ok": true
+  },
+  {
+   "name": "G1 the Executive Officer is offered an early release with a reason; the Chief Priest was not",
+   "ok": true
+  },
+  {
+   "name": "G2 the Executive Officer releases one booking's prasada early, with a reason",
+   "ok": true
+  },
+  {
+   "name": "G3 one entitlement is available (basis: exception) and one is still pending",
+   "ok": true
+  },
+  {
+   "name": "G4 when the ritual is cancelled the pending prasada is cancelled with it (an already released one is not taken back silently)",
+   "ok": false,
+   "info": "[[\"available\",null],[\"pending\",null]]"
+  },
+  {
+   "name": "H1 the Archaka records the ritual as performed once every booking has its outcome",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/prasada/orders",
+  "409 https://localhost:8232/v1/rituals/prasada/release",
+  "409 https://localhost:8232/v1/prasada/orders",
+  "409 https://localhost:8232/v1/prasada/orders",
+  "409 https://localhost:8232/v1/prasada/orders",
+  "401 https://localhost:8232/temple/workload?approvals=1"
+ ]
+}
