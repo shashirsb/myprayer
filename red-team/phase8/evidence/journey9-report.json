@@ -1,0 +1,86 @@
+{
+ "ranAt": "2026-12-29T14:25:19.307Z",
+ "results": [
+  {
+   "name": "A1 Abhisheka is enabled for online booking after administrator, Executive Officer and District Commissioner",
+   "ok": true
+  },
+  {
+   "name": "C1 the ritual appears on the public ticket page for its day with its places",
+   "ok": true
+  },
+  {
+   "name": "C2 booking one place gives a booking number and the time it is held",
+   "ok": true
+  },
+  {
+   "name": "C3 a failed payment says so in plain words and keeps the booking; no ticket exists",
+   "ok": true
+  },
+  {
+   "name": "C4 paying again works and shows the ticket number",
+   "ok": true
+  },
+  {
+   "name": "C5 coming back with only the booking number and mobile number finds the paid booking",
+   "ok": true
+  },
+  {
+   "name": "C6 the Chief Priest sees the online booking on the ritual (1 place, not yet performed)",
+   "ok": true
+  },
+  {
+   "name": "D1 two devotees race for the last place: exactly one is booked, the other is told it is gone",
+   "ok": true
+  },
+  {
+   "name": "D2 the counter cannot sell the place the online devotee is holding",
+   "ok": true
+  },
+  {
+   "name": "E1 a duplicate payment confirmation (two at once) gives one ticket only",
+   "ok": true
+  },
+  {
+   "name": "E2 the ritual now has 3 paid places and none left on sale",
+   "ok": true
+  },
+  {
+   "name": "F1 the Chief Priest cancels the ritual that has paid online and counter bookings",
+   "ok": true
+  },
+  {
+   "name": "F2 the cancellation records its effect on every booking: the slot is closed and a refund is opened for each paid booking",
+   "ok": true
+  },
+  {
+   "name": "F3 the ritual page lists the paid bookings with their refund status",
+   "ok": true
+  },
+  {
+   "name": "F4 the devotee who paid online, coming back with the booking number, is told the ritual was cancelled and about the refund",
+   "ok": true
+  },
+  {
+   "name": "F5 the Chief Priest who cancelled cannot approve the refunds (an independent approver does)",
+   "ok": true
+  },
+  {
+   "name": "F5b the Workflow Verifier, who is neither the Chief Priest nor the Executive Officer, checks each refund request first",
+   "ok": true
+  },
+  {
+   "name": "F6 the Executive Officer approves and all three refunds complete through the payment adapter",
+   "ok": true
+  },
+  {
+   "name": "F7 the three orders are now refunded and their tickets no longer valid",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/public/temples/TR-KARNATAKA-000001/tickets/book",
+  "409 https://localhost:8232/v1/ticketing/holds",
+  "403 https://localhost:8232/v1/refunds/decide"
+ ]
+}

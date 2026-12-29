@@ -218,7 +218,7 @@ export function registerWorkflows(path) {
   path('Ritual exception', 'Check every booking of the disrupted ritual. Settle each one by a full refund or by a day the devotee agreed to; never move a booking without that agreement.',
     ['Settle each booking','booking-resolve'], ['Resolve the exception','ritual-exception-resolve']);
   path('Seva prasada', 'Check the booking and the prasada item. Prasada is released only after the ritual was performed for that booking, and it adds no income.',
-    ['Grant','prasada-grant'], ['Release','prasada-release']);
+    ['Grant','prasada-grant'], ['Release','prasada-release prasada-release-early']);
   path('Free seva places', 'Check the reason and the beneficiary. Only the Executive Officer authorises places without a charge; the ticket value is kept for reporting, never as income.',
     ['Ask','concession-propose'], ['Decision','concession-decide'], ['Cancel if needed','concession-cancel']);
   path('Ritual materials', 'Ask Stores for the materials of the ritual, then the storekeeper reserves and issues them, the priest confirms what arrived and records what was used, returned or wasted, and the request closes only when every issued quantity is explained.',

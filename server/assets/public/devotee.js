@@ -49,6 +49,7 @@ function render(box, result) {
   // Plain words for the three things a devotee most needs to be told: it failed, it is held, it ran out.
   const plain = result.callback && result.callback !== 'booked' && result.status === 'awaiting_payment' ? 'Payment did not go through. No money was taken. You can pay again below, or book again.' :
     result.status === 'awaiting_payment' && (result.booking || result.number) ? 'Your places are held. Pay before the time shown, or they go back for others.' :
+    result.serviceCancelled ? 'The temple has cancelled this service. Your payment will be refunded in full; the temple will confirm the refund.' :
     result.status === 'expired' ? 'These places were not paid for in time and have been released. Please book again.' : '';
   if (plain) parts.unshift(el('p', plain, { 'data-plain-status': '', role: 'status', class: 'plain-status' }));
   if (Array.isArray(result.schedule)) {

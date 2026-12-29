@@ -97,10 +97,12 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
   // Public view of one booking (never the digest; the QR only once confirmed).
   async function view(b: TicketBooking) {
     const receipt = b.receiptId ? await link().bookings.receipt(b.receiptId) : null;
+    // Phase 8: a ritual the temple cancelled closes its booking slot; the devotee is told, in plain words, that the service will not happen and a full refund follows.
+    const closed = b.status === 'confirmed' && b.slotId ? (await link().slots.slot(b.slotId))?.status === 'closed' : false;
     return { booking: b.id, number: b.number, status: b.status, offering: b.offeringName, kind: b.kind, date: b.slot.date, start: b.slot.start, end: b.slot.end,
       quantity: b.quantity, paidCount: b.paidCount, free: b.free, amountMinor: b.amountMinor, expiresAt: b.expiresAt, ...(b.group ? { group: { size: b.group.size } } : {}),
       ...(b.assistance?.length ? { assistance: b.assistance } : {}), ...(b.reason ? { reason: b.reason } : {}), ...(b.sankalpa ? { sankalpa: b.sankalpa } : {}),
-      ...(receipt && b.status === 'confirmed' ? { receiptNumber: receipt.number, qr: receipt.qr, qrSvg: qrSvg(receipt.qr, 'QR code for ticket ' + receipt.number), receiptStatus: receipt.status ?? 'confirmed' } : {}) };
+      ...(closed ? { serviceCancelled: true } : {}), ...(receipt && b.status === 'confirmed' ? { receiptNumber: receipt.number, qr: receipt.qr, qrSvg: qrSvg(receipt.qr, 'QR code for ticket ' + receipt.number), receiptStatus: receipt.status ?? 'confirmed' } : {}) };
   }
   // Brings a booking up to date with its order (paid → confirmed; captured too late → failed, refund due; hold lapsed → expired).
   async function refresh(b: TicketBooking): Promise<TicketBooking> {
