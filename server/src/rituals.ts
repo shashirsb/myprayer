@@ -41,7 +41,7 @@ export type RitualCatalogue = {
   // Phase 8: every tariff revision of one item (the price of a complimentary place is read from the approved tariff, never typed).
   revisions?(item: CatalogueItem): Promise<{ id: string; amountMinor: number; effectiveOn: string; approval?: unknown }[]>;
 };
-export type RitualWorkforce = (institution: string) => Promise<Pick<Account, 'personId' | 'enabled' | 'assignments'>[]>;
+export type RitualWorkforce = (institution: string) => Promise<(Pick<Account, 'personId' | 'enabled' | 'assignments'> & Partial<Pick<Account, 'suspended'>>)[]>;
 // Devotee bookings of the same seva (ticketing slots, orders and the existing refund workflow; src/ritual-bookings.ts). Synthetic payments only.
 export type AffectedBookings = {
   slots: { id: string; start: string; end: string; status: 'open' | 'closed' }[];
@@ -148,9 +148,9 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
     const out = new Map<string, { personId: string; role: string; assignmentId: string; missing: string[] }>();
     const required = o && s?.requireQualifications ? (await store.get('ritualSevaProfiles', profileKey(temple.id, o.itemId)))?.required ?? [] : [];
     for (const account of staff) {
-      if (!account.enabled) continue;
+      if (!account.enabled || account.suspended) continue;   // a suspended person (whole account or this seat) is never offered or assigned as a priest
       for (const a of account.assignments) {
-        if (a.institution !== temple.id || !current(a, at) || assignmentWorkspace(a.role) !== 'temple' || !grantedPermissions(a).includes(P.fulfil)) continue;
+        if (a.suspended || a.institution !== temple.id || !current(a, at) || assignmentWorkspace(a.role) !== 'temple' || !grantedPermissions(a).includes(P.fulfil)) continue;
         if (o && a.validUntil && dateOf(a.validUntil)!.getTime() < Date.parse(o.endsAt)) continue;
         if (!roleDecision(a, P.fulfil, { institution: temple.id, jurisdiction: temple.jurisdiction }, account.personId, at)) continue;
         if (out.has(account.personId)) continue;
@@ -239,7 +239,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
   // Temple refund approvers (CR-12 refund_review recipients): the people who check refunds (first level) and the EO who approves them.
   async function refundApprovers(temple: TempleRecord, at: Date) {
     const staff = options.workforce ? await options.workforce(temple.id) : [];
-    return staff.filter(a => a.enabled && a.assignments.some(x => x.institution === temple.id && current(x, at) &&
+    return staff.filter(a => a.enabled && !a.suspended && a.assignments.some(x => x.institution === temple.id && !x.suspended && current(x, at) &&
       grantedPermissions(x).some(p => p === P.refundApprove || p === P.refundCheck))).map(a => a.personId).sort();
   }
   const systemEvent = (action: string, institution: string, jurisdiction: string | undefined, record: string, at: Date, detail: EvidenceInput['detail'], outcome: 'allowed' | 'denied' = 'allowed'): EvidenceInput =>
