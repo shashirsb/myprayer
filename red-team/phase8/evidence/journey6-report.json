@@ -1,0 +1,85 @@
+{
+ "ranAt": "2026-12-29T13:24:23.886Z",
+ "results": [
+  {
+   "name": "S1 a ritual is planned with 6 places on sale",
+   "ok": true
+  },
+  {
+   "name": "A1 an anonymous gift of Rs 5,001 and a named gift of Rs 2,001 get receipts in Fund Collection",
+   "ok": true
+  },
+  {
+   "name": "B1 the Chief Priest asks for 2 sponsored places against the anonymous receipt",
+   "ok": true
+  },
+  {
+   "name": "B2 the Executive Officer sees the ask with its ticket value and \"no income\"",
+   "ok": true
+  },
+  {
+   "name": "B3 the Executive Officer approves the sponsored places",
+   "ok": true
+  },
+  {
+   "name": "B4 the 2 places leave the sale capacity (6 minus 2)",
+   "ok": true
+  },
+  {
+   "name": "B5 the same receipt, already used for places, cannot pay for 2 more than its value allows (or is refused)",
+   "ok": true
+  },
+  {
+   "name": "B6 a second ask with the same receipt does not make a second approved set of places",
+   "ok": true
+  },
+  {
+   "name": "B7 the named receipt pays for 1 place",
+   "ok": true
+  },
+  {
+   "name": "B8 the Executive Officer approves the named sponsor's place",
+   "ok": true
+  },
+  {
+   "name": "B9 now 3 places are set aside: capacity 3",
+   "ok": true
+  },
+  {
+   "name": "C1 the temple sees the beneficiary names on the ritual (private to the temple)",
+   "ok": false,
+   "info": "Skip to content Menu mytempleRitual dayTemple workspace Sri Vishnu Saraswathy TempleRituals administrator 2026-12-29 (IST)✓Module open· since 29 Dec· 2 steps still openMilestonesGBGopalakrishna BhatRituals administrator · Sri Vishnu Saraswathy TempleOrg chart × GBGopalakrishna BhatSri Vishnu Saraswa"
+  },
+  {
+   "name": "C2 the priest's own page shows no sponsor or beneficiary",
+   "ok": true
+  },
+  {
+   "name": "C3 the public ticket page never shows a beneficiary or sponsor",
+   "ok": true
+  },
+  {
+   "name": "C4 the Sponsored places report lists the two sponsored sets with the receipt numbers",
+   "ok": true
+  },
+  {
+   "name": "C5 the Seva revenue report counts no income from the sponsored places",
+   "ok": true
+  },
+  {
+   "name": "C6 the donations in Fund Collection are unchanged by the places (no duplicate revenue)",
+   "ok": true
+  },
+  {
+   "name": "D1 after the ritual is moved the sponsored places stay with it",
+   "ok": true
+  },
+  {
+   "name": "D2 the ritual is cancelled at the end of the journey (golden left clean)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/rituals/concession"
+ ]
+}

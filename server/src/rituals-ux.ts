@@ -17,7 +17,7 @@ export function ritualPeople(roles: People): RitualPeople {
   return { roles, byId };
 }
 // The roles this module's screens name: who schedules, who performs, who sets up the calendar, who records and verifies qualifications.
-export const ritualRoles = ['ritual-lead', 'ritual-worker', 'executive-officer', 'module-supervisor', 'access-administrator', 'accountant'];
+export const ritualRoles = ['rituals-administrator', 'ritual-lead', 'ritual-worker', 'executive-officer', 'module-supervisor', 'access-administrator', 'accountant'];
 // Ministry roles a temple page may name (the temple's own registry officers): they propose and approve the statewide panchanga.
 export const ritualMinistryRoles = ['registry-operator', 'registry-approver'];
 

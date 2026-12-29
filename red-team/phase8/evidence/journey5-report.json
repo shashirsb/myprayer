@@ -1,0 +1,97 @@
+{
+ "ranAt": "2026-12-29T13:15:20.138Z",
+ "results": [
+  {
+   "name": "S1 the Chief Priest plans two rituals of the Archaka and one overlapping ritual",
+   "ok": true
+  },
+  {
+   "name": "S2 one place is sold at the counter for the first ritual (a confirmed booking)",
+   "ok": true
+  },
+  {
+   "name": "B1 the Chief Priest records the Archaka's leave for today and tomorrow",
+   "ok": true
+  },
+  {
+   "name": "B2 the page lists both rituals affected (and any other of the Archaka's in those days); the one with a booking says the Executive Officer decides, and names show, not login ids",
+   "ok": true
+  },
+  {
+   "name": "C1 a replacement is asked for the ritual without bookings and approved at once",
+   "ok": true
+  },
+  {
+   "name": "D1 a person who is not on the priest roster is refused as a replacement",
+   "ok": true
+  },
+  {
+   "name": "D2 the Chief Priest applies the approved replacement for the ritual without bookings",
+   "ok": true
+  },
+  {
+   "name": "D3 the ritual now shows the Chief Priest and the history keeps the Archaka's earlier assignment",
+   "ok": true
+  },
+  {
+   "name": "E1 the replacement for the ritual with a booking waits for the Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "E2 the Chief Priest, who asked, is offered no decision",
+   "ok": true
+  },
+  {
+   "name": "E3 the Executive Officer sees the replacement waiting with its booking count",
+   "ok": true
+  },
+  {
+   "name": "E4 the Executive Officer approves",
+   "ok": true
+  },
+  {
+   "name": "F1 while the Chief Priest has an overlapping ritual the replacement is refused",
+   "ok": true
+  },
+  {
+   "name": "F2 after the overlap is cancelled the replacement is applied",
+   "ok": false,
+   "info": "{\"missing\":[],\"posts\":[{\"status\":409,\"url\":\"/v1/rituals/assign\",\"body\":\"{\\\"error\\\":\\\"priest_unavailable\\\"}\"}]}"
+  },
+  {
+   "name": "G1 the Archaka's list no longer holds the rituals that were moved",
+   "ok": false,
+   "info": "Skip to content Menu mytempleMy rituals todayTemple workspace Sri Vishnu Saraswathy TempleRitual worker 2026-12-29 (IST)✓Module open· since 29 Dec· 2 steps still openMilestonesNJNarasimha JoshiRitual worker · Sri Vishnu Saraswathy TempleOrg chart × NJNarasimha JoshiSri Vishnu Saraswathy Temple Your "
+  },
+  {
+   "name": "G2 the Chief Priest moves the ritual to in progress",
+   "ok": false,
+   "info": "{\"missing\":[\"no form stage-change\"],\"posts\":[]}"
+  },
+  {
+   "name": "G3 the booking is recorded as performed by the replacement",
+   "ok": false,
+   "info": "{\"missing\":[\"no form outcome-record\"],\"posts\":[]}"
+  },
+  {
+   "name": "G4 the ritual is completed by the replacement",
+   "ok": false,
+   "info": "{\"missing\":[\"no form ritual-fulfil\"],\"posts\":[]}"
+  },
+  {
+   "name": "G5 the record shows the Chief Priest, fulfilled, and the history still names the Archaka's first assignment and the replacement",
+   "ok": false,
+   "info": "[{\"at\":\"2026-12-29T13:04:32.268Z\",\"by\":\"syn-gopalakrishna-bhat\",\"action\":\"scheduled\",\"detail\":{\"series\":\"TR-KARNATAKA-000001/RSR/000028\",\"day\":\"2026-12-29\",\"start\":\"18:45\"}},{\"at\":\"2026-12-29T13:04:32.361Z\",\"by\":\"syn-gopalakrishna-bhat\",\"action\":\"assigned\",\"detail\":{\"priest\":\"syn-narasimha-joshi\"}},{\"at\":\"2026-12-29T13:04:32.409Z\",\"by\":\"syn-gopalakrishna-bhat\",\"action\":\"bookings_opened\",\"detail\":{"
+  },
+  {
+   "name": "G6 the priest change left a notification record",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/rituals/assign",
+  "409 https://localhost:8232/v1/rituals/assign",
+  "409 https://localhost:8232/v1/rituals/assign",
+  "409 https://localhost:8232/v1/rituals/cancel"
+ ]
+}
