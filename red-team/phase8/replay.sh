@@ -9,7 +9,7 @@ export MONGOD="${MONGOD:-/home/user/tools/mongo/bin/mongod}" CLICKHOUSE="${CLICK
 ev="$here/evidence"; mkdir -p "$ev"; log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$ev/replay.log"; }
 alive() { curl -sk -m 5 https://localhost:8232/healthz | grep -q '"ok":true'; }
 log "commit under test: $(git rev-parse HEAD) ($(git status --porcelain server/src server/assets | wc -l) uncommitted changes under server/src and server/assets)"
-if [ "${1:-}" != "--only" ]; then bash red-team/phase7/replay.sh || { log "PHASE 1-7 REPLAY FAILED (exit $?)"; exit 7; }; list="1 2 3"; else shift; list="$*"; fi
+if [ "${1:-}" != "--only" ]; then bash red-team/phase7/replay.sh || { log "PHASE 1-7 REPLAY FAILED (exit $?)"; exit 7; }; list="1 2 3 4"; else shift; list="$*"; fi
 cd server; export MYPRAYER_MINISTRY_APPROVALS=cascade
 for n in $list; do alive || { log "LIVENESS FAILED before phase8/journey$n"; exit 6; }; timeout 1800 node dev/red-team/phase8/journey$n.mjs > /tmp/replay-phase8-journey$n.log 2>&1; log "phase8/journey$n: $(tail -1 /tmp/replay-phase8-journey$n.log | cut -c1-120)"; done
 log "DONE"
