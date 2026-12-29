@@ -254,7 +254,16 @@ export function makeRitualLifecycle(store: HospitalityStore, access: FundAccess,
         const set = { approval: { status: decision === 'approve' ? 'approved' as const : 'rejected' as const, by: op.actor.personId, at: iso, reason: reason! },
           versions: [...(s.versions ?? []), { n: (s.versions?.length ?? 0) + 1, at: iso, by: op.actor.personId, action: decision + 'd', reason: reason! }] };
         if (!await tx.update('ritualSeries', s.id, {}, set)) throw new Retry();
-        await tx.append(event(op, 'allowed', place, s.id, { series: s.number, decision: decision!, reason: reason!, occurrences: s.occurrenceIds.length }));
+        // A rejected series leaves nothing on the calendar: its rituals (which could take no bookings while it waited) are cancelled with the series' reason.
+        let cancelled = 0;
+        if (decision === 'reject') for (const id of s.occurrenceIds) {
+          const o = await tx.get('ritualOccurrences', id);
+          if (!o || o.status !== 'scheduled' || o.slotId) continue;
+          const upd = { status: 'cancelled' as const, version: o.version + 1, cancellation: { by: op.actor.personId, role: 'executive-officer', at: iso, category: 'scheduled-in-error', reason: 'Series ' + s.number + ' was not approved: ' + reason! },
+            history: [...o.history, entry(op.actor.personId, iso, 'cancelled', { category: 'scheduled-in-error', series: s.number })] };
+          if (await tx.update('ritualOccurrences', o.id, { version: o.version, status: 'scheduled' }, upd, ['live'])) cancelled++;
+        }
+        await tx.append(event(op, 'allowed', place, s.id, { series: s.number, decision: decision!, reason: reason!, occurrences: s.occurrenceIds.length, ...(decision === 'reject' ? { cancelled } : {}) }));
         return { series: { ...s, ...set }, replayed: false };
       });
     },

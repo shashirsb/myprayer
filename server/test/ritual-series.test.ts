@@ -71,6 +71,8 @@ test('series approval: a recurring series made by the lead waits for the Executi
   const weekly = await h.request('/v1/rituals/occurrences', w.lead.a, { requestKey: 'ser-key-000002', seva: w.rudra.id, date: w.day(2), start: '09:00', durationMinutes: '60', repeat: 'daily', until: w.day(3) });
   assert.equal((await h.request('/v1/rituals/series/decide', w.officer.a, { series: weekly.json().series.id, decision: 'reject', reason: 'Not now', requestKey: 'sd-sr-000004' })).status, 200);
   assert.equal((await h.request('/v1/rituals/bookings/open', w.lead.a, { occurrence: weekly.json().occurrences[0].id, capacity: '5', requestKey: 'opn-sr-00003' })).json().error, 'series_rejected');
+  // Rejecting a series cancels its rituals: nothing of it stays on the calendar.
+  for (const o of weekly.json().occurrences) assert.equal((await h.request('/v1/rituals/occurrence?id=' + o.id, w.lead.a)).json().occurrence.status, 'cancelled');
   const once = await h.request('/v1/rituals/occurrences', w.lead.a, { requestKey: 'ser-key-000004', seva: w.rudra.id, date: w.day(2), start: '13:00', durationMinutes: '60' });
   assert.equal(once.json().series.approval, undefined);
   assert.equal((await h.request('/v1/rituals/series/pending', w.lead.b)).json().series.length, 0);
