@@ -41,10 +41,16 @@ test('public deity booking: only approved deities are offered; books through the
   assert.equal((await info()).deities.length, 0);
   assert.match((await h.request(`/temples/${code}/deity-visits`)).text, /data-deity-closed/);
   assert.equal((await pub('book', asked())).json().error, 'deity_not_online');
+  // The staff page offers the ask to the administrator, the decision to the EO, the pause to the EO.
+  const staffPage = async (who: string) => (await h.request('/temple/deity-visits/deities', who)).text;
+  assert.match(await staffPage(admin.a), /data-form="deity-online-open"/);
   // Approved (administrator, EO, DC).
   const a = await w.ok(req('/v1/accommodation/governance/propose', admin.a, { kind: 'online_deity', deity: d.id, enable: 'yes', reason: 'Devotees abroad ask to book', requestKey: w.next('onl') }), 201);
+  assert.match(await staffPage(w.officer.a), /data-form="deity-online-approve"/);
+  assert.doesNotMatch(await staffPage(admin.a), /data-form="deity-online-approve"/);   // the person who asked cannot decide
   await w.ok(req('/v1/accommodation/governance/decide', w.officer.a, { change: a.change.id, decision: 'approve', reason: 'Reviewed with the priests' }), 200);
   await w.ok(req('/v1/accommodation/governance/decide', w.approver, { change: a.change.id, decision: 'approve', reason: 'Approved for the pilot' }), 200);
+  assert.match(await staffPage(w.officer.a), /data-form="deity-online-suspend"/);
   const i = await info();
   assert.deepEqual(i.deities.map((x: { name: string; rateMinor: number; maxDays: number }) => [x.name, x.rateMinor, x.maxDays]), [['Utsava Srinivasa', 150000, 3]]);
   const page = (await h.request(`/temples/${code}/deity-visits`)).text;

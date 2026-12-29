@@ -2559,7 +2559,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const view = await hospitality.deityVisits.overview(session);
           if (!b) return page(deskPage(view, people));
           if (b === 'book' && !c) return page(bookPage(view, people, { deity: query.get('deity'), from: query.get('from') }), undefined, ['/staff/deity-visits.js']);
-          if (b === 'deities' && !c) return page(deitiesPage(view, people));
+          if (b === 'deities' && !c) return page(deitiesPage(view, people, await hospitality.stayGovernance.view(session).then(g => ({ changes: g.changes.map(x => ({ id: x.id, kind: x.kind, subject: x.subject, status: x.status, proposedBy: x.proposedBy, reason: x.reason })), can: { eo: g.can.eo } })).catch(() => null)));
           return notFound();
         }
         if (a === 'prasada' && hospitality && caps.prasada) {

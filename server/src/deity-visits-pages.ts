@@ -192,7 +192,23 @@ export function visitPage(d: VisitRead, people: People) {
 }
 
 // ---------------- Deities and day rates ----------------
-export function deitiesPage(v: Overview, people: People) {
+// Phase 8: what the temple's governance says about offering a deity online: the asks still waiting and what this person may decide.
+export type OnlineGov = { changes: { id: string; kind: string; subject: string; status: string; proposedBy: string; reason: string }[]; can: { eo: boolean } };
+export function deitiesPage(v: Overview, people: People, gov?: OnlineGov | null) {
+  const onlineCell = (d: Overview['deities'][number]) => {
+    const pending = gov?.changes.find(c => c.kind === 'online_deity' && c.subject === d.id && (c.status === 'proposed' || c.status === 'eo_approved'));
+    const on = !!d.online?.enabled && !d.online.suspended;
+    const reason = (label: string) => field('reason', label, 'required minlength="5" maxlength="250"');
+    if (pending) return tag(pending.status === 'proposed' ? 'Online: waiting for the EO' : 'Online: waiting for the District Commissioner', 'wait') + `<small>Asked by ${e(who(people, pending.proposedBy, v.me))}: ${e(pending.reason)}</small>` +
+      (pending.status === 'proposed' && gov?.can.eo && pending.proposedBy !== v.me ? `<div class="acc-inline">` +
+        post('/v1/accommodation/governance/decide', 'deity-online-approve', hidden('change', pending.id) + hidden('decision', 'approve') + reason('Why you approve'), 'Approve online') +
+        post('/v1/accommodation/governance/decide', 'deity-online-reject', hidden('change', pending.id) + hidden('decision', 'reject') + reason('Why you turn it down'), 'Turn down', { secondary: true }) + '</div>' : '');
+    if (on) return tag('Offered online', 'ok') + (gov?.can.eo ? post('/v1/rituals/deity/online/suspend', 'deity-online-suspend', hidden('deity', d.id) + reason('Why pause it now'), 'Pause online booking now', { secondary: true }) : '') +
+      (v.can.configure ? post('/v1/accommodation/governance/propose', 'deity-online-close', hidden('kind', 'online_deity') + hidden('deity', d.id) + hidden('enable', 'false') + hidden('requestKey', key('dol')) + reason('Why stop offering it online'), 'Ask to stop online booking', { secondary: true }) : '');
+    if (d.rateMinor === undefined || d.status !== 'active') return tag('Counter only', 'neutral');
+    return tag(d.online?.suspended ? 'Online paused by the EO' : 'Counter only', 'neutral') + (v.can.configure ? post('/v1/accommodation/governance/propose', 'deity-online-open', hidden('kind', 'online_deity') + hidden('deity', d.id) + hidden('enable', 'true') + hidden('requestKey', key('dol')) +
+      reason(d.online?.suspended ? 'Why it can open again' : 'Why devotees should book it online'), d.online?.suspended ? 'Ask to open online again' : 'Ask to offer online (EO, then District Commissioner)') : '');
+  };
   const rows = v.deities.map(d => {
     const status = d.status === 'paused' ? tag('Paused', 'neutral') : d.rateMinor === undefined ? tag('Rate waiting for EO', 'wait') : d.pending ? tag('New rate waiting for EO', 'wait') : tag('Bookable', 'ok');
     const pend = d.pending ? ` <small>(new: ${e(rupees(d.pending.rateMinor))}, up to ${e(plural(d.pending.maxDays, 'day'))}, asked by ${e(who(people, d.pending.by, v.me))})</small>` : '';
@@ -203,9 +219,9 @@ export function deitiesPage(v: Overview, people: People) {
       post('/v1/deity-visits/deities/rate', 'deity-rate', hidden('deity', d.id) + `<div class="acc-two">${field('rate', 'Rate per day (₹)', `required inputmode="decimal" value="${d.pending ? d.pending.rateMinor / 100 : (d.rateMinor ?? 0) / 100}"`)}${field('maxDays', 'Most days per visit', `type="number" min="1" max="30" required value="${d.pending?.maxDays ?? d.maxDays ?? 3}"`)}</div>`,
         v.can.approveRates ? 'Save the new rate' : 'Send the new rate to the EO') +
       post('/v1/deity-visits/deities/status', 'deity-status', hidden('deity', d.id) + hidden('status', d.status === 'paused' ? 'active' : 'paused'), d.status === 'paused' ? 'Make bookable again' : 'Pause bookings', { secondary: true }) + '</details>' : '';
-    return `<tr><th scope="row">${e(d.name)}${d.note ? `<small>${e(d.note)}</small>` : ''}</th><td>${d.rateMinor !== undefined ? e(rupees(d.rateMinor)) : '–'}${pend}</td><td>${d.maxDays ?? d.pending?.maxDays ?? '–'}</td><td>${status}${decide}</td><td>${edit}</td></tr>`;
+    return `<tr><th scope="row">${e(d.name)}${d.note ? `<small>${e(d.note)}</small>` : ''}</th><td>${d.rateMinor !== undefined ? e(rupees(d.rateMinor)) : '–'}${pend}</td><td>${d.maxDays ?? d.pending?.maxDays ?? '–'}</td><td>${status}${decide}</td><td>${onlineCell(d)}</td><td>${edit}</td></tr>`;
   }).join('');
-  const table = v.deities.length ? `<div class="acc-scroll"><table class="acc-table" data-dhb-deities><thead><tr><th>Deity</th><th>Rate per day</th><th>Most days per visit</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+  const table = v.deities.length ? `<div class="acc-scroll"><table class="acc-table" data-dhb-deities><thead><tr><th>Deity</th><th>Rate per day</th><th>Most days per visit</th><th>Status</th><th>Online booking</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
     : '<p class="acc-empty">No deities yet.</p>';
   const add = v.can.configure ? card('Add a deity', post('/v1/deity-visits/deities', 'deity-add', hidden('requestKey', key('dhd')) + field('name', 'Name', 'required minlength="3" maxlength="60" placeholder="Utsava Srinivasa"') +
     `<div class="acc-two">${field('rate', 'Rate per day (₹)', 'required inputmode="decimal" placeholder="1500"')}${field('maxDays', 'Most days per visit', 'type="number" min="1" max="30" required value="3"')}</div>` +
