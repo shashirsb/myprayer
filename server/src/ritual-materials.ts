@@ -122,7 +122,7 @@ export function makeRitualMaterials(store: HospitalityStore, access: FundAccess,
         const [seen] = await tx.find('storeIssues', { institution: mr0.institution, requestKey });
         if (seen) {
           if (seen.fingerprint !== print || seen.issuedBy !== op.actor.personId) throw new Refusal('request_key_reused', 409, { number: seen.number });
-          return { issue: seen, replayed: true };
+          return { issue: seen, request: mr0, replayed: true };
         }
         const mr = (await tx.get('materialRequests', mr0.id))!, lot = await tx.get('storesLots', lotId!);
         if (!lot || lot.institution !== mr.institution || lot.goods) throw new Refusal('stores_lot_not_found', 404);

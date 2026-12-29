@@ -14,7 +14,7 @@ ist=$(( (10#$(date -u +%H) * 60 + 10#$(date -u +%M) + 330) % 1440 )); need=115; 
 if [ "$ist" -lt 390 ] || [ $((ist + need)) -gt 1380 ]; then log "WINDOW REFUSED: it is $(printf '%02d:%02d' $((ist/60)) $((ist%60))) IST. The run needs about $need minutes and must start after 06:30 and finish before 23:00 IST (the temple day, kitchen service windows). Nothing was changed. Start it inside the window."; exit 8; fi
 log "service window ok: $(printf '%02d:%02d' $((ist/60)) $((ist%60))) IST, about $need minutes needed"
 log "commit under test: $(git rev-parse HEAD) ($(git status --porcelain server/src server/assets | wc -l) uncommitted changes under server/src and server/assets)"
-if [ "${1:-}" != "--only" ]; then bash red-team/phase7/replay.sh || { log "PHASE 1-7 REPLAY FAILED (exit $?)"; exit 7; }; list="1 2 3 4 5 6 7 8"; else shift; list="$*"; fi
+if [ "${1:-}" != "--only" ]; then bash red-team/phase7/replay.sh || { log "PHASE 1-7 REPLAY FAILED (exit $?)"; exit 7; }; list="1 2 3 4 5 6 7 8 9 10 11 12 13"; else shift; list="$*"; fi
 cd server; export MYPRAYER_MINISTRY_APPROVALS=cascade
 for n in $list; do alive || { log "LIVENESS FAILED before phase8/journey$n"; exit 6; }; timeout 1800 node dev/red-team/phase8/journey$n.mjs > /tmp/replay-phase8-journey$n.log 2>&1; rc=$?; mkdir -p "$ev/logs"; cp /tmp/replay-phase8-journey$n.log "$ev/logs/journey$n.log"; log "phase8/journey$n: exit $rc: $(tail -1 /tmp/replay-phase8-journey$n.log | cut -c1-120)"; done
 log "DONE"

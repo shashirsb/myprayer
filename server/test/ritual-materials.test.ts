@@ -73,6 +73,10 @@ test('ritual materials: plan → reserve → issue → priest acknowledges → c
   assert.equal((await issue(camLine.n, camphorLot.id, 3)).json().error, 'issue_exceeds_requirement');
   const first = await issue(camLine.n, camphorLot.id, 2);
   assert.equal(first.status, 201, first.text);
+  const key = (first.json() as { issue: { requestKey: string } }).issue.requestKey;
+  const repeat = await issue(camLine.n, camphorLot.id, 2, { requestKey: key });     // a browser retries after a crash: answered as a repeat, nothing moves twice
+  assert.equal(repeat.status, 200, repeat.text);
+  assert.equal((repeat.json() as { replayed: boolean }).replayed, true);
   const second = await issue(wickLine.n, wickLot.id, 4);
   assert.equal(second.status, 201, second.text);
   const lotAfter = (await store.get('storesLots', camphorLot.id))!;
