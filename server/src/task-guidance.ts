@@ -9,6 +9,7 @@ const topics: Record<string, string> = {
   'identity-lifecycle': 'Check the current assignment and pending responsibilities before transferring or ending access.',
   notices: 'Read the latest notice and check its linked record for outstanding work.',
   receipts: 'Match the receipt number and payment status before issuing another copy.',
+  'ritual-materials': 'Ask Stores for the ritual\'s materials, issue them to the priest, confirm what arrived, record what was used, and check any return.',
   'ritual-day': 'Check which rituals need bookings opened, an exception settled or a decision from the Executive Officer.',
   'ritual-operations': 'Check the service date, required materials and outstanding priest statements.',
   'sanitation-locations': 'Choose the area and check scheduled rounds, inspection history and unresolved issues.',

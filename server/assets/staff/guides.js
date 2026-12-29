@@ -99,7 +99,7 @@ export const topics = {
   'prasada': ['Meal service', 'Rate', 'Kitchen', 'Kitchen stock', 'Delivery count', 'Meal availability', 'Meal dispatch', 'Coupon cancellation', 'Printed slip', 'Test payment', 'Batch release', 'Food registration', 'Kitchen entry', 'Uncollected prasada', 'Shelf life', 'Online sale of a meal', 'Serving time closure', 'Sponsored Annadanam', 'Coupon reprint', 'Payment reversal', 'Counter order', 'Head count'],
   'stores': ['Supplies', 'Purchase', 'Invoice', 'Stock transfer', 'Stock count', 'Stock quality', 'Vendor register', 'Stocktake', 'Emergency purchase', 'Emergency purchase policy', 'Delivery verification', 'Item catalogue', 'Kitchen materials', 'Stock write-off', 'Kitchen stock conversion', 'Supplier payment details', 'Order change'],
   'assets': ['Asset', 'Repair', 'Asset maintenance', 'Spare parts', 'Asset value', 'Asset evidence', 'Asset tag', 'Asset disposal', 'Asset transfer'],
-  'rituals': ['Ritual', 'Ritual booking day', 'Ritual exception', 'Seva prasada', 'Free seva places', 'Priest leave', 'Recurring ritual series', 'Deity home visit', 'Deity day rate', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
+  'rituals': ['Ritual', 'Ritual booking day', 'Ritual exception', 'Seva prasada', 'Free seva places', 'Priest leave', 'Ritual materials', 'Recurring ritual series', 'Deity home visit', 'Deity day rate', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
   'governance': ['Decision', 'Government case', 'Committee meeting', 'Governance follow-up', 'Inspection findings', 'Direction compliance', 'Court order'],
   'verification':['Workflow verification'],
   'users': ['Users and roles', 'Staff access'],
@@ -147,6 +147,11 @@ export const stories = {
     ['Ask for places without a charge. Give the beneficiary and the reason. The ticket value is kept for reporting and is not income.', '2 places · Temple guest'],
     ['Only the Executive Officer approves. The places leave the sale capacity until cancelled.', 'Approved · 2 places set aside'],
     ['Cancel if the guest cannot come; the places go back on sale.', 'Cancelled · Places returned']],
+  'Ritual materials': [
+    ['The ritual lead asks Stores for the standard materials of this ritual.', 'Asked of Stores'],
+    ['The storekeeper reserves the stock and issues it from a lot to the assigned priest.', 'Reserved · Issued'],
+    ['The priest confirms what arrived, then records what was used, wasted or returned.', 'Received · Used 1,000 g'],
+    ['The storekeeper checks a return. The request closes when every issued quantity is explained.', 'Return checked · Closed']],
   'Priest leave': [
     ['Record the days of leave and a short reason. The priest cannot be given another ritual on those days.', 'Fever · 11 to 12 January'],
     ['For each affected ritual, ask for a qualified replacement who is free at that time.', 'Replacement chosen · Waiting for approval'],
@@ -613,6 +618,7 @@ export const stageButtons = {
   "Ritual exception": {"Settle each booking": ["Settle this booking"], "Resolve the exception": ["Resolve the exception"]},
   "Seva prasada": {"Grant": ["Grant prasada"], "Release": ["Release"]},
   "Free seva places": {"Ask": ["Ask for places"], "Decision": ["Decide"], "Cancel if needed": ["Cancel"]},
+  "Ritual materials": {"Ask Stores": ["Ask Stores"], "Reserve and issue": ["Reserve", "Issue"], "Priest confirms": ["Confirm"], "Used, wasted or returned": ["Record"], "Check returns": ["Record the check"], "Close": ["Close"]},
   "Priest leave": {"Record leave": ["Record leave"], "Ask for a replacement": ["Ask for this priest"], "Decision": ["Decide"], "End leave": ["End leave"]},
   "Recurring ritual series": {"Schedule": ["Schedule"], "Decision": ["Decide"]},
   "Deity home visit": {"Book": ["Book the visit"], "Pay": ["Record payment received"], "Send out": ["Send out now"], "Bring back": ["Record the return", "Mark the problem settled"], "Cancel or refund": ["Cancel the visit", "Approve the refund", "Refuse the refund"]},

@@ -1,0 +1,158 @@
+{
+ "ranAt": "2026-12-29T14:06:31.761Z",
+ "results": [
+  {
+   "name": "A1 the Chief Priest sets 1,500 g of rice as the standard material of Abhisheka",
+   "ok": true
+  },
+  {
+   "name": "B1 the ritual day page links to the materials page",
+   "ok": true
+  },
+  {
+   "name": "B2 the page shows the standard material (rice 1,500 g) and no request yet",
+   "ok": true
+  },
+  {
+   "name": "B3 the Chief Priest asks Stores for the material",
+   "ok": true
+  },
+  {
+   "name": "B4 the page now shows the request as asked of Stores",
+   "ok": true
+  },
+  {
+   "name": "B5 asking a second time for the same ritual is refused",
+   "ok": true
+  },
+  {
+   "name": "C1 the storekeeper sees the request and the reserve button",
+   "ok": true
+  },
+  {
+   "name": "C2 the storekeeper reserves the stock",
+   "ok": true
+  },
+  {
+   "name": "C3 the lot shows 1,500 g reserved and nothing issued yet",
+   "ok": true
+  },
+  {
+   "name": "C4 the priest cannot issue the material to himself (not a storekeeper)",
+   "ok": true
+  },
+  {
+   "name": "C5 the storekeeper issues 1,500 g to the priest",
+   "ok": true
+  },
+  {
+   "name": "C6 the lot on hand fell by 1,500 g in the ledger",
+   "ok": true
+  },
+  {
+   "name": "C7 the storekeeper cannot confirm receipt for the priest",
+   "ok": true
+  },
+  {
+   "name": "D1 the priest cannot record use before confirming what arrived",
+   "ok": true
+  },
+  {
+   "name": "D2 the priest sees the issue and the confirm form",
+   "ok": true
+  },
+  {
+   "name": "D3 the priest confirms 1,500 g arrived",
+   "ok": true
+  },
+  {
+   "name": "D4 the priest records 1,000 g used",
+   "ok": true
+  },
+  {
+   "name": "D5 recording more than is still with the priest (600 of 500) is refused",
+   "ok": true
+  },
+  {
+   "name": "D6 the priest records 200 g wasted with a reason",
+   "ok": true
+  },
+  {
+   "name": "D7 the request cannot be closed while 300 g are still unexplained",
+   "ok": true
+  },
+  {
+   "name": "D8 the priest returns the unused 300 g to Stores",
+   "ok": true
+  },
+  {
+   "name": "E1 the priest cannot check his own return",
+   "ok": true
+  },
+  {
+   "name": "E2 the storekeeper sees the return waiting for the quality check",
+   "ok": true
+  },
+  {
+   "name": "E3 the request cannot be closed while a return waits for its check",
+   "ok": true
+  },
+  {
+   "name": "E4 the storekeeper checks the return and puts it back in the main store",
+   "ok": true
+  },
+  {
+   "name": "F1 the page reconciles: required 1500, issued 1500, used 1000, returned 300, wasted 200, 0 with the priest",
+   "ok": true
+  },
+  {
+   "name": "F2 the storekeeper closes the request",
+   "ok": true
+  },
+  {
+   "name": "F3 the page says the request is closed and every issued quantity is explained",
+   "ok": true
+  },
+  {
+   "name": "F4 the ledger agrees: on hand fell by used plus wasted (1,200 g), nothing stays reserved for this request",
+   "ok": true
+  },
+  {
+   "name": "F5 the history keeps every step (requested, reserved, issued, used, waste, returned, return checked, closed)",
+   "ok": true
+  },
+  {
+   "name": "G1 the older direct issue of ritual material is refused while Stores is active, and the lot does not move",
+   "ok": true
+  },
+  {
+   "name": "G1b the ritual request cannot be drawn through the kitchen issue path either (no double movement)",
+   "ok": true
+  },
+  {
+   "name": "G1c the Stores page shows the ritual request with a link to the ritual materials page and no kitchen issue form",
+   "ok": true
+  },
+  {
+   "name": "G2 a cashier, who has no ritual or stores work, cannot open the materials page",
+   "ok": true
+  },
+  {
+   "name": "G3 the ritual is cancelled and the standard material removed (golden left clean)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/rituals/materials/plan",
+  "403 https://localhost:8232/v1/rituals/materials/issue",
+  "403 https://localhost:8232/v1/rituals/materials/acknowledge",
+  "409 https://localhost:8232/v1/rituals/materials/consume",
+  "409 https://localhost:8232/v1/rituals/materials/consume",
+  "409 https://localhost:8232/v1/rituals/materials/close",
+  "403 https://localhost:8232/v1/rituals/materials/verify",
+  "409 https://localhost:8232/v1/rituals/materials/close",
+  "403 https://localhost:8232/v1/ritual-ops/materials/issue",
+  "409 https://localhost:8232/v1/stores/issues",
+  "403 https://localhost:8232/temple/ritual-materials/70f49162-957f-4113-98d3-f9885de968e5"
+ ]
+}

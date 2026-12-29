@@ -244,6 +244,45 @@ export function makeRitualMaterials(store: HospitalityStore, access: FundAccess,
       });
     },
 
+    // The occurrence a ritual material request belongs to (for the page that follows a stores action). Read only; own temple only.
+    async occurrenceOf(session: string, id: unknown) {
+      const op = await operation(session, 'ritual.materials.read');
+      const doc = await requestOf(id);
+      await require(op, [R.schedule, R.fulfil, S.issue, ...S.read], doc ? placeOf(doc) : null, typeof id === 'string' ? id.slice(0, 64) : undefined);
+      return doc!.ritual!.occurrenceId;
+    },
+
+    // ---- Everything the materials page of one occurrence shows (ritual lead, assigned priest, storekeeper, Executive Officer). Read only. ----
+    async view(session: string, occurrenceId: string) {
+      const op = await operation(session, 'ritual.materials.read');
+      const occ = uuidPattern.test(occurrenceId) ? await store.get('ritualOccurrences', occurrenceId) : null;
+      await require(op, [R.schedule, R.fulfil, S.issue, ...S.read], occ ? placeOf(occ) : null, occurrenceId.slice(0, 64));
+      const o = occ!, place = placeOf(o);
+      const lead = can(op, R.schedule, place), keeper = can(op, S.issue, place), priest = o.priestId === op.actor.personId || lead;
+      const active = await storesOn(store, o.institution);
+      const requests = (await store.find('materialRequests', { institution: o.institution, planId: o.id })).filter(r => r.ritual && r.status !== 'cancelled');
+      const request = requests[requests.length - 1] ?? null;
+      const issues = request ? (await store.find('storeIssues', { institution: o.institution, occurrenceId: o.id })).filter(i => i.destination === 'ritual') : [];
+      const today = istDay(new Date());
+      const lots: { id: string; ingredientId: string; supplierLot: string; expiresOn: string | null; available: number }[] = [];
+      if (request && keeper) for (const l of request.lines) {
+        for (const lot of await store.find('storesLots', { institution: o.institution, ingredientId: l.ingredientId })) {
+          if (lot.goods || (lot.expiresOn && lot.expiresOn < today) || lot.qc?.status === 'held' || lot.qc?.status === 'failed') continue;
+          const own = l.reserved.find(r => r.storesLotId === lot.id)?.quantity ?? 0;
+          const available = Math.min(lot.onHand - (lot.unverifiedQty ?? 0), lot.onHand - (lot.reservedQty ?? 0) + own);
+          if (available > 0) lots.push({ id: lot.id, ingredientId: l.ingredientId, supplierLot: lot.supplierLot, expiresOn: lot.expiresOn ?? null, available });
+        }
+      }
+      const returnLots = request ? [...new Set(issues.map(i => i.storesLotId))] : [];
+      const profile = await store.get('ritualMaterialProfiles', o.institution + '|' + o.itemId);
+      const lines = request ? request.lines.map(l => ({ n: l.n, ingredient: l.ingredientName, unit: l.unit, required: l.required, issued: l.issuedQty, consumed: l.consumedQty ?? 0, returned: l.returnedQty, waste: l.wasteQty, withPriest: outstanding(l) })) : [];
+      const pending = request ? request.returns.filter(r => r.status === 'awaiting_quality').length : 0;
+      return { storesActive: active, occurrence: { id: o.id, number: o.number, itemName: o.itemName, day: o.day, start: o.start, end: o.end, status: o.status, priestId: o.priestId ?? null },
+        request, issues, lots, returnLots, lines, pendingReturns: pending, standard: (profile?.materials ?? []).map(m => ({ ingredientId: m.ingredientId, name: m.name, unit: m.unit, perPerformance: m.perPerformance })),
+        canClose: !!request && ['reserved', 'partly_issued', 'issued'].includes(request.status) && lines.every(l => l.withPriest === 0) && pending === 0,
+        personId: op.actor.personId, can: { plan: lead, reserve: keeper, issue: keeper, verify: keeper, close: keeper || lead, priest, lead } };
+    },
+
     // ---- 5. Reconciliation of the occurrence's materials: issued = consumed + returned + waste (+ still with the priest). ----
     async reconcile(session: string, id: string) {
       const op = await operation(session, 'ritual.materials.read');

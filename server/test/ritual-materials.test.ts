@@ -58,6 +58,13 @@ test('ritual materials: plan → reserve → issue → priest acknowledges → c
   assert.equal(legacy.json().error, 'use_stores_ledger_for_ritual_material');
   // Reserve (the existing ledger reservation), then the ledger shows it reserved, not available.
   const reserved = await req('/v1/stores/material/reserve', keeper.a, { materialRequest: mr.id });
+  // The generic (kitchen) issue path cannot draw a ritual request; the ritual page's own read shows the request to the storekeeper and the lead.
+  await w.setModule('a', 'prasada', 'active'); w.minute();
+  const viaKitchen = await req('/v1/stores/issues', keeper.a, { requestKey: w.next('rmk'), storesLot: camphorLot.id, quantity: '1', materialRequest: mr.id, line: '1' });
+  assert.equal(viaKitchen.status, 409); assert.equal(viaKitchen.json().error, 'ritual_material_uses_ritual_page');
+  const seen = (await req('/v1/rituals/materials/view?id=' + o.id, keeper.a)).json();
+  assert.equal(seen.request.id, mr.id); assert.ok(seen.can.issue && !seen.can.plan);
+  assert.equal((await req('/v1/rituals/materials/view?id=' + o.id, priest.b)).status, 403);
   assert.equal(reserved.status, 200, reserved.text);
   const camLine = mr.lines.find(l => l.ingredientId === camphor.id)!, wickLine = mr.lines.find(l => l.ingredientId === wicks.id)!;
   const issue = (line: number, lotId: string, quantity: number, fields: Record<string, unknown> = {}, who = keeper.a) => req('/v1/rituals/materials/issue', who, { materialRequest: mr.id, line, storesLot: lotId, quantity, requestKey: w.next('rmi'), ...fields });

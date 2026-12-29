@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-29T13:24:23.886Z",
+ "ranAt": "2026-12-29T13:30:48.991Z",
  "results": [
   {
    "name": "S1 a ritual is planned with 6 places on sale",
@@ -47,8 +47,7 @@
   },
   {
    "name": "C1 the temple sees the beneficiary names on the ritual (private to the temple)",
-   "ok": false,
-   "info": "Skip to content Menu mytempleRitual dayTemple workspace Sri Vishnu Saraswathy TempleRituals administrator 2026-12-29 (IST)✓Module open· since 29 Dec· 2 steps still openMilestonesGBGopalakrishna BhatRituals administrator · Sri Vishnu Saraswathy TempleOrg chart × GBGopalakrishna BhatSri Vishnu Saraswa"
+   "ok": true
   },
   {
    "name": "C2 the priest's own page shows no sponsor or beneficiary",

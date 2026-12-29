@@ -860,6 +860,14 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Decision', kind: 'Review', anyOf: ['temple.operations.read'] },
     { label: 'Cancel if needed', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'temple.operations.read'] },
   ],
+  'Ritual materials': [
+    { label: 'Ask Stores', kind: 'Create', anyOf: ['ritual.schedule.propose'] },
+    { label: 'Reserve and issue', kind: 'Create', anyOf: ['stores.issue.record'] },
+    { label: 'Priest confirms', kind: 'Review', anyOf: ['ritual.fulfil'] },
+    { label: 'Used, wasted or returned', kind: 'Modify', anyOf: ['ritual.fulfil'] },
+    { label: 'Check returns', kind: 'Review', anyOf: ['stores.issue.record'] },
+    { label: 'Close', kind: 'Modify', anyOf: ['stores.issue.record', 'ritual.schedule.propose'] },
+  ],
   'Priest leave': [
     { label: 'Record leave', kind: 'Create', anyOf: ['ritual.schedule.propose'] },
     { label: 'Ask for a replacement', kind: 'Create', anyOf: ['ritual.schedule.propose'] },

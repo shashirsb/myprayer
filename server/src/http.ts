@@ -2452,7 +2452,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               ...(scope?.stateScope ? await access.roleHolders(session, scope.stateScope, ['deputy-commissioner'], scope.jurisdiction).catch(() => ({})) : {}) };
             { const m = await templeModulesPage(hospitality.moduleCatalogue, hospitality.templeIdentity, session, people, navReach()); return page(m.main, undefined, m.scripts); }
           }
-          const extraPeople = a === 'ritual-operations' || a === 'ritual-day' ? ritualPeople(await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({}))) : undefined;
+          const extraPeople = a === 'ritual-operations' || a === 'ritual-day' || a === 'ritual-materials' ? ritualPeople(await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({}))) : undefined;
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, extraPeople,
             a === 'identity-lifecycle' && !b ? await staffPeople(session, active.institution) : undefined);
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
@@ -3342,10 +3342,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/ministry/sanitation/temple') return respond(res, 200, await sn.ministryTemple(session, q.get('temple') ?? ''));
         return respond(res, 404, { error: 'not_found' });
       }
-      if (req.method === 'GET' && hospitality && (path === '/v1/rituals' || path === '/v1/rituals/occurrence' || path === '/v1/rituals/occurrence/bookings' || path === '/v1/rituals/prasada' || path === '/v1/rituals/leaves' || path === '/v1/rituals/series/pending' || path === '/v1/rituals/concessions' || path === '/v1/rituals/leave/affected' || path === '/v1/rituals/materials' || path === '/v1/rituals/series' || path === '/v1/ministry/rituals' || path === '/v1/ministry/rituals/temple' || path === '/v1/rituals/notifications' || path === '/v1/rituals/reconciliation' || path === '/v1/rituals/sources' || path === '/v1/rituals/source' || path === '/v1/rituals/qualifications')) {
+      if (req.method === 'GET' && hospitality && (path === '/v1/rituals' || path === '/v1/rituals/occurrence' || path === '/v1/rituals/occurrence/bookings' || path === '/v1/rituals/prasada' || path === '/v1/rituals/leaves' || path === '/v1/rituals/series/pending' || path === '/v1/rituals/concessions' || path === '/v1/rituals/leave/affected' || path === '/v1/rituals/materials' || path === '/v1/rituals/materials/view' || path === '/v1/rituals/series' || path === '/v1/ministry/rituals' || path === '/v1/ministry/rituals/temple' || path === '/v1/rituals/notifications' || path === '/v1/rituals/reconciliation' || path === '/v1/rituals/sources' || path === '/v1/rituals/source' || path === '/v1/rituals/qualifications')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         if (path === '/v1/rituals') { const { place: _place, ...v } = await hospitality.rituals.overview(session, { from: q.get('from') ?? undefined, days: q.get('days') ?? undefined }); return respond(res, 200, v); }
         if (path === '/v1/rituals/occurrence') return respond(res, 200, await hospitality.rituals.occurrence(session, q.get('id') ?? ''));
+        if (path === '/v1/rituals/materials/view') return respond(res, 200, await hospitality.ritualMaterials.view(session, q.get('id') ?? ''));
         if (path === '/v1/rituals/materials') return respond(res, 200, await hospitality.ritualMaterials.reconcile(session, q.get('id') ?? ''));
         if (path === '/v1/rituals/occurrence/bookings') return respond(res, 200, await hospitality.ritualLifecycle.bookingsOfOccurrence(session, q.get('id') ?? ''));
         if (path === '/v1/rituals/concessions') return respond(res, 200, await hospitality.ritualConcessions.list(session, q.get('occurrence') ?? undefined));

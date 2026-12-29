@@ -8,6 +8,7 @@ import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { form, hidden, input, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
+import { ritualMaterialsUrl } from './ritual-material-pages.ts';
 import { stateOf } from './ritual-prasada.ts';
 import { dayLabel, nameOf, noPeople } from './rituals-ux.ts';
 import type { RitualPeople } from './rituals-ux.ts';
@@ -88,7 +89,8 @@ export function occurrenceDrawer(x: Occ): Panel {
       input('quantity', 'Places', 'type="number" min="1" max="10" required') + input('beneficiary', 'Beneficiary (private to the temple)', 'required minlength="3" maxlength="80"') + input('receipt', 'Donation receipt number (sponsored only)', 'maxlength="64"') + reasonField(), 'Ask for places') : '')) : '';
   const grant = can && x.prasada && b.bookings.length ? section('Prasada with a seva booking', form('/v1/rituals/prasada/grant', 'prasada-grant', hidden('requestKey', key('gr')) + hidden('occurrence', o.id) + select('booking', 'Booking', b.bookings.filter(r => !prasadaBy.has(r.bookingId)).map(r => [r.bookingId, (r.receiptNumber ?? r.bookingId.slice(0, 8)) + ' · ' + r.quantity + ' place(s)'])) +
     input('offering', 'Seva-linked prasada item (id)', 'required maxlength="64"') + input('quantity', 'Quantity', 'type="number" min="1" max="50" required') + '<p class="consequence">Released after the ritual is performed for the booking. Included in the seva price: no extra income.</p>', 'Grant prasada')) : '';
-  const body = `<p data-stage="${e(stage)}">${stageChip(stage)} ${o.priestId ? e(nameOf(names, o.priestId)) : chip('no priest', 'warn')}${b.occurrence.slotId ? ' · ' + b.summary.confirmed + ' place(s) booked' : ' · counter only'}</p>` + stageForm + resolveExc + openForm +
+  const materialsLink = `<p><a data-materials-link href="${e(ritualMaterialsUrl(o.id))}">Materials for this ritual</a></p>`;
+  const body = materialsLink + `<p data-stage="${e(stage)}">${stageChip(stage)} ${o.priestId ? e(nameOf(names, o.priestId)) : chip('no priest', 'warn')}${b.occurrence.slotId ? ' · ' + b.summary.confirmed + ' place(s) booked' : ' · counter only'}</p>` + stageForm + resolveExc + openForm +
     section('Bookings', table({ caption: 'Bookings', head: ['Booking', 'Places', 'What happened', 'Prasada', ''], numeric: [1], attrs: 'data-bookings', rows, empty: 'No booking is attached to this ritual.' }) +
       (b.movedIn.length ? `<p data-moved-in>${b.movedIn.length} booking(s) moved here by the devotee's agreement.</p>` : '')) + grant + concessions;
   return drawer({ id: 'page-title', title: o.number + ' · ' + o.itemName, subtitle: o.day + ' ' + o.start + '–' + o.end + ' IST', close: ritualDayUrl, back: ritualDayUrl, backLabel: 'Ritual day', body });
