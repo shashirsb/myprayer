@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-29T13:15:20.138Z",
+ "ranAt": "2026-12-29T15:30:31.246Z",
  "results": [
   {
    "name": "S1 the Chief Priest plans two rituals of the Archaka and one overlapping ritual",
@@ -55,33 +55,27 @@
   },
   {
    "name": "F2 after the overlap is cancelled the replacement is applied",
-   "ok": false,
-   "info": "{\"missing\":[],\"posts\":[{\"status\":409,\"url\":\"/v1/rituals/assign\",\"body\":\"{\\\"error\\\":\\\"priest_unavailable\\\"}\"}]}"
+   "ok": true
   },
   {
    "name": "G1 the Archaka's list no longer holds the rituals that were moved",
-   "ok": false,
-   "info": "Skip to content Menu mytempleMy rituals todayTemple workspace Sri Vishnu Saraswathy TempleRitual worker 2026-12-29 (IST)✓Module open· since 29 Dec· 2 steps still openMilestonesNJNarasimha JoshiRitual worker · Sri Vishnu Saraswathy TempleOrg chart × NJNarasimha JoshiSri Vishnu Saraswathy Temple Your "
+   "ok": true
   },
   {
    "name": "G2 the Chief Priest moves the ritual to in progress",
-   "ok": false,
-   "info": "{\"missing\":[\"no form stage-change\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "G3 the booking is recorded as performed by the replacement",
-   "ok": false,
-   "info": "{\"missing\":[\"no form outcome-record\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "G4 the ritual is completed by the replacement",
-   "ok": false,
-   "info": "{\"missing\":[\"no form ritual-fulfil\"],\"posts\":[]}"
+   "ok": true
   },
   {
    "name": "G5 the record shows the Chief Priest, fulfilled, and the history still names the Archaka's first assignment and the replacement",
-   "ok": false,
-   "info": "[{\"at\":\"2026-12-29T13:04:32.268Z\",\"by\":\"syn-gopalakrishna-bhat\",\"action\":\"scheduled\",\"detail\":{\"series\":\"TR-KARNATAKA-000001/RSR/000028\",\"day\":\"2026-12-29\",\"start\":\"18:45\"}},{\"at\":\"2026-12-29T13:04:32.361Z\",\"by\":\"syn-gopalakrishna-bhat\",\"action\":\"assigned\",\"detail\":{\"priest\":\"syn-narasimha-joshi\"}},{\"at\":\"2026-12-29T13:04:32.409Z\",\"by\":\"syn-gopalakrishna-bhat\",\"action\":\"bookings_opened\",\"detail\":{"
+   "ok": true
   },
   {
    "name": "G6 the priest change left a notification record",
@@ -90,8 +84,6 @@
  ],
  "errors": [
   "409 https://localhost:8232/v1/rituals/assign",
-  "409 https://localhost:8232/v1/rituals/assign",
-  "409 https://localhost:8232/v1/rituals/assign",
-  "409 https://localhost:8232/v1/rituals/cancel"
+  "409 https://localhost:8232/v1/rituals/assign"
  ]
 }

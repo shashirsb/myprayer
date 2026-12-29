@@ -6,7 +6,7 @@ import { launch, as, text, wait, base, shot as shot0, mkCheck, go, watch, errs, 
 import { MongoClient } from 'mongodb';
 const check = mkCheck('p8j5'); const shot = (p, n) => shot0(p, 'p8j5-' + n);
 const posts = []; const b = await launch();
-const chief = await as(b, 'chief', errs), arch = await as(b, 'archaka', errs), eo = await as(b, 'eo', errs), lak = await as(b, 'lakshmi', errs);
+let chief = await as(b, 'chief', errs); const arch = await as(b, 'archaka', errs), eo = await as(b, 'eo', errs), lak = await as(b, 'lakshmi', errs);
 for (const p of [chief, arch, eo, lak]) watch(p, posts);
 const sfx = Date.now().toString(36).slice(-5), K = n => `p8j5-${sfx}-${n}-0001`;
 const client = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true'); const db = client.db('myprayer_local_redteam');
@@ -76,6 +76,7 @@ check('F2 after the overlap is cancelled the replacement is applied', okPost(r, 
 await go(arch, '/temple/ritual-day'); const at = await fullText(arch);
 check('G1 the Archaka\'s list no longer holds the rituals that were moved', !at.includes(o1.number) && !at.includes(o2.number), at.slice(0, 300));
 const waitMs = startsAt - Date.now() + 3000; if (waitMs > 0) await wait(waitMs);
+chief = await as(b, 'chief', errs); watch(chief, posts);   // the wait outlasts the idle limit: a priest signs in again at the shrine
 await go(chief, '/temple/ritual-day/' + o1.id); 
 r = await submitForm(chief, posts, 'stage-change', { to: 'in_progress' }); check('G2 the Chief Priest moves the ritual to in progress', okPost(r, /rituals\/stage/), JSON.stringify(r).slice(0, 250));
 await go(chief, '/temple/ritual-day/' + o1.id);
