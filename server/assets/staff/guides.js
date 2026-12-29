@@ -150,8 +150,10 @@ export const stories = {
   'Ritual materials': [
     ['The ritual lead asks Stores for the standard materials of this ritual.', 'Asked of Stores'],
     ['The storekeeper reserves the stock and issues it from a lot to the assigned priest.', 'Reserved · Issued'],
-    ['The priest confirms what arrived, then records what was used, wasted or returned.', 'Received · Used 1,000 g'],
-    ['The storekeeper checks a return. The request closes when every issued quantity is explained.', 'Return checked · Closed']],
+    ['The priest confirms what arrived.', 'Received'],
+    ['The priest records what was used, wasted or returned.', 'Used 1,000 g'],
+    ['The storekeeper checks a return.', 'Return checked'],
+    ['The request closes when every issued quantity is explained.', 'Closed']],
   'Priest leave': [
     ['Record the days of leave and a short reason. The priest cannot be given another ritual on those days.', 'Fever · 11 to 12 January'],
     ['For each affected ritual, ask for a qualified replacement who is free at that time.', 'Replacement chosen · Waiting for approval'],
