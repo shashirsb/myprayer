@@ -24,11 +24,19 @@ Branch `red-team/phase8-calendar-and-rituals` from main `716311f`. One PR, no de
 ## Defects found and fixed
 See `DEFECT-REGISTER.md`.
 
+## Added in the final rounds (ChatGPT's list)
+- **Public deity home booking page** (EN/KN, phone, tariff and payment at the temple, cutoff, suspension, isolation, no needless identity). **Limitation: payment for a deity visit is taken at the temple; there is no online capture for it.**
+- **Complimentary value is derived from the approved tariff** at authorisation (no typed value); the tariff version is kept; concessions are reported apart from revenue. An EO's own request is approved by the governed sole-officer policy, marked as the EO's own (DD-123).
+- **Ritual materials page** for the priest, Storekeeper and Chief Priest on the Phase 7 ledger; the kitchen issue path refuses ritual requests so stock cannot move twice.
+- **Browser journeys 4 to 13** on the golden temple: 4 deity booking, 5 priest substitution, 6 sponsored seva with a Fund Collection donation, 7 materials, 8 seva-linked prasada, 9 online booking on a phone with payment failure, concurrency and refund, 10 recurrence boundaries, 11 suspension and role-bound decisions, 12 first look per role (phone tap targets), 13 hard server kill during fulfilment and payment.
+- **Replay harness**: a planned-service-window guard (refuses to start outside 06:30 to 23:00 IST and needs 115 minutes), no automatic retry, and per-journey logs kept in `evidence/logs/`.
+
+## Deviations and objects left on the golden (disclosed)
+- The substitution journey (5) runs on the golden, which already has two qualified priests, not on a disposable temple. Replacement of an EO for ritual decisions is not repeated on a disposable temple: Phase 7 journey 20 and the `eo-replacement` test cover the mechanism, ritual decisions are role-bound, and journey 11 covers suspension and role-bound decisions.
+- Test objects left on the golden: deities from journey 4, a synthetic seva-linked prasada item and serving time from journey 8, and online booking enabled for Abhisheka (journey 9). They are synthetic and named as such.
+- The Storekeeper's menu has no Calendar & Rituals entry; the ritual materials page is reached from the Stores ledger card and the ritual day page.
+
 ## Honest gaps
-- **No public deity booking page.** Online eligibility exists and is governed; booking is at the desk until the department wants the page (DD-119).
-- **Ticket value of free places is typed by the proposer**, not read from the tariff, for reporting only.
 - **No temple-wide default cutoff**; each ritual sets its own (DD-118).
-- Priest **substitution and the leave-affected view are covered by unit tests and the page, not by a browser journey** (the golden has one priest, the Archaka; a second would change the approved people count).
-- Seva-linked prasada is covered by unit tests; no browser journey of it (it needs a Phase 6 seva-linked offering).
 - Official sources: Kukke, Udupi, Dharmasthala, Guruvayur and the Karnataka portal gave no readable rules; every rule is a configurable temple policy marked provisional.
 - **Harness limitation:** Phase 6 journey 15 checks a prasada service window and fails when the container clock is past the kitchen's service hours (it was IST midnight). Later Phase 7 journeys that depend on it then fail too. The final replay must start in IST daytime.

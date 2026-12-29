@@ -9,3 +9,13 @@ Browser journeys: puppeteer, headless Chrome, real MongoDB, signed in as the rea
 | 3 | All 22 reports open, CSV, Kannada, reconciliation to stored records, access (DC, worker), 44 PDFs | 14/15 on the first run (wrong page for the DC dashboard, corrected) |
 
 Unit and API tests added: `ritual-lifecycle`, `ritual-materials`, `ritual-prasada`, `ritual-leave`, `ritual-concessions`, `ritual-cutoff`, `deity-online`, `ritual-series`, `ritual-exception`, `ritual-day-page`, `ritual-reports`.
+| 4 | Public deity home booking on a phone (EN/KN), staff offer a deity online, EO and DC approvals | see `evidence/journey4-report.json` |
+| 5 | Priest leave and substitution with confirmed bookings, EO decides, history kept | see `evidence/journey5-report.json` |
+| 6 | Sponsored seva with a Fund Collection donation, named and anonymous, reschedule, no duplicate revenue | 19/19 |
+| 7 | Ritual materials: plan, reserve, issue, acknowledge, consume, waste, return, verify, close; kitchen path refused | 35/35 |
+| 8 | Seva-linked prasada: offering, proxy collection, release, refund, stock | see `evidence/journey8-report.json` |
+| 9 | Online ritual booking on a phone: payment failure, last-place race, cancellation and refund | 19/19 |
+| 10 | Recurrence boundaries and series rejection | 16/16 |
+| 11 | Suspension and role-bound decisions | 14/14 |
+| 12 | First look per role, 390 px phone tap targets | 21/21 |
+| 13 | Server killed during fulfilment and payment; repeats move nothing twice | 11/11 |
