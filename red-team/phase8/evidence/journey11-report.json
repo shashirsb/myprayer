@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-30T16:50:57.791Z",
+ "ranAt": "2026-12-30T18:26:27.221Z",
  "results": [
   {
    "name": "A1 before the suspension the Archaka sees his ritual work",
@@ -67,10 +67,10 @@
   "403 https://localhost:8232/v1/rituals/series/decide",
   "403 https://localhost:8232/v1/rituals/substitution/decide",
   "403 https://localhost:8232/v1/rituals/concession/decide",
-  "404 https://localhost:8232/v1/rituals/concession?occurrence=4fa56155-fb91-4047-b5fc-e90e42583d32",
-  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=4fa56155-fb91-4047-b5fc-e90e42583d32",
-  "403 https://localhost:8232/v1/rituals/concessions?occurrence=4fa56155-fb91-4047-b5fc-e90e42583d32",
-  "403 https://localhost:8232/v1/rituals/occurrence?id=4fa56155-fb91-4047-b5fc-e90e42583d32",
+  "404 https://localhost:8232/v1/rituals/concession?occurrence=97407fa4-58a7-409c-8316-04ca1cea503f",
+  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=97407fa4-58a7-409c-8316-04ca1cea503f",
+  "403 https://localhost:8232/v1/rituals/concessions?occurrence=97407fa4-58a7-409c-8316-04ca1cea503f",
+  "403 https://localhost:8232/v1/rituals/occurrence?id=97407fa4-58a7-409c-8316-04ca1cea503f",
   "403 https://localhost:8232/v1/rituals/leaves",
   "404 https://localhost:8232/temple/ritual-reports"
  ]

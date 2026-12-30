@@ -1,12 +1,12 @@
 {
- "ranAt": "2026-12-30T14:17:31.688Z",
+ "ranAt": "2026-12-30T18:24:03.955Z",
  "results": [
   {
    "name": "R1 all twenty-two reports open in the browser, download as CSV and show Kannada",
    "ok": true
   },
   {
-   "name": "R2 the calendar report lists exactly the rituals in the period (5 rows)",
+   "name": "R2 the calendar report lists exactly the rituals in the period (29 rows)",
    "ok": true
   },
   {
