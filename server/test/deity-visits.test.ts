@@ -124,6 +124,10 @@ test('cancel frees the days; a paid visit is refunded only when the EO approves,
   const d = await deity();
   const v = (await w.ok(book(d.id), 201)).visit;
   assert.equal((await req('/v1/deity-visits/cancel', priest.a, { visit: v.id, reason: 'Devotee changed the date' })).status, 403, 'a priest does not cancel');
+  // A request that names another temple than the one the person works in is refused outright, never done at the working temple.
+  const forged = await req('/v1/deity-visits/cancel', admin.a, { visit: v.id, reason: 'Devotee changed the date', institution: 'kar-tm999999' });
+  assert.equal(forged.status, 409); assert.equal(forged.json().error, 'temple_mismatch');
+  assert.equal((await req('/v1/rituals/occurrences', admin.a, { temple: 'kar-tm999999' })).status, 409);
   const c = (await w.ok(req('/v1/deity-visits/cancel', admin.a, { visit: v.id, reason: 'Devotee changed the date' }), 200)).visit;
   assert.equal(c.cancel.refund.status, 'pending');
   assert.equal(c.cancel.refund.amountMinor, 450000);
