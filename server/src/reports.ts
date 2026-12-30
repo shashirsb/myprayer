@@ -447,6 +447,18 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       store.find('ritualOccurrences', inst, sourceLimit), store.find('ritualSeries', inst, sourceLimit), store.find('ritualBookingOutcomes', inst, sourceLimit), store.find('ritualPrasadaEntitlements', inst, sourceLimit),
       store.find('ritualLeaves', inst, sourceLimit), store.find('ritualSubstitutions', inst, sourceLimit), store.find('ritualConcessions', inst, sourceLimit), store.find('ritualQualifications', inst, 5000), store.find('ritualSevaProfiles', inst, 2000),
       store.find('deityHomeDeities', inst, 1000), store.find('deityHomeVisits', inst, sourceLimit), store.find('ritualMaterialProfiles', inst, 2000), store.find('ritualMaterialIssues', inst, sourceLimit)]);
+    // With Stores active the ritual's materials are issued on the Phase 7 ledger (storeIssues, destination 'ritual'), not in the earlier lot counter: both are read, so the reconciliation never misses a movement.
+    const ledgerIssues = (await store.find('storeIssues', inst, sourceLimit)).filter(i => i.destination === 'ritual' && i.occurrenceId);
+    if (ledgerIssues.length) {
+      const reqs = (await store.find('materialRequests', inst, sourceLimit)).filter(r => r.ritual);
+      for (const i of ledgerIssues) {
+        const occ = occurrences.find(o => o.id === i.occurrenceId); if (!occ) continue;
+        const standard = materialProfiles.find(p => p.itemId === occ.itemId)?.materials.find(m => m.ingredientId === i.ingredientId)?.perPerformance ?? 0;
+        const asked = reqs.find(r => r.ritual?.occurrenceId === occ.id)?.lines.find(l => l.ingredientId === i.ingredientId)?.required ?? standard;
+        materialIssues.push({ id: i.id, institution: i.institution, number: i.number, requestKey: i.requestKey, fingerprint: i.fingerprint, occurrenceId: occ.id, occurrenceNumber: occ.number, itemId: occ.itemId, ingredientId: i.ingredientId, name: i.ingredientName, unit: i.unit,
+          storesLotId: i.storesLotId, supplierLot: i.supplierLot, location: i.location ?? 'main', quantity: i.quantity, standardQty: standard || asked, overStandard: i.quantity > (standard || asked), issuedBy: i.issuedBy, issuedRole: '', issuedAt: i.issuedAt });
+      }
+    }
     const orders: Record<string, RitualOrderLine[]> = {}, refunds: RitualReportData['refunds'] = [];
     const link = options.ritualBookings;
     if (link) {
@@ -455,8 +467,10 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
         const found = await link.affected({ institution: t.id, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id }).catch(() => null);
         if (found?.orders.length) orders[o.id] = found.orders.map(x => ({ orderId: x.orderId, ...(x.receiptNumber ? { receiptNumber: x.receiptNumber } : {}), amountMinor: x.amountMinor, status: x.status, ...(x.refundId ? { refundId: x.refundId } : {}) }));
       }
-      const withRefund = Object.values(orders).flat().filter(x => x.refundId || x.status === 'refunded').map(x => x.orderId);
-      if (withRefund.length) refunds.push(...await link.refunds(t.id, withRefund).catch(() => []));
+      // A refund that has been asked for but not yet decided leaves the order 'paid' with no refund link: it is looked up for every order, so the booking is not counted as paid and the refund shows (found by the report reconciliation journey).
+      const asked = Object.values(orders).flat().map(x => x.orderId);
+      if (asked.length) refunds.push(...await link.refunds(t.id, asked).catch(() => []));
+      for (const line of Object.values(orders).flat()) { const r = refunds.find(x => x.orderId === line.orderId); if (r && r.status !== 'rejected' && !line.refundId) line.refundId = r.refundId; }
     }
     const data: RitualReportData = { temple: { name: t.name, registryCode: t.registryCode }, from, to, generatedAt: at.toISOString(), today: istDay(at), occurrences, series, outcomes, entitlements, leaves, substitutions, concessions, qualifications, profiles, deities, visits,
       materialProfiles, materialIssues, orders, refunds, truncated: occurrences.length >= sourceLimit };

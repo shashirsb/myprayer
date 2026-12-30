@@ -1,0 +1,100 @@
+{
+ "ranAt": "2026-12-30T18:21:27.731Z",
+ "results": [
+  {
+   "name": "R-calendar the calendar report reconciles to the stored records: 29 rows = 29 stored rituals; paid bookings per row equal the stored paid orders",
+   "ok": true
+  },
+  {
+   "name": "R-series the series report reconciles to the stored records: 19 rows = 19 stored series, ritual counts equal",
+   "ok": true
+  },
+  {
+   "name": "R-deities the deities report reconciles to the stored records: 1 rows = 1 stored deities, rates equal",
+   "ok": true
+  },
+  {
+   "name": "R-visits the visits report reconciles to the stored records: 1 rows = 1 stored visits; total days 2 and amount ₹3,000.00 equal",
+   "ok": true
+  },
+  {
+   "name": "R-assignment the assignment report reconciles to the stored records: 29 rows = 29 rituals; \"not assigned\" exactly where no priest is stored",
+   "ok": true
+  },
+  {
+   "name": "R-qualification the qualification report reconciles to the stored records: 0 rows = 0 stored qualifications",
+   "ok": true
+  },
+  {
+   "name": "R-leave the leave report reconciles to the stored records: 4 rows = 2 leaves + 2 replacements",
+   "ok": true
+  },
+  {
+   "name": "R-reservation the reservation report reconciles to the stored records: 9 rows = 9 rituals with bookings; sold and limit equal the stored orders and capacity",
+   "ok": true
+  },
+  {
+   "name": "R-completion the completion report reconciles to the stored records: 9 rows; performed, on behalf, absent and not performed equal the 7 stored outcomes",
+   "ok": true
+  },
+  {
+   "name": "R-unfulfilled the unfulfilled report reconciles to the stored records: 3 rows = 3 stored absent or not-performed outcomes, places equal",
+   "ok": true
+  },
+  {
+   "name": "R-sponsored the sponsored report reconciles to the stored records: 2 rows = 2 stored; approved places 3 and ticket value ₹1,500.00 equal; income ₹0.00",
+   "ok": true
+  },
+  {
+   "name": "R-complimentary the complimentary report reconciles to the stored records: 1 rows = 1 stored; approved places 2 and ticket value ₹1,000.00 equal; income ₹0.00",
+   "ok": true
+  },
+  {
+   "name": "R-sankalpa the sankalpa report reconciles to the stored records: 1 rows = 1 stored paid bookings that carry sankalpa details",
+   "ok": true
+  },
+  {
+   "name": "R-requirements the requirements report reconciles to the stored records: 1 rows = 1 stored seva profiles (one row per material, or one empty row)",
+   "ok": true
+  },
+  {
+   "name": "R-reconciliation the reconciliation report reconciles to the stored records: 2 rows = 2 ledger issues + 0 earlier issues, quantities equal",
+   "ok": true
+  },
+  {
+   "name": "R-prasada the prasada report reconciles to the stored records: 5 rows = 5 stored entitlements; granted and collected equal",
+   "ok": true
+  },
+  {
+   "name": "R-exceptions the exceptions report reconciles to the stored records: 1 rows = 1 stored rituals that were stopped; settled bookings equal",
+   "ok": true
+  },
+  {
+   "name": "R-revenue the revenue report reconciles to the stored records: total 6 paid bookings = 6; ₹3,000.00 and refunded ₹23,500.00 equal the stored orders",
+   "ok": true
+  },
+  {
+   "name": "R-refunds the refunds report reconciles to the stored records: 8 rows = 8 stored refunds; total ₹8,500.00 equal",
+   "ok": true
+  },
+  {
+   "name": "R-cancellations the cancellations report reconciles to the stored records: 22 rows = 22 stored cancelled rituals",
+   "ok": true
+  },
+  {
+   "name": "R-waiting the waiting report reconciles to the stored records: 0 rows = 0 series + 0 replacements + 0 places waiting",
+   "ok": true
+  },
+  {
+   "name": "R-ministry the ministry report reconciles to the stored records: all 12 measures equal the stored records",
+   "ok": true
+  },
+  {
+   "name": "R-all twenty-two reports were reconciled one by one (22 comparisons recorded)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/rituals/qualifications"
+ ]
+}

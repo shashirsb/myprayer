@@ -88,6 +88,14 @@ test('cancellation → seva slot closed → refund requests for paid bookings �
   const financePage = await h.request('/temple/rituals/notifications', w.finance);
   assert.equal(financePage.status, 200); assert.match(financePage.text, /data-notification="refund_review:/);
   assert.equal((await h.request('/temple/rituals', w.finance)).status, 404, 'the calendar itself stays closed to refund approvers');
+  // The reports agree with the refund workflow while the refunds still wait: the three asked bookings are not counted as paid and the refunds report lists each (found by the report reconciliation journey).
+  const eoSession = await h.signIn(demoLogin, 'executive-officer@temple-a');
+  const reportRows = async (kind: string) => (await h.request(`/temple/ritual-reports?kind=${kind}&from=${w.day(0)}&to=${w.day(10)}&format=csv`, eoSession)).text.replace(/^\ufeff/, '').trim().split(/\r\n/).slice(2);
+  const refundRows = (await reportRows('refunds')).filter(r => !r.startsWith('"Total"'));
+  assert.equal(refundRows.length, 3, refundRows.join('\n'));
+  assert.ok((await reportRows('refunds')).some(r => r.startsWith('"Total"') && r.includes(((one.amountMinor + two.amountMinor + early.amountMinor) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 }))));
+  const calendarRow = (await reportRows('calendar')).find(r => r.includes(o.number))!;
+  assert.match(calendarRow, /"0"$/, 'asked refunds are not counted as paid bookings: ' + calendarRow);
   // Reconciliation before approval: everything accounted for, waiting for refunds.
   let rec = (await h.request('/v1/rituals/reconciliation', w.lead.a)).json();
   assert.equal(rec.rows.length, 1); assert.equal(rec.rows[0].reconciled, false); assert.deepEqual(rec.rows[0].exceptions, []);

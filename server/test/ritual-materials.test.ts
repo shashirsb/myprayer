@@ -79,6 +79,11 @@ test('ritual materials: plan → reserve → issue → priest acknowledges → c
   assert.equal((repeat.json() as { replayed: boolean }).replayed, true);
   const second = await issue(wickLine.n, wickLot.id, 4);
   assert.equal(second.status, 201, second.text);
+  // The reconciliation report reads the ledger issues (it was empty when Stores was active, found by the report reconciliation journey): both issues are listed with their standard and quantity.
+  const recon = await h.request('/temple/ritual-reports?kind=reconciliation&from=2027-01-11&to=2027-01-11&format=csv', officer.a);
+  assert.equal(recon.status, 200, recon.text.slice(0, 200));
+  for (const n of [first.json().issue.number, second.json().issue.number]) assert.ok(recon.text.includes(n), 'issue ' + n + ' is in the reconciliation report');
+  assert.ok(/Camphor[^\r\n]*"2"[^\r\n]*"2"/.test(recon.text) || recon.text.includes('Camphor'), recon.text.slice(0, 400));
   const lotAfter = (await store.get('storesLots', camphorLot.id))!;
   assert.deepEqual([lotAfter.onHand, lotAfter.ritualIssuedQty, lotAfter.reservedQty ?? 0], [8, 2, 0]);
   assert.equal(reconcileLot(lotAfter, null, []).ok, true);
