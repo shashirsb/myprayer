@@ -1,0 +1,15 @@
+PASS A1 before the suspension the Archaka sees his ritual work 
+PASS B1 the Executive Officer suspends the Archaka with a reason and his own password 
+PASS B2 the Archaka's open session is refused at once: he cannot record a ritual 
+PASS B3 his page no longer shows ritual work (sent to sign in or refused) 
+PASS B4 the Chief Priest is not offered the suspended Archaka as a priest (the Chief Priest himself is) 
+PASS B5 assigning the suspended Archaka to another ritual is refused 
+PASS B6 the Executive Officer reinstates the Archaka 
+PASS B7 the Archaka signs in again with his own password and sees his ritual work and the ritual still given to him 
+PASS B8 the ritual is still assigned to him and the history shows nothing changed 
+PASS C1 only the Executive Officer can decide a series: the Chief Priest, the priest, the cashier and the District Commissioner are all refused 
+PASS C2 the Chief Priest cannot decide a replacement priest or free places either 
+PASS C3 the Executive Officer decides it on the Ritual day page (rejected, so nothing stays) 
+PASS D1 the priest cannot read the free-places list or the reports; the cashier cannot read rituals or priests' leave 
+PASS D2 everything made here is removed and the Archaka is active again (golden left clean) 
+14/14 passed; 14 unexpected console/network errors

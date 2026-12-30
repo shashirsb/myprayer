@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-29T15:30:31.246Z",
+ "ranAt": "2026-12-30T15:30:29.565Z",
  "results": [
   {
    "name": "S1 the Chief Priest plans two rituals of the Archaka and one overlapping ritual",
@@ -84,6 +84,9 @@
  ],
  "errors": [
   "409 https://localhost:8232/v1/rituals/assign",
-  "409 https://localhost:8232/v1/rituals/assign"
+  "409 https://localhost:8232/v1/rituals/assign",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1"
  ]
 }

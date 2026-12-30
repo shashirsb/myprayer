@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-29T14:06:31.761Z",
+ "ranAt": "2026-12-30T15:33:19.490Z",
  "results": [
   {
    "name": "A1 the Chief Priest sets 1,500 g of rice as the standard material of Abhisheka",
@@ -153,6 +153,6 @@
   "409 https://localhost:8232/v1/rituals/materials/close",
   "403 https://localhost:8232/v1/ritual-ops/materials/issue",
   "409 https://localhost:8232/v1/stores/issues",
-  "403 https://localhost:8232/temple/ritual-materials/70f49162-957f-4113-98d3-f9885de968e5"
+  "403 https://localhost:8232/temple/ritual-materials/020b31f4-72a5-4c83-98d1-aa2cb4d0044c"
  ]
 }

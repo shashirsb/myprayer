@@ -1,0 +1,18 @@
+PASS A1 a daily series from 31 Dec to 4 Jan is created and waits for the Executive Officer 
+PASS A2 it has five consecutive days across the year end: 31 Dec, 1 Jan, 2 Jan, 3 Jan, 4 Jan 
+PASS A3 the series page names 31 December as Thursday and 1 January as Friday (IST calendar days) 
+PASS B1 asking for the same series again does not create a second set of rituals 
+PASS B2 a retry with the same request key returns the same series, nothing new 
+PASS C1 a weekly Friday series over the end of January gives 29 Jan, 5 Feb and 12 Feb 
+PASS D1 the Chief Priest declares 28 February a blackout day 
+PASS D2 the series over the end of February has 27 Feb, 1 Mar and 2 Mar (no 29 Feb in 2027) and skips 28 Feb for the blackout 
+PASS D3 the series page says 28 February was skipped because of the blackout 
+PASS E1 a series that starts in the past is refused 
+PASS E2 a series that runs past the 90-day horizon is refused 
+PASS E3 a series with too many rituals is refused 
+late 400 {"error":"ends_after_midnight"}
+PASS F1 a ritual that would run past midnight is refused (a ritual belongs to one calendar day) or stored with its real end 
+PASS G1 the Executive Officer rejects the test series one by one on the Ritual day page 
+PASS G2 no ritual of this journey is left scheduled (a rejected series cancels its rituals) 
+PASS G3 the blackout day is lifted (golden left clean) 
+16/16 passed; 5 unexpected console/network errors

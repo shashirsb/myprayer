@@ -1,0 +1,16 @@
+PASS R1 all twenty-two reports open in the browser, download as CSV and show Kannada 
+PASS R2 the calendar report lists exactly the rituals in the period (5 rows) 
+PASS R3 the revenue report has a total row and counts only paid bookings 
+PASS R4 complimentary places add no income and their beneficiary is not shown 
+PASS R5 no report other than the sankalpa list carries a sankalpa detail field 
+PASS R6 the Ministry summary lists counts and amounts only 
+PASS R7 the exception report shows the resolved exception with who raised and resolved it 
+PASS R8 the leave report lists the priest's leave 
+PASS A1 the District Commissioner cannot open a temple's report page 
+PASS A2 the District Commissioner reads the ritual dashboard line for the temple on the Ministry page 
+PASS A3 a counter worker cannot open the ritual reports 
+PASS A4 the Chief Priest uses the Ritual day page (the report pages are for the Executive Officer) 
+PASS A5 a period that ends before it starts is refused 
+PASS A6 an unknown report name falls back to the calendar, nothing breaks 
+PASS P1 forty-four PDFs (22 reports, English and Kannada) are written 
+15/15 passed; 4 unexpected console/network errors

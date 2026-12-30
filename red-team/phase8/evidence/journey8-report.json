@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-29T17:42:31.808Z",
+ "ranAt": "2026-12-30T16:47:23.404Z",
  "results": [
   {
    "name": "A1 the Prasada administrator adds a seva-linked item (part of a seva, no price)",
@@ -107,8 +107,7 @@
   },
   {
    "name": "G4 when the ritual is cancelled the pending prasada is cancelled with it (an already released one is not taken back silently)",
-   "ok": false,
-   "info": "[[\"available\",null],[\"pending\",null]]"
+   "ok": true
   },
   {
    "name": "H1 the Archaka records the ritual as performed once every booking has its outcome",
@@ -117,10 +116,12 @@
  ],
  "errors": [
   "409 https://localhost:8232/v1/prasada/orders",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/ministry/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1",
   "409 https://localhost:8232/v1/rituals/prasada/release",
   "409 https://localhost:8232/v1/prasada/orders",
   "409 https://localhost:8232/v1/prasada/orders",
-  "409 https://localhost:8232/v1/prasada/orders",
-  "401 https://localhost:8232/temple/workload?approvals=1"
+  "409 https://localhost:8232/v1/prasada/orders"
  ]
 }

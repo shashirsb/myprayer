@@ -4,7 +4,7 @@
    "Ritual calendar",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Ritual",
@@ -18,7 +18,7 @@
   [
    "TR-KARNATAKA-000001/RIT/000001",
    "Abhisheka",
-   "2026-12-29 16:30",
+   "2026-12-30 19:45",
    "in progress",
    "Narasimha Joshi",
    "open",
@@ -27,7 +27,7 @@
   [
    "TR-KARNATAKA-000001/RIT/000002",
    "Abhisheka",
-   "2027-01-29 08:10",
+   "2027-02-18 07:20",
    "scheduled",
    "Narasimha Joshi",
    "open",
@@ -36,7 +36,7 @@
   [
    "TR-KARNATAKA-000001/RIT/000003",
    "Abhisheka",
-   "2027-03-02 10:30",
+   "2027-03-14 07:35",
    "scheduled",
    "not assigned",
    "counter only",
@@ -45,7 +45,7 @@
   [
    "TR-KARNATAKA-000001/RIT/000004",
    "Abhisheka",
-   "2027-03-20 08:30",
+   "2027-03-20 06:20",
    "scheduled",
    "not assigned",
    "open",
@@ -54,7 +54,7 @@
   [
    "TR-KARNATAKA-000001/RIT/000005",
    "Abhisheka",
-   "2027-03-21 08:30",
+   "2027-03-21 06:20",
    "scheduled",
    "not assigned",
    "counter only",
@@ -66,7 +66,7 @@
    "Recurring series",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Series",
@@ -83,8 +83,8 @@
    "TR-KARNATAKA-000001/RSR/000001",
    "Abhisheka",
    "once",
-   "2026-12-29",
-   "2026-12-29",
+   "2026-12-30",
+   "2026-12-30",
    "1",
    "not needed",
    "",
@@ -94,8 +94,8 @@
    "TR-KARNATAKA-000001/RSR/000002",
    "Abhisheka",
    "once",
-   "2027-01-29",
-   "2027-01-29",
+   "2027-02-18",
+   "2027-02-18",
    "1",
    "not needed",
    "",
@@ -105,8 +105,8 @@
    "TR-KARNATAKA-000001/RSR/000003",
    "Abhisheka",
    "once",
-   "2027-03-02",
-   "2027-03-02",
+   "2027-03-14",
+   "2027-03-14",
    "1",
    "not needed",
    "",
@@ -129,7 +129,7 @@
    "Deity register",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Deity",
@@ -145,7 +145,7 @@
    "Deity home visits",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Visit",
@@ -173,7 +173,7 @@
    "Priest assignment",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Ritual",
@@ -184,35 +184,35 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000001",
-   "2026-12-29 16:30",
+   "2026-12-30 19:45",
    "Narasimha Joshi",
    "Gopalakrishna Bhat",
    ""
   ],
   [
    "TR-KARNATAKA-000001/RIT/000002",
-   "2027-01-29 08:10",
+   "2027-02-18 07:20",
    "Narasimha Joshi",
    "Gopalakrishna Bhat",
    ""
   ],
   [
    "TR-KARNATAKA-000001/RIT/000003",
-   "2027-03-02 10:30",
+   "2027-03-14 07:35",
    "not assigned",
    "",
    ""
   ],
   [
    "TR-KARNATAKA-000001/RIT/000004",
-   "2027-03-20 08:30",
+   "2027-03-20 06:20",
    "not assigned",
    "",
    ""
   ],
   [
    "TR-KARNATAKA-000001/RIT/000005",
-   "2027-03-21 08:30",
+   "2027-03-21 06:20",
    "not assigned",
    "",
    ""
@@ -223,7 +223,7 @@
    "Priest qualification",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Priest",
@@ -240,7 +240,7 @@
    "Priest leave and substitution",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Reference",
@@ -254,8 +254,8 @@
   [
    "TR-KARNATAKA-000001/RLV/000001",
    "Narasimha Joshi",
-   "2027-03-02",
-   "2027-03-03",
+   "2027-03-14",
+   "2027-03-15",
    "Leave",
    "recorded",
    ""
@@ -266,7 +266,7 @@
    "Reservations",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Ritual",
@@ -279,7 +279,7 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000001",
-   "2026-12-29 16:30",
+   "2026-12-30 19:45",
    "4",
    "3",
    "0",
@@ -288,7 +288,7 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000002",
-   "2027-01-29 08:10",
+   "2027-02-18 07:20",
    "6",
    "1",
    "2",
@@ -297,7 +297,7 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000004",
-   "2027-03-20 08:30",
+   "2027-03-20 06:20",
    "3",
    "0",
    "0",
@@ -310,7 +310,7 @@
    "Completion",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Ritual",
@@ -324,7 +324,7 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000001",
-   "2026-12-29 16:30",
+   "2026-12-30 19:45",
    "in progress",
    "1",
    "0",
@@ -334,7 +334,7 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000002",
-   "2027-01-29 08:10",
+   "2027-02-18 07:20",
    "scheduled",
    "0",
    "0",
@@ -344,7 +344,7 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000004",
-   "2027-03-20 08:30",
+   "2027-03-20 06:20",
    "scheduled",
    "0",
    "0",
@@ -358,7 +358,7 @@
    "Unfulfilled and absent",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Ritual",
@@ -370,7 +370,7 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000001",
-   "176b3b84",
+   "eec60f3a",
    "1",
    "absent",
    "not settled",
@@ -378,10 +378,10 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000002",
-   "95dac4f3",
+   "5b46142a",
    "1",
    "unfulfilled",
-   "refund 4ba81b75",
+   "refund 562192c7",
    "Refunded: Door repair, full refund (synthetic)"
   ]
  ],
@@ -390,7 +390,7 @@
    "Sponsored places",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Reference",
@@ -416,7 +416,7 @@
    "Complimentary places",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Reference",
@@ -451,7 +451,7 @@
    "Sankalpa list",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Receipt",
@@ -469,7 +469,7 @@
    "Material requirements",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Seva",
@@ -484,7 +484,7 @@
    "Material reconciliation",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Issue",
@@ -503,7 +503,7 @@
    "Seva prasada",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Entitlement",
@@ -521,7 +521,7 @@
    "Exceptions",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Ritual",
@@ -534,7 +534,7 @@
   ],
   [
    "TR-KARNATAKA-000001/RIT/000002",
-   "2027-01-29 08:10",
+   "2027-02-18 07:20",
    "Shrine door under repair (synthetic)",
    "Gopalakrishna Bhat",
    "Gopalakrishna Bhat",
@@ -547,7 +547,7 @@
    "Seva revenue",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Seva",
@@ -573,7 +573,7 @@
    "Refunds after disruption",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Ritual",
@@ -593,7 +593,7 @@
    "Cancelled rituals",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Ritual",
@@ -609,7 +609,7 @@
    "Decisions waiting",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Reference",
@@ -623,7 +623,7 @@
    "Ministry oversight",
    "Sri Vishnu Saraswathy Temple",
    "TR-KARNATAKA-000001",
-   "2026-12-29 to 2027-04-28"
+   "2026-12-30 to 2027-04-29"
   ],
   [
    "Measure",

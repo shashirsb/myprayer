@@ -1,0 +1,45 @@
+PASS A1 Abhisheka is enabled for online booking after administrator, Executive Officer and District Commissioner 
+PASS C1 the ritual appears on the public ticket page for its day with its places 
+PASS C2 booking one place gives a booking number and the time it is held 
+PASS C3 a failed payment says so in plain words and keeps the booking; no ticket exists 
+PASS C4 paying again works and shows the ticket number 
+PASS C5 coming back with only the booking number and mobile number finds the paid booking 
+PASS C6 the Chief Priest sees the online booking on the ritual (1 place, not yet performed) 
+race page 0 Availability has changed. Check the date and choose another time or a smaller quantity. /  /  /  /  / 
+race page 1  / Your places are held. Pay before the time shown, or they go back for others.
+
+Booking number
+TR-KARNATAKA-000001/WEB/000002
+Status
+awaiting payment
+Offering
+Abhisheka
+Date
+2027-01-13
+Starts
+08:10
+Ends
+08:55
+Places
+1
+Paid places
+1
+Amount
+₹500.00
+Pay before
+30/12/2026, 10:28:28 pm
+Kind
+seva / Your 
+PASS D1 two devotees race for the last place: exactly one is booked, the other is told it is gone 
+PASS D2 the counter cannot sell the place the online devotee is holding 
+PASS E1 a duplicate payment confirmation (two at once) gives one ticket only 
+PASS E2 the ritual now has 3 paid places and none left on sale 
+PASS F1 the Chief Priest cancels the ritual that has paid online and counter bookings 
+PASS F2 the cancellation records its effect on every booking: the slot is closed and a refund is opened for each paid booking 
+PASS F3 the ritual page lists the paid bookings with their refund status 
+PASS F4 the devotee who paid online, coming back with the booking number, is told the ritual was cancelled and about the refund 
+PASS F5 the Chief Priest who cancelled cannot approve the refunds (an independent approver does) 
+PASS F5b the Workflow Verifier, who is neither the Chief Priest nor the Executive Officer, checks each refund request first 
+PASS F6 the Executive Officer approves and all three refunds complete through the payment adapter 
+PASS F7 the three orders are now refunded and their tickets no longer valid 
+19/19 passed; 3 unexpected console/network errors

@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-29T14:50:44.297Z",
+ "ranAt": "2026-12-30T16:52:04.166Z",
  "results": [
   {
    "name": "A chief /temple/ritual-day: plain words, no internal terms",
@@ -78,7 +78,7 @@
    "ok": true
   },
   {
-   "name": "C4 (no scheduled ritual of the Archaka now; the sentence is checked on the Chief Priest's ritual page)",
+   "name": "C4 an occurrence page opens with one plain sentence of where things stand",
    "ok": true
   },
   {

@@ -1,6 +1,16 @@
-[06:06:17] commit under test: 85bd0e7a88b1cab3ae973492594aee73aee35bdc (0 uncommitted changes under server/src and server/assets)
-[08:50:17] commit under test: 85bd0e7a88b1cab3ae973492594aee73aee35bdc (0 uncommitted changes under server/src and server/assets)
-[10:50:12] phase8/journey1: 12/12 passed; 1 unexpected console/network errors
-[11:00:53] phase8/journey2: 34/34 passed; 4 unexpected console/network errors
-[11:02:26] phase8/journey3: 15/15 passed; 4 unexpected console/network errors
-[11:02:26] DONE
+[12:04:49] service window ok: 17:34 IST, about 185 minutes needed
+[12:04:49] commit under test: ca392464c38d14de5e1e65344ea2d2727aa1435e (0 uncommitted changes under server/src and server/assets)
+[14:06:18] phase8/journey1: exit 0: 12/12 passed; 1 unexpected console/network errors
+[14:15:55] phase8/journey2: exit 0: 34/34 passed; 4 unexpected console/network errors
+[14:17:32] phase8/journey3: exit 0: 15/15 passed; 4 unexpected console/network errors
+[14:18:38] phase8/journey4: exit 0: 20/20 passed; 3 unexpected console/network errors
+[15:30:30] phase8/journey5: exit 0: 20/20 passed; 5 unexpected console/network errors
+[15:31:49] phase8/journey6: exit 0: 19/19 passed; 1 unexpected console/network errors
+[15:33:20] phase8/journey7: exit 0: 35/35 passed; 11 unexpected console/network errors
+[16:47:24] phase8/journey8: exit 0: 28/28 passed; 8 unexpected console/network errors
+[16:49:01] phase8/journey9: exit 0: 19/19 passed; 3 unexpected console/network errors
+[16:49:42] phase8/journey10: exit 0: 16/16 passed; 5 unexpected console/network errors
+[16:50:58] phase8/journey11: exit 0: 14/14 passed; 14 unexpected console/network errors
+[16:52:04] phase8/journey12: exit 0: 21/21 passed; 0 unexpected console/network errors
+[16:54:09] phase8/journey13: exit 0: 11/11 passed; 0 unexpected console/network errors
+[16:54:09] DONE

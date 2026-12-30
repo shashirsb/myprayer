@@ -1,0 +1,13 @@
+PASS B1 EO adds Gopalakrishna Bhat (rituals-administrator) 
+PASS B2 EO adds Gopalakrishna Bhat's photo 
+PASS B1 EO adds Narasimha Joshi (ritual-worker) 
+PASS B2 EO adds Narasimha Joshi's photo 
+PASS B3 the people page lists the Chief Priest and the Archaka (eleven people in all with the EO and the DC outside the temple list) 
+PASS B4 the Archaka (priest) signs in and is offered ritual work, not Users & Roles 
+PASS B5 the Archaka cannot open Users & Roles 
+PASS C1 the Chief Priest (Rituals administrator) asks to open Calendar & Rituals (goes to the EO) 
+PASS C2 EO approves and sends to the DC 
+PASS C3 the DC sees who asked (Gopalakrishna Bhat) and the EO approval 
+PASS C4 DC approves; Calendar & Rituals opens 
+PASS C5 the Chief Priest opens the Ritual day page 
+12/12 passed; 1 unexpected console/network errors
