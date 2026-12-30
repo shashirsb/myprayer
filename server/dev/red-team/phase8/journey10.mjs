@@ -18,17 +18,17 @@ for (const o of await db.collection('ritual_occurrences').find({ requestKey: /^p
 await clean();
 const mm = () => '06:' + String(10 + 5 * Math.floor(Math.random() * 9)).padStart(2, '0');
 // A. year end
-const tA = mm(); let r = await mk('A', { date: '2026-12-30', start: tA, repeat: 'daily', until: '2027-01-03' });
-check('A1 a daily series from 30 Dec to 3 Jan is created and waits for the Executive Officer', r.status === 201, JSON.stringify(r).slice(0, 300));
-check('A2 it has five consecutive days across the year end: 30 Dec, 31 Dec, 1 Jan, 2 Jan, 3 Jan', JSON.stringify(days(r.json)) === JSON.stringify(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']), JSON.stringify(days(r.json)));
+const tA = mm(); let r = await mk('A', { date: '2026-12-31', start: tA, repeat: 'daily', until: '2027-01-04' });
+check('A1 a daily series from 31 Dec to 4 Jan is created and waits for the Executive Officer', r.status === 201, JSON.stringify(r).slice(0, 300));
+check('A2 it has five consecutive days across the year end: 31 Dec, 1 Jan, 2 Jan, 3 Jan, 4 Jan', JSON.stringify(days(r.json)) === JSON.stringify(['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']), JSON.stringify(days(r.json)));
 const serA = r.json.series;
 await go(chief, '/temple/rituals/series/' + serA.id); await shot(chief, 'A-series'); let t = await fullText(chief);
 check('A3 the series page names 31 December as Thursday and 1 January as Friday (IST calendar days)', /31 Dec|2026-12-31/.test(t) && /1 Jan|2027-01-01/.test(t), t.slice(0, 500));
 // B. duplicates and retries
-const dup = await mk('B', { date: '2026-12-30', start: tA, repeat: 'daily', until: '2027-01-03' });
+const dup = await mk('B', { date: '2026-12-31', start: tA, repeat: 'daily', until: '2027-01-04' });
 const cnt = await db.collection('ritual_occurrences').countDocuments({ itemId: seva, day: { $in: ['2026-12-31', '2027-01-01'] }, start: tA, status: 'scheduled' });
 check('B1 asking for the same series again does not create a second set of rituals', cnt === 2 && (dup.status >= 400 || days(dup.json).length === 0 || (dup.json.series?.skipped ?? []).length >= 5), JSON.stringify([dup.status, cnt, JSON.stringify(dup.json).slice(0, 200)]));
-const again = await api(chief, '/v1/rituals/occurrences', { requestKey: K('A'), seva, durationMinutes: '30', date: '2026-12-30', start: tA, repeat: 'daily', until: '2027-01-03' });
+const again = await api(chief, '/v1/rituals/occurrences', { requestKey: K('A'), seva, durationMinutes: '30', date: '2026-12-31', start: tA, repeat: 'daily', until: '2027-01-04' });
 check('B2 a retry with the same request key returns the same series, nothing new', again.status < 300 && again.json.series?.number === serA.number && again.json.replayed === true, JSON.stringify(again).slice(0, 250));
 // C. month end, weekly
 r = await mk('C', { date: '2027-01-29', start: mm(), repeat: 'weekly', weekdays: [5], until: '2027-02-12' });

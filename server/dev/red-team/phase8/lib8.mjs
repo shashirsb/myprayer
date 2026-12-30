@@ -13,4 +13,4 @@ export const people8 = {
 };
 for (const [k, v] of Object.entries(people8)) { logins[k] = v.login; pw[k] = v.pass; }
 export const finish8 = async (b, name) => { writeFileSync(OUT8 + `evidence/${name}-report.json`, JSON.stringify({ ranAt: new Date().toISOString(), results, errors: errs.slice(0, 40) }, null, 1));
-  console.log(`${results.filter(x => x.ok).length}/${results.length} passed; ${errs.length} unexpected console/network errors`); await b.close(); };
+  console.log(`${results.filter(x => x.ok).length}/${results.length} passed; ${errs.length} unexpected console/network errors`); await b.close(); setTimeout(() => process.exit(0), 500); };   // a journey's open database connection must not keep the process alive (it held the replay for 70 minutes)

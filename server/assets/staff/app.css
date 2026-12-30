@@ -3891,3 +3891,4 @@ html[lang="kn"] .acc-page { font-family: "Noto Sans Kannada", system-ui, sans-se
 /* Phase 8 (Red Team, first-time-user journey): on a phone every stand-alone link and button is at least 40 px tall, so a priest at the shrine can touch it. */
 .tap{display:inline-flex;align-items:center;min-height:40px}
 @media (max-width:699px){body .task-layout>button,body .task-layout>a,body .crumb a,body .module-line a,body .skip{display:inline-flex!important;align-items:center;min-height:40px!important;height:auto!important}}
+@media (max-width:699px){body td a[data-opens-drawer],body .data-table td a{display:inline-flex!important;align-items:center;min-height:40px!important}}
