@@ -19,7 +19,7 @@ const plan = async (d, start, key) => must(await api(chief, '/v1/rituals/occurre
 const nowIst = new Date(Date.now() + 5.5 * 3600e3 + 8 * 60e3); const mins = Math.ceil((nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes()) / 5) * 5;
 let t0 = new Date(nowIst.getTime() + (mins - (nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes())) * 60e3);
 // A rerun within the same minutes finds the earlier run's slot: take the first free start.
-const busy = async t => (await db.collection('ritual_occurrences').find({ status: { $in: ['scheduled', 'fulfilled'] }, priestId: { $in: ['syn-narasimha-joshi', 'syn-gopalakrishna-bhat'] } }).toArray()).some(o => Math.abs(Date.parse(o.startsAt) - Date.parse(t.toISOString().slice(0, 10) + 'T' + t.toISOString().slice(11, 16) + ':00+05:30')) < 150 * 60e3);
+const busy = async t => (await db.collection('ritual_occurrences').find({ status: { $in: ['scheduled', 'fulfilled'] }, priestId: { $in: ['syn-narasimha-joshi', 'syn-gopalakrishna-bhat'] } }).toArray()).some(o => Math.abs(Date.parse(o.startsAt) - Date.parse(t.toISOString().slice(0, 10) + 'T' + t.toISOString().slice(11, 16) + ':00+05:30')) < 75 * 60e3);
 while (await busy(t0) || await db.collection('ticketing_slots').findOne({ itemId: seva, date: t0.toISOString().slice(0, 10), start: t0.toISOString().slice(11, 16) }) || await db.collection('ritual_occurrences').findOne({ itemId: seva, day: t0.toISOString().slice(0, 10), start: t0.toISOString().slice(11, 16), status: 'scheduled' })) t0 = new Date(t0.getTime() + 10 * 60e3);
 const dayStr = t0.toISOString().slice(0, 10), startStr = t0.toISOString().slice(11, 16);
 const startsAt = Date.parse(dayStr + 'T' + startStr + ':00+05:30');
