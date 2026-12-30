@@ -11,6 +11,7 @@ import type { Operation } from './fund-core.ts';
 import type { FundAccess } from './fund-core.ts';
 import { PUBLIC_ACTOR, devoteeCore, phonePattern } from './devotee-core.ts';
 import type { DevoteeOptions } from './devotee-core.ts';
+import { deityPaymentState } from './deity-visits.ts';
 import type { DeityVisits } from './deity-visits.ts';
 import { keyPattern } from './hospitality-core.ts';
 import type { HospitalityStore } from './hospitality-store.ts';
@@ -45,7 +46,7 @@ export function makePublicDeity(store: HospitalityStore, access: FundAccess, opt
       // Never take payment, a priest or any other staff field from the public page.
       const r = await deityVisits.bookAs(op, temple, place, { deity: body.deity, from: body.from, to: body.to, name: body.name, phone, address: body.address, occasion: body.occasion, requestKey: 'web-' + requestKey }, true);
       const v = r.visit;
-      return { id: v.id, number: v.number, status: v.status, deity: v.deityName, from: v.from, to: v.to, days: v.days.length, amountMinor: v.amountMinor, ...(v.holdUntil ? { holdUntil: v.holdUntil } : {}), replayed: r.replayed };
+      return { id: v.id, number: v.number, status: v.status, paymentStatus: deityPaymentState(v), ...(v.payment ? {} : { amountDueMinor: v.amountMinor }), deity: v.deityName, from: v.from, to: v.to, days: v.days.length, amountMinor: v.amountMinor, ...(v.holdUntil ? { holdUntil: v.holdUntil } : {}), replayed: r.replayed };
     },
     async status(code: string, body: Record<string, unknown>) {
       const action = 'ritual.deity.status.public';

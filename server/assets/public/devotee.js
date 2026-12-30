@@ -26,7 +26,7 @@ function body(form) {
 const labels = { persons: 'Persons', vehicleClass: 'Vehicle class', sponsorship: 'Sponsorship', instalment: 'Instalment', offerExpiresAt: 'Accept before', number: 'Booking number', status: 'Status', offering: 'Offering', date: 'Date', start: 'Starts', end: 'Ends', quantity: 'Places', paidCount: 'Paid places',
   amountMinor: 'Amount', expiresAt: 'Pay before', receiptNumber: 'Ticket number', reason: 'Reason', position: 'Place in the waitlist', token: 'Token', fund: 'Fund',
   nights: 'Nights', rooms: 'Rooms', coupons: 'Coupons', from: 'From', to: 'To', service: 'Service', callback: 'Payment', receipt: 'Receipt', instalments: 'Instalments', kind: 'Kind',
-  roomType: 'Room type', facility: 'Guest house', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', window: 'Time', paid: 'Paid', lateBy: 'Arriving by', upi: 'Pay by UPI', deity: 'Deity', days: 'Days', holdUntil: 'Held until' };
+  roomType: 'Room type', facility: 'Guest house', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', window: 'Time', paid: 'Paid', lateBy: 'Arriving by', upi: 'Pay by UPI', deity: 'Deity', days: 'Days', holdUntil: 'Held until', paymentStatus: 'Payment', amountDueMinor: 'Due at the temple', paymentNote: 'Note' };
 function render(box, result) {
   const dl = el('dl');
   const numberLabel = result.entry ? 'Waitlist number' : result.intent ? 'Payment reference' :
@@ -49,6 +49,7 @@ function render(box, result) {
   // Plain words for the three things a devotee most needs to be told: it failed, it is held, it ran out.
   const plain = result.callback && result.callback !== 'booked' && result.status === 'awaiting_payment' ? 'Payment did not go through. No money was taken. You can pay again below, or book again.' :
     result.status === 'awaiting_payment' && (result.booking || result.number) ? 'Your places are held. Pay before the time shown, or they go back for others.' :
+    result.paymentStatus === 'due_at_temple' ? 'Your days are held, but you have not paid yet. Pay at the temple counter before the held-until time, or the days are released.' :
     result.serviceCancelled ? 'The temple has cancelled this service. Your payment will be refunded in full; the temple will confirm the refund.' :
     result.status === 'expired' ? 'These places were not paid for in time and have been released. Please book again.' : '';
   if (plain) parts.unshift(el('p', plain, { 'data-plain-status': '', role: 'status', class: 'plain-status' }));

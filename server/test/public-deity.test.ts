@@ -75,19 +75,25 @@ test('public deity booking: only approved deities are offered; books through the
   // Own booking: number and the same mobile number.
   assert.equal((await pub('status', { number: v.number, phone: '9876500000' })).status, 404);
   const s = await pub('status', { number: v.number, phone: guest.phone });
-  assert.equal(s.status, 200); assert.equal(s.json().status, 'booked'); assert.equal(JSON.stringify(s.json()).includes('Temple Road'), false);
+  assert.equal(s.status, 200); assert.equal(s.json().status, 'booked');
+  // A held visit is a reservation, never shown as paid: the devotee sees what is outstanding.
+  assert.equal(s.json().paymentStatus, 'due_at_temple'); assert.equal(s.json().amountDueMinor, 300000); assert.match(s.json().paymentNote, /Not paid yet/);
+  assert.equal(v.paymentStatus, 'due_at_temple'); assert.equal(JSON.stringify(s.json()).includes('Temple Road'), false);
   assert.equal((await pub('status', { number: v.number, phone: guest.phone }, codeB)).status, 404);   // another temple cannot see it
   // The staff see it as an online booking; paid at the counter within the hold it is kept.
   await w.ok(req('/v1/deity-visits/pay', admin.a, { visit: v.id, payment: { mode: 'cash' } }), 200);
   h.advance(25 * 3_600_000); h.resetSessions(); h.advance(61_000);
   await h.hospitality.sweep();
   assert.equal((await pub('status', { number: v.number, phone: guest.phone })).json().status, 'paid');   // paid: not released
+  const paidView = (await pub('status', { number: v.number, phone: guest.phone })).json();
+  assert.equal(paidView.paymentStatus, 'paid'); assert.equal(paidView.amountDueMinor, undefined);
   // An unpaid one is released after the hold and the days are free again.
   const u = (await pub('book', asked({ from: w.day(5), to: w.day(5), phone: '9845099999' }))).json();
   assert.equal(u.status, 'booked');
   h.advance(25 * 3_600_000);
   await h.hospitality.sweep();
   assert.equal((await pub('status', { number: u.number, phone: '9845099999' })).json().status, 'cancelled');
+  assert.equal((await pub('status', { number: u.number, phone: '9845099999' })).json().paymentStatus, 'released_unpaid');   // no fictitious refund
   assert.equal((await info()).deities[0].takenDays.includes(w.day(5)), false);
   // The EO suspends: it disappears from the page and bookings are refused.
   h.resetSessions(); h.advance(61_000);

@@ -170,6 +170,14 @@ test('pages: desk, book, visit and deities render per role; every form posts to 
   const unpaid = (await w.ok(book(d.id, { from: w.day(6), to: w.day(6), payment: { mode: 'later' } }), 201)).visit;
   assert.equal((await x.h.once('/temple/deity-visits/visits/' + unpaid.id + '/receipt', admin.a)).location, '/temple/deity-visits/visits/' + unpaid.id);
   assert.doesNotMatch(await page('/temple/deity-visits/visits/' + unpaid.id, admin.a), /data-dhb-receipt/);
+  // Reservation is not payment: the unpaid visit says what is outstanding; the paid one links its receipt; an unpaid cancellation has no refund.
+  const unpaidPage = await page('/temple/deity-visits/visits/' + unpaid.id, admin.a);
+  assert.match(unpaidPage, /data-payment-state="due_at_temple"/); assert.match(unpaidPage, /outstanding\. This is a reservation, not a payment/);
+  const paidPage = await page('/temple/deity-visits/visits/' + v.id, admin.a);
+  assert.match(paidPage, /data-payment-state="paid"/); assert.match(paidPage, /data-receipt-number/);
+  await w.ok(req('/v1/deity-visits/cancel', admin.a, { visit: unpaid.id, reason: 'Devotee did not come to pay' }), 200);
+  const cancelledUnpaid = await page('/temple/deity-visits/visits/' + unpaid.id, admin.a);
+  assert.match(cancelledUnpaid, /data-payment-state="released_unpaid"/); assert.match(cancelledUnpaid, /data-no-refund/); assert.doesNotMatch(cancelledUnpaid, /Refund ₹/);
   const gone = (await w.ok(book(d.id, { from: w.day(8), to: w.day(8) }), 201)).visit;
   await w.ok(req('/v1/deity-visits/cancel', admin.a, { visit: gone.id, reason: 'Devotee changed the date' }), 200);
   assert.match(await page('/temple/deity-visits/visits/' + gone.id + '/receipt', admin.a), /CANCELLED · refund waiting for the Executive Officer/);

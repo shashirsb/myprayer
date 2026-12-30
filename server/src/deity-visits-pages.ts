@@ -2,6 +2,7 @@
 // next 14 days, Book a deity visit, one page per visit (pay, send out, bring back, cancel, refund), and Deities and day rates. Classic layout
 // in the accommodation page style (.acc-page). Presentation only: every button posts a server-checked endpoint (src/deity-visits.ts); a
 // refusal is shown beside the button.
+import { DEITY_PAYMENT_WORDS, deityPaymentState } from './deity-visits.ts';
 import type { DeityVisit, DeityVisits, HomeDeity } from './deity-visits.ts';
 import { drawer, escapeHtml as e } from './drawer.ts';
 import { rupees } from './fund-policy.ts';
@@ -44,7 +45,7 @@ const who = (people: People, id: string | undefined, me: string) => id ? nameOf(
 const priestsOf = (people: People) => [...new Map(['ritual-worker', 'ritual-lead', 'rituals-administrator'].flatMap(r => people[r] ?? []).filter(p => p.login).map(p => [p.login!, p.name])).entries()];
 
 export function visitWord(v: DeityVisit, today: string): { label: string; tone: 'ok' | 'warn' | 'info' | 'wait' | 'danger' | 'neutral' } {
-  if (v.status === 'booked') return { label: 'Booked, not paid', tone: 'wait' };
+  if (v.status === 'booked') return { label: `Held, payment of ${rupees(v.amountMinor)} due at the temple`, tone: 'wait' };
   if (v.status === 'paid') return v.to < today ? { label: 'Paid, never sent out', tone: 'danger' } : { label: 'Paid, ready to send', tone: 'ok' };
   if (v.status === 'out') return v.to < today ? { label: 'Late: should be back', tone: 'danger' } : v.to === today ? { label: 'Comes back today', tone: 'warn' } : { label: "At the devotee's house", tone: 'warn' };
   if (v.status === 'returned') return v.returned?.issue && !v.returned.settled ? { label: 'Back, with a problem', tone: 'danger' } : { label: 'Back at the temple', tone: 'neutral' };
@@ -174,12 +175,13 @@ export function visitPage(d: VisitRead, people: People) {
   }
   if (v.status === 'cancelled') {
     const c = v.cancel!, r = c.refund;
-    main = card('Cancelled', `<p>${e(c.reason)} (${e(who(people, c.by, me))}, ${e(when(c.at))}). The days are free again.</p>` + (r ? `<p>Refund ${e(rupees(r.amountMinor))}: ${e(r.status === 'pending' ? 'waiting for the EO' : r.status === 'approved' ? 'approved, pay it back to the devotee' : 'refused')}${r.note ? ' (' + e(r.note) + ')' : ''}.</p>` : '') +
+    main = card('Cancelled', `<p>${e(c.reason)} (${e(who(people, c.by, me))}, ${e(when(c.at))}). The days are free again.</p>` + (!v.payment ? '<p data-no-refund>No payment had been taken, so there is nothing to refund.</p>' : '') + (r ? `<p>Refund ${e(rupees(r.amountMinor))}: ${e(r.status === 'pending' ? 'waiting for the EO' : r.status === 'approved' ? 'approved, pay it back to the devotee' : 'refused')}${r.note ? ' (' + e(r.note) + ')' : ''}.</p>` : '') +
       (r?.status === 'pending' && d.can.approveRefunds && c.by !== me ? post('/v1/deity-visits/refund', 'deity-refund', hidden('visit', v.id) + hidden('outcome', 'approved') + field('note', 'Note (optional)', 'maxlength="200"'), `Approve the refund of ${rupees(r.amountMinor)}`) +
         post('/v1/deity-visits/refund', 'deity-refund-no', hidden('visit', v.id) + hidden('outcome', 'rejected') + field('note', 'Why not (optional)', 'maxlength="200"'), 'Refuse the refund', { secondary: true }) : ''));
   }
-  const money = card('Money', `<dl class="acc-facts"><dt>${e(plural(v.days.length, 'day'))} × ${e(rupees(v.rateMinor))}</dt><dd>${e(rupees(v.amountMinor))}</dd>` +
-    `<dt>Paid</dt><dd>${v.payment ? e(`${rupees(v.payment.amountMinor)} ${v.payment.mode === 'upi' ? 'UPI ' + (v.payment.reference ?? '') : 'cash'}`) : 'Not yet'}</dd></dl>` +
+  const payState = deityPaymentState(v);
+  const money = card('Money', `<p class="acc-lead" data-payment-state="${payState}">${e(DEITY_PAYMENT_WORDS[payState])}${payState === 'due_at_temple' ? ': ' + e(rupees(v.amountMinor)) + ' outstanding. This is a reservation, not a payment.' : ''}</p><dl class="acc-facts"><dt>${e(plural(v.days.length, 'day'))} × ${e(rupees(v.rateMinor))}</dt><dd>${e(rupees(v.amountMinor))}</dd>` +
+    `<dt>Paid</dt><dd>${v.payment ? e(`${rupees(v.payment.amountMinor)} ${v.payment.mode === 'upi' ? 'UPI ' + (v.payment.reference ?? '') : 'cash'}`) : 'Not yet'}</dd>${v.payment ? `<dt>Receipt</dt><dd data-receipt-number>${e(v.number)} · ${e(when(v.payment.at))} · received by ${e(who(people, v.payment.by, me))}</dd>` : ''}</dl>` +
     (v.payment ? `<a class="acc-btn acc-btn-primary" href="${e(deityReceiptUrl(v.id))}" target="_blank" rel="noopener" data-dhb-receipt>Print receipt</a>` : ''));
   const change = (v.status === 'booked' || v.status === 'paid') && d.can.cancel ? card('Change of plan', post('/v1/deity-visits/cancel', 'deity-cancel', hidden('visit', v.id) +
     field('reason', 'Why is it cancelled?', 'required minlength="5" maxlength="250"'), 'Cancel the visit', { secondary: true, confirm: v.payment ? `The days are freed. The refund of ${rupees(v.amountMinor)} goes to the EO to approve.` : 'The days are freed for other devotees.' }),

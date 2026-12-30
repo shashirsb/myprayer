@@ -31,6 +31,15 @@ export type HomeDeity = {
   online?: { enabled: boolean; decidedAt: string; suspended?: { at: string; by: string; reason: string } };
   status: 'active' | 'paused'; version: number; history: DeityHistory[]; createdBy: string; createdAt: string; synthetic?: boolean;
 };
+// Payment status is kept apart from the reservation: a held visit is a reservation, never a payment. Only a recorded counter payment is 'paid'.
+export type DeityPaymentState = 'due_at_temple' | 'paid' | 'released_unpaid' | 'refund_pending' | 'refund_approved' | 'refund_refused';
+export function deityPaymentState(v: { status: string; payment?: unknown; cancel?: { refund?: { status: string } } }): DeityPaymentState {
+  if (v.status === 'cancelled') return !v.payment || !v.cancel?.refund ? 'released_unpaid' : v.cancel.refund.status === 'pending' ? 'refund_pending' : v.cancel.refund.status === 'approved' ? 'refund_approved' : 'refund_refused';
+  return v.payment ? 'paid' : 'due_at_temple';
+}
+export const DEITY_PAYMENT_WORDS: Record<DeityPaymentState, string> = {
+  due_at_temple: 'Payment due at the temple', paid: 'Paid', released_unpaid: 'Cancelled, nothing was paid and nothing is refundable',
+  refund_pending: 'Cancelled, refund waiting for the EO', refund_approved: 'Cancelled, refund approved', refund_refused: 'Cancelled, refund refused' };
 export type DeityVisitStatus = 'booked' | 'paid' | 'out' | 'returned' | 'cancelled';
 export type DeityVisit = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string;
@@ -383,6 +392,7 @@ export function makeDeityVisits(store: HospitalityStore, access: FundAccess, opt
     const [v] = n && phonePattern.test(phone) ? (await store.find('deityHomeVisits', { institution: temple.id, number: n }, 1)) : [];
     if (!v || v.devotee.phone !== phone) return null;
     return { number: v.number, deity: v.deityName, from: v.from, to: v.to, days: v.days.length, amountMinor: v.amountMinor, status: v.status, online: v.channel === 'online',
+      paymentStatus: deityPaymentState(v), ...(v.payment || v.status === 'cancelled' ? {} : { amountDueMinor: v.amountMinor, paymentNote: 'Not paid yet. Pay at the temple counter; the days are only held for you.' }),
       ...(v.status === 'booked' && v.holdUntil ? { holdUntil: v.holdUntil } : {}) };
   }
   // Release the days of an online visit nobody paid for within the hold. Each visit once: conditional on it still being 'booked'.
