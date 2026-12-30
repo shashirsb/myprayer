@@ -17,7 +17,7 @@ Branch `red-team/phase8-calendar-and-rituals` from main `716311f`. One PR, no de
 
 ## Evidence
 - Unit and API tests: full suite 1234 tests, 1233 passed on first run; the one failure (a staff-form coverage test that could not see three dynamically named decision forms) was fixed and re-run green. `tsc` clean.
-- Browser journeys (`server/dev/red-team/phase8/`): journey 1 people and activation 12/12; journey 2 a day of rituals 33/34 (the miss was a wrong check in the journey, corrected); journey 3 reports 14/15 (a wrong page for the DC dashboard, corrected). The final uninterrupted replay is recorded in `REGRESSION.md`.
+- Browser journeys (`server/dev/red-team/phase8/`): journey 1 people and activation 12/12; journey 2 a day of rituals 33/34 (the miss was a wrong check in the journey, corrected); journey 3 reports 14/15 (a wrong page for the DC dashboard, corrected). The final uninterrupted replay of Phases 1 to 8 (all journeys passed, exit 0) is recorded in `REGRESSION.md` with the earlier attempts and why they were stopped.
 - 44 PDFs (22 reports, English and Kannada) in `pdf/`, inspected as images: logo, header, footer, page number, colours black/white/red.
 - Second official-source research round: `MARKET-RESEARCH.md`.
 
@@ -29,7 +29,7 @@ See `DEFECT-REGISTER.md`.
 - **Complimentary value is derived from the approved tariff** at authorisation (no typed value); the tariff version is kept; concessions are reported apart from revenue. An EO's own request is approved by the governed sole-officer policy, marked as the EO's own (DD-123).
 - **Ritual materials page** for the priest, Storekeeper and Chief Priest on the Phase 7 ledger; the kitchen issue path refuses ritual requests so stock cannot move twice.
 - **Browser journeys 4 to 13** on the golden temple: 4 deity booking, 5 priest substitution, 6 sponsored seva with a Fund Collection donation, 7 materials, 8 seva-linked prasada, 9 online booking on a phone with payment failure, concurrency and refund, 10 recurrence boundaries, 11 suspension and role-bound decisions, 12 first look per role (phone tap targets), 13 hard server kill during fulfilment and payment.
-- **Replay harness**: a planned-service-window guard (refuses to start outside 06:30 to 23:00 IST and needs 115 minutes), no automatic retry, and per-journey logs kept in `evidence/logs/`.
+- **Replay harness**: a planned-service-window guard (refuses to start outside 06:30 to 23:00 IST and needs 185 minutes), no automatic retry, and per-journey logs kept in `evidence/logs/`.
 
 ## Deviations and objects left on the golden (disclosed)
 - The substitution journey (5) runs on the golden, which already has two qualified priests, not on a disposable temple. Replacement of an EO for ritual decisions is not repeated on a disposable temple: Phase 7 journey 20 and the `eo-replacement` test cover the mechanism, ritual decisions are role-bound, and journey 11 covers suspension and role-bound decisions.

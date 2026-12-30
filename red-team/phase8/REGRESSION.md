@@ -20,4 +20,4 @@ One uninterrupted run from an empty stack (`red-team/phase8/replay.sh`, no asser
 - Attempt 4 was killed by a session restart after Phase 1; attempt 5 above is the clean pass.
 
 ### Final suite
-See the line added below after the last full-suite run.
+Full server suite on the final commit: 1235 tests, 1235 passed, 0 failed; `tsc --noEmit` clean; CI (acceptance and browser) green on the pushed head.
