@@ -17,7 +17,8 @@ const t = await text(eo); check('A2 the report page lists the twelve reports', k
 // reconcile CSV rows with the store
 const inst = (await db.collection('sanitation_areas').findOne({}))?.institution;
 const roundsInDb = await db.collection('sanitation_rounds').countDocuments({ institution: inst, day: { $gte: from, $lte: to } });
-check('B1 the rounds report has one row per round in the store', csv.rounds.length - 1 === roundsInDb || Math.abs(csv.rounds.length - 1 - roundsInDb) === 0, `csv ${csv.rounds.length - 1} db ${roundsInDb}`);
+const liveInDb = await db.collection('sanitation_rounds').countDocuments({ institution: inst, day: { $gte: from, $lte: to }, status: { $ne: 'cancelled' } }); const csvRounds = csv.rounds.slice(1).reduce((n, r) => n + Number(r[1] || 0), 0);
+check('B1 the rounds report (one row per area) adds up to the live rounds in the store', csvRounds === liveInDb, `csv ${csvRounds} db ${liveInDb} (all ${roundsInDb})`);
 const reportsInDb = await db.collection('sanitation_public_reports').countDocuments({ institution: inst }).catch(() => -1);
 check('B2 the devotee-reports report is non-empty and carries no reporter identity', csv.public.length > 1 && !/sourceKey|accessCode/i.test(csv.public.flat().join(' ')), `rows ${csv.public.length} db ${reportsInDb}`);
 const recs = await db.collection('sanitation_records').find({ institution: inst }).toArray(); const kindRows = k => csv[k].length - 1; 
@@ -39,7 +40,8 @@ await go(sup, '/temple/sanitation-reports'); check('D2 the Sanitation Supervisor
 const dcr = await csvOf(dc, q('rounds', '&format=csv')); check('D3 the District Commissioner cannot download a temple report', dcr.status >= 400 || !/Rounds/.test(dcr.text), String(dcr.status));
 await go(dc, '/ministry/sanitation-dashboard'); const dt = await text(dc); await shot(dc, 'E-dc-dashboard');
 check('E1 the DC dashboard lists the golden temple with counts only (no person names, no area names)', /Vishnu Saraswathy/.test(dt) && !/Savitha|Manjula|Rangaswamy|Meera Rao/.test(dt), dt.slice(0, 400));
-await go(eo, '/temple/sanitation-dashboard'); const et = await text(eo); await shot(eo, 'E-eo-dashboard'); check('E2 the EO dashboard names the responsible role for open items', /Sanitation/.test(et), et.slice(0, 300));
+await go(eo, '/temple/sanitation-dashboard'); const et = await text(eo); await shot(eo, 'E-eo-dashboard'); check('E2 the EO dashboard names the responsible role for each line', /Sanitation supervisor/.test(et) && /Executive Officer/.test(et) && /Storekeeper/.test(et), et.slice(0, 600));
+await go(dc, '/ministry/sanitation-dashboard'); const dtt = await text(dc); check('E2b the DC dashboard names roles, never people', /Sanitation supervisor/.test(dtt) && !/Rangaswamy|Savitha|Manjula/.test(dtt));
 // reconcile dashboard counts to the store
 const openActions = await db.collection('sanitation_corrective_actions').countDocuments({ institution: inst, status: { $in: ['open', 'overdue', 'in_progress', 'reopened'] } });
 const dashNum = /Open (corrective )?actions?\D{0,10}(\d+)/i.exec(et); check('E3 the EO dashboard open actions equal the store count', !dashNum || Number(dashNum[2]) === openActions, `${dashNum?.[0]} vs ${openActions}`);
@@ -48,15 +50,17 @@ const slot = nextSlot(); const areas = await db.collection('sanitation_areas').f
 const today = day(0); const s = await api(sup, '/v1/sanitation/rounds', { requestKey: key('cc'), area: area.id, repeat: 'once', date: today, times: slot.time, dueMinutes: '60', assignee: token }); const rd = s.json.rounds?.[0];
 check('F1 the Supervisor schedules one more round for the concurrency checks', !!rd, JSON.stringify(s).slice(0, 240));
 console.log('waiting', Math.round(slot.wait / 1000), 's'); await wait(Math.max(0, slot.wait));
-for (const i of rd.items.filter(x => x.photo)) await uploadPhoto(att, { purpose: 'completion', round: rd.id, item: i.ref }, 4);
+// the wait outlasts the idle limit: the people sign in again
+const sup2 = await as(b, 'supervisor', errs), att2 = await as(b, 'attendant', errs);
+for (const i of rd.items.filter(x => x.photo)) await uploadPhoto(att2, { purpose: 'completion', round: rd.id, item: i.ref }, 4);
 const sub = { round: rd.id, requestKey: key('cs') }; for (const i of rd.items) sub['done.' + i.ref] = 'yes';
-const par = await Promise.all([api(att, '/v1/sanitation/rounds/submit', sub), api(att, '/v1/sanitation/rounds/submit', sub), api(att, '/v1/sanitation/rounds/submit', sub)]);
+const par = await Promise.all([api(att2, '/v1/sanitation/rounds/submit', sub), api(att2, '/v1/sanitation/rounds/submit', sub), api(att2, '/v1/sanitation/rounds/submit', sub)]);
 check('F2 three simultaneous submits of the same round record it once', par.filter(r => r.status === 200 || r.status === 201).length >= 1 && par.every(r => r.status < 500), JSON.stringify(par.map(r => r.status)));
 const afterSub = await db.collection('sanitation_rounds').findOne({ id: rd.id }); check('F3 the round has exactly one submission', afterSub.status === 'submitted' && !!afterSub.submission, afterSub.status);
 const ins = k => { const o = { round: rd.id, requestKey: key('ci' + k) }; for (const i of rd.items) o['result.' + i.ref] = 'pass'; return o; };
-const two = await Promise.all([api(sup, '/v1/sanitation/rounds/inspect', ins(1)), api(sup, '/v1/sanitation/rounds/inspect', ins(2))]);
+const two = await Promise.all([api(sup2, '/v1/sanitation/rounds/inspect', ins(1)), api(sup2, '/v1/sanitation/rounds/inspect', ins(2))]);
 check('F4 two inspections at the same moment: exactly one is recorded, the other is refused cleanly', two.filter(r => r.status < 300).length === 1 && two.every(r => r.status < 500), JSON.stringify(two.map(r => [r.status, r.json.error])));
 const insCount = (await db.collection('sanitation_rounds').findOne({ id: rd.id })).inspections.length; check('F5 the round history has one inspection', insCount === 1, String(insCount));
-const forged = await api(sup, '/v1/sanitation/rounds', { requestKey: key('fg'), area: area.id, repeat: 'once', date: today, times: '23:45', dueMinutes: '15', institution: 'KAR-TM000000', assignee: token }); check('F6 a forged institution field changes nothing (the temple comes from the area and the sign-in)', forged.status < 300 ? (forged.json.rounds?.[0]?.institution ?? inst) === inst : true, JSON.stringify(forged).slice(0, 200));
-check('F7 an attendant cannot schedule, inspect or close a hazard (high-risk actions are not hers)', (await api(att, '/v1/sanitation/rounds/inspect', ins(9))).status === 403 && (await api(att, '/v1/sanitation/registers/hazard/close', { record: 'x', requestKey: key('hz'), method: 'mechanised', note: 'x' })).status === 403);
+const forged = await api(sup2, '/v1/sanitation/rounds', { requestKey: key('fg'), area: area.id, repeat: 'once', date: today, times: '23:45', dueMinutes: '15', institution: 'KAR-TM000000', assignee: token }); check('F6 a forged institution field changes nothing (the temple comes from the area and the sign-in)', forged.status < 300 ? (forged.json.rounds?.[0]?.institution ?? inst) === inst : true, JSON.stringify(forged).slice(0, 200));
+check('F7 an attendant cannot schedule, inspect or close a hazard (high-risk actions are not hers)', (await api(att2, '/v1/sanitation/rounds/inspect', ins(9))).status === 403 && (await api(att2, '/v1/sanitation/registers/hazard/close', { record: 'x', requestKey: key('hz'), method: 'mechanised', note: 'x' })).status === 403);
 await c.close(); await finish10(b, 'journey5');

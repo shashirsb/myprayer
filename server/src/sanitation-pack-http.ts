@@ -2,7 +2,7 @@
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
-import { isPackKind, packCsv, packKinds, packKn, packTable, translatePack } from './sanitation-pack.ts';
+import { isPackKind, dashboardActs, packCsv, packKinds, packKn, packTable, translatePack } from './sanitation-pack.ts';
 import type { PackKind } from './sanitation-pack.ts';
 
 const e = escapeHtml;
@@ -14,7 +14,7 @@ const lang = (q: URLSearchParams) => q.get('lang') === 'kn';
 export async function packTemplePage(h: HospitalityServices, session: string, [a, b]: (string | undefined)[], q: URLSearchParams): Promise<Routed | undefined> {
   if (a === 'sanitation-dashboard' && !b) {
     const d = await h.sanitationPack.dashboard(session);
-    const cards = d.temples.map(t => `<section class="card" data-sanitation-dashboard-temple="${e(t.registryCode)}"><h3>${e(t.name)}</h3><dl class="pa-facts">${Object.entries(t.counts).map(([k, v]) => `<dt>${e(k)}</dt><dd data-count="${e(k)}">${v}</dd>`).join('')}</dl></section>`).join('');
+    const cards = d.temples.map(t => `<section class="card" data-sanitation-dashboard-temple="${e(t.registryCode)}"><h3>${e(t.name)}</h3><dl class="pa-facts">${Object.entries(t.counts).map(([k, v]) => `<dt>${e(k)}</dt><dd><span data-count="${e(k)}">${v}</span> <span class="muted" data-acts="${e(dashboardActs[k] ?? '')}">· ${e(dashboardActs[k] ?? '')}</span></dd>`).join('')}</dl></section>`).join('');
     return { main: drawer({ id: 'page-title', title: 'Cleanliness today', subtitle: d.level === 'jurisdiction' ? 'Every temple in your district' : d.temples[0]?.name ?? '', close: '/temple', back: '/temple/reports', backLabel: 'Reports today', size: 'wide',
       body: `<div data-sanitation-dashboard>${cards || '<p class="muted">No temple here runs Cleanliness and sanitation yet.</p>'}<p><a class="btn" href="${packUrl}">Cleanliness reports</a></p></div>` }) };
   }

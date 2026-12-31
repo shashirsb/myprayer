@@ -25,7 +25,7 @@ export const packKn: Record<string, string> = { 'Cleanliness today': 'ಇಂದ�
   'Drinking-water tests': 'ಕುಡಿಯುವ ನೀರಿನ ಪರೀಕ್ಷೆ', 'Pest control': 'ಕೀಟ ನಿಯಂತ್ರಣ', 'Hazards': 'ಅಪಾಯಗಳು', 'Contractor invoices and payments': 'ಗುತ್ತಿಗೆದಾರರ ಬಿಲ್ ಮತ್ತು ಪಾವತಿ',
   'Area': 'ಸ್ಥಳ', 'Rounds': 'ಸುತ್ತುಗಳು', 'Submitted': 'ಸಲ್ಲಿಸಿದ', 'Missed': 'ತಪ್ಪಿದ', 'Passed first time': 'ಮೊದಲ ಬಾರಿ ಉತ್ತೀರ್ಣ', 'Fixes open': 'ಬಾಕಿ ಸರಿಪಡಿಕೆ', 'Reference': 'ಉಲ್ಲೇಖ', 'What': 'ವಿಷಯ', 'Received': 'ಸ್ವೀಕೃತ',
   'Attendant': 'ಸಿಬ್ಬಂದಿ', 'Day': 'ದಿನ', 'Status': 'ಸ್ಥಿತಿ', 'Stream': 'ವರ್ಗ', 'Quantity (kg)': 'ಪ್ರಮಾಣ (ಕೆ.ಜಿ.)', 'Kind': 'ಪ್ರಕಾರ', 'Result': 'ಫಲಿತಾಂಶ', 'Item': 'ವಸ್ತು', 'Issued': 'ನೀಡಿದ', 'Used': 'ಬಳಸಿದ', 'Returned': 'ಹಿಂತಿರುಗಿಸಿದ',
-  'Wasted': 'ವ್ಯರ್ಥ', 'Invoice': 'ಬಿಲ್', 'Amount (₹)': 'ಮೊತ್ತ (₹)', 'Count': 'ಸಂಖ್ಯೆ', 'Measure': 'ಅಳತೆ' };
+  'Wasted': 'ವ್ಯರ್ಥ', 'Invoice': 'ಬಿಲ್', 'Amount (₹)': 'ಮೊತ್ತ (₹)', 'Count': 'ಸಂಖ್ಯೆ', 'Measure': 'ಅಳತೆ', 'Who acts': 'ಯಾರು ಕ್ರಮ ಕೈಗೊಳ್ಳುತ್ತಾರೆ', 'Sanitation supervisor': 'ಸ್ವಚ್ಛತಾ ಮೇಲ್ವಿಚಾರಕ', 'Storekeeper': 'ಭಂಡಾರ ಪಾಲಕ', 'Executive Officer': 'ಕಾರ್ಯನಿರ್ವಹಣಾಧಿಕಾರಿ' };
 
 export type PackData = {
   temple: { name: string; registryCode: string }; from: string; to: string; generatedAt: string; today: string; areas: { id: string; code: string; name: string }[];
@@ -39,6 +39,10 @@ const within = (d: Pick<PackData, 'from' | 'to'>, iso: string) => { const x = da
 const words = (s: string) => s.replaceAll('_', ' ').replaceAll('-', ' ');
 const inr = (minor: number) => (minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// Who acts on each dashboard line (a role, never a person): shown to the Executive Officer and, as counts, to the District Commissioner.
+export const dashboardActs: Record<string, string> = { 'Rounds today': 'Sanitation supervisor', 'Rounds submitted today': 'Sanitation supervisor', 'Rounds overdue (not recorded)': 'Sanitation supervisor', 'Inspections waiting': 'Sanitation supervisor',
+  'Fixes open': 'Sanitation supervisor', 'Unfinished shifts': 'Sanitation supervisor', 'Absent attendants today': 'Sanitation supervisor', 'Devotee reports open': 'Sanitation supervisor', 'Water points restricted': 'Sanitation supervisor',
+  'Open pest problems': 'Sanitation supervisor', 'Open hazards': 'Executive Officer', 'Areas blocked for manual cleaning': 'Executive Officer', 'Material requests waiting for Stores': 'Storekeeper' };
 export function buildPack(kind: PackKind, d: PackData, who: (id: string) => string = id => id): Pack {
   const title = packKinds.find(k => k[0] === kind)![1];
   const live = d.rounds.filter(r => r.status !== 'cancelled');
@@ -54,7 +58,7 @@ export function buildPack(kind: PackKind, d: PackData, who: (id: string) => stri
         ['Water points restricted', n0(d.records.filter(r => r.kind === 'water' && r.status === 'restricted').length)], ['Open pest problems', n0(d.records.filter(r => r.kind === 'pest' && (r.status === 'open' || r.status === 'reopened')).length)],
         ['Open hazards', n0(d.records.filter(r => r.kind === 'hazard' && r.status === 'open').length)], ['Areas blocked for manual cleaning', n0(new Set(d.records.filter(r => r.kind === 'hazard' && r.status === 'open' && r.detail.manualEntry === true).map(r => r.areaId)).size)],
         ['Material requests waiting for Stores', n0(d.requests.filter(r => r.status === 'requested' || r.status === 'reserved').length)]];
-      return { ...base, lead: 'What the Executive Officer looks at today, with who acts on each line.', columns: [txt('Measure'), num('Count')], rows, note: 'Read only. Counts of the temple\'s own records.', empty: '' };
+      return { ...base, lead: 'What the Executive Officer looks at today, with who acts on each line.', columns: [txt('Measure'), num('Count'), txt('Who acts')], rows: rows.map(r => [...r, dashboardActs[r[0]!] ?? '']), note: 'Read only. Counts of the temple\'s own records.', empty: '' };
     }
     case 'rounds': {
       const rows = d.areas.map(a => { const rs = live.filter(r => r.areaId === a.id), firsts = rs.map(r => r.inspections.find(i => i.kind === 'inspection')).filter(Boolean);

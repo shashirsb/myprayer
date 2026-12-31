@@ -34,6 +34,7 @@ test('reports pack: every report opens, exports CSV, prints in English and Kanna
   const dash = await h.request('/temple/sanitation-dashboard', x.officer.a);
   assert.equal(dash.status, 200, dash.text.slice(0, 200));
   assert.match(dash.text, /data-count="Open hazards">1</);
+  assert.match(dash.text, /data-acts="Executive Officer">/, "the dashboard names the responsible role for open hazards");
   assert.match(dash.text, /data-count="Open pest problems">1</);
   const other = await h.request('/temple/sanitation-dashboard', x.officer.b);
   assert.match(other.text, /data-count="Open hazards">0</);
