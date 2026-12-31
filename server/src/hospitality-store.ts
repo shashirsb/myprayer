@@ -714,6 +714,16 @@ export type SanitationReport = {
   failedChecks?: string[];
   recent?: { at: string; area: string; category: string }[]; version: number; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
 };
+// A cleaning shift (Phase 10, src/sanitation-shifts.ts): who is on duty on which IST day and hours, for which areas; attendance, absence, replacement and handover.
+// Lightweight workforce management only: no wages or payroll. One worker cannot hold overlapping shifts, here or at another temple.
+export type SanitationShift = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; day: string; start: string; end: string;
+  workerPersonId: string; workerAssignmentId: string; areaIds: string[]; areaCodes: string[]; note?: string;
+  status: 'planned' | 'present' | 'completed' | 'absent' | 'replaced'; checkInAt?: string; checkOutAt?: string; late?: boolean;
+  absence?: { by: string; at: string; reason: string }; replacedBy?: { shiftId: string; personId: string; at: string; by: string }; replaces?: { shiftId: string; personId: string };
+  handover?: { to: string; at: string; note: string; rounds: string[]; by: string }; review?: { by: string; at: string; note: string };
+  version: number; createdBy: string; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
+};
 export type SanitationSeries = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; areaId: string; areaCode: string;
   repeat: 'once' | 'daily' | 'weekly'; startDay: string; until: string; weekdays: number[]; times: string[]; dueMinutes: number; roundIds: string[];
@@ -1561,7 +1571,7 @@ export type Kinds = {
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
   sanitationContracts: SanitationContract; sanitationInvoices: SanitationInvoice; sanitationItems: SanitationItem; sanitationMoves: SanitationMove;
-  sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading; sanitationReports: SanitationReport;
+  sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading; sanitationReports: SanitationReport; sanitationShifts: SanitationShift;
   govCases: GovCase; govCourtOrders: GovCourtOrder; govDirections: GovDirection; govCommittees: GovCommittee; govAppointments: GovAppointment;
   govResolutions: GovResolution; govMeetings: GovMeeting; govInspections: GovInspection; govFindings: GovFinding;
   staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget; labourBudgets: LabourBudget; labourEngagements: LabourEngagement;
@@ -1614,7 +1624,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   ritualOccurrences: 'id', ritualBookingOutcomes: 'id', ritualPrasadaEntitlements: 'id', ritualLeaves: 'id', ritualConcessions: 'id', ritualSubstitutions: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
-  sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id', sanitationReports: 'id',
+  sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id', sanitationReports: 'id', sanitationShifts: 'id',
   govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govMeetings: 'id', govInspections: 'id', govFindings: 'id',
   staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id', labourBudgets: 'id', labourEngagements: 'id',
   festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
@@ -1727,6 +1737,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   sanitationSensors: [['id'], ['institution', 'code'], ['institution', 'requestKey']],
   sanitationReadings: [['id'], ['key']],
   sanitationReports: [['id'], ['institution', 'reference'], ['institution', 'dedupeKey']],
+  sanitationShifts: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   // Module 13: case and order numbers per state scope; numbers and request keys per temple; a court order (court, case number, order date) once
   // per temple; one committee and one administrator in force per temple; direction numbers per temple.
   govCases: [['id'], ['stateScope', 'number'], ['institution', 'requestKey']],

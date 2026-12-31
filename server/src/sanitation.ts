@@ -117,7 +117,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const policyRef = (s: Effective) => ({ version: s.policy.version, source: s.policy.source });
 
-  const numberFor = async (tx: HospitalityTx, institution: string, series: 'SAN' | 'SSR' | 'CAP' | 'CLR') => {
+  const numberFor = async (tx: HospitalityTx, institution: string, series: 'SAN' | 'SSR' | 'CAP' | 'CLR' | 'SFT') => {
     const temple = await options.registry.temple(institution);
     const seq = await tx.nextNumber(institution, 'SANITATION-' + series);
     return { seq, number: `${temple?.registryCode ?? institution}/${series}/${String(seq).padStart(6, '0')}` };

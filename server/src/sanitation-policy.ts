@@ -27,7 +27,7 @@ export const reopenCategoryLabels: [string, string][] = [['devotee-complaint', '
 export const notifyEventLabels: [string, string][] = [['round_assigned', 'Round assigned (to the cleaner)'], ['inspection_due', 'Round submitted, inspection due (to supervisors)'],
   ['action_assigned', 'Corrective action assigned (to its owner)'], ['reinspection_due', 'Corrective actions done, reinspection due (to supervisors)'],
   ['escalation', 'Overdue escalation (supervisors, then the executive officer)'], ['reopened', 'Round reopened (to supervisors)'],
-  ['sensor_breach', 'Sensor threshold breached, inspection or action opened (to supervisors)'], ['public_report', 'Devotee reported an unclean area, inspection opened (to supervisors)'], ['invoice_recorded', 'Contractor invoice matched, approval due (to finance approvers)'],
+  ['sensor_breach', 'Sensor threshold breached, inspection or action opened (to supervisors)'], ['public_report', 'Devotee reported an unclean area, inspection opened (to supervisors)'], ['shift_planned', 'Cleaning shift planned (to the attendant)'], ['shift_handover', 'Unfinished rounds handed over (to the next attendant and supervisors)'], ['shift_absent', 'Attendant marked absent, replacement needed (to supervisors)'], ['invoice_recorded', 'Contractor invoice matched, approval due (to finance approvers)'],
   ['payout_failed', 'Simulated payout failed permanently or ran out of attempts (to the accounts staff)'], ['low_stock', 'Cleaning consumable at or below its low-stock level (to storekeepers)']];
 export const breachActionLabels: [string, string][] = [['inspection', 'Open an inspection for the supervisors'], ['corrective-action', 'Open a corrective action for a named owner']];
 export const sensorKindLabels: [string, string][] = [['odour', 'Odour (ppm)'], ['bin-fill', 'Waste bin fill (%)'], ['water-level', 'Water or drain level (cm)'], ['footfall', 'Footfall (people per hour)'], ['humidity', 'Humidity (%)']];
@@ -38,6 +38,7 @@ export const reportCategoryLabels: [string, string][] = [['dirty', 'Dirty or lit
   ['blocked', 'Blocked or overflowing drain or toilet'], ['bins', 'Bins full or missing'], ['pests', 'Pests seen'], ['other', 'Something else']];
 export const publicAreaCategories = ['sanctum-surrounds', 'queue-complex', 'toilets', 'prasada-counter', 'water-points', 'open-grounds'];
 export const reportLimits = { perSourcePerHour: 5, duplicateMinutes: 30, descriptionMax: 300, photoMaxBytes: 262_144, failedChecksPerHour: 10 };
+export const shiftLimits = { horizonDays: 60, earlyCheckInMinutes: 30, minMinutes: 60, maxMinutes: 720 };
 export const channelLabels: [string, string][] = [['in-app', 'In-app inbox'], ['sms', 'SMS (through the delivery adapter)']];
 
 // The effective settings (one value per parameter); the SN rules below each own a subset of these keys.

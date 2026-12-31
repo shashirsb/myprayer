@@ -3347,6 +3347,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const { temple } = await hospitality!.sanitationSensors.overview(session);   // temple readers only
           return respond(res, 200, { messages: hospitality!.sanitationSimulators.sms.inspect(temple.id), payments: [...hospitality!.sanitationSimulators.payout.payments.values()].filter(p => p.narration.includes(' ' + temple.registryCode + '/')) });
         }
+        if (path === '/v1/sanitation/shifts') return respond(res, 200, await hospitality!.sanitationShifts.roster(session, q.get('day') ?? undefined));
         if (path === '/v1/sanitation/reports') return respond(res, 200, await hospitality!.sanitationReports.list(session));
         if (path === '/v1/ministry/sanitation') return respond(res, 200, await sn.ministryView(session));
         if (path === '/v1/ministry/sanitation/temple') return respond(res, 200, await sn.ministryTemple(session, q.get('temple') ?? ''));

@@ -475,6 +475,13 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/sanitation/stock/adjust': async (h, s, b) => { const r = await h.sanitationStock.adjust(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: itemUrl(r.item.id) }); },
   // Sensors (SN-16): registration and changes by the executive officer (devices post to /v1/sanitation/sensors/readings with their own key).
   '/v1/sanitation/sensors': async (h, s, b) => { const r = await h.sanitationSensors.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: sensorUrl(r.sensor.id) }); },
+  // Cleaning shifts, attendance and handover (Phase 10).
+  '/v1/sanitation/shifts/plan': async (h, s, b) => { const r = await h.sanitationShifts.plan(s, b); return ok(r.replayed ? 200 : 201, r); },
+  '/v1/sanitation/shifts/checkin': async (h, s, b) => ok(200, await h.sanitationShifts.checkIn(s, b)),
+  '/v1/sanitation/shifts/checkout': async (h, s, b) => ok(200, await h.sanitationShifts.checkOut(s, b)),
+  '/v1/sanitation/shifts/absent': async (h, s, b) => ok(200, await h.sanitationShifts.markAbsent(s, b)),
+  '/v1/sanitation/shifts/replace': async (h, s, b) => { const r = await h.sanitationShifts.replace(s, b); return ok(r.replayed ? 200 : 201, r); },
+  '/v1/sanitation/shifts/review': async (h, s, b) => ok(200, await h.sanitationShifts.review(s, b)),
   '/v1/sanitation/sensors/update': async (h, s, b) => { const r = await h.sanitationSensors.update(s, b); return ok(200, { ...r, drawerUrl: sensorUrl(r.sensor.id) }); },
   // Pilot rules (Ministry)
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
