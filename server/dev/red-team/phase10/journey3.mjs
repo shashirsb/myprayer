@@ -12,8 +12,8 @@ const open = async (lang) => { await phone.goto(`${base}/temples/${TEMPLE}/clean
 await open(); await shot(phone, 'A-public-en'); const t1 = await text(phone);
 check('A1 the public cleanliness page opens without sign-in and lists public areas, not the kitchen', /clean/i.test(t1) && !/Kitchen yard/.test(t1) && /toilet/i.test(t1), t1.slice(0, 300));
 check('A2 the page shows no staff name', !/Rangaswamy|Savitha|Manjula|Meera Rao/.test(t1));
-const tap = await phone.evaluate(() => [...document.querySelectorAll('button, select, input, textarea, a')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }));
-check('A3 every control on the phone is at least 40 px tall (tap targets)', tap.length > 3 && tap.every(h => h >= 36), JSON.stringify(tap));
+const tap = await phone.evaluate(() => [...document.querySelectorAll('button, select, input, textarea, a')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [e.tagName + (e.type ? ':' + e.type : '') + (e.name ? '#' + e.name : '') + (e.textContent.trim().slice(0, 12) ? ' ' + e.textContent.trim().slice(0, 12) : ''), Math.round(Math.min(r.width, r.height))]; }));
+check('A3 every control on the phone is at least 40 px tall (tap targets)', tap.length > 3 && tap.every(([, h]) => h >= 36), JSON.stringify(tap));
 await open('kn'); await shot(phone, 'A-public-kn'); const tk = await text(phone);
 check('A4 the Kannada page renders Kannada text', /[\u0C80-\u0CFF]{4,}/.test(tk), tk.slice(0, 200));
 const submitPublic = async (cat, note) => {
@@ -35,7 +35,7 @@ const bad = await pub(phone, { requestKey: key('bad'), area: toilet.id, category
 const forged = await pub(phone, { requestKey: key('forge'), area: 'not-an-area', category: 'dirty' }); check('B7 a forged area id is refused', forged.status >= 400, JSON.stringify(forged.json));
 const wrongTemple = await phone.evaluate(async (a) => { const r = await fetch('/v1/public/temples/KAR-TM000000/cleanliness/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ requestKey: 'p10-wrongtemple-aaaa', area: a, category: 'dirty' }) }); return r.status; }, toilet.id);
 check('B8 a report to another temple code with this temple\'s area is refused', wrongTemple >= 400, String(wrongTemple));
-let limited = 0; for (let i = 0; i < 7; i++) { const x = await pub(phone, { requestKey: key('rl' + i), area: toilet.id, category: ['dirty', 'smell', 'water', 'overflow', 'pests', 'bins', 'other'][i] }); if (x.status === 429) limited++; }
+let limited = 0; for (let i = 0; i < 7; i++) { const x = await pub(phone, { requestKey: key('rl' + i), area: toilet.id, category: ['dirty', 'smell', 'no-water', 'blocked', 'pests', 'bins', 'other'][i] }); if (x.status === 429) limited++; }
 check('B9 repeated reports from one source are rate limited (5 an hour)', limited >= 1, 'limited=' + limited);
 const staff = await api(sup, '/v1/sanitation/reports'); check('B10 the Supervisor sees the reports (counts per area) and no reporter identity', staff.status === 200 && !/sourceKey/.test(JSON.stringify(staff.json)) && (staff.json.reports ?? []).length >= 1, JSON.stringify(staff.json).slice(0, 300));
 check('B11 the Cleaning Attendant cannot read the report list', (await api(att, '/v1/sanitation/reports')).status === 403);
@@ -45,7 +45,7 @@ const ch = await api(sup, '/v1/sanitation/choices'); const find = n => (ch.json.
 const tok = w => w.personId + '|' + w.assignmentId; const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const ist = new Date(Date.now() + 5.5 * 3600e3); const hh = ist.getUTCHours();
 const S0 = String(Math.max(0, hh - 1)).padStart(2, '0') + ':00', E0 = String(Math.min(23, hh + 3)).padStart(2, '0') + ':59';
-const plan = (who, over = {}) => api(sup, '/v1/sanitation/shifts/plan', { requestKey: key('sft' + Math.random()), day: today, start: S0, end: E0, worker: tok(who), areas: [toilet.id], ...over });
+let seq = 0; const plan = (who, over = {}) => api(sup, '/v1/sanitation/shifts/plan', { requestKey: key('sft' + (++seq)), day: today, start: S0, end: E0, worker: tok(who), areas: [toilet.id], ...over });
 const p1 = await plan(savitha); check('C1 the Supervisor plans a shift for Savitha', p1.status < 300 && !!p1.json.shift, JSON.stringify(p1).slice(0, 300));
 const ov = await plan(savitha, { start: S0, end: E0 }); check('C2 an overlapping shift for the same attendant is refused', ov.status === 409, JSON.stringify(ov).slice(0, 200));
 check('C3 the Cleaning Attendant cannot plan a shift', (await api(att, '/v1/sanitation/shifts/plan', { requestKey: key('x'), day: today, start: S0, end: E0, worker: tok(manjula), areas: [toilet.id] })).status === 403);

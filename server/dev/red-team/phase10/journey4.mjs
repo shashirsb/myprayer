@@ -4,7 +4,7 @@
 import { launch, as, text, wait, mkCheck, go, errs, finish10, shot as shot0, api, key, mongo, TEMPLE } from './lib10.mjs';
 import { randomUUID } from 'node:crypto';
 const check = mkCheck('p10j4'); const shot = (p, n) => shot0(p, 'p10j4-' + n);
-const b = await launch();
+let rgn = 0; const b = await launch();
 const eo = await as(b, 'eo', errs), sup = await as(b, 'supervisor', errs), att = await as(b, 'attendant', errs), att2 = await as(b, 'attendant2', errs), sunita = await as(b, 'sunita', errs);
 const { c, db } = await mongo(); const at = new Date().toISOString();
 const inst = (await db.collection('sanitation_areas').findOne({}))?.institution; const jur = (await db.collection('sanitation_areas').findOne({}))?.jurisdiction;
@@ -30,7 +30,7 @@ const rep = await api(sunita, '/v1/sanitation/materials/issue', { materialReques
 const ackWrong = await api(att2, '/v1/sanitation/materials/acknowledge', { issue: issueA.json.issue.id, receivedQty: 4 }); check('B8 another attendant cannot acknowledge the issue', ackWrong.status >= 400, JSON.stringify(ackWrong).slice(0, 200));
 const short = await api(att, '/v1/sanitation/materials/acknowledge', { issue: issueA.json.issue.id, receivedQty: 3 }); check('B9 receiving fewer than issued needs a note', /note_required/.test(JSON.stringify(short.json)), JSON.stringify(short).slice(0, 200));
 for (const [i, q] of [[issueA, 4], [issueB, 2]]) await api(att, '/v1/sanitation/materials/acknowledge', { issue: i.json.issue.id, receivedQty: q });
-const use = (p, who, f) => api(who, '/v1/sanitation/materials/' + p, { materialRequest: mr.id, requestKey: key('u' + Math.random()), ...f });
+const use = (p, who, f) => api(who, '/v1/sanitation/materials/' + p, { materialRequest: mr.id, requestKey: key('u' + (++rgn)), ...f });
 check('B10 the Attendant accounts for use: 2 consumed, 1 wasted with a reason', (await use('consume', att, { line: gln, quantity: 2 })).status === 200 && (await use('waste', att, { line: gln, quantity: 1, reason: 'Torn while putting on (synthetic)' })).status === 200);
 check('B11 more consumed than held is refused', /consumption_exceeds_issued/.test(JSON.stringify((await use('consume', att, { line: gln, quantity: 5 })).json)));
 check('B12 closing is refused while material is still with the attendant', /material_still_with_attendant/.test(JSON.stringify((await api(sunita, '/v1/sanitation/materials/close', { materialRequest: mr.id })).json)));
@@ -45,7 +45,7 @@ await go(att, '/temple/sanitation/materials'); await shot(att, 'B-attendant-mate
 check('B20 the Cleaning Attendant sees only her own requests', !/Manjula/.test(await text(att)) && ((await api(att2, '/v1/sanitation/materials')).json.requests ?? []).length === 0);
 // ---- registers ----
 const areas = (await db.collection('sanitation_areas').find({ institution: inst }).toArray()); const area = n => areas.find(a => a.category === n) ?? areas[0];
-const post = (path, who, body) => api(who, '/v1/sanitation/registers/' + path, { requestKey: key('rg' + Math.random()), ...body });
+const post = (path, who, body) => api(who, '/v1/sanitation/registers/' + path, { requestKey: key('rg' + (++rgn)), ...body });
 check('C1 a biomedical waste record without a licensed collector is refused', /licensed_collector_required/.test(JSON.stringify((await post('waste', att, { area: area('toilets').id, stream: 'biomedical', quantityKg: 2 })).json)));
 const bio = await post('waste', att, { area: area('toilets').id, stream: 'biomedical', quantityKg: 2, collector: 'Licensed Collector Pvt (synthetic)', manifest: 'MAN-P10-001' }); check('C2 with the collector and manifest it is recorded (SRG number)', bio.status === 201 && /\/SRG\/\d{6}$/.test(bio.json.record?.number), JSON.stringify(bio).slice(0, 240));
 check('C3 the Storekeeper does not record waste', (await post('waste', sunita, { area: area('toilets').id, stream: 'wet', quantityKg: 3 })).status === 403);
