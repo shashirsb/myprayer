@@ -20,8 +20,8 @@ Status: **interim**. Built, unit-tested and browser-tested on the golden temple 
 | Browser journey 2 (areas, checklist, rounds, photos, inspection, fail path, reinspection) | 35 / 35 |
 | Browser journey 3 (phone reports EN/KN, limits, shifts, DC counts only) | 29 / 29 |
 | Browser journey 4 (Stores materials, PPE, registers, hazard) | 38 / 38 |
-| Browser journey 5 (12 reports CSV reconciled to the store, 24 PDFs, dashboards, concurrency) | see `evidence/journey5-report.json` |
-| Browser journey 6 (own-round inspection, concurrent Stores requests, suspension, restart mid-completion) | see `evidence/journey6-report.json` |
+| Browser journey 5 (12 reports CSV reconciled to the store, 24 PDFs, dashboards, concurrency) | 59 / 59 |
+| Browser journey 6 (own-round inspection, concurrent Stores requests, suspension, restart mid-completion) | 16 / 16 |
 
 Screenshots in `shots/`, PDFs in `pdf/` (24: 12 reports, English and Kannada), journey reports in `evidence/`.
 
@@ -30,7 +30,8 @@ Screenshots in `shots/`, PDFs in `pdf/` (24: 12 reports, English and Kannada), j
 2. The language switch on the public phone page was a 20 px tap target; now 44 px.
 3. The dashboard promised "who acts on each line" but named no role; EO and DC dashboards now name the role per line.
 4. Inspecting the Kannada PDF showed the print pages were unstyled with a broken logo: the shared file route's CSP blocked the stylesheet, logo and print script. Fixed; journey 5 now asserts style and logo load for every print page.
-5. Journey-side: the Phase 10 journeys first assumed the EO could configure areas; the real design has the Sanitation administrator configure and the EO approve.
+5. The Kannada PDFs translated only titles and column names; measure labels, roles, leads, notes and empty messages are now translated too (anything without a reviewed translation stays English rather than being guessed; a Kannada reviewer should check the wording).
+6. Journey-side: the Phase 10 journeys first assumed the EO could configure areas; the real design has the Sanitation administrator configure and the EO approve.
 
 ## Deviations and honesty notes
 - **Ports**: this thread has its own container, so the stack uses the default Phase 0 ports (27117, 8223, 8231, 8232, 8333), not the proposed 27417/8523/8531/8532/8733. No shared script was edited.
