@@ -7,7 +7,7 @@ for (const d of ['shots', 'evidence', 'pdf']) mkdirSync(OUT10 + d, { recursive: 
 export const shot = (p, n) => p.screenshot({ path: OUT10 + 'shots/' + n + '.png' });
 // The employees the golden gets in Phase 10 (approved by ChatGPT: distinct employees, own role each). Synthetic names only.
 export const people10 = {
-  supervisor: { name: 'Rangaswamy Naik', login: 'syn-rangaswamy-naik', mobile: '9000000101', temp: 'Neem-Granite-Harbor-5521!', pass: 'Jasmine-Copper-Stream-8836!', roles: ['sanitation-supervisor'] },
+  supervisor: { name: 'Rangaswamy Naik', login: 'syn-rangaswamy-naik', mobile: '9000000101', temp: 'Neem-Granite-Harbor-5521!', pass: 'Jasmine-Copper-Stream-8836!', roles: ['sanitation-administrator'] },
   attendant: { name: 'Savitha Poojary', login: 'syn-savitha-poojary', mobile: '9000000102', temp: 'Lotus-Willow-Ember-7013!', pass: 'Tulsi-Marble-River-4468!', roles: ['cleaning-attendant'] },
   attendant2: { name: 'Manjula Devi', login: 'syn-manjula-devi', mobile: '9000000103', temp: 'Banyan-Slate-Valley-2294!', pass: 'Peepal-Amber-Forest-6651!', roles: ['cleaning-attendant'] },
 };

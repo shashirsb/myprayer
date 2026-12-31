@@ -17,7 +17,9 @@ const photo = async (page, name, login) => {
   const input = await page.$('[data-staff-photo] input[type=file]'); await input.uploadFile(jpg); await wait(900); await page.click('[data-photo-save]'); await wait(2500); return href; };
 const changePassword = async (login, temp, next) => { const q = await newPage(b, []); await signIn(q, login, temp); await wait(1200); const i = await q.$$('input[type=password]'); await i[0].type(temp); await i[1].type(next); if (i[2]) await i[2].type(next);
   await q.click('button[type=submit]'); await wait(2500); await q.close(); };
+const existing = await (async () => { await go(eo, '/temple/users'); return await text(eo); })();
 for (const [k, pp] of Object.entries(people10)) {
+  if (existing.includes(pp.name)) { check(`B0 ${pp.name} is already on the people list (a rerun on a golden that has them)`, true); continue; }
   await go(eo, '/temple/users/new'); await eo.type('input[name=name]', pp.name); await eo.type('input[name=mobile]', pp.mobile); await fill(eo, 'input[name=login]', pp.login); await eo.type('input[name=password]', pp.temp);
   const found = [];
   for (const role of pp.roles) { const ok = await eo.$eval(`input[name="roles[]"][value="${role}"]`, el => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); return true; }).catch(() => false); found.push(ok); }
@@ -27,6 +29,10 @@ for (const [k, pp] of Object.entries(people10)) {
   const href = await photo(eo, pp.name, pp.login); check(`B2 EO adds ${pp.name}'s photo`, !!href);
   await changePassword(pp.login, pp.temp, pp.pass);
 }
+// A golden that already has the Supervisor without the administrator role: the EO adds it on the person's page (Users & Roles).
+{ await go(eo, '/temple/users'); const href = await eo.evaluate(n => { const rows = [...document.querySelectorAll('tr, li, article, .ur-row')].filter(r => r.innerText.includes(n)); for (const r of rows.reverse()) { const a = [...r.querySelectorAll('a[href^="/temple/users/"]')].find(x => !/new/.test(x.getAttribute('href'))); if (a) return a.getAttribute('href'); } return null; }, people10.supervisor.name);
+  if (href) { await go(eo, href); const has = await eo.$eval('input[name="roles[]"][value="sanitation-administrator"]', e => e.checked).catch(() => null);
+    if (has === false) { await eo.$eval('input[name="roles[]"][value="sanitation-administrator"]', e => { e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true })); }); posts.length = 0; await eo.click('form[data-form=user-roles] button[type=submit]'); await wait(2800); check('B6 the EO gives the Supervisor the Sanitation administrator role on the person page', posts.some(x => x.status < 300 && /users\/roles/.test(x.url)), JSON.stringify(posts)); } } }
 const sup = await as(b, 'supervisor', errs), att = await as(b, 'attendant', errs); watch(sup, posts);
 await go(eo, '/temple/users'); const ut = await text(eo); await shot(eo, 'B-eo-people');
 check('B3 the people page lists the three new employees', ['Rangaswamy Naik', 'Savitha Poojary', 'Manjula Devi'].every(n => ut.includes(n)), ut.slice(0, 300));
