@@ -105,6 +105,7 @@ import { makeSanitationShifts } from './sanitation-shifts.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
 import { makeSanitationMaterials } from './sanitation-materials.ts';
 import { makeSanitationRegisters } from './sanitation-registers.ts';
+import { makeSanitationPack } from './sanitation-pack.ts';
 import { makeRitualOps } from './ritual-ops.ts';
 import { makeRitualLifecycle } from './ritual-lifecycle.ts';
 import { makeRitualPrasada } from './ritual-prasada.ts';
@@ -218,6 +219,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
   const sanitationMaterials = makeSanitationMaterials(store, access, base, sanitation.ctx);
   const sanitationRegisters = makeSanitationRegisters(store, access, base, sanitation.ctx);
+  const sanitationPack = makeSanitationPack(store, access, base, sanitation.ctx);
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
   const sanitationReports = makeSanitationReports(store, access, base, sanitation.ctx);
   const sanitationShifts = makeSanitationShifts(store, access, base, sanitation.ctx);
@@ -351,7 +353,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 11: seva occurrences, temple blackout dates, priest assignment and fulfilment (src/rituals.ts).
     rituals,
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
-    sanitation, sanitationContracts, sanitationStock, sanitationMaterials, sanitationRegisters, sanitationSensors, sanitationReports, sanitationShifts,
+    sanitation, sanitationContracts, sanitationStock, sanitationMaterials, sanitationRegisters, sanitationPack, sanitationSensors, sanitationReports, sanitationShifts,
     // Pre-GCP batch 8.
     ritualOps, ritualLifecycle, ritualPrasada, ritualLeave, ritualConcessions, ritualMaterials, sanitationInsights, deityVisits,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).

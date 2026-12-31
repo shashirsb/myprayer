@@ -160,6 +160,8 @@ function templePage(v: Overview, c: ContractsView | null, templeName: string, P:
     [full, pick('Places that keep failing', 'The same item failing again and again', '/temple/sanitation-locations', 'data-sanitation-locations')],
     [v.ops.contracts, pick('Cleaning contractors and payments', 'Engagements, bills and payments', contractsUrl, 'data-sanitation-contracts')],
     [v.ops.stock, pick('Cleaning supplies', 'What is in the store and what each round used', stockUrl, 'data-sanitation-stock')],
+    [v.can.report, pick('Cleanliness reports', 'Twelve reports with CSV and a Kannada print', '/temple/sanitation-reports', 'data-sanitation-pack-link')],
+    [v.can.report, pick('Cleanliness today', 'The numbers the Executive Officer looks at today', '/temple/sanitation-dashboard', 'data-sanitation-dashboard-link')],
     [true, pick('Devotee reports', 'Unclean places reported through the QR page', '/temple/sanitation/reports', 'data-sanitation-reports-link')],
     [true, pick('Shifts', 'Who is on duty, check-in and handover', '/temple/sanitation/shifts', 'data-sanitation-shifts-link')],
     [true, pick('Cleaning materials', 'Consumables and protective equipment from Stores', '/temple/sanitation/materials', 'data-sanitation-materials-link')],

@@ -13,7 +13,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
@@ -2518,7 +2520,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
@@ -3656,7 +3660,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
@@ -5285,7 +5291,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
@@ -6357,7 +6365,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
@@ -7569,7 +7579,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
@@ -9573,7 +9585,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
@@ -11585,7 +11599,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
@@ -16574,7 +16590,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/areas",
     "/temple/sanitation/checklists",
@@ -16977,7 +16995,9 @@
    "forms": [],
    "links": [
     "/temple/sanitation",
+    "/temple/sanitation-dashboard",
     "/temple/sanitation-locations",
+    "/temple/sanitation-reports",
     "/temple/sanitation/actions",
     "/temple/sanitation/areas",
     "/temple/sanitation/areas/new",

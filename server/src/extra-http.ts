@@ -19,6 +19,7 @@ import { festivalExtraJson, festivalExtraMinistryPage, festivalExtraRoutes, fest
 import { heritageItemUrl } from './heritage-pages.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 import type { RitualPeople } from './rituals-ux.ts';
+import { packMinistryPage, packTempleFile, packTemplePage } from './sanitation-pack-http.ts';
 import { batch8Json, batch8MinistryPage, batch8Routes, batch8TempleFile, batch8TemplePage } from './batch8-http.ts';
 import { batch11Json, batch11Routes, batch11TemplePage } from './batch11-http.ts';
 import { reportFile, reportsPage } from './reports-pages.ts';
@@ -155,6 +156,7 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
 export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), people?: RitualPeople, staff?: import('./eticket-path.ts').People): Promise<Routed | undefined> {
   { const routed = await batch8TemplePage(h, session, [a, b, c, d], query, people); if (routed !== undefined) return routed; }
+  { const routed = await packTemplePage(h, session, [a, b], query); if (routed !== undefined) return routed; }
   { const fx = await festivalExtraTemplePage(h, session, [a, b, c]); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return templeModulesPage(h.moduleCatalogue, h.templeIdentity, session);
   if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session, await h.governance.overview(session).then(() => true, () => false));
@@ -172,6 +174,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
 // Printable QR label (SVG) of one tag, for the custodian.
 export async function extraTempleFile(h: HospitalityServices, session: string, path: string, query: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string | Buffer; disposition?: string; filename?: string } | undefined> {
   { const file = await batch8TempleFile(h, session, path, query); if (file) return file; }
+  { const file = await packTempleFile(h, session, path, query); if (file) return file; }
   if (path === '/temple/logo') { const asked = Number(query.get('version')); const l = await h.templeIdentity.logo(session, Number.isInteger(asked) && asked > 0 ? asked : undefined); return l ? { type: l.contentType, body: l.body, disposition: 'inline' } : { type: 'image/png', body: await readFile(new URL('../assets/staff/art/mytemple-logo.png', import.meta.url)), disposition: 'inline' }; }
   { const r = /^\/temple\/reports\/report\.(csv|pdf)$/.exec(path); if (r) return reportFile(h.reports, session, query, r[1] as 'csv' | 'pdf'); }
   const b10 = await batch10TempleFile(h, session, path);
@@ -212,6 +215,7 @@ export async function extraPublicRead(h: HospitalityServices, path: string, q: U
 // Ministry pages under /ministry/<a>/<b>/<c>. Undefined: not one of these pages.
 export async function extraMinistryPage(h: HospitalityServices, session: string, [a, b, c]: (string | undefined)[], query: URLSearchParams): Promise<Routed | undefined> {
   { const routed = await batch8MinistryPage(h, session, [a, b, c], query); if (routed !== undefined) return routed; }
+  { const routed = await packMinistryPage(h, session, [a, b]); if (routed !== undefined) return routed; }
   { const fx = await festivalExtraMinistryPage(h, session, [a, b], query); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return ministryModulesPage(h.moduleCatalogue, h.templeIdentity, session, query);
   if (a === 'reports' && !b) return reportsPage(h.reports, session, query, true);
