@@ -32,9 +32,9 @@ try {
   // C. forged temple identifiers
   await k.switchTo(sh, LABEL[T7]);
   const before = await db.collection('sanitation_areas').countDocuments({ institution: T8 });
-  let r = await k.api(sh, '/v1/sanitation/areas', { requestKey: key('forge1'), code: 'FG' + sx, name: 'Forged area', category: 'toilets', location: 'x', checklistCode: 'ISO' + sx + '7', institution: T8 });
+  let r = await k.api(sh, '/v1/sanitation/areas', { requestKey: key('forge1'), code: 'FG' + sx, name: 'Forged area', category: 'toilets', location: 'Forged location', checklistCode: 'ISO' + sx + '7', institution: T8 });
   check('C1 a request at Seven that names Eight\'s temple id is refused (409 temple mismatch)', r.status === 409 && /temple_mismatch/.test(r.text), JSON.stringify(r).slice(0, 220));
-  r = await k.api(sh, '/v1/sanitation/areas', { requestKey: key('forge2'), code: 'FH' + sx, name: 'Forged area 2', category: 'toilets', location: 'x', checklistCode: 'ISO' + sx + '7', temple: T8 });
+  r = await k.api(sh, '/v1/sanitation/areas', { requestKey: key('forge2'), code: 'FH' + sx, name: 'Forged area 2', category: 'toilets', location: 'Forged location', checklistCode: 'ISO' + sx + '7', temple: T8 });
   check('C2 the same with a field called temple', r.status === 409 && /temple_mismatch/.test(r.text), JSON.stringify(r).slice(0, 220));
   check('C3 nothing was recorded at Eight by the forged requests', (await db.collection('sanitation_areas').countDocuments({ institution: T8 })) === before && !(await db.collection('sanitation_areas').findOne({ name: /^Forged area/ })));
   // D. the cleaner of Seven cannot use Eight's area (an id from the other temple)
@@ -45,13 +45,13 @@ try {
   await k.switchTo(tab1, LABEL[T7]); await k.go(tab1, '/temple/sanitation'); await shot(tab1, 'p10j8-E1-tab-at-seven');
   await k.switchTo(sh, LABEL[T8]);
   const n7 = await db.collection('sanitation_areas').countDocuments({ institution: T7 }), n8 = await db.collection('sanitation_areas').countDocuments({ institution: T8 });
-  const stale = await k.api(tab1, '/v1/sanitation/areas', { requestKey: key('stale'), code: 'ST' + sx, name: 'Stale tab area', category: 'toilets', location: 'x', checklistCode: 'ISO' + sx + '7', institution: T7 });
+  const stale = await k.api(tab1, '/v1/sanitation/areas', { requestKey: key('stale'), code: 'ST' + sx, name: 'Stale tab area', category: 'toilets', location: 'Forged location', checklistCode: 'ISO' + sx + '7', institution: T7 });
   check('E1 a stale tab still showing Seven cannot create an area after the employee moved to Eight: refused, nothing created at either temple', stale.status >= 400 && stale.status < 500 && (await db.collection('sanitation_areas').countDocuments({ institution: T7 })) === n7 && (await db.collection('sanitation_areas').countDocuments({ institution: T8 })) === n8, JSON.stringify(stale).slice(0, 240));
   // F. one employee cannot be on two shifts at once at two temples
   const acc = await db.collection('staff_accounts').findOne({ id: P.sh[0] });
   const seat = t => acc.assignments.find(a => !a.revoked && a.institution === t && a.role === 'cleaning-attendant');
   const hh = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(); const S0 = String(Math.max(0, hh - 1)).padStart(2, '0') + ':00', E0 = String(Math.min(23, hh + 3)).padStart(2, '0') + ':59';
-  const tok = t => acc.personId + '|' + seat(t).id;
+  const tok = t => acc.personId;
   await k.switchTo(sh, LABEL[T7]);
   const p7 = await k.api(sh, '/v1/sanitation/shifts/plan', { requestKey: key('s7'), day: today, start: S0, end: E0, worker: tok(T7), areas: [area[T7]?.id] });
   check('F1 a shift for the shared employee is planned at Seven', p7.status < 300, JSON.stringify(p7).slice(0, 260));
@@ -62,7 +62,7 @@ try {
   check('F4 no shift was recorded at Eight', (await db.collection('sanitation_shifts').countDocuments({ institution: T8, day: today })) === 0);
   // G. Eight's page lists only Eight's area
   await k.go(sh, '/temple/sanitation'); const txt = await sh.evaluate(() => document.body.innerText);
-  check('G1 at Eight the employee sees Eight\'s area and not Seven\'s', /Toilet block, Iso Eight/.test(txt) && !/Toilet block, Iso Seven/.test(txt));
+  check('G1 at Eight the employee sees Eight\'s area and not Seven\'s', txt.includes('ISO' + sx + '8') && !txt.includes('ISO' + sx + '7'));
   await shot(sh, 'p10j8-G1-eight');
 } catch (e) { check('journey crashed: ' + String(e).slice(0, 400), false); }
 await client.close(); await finish10(b, 'journey8');
