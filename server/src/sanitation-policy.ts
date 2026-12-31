@@ -263,6 +263,8 @@ export const sanitationPolicy = {
     invoiceRecord: 'contract.invoice.record', paymentApprove: 'contract.payment.approve', paymentRelease: 'contract.payment.release',
     // Consumables (SN-15): the storekeeper (module 7 permissions) receives, issues and corrects; the cleaner records consumption.
     stockReceive: 'stores.receipt.record', stockIssue: 'stores.issue.record',
+    // Phase 10: cleaning staff request consumables and PPE on the Stores ledger; the storekeeper issues them.
+    materialsRequest: 'sanitation.materials.request',
     // Level-2 escalation goes to the executive officer (temple operations).
     escalateTo: 'temple.operations.read',
     ministry: ['oversight.state.read', 'oversight.jurisdiction.read'],

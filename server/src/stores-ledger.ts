@@ -111,7 +111,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
     const own = new Set(d.lots.filter(l => l.ingredientId === ingredientId).map(l => l.id));
     const ev: { at: string; kind: string; ref: string; delta: number; by: string; lot: string; note?: string }[] = [];
     for (const g of d.receipts.filter(r => r.ingredientId === ingredientId && r.acceptedQty > 0)) ev.push({ at: g.receivedAt, kind: 'receipt', ref: g.number, delta: g.acceptedQty, by: g.receivedBy, lot: g.supplierLot });
-    for (const i of d.issues.filter(x => own.has(x.storesLotId))) ev.push({ at: i.issuedAt, kind: i.destination === 'kitchen' ? 'issue to kitchen' : i.destination === 'ritual' ? 'issue to ritual' : 'hand-out', ref: i.number, delta: -i.quantity, by: i.issuedBy, lot: i.supplierLot });
+    for (const i of d.issues.filter(x => own.has(x.storesLotId))) ev.push({ at: i.issuedAt, kind: i.destination === 'kitchen' ? 'issue to kitchen' : i.destination === 'ritual' ? 'issue to ritual' : i.destination === 'sanitation' ? 'issue to cleaning staff' : 'hand-out', ref: i.number, delta: -i.quantity, by: i.issuedBy, lot: i.supplierLot });
     // Batch 8 direct ritual issues (temples that issued before Stores was active) are stock movements too.
     for (const l of d.lots.filter(x => x.ingredientId === ingredientId)) for (const ri of l.ritualIssues ?? []) { if (ri.quantity > 0 && d.issues.some(x => x.id === ri.issueId)) continue; ev.push({ at: ri.at, kind: ri.quantity < 0 ? 'return from ritual' : 'ritual issue (earlier method)', ref: ri.number, delta: -ri.quantity, by: '', lot: l.supplierLot }); }
     for (const m of d.movements.filter(x => own.has(x.storesLotId))) {
@@ -308,7 +308,7 @@ export function makeStoresLedger(store: HospitalityStore, access: FundAccess, op
       const place = doc ? placeOf(doc) : null;
       await require(op, [P.issue], place, doc?.id);
       return guarded(op, place!, doc!.id, async tx => {
-        await gateFor(tx, doc!.institution, !!doc!.ritual);
+        await gateFor(tx, doc!.institution, !!doc!.ritual || !!doc!.sanitation);
         const fresh = (await tx.get('materialRequests', doc!.id))!, today = istDay(tx.now());
         if (fresh.status !== 'requested' && fresh.status !== 'reserved' && fresh.status !== 'partly_issued') throw new Refusal('material_request_not_open', 409, { status: fresh.status });
         const lots = await tx.find('storesLots', { institution: fresh.institution });

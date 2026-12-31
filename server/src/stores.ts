@@ -450,6 +450,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         if (mrId && (!mr || mr.institution !== lot.institution)) throw new Refusal('material_request_not_found', 404);
         const mrIdx = mr ? mr.lines.findIndex(l => l.n === mrLine) : -1;
         if (mr?.ritual) throw new Refusal('ritual_material_uses_ritual_page', 409, { occurrenceNumber: mr.ritual.occurrenceNumber });
+        if (mr?.sanitation) throw new Refusal('sanitation_material_uses_sanitation_page', 409, { number: mr.number });
         if (mr && (mrIdx < 0 || !['reserved', 'partly_issued'].includes(mr.status))) throw new Refusal(mrIdx < 0 ? 'material_line_not_found' : 'material_request_not_open', 409, { status: mr.status });
         if (mr && mr.lines[mrIdx]!.ingredientId !== fresh.ingredientId) throw new Refusal('material_line_item_mismatch', 409);
         const ownReserved = mr ? (mr.lines[mrIdx]!.reserved.find(r => r.storesLotId === fresh.id)?.quantity ?? 0) : 0, release = Math.min(ownReserved, quantity!);

@@ -57,6 +57,11 @@ export function makeSanitationStock(store: HospitalityStore, access: FundAccess,
   };
   const qtyOf = (v: unknown, s: SanitationSettings) => intIn(v, 1, s.maxMoveQuantity);
 
+  // Phase 10: once Procurement and Stores is active, new consumable stock and issues belong to the Stores ledger (src/sanitation-materials.ts); this older ledger only
+  // lets what was already issued be consumed, returned or corrected, and stays readable.
+  const legacyClosed = async (tx: HospitalityTx, institution: string) => {
+    if (((await tx.get('modules', `${institution}|procurement`))?.state ?? 'not_requested') === 'active') throw new Refusal('stores_ledger_in_use', 409);
+  };
   async function createItem(session: string, body: Record<string, unknown>) {
     const op = await operation(session, 'sanitation.stock.item.create');
     const { temple, place } = await core.ownTemple(op, [P.stockReceive]);
@@ -71,6 +76,7 @@ export function makeSanitationStock(store: HospitalityStore, access: FundAccess,
     return guarded(op, place, requestKey!, async tx => {
       await activeIn(tx, temple.id, 'sanitation');
       const [existing] = await tx.find('sanitationItems', { institution: temple.id, requestKey });
+      if (!existing) await legacyClosed(tx, temple.id);
       if (existing) {
         if (fingerprint({ code: existing.code, name: existing.name, unit: existing.unit, lowStockAt: existing.lowStockAt }) !== print || existing.createdBy !== op.actor.personId) throw new Refusal('request_key_reused', 409, { item: existing.code });
         await tx.append(event(op, 'allowed', place, existing.id, { item: existing.id, itemCode: existing.code, replayed: true }));
@@ -173,6 +179,7 @@ export function makeSanitationStock(store: HospitalityStore, access: FundAccess,
         if (type === 'issue' && ctx.finished(r)) throw new Refusal('round_finished', 409);
         if (type === 'consume' && r.status === 'cancelled') throw new Refusal('round_finished', 409);
       }
+      if ((type === 'receipt' || type === 'issue') && !(await tx.find('sanitationMoves', { institution: item.institution, requestKey: requestKey! }))[0]) await legacyClosed(tx, item.institution);
       return applyMove(tx, op, s, temple, item.id, requestKey!, print, { type, quantity: quantity!, ...(round ? { round } : {}), ...(supplierLot ? { supplierLot } : {}), ...(reason ? { reason } : {}) }, place);
     });
   }
