@@ -4,19 +4,19 @@
 import { launch, as, text, wait, mkCheck, go, errs, finish10, shot as shot0, api, uploadPhoto, nextSlot, key, mongo, watch } from './lib10.mjs';
 const check = mkCheck('p10j2'); const shot = (p, n) => shot0(p, 'p10j2-' + n);
 const b = await launch();
-const eo = await as(b, 'eo', errs), sup = await as(b, 'supervisor', errs), att = await as(b, 'attendant', errs);
+const eo = await as(b, "eo", errs), sup = await as(b, "supervisor", errs), att = await as(b, 'attendant', errs);
 const code = n => `P10-${n}-${key('x').slice(-5)}`.toUpperCase();
 // ---- the EO: checklist (own drafts are approved at once) and four areas ----
-let r = await api(eo, '/v1/sanitation/checklists', { requestKey: key('chk'), code: 'P10TOILET', title: 'Toilet block (Phase 10)', items: 'Floors dry and clean; photo\nSoap and water available; critical\nTaps and flush working\nWaste bins emptied', reason: 'First version for the golden temple' });
-check('A1 the EO drafts a four-item checklist (one photo item, one critical item)', r.status < 300, JSON.stringify(r));
-let ck = r.json.checklist; if (ck && ck.status !== 'approved') { const d = await api(eo, '/v1/sanitation/checklists/decide', { checklist: ck.id, decision: 'approve', note: 'Approved' }); check('A2 the EO approves its own checklist at once (EO requests are auto-approved)', d.status < 300, JSON.stringify(d)); }
-else check('A2 the EO checklist is approved at once (EO requests are auto-approved)', !!ck && ck.status === 'approved', JSON.stringify(r.json).slice(0, 200));
+let r = await api(sup, '/v1/sanitation/checklists', { requestKey: key('chk'), code: 'P10TOILET', title: 'Toilet block (Phase 10)', items: 'Floors dry and clean; photo\nSoap and water available; critical\nTaps and flush working\nWaste bins emptied', reason: 'First version for the golden temple' });
+check('A1 the Sanitation Supervisor (administrator) drafts a four-item checklist (one photo item, one critical item)', r.status < 300, JSON.stringify(r));
+let ck = r.json.checklist; if (ck && ck.status !== 'approved') { const d = await api(eo, '/v1/sanitation/checklists/decide', { checklist: ck.id, decision: 'approve', note: 'Approved (synthetic)' }); check('A2 the EO, a different person, approves the checklist (the drafter cannot)', d.status < 300, JSON.stringify(d)); const own = await api(sup, '/v1/sanitation/checklists/decide', { checklist: ck.id, decision: 'approve', note: 'self' }); check('A2b the drafter cannot approve their own checklist', own.status >= 400, JSON.stringify(own).slice(0, 160)); }
+else check('A2 the checklist is approved', !!ck && ck.status === 'approved', JSON.stringify(r.json).slice(0, 200));
 const areas = [];
 for (const [i, [name, category]] of [['North toilet block', 'toilets'], ['Main hall floor', 'halls'], ['Kitchen yard', 'kitchen'], ['Queue complex', 'queue-complex']].entries()) {
-  const a = await api(eo, '/v1/sanitation/areas', { requestKey: key('area' + i), code: code(i), name, category, location: 'Golden temple, ' + name, checklistCode: 'P10TOILET' });
-  check(`A3 the EO adds the area ${name} (${category})`, a.status < 300 && !!a.json.area, JSON.stringify(a).slice(0, 240)); if (a.json.area) areas.push(a.json.area);
+  const a = await api(sup, '/v1/sanitation/areas', { requestKey: key('area' + i), code: code(i), name, category, location: 'Golden temple, ' + name, checklistCode: 'P10TOILET' });
+  check(`A3 the Supervisor adds the area ${name} (${category})`, a.status < 300 && !!a.json.area, JSON.stringify(a).slice(0, 240)); if (a.json.area) areas.push(a.json.area);
 }
-const dup = await api(eo, '/v1/sanitation/areas', { requestKey: key('dup'), code: areas[0]?.code, name: 'Duplicate', category: 'toilets', location: 'x', checklistCode: 'P10TOILET' });
+const dup = await api(sup, '/v1/sanitation/areas', { requestKey: key('dup'), code: areas[0]?.code, name: 'Duplicate', category: 'toilets', location: 'x', checklistCode: 'P10TOILET' });
 check('A4 a second area with the same code is refused', dup.status >= 400, JSON.stringify(dup).slice(0, 200));
 await go(eo, '/temple/sanitation'); await shot(eo, 'A-eo-board');
 // ---- the Supervisor schedules, assigns; the Attendant cannot ----
