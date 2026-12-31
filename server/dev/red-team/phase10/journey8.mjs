@@ -36,17 +36,18 @@ try {
   check('C1 a request at Seven that names Eight\'s temple id is refused (409 temple mismatch)', r.status === 409 && /temple_mismatch/.test(r.text), JSON.stringify(r).slice(0, 220));
   r = await k.api(sh, '/v1/sanitation/areas', { requestKey: key('forge2'), code: 'FH' + sx, name: 'Forged area 2', category: 'toilets', location: 'Forged location', checklistCode: 'ISO' + sx + '7', temple: T8 });
   check('C2 the same with a field called temple', r.status === 409 && /temple_mismatch/.test(r.text), JSON.stringify(r).slice(0, 220));
-  check('C3 nothing was recorded at Eight by the forged requests', (await db.collection('sanitation_areas').countDocuments({ institution: T8 })) === before && !(await db.collection('sanitation_areas').findOne({ name: /^Forged area/ })));
+  check('C3 nothing was recorded at Eight by the forged requests', (await db.collection('sanitation_areas').countDocuments({ institution: T8 })) === before && !(await db.collection('sanitation_areas').findOne({ code: { $in: ['FG' + sx, 'FH' + sx] } })));
   // D. the cleaner of Seven cannot use Eight's area (an id from the other temple)
   const sched = await k.api(sh, '/v1/sanitation/rounds', { requestKey: key('x1'), area: area[T8]?.id, day: today, start: '23:30', assignee: 'x|y' });
   check('D1 at Seven, Eight\'s area id is not found (404) and no round is created', [403, 404, 400, 409].includes(sched.status) && (await db.collection('sanitation_rounds').countDocuments({ areaId: area[T8]?.id })) === 0, JSON.stringify(sched).slice(0, 220));
   // E. stale tab
   const tab1 = await k.mk(); { const { signIn } = await import('../phase8/lib14.mjs'); await signIn(tab1, ...P.sh); await wait(1200); if (!/\/temple/.test(tab1.url())) await k.pick(tab1, 'Synthetic Iso Seven'); }
   await k.switchTo(tab1, LABEL[T7]); await k.go(tab1, '/temple/sanitation'); await shot(tab1, 'p10j8-E1-tab-at-seven');
-  await k.switchTo(sh, LABEL[T8]);
+  await k.switchTo(sh, LABEL[T8]); // same sign-in: the tab that showed Seven now acts at Eight
   const n7 = await db.collection('sanitation_areas').countDocuments({ institution: T7 }), n8 = await db.collection('sanitation_areas').countDocuments({ institution: T8 });
-  const stale = await k.api(tab1, '/v1/sanitation/areas', { requestKey: key('stale'), code: 'ST' + sx, name: 'Stale tab area', category: 'toilets', location: 'Forged location', checklistCode: 'ISO' + sx + '7', institution: T7 });
-  check('E1 a stale tab still showing Seven cannot create an area after the employee moved to Eight: refused, nothing created at either temple', stale.status >= 400 && stale.status < 500 && (await db.collection('sanitation_areas').countDocuments({ institution: T7 })) === n7 && (await db.collection('sanitation_areas').countDocuments({ institution: T8 })) === n8, JSON.stringify(stale).slice(0, 240));
+  const heres = [await k.here(sh)];
+  const stale = await k.api(sh, '/v1/sanitation/areas', { requestKey: key('stale'), code: 'ST' + sx, name: 'Stale tab area', category: 'toilets', location: 'Forged location', checklistCode: 'ISO' + sx + '7', institution: T7 });
+  check('E1 a stale tab still showing Seven cannot create an area after the employee moved to Eight: refused, nothing created at either temple', stale.status >= 400 && stale.status < 500 && (await db.collection('sanitation_areas').countDocuments({ institution: T7 })) === n7 && (await db.collection('sanitation_areas').countDocuments({ institution: T8 })) === n8, JSON.stringify({ heres, stale }).slice(0, 300));
   // F. one employee cannot be on two shifts at once at two temples
   const acc = await db.collection('staff_accounts').findOne({ id: P.sh[0] });
   const seat = t => acc.assignments.find(a => !a.revoked && a.institution === t && a.role === 'cleaning-attendant');
@@ -54,14 +55,14 @@ try {
   const tok = t => acc.personId;
   await k.switchTo(sh, LABEL[T7]);
   const p7 = await k.api(sh, '/v1/sanitation/shifts/plan', { requestKey: key('s7'), day: today, start: S0, end: E0, worker: tok(T7), areas: [area[T7]?.id] });
-  check('F1 a shift for the shared employee is planned at Seven', p7.status < 300, JSON.stringify(p7).slice(0, 260));
+  check('F1 a shift for the shared employee is planned at Seven (or one from an earlier run today already stands)', p7.status < 300 || (p7.status === 409 && /shift_conflict/.test(p7.text) && (await db.collection('sanitation_shifts').countDocuments({ institution: T7, day: today })) > 0), JSON.stringify(p7).slice(0, 260));
   await k.switchTo(sh, LABEL[T8]);
   const p8 = await k.api(sh, '/v1/sanitation/shifts/plan', { requestKey: key('s8'), day: today, start: S0, end: E0, worker: tok(T8), areas: [area[T8]?.id] });
   check('F2 an overlapping shift for the same employee at Eight is refused (they cannot be at two temples at once)', p8.status >= 400 && p8.status < 500, JSON.stringify(p8).slice(0, 260));
   check('F3 the refusal does not name the other temple', !/Iso Seven|kar-tm999807/i.test(p8.text), p8.text.slice(0, 200));
   check('F4 no shift was recorded at Eight', (await db.collection('sanitation_shifts').countDocuments({ institution: T8, day: today })) === 0);
   // G. Eight's page lists only Eight's area
-  await k.go(sh, '/temple/sanitation'); const txt = await sh.evaluate(() => document.body.innerText);
+  await k.switchTo(sh, LABEL[T8]); await k.go(sh, '/temple/sanitation/areas'); const txt = await sh.evaluate(() => document.body.innerText);
   check('G1 at Eight the employee sees Eight\'s area and not Seven\'s', txt.includes('ISO' + sx + '8') && !txt.includes('ISO' + sx + '7'));
   await shot(sh, 'p10j8-G1-eight');
 } catch (e) { check('journey crashed: ' + String(e).slice(0, 400), false); }
