@@ -59,7 +59,7 @@ const act = (fail.json.actions ?? fail.json.round?.actionIds ?? [])[0]; const ac
 const dbq = await mongo(); const actions = await dbq.db.collection('sanitation_corrective_actions').find({ roundId: rounds[0].id }).toArray(); const a0 = actions[0];
 check('D4 a corrective action exists for the failed item with a due time by severity', !!a0 && !!(a0.dueAt ?? a0.due), JSON.stringify(a0 ?? {}).slice(0, 300));
 if (a0) {
-  await uploadPhoto(att, { purpose: 'action', action: a0.id }, 5);
+  await uploadPhoto(att, { purpose: 'corrective', action: a0.id }, 5);
   const c = await api(att, '/v1/sanitation/actions/complete', { action: a0.id, note: 'Drain cleared and floor mopped dry (synthetic)' }); check('D5 the Attendant completes the corrective action with a note and photo', c.status < 300, JSON.stringify(c).slice(0, 240));
   await uploadPhoto(sup, { purpose: 'reinspection', round: rounds[0].id, item: failItem }, 6);
   const re = await api(sup, '/v1/sanitation/rounds/reinspect', { round: rounds[0].id, requestKey: key('rei'), ['result.' + failItem]: 'pass' }); check('D6 the Supervisor reinspects and the round closes', re.status < 300, JSON.stringify(re).slice(0, 240));
