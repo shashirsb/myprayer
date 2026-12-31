@@ -113,6 +113,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
+import { cleanlinessPage } from './sanitation-report-page.ts';
 import { devoteeMinistryPage, devoteePublicGet, devoteePublicPost, devoteeTemplePage } from './devotee-http.ts';
 import { reportFile } from './reports-pages.ts';
 import { reportReadPermissions } from './reports.ts';
@@ -1254,6 +1255,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': image.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
         return res.end(image.body);
       }
+      // Phase 10: public cleanliness report page and its area list (anonymous, QR-linked, English or Kannada).
+      if (req.method === 'GET' && hospitality && path && /^\/(temples|v1\/public\/temples)\/[^/]+\/cleanliness(\/areas)?$/.test(path)) {
+        const parts = path.split('/'), json = path.endsWith('/areas'), code = decodeURIComponent(parts[json ? parts.length - 3 : parts.length - 2]);
+        const view = await hospitality.sanitationReports.areas(code);
+        if (json) return respond(res, 200, view);
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+        return res.end(cleanlinessPage(view, new URLSearchParams(req.url?.split('?')[1]).get('lang')));
+      }
       // Pre-GCP batch 6: public devotee pages (tickets, giving, stays and meals, amenity pre-booking, call-out display) and their JSON reads.
       if (req.method === 'GET' && hospitality && (path?.startsWith('/temples/') || path?.startsWith('/v1/public/temples/'))) {
         const r = await devoteePublicGet(hospitality, path!, new URLSearchParams(req.url?.split('?')[1]));
@@ -1263,7 +1272,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (r) return respond(res, r.status, r.json ?? {});
       }
-      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js' || path === '/public/devotee.js' || path === '/public/kn.js' || path === '/public/devotee.css')) {
+      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js' || path === '/public/devotee.js' || path === '/public/cleanliness.js' || path === '/public/kn.js' || path === '/public/devotee.css')) {
         const content = await readFile(new URL('../assets/public/' + path.slice('/public/'.length), import.meta.url));
         res.writeHead(200, { 'content-type': (path.endsWith('.js') ? 'text/javascript' : 'text/css') + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         return res.end(content);
@@ -3338,6 +3347,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const { temple } = await hospitality!.sanitationSensors.overview(session);   // temple readers only
           return respond(res, 200, { messages: hospitality!.sanitationSimulators.sms.inspect(temple.id), payments: [...hospitality!.sanitationSimulators.payout.payments.values()].filter(p => p.narration.includes(' ' + temple.registryCode + '/')) });
         }
+        if (path === '/v1/sanitation/reports') return respond(res, 200, await hospitality!.sanitationReports.list(session));
         if (path === '/v1/ministry/sanitation') return respond(res, 200, await sn.ministryView(session));
         if (path === '/v1/ministry/sanitation/temple') return respond(res, 200, await sn.ministryTemple(session, q.get('temple') ?? ''));
         return respond(res, 404, { error: 'not_found' });
@@ -3638,6 +3648,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'POST' && hospitality && supportPublicPath(path ?? '')) {
         const r = await supportPublicPost(hospitality, path!, await json(req, 900_000), { address: req.socket?.remoteAddress ?? '' });
         return respond(res, r.status, r.body);
+      }
+      // Phase 10: public cleanliness report and its private status check (anonymous, same portal origin, JSON only; photos up to ~350 KB of base64).
+      if (req.method === 'POST' && hospitality && /^\/v1\/public\/temples\/[^/]+\/cleanliness\/(report|status)$/.test(path ?? '')) {
+        const code = decodeURIComponent(path!.split('/')[4]), address = req.socket?.remoteAddress ?? '';
+        const body = await json(req, 400_000);
+        if (path!.endsWith('/status')) return respond(res, 200, await hospitality.sanitationReports.status(code, body, { address }));
+        const result = await hospitality.sanitationReports.submit(code, body, { address });
+        return respond(res, result.replayed ? 200 : 201, result);
       }
       if (req.method === 'POST' && hospitality && /^\/v1\/public\/temples\/[^/]+\/grievances(\/status)?$/.test(path ?? '')) {
         const code = decodeURIComponent(path!.split('/')[4]);

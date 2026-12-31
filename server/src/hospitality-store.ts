@@ -701,7 +701,18 @@ export type SanitationRound = {
   engagement?: { contractId: string; code: string; number: string; vendorName: string; rateMinor: number }; invoiceId?: string; invoiceNumber?: string;
   // Rounds opened by a sensor breach (SN-16): no schedule and no checklist; one item stands for the sensor's condition.
   trigger?: { sensorId: string; sensorCode: string; readingId: string; value: number; unit: string; threshold: number; op: 'gt' | 'lt'; action: 'inspection' | 'corrective-action' };
+  // A round opened by a public cleanliness report (Phase 10): one inspection for the supervisors, however many devotees report the same area while it is open.
+  report?: { reportId: string; reference: string; category: string; count: number };
   requests: RoundRequest[]; version: number; createdBy: string; createdRole: string; createdAt: string; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// A devotee's report of an unclean public area (Phase 10, src/sanitation-reports.ts): anonymous, no sign-in, no personal data. The private reference and
+// access code (stored only as a hash) let the reporter check the status. `windowOf` marks the per-source rate-limit window document (never shown).
+export type SanitationReport = {
+  id: string; institution: string; jurisdiction?: string; kind: 'report' | 'window'; reference: string; dedupeKey: string; requestKey?: string;
+  areaId?: string; areaCode?: string; areaName?: string; category?: string; description?: string; language?: 'en' | 'kn'; codeHash?: string; sourceKey: string;
+  status?: 'received' | 'inspection' | 'closed'; roundId?: string; roundNumber?: string; joined?: boolean; photo?: { contentType: string; base64: string };
+  failedChecks?: string[];
+  recent?: { at: string; area: string; category: string }[]; version: number; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
 };
 export type SanitationSeries = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; areaId: string; areaCode: string;
@@ -1550,7 +1561,7 @@ export type Kinds = {
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
   sanitationContracts: SanitationContract; sanitationInvoices: SanitationInvoice; sanitationItems: SanitationItem; sanitationMoves: SanitationMove;
-  sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading;
+  sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading; sanitationReports: SanitationReport;
   govCases: GovCase; govCourtOrders: GovCourtOrder; govDirections: GovDirection; govCommittees: GovCommittee; govAppointments: GovAppointment;
   govResolutions: GovResolution; govMeetings: GovMeeting; govInspections: GovInspection; govFindings: GovFinding;
   staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget; labourBudgets: LabourBudget; labourEngagements: LabourEngagement;
@@ -1603,7 +1614,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   ritualOccurrences: 'id', ritualBookingOutcomes: 'id', ritualPrasadaEntitlements: 'id', ritualLeaves: 'id', ritualConcessions: 'id', ritualSubstitutions: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
-  sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
+  sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id', sanitationReports: 'id',
   govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govMeetings: 'id', govInspections: 'id', govFindings: 'id',
   staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id', labourBudgets: 'id', labourEngagements: 'id',
   festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
@@ -1715,6 +1726,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   sanitationMoves: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   sanitationSensors: [['id'], ['institution', 'code'], ['institution', 'requestKey']],
   sanitationReadings: [['id'], ['key']],
+  sanitationReports: [['id'], ['institution', 'reference'], ['institution', 'dedupeKey']],
   // Module 13: case and order numbers per state scope; numbers and request keys per temple; a court order (court, case number, order date) once
   // per temple; one committee and one administrator in force per temple; direction numbers per temple.
   govCases: [['id'], ['stateScope', 'number'], ['institution', 'requestKey']],

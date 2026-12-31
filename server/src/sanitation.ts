@@ -23,7 +23,7 @@ import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { Refusal, Retry, addDays, hospitalityCore, istInstant, keyPattern, text, timePattern, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { ChecklistItem, HospitalityStore, HospitalityTx, RitualNotification, RoundItemResult, SanitationAction, SanitationArea, SanitationChecklist, SanitationEvidence,
-  SanitationReading, SanitationRound, SanitationSensor, SanitationSeries } from './hospitality-store.ts';
+  SanitationReading, SanitationReport, SanitationRound, SanitationSensor, SanitationSeries } from './hospitality-store.ts';
 import { ObjectStoreError } from './object-store.ts';
 import type { ObjectStore } from './object-store.ts';
 import { processReceiptImage } from './receipt-image-process.ts';
@@ -117,7 +117,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const policyRef = (s: Effective) => ({ version: s.policy.version, source: s.policy.source });
 
-  const numberFor = async (tx: HospitalityTx, institution: string, series: 'SAN' | 'SSR' | 'CAP') => {
+  const numberFor = async (tx: HospitalityTx, institution: string, series: 'SAN' | 'SSR' | 'CAP' | 'CLR') => {
     const temple = await options.registry.temple(institution);
     const seq = await tx.nextNumber(institution, 'SANITATION-' + series);
     return { seq, number: `${temple?.registryCode ?? institution}/${series}/${String(seq).padStart(6, '0')}` };
@@ -450,10 +450,35 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
     return { round, action: action ?? null, mode };
   }
 
+  // ---- Public cleanliness report (Phase 10): called by src/sanitation-reports.ts inside its own transaction. A devotee's report of an area opens ONE inspection
+  // for the supervisors (a one-item round with no schedule). While that round is open, further reports of the same area join it (counted, never a second round
+  // or a second corrective action). A person closes it: only an independent inspection closes the round, exactly like a sensor round. ----
+  const reportActor = 'system:public-report';
+  async function openReportRound(tx: HospitalityTx, input: { report: SanitationReport; area: SanitationArea; s: SanitationSettings; temple: TempleRecord; at: Date; supervisors: string[]; policy: SanitationRound['policy']; label: string }) {
+    const { report, area, s, at } = input;
+    if (area.institution !== report.institution || area.status !== 'active') return null;
+    const iso = at.toISOString();
+    const item = { ref: 'i1', text: `Public report: ${input.label} at ${area.name}`.slice(0, 160), critical: false, photo: false };
+    const checksum = createHash('sha256').update(JSON.stringify([item])).digest('hex');
+    const { seq, number } = await numberFor(tx, report.institution, 'SAN');
+    const day = istDay(at), start = new Date(at.getTime() + 19_800_000).toISOString().slice(11, 16);
+    const round: SanitationRound = { id: randomUUID(), institution: report.institution, jurisdiction: report.jurisdiction, number, seq, requestKey: 'public-report:' + report.id, fingerprint: report.id,
+      areaId: area.id, areaCode: area.code, areaName: area.name, category: area.category, checklistId: 'report:' + report.id, checklistCode: 'REPORT', checklistVersion: 0, checksum, items: [item],
+      day, start, startsAt: iso, dueAt: new Date(at.getTime() + s.inspectionWindowMinutes * 60_000).toISOString(), slotKey: `report:${area.id}:${report.id}`, live: true, status: 'scheduled',
+      previousAssignees: [], inspections: [], actionIds: [], reopenings: [], report: { reportId: report.id, reference: report.reference, category: report.category ?? 'other', count: 1 }, requests: [], version: 1,
+      createdBy: reportActor, createdRole: 'public', createdAt: iso, history: [entry(reportActor, iso, 'opened_by_public_report', { category: report.category ?? 'other' })], policy: input.policy,
+      ...(report.synthetic ? { synthetic: true as const } : {}) };
+    if (await tx.insert('sanitationRounds', round) === 'duplicate') throw new Retry();
+    await notify(tx, s, round, 'public_report', input.supervisors, round.id, { subject: round, title: `Devotee report: ${area.name}`,
+      body: `A devotee reported "${input.label}" at ${area.name}. Inspection ${number} is open.` });
+    await tx.append(systemEvent('sanitation.public_report.route', report.institution, report.jurisdiction, round.id, at, { ...roundFacts(round), category: report.category ?? 'other', report: report.id }));
+    return round;
+  }
+
   return {
     policy: sanitationPolicy, pending: sanitationPending, rules: sanitationRules, escalate, settingsOf,
     // Internals shared with the sanitation operations services (contracts and payments, consumables, sensors).
-    ctx: { core, store, options, settingsOf, gate, myTemple, people, holdersOf, notify, templeOf, systemEvent, roundFacts, numberFor, fullReader, can, require, crewCode, openSensorRound, production,
+    ctx: { core, store, options, settingsOf, gate, myTemple, people, holdersOf, notify, templeOf, systemEvent, roundFacts, numberFor, fullReader, can, require, crewCode, openSensorRound, openReportRound, production,
       lineageEvents, readExtra, load, fullReaderPermissions: P.read, mineOf, finished },
     async sweep() { return escalate(); },
 
@@ -829,8 +854,8 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
         events: full ? await lineageEvents(r.institution, ids) : null,
         can: { assign: full && can(op, P.schedule, place!) && r.status === 'scheduled', cancel: full && can(op, P.schedule, place!) && r.status === 'scheduled',
           submit: r.status === 'scheduled' && r.assignee?.personId === me && (!crewCode(op) || r.assignee.engagementCode === crewCode(op)) && can(op, P.perform, place!) && Date.parse(r.startsAt) <= op.at.getTime(),
-          inspect: (r.status === 'submitted' || r.status === 'reopened' || (r.status === 'scheduled' && r.trigger?.action === 'inspection')) && inspector(op, place!) && r.submission?.by !== me && r.assignee?.personId !== me,
-          inspectHeld: (r.status === 'submitted' || r.status === 'reopened' || (r.status === 'scheduled' && r.trigger?.action === 'inspection')) && inspector(op, place!),
+          inspect: (r.status === 'submitted' || r.status === 'reopened' || (r.status === 'scheduled' && (r.trigger?.action === 'inspection' || !!r.report))) && inspector(op, place!) && r.submission?.by !== me && r.assignee?.personId !== me,
+          inspectHeld: (r.status === 'submitted' || r.status === 'reopened' || (r.status === 'scheduled' && (r.trigger?.action === 'inspection' || !!r.report))) && inspector(op, place!),
           reinspect: r.status === 'reinspection_due' && inspector(op, place!) && !actors.has(me) && !(s.reinspectorDiffersFromInspector && firstInspectors.has(me)),
           reinspectHeld: r.status === 'reinspection_due' && inspector(op, place!),
           reopen: r.status === 'closed' && P.reopen.some(p => can(op, p, place!)) && !!r.closedAt && op.at.getTime() <= Date.parse(r.closedAt) + s.reopenWindowDays * 86_400_000 } };
@@ -932,7 +957,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
           return { round: fresh, actions: (await tx.find('sanitationActions', { roundId: fresh.id })), replayed: true };
         }
         // A round opened by a sensor breach (SN-16) is inspected directly: nobody cleaned it, so there is no record to wait for.
-        if (fresh.status !== 'submitted' && fresh.status !== 'reopened' && !(fresh.status === 'scheduled' && fresh.trigger?.action === 'inspection')) throw new Refusal(fresh.status === 'scheduled' ? 'round_not_recorded' : 'round_not_awaiting_inspection', 409, { status: fresh.status });
+        if (fresh.status !== 'submitted' && fresh.status !== 'reopened' && !(fresh.status === 'scheduled' && (fresh.trigger?.action === 'inspection' || !!fresh.report))) throw new Refusal(fresh.status === 'scheduled' ? 'round_not_recorded' : 'round_not_awaiting_inspection', 409, { status: fresh.status });
         if (fresh.submission?.by === me || fresh.assignee?.personId === me) throw new Refusal('inspector_not_independent', 403);
         const area = (await tx.get('sanitationAreas', fresh.areaId))!;
         for (const p of plan.filter(x => x.kind === 'repair')) if (!area.assetIds.includes(p.assetId!)) throw new Refusal('asset_not_in_area', 409, { item: p.ref });
