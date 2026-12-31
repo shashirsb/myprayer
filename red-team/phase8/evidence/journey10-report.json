@@ -1,16 +1,16 @@
 {
- "ranAt": "2026-12-31T06:13:04.098Z",
+ "ranAt": "2026-12-31T08:02:35.535Z",
  "results": [
   {
-   "name": "A1 a daily series from 31 Dec to 4 Jan is created and waits for the Executive Officer",
+   "name": "A1 a daily series from 2027-01-31 to 2027-02-04 (the month end) is created and waits for the Executive Officer",
    "ok": true
   },
   {
-   "name": "A2 it has five consecutive days across the year end: 31 Dec, 1 Jan, 2 Jan, 3 Jan, 4 Jan",
+   "name": "A2 it has five consecutive days across the month end: 2027-01-31, 2027-02-01, 2027-02-02, 2027-02-03, 2027-02-04",
    "ok": true
   },
   {
-   "name": "A3 the series page names 31 December as Thursday and 1 January as Friday (IST calendar days)",
+   "name": "A3 the series page names the last day 2027-01-31 and the first day of the next period 2027-02-01 (IST calendar days)",
    "ok": true
   },
   {
@@ -22,19 +22,19 @@
    "ok": true
   },
   {
-   "name": "C1 a weekly Friday series over the end of January gives 29 Jan, 5 Feb and 12 Feb",
+   "name": "C1 a weekly series over the end of the month gives 2027-01-29, 2027-02-05, 2027-02-12",
    "ok": true
   },
   {
-   "name": "D1 the Chief Priest declares 28 February a blackout day",
+   "name": "D1 the Chief Priest declares 2027-02-28 a blackout day",
    "ok": true
   },
   {
-   "name": "D2 the series over the end of February has 27 Feb, 1 Mar and 2 Mar (no 29 Feb in 2027) and skips 28 Feb for the blackout",
+   "name": "D2 the series over the month end (2027-02-27 to 2027-03-02) has 2027-02-27, 2027-03-01, 2027-03-02 and skips 2027-02-28 for the blackout (February: the calendar decides whether there is a 29th)",
    "ok": true
   },
   {
-   "name": "D3 the series page says 28 February was skipped because of the blackout",
+   "name": "D3 the series page says 2027-02-28 was skipped because of the blackout",
    "ok": true
   },
   {
