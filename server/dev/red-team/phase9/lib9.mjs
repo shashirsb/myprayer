@@ -1,12 +1,13 @@
 // Shared helpers for the Red Team Phase 9 (Jewellery and heritage) browser journeys. Evidence goes to red-team/phase9/. All dates are computed in IST at run time.
 import { mkdirSync, writeFileSync } from 'node:fs';
+import '../phase8/lib8.mjs';
 export * from '../phase7/lib7.mjs';
 export { api, csvOf, parseCsv, money } from '../phase7/lib7b.mjs';
 import { logins, pw, results, errs } from '../phase7/lib7.mjs';
 export const OUT9 = process.env.OUT ?? new URL('../../../../red-team/phase9/', import.meta.url).pathname;
 for (const d of ['shots', 'evidence', 'pdf']) mkdirSync(OUT9 + d, { recursive: true });
 export const shot = (p, n) => p.screenshot({ path: OUT9 + 'shots/' + n + '.png' });
-// The two employees the golden gets in Phase 9: a second Heritage Custodian (asset-custodian: the recorder never takes custody) and the Asset Verification Officer (asset-valuer). Synthetic names only.
+// The employees the golden gets in Phase 9: a second Heritage Custodian (asset-custodian: the recorder never takes custody), and the Asset Verification Officer (asset-valuer: the independent checker). The Executive Officer (final seat at the golden temple) authorises. Synthetic names only.
 export const people9 = {
   custodian: { name: 'Lalitha Hegde', login: 'syn-lalitha-hegde', mobile: '9000000091', temp: 'Peacock-Granite-Harbor-3341!', pass: 'Amethyst-Cedar-Valley-8820!', roles: ['asset-custodian'] },
   verifier: { name: 'Mohan Prabhu', login: 'syn-mohan-prabhu', mobile: '9000000092', temp: 'Topaz-Willow-Summit-5517!', pass: 'Garnet-Marble-Stream-4406!', roles: ['asset-valuer'] },

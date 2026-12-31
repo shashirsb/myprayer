@@ -1,0 +1,145 @@
+{
+ "ranAt": "2026-12-31T14:00:23.329Z",
+ "results": [
+  {
+   "name": "S0 the register page shows the items from journey 1",
+   "ok": true
+  },
+  {
+   "name": "S1 the Chief Priest sees the issue form with the priests of the temple to choose from",
+   "ok": true
+  },
+  {
+   "name": "S2 an issue with no scheduled ritual and no reason is refused (occurrence_required)",
+   "ok": true
+  },
+  {
+   "name": "S3 with a stated reason the request is accepted as an exception",
+   "ok": true
+  },
+  {
+   "name": "S4 the Executive Officer authorises the exception issue",
+   "ok": true
+  },
+  {
+   "name": "S5 the custodian hands the kavacha over (weight and condition checked)",
+   "ok": true
+  },
+  {
+   "name": "S6 the priest acknowledges receipt",
+   "ok": true
+  },
+  {
+   "name": "S7 the same item cannot be issued a second time while it is out",
+   "ok": true
+  },
+  {
+   "name": "S8 an inspection is started over the whole register",
+   "ok": true
+  },
+  {
+   "name": "S9 the item that is out is a line of the inspection and may be recorded \"out on issue\" (never missing)",
+   "ok": true
+  },
+  {
+   "name": "S10 \"out on issue\" is accepted for the item that is really out",
+   "ok": true
+  },
+  {
+   "name": "S11 the priest hands the item back",
+   "ok": true
+  },
+  {
+   "name": "S12 the custodian receives it back (weight within tolerance)",
+   "ok": true
+  },
+  {
+   "name": "S13 the custodian suspends the necklace",
+   "ok": true
+  },
+  {
+   "name": "S14 a suspended item cannot be requested (item_suspended)",
+   "ok": true
+  },
+  {
+   "name": "S15 the person who suspended cannot reinstate",
+   "ok": true
+  },
+  {
+   "name": "S16 a different authoriser (the Executive Officer) reinstates it",
+   "ok": true
+  },
+  {
+   "name": "S17 the custodian proposes an external restoration",
+   "ok": true
+  },
+  {
+   "name": "S18 the proposer cannot authorise her own restoration",
+   "ok": true
+  },
+  {
+   "name": "S19 the Executive Officer authorises it; the item is held",
+   "ok": true
+  },
+  {
+   "name": "S20 an item under restoration is refused for ritual use (item_under_restoration)",
+   "ok": true
+  },
+  {
+   "name": "S21 the work starts",
+   "ok": true
+  },
+  {
+   "name": "S22 the item comes back with its condition after",
+   "ok": true
+  },
+  {
+   "name": "S23 the custodian cannot verify her own restoration",
+   "ok": true
+  },
+  {
+   "name": "S24 the independent Asset Verification Officer verifies; the hold is lifted",
+   "ok": true
+  },
+  {
+   "name": "S25 a loss is reported at once",
+   "ok": true
+  },
+  {
+   "name": "S26 the item stays in the register as lost (never deleted)",
+   "ok": true
+  },
+  {
+   "name": "S27 a recovery after the loss is recorded and the incident history is kept",
+   "ok": true
+  },
+  {
+   "name": "S28 the missing and damaged report lists the loss with its status",
+   "ok": true
+  },
+  {
+   "name": "S29 the restoration report lists the restoration with the verifier",
+   "ok": true
+  },
+  {
+   "name": "S30 the District Commissioner cannot open an item (counts only)",
+   "ok": true
+  },
+  {
+   "name": "S31 a priest cannot record intake",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "400 https://localhost:8232/v1/heritage/issues",
+  "409 https://localhost:8232/v1/heritage/issues",
+  "400 https://localhost:8232/v1/heritage/inspections/line",
+  "409 https://localhost:8232/v1/heritage/issues",
+  "403 https://localhost:8232/v1/heritage/reinstate",
+  "403 https://localhost:8232/v1/heritage/restorations/decide",
+  "409 https://localhost:8232/v1/heritage/issues",
+  "403 https://localhost:8232/v1/heritage/restorations/step",
+  "403 https://localhost:8232/v1/heritage/item?id=62a540e4-f1c4-4171-86f6-f40f45071674",
+  "403 https://localhost:8232/v1/heritage/intake"
+ ]
+}

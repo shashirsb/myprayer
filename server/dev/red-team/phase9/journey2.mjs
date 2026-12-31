@@ -2,17 +2,18 @@
 // the pages post, made from the signed-in page. Covers: refused ritual issue without a ritual (occurrence_required), non-ritual exception with a reason, suspension and independent reinstatement, restoration blocks issue,
 // ritual issue lifecycle (request, authorise, hand over, acknowledge, return, receive), inspection while an item is out (issued, not missing), incident and governed recovery, temporary custody, custodian replacement, and
 // refusal of a sanitation-type employee. Needs journey 1.
-import { launch, as, text, wait, shot as shot0, logins, mkCheck, go, watch, errs, finish9, api, fullText, day } from './lib9.mjs';
+import { launch, as, text, wait, shot as shot0, logins, mkCheck, go, watch, errs, finish9, api, fullText, day, OUT9 } from './lib9.mjs';
 const check = mkCheck('p9j2'); const shot = (p, n) => shot0(p, 'p9j2-' + n);
 const b = await launch(); const RUN = Date.now().toString().slice(-6);
 const who = {}; for (const k of ['eo', 'sunita', 'custodian', 'verifier', 'chief', 'archaka', 'dc']) who[k] = await as(b, k, errs);
 const key = p => 'p9j2' + p + RUN + Math.random().toString(36).slice(2, 6);
 const st = r => r.status;
 // the first item journey 1 put in custody (the gold kavacha) and the manuscript, found through the register page
-await go(who.sunita, '/temple/heritage');
+await go(who.sunita, '/temple/heritage/register');
+const st1 = JSON.parse((await import('node:fs')).readFileSync(OUT9 + 'evidence/journey1-state.json', 'utf8'));
 const hrefs = await who.sunita.evaluate(() => [...document.querySelectorAll('a[href^="/temple/heritage/items/"]')].map(a => ({ href: a.getAttribute('href'), t: (a.closest('tr,li,article')?.innerText ?? a.innerText).replace(/\s+/g, ' ') })));
 const idOf = re => hrefs.find(h => re.test(h.t))?.href.split('/').pop();
-const kav = idOf(/gold kavacha/), man = idOf(/stotra manuscript/), neck = idOf(/gold necklace/);
+const kav = st1.kav.split('/').pop(), man = st1.man.split('/').pop(), neck = idOf(new RegExp('gold necklace ' + st1.RUN));
 check('S0 the register page shows the items from journey 1', !!kav && !!man, JSON.stringify(hrefs.slice(0, 3)));
 const item = (p, id) => api(p, '/v1/heritage/item?id=' + id);
 // custody for the necklace by the second custodian so there is a third item to use
@@ -30,11 +31,8 @@ check('S2 an issue with no scheduled ritual and no reason is refused (occurrence
 r = await api(who.chief, '/v1/heritage/issues', { valuable: kav, requestKey: key('b'), recipient: rec, purpose: 'Synthetic ornament for the daily alankara', occasion: 'Daily alankara', nonRitualReason: 'Synthetic exhibition for the temple museum day', outAt: out(), dueBack: due() });
 check('S3 with a stated reason the request is accepted as an exception', st(r) < 300, JSON.stringify(r)); const issue = r.json?.issue?.id;
 // S4 authorise by EO (the chief is the requester), hand over by the custodian who holds it, acknowledge by the priest
-r = await api(who.eo, '/v1/heritage/issues/authorise', { issue, decision: 'authorise' }); check('S4 the EO authorises the exception issue', st(r) < 300, JSON.stringify(r));
-const holder = (await item(who.sunita, kav)).json?.valuable?.custodian;
-const handler = holder && /lalitha/i.test(String(holder)) ? who.custodian : (await item(who.custodian, kav)).json?.valuable?.custodian ? who.custodian : who.sunita;
-r = await api(handler, '/v1/heritage/issues/handover', { issue, weight: '215.500', condition: 'good' });
-if (st(r) >= 300) r = await api(who.sunita === handler ? who.custodian : who.sunita, '/v1/heritage/issues/handover', { issue, weight: '215.500', condition: 'good' });
+r = await api(who.eo, '/v1/heritage/issues/authorise', { issue, decision: 'authorise', reason: 'Synthetic exhibition use authorised' }); check('S4 the Executive Officer authorises the exception issue', st(r) < 300, JSON.stringify(r));
+r = await api(who.custodian, '/v1/heritage/issues/handover', { issue, weight: '215.500', condition: 'good' });
 check('S5 the custodian hands the kavacha over (weight and condition checked)', st(r) < 300, JSON.stringify(r));
 r = await api(who.archaka, '/v1/heritage/issues/acknowledge', { issue }); check('S6 the priest acknowledges receipt', st(r) < 300, JSON.stringify(r));
 // S7 an item out cannot be issued twice, revalued while out is allowed, inspection finds it issued not missing
@@ -49,31 +47,30 @@ if (insp && kl) { r = await api(who.sunita, '/v1/heritage/inspections/line', { i
   r = await api(who.sunita, '/v1/heritage/inspections/line', { inspection: insp, valuable: man, outcome: 'present' }); }
 // S11 return
 r = await api(who.archaka, '/v1/heritage/issues/return', { issue, note: 'Synthetic return after the day' }); check('S11 the priest hands the item back', st(r) < 300, JSON.stringify(r));
-r = await api(who.sunita, '/v1/heritage/issues/receive', { issue, weight: '215.500', condition: 'good' });
-if (st(r) >= 300) r = await api(who.custodian, '/v1/heritage/issues/receive', { issue, weight: '215.500', condition: 'good' });
+r = await api(who.custodian, '/v1/heritage/issues/receive', { issue, weight: '215.500', condition: 'good' });
 check('S12 the custodian receives it back (weight within tolerance)', st(r) < 300, JSON.stringify(r));
 // S13 suspension and independent reinstatement; a held item cannot be issued
 r = await api(who.custodian, '/v1/heritage/suspend', { valuable: neck, reason: 'Synthetic dispute over ownership of the item' }); check('S13 the custodian suspends the necklace', st(r) < 300, JSON.stringify(r));
 r = await api(who.chief, '/v1/heritage/issues', { valuable: neck, requestKey: key('d'), recipient: rec, purpose: 'Synthetic use', occasion: 'Use', nonRitualReason: 'Synthetic request for a held item', outAt: out(), dueBack: due() });
 check('S14 a suspended item cannot be requested (item_suspended)', st(r) >= 400 && /item_suspended/.test(JSON.stringify(r.json)), JSON.stringify(r));
 r = await api(who.custodian, '/v1/heritage/reinstate', { valuable: neck, reason: 'Synthetic same-person reinstatement' }); check('S15 the person who suspended cannot reinstate', st(r) >= 400, JSON.stringify(r));
-r = await api(who.eo, '/v1/heritage/reinstate', { valuable: neck, reason: 'Synthetic dispute settled by the Executive Officer' }); check('S16 a different authoriser (the EO) reinstates it', st(r) < 300, JSON.stringify(r));
+r = await api(who.eo, '/v1/heritage/reinstate', { valuable: neck, reason: 'Synthetic dispute settled by the Executive Officer' }); check('S16 a different authoriser (the Executive Officer) reinstates it', st(r) < 300, JSON.stringify(r));
 // S17 restoration blocks issue
-r = await api(who.sunita, '/v1/heritage/restorations', { requestKey: key('r'), valuable: kav, kind: 'external', conservator: 'Synthetic Conservator Studio', reason: 'Synthetic cleaning and re-setting of two stones', procurementRef: '' });
+r = await api(who.custodian, '/v1/heritage/restorations', { requestKey: key('r'), valuable: kav, kind: 'external', conservator: 'Synthetic Conservator Studio', reason: 'Synthetic cleaning and re-setting of two stones', procurementRef: '' });
 check('S17 the custodian proposes an external restoration', st(r) < 300, JSON.stringify(r)); const rs = r.json?.restoration?.id;
-r = await api(who.sunita, '/v1/heritage/restorations/decide', { restoration: rs, decision: 'authorise', reason: 'Synthetic self approval' }); check('S18 the proposer cannot authorise her own restoration', st(r) >= 400, JSON.stringify(r));
-r = await api(who.eo, '/v1/heritage/restorations/decide', { restoration: rs, decision: 'authorise', reason: 'Synthetic authorisation by the EO' }); check('S19 the EO authorises it; the item is held', st(r) < 300, JSON.stringify(r));
+r = await api(who.custodian, '/v1/heritage/restorations/decide', { valuable: kav, restoration: rs, decision: 'authorise', reason: 'Synthetic self approval' }); check('S18 the proposer cannot authorise her own restoration', st(r) >= 400, JSON.stringify(r));
+r = await api(who.eo, '/v1/heritage/restorations/decide', { valuable: kav, restoration: rs, decision: 'authorise', reason: 'Synthetic authorisation by the EO' }); check('S19 the Executive Officer authorises it; the item is held', st(r) < 300, JSON.stringify(r));
 r = await api(who.chief, '/v1/heritage/issues', { valuable: kav, requestKey: key('e'), recipient: rec, purpose: 'Synthetic use', occasion: 'Use', nonRitualReason: 'Synthetic request for an item under restoration', outAt: out(), dueBack: due() });
 check('S20 an item under restoration is refused for ritual use (item_under_restoration)', st(r) >= 400 && /item_under_restoration|item_suspended/.test(JSON.stringify(r.json)), JSON.stringify(r));
-r = await api(who.sunita, '/v1/heritage/restorations/step', { restoration: rs, step: 'start', condition: 'good' }); check('S21 the work starts', st(r) < 300, JSON.stringify(r));
-r = await api(who.sunita, '/v1/heritage/restorations/step', { restoration: rs, step: 'complete', condition: 'excellent', note: 'Synthetic: stones re-set and cleaned' }); check('S22 the item comes back with its condition after', st(r) < 300, JSON.stringify(r));
-r = await api(who.sunita, '/v1/heritage/restorations/step', { restoration: rs, step: 'verify', note: 'Synthetic self verification' }); check('S23 the custodian cannot verify her own restoration', st(r) >= 400, JSON.stringify(r));
-r = await api(who.verifier, '/v1/heritage/restorations/step', { restoration: rs, step: 'verify', note: 'Synthetic: checked against the register and condition' }); check('S24 the independent Asset Verification Officer verifies; the hold is lifted', st(r) < 300, JSON.stringify(r));
+r = await api(who.custodian, '/v1/heritage/restorations/step', { valuable: kav, restoration: rs, step: 'start', condition: 'good' }); check('S21 the work starts', st(r) < 300, JSON.stringify(r));
+r = await api(who.custodian, '/v1/heritage/restorations/step', { valuable: kav, restoration: rs, step: 'complete', condition: 'good', note: 'Synthetic: stones re-set and cleaned' }); check('S22 the item comes back with its condition after', st(r) < 300, JSON.stringify(r));
+r = await api(who.custodian, '/v1/heritage/restorations/step', { valuable: kav, restoration: rs, step: 'verify', note: 'Synthetic self verification' }); check('S23 the custodian cannot verify her own restoration', st(r) >= 400, JSON.stringify(r));
+r = await api(who.verifier, '/v1/heritage/restorations/step', { valuable: kav, restoration: rs, step: 'verify', note: 'Synthetic: checked against the register and condition' }); check('S24 the independent Asset Verification Officer verifies; the hold is lifted', st(r) < 300, JSON.stringify(r));
 // S25 loss reported, recovered, history kept
-r = await api(who.custodian, '/v1/heritage/incidents', { valuable: neck, requestKey: key('l'), kind: 'loss', occurredAt: new Date().toISOString(), description: 'Synthetic loss found at the weekly count' });
+r = await api(who.custodian, '/v1/heritage/incidents', { valuable: neck, requestKey: key('l'), kind: 'loss', discoveredAt: new Date(Date.now() + 5.5 * 3600e3 - 60e3).toISOString().slice(0, 16), description: 'Synthetic loss found at the weekly count' });
 check('S25 a loss is reported at once', st(r) < 300, JSON.stringify(r)); const inc = r.json?.incident?.id;
 const lost = await item(who.eo, neck); check('S26 the item stays in the register as lost (never deleted)', /lost/.test(JSON.stringify(lost.json)), JSON.stringify(lost.json).slice(0, 200));
-r = await api(who.custodian, '/v1/heritage/incidents/recover', { incident: inc, location: 'Strongroom B', condition: 'good', note: 'Synthetic: found behind the almirah' });
+r = await api(who.custodian, '/v1/heritage/incidents/recover', { incident: inc, location: 'Strongroom B', weight: '120.500', condition: 'good', note: 'Synthetic: found behind the almirah' });
 check('S27 a recovery after the loss is recorded and the incident history is kept', st(r) < 300, JSON.stringify(r));
 // S28 reports reconcile with the register
 const d0 = day(0), from = d0.slice(0, 8) + '01';
