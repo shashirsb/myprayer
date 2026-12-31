@@ -1,0 +1,99 @@
+{
+ "ranAt": "2026-12-31T14:08:15.583Z",
+ "results": [
+  {
+   "name": "M Donations is open at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "M Donations is open at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "M Jewellery is open at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "M Jewellery is open at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "P1 Iso Seven Custodian is an asset custodian at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "P1 Iso Eight Custodian is an asset custodian at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "P2 the shared employee is an asset custodian at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "P2 the shared employee is an asset custodian at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "T1 the shared employee switches to Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "T2 intake at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "T3 the shared employee switches to Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "T4 intake at Iso Eight (own register number series)",
+   "ok": true
+  },
+  {
+   "name": "F1 the Iso Seven custodian cannot take Iso Eight's item into custody (forged id)",
+   "ok": true
+  },
+  {
+   "name": "F2 and the reverse is refused",
+   "ok": true
+  },
+  {
+   "name": "F3 the Iso Seven custodian takes Iso Seven's item into custody",
+   "ok": true
+  },
+  {
+   "name": "F4 the Iso Eight custodian takes Iso Eight's item into custody",
+   "ok": true
+  },
+  {
+   "name": "F5 a hold on the other temple's item is refused",
+   "ok": true
+  },
+  {
+   "name": "F6 the Iso Seven EO cannot open the Iso Eight item",
+   "ok": true
+  },
+  {
+   "name": "R1 the register report at Iso Seven shows its own item and not the other temple's",
+   "ok": true
+  },
+  {
+   "name": "R1 the register report at Iso Eight shows its own item and not the other temple's",
+   "ok": true
+  },
+  {
+   "name": "R2 the DC district page shows both disposable temples in the heritage dashboard, with no item descriptions",
+   "ok": true
+  },
+  {
+   "name": "C1 two simultaneous transfers of one gift lot create exactly one asset",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "403 https://localhost:8232/v1/hundi/valuables/custody",
+  "403 https://localhost:8232/v1/hundi/valuables/custody",
+  "403 https://localhost:8232/v1/heritage/suspend",
+  "403 https://localhost:8232/v1/heritage/item?id=f06fb429-0bde-4a03-93c5-baa18999524d"
+ ]
+}
