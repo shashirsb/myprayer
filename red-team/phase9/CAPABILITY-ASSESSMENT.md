@@ -1,0 +1,32 @@
+# Phase 9 capability assessment (code survey of main 81c4afe, nothing run yet)
+
+Module key `heritage`, catalogue label "Jewellery and heritage". Survey only; every "gap" is a hypothesis until a browser journey demonstrates it (ChatGPT: demonstrate in the browser first).
+Files: fund-valuables.ts (register, custody transfer, disposal), heritage.ts (intake, valuation, issue/return), heritage-ops.ts (inspections, discrepancies, coverage, incidents, sweep, Ministry views), heritage-records.ts (appraisal attachments, evidence, staged import, notices, archives), heritage-policy.ts (rules JH-1..JH-13), heritage-board.ts/-pages.ts/-path.ts (UI). Routes /v1/heritage/* (about 45). Types in funds-store.ts (Valuable, ValuationEntry).
+
+| # | Capability (scope section) | Exists today | Gap hypothesis | Class |
+|---|---|---|---|---|
+| A1 | Asset master with unique permanent number (2A) | Register number per temple; intakeKey de-duplicates; numbers not recycled (to be proved) | Prove no recycling, concurrent intake | Verify |
+| A2 | Categories (2A): ornaments, stones, crowns, vessels, artefacts, idols, manuscripts | 7 kinds: deity ornament, ritual vessel, crown/kavacha, coin, artefact, textile, other; 9 materials | **No idol/sculpture, manuscript or document kind; no paper/palm-leaf/stone material; category-specific required fields are a global switch (weightRequired), not per category** | Essential |
+| A3 | English and Kannada name; shrine/deity; dimensions; acquisition date (2A) | description (free text), heritage.deity, purity optional, weight in mg | **No Kannada name, no dimensions, no acquisition date field as such** (source.reference only) | Essential |
+| A4 | Unknown recorded as unknown, not zero (2A) | weight optional by policy; value optional until valued | Verify UI/report treatment of unknown | Verify |
+| A5 | Photographs and documents (2A) | assetEvidence upload (heritage-records.ts), appraisal attachment | Protected-link authorisation, invalid file refusal, per-item photography restriction not found | Essential |
+| B1 | Fund Collection to heritage transfer (2B) | Hundi finds enter the register at count finalisation with custodyRef; custodian receives (awaiting_custody to in_custody); gifts/inventory/transfer-in via intake | **Named and anonymous precious donations outside hundi: no link from a donation record to a heritage asset (reference is free text)**; "authorised employee initiates, independent person acknowledges" only partly matches awaiting_custody receive | Essential |
+| B2 | No duplicate asset from one donation; interrupted transfer safe (2B) | intakeKey and in-transaction twin check | Prove with double submit and server restart; estimated value not counted as revenue (verify no ledger post) | Verify |
+| C | Valuation governance (2C) | Initial valuation, revaluation proposal, decision, history kept, appraisal attachment above a threshold, discrepancy to prior value | Awaiting-valuation list, independent verifier separation, rejected valuation: verify; "unknown valuation" report | Verify |
+| D | Custody and handover (2D) | transfer request / accept / decline between custodians (fund-valuables); originator stays custodian until accept | **No temporary custody; no custodian suspension or replacement flow tied to Phase 2 suspension; handover history report not confirmed** | Essential |
+| E | Ritual issue and return (2E) | Issue request (purpose, priest, due back), authorise, hand over, acknowledge, return offer, receive with weight and condition; optional link to a Module-11 occurrence (scheduled, same day) | **Link to Phase 8 occurrence is optional and by number text; no check that the ritual needs jewellery, no cancel-ritual reaction (issue must stay out), no partial return**; overdue exists via sweep | Essential |
+| F | Physical verification (2F) | Inspection with expected list, lines present/missing/out on issue, weight, countersign, discrepancies with owner, response, escalation | Add/extra item found, evidence on lines, per-category schedule: verify | Verify |
+| G | Restoration and conservation (2G) | Only incident "repair" record | **No restoration workflow (identify, authorise, internal/external custody, Procurement link, before/after condition, verification)** | Essential |
+| H | Insurance (2H) | Coverage propose/approve/bind/renew, renewal notice, under-insurance alert, claims | Uninsured list, document upload on policy: verify | Verify |
+| I | Incidents and loss (2I) | Report, investigate, claim, recover, repair, close, write-off with approval; item stays in history | Disposal path in fund-valuables (disposal_requested/disposed): **must be disabled absent departmental authority** (verify gate) | Essential |
+| J | Asset suspension / restricted use (J17) | None found | **No asset-level suspension** (damaged or disputed must not be available) | Essential |
+| K | EO and DC dashboards (6) | overview/todoItems (EO), ministryView with district summary | Confirm each tile in 6 exists and links to its record | Verify |
+| L | Reports (5) | Register views, ministry view, history; CSV/print status unknown | **About 22 reports required; most not found as report pages with PDF/CSV, Kannada, logos** | Essential |
+| M | Security (7) | gate(), institution scoping, evidence redaction | Forged temple id, stale tab, self-approval via two roles, non-delegable high-risk decisions, document links: verify in browser | Verify |
+| N | Module activation and golden data (J01-J02) | catalogue entry, Fund Collection must be active, production refuses until JH rules approved | JH-1..13 need provisional approval on the isolated golden through the pilot-rules path (as in Phase 8) | Setup |
+
+## Roles (scope 3)
+Existing eleven golden accounts stay. Heritage today maps to: asset custodian, asset valuer, finance approver, priest, EO. Proposed: reuse Chief Priest and an existing administrator; add at most two new employees through the governed workflow: **Heritage Custodian** and **Asset Verification Officer** (inspector must not hold items, rule JH-5). Final decision after the browser shows which existing assignment can cover which duty.
+
+## Order of work
+1. Demonstrate current module in the browser (J01-J08 first). 2. Build the Essential gaps (A2/A3, B1, D temporary custody and custodian suspension, E occurrence checks, G restoration, J asset suspension, L reports). 3. Verify items. 4. Remaining journeys, full regression, one uninterrupted replay.
