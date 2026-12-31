@@ -81,7 +81,7 @@ export async function heritageWorld(options: { activate?: T[]; fundsActive?: T[]
   const item = async (valuable: string, who = p.clerk.a) => (await ok(req('/v1/heritage/item?id=' + valuable, who))).valuable as Record<string, any>;
   const detail = async (kind: string, rec: string, who = p.clerk.a) => await ok(req(`/v1/heritage/detail?kind=${kind}&id=${rec}`, who));
   const requestIssue = (valuable: string, fields: Record<string, unknown> = {}, who = p.lead.a) => req('/v1/heritage/issues', who, { requestKey: w.next('jis'), valuable, recipient: id.priest,
-    occasion: 'Synthetic Brahmotsava procession', purpose: 'Adorn the utsava murti', outAt: local(1), dueBack: local(9), ...fields });
+    occasion: 'Synthetic Brahmotsava procession', purpose: 'Adorn the utsava murti', nonRitualReason: 'Synthetic test use outside a scheduled ritual', outAt: local(1), dueBack: local(9), ...fields });
   const issued = async (valuable: string, t: T = 'a') => {
     const r = (await ok(requestIssue(valuable), 201)).issue as { id: string };
     await ok(req('/v1/heritage/issues/authorise', p.admin[t], { issue: r.id, decision: 'authorise', reason: 'Synthetic authorisation' }));

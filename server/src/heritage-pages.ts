@@ -208,10 +208,12 @@ function intakeDrawer(v: Overview, dir?: Directory) {
   const body = !v.can.intake ? '<p>Intake is recorded by an asset custodian.</p>' : form('/v1/heritage/intake', 'heritage-intake', hidden('requestKey', key('jhi')) +
     select('source', 'Source', intakeSourceLabels) + input('reference', 'Source reference (gift receipt or deed, register page, or transfer order)', 'required minlength="3" maxlength="64"') +
     select('kind', 'Kind', heritageKindLabels.filter(([k]) => s.intakeKinds.includes(k))) + select('material', 'Material', materialLabels) +
-    input('description', 'Description', 'required minlength="5" maxlength="200"') + input('quantity', 'Quantity', 'inputmode="numeric" pattern="\\d{1,3}" value="1"') +
-    input('weight', `Weight in grams${s.weightRequired ? ' (required)' : ''}`, `inputmode="decimal" pattern="\\d{1,6}(\\.\\d{1,3})?"${s.weightRequired ? ' required' : ''}`) +
+    input('nameEn', 'Name in English (optional)', 'maxlength="120" data-name-en') + input('nameKn', 'Name in Kannada (optional)', 'maxlength="120" lang="kn" data-name-kn') +
+    input('description', 'Description', 'required minlength="5" maxlength="200"') + input('dimensions', 'Dimensions, for example 24 cm high (optional)', 'maxlength="120"') + input('acquiredOn', 'Date received or acquired (optional)', 'type="date"') + input('quantity', 'Quantity', 'inputmode="numeric" pattern="\\d{1,3}" value="1"') +
+    input('weight', `Weight in grams${s.weightRequired ? ' (required for metals, gems and coins; leave blank for manuscripts, documents, stone, wood and textiles)' : ''}`, `inputmode="decimal" pattern="\\d{1,6}(\\.\\d{1,3})?"`) +
     input('purity', 'Purity or hallmark (optional)', 'maxlength="40"') + input('deity', 'Deity or shrine (optional)', 'maxlength="80"') +
     filePicker(s.evidenceRefRequired) + input('evidenceRef', 'Register page or other reference (optional)', 'maxlength="64"') +
+    `<label class="pa-check"><input type="checkbox" name="photographyRestricted" value="on" data-photography-restricted> Photography of this item is restricted (religious or custom); documents only</label>` +
     select('condition', 'Condition', conditionLabels) + input('assetNumber', 'Linked asset number (optional)', 'maxlength="64"') +
     '<p class="consequence">The item gets its register number now and waits for a different asset custodian to take it into custody; nothing else can happen to it first.</p>', 'Record intake');
   // Who takes it into custody next (a different asset custodian). With nobody else in the role, say so before the custodian fills the form.
@@ -256,8 +258,8 @@ const valuationTable = (v: Valuable) => table({ caption: 'Valuation history', he
     e(x.basis), e(x.by), `<span data-valuation-status="${x.kind}:${x.status}">${statusChip(x.status)}</span>${'decidedBy' in x && x.decidedBy ? '<br><small>decided by ' + e(x.decidedBy) + '</small>' : ''}`]), empty: 'Not valued yet.' });
 function itemDrawer(d: ItemView, c: Choices | null, dir?: Directory) {
   const v = d.valuable, k = d.can, s = d.settings;
-  const facts = kv([['Register number', e(v.registerNumber ?? v.id)], ['Status', `<span data-item-status="${v.status}">${statusChip(v.status)}</span>`], ['Description', e(v.description)], ['Kind', e(label(heritageKindLabels, v.heritage?.kind ?? v.category))],
-    ['Material', v.heritage ? e(label(materialLabels, v.heritage.material)) : ''], ['Quantity', String(v.quantity)], ['Weight', e(grams(v.weightMilligrams))], ['Condition', v.condition ? e(label(conditionLabels, v.condition)) : '—'], ['Custodian', e(v.custodian ? nameOf(dir, v.custodian) : '—')],
+  const facts = kv([['Register number', e(v.registerNumber ?? v.id)], ['Status', `<span data-item-status="${v.status}">${statusChip(v.status)}</span>`], ['Hold', v.hold ? holdChip(v.hold.kind) + ' ' + e(v.hold.reason) : 'None'], ['Temporary custody', v.tempCustody ? `until ${e(v.tempCustody.until)} (original custodian ${e(nameOf(dir, v.tempCustody.from))})` : 'No'], ['Name', e(v.heritage?.nameEn ?? '—') + (v.heritage?.nameKn ? ` <span lang="kn" data-name-kn>${e(v.heritage.nameKn)}</span>` : '')], ['Description', e(v.description)], ['Dimensions', e(v.heritage?.dimensions ?? 'Not recorded')], ['Acquired', e(v.heritage?.acquiredOn ?? 'Not recorded')], ['Photography', v.heritage?.photographyRestricted ? 'Restricted' : 'Allowed'], ['Kind', e(label(heritageKindLabels, v.heritage?.kind ?? v.category))],
+    ['Material', v.heritage ? e(label(materialLabels, v.heritage.material)) : ''], ['Quantity', String(v.quantity)], ['Weight', v.weightMilligrams === undefined ? 'Not recorded' : e(grams(v.weightMilligrams))], ['Condition', v.condition ? e(label(conditionLabels, v.condition)) : '—'], ['Custodian', e(v.custodian ? nameOf(dir, v.custodian) : '—')],
     ['Location', e(v.location ?? '—')], ['Recorded value', e(money(v.valuation?.valueMinor))], ['Insurance', `<span data-item-cover="${e(d.insurance.state)}">${insuranceChip(d.insurance.state)}</span>${d.insurance.coverNumber ? ' ' + e(d.insurance.coverNumber) + ' to ' + e(d.insurance.endDay ?? '') : ''}`],
     ['Last inspected', v.lastInspectedAt ? e(ist(v.lastInspectedAt)) : 'Never'], ['Origin', d.origin ? (d.origin.kind === 'hundi' ? `Hundi opening ${e(d.origin.number)}` : `Intake ${e(d.origin.number)} · ${e(label(intakeSourceLabels, d.origin.source))} · ${e(d.origin.reference)}`) : '—']]);
   const receive = k.receive ? section('Take into custody', form('/v1/hundi/valuables/custody', 'valuable-custody', hidden('valuable', v.id) + input('registerRef', 'Register reference', 'required maxlength="64"') + input('location', 'Location', 'maxlength="120" value="Temple strongroom"'), 'Take custody')
@@ -436,6 +438,64 @@ function inboxDrawer(v: Inbox, dir?: Directory) {
   return drawer({ id: 'heritage-inbox-title', title: 'Your jewellery and heritage messages', subtitle: nameOf(dir, v.personId) === 'you' ? 'For you' : nameOf(dir, v.personId), close: heritageUrl, body: table({ caption: 'Your notifications', head: ['Event', 'Message', ''], attrs: 'data-heritage-inbox-list', rows, empty: 'No notifications.' }) });
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Red Team Phase 9 pages: precious gifts from Fund Collection, restoration, holds (suspension) and custody (temporary custody, replacement).
+type View9 = Awaited<ReturnType<NonNullable<HospitalityServices['heritage9']>['view']>>;
+const itemOptions = (v: View9, pick: (x: View9['items'][number]) => boolean) => v.items.filter(pick).map(x => [x.id, `${x.description} · ${x.registerNumber}`] as [string, string]);
+const donorWords = (g: { donorKind: string; donorDisplay: string }) => g.donorKind === 'anonymous' ? 'Anonymous donor' : g.donorDisplay;
+function giftsPage(v: View9, templeName: string, dir?: Directory) {
+  const byId = new Map(v.items.map(x => [x.id, x]));
+  const rows = v.gifts.map(g => [`<span data-heritage-gift="${e(g.number)}">${e(g.number)}</span><br><small>${e(ist(g.recordedAt))}</small>`, e(donorWords(g)) + (g.receiptRef ? `<br><small>Receipt ${e(g.receiptRef)}</small>` : ''), e(g.occasion),
+    g.lines.map(l => `${l.line}. ${e(l.description)}${l.valuableId ? ` → <a href="${e(heritageItemUrl(l.valuableId))}">${e(byId.get(l.valuableId)?.registerNumber ?? l.registerNumber ?? '')}</a>` : ''}`).join('<br>'),
+    `<span data-gift-status="${e(g.number)}:${g.status}">${g.status === 'transferred' ? chip('Transferred', 'ok') : chip('Recorded, not yet transferred', 'warn')}</span>` +
+      (g.status === 'recorded' && v.can.recordGift ? form('/v1/heritage/gifts/transfer', 'heritage-gift-transfer', hidden('gift', g.id), 'Transfer to Jewellery and Heritage', true) : '')]);
+  const record = !v.can.recordGift ? '' : card('Record a precious gift', form('/v1/heritage/gifts', 'heritage-gift', hidden('requestKey', key('jgl')) + select('donorKind', 'Donor', [['named', 'Named donor'], ['anonymous', 'Anonymous donor']]) +
+    input('donorName', 'Donor name (named donors only)', 'maxlength="80"') + input('receiptRef', 'Fund Collection receipt number, if a money receipt was also issued (optional)', 'maxlength="64"') + input('occasion', 'Occasion or purpose of the gift', 'required minlength="3" maxlength="120"') +
+    `<label class="field"><span>Items, one per line: kind | material | weight in grams | quantity | description</span><textarea name="lines" rows="5" required placeholder="deity-ornament | gold | 120.500 | 1 | Gold necklace with red stones"></textarea></label>` +
+    `<p class="consequence">Kinds: ${e(heritageKindLabels.map(([k]) => k).join(', '))}. Materials: ${e(materialLabels.map(([k]) => k).join(', '))}. Weight and quantity may be left blank for items that are not weighed.</p>`, 'Record the gift') +
+    '<p class="consequence">Recording keeps the donor and receipt reference. Transferring then creates one register entry for every line, once; a different custodian verifies and takes each item.</p>', 'data-pa="gift-record"');
+  return head('Precious gifts', `${templeName} · gifts of jewellery and valuables, from the counter to the register`, page('gifts', inactive9(v) + record +
+    card('Gifts recorded', t('Gifts recorded', ['Gift', 'Donor', 'Occasion', 'Items and their register entries', 'Status'], 'data-heritage-gifts', rows, 'No gift has been recorded.'), 'data-pa="gifts"')));
+}
+const inactive9 = (_v: View9) => '';
+const holdChip = (h?: string) => h === 'restoration' ? chip('Under restoration', 'warn') : h === 'suspended' ? chip('Suspended', 'danger') : '';
+function restorationsPage(v: View9, templeName: string, dir?: Directory) {
+  const open = ['proposed', 'authorised', 'in_progress', 'returned'];
+  const act = (r: View9['restorations'][number]) => {
+    const base = hidden('valuable', r.valuableId) + hidden('restoration', r.id);
+    if (r.status === 'proposed' && v.can.decide && r.proposedBy !== v.personId && r.custodian !== v.personId) return form('/v1/heritage/restorations/decide', 'heritage-restoration-decide', base + select('decision', 'Decision', [['authorise', 'Authorise'], ['reject', 'Reject']]) + input('reason', 'Reason', 'required minlength="5" maxlength="300"'), 'Record decision');
+    if (r.status === 'authorised' && r.custodian === v.personId) return form('/v1/heritage/restorations/step', 'heritage-restoration-start', base + hidden('step', 'start') + select('condition', 'Condition as it leaves', conditionLabels) + input('weight', 'Weight in grams (optional)', 'inputmode="decimal"'), 'Start the work');
+    if (r.status === 'in_progress' && r.custodian === v.personId) return form('/v1/heritage/restorations/step', 'heritage-restoration-complete', base + hidden('step', 'complete') + select('condition', 'Condition as it returns', conditionLabels) + input('weight', 'Weight in grams (optional)', 'inputmode="decimal"') + input('note', 'What was done', 'required minlength="5" maxlength="300"'), 'Record the return');
+    if (r.status === 'returned' && v.can.verify && ![r.proposedBy, r.custodian, r.completed?.by].includes(v.personId)) return form('/v1/heritage/restorations/step', 'heritage-restoration-verify', base + hidden('step', 'verify') + input('note', 'What you checked', 'required minlength="5" maxlength="300"'), 'Verify and close');
+    return '';
+  };
+  const rows = v.restorations.map(r => [`<span data-heritage-restoration="${e(r.number)}">${e(r.number)}</span><br><small>${e(r.kind === 'external' ? 'External: ' + (r.conservator ?? '') : 'Internal')}</small>`,
+    `<a href="${e(heritageItemUrl(r.valuableId))}">${e(r.description)}</a><br><small>${e(r.registerNumber)}</small>`, e(r.reason) + (r.procurementRef ? `<br><small>Procurement ${e(r.procurementRef)}</small>` : ''),
+    `<span data-restoration-status="${e(r.number)}:${r.status}">${chip(words(r.status), r.status === 'verified' ? 'ok' : open.includes(r.status) ? 'warn' : 'neutral')}</span>${r.dueBack && open.includes(r.status) && r.dueBack < v.today ? ' ' + chip('Overdue', 'danger') : ''}`,
+    act(r) || '—']);
+  const propose = !v.can.propose ? '' : card('Propose a restoration', form('/v1/heritage/restorations', 'heritage-restoration-propose', hidden('requestKey', key('jrs')) +
+    select('valuable', 'Item you hold', itemOptions(v, x => x.status === 'in_custody' && !x.hold && x.custodian === v.personId)) + select('kind', 'Work done', [['internal', 'Inside the temple'], ['external', 'By an outside conservator']]) +
+    input('conservator', 'Conservator (outside work)', 'maxlength="120"') + input('reason', 'Why it needs restoration, and what condition it is in', 'required minlength="10" maxlength="300"') + input('dueBack', 'Back by (optional)', 'type="date"') +
+    input('procurementRef', 'Procurement order or request number, if money is spent (optional)', 'maxlength="64"'), 'Propose') +
+    '<p class="consequence">A different person authorises. While a restoration is authorised or under way the item cannot be issued for a ritual. The cost stays in Procurement; only its number is linked here.</p>', 'data-pa="restoration-propose"');
+  return head('Restoration and conservation', `${templeName} · care and repair of sacred items`, page('restorations', propose + card('Restorations', t('Restorations', ['Restoration', 'Item', 'Reason', 'Status', 'Next step'], 'data-heritage-restorations', rows, 'No restoration has been proposed.'), 'data-pa="restorations"')));
+}
+function custodyPage(v: View9, templeName: string, dir?: Directory) {
+  const hold = v.holds.map(h => [`<a href="${e(heritageItemUrl(h.id))}">${e(h.description)}</a><br><small>${e(h.registerNumber)}</small>`, holdChip(h.hold.kind), e(h.hold.reason), e(nameOf(dir, h.hold.by)),
+    h.hold.kind === 'suspended' && v.can.decide && h.hold.by !== v.personId ? form('/v1/heritage/reinstate', 'heritage-reinstate', hidden('valuable', h.id) + input('reason', 'Reason for reinstating', 'required minlength="10" maxlength="300"'), 'Reinstate') : '—']);
+  const temp = v.temporary.map(x => [`<a href="${e(heritageItemUrl(x.id))}">${e(x.description)}</a><br><small>${e(x.registerNumber)}</small>`, e(nameOf(dir, x.holder)), e(nameOf(dir, x.from)), e(x.until) + (x.overdue ? ' ' + chip('Overdue', 'danger') : ''), e(x.reason)]);
+  const load = v.holdings.map(x => [e(nameOf(dir, x.person)), String(x.count)]);
+  const suspend = !v.can.suspend ? '' : card('Suspend an item', form('/v1/heritage/suspend', 'heritage-suspend', select('valuable', 'Item', itemOptions(v, x => ['awaiting_custody', 'in_custody', 'transfer_pending'].includes(x.status) && !x.hold)) +
+    input('reason', 'Why the item may not be used for now', 'required minlength="10" maxlength="300"'), 'Suspend') + '<p class="consequence">A suspended item stays in the register and in custody but cannot be issued for a ritual. A different authoriser must reinstate it.</p>', 'data-pa="suspend"');
+  const replace = !v.can.replace ? '' : card('Replace a custodian', form('/v1/heritage/custodians/replace', 'heritage-custodian-replace', select('from', 'Outgoing custodian', v.holdings.map(x => [x.person, nameOf(dir, x.person)] as [string, string])) +
+    select('to', 'Incoming custodian', v.custodians.map(p => [p, nameOf(dir, p)] as [string, string])) + input('reason', 'Reason (leave, suspension, transfer)', 'required minlength="10" maxlength="300"'), 'Hand everything over') +
+    '<p class="consequence">Every item the outgoing custodian holds is offered to the incoming one. Responsibility stays with the outgoing custodian until the incoming custodian accepts each item.</p>', 'data-pa="replace"');
+  return head('Holds and custody', `${templeName} · suspended items, temporary custody and who holds what`, page('custody', suspend + replace +
+    card('Items on hold', t('Items on hold', ['Item', 'Hold', 'Reason', 'By', 'Next step'], 'data-heritage-holds', hold, 'No item is on hold.'), 'data-pa="holds"') +
+    card('Temporary custody', t('Temporary custody', ['Item', 'Holding now', 'Original custodian', 'Until', 'Reason'], 'data-heritage-temporary', temp, 'No item is in temporary custody.'), 'data-pa="temporary"') +
+    card('Who holds how many', t('Custodians', ['Custodian', 'Items'], 'data-heritage-holdings', load, 'No custodian holds an item.'), 'data-pa="holdings"')));
+}
+
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
@@ -448,6 +508,10 @@ export async function heritageTemplePage(svc: HospitalityServices, session: stri
   if (!b) return { main: homePage(v, name, dir, board) };
   if (b === 'notifications' && !c) return { main: inboxDrawer(await h.heritageOps.notifications(session), dir) };
   if (b === 'new' && !c) return { main: intakeDrawer(v, dir) };
+  if (!c && ['gifts', 'restorations', 'custody'].includes(b) && svc.heritage9) {
+    const v9 = await svc.heritage9.view(session);
+    return { main: b === 'gifts' ? giftsPage(v9, name, dir) : b === 'restorations' ? restorationsPage(v9, name, dir) : custodyPage(v9, name, dir) };
+  }
   if (b === 'inspections' && c === 'new') return { main: newInspectionDrawer(v) };
   if (b === 'coverages' && c === 'new') return { main: newCoverageDrawer(v) };
   if (!c) {

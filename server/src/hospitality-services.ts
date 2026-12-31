@@ -60,6 +60,7 @@ import type { PortalSeam } from './tenders.ts';
 import { makeWorks } from './works.ts';
 import { makeHeritage } from './heritage.ts';
 import { makeHeritageOps } from './heritage-ops.ts';
+import { makeHeritagePhase9 } from './heritage-phase9.ts';
 import { makeBankSettlement } from './bank-settlement.ts';
 import { makeReports } from './reports.ts';
 import { makeAssistiveHelpers } from './assistive-helpers.ts';
@@ -265,6 +266,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const heritage = options.heritageFunds ? makeHeritage(options.heritageFunds, access, { clock: options.clock, registry: options.registry, hospitality: store, production: options.production,
     workforce: options.workforce, insurer: options.production ? undefined : options.heritageInsurer, evidenceLog: options.evidenceLog }) : undefined;
   const heritageOps = heritage ? makeHeritageOps(heritage.ctx) : undefined;
+  const heritage9 = heritage ? makeHeritagePhase9(heritage.ctx) : undefined;
   // M15-01..03 (pre-GCP batch 7): appraisals, staged import, write-off and claim postings, external notices, archives (src/heritage-records.ts).
   const heritageNoticeSim = options.production ? undefined : heritageNoticeSimulator();
   const heritageRecords = heritage ? makeHeritageRecords(heritage, heritage.ctx, { images: options.images, channel: options.production ? undefined : options.heritageNoticeChannel ?? heritageNoticeSim }) : undefined;
@@ -369,7 +371,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Pre-GCP batch 4 (M08-03): maintenance contractor bills, simulated payout and warranty rework on the 'maintenance' module gate.
     maintenanceBills: makeMaintenanceBills(procurementCtx),
     // Module 15: Jewellery & Heritage.
-    heritage, heritageOps,
+    heritage, heritageOps, heritage9,
     // Pre-GCP batch 6: devotee services.
     // The Online booking switch (only the EO asks, the DC approves): devotee tickets, giving, deity and paid prasada bookings are open to the
     // public only while the temple's 'onlinebooking' module is active. Unknown temples answer true so the pages keep their own not-found.

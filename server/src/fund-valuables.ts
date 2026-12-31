@@ -82,10 +82,16 @@ export function makeFundValuables(store: FundStore, access: FundAccess, options:
       if (to === op.actor.personId) return refuse(op, 'self_transfer_refused', 403, place, v.id, facts(v));
       // The person who recorded the find never holds it (same rule as the first custody).
       if (to === v.recordedBy) return refuse(op, 'self_custody_refused', 403, place, v.id, facts(v));
+      // Phase 9 (DD-135): temporary custody. The sender names the day it ends; the original custodian stays on record and the exception shows as overdue after that day.
+      const untilRaw = typeof body.until === 'string' ? body.until.trim() : '';
+      const until = untilRaw ? untilRaw : undefined;
+      const today = new Date(op.at.getTime() + 330 * 60000).toISOString().slice(0, 10);
+      if (until !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < today || until > new Date(op.at.getTime() + (330 + 90 * 1440) * 60000).toISOString().slice(0, 10))) return refuse(op, 'invalid_temporary_until', 400, place, v.id, facts(v));
+      if (v.hold) return refuse(op, 'item_on_hold', 409, place, v.id, { ...facts(v), hold: v.hold.kind });
       return guarded(op, place, v.id, async tx => {
         const at = tx.now().toISOString();
-        const next = await step(tx, op, v, ['in_custody'], { status: 'transfer_pending', pendingTransfer: { to, location: location!, requestedBy: op.actor.personId, at, reason: reason! } },
-          'transfer_requested', { to, location: location!, reason: reason! });
+        const next = await step(tx, op, v, ['in_custody'], { status: 'transfer_pending', pendingTransfer: { to, location: location!, requestedBy: op.actor.personId, at, reason: reason!, ...(until ? { until } : {}) } },
+          'transfer_requested', { to, location: location!, reason: reason!, ...(until ? { temporaryUntil: until } : {}) });
         await tx.append(event(op, 'allowed', place, v.id, { ...facts(v), to, location: redactText(location!), reason: redactText(reason!, 300) }));
         return next;
       });
@@ -101,7 +107,8 @@ export function makeFundValuables(store: FundStore, access: FundAccess, options:
       return guarded(op, place, v.id, async tx => {
         const at = tx.now().toISOString();
         const next = decision === 'accept'
-          ? await step(tx, op, v, ['transfer_pending'], { status: 'in_custody', custodian: op.actor.personId, custodyAt: at, location: t.location }, 'transferred', { from: t.requestedBy, to: t.to, location: t.location }, ['pendingTransfer'])
+          ? await step(tx, op, v, ['transfer_pending'], { status: 'in_custody', custodian: op.actor.personId, custodyAt: at, location: t.location, ...(t.until ? { tempCustody: { from: t.requestedBy, until: t.until, reason: t.reason, at } } : {}) },
+            'transferred', { from: t.requestedBy, to: t.to, location: t.location, ...(t.until ? { temporaryUntil: t.until } : {}) }, ['pendingTransfer', ...(!t.until ? ['tempCustody'] : [])])
           : await step(tx, op, v, ['transfer_pending'], { status: 'in_custody' }, 'transfer_cancelled', { from: t.requestedBy, to: t.to, declinedBy: op.actor.personId }, ['pendingTransfer']);
         await tx.append({ ...event(op, 'allowed', place, v.id, { ...facts(v), from: t.requestedBy, decision }), action: 'hundi.valuable.transfer.' + decision });
         return next;

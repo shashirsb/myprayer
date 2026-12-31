@@ -26,7 +26,7 @@ import { addDays, validDay } from './hospitality-core.ts';
 import type { HospitalityStore, RitualNotification } from './hospitality-store.ts';
 import { moduleKey } from './hospitality-store.ts';
 import type { HeritageInsurer } from './heritage-insurer.ts';
-import { conditionLabels, conditionRank, heritagePolicy, heritageSettings, incidentKindLabels, intakeSourceLabels, materialLabels } from './heritage-policy.ts';
+import { conditionLabels, conditionRank, heritagePolicy, heritageSettings, incidentKindLabels, intakeSourceLabels, materialLabels, needsWeight } from './heritage-policy.ts';
 import type { HeritageSettings } from './heritage-policy.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
@@ -87,7 +87,7 @@ export function makeHeritageContext(store: FundStore, access: FundAccess, option
     if (state !== 'active') return refuse(op, 'heritage_module_not_active', 409, place, record ?? temple.id, { moduleState: state });
     return { temple, place, s };
   }
-  const numberFor = async (tx: FundTx, institution: string, series: 'JHI' | 'JIS' | 'JIN' | 'JDS' | 'JCV' | 'JLD') => {
+  const numberFor = async (tx: FundTx, institution: string, series: 'JHI' | 'JIS' | 'JIN' | 'JDS' | 'JCV' | 'JLD' | 'JGL' | 'JRS') => {
     const temple = await options.registry.temple(institution);
     const year = istDay(tx.now()).slice(0, 4);
     const seq = await tx.nextNumber(institution, series + '-' + year);
@@ -201,6 +201,11 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
   const ctx = makeHeritageContext(store, access, options);
   const { operation, event, refuse, guarded, can, require, gate, numberFor, stepValuable, stepRecord, facts, synthetic, loadValuable, loadRecord, notify, people, activeIn, valueOf } = ctx;
 
+  // Phase 9 (DD-137): the linked Phase 8 ritual was cancelled after the issue was requested. Nothing new may go out for it; an item already out stays outstanding until it is really returned.
+  const ritualCancelled = async (issue: HeritageIssue) => {
+    const o = (await ctx.hosp.find('ritualOccurrences', { institution: issue.institution, number: issue.occurrenceRef! }, 1))[0];
+    return !!o && o.status === 'cancelled';
+  };
   const categoryFor = (kind: string, material: string): FindCategory => ['deity-ornament', 'crown-kavacha'].includes(kind) ? 'jewellery'
     : material.startsWith('gold') ? 'gold' : material.startsWith('silver') ? 'silver' : 'other';
 
@@ -234,10 +239,15 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
       const purity = typeof body.purity === 'string' && body.purity.trim() ? text(body.purity, 2, 40) : undefined;
       const deity = typeof body.deity === 'string' && body.deity.trim() ? text(body.deity, 2, 80) : undefined;
       const assetNumber = typeof body.assetNumber === 'string' && body.assetNumber.trim() ? body.assetNumber.trim().slice(0, 64) : undefined;
+      // Phase 9 asset master: English and Kannada names, dimensions, acquisition date, photography restriction. All optional; an unknown value is simply absent (never 0 or a placeholder).
+      const optText = (v: unknown, lo: number, hi: number) => typeof v === 'string' && v.trim() ? text(v, lo, hi) : undefined;
+      const nameEn = optText(body.nameEn, 2, 120), nameKn = optText(body.nameKn, 2, 120), dimensions = optText(body.dimensions, 2, 120);
+      const acquiredOn = typeof body.acquiredOn === 'string' && body.acquiredOn.trim() ? (validDay(body.acquiredOn.trim()) && body.acquiredOn.trim() <= istDay(new Date()) ? body.acquiredOn.trim() : null) : undefined;
+      const photographyRestricted = body.photographyRestricted === true || body.photographyRestricted === 'on' || body.photographyRestricted === 'true';
       const invalid = !requestKey ? 'request_key_required' : !source ? 'invalid_source' : !reference ? 'source_reference_required' : !kind ? 'invalid_kind' : !material ? 'invalid_material'
-        : !description ? 'invalid_description' : quantity < 1 || quantity > 999 ? 'invalid_quantity' : weight === null ? 'invalid_weight' : s.settings.weightRequired && weight === undefined ? 'weight_required'
+        : !description ? 'invalid_description' : quantity < 1 || quantity > 999 ? 'invalid_quantity' : weight === null ? 'invalid_weight' : s.settings.weightRequired && needsWeight(kind!, material!) && weight === undefined ? 'weight_required'
         : evidenceRef === null ? 'invalid_evidence_reference' : files === null ? 'invalid_evidence_file' : s.settings.evidenceRefRequired && !evidenceRef && !files.length ? 'evidence_reference_required' : !condition ? 'invalid_condition'
-        : purity === null || deity === null ? 'invalid_description' : null;
+        : purity === null || deity === null || nameEn === null || nameKn === null || dimensions === null || acquiredOn === null ? 'invalid_description' : null;
       if (invalid || weight === null) return refuse(op, invalid ?? 'invalid_weight', 400, place, temple.id);
       // An optional link to the Module 8 asset register (same temple only).
       if (assetNumber && !(await ctx.hosp.find('assets', { institution: temple.id, number: assetNumber }, 1)).length) return refuse(op, 'asset_not_found', 404, place, temple.id);
@@ -253,7 +263,8 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
         const v: Valuable = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, openingId: '', openingNumber: intakeNumber, boxCode: '', category: categoryFor(kind!, material!),
           description: description!, quantity, ...(weight !== undefined ? { weightMilligrams: weight } : {}), ...(evidenceRef ? { evidenceRef } : {}), recordedBy: op.actor.personId, recordedAt: at,
           status: 'awaiting_custody', registerNumber: `${temple.registryCode}/VAL-${year}/${String(await tx.nextNumber(temple.id, 'VAL-' + year)).padStart(6, '0')}`, version: 1, intakeKey: requestKey!,
-          source: { kind: source!, reference: reference!, intakeNumber }, heritage: { kind: kind!, material: material!, ...(purity ? { purity } : {}), ...(deity ? { deity } : {}), ...(assetNumber ? { assetNumber } : {}) },
+          source: { kind: source!, reference: reference!, intakeNumber }, heritage: { kind: kind!, material: material!, ...(purity ? { purity } : {}), ...(deity ? { deity } : {}), ...(assetNumber ? { assetNumber } : {}),
+            ...(nameEn ? { nameEn } : {}), ...(nameKn ? { nameKn } : {}), ...(dimensions ? { dimensions } : {}), ...(acquiredOn ? { acquiredOn } : {}), ...(photographyRestricted ? { photographyRestricted: true } : {}) },
           condition: condition!, valuations: [], history: [{ at, by: op.actor.personId, action: 'intake_recorded', detail: { intakeNumber, source: source!, kind: kind!, material: material!, condition: condition! } }], ...synthetic(op) };
         if (await tx.insert('valuables', v) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, v.id, { ...facts(v), intakeNumber, source: source!, sourceReference: redactText(reference!), kind: kind!, material: material!,
@@ -365,6 +376,10 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
         if (o.day !== istDay(outAt!)) return refuse(op, 'occurrence_day_mismatch', 400, place, v.id, facts(v));
         occurrence = { number: o.number, itemName: o.itemName };
       }
+      // Phase 9 (DD-136): an issue is tied to an actual scheduled ritual; a use that is not a ritual needs its reason stated and is recorded as an exception.
+      const nonRitualReason = typeof body.nonRitualReason === 'string' && body.nonRitualReason.trim() ? text(body.nonRitualReason, 10, 200) : undefined;
+      if (!occurrence && !nonRitualReason) return refuse(op, nonRitualReason === null ? 'invalid_purpose' : 'occurrence_required', 400, place, v.id, facts(v));
+      if (v.hold) return refuse(op, v.hold.kind === 'restoration' ? 'item_under_restoration' : 'item_suspended', 409, place, v.id, { ...facts(v), hold: v.hold.kind });
       if (v.status !== 'in_custody') return refuse(op, 'invalid_valuable_state', 409, place, v.id, { ...facts(v), status: v.status });
       if (v.openIncident) return refuse(op, 'item_under_incident', 409, place, v.id, facts(v));
       if (v.condition === 'damaged') return refuse(op, 'item_damaged', 409, place, v.id, facts(v));
@@ -374,7 +389,7 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
         const number = await numberFor(tx, v.institution, 'JIS');
         const authorised = !s.settings.issueAuthorisation;
         const issue: HeritageIssue = { id: randomUUID(), institution: v.institution, jurisdiction: v.jurisdiction, number, requestKey: requestKey!, valuableId: v.id, registerNumber: v.registerNumber ?? v.id,
-          purpose: purpose!, occasion: occurrence ? occasion! + ' · ' + occurrence.itemName : occasion!, ...(occurrence ? { occurrenceRef: occurrence.number } : {}), recipient: recipient!,
+          purpose: purpose!, occasion: occurrence ? occasion! + ' · ' + occurrence.itemName : occasion!, ...(occurrence ? { occurrenceRef: occurrence.number } : {}), ...(!occurrence && nonRitualReason ? { nonRitualReason } : {}), recipient: recipient!,
           requestedBy: op.actor.personId, requestedAt: at, outAt: outAt!.toISOString(), dueBack: dueBack!.toISOString(), status: authorised ? 'authorised' : 'requested', open: true, version: 1,
           ...(authorised ? { authorisation: { by: 'rule:JH-3', at, reason: 'Independent authorisation not required by the rule in effect', authorityReference: '', decision: 'authorised' as const } } : {}),
           history: [ctx.entry(op.actor.personId, at, 'requested', { recipient: recipient!, dueBack: dueBack!.toISOString() })], ...synthetic(op) };
@@ -411,6 +426,8 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
       const issue = await loadRecord(op, 'heritageIssues', body.issue, auto ? [ctx.eoDuty] : [P.authorise], () => extra) as HeritageIssue;
       const place = placeOf(issue);
       const { s: eff } = await gate(op, issue.institution, issue.id);
+      if (issue.occurrenceRef && await ritualCancelled(issue)) return refuse(op, 'ritual_cancelled', 409, place, issue.id);
+      if (item?.hold && body.decision === 'authorise') return refuse(op, item.hold.kind === 'restoration' ? 'item_under_restoration' : 'item_suspended', 409, place, issue.id);
       const authority = auto ? undefined : ctx.core.decide(op, P.authorise, place, extra);
       const decision = body.decision === 'authorise' || body.decision === 'reject' ? body.decision : null;
       const typed = text(body.reason, 5, 300), reason = typed && auto ? ctx.autoReason(typed) : typed;
@@ -452,6 +469,8 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
       if (v.custodian !== op.actor.personId) return refuse(op, 'not_current_custodian', 403, place, issue.id, facts(v));
       if (issue.recipient === op.actor.personId) return refuse(op, 'custodian_cannot_receive', 403, place, issue.id, facts(v));
       if (issue.status !== 'authorised') return refuse(op, 'invalid_issue_state', 409, place, issue.id, { status: issue.status });
+      if (v.hold) return refuse(op, v.hold.kind === 'restoration' ? 'item_under_restoration' : 'item_suspended', 409, place, issue.id, facts(v));
+      if (issue.occurrenceRef && await ritualCancelled(issue)) return refuse(op, 'ritual_cancelled', 409, place, issue.id, facts(v));
       if (Date.parse(issue.dueBack) <= op.at.getTime()) return refuse(op, 'issue_window_passed', 409, place, issue.id, facts(v));
       const weight = body.weight === undefined || body.weight === '' ? undefined : milligrams(body.weight);
       const condition = conditionOf(body.condition);

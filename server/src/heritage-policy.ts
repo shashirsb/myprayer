@@ -20,9 +20,14 @@ export const heritagePolicyVersion = 'heritage-jh-v1';
 
 // Fixed vocabularies (the rules choose subsets).
 export const heritageKindLabels: [string, string][] = [['deity-ornament', 'Deity ornament (abharana)'], ['ritual-vessel', 'Ritual vessel or lamp'], ['crown-kavacha', 'Crown, kavacha or armour'],
-  ['coin', 'Coin or medal'], ['artefact', 'Heritage artefact'], ['textile', 'Heritage textile'], ['other', 'Other valuable']];
+  ['coin', 'Coin or medal'], ['artefact', 'Heritage artefact'], ['textile', 'Heritage textile'], ['idol-sculpture', 'Idol or heritage sculpture'],
+  ['manuscript', 'Historical manuscript'], ['document', 'Historical document or record'], ['other', 'Other valuable']];
+// Phase 9 (DD-131): which kinds and materials need a weight. Metals, gems and coins are weighed; manuscripts, documents, textiles, stone and wood are described and measured instead.
+export const weighedMaterials = ['gold', 'silver', 'gold-gem', 'silver-gem', 'bronze', 'copper', 'gem'];
+export const unweighedKinds = ['manuscript', 'document', 'textile', 'idol-sculpture'];
+export const needsWeight = (kind: string, material: string) => weighedMaterials.includes(material) && !unweighedKinds.includes(kind);
 export const materialLabels: [string, string][] = [['gold', 'Gold'], ['silver', 'Silver'], ['gold-gem', 'Gold with gems'], ['silver-gem', 'Silver with gems'], ['bronze', 'Bronze or panchaloha'],
-  ['copper', 'Copper or brass'], ['gem', 'Loose gems or pearls'], ['textile', 'Textile with zari'], ['other', 'Other']];
+  ['copper', 'Copper or brass'], ['gem', 'Loose gems or pearls'], ['textile', 'Textile with zari'], ['stone', 'Stone'], ['wood', 'Wood'], ['palm-leaf', 'Palm leaf'], ['paper', 'Paper or parchment'], ['other', 'Other']];
 export const intakeSourceLabels: [string, string][] = [['gift', 'Gift by a devotee (with gift deed or receipt reference)'], ['inventory', 'Existing temple inventory (legacy register entry)'],
   ['transfer-in', 'Transferred from another institution under an order']];
 export const conditionLabels: [string, string][] = [['good', 'Good'], ['fair', 'Fair (normal wear)'], ['worn', 'Worn (needs attention)'], ['damaged', 'Damaged']];
