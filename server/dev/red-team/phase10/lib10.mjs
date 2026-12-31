@@ -16,7 +16,7 @@ export const must = (r, w) => { if (r.status >= 300) throw new Error(`${w}: ${r.
 export const finish10 = async (b, name) => { writeFileSync(OUT10 + `evidence/${name}-report.json`, JSON.stringify({ ranAt: new Date().toISOString(), results, errors: errs.slice(0, 40) }, null, 1));
   console.log(`${results.filter(x => x.ok).length}/${results.length} passed; ${errs.length} unexpected console/network errors`); await b.close(); setTimeout(() => process.exit(0), 500); };
 export const mongo = async () => { const { MongoClient } = await import('mongodb'); const c = await MongoClient.connect('mongodb://127.0.0.1:27117/?directConnection=true'); return { c, db: c.db('myprayer_local_redteam') }; };
-export const TEMPLE = 'kar-tm999001';
+export const TEMPLE = 'TR-KARNATAKA-000001'; // the registry (public) code of the golden temple; its id is kar-tm999001
 export { logins, pw, results, errs, wait, newPage, signIn, go, fullText, api };
 // A synthetic JPEG made in the page (a coloured canvas, no real person), uploaded to the sanitation evidence route.
 export const uploadPhoto = (p, query, seed = 1) => p.evaluate(async (query, seed) => {

@@ -1,10 +1,10 @@
 // Red Team Phase 10, journey 3 (browser, golden temple, after journey 2): devotee reports on a phone (390 px, English and Kannada, anonymous), repeated complaints counted once per inspection, a private status check,
 // abuse limits, and the shift desk: plan, overlap refused, check-in, absence, replacement, handover at check-out, supervisor review. Ministry (DC) sees counts only.
-import { launch, as, text, wait, mkCheck, go, errs, finish10, shot as shot0, api, key, newPage, base, TEMPLE, fullText } from './lib10.mjs';
+import { mongo, launch, as, text, wait, mkCheck, go, errs, finish10, shot as shot0, api, key, newPage, base, TEMPLE, fullText } from './lib10.mjs';
 const check = mkCheck('p10j3'); const shot = (p, n) => shot0(p, 'p10j3-' + n);
 const b = await launch();
 const eo = await as(b, 'eo', errs), sup = await as(b, 'supervisor', errs), att = await as(b, 'attendant', errs), att2 = await as(b, 'attendant2', errs), dc = await as(b, 'dc', errs);
-const areasList = (await api(eo, '/v1/sanitation/areas')).json.areas ?? []; const toilet = areasList.find(a => a.category === 'toilets' && a.status === 'active') ?? areasList[0];
+const dbm = await mongo(); const areasList = await dbm.db.collection('sanitation_areas').find({ institution: 'kar-tm999001' }).toArray(); const toilet = areasList.find(a => a.category === 'toilets' && a.status === 'active') ?? areasList[0]; await dbm.c.close();
 check('A0 the golden temple has a public toilet area from journey 2', !!toilet, JSON.stringify(areasList).slice(0, 200));
 // ---- the public page on a phone ----
 const phone = await newPage(b, errs); await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
