@@ -18,6 +18,7 @@ import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 import type { Sanitation } from './sanitation.ts';
 import { rupees } from './sanitation-ops-util.ts';
+import { isDeskPath, sanitationDeskDrawer } from './sanitation-desk-pages.ts';
 import { contractsUrl, isOpsPath, roundStockSection, sanitationOpsDrawer, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import type { RoundStock } from './sanitation-ops-pages.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
@@ -159,6 +160,10 @@ function templePage(v: Overview, c: ContractsView | null, templeName: string, P:
     [full, pick('Places that keep failing', 'The same item failing again and again', '/temple/sanitation-locations', 'data-sanitation-locations')],
     [v.ops.contracts, pick('Cleaning contractors and payments', 'Engagements, bills and payments', contractsUrl, 'data-sanitation-contracts')],
     [v.ops.stock, pick('Cleaning supplies', 'What is in the store and what each round used', stockUrl, 'data-sanitation-stock')],
+    [true, pick('Devotee reports', 'Unclean places reported through the QR page', '/temple/sanitation/reports', 'data-sanitation-reports-link')],
+    [true, pick('Shifts', 'Who is on duty, check-in and handover', '/temple/sanitation/shifts', 'data-sanitation-shifts-link')],
+    [true, pick('Cleaning materials', 'Consumables and protective equipment from Stores', '/temple/sanitation/materials', 'data-sanitation-materials-link')],
+    [true, pick('Registers', 'Waste, drinking water, pests and hazards', '/temple/sanitation/registers', 'data-sanitation-registers-link')],
     [v.ops.sensors, pick('Sensors', 'Devices that open a round on their own', sensorsUrl, 'data-sanitation-sensors')],
     [true, pick('Messages', 'New rounds, inspections due, fixes and late work', sanitationInboxUrl, 'data-sanitation-inbox')],
   ].filter(([ok]) => ok).map(([, html]) => html as string).join('');
@@ -413,8 +418,12 @@ async function optional<T>(run: () => Promise<T>): Promise<T | null> {
 }
 // A short list page of the module: its own heading and a way back to Today.
 const listPanel = (id: string, title: string, subtitle: string, body: string) => basicDrawer({ id: 'page-title', title, subtitle, close: sanitationUrl, back: sanitationUrl, backLabel: 'Today', body });
-export async function sanitationTemplePage(sanitation: Sanitation, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), ops?: Pick<HospitalityServices, 'sanitationContracts' | 'sanitationStock' | 'sanitationSensors' | 'sanitation'>, P: SanitationPeople = noPeople): Promise<Routed> {
+export async function sanitationTemplePage(sanitation: Sanitation, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), ops?: Pick<HospitalityServices, 'sanitationReports' | 'sanitationShifts' | 'sanitationMaterials' | 'sanitationRegisters' | 'storesLedger' | 'sanitationContracts' | 'sanitationStock' | 'sanitationSensors' | 'sanitation'>, P: SanitationPeople = noPeople): Promise<Routed> {
   // Accounts, finance and stores staff reach only the operations screens (each one a full page); they may not read the board itself.
+  if (ops && isDeskPath(b)) {
+    const panel = await sanitationDeskDrawer(ops, session, [b, c], query);
+    return panel ? { main: panel } : null;
+  }
   if (ops && isOpsPath(b)) {
     const panel = await sanitationOpsDrawer(ops, session, [b, c], P);
     return panel ? { main: panel } : null;

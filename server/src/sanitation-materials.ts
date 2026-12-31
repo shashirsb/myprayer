@@ -91,7 +91,7 @@ export function makeSanitationMaterials(store: HospitalityStore, access: FundAcc
       if (!requestKey) return refuse(op, 'request_key_required', 400, place, temple.id, { field: 'request_key_required' });
       const purpose = text(body.purpose, 5, 200);
       if (!purpose) return refuse(op, 'purpose_required', 400, place, temple.id, { field: 'purpose' });
-      const raw = Array.isArray(body.lines) ? body.lines as Record<string, unknown>[] : [];
+      const raw = Array.isArray(body.lines) ? body.lines as Record<string, unknown>[] : body.ingredient !== undefined ? [{ ingredient: body.ingredient, quantity: body.quantity, ppe: body.ppe === true || body.ppe === 'true' || body.ppe === 'on' }] : [];
       if (!raw.length || raw.length > 20) return refuse(op, 'invalid_line', 400, place, temple.id, { field: 'invalid_line' });
       const wanted: { ingredientId: string; quantity: number; ppe: boolean }[] = [];
       for (const l of raw) {

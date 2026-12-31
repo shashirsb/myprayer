@@ -23,8 +23,11 @@
     "/temple/sanitation/checklists",
     "/temple/sanitation/contracts",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
     "/temple/sanitation/rounds/{rClosed}",
@@ -38,6 +41,7 @@
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/schedule",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -2526,8 +2530,11 @@
     "/temple/sanitation/contracts/{engagement waiting}",
     "/temple/sanitation/decisions",
     "/temple/sanitation/invoices/{invoice waiting}",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
     "/temple/sanitation/rounds/{rClosed}",
@@ -2540,6 +2547,7 @@
     "/temple/sanitation/rounds/{rRepair}",
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -3658,8 +3666,11 @@
     "/temple/sanitation/checklists",
     "/temple/sanitation/contracts",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
     "/temple/sanitation/rounds/{rClosed}",
@@ -3672,6 +3683,7 @@
     "/temple/sanitation/rounds/{rRepair}",
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -5284,8 +5296,11 @@
     "/temple/sanitation/contracts",
     "/temple/sanitation/contracts/{engagement waiting}",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
     "/temple/sanitation/rounds/{rClosed}",
@@ -5298,6 +5313,7 @@
     "/temple/sanitation/rounds/{rRepair}",
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -6350,8 +6366,11 @@
     "/temple/sanitation/checklists",
     "/temple/sanitation/contracts",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
     "/temple/sanitation/rounds/{rClosed}",
@@ -6364,6 +6383,7 @@
     "/temple/sanitation/rounds/{rRepair}",
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -7558,8 +7578,11 @@
     "/temple/sanitation/checklists",
     "/temple/sanitation/contracts",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
     "/temple/sanitation/rounds/{rClosed}",
@@ -7573,6 +7596,7 @@
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/schedule",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -9558,8 +9582,11 @@
     "/temple/sanitation/checklists",
     "/temple/sanitation/contracts",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
     "/temple/sanitation/rounds/{rClosed}",
@@ -9573,6 +9600,7 @@
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/schedule",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -11566,8 +11594,11 @@
     "/temple/sanitation/checklists",
     "/temple/sanitation/contracts",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
     "/temple/sanitation/rounds/{rClosed}",
@@ -11581,6 +11612,7 @@
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/schedule",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13568,7 +13600,10 @@
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix open critical}",
     "/temple/sanitation/actions/{fix open minor}",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds/{rDone}",
     "/temple/sanitation/rounds/{rFix}",
     "/temple/sanitation/rounds/{rLater}",
@@ -13577,6 +13612,7 @@
     "/temple/sanitation/rounds/{rReopen}",
     "/temple/sanitation/rounds/{rRepair}",
     "/temple/sanitation/rounds/{rSub}",
+    "/temple/sanitation/shifts",
     "/temple/sanitation?milestones=1"
    ]
   },
@@ -14121,7 +14157,11 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
+    "/temple/sanitation/reports",
+    "/temple/sanitation/shifts",
     "/temple/sanitation?milestones=1"
    ]
   },
@@ -14355,7 +14395,11 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
+    "/temple/sanitation/reports",
+    "/temple/sanitation/shifts",
     "/temple/sanitation?milestones=1"
    ]
   },
@@ -14639,7 +14683,11 @@
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
+    "/temple/sanitation/reports",
+    "/temple/sanitation/shifts",
     "/temple/sanitation?milestones=1"
    ]
   },
@@ -16274,7 +16322,11 @@
     "/temple/sanitation",
     "/temple/sanitation/actions",
     "/temple/sanitation/actions/{fix repair}",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
+    "/temple/sanitation/reports",
+    "/temple/sanitation/shifts",
     "/temple/sanitation?milestones=1"
    ]
   },
@@ -16528,11 +16580,15 @@
     "/temple/sanitation/checklists",
     "/temple/sanitation/contracts",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/schedule",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -16928,10 +16984,14 @@
     "/temple/sanitation/checklists",
     "/temple/sanitation/contracts",
     "/temple/sanitation/decisions",
+    "/temple/sanitation/materials",
     "/temple/sanitation/notifications",
+    "/temple/sanitation/registers",
     "/temple/sanitation/report",
+    "/temple/sanitation/reports",
     "/temple/sanitation/rounds",
     "/temple/sanitation/sensors",
+    "/temple/sanitation/shifts",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
