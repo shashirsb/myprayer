@@ -19,7 +19,7 @@ try {
   }
   // 2. the module is requested by the administrator and approved through the chain at both temples
   const sh = await k.login('sh');
-  const isOpen = async t => { await k.go(eo[t], '/temple/modules'); const tx = await eo[t].evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); const m = tx.match(/Cleanliness and sanitation.{0,220}/i); return !!m && /\bOpen\b/.test(m[0]) && !/not open|Closed/i.test(m[0].slice(0, 80)); };
+  const isOpen = async t => { await k.switchTo(sh, LABEL[t]); await k.go(sh, '/temple/modules'); return !!(await sh.$('[data-ma-ask=sanitation] form[data-form=module-close-request]')); };
   for (const t of [T7, T8]) {
     if (!(await isOpen(t))) {
       await k.switchTo(sh, LABEL[t]); await k.go(sh, '/temple/modules');
