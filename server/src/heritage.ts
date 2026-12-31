@@ -189,7 +189,7 @@ export function makeHeritageContext(store: FundStore, access: FundAccess, option
   const eoAuto = (op: Operation, involved: (string | undefined)[]) => isEo(op) && involved.includes(op.actor.personId);
   const autoReason = (reason: string) => autoPrefix + ' ' + reason;
   const eoDuty = 'temple.operations.read';
-  return { isEo, eoAuto, autoReason, eoDuty, core, store, hosp, options, production, settingsOf, templeOf, moduleState, gate, numberFor, entry, stepValuable, stepRecord, facts, synthetic, loadValuable, loadRecord, reader, holderOf,
+  return { isEo, eoAuto, autoReason, eoDuty, access, core, store, hosp, options, production, settingsOf, templeOf, moduleState, gate, numberFor, entry, stepValuable, stepRecord, facts, synthetic, loadValuable, loadRecord, reader, holderOf,
     people, notify, systemEvent, lineageEvents, valueOf, appraisalLookup, evidenceFiles, operation, event, refuse, guarded, can, require, readAs, activeIn };
 }
 export type HeritageContext = ReturnType<typeof makeHeritageContext>;

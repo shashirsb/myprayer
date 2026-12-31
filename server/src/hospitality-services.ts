@@ -60,7 +60,9 @@ import type { PortalSeam } from './tenders.ts';
 import { makeWorks } from './works.ts';
 import { makeHeritage } from './heritage.ts';
 import { makeHeritageOps } from './heritage-ops.ts';
+import { makeHeritageReports } from './heritage-reports.ts';
 import { makeHeritagePhase9 } from './heritage-phase9.ts';
+import { disposalGates } from './fund-valuables.ts';
 import { makeBankSettlement } from './bank-settlement.ts';
 import { makeReports } from './reports.ts';
 import { makeAssistiveHelpers } from './assistive-helpers.ts';
@@ -267,6 +269,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     workforce: options.workforce, insurer: options.production ? undefined : options.heritageInsurer, evidenceLog: options.evidenceLog }) : undefined;
   const heritageOps = heritage ? makeHeritageOps(heritage.ctx) : undefined;
   const heritage9 = heritage ? makeHeritagePhase9(heritage.ctx) : undefined;
+  const heritageReports = heritage ? makeHeritageReports(heritage.ctx) : undefined;
+  if (heritage && options.heritageFunds) disposalGates.set(options.heritageFunds, async institution => (await heritage.ctx.settingsOf(await heritage.ctx.templeOf(institution))).settings.disposalEnabled);
   // M15-01..03 (pre-GCP batch 7): appraisals, staged import, write-off and claim postings, external notices, archives (src/heritage-records.ts).
   const heritageNoticeSim = options.production ? undefined : heritageNoticeSimulator();
   const heritageRecords = heritage ? makeHeritageRecords(heritage, heritage.ctx, { images: options.images, channel: options.production ? undefined : options.heritageNoticeChannel ?? heritageNoticeSim }) : undefined;
@@ -371,7 +375,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Pre-GCP batch 4 (M08-03): maintenance contractor bills, simulated payout and warranty rework on the 'maintenance' module gate.
     maintenanceBills: makeMaintenanceBills(procurementCtx),
     // Module 15: Jewellery & Heritage.
-    heritage, heritageOps, heritage9,
+    heritage, heritageOps, heritage9, heritageReports,
     // Pre-GCP batch 6: devotee services.
     // The Online booking switch (only the EO asks, the DC approves): devotee tickets, giving, deity and paid prasada bookings are open to the
     // public only while the temple's 'onlinebooking' module is active. Unknown temples answer true so the pages keep their own not-found.

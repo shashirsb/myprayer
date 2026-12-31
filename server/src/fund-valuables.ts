@@ -19,6 +19,8 @@ const placeOf = (o: { institution: string; jurisdiction?: string }): Place => ({
 export const registerViewers = ['asset.read', 'asset.custody.record', 'asset.valuation.record', 'hundi.count.record', 'temple.operations.read', 'finance.reconcile', 'adjustment.approve', 'audit.read'];
 const personPattern = /^[A-Za-z0-9][A-Za-z0-9@._:-]{2,79}$/;
 
+// Phase 9 (DD-139): the heritage module registers, per store, whether disposal is permitted for a temple (rule JH-14). Without the module, nothing changes.
+export const disposalGates = new WeakMap<object, (institution: string) => Promise<boolean>>();
 export function makeFundValuables(store: FundStore, access: FundAccess, options: FundOptions) {
   const core = fundCore(store, access, options);
   const { operation, event, refuse, can, require, policyOrRefuse, guarded, decide, ownTemple, readAs } = core;
@@ -167,6 +169,8 @@ export function makeFundValuables(store: FundStore, access: FundAccess, options:
       const place = placeOf(v);
       const policy = await policyOrRefuse(op, place);
       if (v.custodian !== op.actor.personId) return refuse(op, 'not_current_custodian', 403, place, v.id, facts(v));
+      const gate = disposalGates.get(store);
+      if (gate && !await gate(v.institution)) return refuse(op, 'disposal_not_authorised', 409, place, v.id, facts(v));
       const method = typeof body.method === 'string' && policy.valuables.dispositionMethods.includes(body.method) ? body.method : null;
       const reason = text(body.reason, 10, 300);
       if (!method || !reason) return refuse(op, 'invalid_disposal', 400, place, v.id, facts(v));
