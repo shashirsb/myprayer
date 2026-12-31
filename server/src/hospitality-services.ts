@@ -102,6 +102,11 @@ import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
 import { makeRitualOps } from './ritual-ops.ts';
+import { makeRitualLifecycle } from './ritual-lifecycle.ts';
+import { makeRitualPrasada } from './ritual-prasada.ts';
+import { makeRitualLeave } from './ritual-leave.ts';
+import { makeRitualConcessions } from './ritual-concessions.ts';
+import { makeRitualMaterials } from './ritual-materials.ts';
 import { makeSanitationInsights } from './sanitation-insights.ts';
 import { makePublicTickets } from './public-tickets.ts';
 import { makeOfferingRevisions } from './offering-revisions.ts';
@@ -109,6 +114,7 @@ import { makeTicketClosures } from './ticket-closures.ts';
 import { makeTicketWaitlist } from './ticket-waitlist.ts';
 import { makeQueueTokens } from './queue-tokens.ts';
 import { makeReceiptTemplates } from './receipt-templates.ts';
+import { makePublicDeity } from './public-deity.ts';
 import { makePublicStays } from './public-stays.ts';
 import { makeGuestDocuments } from './guest-documents.ts';
 import { makeStayOperations } from './stay-operations.ts';
@@ -209,6 +215,12 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
   // Pre-GCP batch 8: ritual operations (M11-02 partial-day blackouts and priest remuneration, M11-03 endowment sevas, materials, promised vs
   // performed; src/ritual-ops.ts) and sanitation insights (M12-01 location report and repeat failures; src/sanitation-insights.ts).
+  // Phase 8: occurrence stages, the explicit booking slot and per-booking outcomes (src/ritual-lifecycle.ts).
+  const ritualPrasada = makeRitualPrasada(store, access, { ...base, bookings: options.ritualBookings });
+  const ritualConcessions = makeRitualConcessions(store, access, { ...base, bookings: options.ritualBookings, catalogue: options.catalogue }, options.heritageFunds);
+  const ritualLeave = makeRitualLeave(store, access, { ...base, bookings: options.ritualBookings });
+  const ritualLifecycle = makeRitualLifecycle(store, access, { ...base, bookings: options.ritualBookings });
+  const ritualMaterials = makeRitualMaterials(store, access, base);
   const ritualOps = makeRitualOps(store, access, { ...base, schedule: (s, b) => rituals.schedule(s, b), payout: options.sanitationPayout });
   const sanitationInsights = makeSanitationInsights(store, access, base);
   // Deity Home Booking (Calendar & Rituals): deities sent to devotees' houses, charged per day (src/deity-visits.ts).
@@ -280,6 +292,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const receiptTemplates = makeReceiptTemplates(store, access, devoteeBase);
   const donationPrints = makeDonationPrints(store, access, { ...devoteeBase, funds: options.heritageFunds, devices: options.devices, adapter: options.adapter, printVerification: options.printVerification, templates: receiptTemplates });
   const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator, upi: options.upiCollect });
+  const publicDeity = makePublicDeity(store, access, { ...devoteeBase, deityVisits });
   const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, governance: stayGovernance, prasada, notices: options.ritualDelivery ? notices : undefined, upi: options.tickets?.upi,
     simulate: payments && options.simulator && !options.production ? (orderId, outcome) => payments.simulateOrder(orderId, outcome) : undefined });
   const guestDocuments = makeGuestDocuments(store, access, { ...devoteeBase, guestIds, objects: options.guestDocs ?? options.images });
@@ -315,7 +328,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // SH-01 (pre-GCP batch 11): shared bank-statement reconciliation across the module journals (src/bank-settlement.ts).
     bankSettlement: makeBankSettlement(store, access, base),
     // Reports & Analytics: every module's transactions and collection summaries by period (read only, src/reports.ts).
-    reports: makeReports(store, access, { ...base, devices: options.devices, funds: options.heritageFunds, bookings: options.tickets?.bookingStore, ticketLedger: options.ticketLedger }),
+    reports: makeReports(store, access, { ...base, devices: options.devices, funds: options.heritageFunds, bookings: options.tickets?.bookingStore, ritualBookings: options.ritualBookings, ticketLedger: options.ticketLedger }),
     // SH-05 (pre-GCP batch 11): provisional assistive helpers with labelled local fixtures and staff review (src/assistive-helpers.ts).
     assistive: makeAssistiveHelpers(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
@@ -332,7 +345,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
     // Pre-GCP batch 8.
-    ritualOps, sanitationInsights, deityVisits,
+    ritualOps, ritualLifecycle, ritualPrasada, ritualLeave, ritualConcessions, ritualMaterials, sanitationInsights, deityVisits,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
@@ -367,7 +380,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       if (!temple) return true;
       return (await store.get('modules', moduleKey(temple.id, 'onlinebooking')))?.state === 'active';
     },
-    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints, publicStays, guestDocuments, stayOperations, amenityPrebooking,
+    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints, publicStays, publicDeity, guestDocuments, stayOperations, amenityPrebooking,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -390,7 +403,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const heritageWork = heritageOps ? { ...await heritageOps.sweep(), records: heritageRecords ? await heritageRecords.sweep() : null } : null;
       const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep(), giving: await onlineGiving.sweep() } : null;
       const staysWork = await publicStays.sweep();
-      return { support: supportWork, devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, batch8: batch8Work, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork, batch10 };
+      const deityHolds = await publicDeity.sweep();
+      return { support: supportWork, devotee: devoteeWork, stays: staysWork, deityHolds, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, batch8: batch8Work, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork, batch10 };
     },
   };
 }

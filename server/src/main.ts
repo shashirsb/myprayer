@@ -219,7 +219,7 @@ async function launch() {
       // Module 8: asset evidence photos in the same private object storage as receipt photos (refused without it); custodian and assignee choices.
       ...(images ? { images } : {}), workforce: mongoWorkforce(database),
       // Module 11: the ritual calendar reads the temple's seva catalogue (and adopted statewide definitions); it never writes it.
-      catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) }, ritualBookings,
+      catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id), revisions: it => ticketingStore.revisions(it) }, ritualBookings,
       // M04-02: ticket-counter tills (writes refused in production until a counter_till policy version is signed off).
       tillPolicies: policies, ...(refundStore ? { ticketLedger: (institution: string, from: string, to: string) => refundStore.ledger(institution, from, to) } : {}),
       catalogueWrite: ticketingStore,

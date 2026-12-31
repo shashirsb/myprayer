@@ -422,6 +422,7 @@ const changeLine = (c: GovChange, crew: Crew, name: string) => {
   const p = c.payload as Record<string, unknown>;
   const what = c.kind === 'online' ? `${p.enable ? (p.resume ? 'Open again for online booking' : 'Open for online booking') : 'Stop online booking'}: ${name}`
     : c.kind === 'online_meal' ? `${p.enable ? (p.resume ? 'Sell again online' : 'Sell online') : 'Stop selling online'}: ${name}`
+    : c.kind === 'online_deity' ? `${p.enable ? (p.resume ? 'Offer the deity at home online again' : 'Offer the deity at home online') : 'Stop offering the deity at home online'}: ${name}`
     : c.kind === 'meal_tariff' ? `New price for ${p.offeringName}: ${rupees(Number(p.amountMinor))} from ${c.effectiveFrom} (reference ${p.reference})`
     : c.kind === 'tariff_route' ? (p.route === 'eo_then_dc' ? 'Approve prasada prices in three steps: administrator, Executive Officer, District Commissioner' : 'Approve prasada prices at the Executive Officer')
     : c.kind === 'cancel_policy' ? `New cancellation rules from ${c.effectiveFrom}` : c.kind === 'comp_limits' ? `Limits for free stays: ${p.maxNights} nights, ${rupees(Number(p.maxValueMinor))}`

@@ -1,0 +1,17 @@
+PASS A0 the earlier Officer decides a complimentary place; the record names them 
+PASS A1 four things now wait for the Executive Officer: a complimentary place, a recurring series, a priest substitution and a refund after a disrupted ritual 
+PASS B1 the replacement is proposed and waits: until approval the earlier Officer keeps working 
+PASS B2 on approval the post moves to the new Officer and the earlier one stays in the history 
+PASS B3 the earlier Officer's open browser session is refused at once 
+PASS B4 the earlier Officer cannot decide any of the four waiting items any more 
+PASS B5 nor by signing in again: Seven's rituals stay closed to the earlier Officer 
+PASS C0 the new Officer signs in with the permanent password and reaches Seven 
+PASS C1 the new Officer's page offers the decision for the waiting series, substitution and complimentary place 
+PASS C2 the new Officer approves the recurring series 
+PASS C3 the new Officer approves the priest substitution 
+PASS C4 the new Officer approves the complimentary place 
+PASS C5 the new Officer approves the refund after the disrupted ritual 
+PASS D1 the earlier Officer's decision still names them after the change, unchanged 
+PASS D2 the new decision names the new Officer, a different actor, and the earlier Officer is not named in it 
+PASS D3 nothing of what was waiting at the change is left waiting for a person who no longer holds the post 
+16/16 passed; 6 unexpected console/network errors

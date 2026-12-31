@@ -18,7 +18,7 @@ import type { Operation, Place } from './fund-core.ts';
 import type { FundAccess } from './fund-core.ts';
 import { Refusal, Retry, addDays, hospitalityCore, istInstant, keyPattern, text, timePattern, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
-import type { HospitalityTx, HospitalityStore, RitualCalendarRef, RitualDay, RitualImpact, RitualNotification, RitualOccurrence, RitualRequest, RitualSeries, RitualSource } from './hospitality-store.ts';
+import type { HospitalityTx, HospitalityStore, RitualCalendarRef, RitualDay, RitualImpact, RitualNotification, RitualOccurrence, RitualRequest, RitualSeries, RitualSource, RitualSubstitution } from './hospitality-store.ts';
 import type { Definition } from './offerings.ts';
 import { reviewOf } from './offerings.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
@@ -38,15 +38,22 @@ export type RitualCatalogue = {
   item(id: string): Promise<CatalogueItem | null>;
   list(scope: { institution: string; jurisdiction?: string }): Promise<CatalogueItem[]>;
   definition?(id: string): Promise<Definition | null>;
+  // Phase 8: every tariff revision of one item (the price of a complimentary place is read from the approved tariff, never typed).
+  revisions?(item: CatalogueItem): Promise<{ id: string; amountMinor: number; effectiveOn: string; approval?: unknown }[]>;
 };
-export type RitualWorkforce = (institution: string) => Promise<Pick<Account, 'personId' | 'enabled' | 'assignments'>[]>;
+export type RitualWorkforce = (institution: string) => Promise<(Pick<Account, 'personId' | 'enabled' | 'assignments'> & Partial<Pick<Account, 'suspended'>>)[]>;
 // Devotee bookings of the same seva (ticketing slots, orders and the existing refund workflow; src/ritual-bookings.ts). Synthetic payments only.
 export type AffectedBookings = {
   slots: { id: string; start: string; end: string; status: 'open' | 'closed' }[];
   orders: { orderId: string; slotId: string; receiptNumber?: string; amountMinor: number; status: string; refundId?: string; consentKey?: string }[];
 };
 export type RitualBookingLink = {
-  affected(input: { institution: string; itemId: string; day: string; start: string; end: string }): Promise<AffectedBookings>;
+  affected(input: { institution: string; itemId: string; day: string; start: string; end: string; occurrenceId?: string }): Promise<AffectedBookings>;
+  // Phase 8: the explicit link. openSlot creates the booking slot that belongs to one occurrence (capacity shared by counter and online sales);
+  // bookingsOf lists the confirmed bookings on that slot.
+  openSlot(input: { occurrenceId: string; institution: string; jurisdiction?: string; itemId: string; kind: 'seva' | 'darshan'; day: string; start: string; end: string; capacity: number; by: string; onlineClosesAt?: string }): Promise<{ result: 'saved' | 'conflict' | 'closed'; slotId: string }>;
+  bookingsOf(input: { slotId: string; institution: string }): Promise<{ bookingId: string; orderId: string; quantity: number; amountMinor: number; receiptNumber?: string; onBehalfAllowed: boolean }[]>;
+  adjustCapacity(input: { slotId: string; institution: string; by: string; delta: number; reason: string }): Promise<'saved' | 'unlimited' | 'no_capacity' | 'failed'>;
   closeSlot(input: { slotId: string; institution: string; jurisdiction?: string; by: string; role: string; reason: string }): Promise<'closed' | 'already_closed' | 'failed'>;
   requestRefund(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; source: string }): Promise<{ refundId: string; created: boolean } | { error: string }>;
   refunds(institution: string, orderIds: string[]): Promise<{ orderId: string; refundId: string; status: string; amountMinor: number }[]>;
@@ -141,9 +148,9 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
     const out = new Map<string, { personId: string; role: string; assignmentId: string; missing: string[] }>();
     const required = o && s?.requireQualifications ? (await store.get('ritualSevaProfiles', profileKey(temple.id, o.itemId)))?.required ?? [] : [];
     for (const account of staff) {
-      if (!account.enabled) continue;
+      if (!account.enabled || account.suspended) continue;   // a suspended person (whole account or this seat) is never offered or assigned as a priest
       for (const a of account.assignments) {
-        if (a.institution !== temple.id || !current(a, at) || assignmentWorkspace(a.role) !== 'temple' || !grantedPermissions(a).includes(P.fulfil)) continue;
+        if (a.suspended || a.institution !== temple.id || !current(a, at) || assignmentWorkspace(a.role) !== 'temple' || !grantedPermissions(a).includes(P.fulfil)) continue;
         if (o && a.validUntil && dateOf(a.validUntil)!.getTime() < Date.parse(o.endsAt)) continue;
         if (!roleDecision(a, P.fulfil, { institution: temple.id, jurisdiction: temple.jurisdiction }, account.personId, at)) continue;
         if (out.has(account.personId)) continue;
@@ -232,7 +239,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
   // Temple refund approvers (CR-12 refund_review recipients): the people who check refunds (first level) and the EO who approves them.
   async function refundApprovers(temple: TempleRecord, at: Date) {
     const staff = options.workforce ? await options.workforce(temple.id) : [];
-    return staff.filter(a => a.enabled && a.assignments.some(x => x.institution === temple.id && current(x, at) &&
+    return staff.filter(a => a.enabled && !a.suspended && a.assignments.some(x => x.institution === temple.id && !x.suspended && current(x, at) &&
       grantedPermissions(x).some(p => p === P.refundApprove || p === P.refundCheck))).map(a => a.personId).sort();
   }
   const systemEvent = (action: string, institution: string, jurisdiction: string | undefined, record: string, at: Date, detail: EvidenceInput['detail'], outcome: 'allowed' | 'denied' = 'allowed'): EvidenceInput =>
@@ -247,7 +254,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
     const temple = (await options.registry.temple(o.institution))!;
     const s = (await settingsOf(temple)).settings;
     const at = (actor?.at ?? core.clock()), iso = at.toISOString();
-    const found = await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end });
+    const found = await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id });
     const slots: RitualImpact['slots'] = [];
     for (const slot of found.slots) {
       const outcome = !s.closeSlotsOnCancel ? 'left_open' as const : slot.status === 'closed' ? 'already_closed' as const
@@ -463,7 +470,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       await store.record(event(op, 'allowed', place, o.id, occFacts(o)));
       const lead = can(op, P.schedule, place), full = fullReader(op, place);
       const scheduled = o.status === 'scheduled', ended = Date.parse(o.endsAt) <= at.getTime(), started = Date.parse(o.startsAt) <= at.getTime();
-      const bookings = full && options.bookings && scheduled ? await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end }) : null;
+      const bookings = full && options.bookings && scheduled ? await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id }) : null;
       const paid = bookings ? bookings.orders.filter(x => x.status === 'paid') : [];
       const refunds = full && options.bookings && o.impact?.orders.length ? await options.bookings.refunds(o.institution, o.impact.orders.map(x => x.orderId)) : [];
       const required = (await store.get('ritualSevaProfiles', profileKey(o.institution, o.itemId)))?.required ?? [];
@@ -567,7 +574,9 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         const series: RitualSeries = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number: sn.number, seq: sn.seq, requestKey: requestKey!, fingerprint: print,
           itemId: item.id, itemName: item.name, repeat: repeat!, startDay: startDay!, until: until!, weekdays: weekdays as number[], start: start!, durationMinutes: duration!,
           ...(festival ? { festival } : {}), ...(tithi ? { tithi } : {}), ...(provenance ? { provenance } : {}),
-          ...(location ? { location } : {}), occurrenceIds: [], skipped, createdBy: me, createdRole: op.actor.assignment!.role, createdAt: iso, policy: policyRef(eff), ...synthetic(op) };
+          ...(location ? { location } : {}), occurrenceIds: [], skipped, createdBy: me, createdRole: op.actor.assignment!.role, createdAt: iso, policy: policyRef(eff), ...synthetic(op),
+          ...(repeat !== 'once' ? { approval: op.actor.assignment!.role === 'executive-officer' ? { status: 'approved' as const, by: me, at: iso, auto: true } : { status: 'awaiting_eo' as const } } : {}),
+          versions: [{ n: 1, at: iso, by: me, action: 'created' }] };
         const occurrences: RitualOccurrence[] = [];
         for (const [i, { day }] of kept.entries()) {
           const n = await numberFor(tx, temple.id, 'RIT');
@@ -625,17 +634,32 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         // Qualifications (CR-5), re-read inside the transaction.
         const missing = await missingQualifications(tx, fresh.institution, fresh.itemId, priestId!, fresh.day, S);
         if (missing.length) throw new Refusal('priest_not_qualified', 409, { ...occFacts(fresh), priest: priestId!, missing: missing.join(',') });
+        // Phase 8: replacing the priest of an occurrence that has confirmed devotee bookings needs the Executive Officer's approval of that substitution.
+        let approved: RitualSubstitution | undefined;
+        if (fresh.priestId && options.bookings) {
+          const found = await options.bookings.affected({ institution: fresh.institution, itemId: fresh.itemId, day: fresh.day, start: fresh.start, end: fresh.end, occurrenceId: fresh.id });
+          const confirmed = found.orders.filter(x => x.status === 'paid').length;
+          if (confirmed) {
+            approved = (await tx.find('ritualSubstitutions', { institution: fresh.institution, occurrenceId: fresh.id })).find(x => x.status === 'approved' && x.replacementId === priestId && x.originalId === fresh.priestId);
+            if (!approved) throw new Refusal('eo_approval_required', 409, { ...occFacts(fresh), priest: priestId!, confirmedBookings: confirmed });
+          }
+        }
         // Overlap at this and other temples (CR-6); the previous priest's time is released.
         await occupy(tx, priestId!, fresh, S);
         if (fresh.priestId) await release(tx, fresh.priestId, fresh.id, fresh.day);
         const iso = at.toISOString();
         const required = (await tx.get('ritualSevaProfiles', profileKey(fresh.institution, fresh.itemId)))?.required ?? [];
         const set = { priestId: priestId!, version: fresh.version + 1,
+          ...(fresh.assignment ? { assignmentHistory: [...(fresh.assignmentHistory ?? []), { ...fresh.assignment, replacedAt: iso, replacedBy: me, ...(approved ? { substitutionId: approved.id } : {}) }] } : {}),
           assignment: { priestId: priestId!, priestRole: chosen!.role, priestAssignmentId: chosen!.assignmentId, by: me, role: op.actor.assignment!.role, at: iso, ...(reason ? { reason } : {}),
             ...(S.requireQualifications && required.length ? { qualifications: required } : {}) },
           requests: [...fresh.requests, { key: requestKey!, action: 'assign' as const, fingerprint: print, by: me, at: iso }],
           history: [...fresh.history, entry(me, iso, fresh.priestId ? 'reassigned' : 'assigned', { priest: priestId!, ...(fresh.priestId ? { from: fresh.priestId } : {}) })] };
         if (!await tx.update('ritualOccurrences', fresh.id, { version: fresh.version, status: 'scheduled' }, set)) throw new Retry();
+        if (approved) {
+          const sub = (await tx.get('ritualSubstitutions', approved.id))!;
+          if (!await tx.update('ritualSubstitutions', sub.id, { version: sub.version }, { status: 'applied' as const, appliedAt: iso, version: sub.version + 1, history: [...sub.history, entry(me, iso, 'applied', { replacement: priestId! })] })) throw new Retry();
+        }
         const tag = fresh.id + ':v' + set.version;
         await notify(tx, S, fresh, 'assigned', [priestId!], tag, { occurrence: fresh, title: `Ritual assigned: ${fresh.itemName}`, body: `You are assigned ${fresh.itemName} (${fresh.number}) on ${when(fresh)}${fresh.location ? ' at ' + fresh.location : ''}.` });
         if (fresh.priestId) await notify(tx, S, fresh, 'unassigned', [fresh.priestId], tag, { occurrence: fresh, title: `Ritual reassigned: ${fresh.itemName}`, body: `${fresh.itemName} (${fresh.number}) on ${when(fresh)} is now assigned to another priest.` });
@@ -666,7 +690,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       const end = timeOf(minutesOf(start!) + duration!);
       const print = fingerprint({ occurrence: o.id, day, start, duration, reason });
       if (!o.requests.some(r => r.key === requestKey) && options.bookings && !S.rescheduleWithBookings) {
-        const b = await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end });
+        const b = await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id });
         const paid = b.orders.filter(x => x.status === 'paid');
         if (paid.length) return refuse(op, 'devotee_bookings_attached', 409, place, o.id, { ...occFacts(o), paidOrders: paid.length });
       }
@@ -734,6 +758,9 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         await activeIn(tx, temple.id, 'rituals', ['suspended']);
         if (fresh.status !== 'scheduled') throw new Refusal('occurrence_not_scheduled', 409, { ...occFacts(fresh), status: fresh.status });
         if (!fresh.priestId) throw new Refusal('no_priest_assigned', 409, occFacts(fresh));
+        // Phase 8: an occurrence still in preparation, or with an open exception, cannot be performed.
+        if (fresh.stage === 'preparation_required') throw new Refusal('preparation_incomplete', 409, occFacts(fresh));
+        if (fresh.stage === 'exception') throw new Refusal('exception_open', 409, occFacts(fresh));
         if ((fresh.priestId !== me) !== onBehalf) throw new Refusal('assignment_changed_meanwhile', 409, occFacts(fresh));
         if (Date.parse(fresh.startsAt) > at.getTime()) throw new Refusal('not_started', 409, { ...occFacts(fresh), startsAt: fresh.startsAt });
         if (at.getTime() > fulfilmentCloses(fresh, S)) throw new Refusal('fulfilment_window_closed', 409, occFacts(fresh));
@@ -873,7 +900,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       for (const o of cancelled) {
         const orders = o.impact?.orders ?? [];
         const refunds = options.bookings && orders.length ? await options.bookings.refunds(o.institution, orders.map(x => x.orderId)) : [];
-        const now2 = options.bookings ? await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end }) : { slots: [], orders: [] };
+        const now2 = options.bookings ? await options.bookings.affected({ institution: o.institution, itemId: o.itemId, day: o.day, start: o.start, end: o.end, occurrenceId: o.id }) : { slots: [], orders: [] };
         const exceptions: string[] = [];
         if (o.impactPending || o.impact?.state === 'pending') exceptions.push('impact_not_settled');
         if (o.impact && now2.slots.some(x => x.status === 'open')) exceptions.push('slot_still_open');

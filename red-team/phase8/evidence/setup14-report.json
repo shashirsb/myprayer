@@ -1,0 +1,66 @@
+{
+ "ranAt": "2026-12-31T06:04:36.693Z",
+ "results": [
+  {
+   "name": "S1 E-tickets is open at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "S1 Calendar & Rituals is open at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "S1 E-tickets is open at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "S1 Calendar & Rituals is open at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "S2 Iso Seven Priest exists with the job at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "S2 Iso Eight Priest exists with the job at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "S2 Iso Eight Cashier exists with the job at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "S3 the shared employee is Rituals administrator and priest at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "S3 the shared employee is Rituals administrator and priest at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "S4 a counter is registered at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "S4b the cashier at Iso Seven holds the cashier job at the counter",
+   "ok": true
+  },
+  {
+   "name": "S4 a counter is registered at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "S4b the cashier at Iso Eight holds the cashier job at the counter",
+   "ok": true
+  },
+  {
+   "name": "S5 Iso Abhisheka Seven is an approved seva with a price at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "S5 Iso Abhisheka Eight is an approved seva with a price at Iso Eight",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

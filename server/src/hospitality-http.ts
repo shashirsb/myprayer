@@ -31,6 +31,7 @@ import { contractPanelUrl, contractUrl, newTenderUrl, tenderPanelUrl, tenderUrl,
 import { heritageCoverageUrl, heritageDiscrepancyUrl, heritageInboxUrl, heritageIncidentUrl, heritageInspectionUrl, heritageIssueUrl, heritageItemUrl, heritageUrl, ministryHeritageRuleUrl } from './heritage-pages.ts';
 import { ministryDevoteeRuleUrl } from './devotee-ministry-pages.ts';
 import { amenitiesUrl, amenityPanelUrl, amenityPointUrl, amenityRoutesUrl, amenityServicesUrl, ministryAmenityRuleUrl } from './amenities-pages.ts';
+import { ritualMaterialsUrl } from './ritual-material-pages.ts';
 import { deitiesUrl, deityVisitUrl } from './deity-visits-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
@@ -150,6 +151,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/prasada/shelf-life/decide': async (h, s, b) => ok(200, { offering: await h.prasada.decideShelfLife(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/headcount': async (h, s, b) => { const r = await h.prasada.headcount(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: b.returnTo === 'count' ? '/temple/prasada/count?done=' + encodeURIComponent(String(b.count ?? '')) : '/temple/prasada' }); },
   '/v1/prasada/orders': async (h, s, b) => { const r = await h.prasada.issueOrder(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: b.returnTo === 'order' ? '/temple/prasada/order?done=' + encodeURIComponent(r.order.orderNumber) : '/temple/prasada' }); },
+  '/v1/rituals/deity/online/suspend': async (h, s, b) => ok(200, await h.stayGovernance.suspendDeityOnline(s, b)),
   '/v1/prasada/online/suspend': async (h, s, b) => ok(200, { ...await h.stayGovernance.suspendMealOnline(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/slots/close': async (h, s, b) => ok(200, { ...await h.prasada.closeService(s, b), drawerUrl: '/temple/prasada/setup' }),
   '/v1/prasada/coupons/reprint': async (h, s, b) => { const r = await h.prasada.reprint(s, b); return ok(200, { ...r, drawerUrl: '/temple/prasada/coupons/' + r.coupon.id }); },
@@ -324,9 +326,46 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/occurrences': async (h, s, b) => { const r = await h.rituals.schedule(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.occurrences.length === 1 ? occurrenceUrl(r.occurrences[0].id) : seriesUrl(r.series.id) }); },
   '/v1/rituals/assign': async (h, s, b) => { const r = await h.rituals.assign(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/fulfil': async (h, s, b) => { const r = await h.rituals.fulfil(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
-  '/v1/rituals/cancel': async (h, s, b) => { const r = await h.rituals.cancel(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/cancel': async (h, s, b) => { const r = await h.rituals.cancel(s, b); try { await h.ritualPrasada.cancelPendingOf(s, r.occurrence.id, 'not_performed', 'The ritual was cancelled'); } catch { /* the ritual is cancelled either way; a retry of the cancel finishes this */ } return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   '/v1/rituals/blackouts': async (h, s, b) => { const r = await h.rituals.declareBlackout(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: blackoutsUrl }); },
   '/v1/rituals/blackouts/lift': async (h, s, b) => { const r = await h.rituals.liftBlackout(s, b); return ok(200, { ...r, drawerUrl: blackoutsUrl }); },
+  '/v1/rituals/bookings/open': async (h, s, b) => { const r = await h.ritualLifecycle.openBookings(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/stage': async (h, s, b) => { const r = await h.ritualLifecycle.setStage(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/exception/resolve': async (h, s, b) => { const r = await h.ritualLifecycle.resolveException(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/bookings/resolve': async (h, s, b) => { const r = await h.ritualLifecycle.resolveBooking(s, b); return ok(r.replayed ? 200 : 201, r); },
+  '/v1/rituals/outcomes': async (h, s, b) => {
+    const r = await h.ritualLifecycle.recordOutcome(s, b);
+    // A devotee who was absent, or a booking not performed, gets no seva prasada: its packets go back at once instead of staying pending for ever.
+    const outcome = (b as { outcome?: unknown }).outcome;
+    if ((outcome === 'absent' || outcome === 'unfulfilled') && typeof b.booking === 'string' && typeof b.requestKey === 'string') {
+      try { await h.ritualPrasada.cancel(s, { booking: b.booking, cause: outcome === 'absent' ? 'absent' : 'not_performed', reason: typeof b.note === 'string' && b.note.trim().length >= 5 ? b.note : 'Recorded as ' + outcome + ' (no prasada)', requestKey: (b.requestKey as string).slice(0, 40) + '-pc' }); } catch { /* no entitlement for this booking, or already cancelled */ }
+    }
+    return ok(r.replayed ? 200 : 201, r);
+  },
+  '/v1/rituals/leave': async (h, s, b) => { const r = await h.ritualLeave.recordLeave(s, b); return ok(r.replayed ? 200 : 201, r); },
+  '/v1/rituals/leave/cancel': async (h, s, b) => ok(200, await h.ritualLeave.cancelLeave(s, b)),
+  '/v1/rituals/substitution': async (h, s, b) => { const r = await h.ritualLeave.propose(s, b); return ok(r.replayed ? 200 : 201, r); },
+  '/v1/rituals/substitution/decide': async (h, s, b) => ok(200, await h.ritualLeave.decide(s, b)),
+  '/v1/rituals/substitution/withdraw': async (h, s, b) => ok(200, await h.ritualLeave.withdraw(s, b)),
+  '/v1/rituals/concession': async (h, s, b) => { const r = await h.ritualConcessions.propose(s, b); return ok(r.replayed ? 200 : 201, r); },
+  '/v1/rituals/concession/decide': async (h, s, b) => ok(200, await h.ritualConcessions.decide(s, b)),
+  '/v1/rituals/concession/cancel': async (h, s, b) => ok(200, await h.ritualConcessions.cancel(s, b)),
+  '/v1/rituals/concession/complete': async (h, s, b) => ok(200, await h.ritualConcessions.complete(s, b)),
+  '/v1/rituals/series/decide': async (h, s, b) => ok(200, await h.ritualLifecycle.decideSeries(s, b)),
+  '/v1/rituals/prasada/grant': async (h, s, b) => { const r = await h.ritualPrasada.grant(s, b); return ok(r.replayed ? 200 : 201, r); },
+  '/v1/rituals/prasada/release': async (h, s, b) => ok(200, await h.ritualPrasada.release(s, b)),
+  '/v1/rituals/prasada/cancel': async (h, s, b) => ok(200, await h.ritualPrasada.cancel(s, b)),
+  '/v1/rituals/prasada/move': async (h, s, b) => ok(200, await h.ritualPrasada.move(s, b)),
+  // Phase 8: every step answers with the materials page of its occurrence (drawerUrl), so the browser lands where the next person acts.
+  '/v1/rituals/materials/plan': async (h, s, b) => { const r = await h.ritualMaterials.plan(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: ritualMaterialsUrl(r.request!.ritual!.occurrenceId) }); },
+  '/v1/rituals/materials/reserve': async (h, s, b) => { const r = await h.storesLedger.reserveMaterial(s, b); return ok(200, { ...r, drawerUrl: ritualMaterialsUrl(await h.ritualMaterials.occurrenceOf(s, b.materialRequest)) }); },
+  '/v1/rituals/materials/issue': async (h, s, b) => { const r = await h.ritualMaterials.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: ritualMaterialsUrl(r.request!.ritual!.occurrenceId) }); },
+  '/v1/rituals/materials/acknowledge': async (h, s, b) => { const r = await h.ritualMaterials.acknowledge(s, b); return ok(200, { ...r, drawerUrl: ritualMaterialsUrl(r.issue.occurrenceId!) }); },
+  '/v1/rituals/materials/consume': async (h, s, b) => { const r = await h.ritualMaterials.consume(s, b); return ok(200, { ...r, drawerUrl: ritualMaterialsUrl(r.request.ritual!.occurrenceId) }); },
+  '/v1/rituals/materials/waste': async (h, s, b) => { const r = await h.ritualMaterials.waste(s, b); return ok(200, { ...r, drawerUrl: ritualMaterialsUrl(r.request.ritual!.occurrenceId) }); },
+  '/v1/rituals/materials/return': async (h, s, b) => { const r = await h.ritualMaterials.returnUnused(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: ritualMaterialsUrl(r.request.ritual!.occurrenceId) }); },
+  '/v1/rituals/materials/verify': async (h, s, b) => { const r = await h.ritualMaterials.verifyReturn(s, b); return ok(200, { ...r, drawerUrl: ritualMaterialsUrl(r.request.ritual!.occurrenceId) }); },
+  '/v1/rituals/materials/close': async (h, s, b) => { const r = await h.ritualMaterials.close(s, b); return ok(200, { ...r, drawerUrl: ritualMaterialsUrl(r.request.ritual!.occurrenceId) }); },
   '/v1/rituals/reschedule': async (h, s, b) => { const r = await h.rituals.reschedule(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
   // Calendar sources: statewide panchanga editions (Ministry) and temple utsava calendars, two-person approval and temple adoption.
   '/v1/rituals/sources': async (h, s, b) => { const r = await h.rituals.config.proposeSource(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.source.scope === 'state' ? ministrySourceUrl(r.source.id) : ritualSourceUrl(r.source.id) }); },

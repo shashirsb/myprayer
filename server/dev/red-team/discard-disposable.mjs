@@ -18,7 +18,7 @@ if (phase3) {
   for (const [coll, filter] of [['staff_accounts', { id: six }], ['staff_credentials', { login: six }], ['staff_auth_limits', { _id: DISPRE }], ['temple_registry', { id: { $in: DISP } }]]) gone[coll] = (await db.collection(coll).deleteMany(filter).catch(() => ({ deletedCount: 0 }))).deletedCount;
   for (const n of (await db.listCollections().toArray()).map(x => x.name)) {
     if (/evidence|audit|event|outbox|^system\./i.test(n) || n === 'staff_accounts' || n === 'temple_registry') continue;
-    const c = (await db.collection(n).deleteMany({ $or: [{ institution: { $in: DISP } }, { templeId: { $in: DISP } }, { subjectAccountId: six }, { requestedBy: six }] }).catch(() => ({ deletedCount: 0 }))).deletedCount;
+    const c = (await db.collection(n).deleteMany({ $or: [{ institution: { $in: DISP } }, { templeId: { $in: DISP } }, { subjectAccountId: six }, { requestedBy: six }, { personId: six }] }).catch(() => ({ deletedCount: 0 }))).deletedCount;
     if (c) gone[n] = c;
   }
   for (const n of (await db.listCollections().toArray()).map(x => x.name).filter(x => /counter/.test(x) && !/registry/.test(x))) { const c = (await db.collection(n).deleteMany({ _id: { $regex: '^(' + DISP.join('|') + ')\\|' } }).catch(() => ({ deletedCount: 0 }))).deletedCount; if (c) gone[n] = c; }

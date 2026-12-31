@@ -1,0 +1,37 @@
+PASS A1 the shared employee gets the temple selector listing Seven and Eight 
+PASS A2 at Seven the Rituals pages open and name Seven 
+PASS B1 at Seven the priests offered are Seven's own (the shared employee and Seven's priest), never Eight's 
+PASS B2 at Eight the priests offered are Eight's own, never Seven's 
+PASS B3 the shared priest cannot be given the same hour at Eight: a person cannot serve two temples at once, and the refusal does not name Seven or its ritual 
+PASS B4 the same refusal from the other side: Seven cannot use the shared priest while Eight holds them at that hour 
+PASS B5 Iso Seven: the ritual owns its own booking slot 
+PASS B5 Iso Eight: the ritual owns its own booking slot 
+PASS B6 each temple sells its own ritual at its own counter (Seven with sankalpa details, Eight without) 
+PASS B7 each Executive Officer sees exactly their temple's booking of their ritual 
+PASS C1 each temple adds its own deity and its Executive Officer approves the rate 
+PASS C2 Seven lists only its deity and Eight only its own 
+PASS D1 a request at Seven that names Eight's temple id is refused outright (409 temple mismatch) 
+PASS D2 the same for the deity pages (a field called temple) 
+PASS D3 nothing was recorded by the forged requests 
+PASS D4 Seven cannot read Eight's ritual by its id 
+PASS D5 nor Eight's bookings (names and sankalpa) 
+PASS D6 Seven cannot stage, assign, cancel, open bookings, plan materials or grant prasada on Eight's ritual 
+PASS D7 Eight's ritual is exactly as it was (still scheduled, priest Eight's, not cancelled) 
+PASS D8 a stale tab still showing Seven cannot cancel Seven's ritual after the employee moved to Eight: refused, nothing changed 
+PASS E1 Seven's devotee name and gothra never appear in anything Eight reads 
+PASS E2 at Seven the same details are there for the Executive Officer, in the sankalpa list only (the ritual's booking list for the shared administrator does not carry them) 
+PASS E3 Seven asks for a complimentary place for a named guest (waits for the Executive Officer) 
+PASS F1 each temple has a recurring series waiting for its Executive Officer 
+PASS F2 each Executive Officer's Ritual day page offers the decision for their own waiting series and for none of the other temple's 
+PASS F3 Eight's Executive Officer cannot decide Seven's series 
+PASS F4 the shared employee, administrator at both temples, cannot approve at either (the Executive Officer's decision only) 
+PASS F5 Seven's Executive Officer approves Seven's series; Eight's stays waiting 
+PASS F6 Eight's Executive Officer cannot decide Seven's complimentary request 
+PASS G1 Eight cannot read or plan Seven's ritual materials or read its prasada entitlements 
+PASS H1 Seven's calendar report lists exactly Seven's rituals and none of Eight's 
+PASS H2 Eight's calendar report lists exactly Eight's rituals and none of Seven's 
+PASS H3 the sankalpa list at Seven shows Seven's devotee; Eight's list does not 
+PASS H4 Eight's complimentary report does not carry Seven's guest 
+PASS H5 the District Commissioner's dashboard reads the temples from the Ministry page without any temple's devotee or priest details 
+PASS H6 the shared priest's day record holds each ritual once (no duplicate booking of the person across the temples) 
+36/36 passed; 20 unexpected console/network errors

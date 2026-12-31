@@ -5,7 +5,7 @@ import { testOnlineAreas } from './test-switches.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
-import { amenityBookingPage, givingPage, queueDisplayPage, staysPage, ticketsPage } from './devotee-public.ts';
+import { deityVisitsPage, amenityBookingPage, givingPage, queueDisplayPage, staysPage, ticketsPage } from './devotee-public.ts';
 import { closuresPage, devoteeHubPage, guestDocsPage, guestDocPage, stayDeskPage, mealDemandPage, donationPrintPage, givingStaffPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
@@ -24,7 +24,7 @@ export const queueUrl = devoteeUrl + '/queue';
 // proposed, approved by the EO and approved by the DC. Tickets, giving (per fund) and stays (per kind of room, src/stay-governance.ts) have that tick so far. Until the others get theirs, the public giving, stays and
 // amenity endpoints FAIL CLOSED: they refuse every new paid reservation, whatever the temple-wide switch says (Red Team Phase 3, ChatGPT 2026-12-23).
 // Test code may arm more areas (src/test-switches.ts); no running server can.
-const onlineItemAreas = { has: (area: string) => area === 'tickets' || area === 'giving' || area === 'stays' || testOnlineAreas().includes(area) };
+const onlineItemAreas = { has: (area: string) => area === 'tickets' || area === 'giving' || area === 'stays' || area === 'deity-visits' || testOnlineAreas().includes(area) };
 const notOnlineYet = (page: boolean) => page ? { status: 409, html: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not available online yet</title><main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Not available online yet</h1><p>This is not offered for online booking at this temple yet. Please ask at the temple.</p></main>' } : { status: 409, json: { error: 'offering_not_online' } };
 
 const onlineClosedPage = (code: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Online booking is not open</title><main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Online booking is not open</h1><p>This temple has not opened online booking yet. Please book at the temple counter.</p><p><small>${code.replace(/[<>&"]/g, '')}</small></p></main>`;
@@ -33,8 +33,8 @@ const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => 
 
 // Public GET: HTML pages (/temples/{code}/…) and JSON reads (/v1/public/temples/{code}/…). Null when the path is not ours.
 export async function devoteePublicGet(h: HospitalityServices, path: string, query: URLSearchParams): Promise<{ status: number; html?: string; json?: object } | null> {
-  const page = /^\/temples\/([^/]+)\/(tickets|queue|giving|stays|amenity-booking)$/.exec(path);
-  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue|giving|stays|amenity-booking)$/.exec(path);
+  const page = /^\/temples\/([^/]+)\/(tickets|queue|giving|stays|amenity-booking|deity-visits)$/.exec(path);
+  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue|giving|stays|amenity-booking|deity-visits)$/.exec(path);
   const m = page ?? api;
   if (!m) return null;
   const code = decodeURIComponent(m[1]);
@@ -60,6 +60,11 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
     const st = await h.publicStays.info(code, query.get('from'));
     if (!st) return { status: 404, json: { error: 'not_found' } };
     return page ? { status: 200, html: staysPage(st, localDay(now), query.get('lang') === 'kn' ? 'kn' : 'en') } : { status: 200, json: st };
+  }
+  if (m[2] === 'deity-visits') {
+    const d = await h.publicDeity.info(code);
+    if (!d) return { status: 404, json: { error: 'not_found' } };
+    return page ? { status: 200, html: deityVisitsPage(d, localDay(now), query.get('lang') === 'kn' ? 'kn' : 'en') } : { status: 200, json: d };
   }
   if (m[2] === 'amenity-booking') {
     const a = await h.amenityPrebooking.info(code, query.get('day'));
@@ -107,6 +112,10 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
     if (verb === 'upi') return ok(200, await h.publicStays.upi(code, body));
     if (verb === 'status') return ok(200, await h.publicStays.status(code, body));
     if (verb === 'late') return ok(200, await h.publicStays.lateNotice(code, body));
+  }
+  if (area === 'deity-visits') {
+    if (verb === 'book') { const r = await h.publicDeity.book(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'status') return ok(200, await h.publicDeity.status(code, body));
   }
   if (area === 'amenity-booking') {
     if (verb === 'tonsure') { const r = await h.amenityPrebooking.bookTonsure(code, body); return ok(r.replayed ? 200 : 201, r); }

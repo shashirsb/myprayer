@@ -1,7 +1,7 @@
 // In-memory slot and hold store for the isolated demo and tests. Shares the registry's serial queue, so its checks and writes are atomic
 // with module transitions, and mirrors the MongoDB store's outcomes.
 import type { EvidenceLog } from '../src/evidence.ts';
-import { slotStart, slotEnd } from '../src/slots.ts';
+import { publicCutoff, slotStart, slotEnd } from '../src/slots.ts';
 import type { Hold, HoldResult, Slot, SlotStore } from '../src/slots.ts';
 
 export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promise<T>) => Promise<T>, guards: {
@@ -52,7 +52,7 @@ export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promis
       if (!slot || slot.status !== 'open') return { result: 'slot_closed' };
       const now = clock().toISOString();
       if (channel === 'counter' && slotEnd(slot) <= now) return { result: 'slot_ended' };
-      if (channel !== 'counter' && slotStart(slot) <= now) return { result: 'slot_started' };
+      if (channel !== 'counter' && publicCutoff(slot) <= now) return { result: 'slot_started' };
       if (slot.held + (slot.booked ?? 0) + hold.quantity > slot.capacity) return { result: 'sold_out' };
       await evidence.append(event);
       slotsById.set(slot.id, { ...slot, held: slot.held + hold.quantity });

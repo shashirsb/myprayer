@@ -1,0 +1,50 @@
+{
+ "ranAt": "2026-12-31T05:58:35.941Z",
+ "results": [
+  {
+   "name": "A1 the storekeeper issues 1,000 g of rice to the priest",
+   "ok": true
+  },
+  {
+   "name": "B1 a devotee books one place online and the booking waits for payment",
+   "ok": true
+  },
+  {
+   "name": "C1 the server was killed without a clean shutdown and came back",
+   "ok": true
+  },
+  {
+   "name": "D1 repeating the same issue request after the restart is answered as a repeat and moves no more rice",
+   "ok": true
+  },
+  {
+   "name": "D2 the materials page after the restart still shows the issue and who must confirm it",
+   "ok": true
+  },
+  {
+   "name": "D3 the priest confirms, uses 900 g and wastes 100 g; the request closes with every gram explained",
+   "ok": true
+  },
+  {
+   "name": "D4 the ledger agrees: 1,000 g left Stores once (on hand = before minus 1,000)",
+   "ok": true
+  },
+  {
+   "name": "E1 after the restart the devotee pays once and gets exactly one ticket",
+   "ok": true
+  },
+  {
+   "name": "F1 the ritual is cancelled and a refund is opened for the one paid booking",
+   "ok": true
+  },
+  {
+   "name": "F2 checked by the Workflow Verifier and approved by the Executive Officer, the refund completes",
+   "ok": true
+  },
+  {
+   "name": "G1 the standard material is removed and the stack answers (golden left clean)",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

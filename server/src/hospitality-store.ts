@@ -65,7 +65,7 @@ export type RoomNight = { key: string; institution: string; roomTypeId: string; 
 export type CancelRules = { beforeArrivalDay: 'full' | 'none'; arrivalDay: 'full' | 'none'; noShow: 'full' | 'none'; templeBeforeCheckIn: 'full'; templeInterrupt: 'unused'; earlyDeparture: 'none' | 'unused';
   ladderEnabled: boolean; ladder: { minDaysBefore: number; refundPercent: number }[] };
 export const defaultCancelRules: CancelRules = { beforeArrivalDay: 'full', arrivalDay: 'none', noShow: 'none', templeBeforeCheckIn: 'full', templeInterrupt: 'unused', earlyDeparture: 'none', ladderEnabled: false, ladder: [] };
-export type StayChangeKind = 'online' | 'online_meal' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits' | 'meal_tariff' | 'tariff_route';
+export type StayChangeKind = 'online' | 'online_meal' | 'cancel_policy' | 'comp_limits' | 'complimentary' | 'closure' | 'deposits' | 'channel_limits' | 'meal_tariff' | 'tariff_route' | 'online_deity';
 export type StayChange = {
   id: string; institution: string; jurisdiction?: string; kind: StayChangeKind; subject: string; requestKey: string; payload: Record<string, unknown>;
   status: 'proposed' | 'eo_approved' | 'approved' | 'rejected' | 'withdrawn' | 'used' | 'superseded';
@@ -155,7 +155,7 @@ export type Coupon = {
   fssaiNumber?: string;
   // Phase 6 round 2: a seva-linked coupon carries the seva booking or ticket number it belongs to (one coupon per reference); a complimentary coupon is a priced item given free
   // under an Executive Officer's concession reference, with the value it would have cost (not income).
-  entitlement?: { kind: 'seva' | 'complimentary'; reference: string; valueMinor?: number };
+  entitlement?: { kind: 'seva' | 'complimentary'; reference: string; valueMinor?: number; entitlementId?: string };
   // Phase 6 round 2: the private reference for the public check page; authorised reprints (same number, no new income); a payment reversed by the provider or bank after the coupon was paid.
   verifyRef?: string; reprints?: { n: number; at: string; by: string; reason: string }[]; paymentReversed?: { at: string; by: string; reason: string; amountMinor: number; servedQuantity: number; releasedQuantity: number };
   // Phase 6 basket: several items bought together share one order number, one payment (same mode and reference) and, online, one provider order held
@@ -386,7 +386,7 @@ export type StoreIssue = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string;
   ingredientId: string; ingredientName: string; unit: StoresUnit; quantity: number;
   // 'kitchen': an ingredient that became (or added to) the kitchen lot; 'handout': other goods given to a person or place (GK-1), no kitchen lot.
-  destination: 'kitchen' | 'handout'; kitchenLotId?: string; handedTo?: string; goods?: { kind: GoodsKind };
+  destination: 'kitchen' | 'handout' | 'ritual'; kitchenLotId?: string; occurrenceId?: string; handedTo?: string; goods?: { kind: GoodsKind };
   issuedBy: string; issuedAt: string; synthetic?: boolean;
   // M07-02: the store location issued from (absent: main) and the kitchen's acknowledgement (a different person counts what arrived).
   location?: string; ack?: { by: string; at: string; receivedQty: number; matches: boolean; note?: string };
@@ -541,9 +541,53 @@ export type RitualOccurrence = {
   priestId?: string; assignment?: { priestId: string; priestRole: string; priestAssignmentId: string; by: string; role: string; at: string; reason?: string; qualifications?: string[] };
   reschedules?: { by: string; at: string; from: { day: string; start: string; end: string }; to: { day: string; start: string; end: string }; reason: string }[];
   fulfilment?: { by: string; role: string; at: string; onBehalf: boolean; note?: string };
+  // Phase 8: operational stage of a scheduled occurrence (absent = plain scheduled), the explicit booking slot it owns and an open exception.
+  stage?: 'preparation_required' | 'ready' | 'in_progress' | 'exception'; slotId?: string; bookingCapacity?: number; bookingCutoffMinutes?: number;
+  exception?: { reason: string; by: string; at: string; from?: 'preparation_required' | 'ready' | 'in_progress' };
+  // Phase 8: every earlier priest assignment is kept (the one replaced, when and by whom, and the substitution it came from).
+  assignmentHistory?: (NonNullable<RitualOccurrence['assignment']> & { replacedAt: string; replacedBy: string; substitutionId?: string })[];
   cancellation?: { by: string; role: string; at: string; category: string; reason: string };
   impact?: RitualImpact; impactPending?: true;
   scheduledBy: string; scheduledRole: string; scheduledAt: string; requests: RitualRequest[]; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// Phase 8: the outcome of ONE devotee booking at ONE occurrence (`id` = the booking id, so a booking has at most one outcome). Unrecorded = unresolved.
+export type RitualBookingOutcome = {
+  id: string; institution: string; jurisdiction?: string; occurrenceId: string; occurrenceNumber: string; orderId: string; slotId: string; quantity: number;
+  outcome: 'fulfilled_in_person' | 'fulfilled_proxy' | 'absent' | 'unfulfilled'; note?: string; by: string; role: string; at: string; version: number; synthetic?: boolean;
+  // How a disrupted booking was settled (no silent moves): a full refund through the refund workflow, or a move to another occurrence that the devotee agreed to (how and what was agreed is kept).
+  resolution?: { kind: 'refund'; refundId: string } | { kind: 'alternative'; occurrenceId: string; occurrenceNumber: string; day: string; start: string; agreement: { how: 'phone' | 'in_person' | 'message'; note: string; by: string; at: string } };
+};
+// Phase 8: the prasada a seva booking is entitled to (`id` = the booking id: one for each booking). `claimedQty` is what coupons hold now; `servedQty` what was handed over.
+export type RitualPrasadaEntitlement = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  occurrenceId: string; occurrenceNumber: string; orderId: string; offeringId: string; offeringName: string; quantity: number; claimedQty: number; servedQty: number; couponIds: string[];
+  state: 'pending' | 'available' | 'cancelled';
+  release?: { at: string; by: string; basis: 'performed' | 'performed_proxy' | 'exception'; reason?: string };
+  cancelled?: { at: string; by: string; cause: 'refunded' | 'rescheduled' | 'absent' | 'not_performed' | 'other'; reason: string };
+  grantedBy: string; grantedAt: string; history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
+// Phase 8: a priest's leave (their days are blocked like an occupied time) and the substitution of the priest of ONE occurrence.
+export type RitualLeave = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; personId: string; fromDay: string; toDay: string; reason: string;
+  status: 'recorded' | 'cancelled'; recordedBy: string; recordedAt: string; history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
+export type RitualSubstitution = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; occurrenceId: string; occurrenceNumber: string;
+  originalId: string; replacementId: string; leaveId?: string; reason: string; confirmedBookings: number; status: 'awaiting_approval' | 'approved' | 'rejected' | 'applied' | 'withdrawn';
+  approval: { required: boolean; by?: string; role?: string; at?: string; reason?: string; auto?: string }; appliedAt?: string; proposedBy: string; proposedAt: string;
+  history: HistoryEntry[]; version: number; synthetic?: boolean;
+};
+// Phase 8: a complimentary or sponsored seva place for ONE occurrence. Never income: the ticket value is kept only for reporting (`valueMinor` each); a sponsored place is paid by
+// a donation that stays in Fund Collection (linked by its receipt, one live link for each receipt). The beneficiary name is private to the temple.
+export type RitualConcession = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; kind: 'complimentary' | 'sponsored';
+  occurrenceId: string; occurrenceNumber: string; slotId?: string; itemId: string; itemName: string; quantity: number; valueMinor: number; tariffId?: string; beneficiary: string; reason: string;
+  sponsor?: { receiptId: string; receiptNumber: string; fundId: string; amountMinor: number };
+  // Unique for each live sponsor receipt (the receipt id), or 'none:' + id for a record that holds no receipt (or has released it): the same donation cannot back two places.
+  receiptLive: string;
+  status: 'awaiting_approval' | 'approved' | 'rejected' | 'withdrawn' | 'cancelled' | 'completed'; reserved: boolean;
+  approval?: { by: string; role: string; at: string; reason: string; auto?: boolean }; completedAt?: string; completedBy?: string; proposedBy: string; proposedRole: string; proposedAt: string;
+  history: HistoryEntry[]; version: number; synthetic?: boolean;
 };
 // The scheduling request that created one or more occurrences ({registry code}/RSR/000001): a single date, a bounded recurrence, a festival
 // or a tithi from an approved calendar source (with its provenance).
@@ -552,6 +596,10 @@ export type RitualSeries = {
   itemId: string; itemName: string; repeat: 'once' | 'daily' | 'weekly' | 'festival' | 'tithi'; startDay: string; until: string; weekdays: number[]; start: string; durationMinutes: number;
   festival?: string; tithi?: string; provenance?: Omit<RitualCalendarRef, 'entryRef' | 'festival' | 'tithi'> & { entryRefs: string[]; title: string; publisher: string };
   location?: string; occurrenceIds: string[]; skipped: { day: string; reason: string }[]; createdBy: string; createdRole: string; createdAt: string; policy: AppliedPolicy; synthetic?: boolean;
+  // Phase 8: a recurring or festival series needs the Executive Officer's approval before its occurrences take devotee bookings (an Executive Officer's own series is approved at once, marked
+  // auto; a single date needs none). Absent = a series made before this rule. `versions` is the history of the series' decisions.
+  approval?: { status: 'awaiting_eo' | 'approved' | 'rejected'; by?: string; at?: string; reason?: string; auto?: boolean };
+  versions?: { n: number; at: string; by: string; action: string; reason?: string }[];
 };
 // One temple calendar day (`key` = temple:day): the temple's blackout for that day, if any. Every scheduling write and every blackout write
 // on the day changes its version, so a blackout and a new occurrence on the same day can never both commit.
@@ -1455,12 +1503,14 @@ export type StoreItem = {
 // Kitchen material request made from a production plan: availability check, reservation against stores lots, issue (existing StoreIssue), acknowledgement, consumption by batches,
 // return after quality verification, waste, and the reconciliation issued = consumed + returned + waste + remaining.
 export type MaterialRequestLine = { n: number; ingredientId: string; ingredientName: string; unit: StoresUnit; required: number; reserved: { storesLotId: string; supplierLot: string; quantity: number }[]; issuedQty: number;
-  issueIds: string[]; returnedQty: number; wasteQty: number };
+  issueIds: string[]; returnedQty: number; wasteQty: number; consumedQty?: number };
 export type MaterialRequest = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; planId: string; planDate: string; offeringName: string;
   lines: MaterialRequestLine[]; status: 'requested' | 'reserved' | 'partly_issued' | 'issued' | 'closed' | 'cancelled'; requestedBy: string; requestedAt: string;
-  returns: { id: string; number: string; line: number; quantity: number; kitchenLotId: string; status: 'awaiting_quality' | 'restocked' | 'quarantined' | 'discarded'; by: string; at: string; verified?: { by: string; at: string; outcome: string; note: string } }[];
+  returns: { id: string; number: string; line: number; quantity: number; kitchenLotId: string; storesLotId?: string; status: 'awaiting_quality' | 'restocked' | 'quarantined' | 'discarded'; by: string; at: string; verified?: { by: string; at: string; outcome: string; note: string } }[];
   waste: { line: number; quantity: number; reason: string; by: string; at: string }[]; history: HistoryEntry[]; version: number; synthetic?: boolean;
+  // Phase 8: a request for the materials of one ritual occurrence (planId = the occurrence id). Same ledger, same reservations, same lots as the kitchen requests.
+  ritual?: { occurrenceId: string; occurrenceNumber: string; priestId?: string; itemId: string }; consumed?: { line: number; quantity: number; by: string; at: string; requestKey: string }[];
 };
 // Phase 6 kitchen stock recognised by the Stores ledger exactly once (unique per kitchen lot): actual remaining only, original lot identity kept, no purchase or expenditure created.
 export type StoreOpeningBalance = {
@@ -1495,7 +1545,7 @@ export type Kinds = {
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
   estateRecords: EstateRecord; supportRecords: SupportRecord;
-  ritualOccurrences: RitualOccurrence; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
+  ritualOccurrences: RitualOccurrence; ritualBookingOutcomes: RitualBookingOutcome; ritualPrasadaEntitlements: RitualPrasadaEntitlement; ritualLeaves: RitualLeave; ritualConcessions: RitualConcession; ritualSubstitutions: RitualSubstitution; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
   ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification; noticeConsents: NoticeConsent;
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
@@ -1550,7 +1600,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
   grievances: 'id', grievanceChecks: 'id',
   estateRecords: 'id', supportRecords: 'id',
-  ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
+  ritualOccurrences: 'id', ritualBookingOutcomes: 'id', ritualPrasadaEntitlements: 'id', ritualLeaves: 'id', ritualConcessions: 'id', ritualSubstitutions: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
@@ -1637,6 +1687,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   supportRecords: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'openKey'], ['institution', 'dedupeKey']],
   // Module 11: numbers and request keys per temple; one live occurrence per seva, day and start; one calendar day and one priest fence each.
   ritualOccurrences: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['slotKey', 'live']],
+  ritualBookingOutcomes: [['id']], ritualPrasadaEntitlements: [['id'], ['institution', 'number']], ritualConcessions: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['institution', 'receiptLive']], ritualLeaves: [['id'], ['institution', 'requestKey'], ['institution', 'number']], ritualSubstitutions: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   ritualSeries: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   ritualDays: [['key']],
   ritualPriestDays: [['key']],

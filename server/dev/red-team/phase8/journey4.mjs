@@ -1,0 +1,73 @@
+// Red Team Phase 8, journey 4 (browser only): a deity is offered for home booking online. The Chief Priest adds a deity, the EO approves its rate, the Chief Priest asks to offer it online,
+// the EO and then the DC approve; a devotee (no sign-in, phone-sized screen, English and Kannada) books through the public page and finds the booking again; the EO pauses it and the page closes;
+// another temple's code shows nothing. Run on the golden after journeys 1-3. Deity name is unique per run. Writes red-team/phase8/shots/p8j4-*.png and evidence/journey4-report.json
+import { launch, as, text, wait, base, shot as shot0, mkCheck, go, watch, results, errs, finish8, newPage, submitForm, okPost, day } from './lib8.mjs';
+const check = mkCheck('p8j4'); const shot = (p, n) => shot0(p, 'p8j4-' + n);
+const posts = []; const b = await launch();
+const chief = await as(b, 'chief', errs), eo = await as(b, 'eo', errs), dc = await as(b, 'dc', errs);
+for (const p of [chief, eo, dc]) watch(p, posts);
+const name = 'Utsava Narasimha ' + Date.now().toString().slice(-5);
+const code = 'TR-KARNATAKA-000001';
+// A. staff set-up
+await go(chief, '/temple/deity-visits/deities');
+let r = await submitForm(chief, posts, 'deity-add', { name, rate: '1500', maxDays: '3', note: 'Travels in the wooden mantapa box' });
+check('A1 the Chief Priest adds a deity with a day rate (it waits for the EO)', okPost(r, /deity-visits\/deities/) , JSON.stringify(r));
+await go(eo, '/temple/deity-visits/deities');
+r = await submitForm(eo, posts, 'deity-rate-approve', {}, { nth: 0 });
+check('A2 the EO approves the rate', okPost(r, /deities\/decide/), JSON.stringify(r));
+await go(chief, '/temple/deity-visits/deities'); let t = await text(chief);
+check('A3 the deity is bookable at the counter but "Counter only" online, with an ask button', /Counter only/.test(t) && /Ask to offer online/.test(t), t.slice(0, 400));
+await shot(chief, 'A-deities-before');
+// B. online approval chain
+const nth = async (p, id) => p.evaluate((id, n) => [...document.querySelectorAll(`form[data-form="${id}"]`)].findIndex(f => (f.closest('tr')?.innerText ?? '').includes(n)), id, name);
+r = await submitForm(chief, posts, 'deity-online-open', { reason: 'Devotees abroad ask to book for the festival' }, { nth: await nth(chief, 'deity-online-open') });
+check('B1 the Chief Priest asks to offer the deity online', okPost(r, /governance\/propose/), JSON.stringify(r));
+await go(chief, '/temple/deity-visits/deities'); t = await text(chief);
+check('B2 nothing is online yet: the page says waiting for the EO and the public page lists no such deity', /waiting for the EO/.test(t) && !(await (await fetch(base + '/v1/public/temples/' + code + '/deity-visits').catch(() => null))?.text?.())?.includes?.(name), t.slice(0, 300));
+await go(eo, '/temple/deity-visits/deities');
+check('B3 the Chief Priest cannot decide his own ask; the EO sees the approve button', !(await chief.$('form[data-form=deity-online-approve]')) && !!(await eo.$('form[data-form=deity-online-approve]')));
+r = await submitForm(eo, posts, 'deity-online-approve', { reason: 'Reviewed with the priests' }, { nth: await nth(eo, 'deity-online-approve') });
+check('B4 the EO approves; it now waits for the DC', okPost(r, /governance\/decide/), JSON.stringify(r));
+await go(dc, '/ministry/hospitality'); t = await text(dc); await shot(dc, 'B-dc-queue');
+check('B5 the DC sees the ask by deity name with the temple', t.includes(name) && /deity at home online/i.test(t), t.slice(0, 300));
+const idx = await dc.evaluate(n => [...document.querySelectorAll('form[data-form="stay-change-approve"]')].findIndex(f => (f.closest('li')?.innerText ?? '').includes(n)), name);
+r = await submitForm(dc, posts, 'stay-change-approve', { reason: 'Approved for the pilot' }, { nth: Math.max(0, idx) });
+check('B6 the DC approves; the deity is offered online', okPost(r, /governance\/decide/), JSON.stringify(r));
+// C. the devotee on a phone
+const phone = await newPage(b, errs); await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+watch(phone, posts);
+await phone.goto(base + '/temples/' + code + '/deity-visits', { waitUntil: 'load' }); await wait(1200);
+t = await text(phone); await shot(phone, 'C-public-mobile');
+check('C1 the public page lists the deity with its day rate and shows no address or identity field beyond name, mobile and house address', t.includes(name) && /1,500/.test(t) && !(await phone.$('input[name=aadhaar],input[name=email],input[name=dob]')), t.slice(0, 300));
+const noScroll = await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+check('C2 the page fits a 390 px phone screen without sideways scrolling', noScroll);
+const d1 = day(4), d2 = day(5);
+await phone.evaluate(n => { const s = document.querySelector('select[name=deity]'); const o = [...s.options].find(o => o.text.includes(n)); s.value = o.value; }, name);
+r = await submitForm(phone, posts, 'deity-book', { from: d1, to: d2, name: 'Savitha Rao (synthetic)', phone: '9845012345', address: '12, Temple Road, Manipal 576104', occasion: 'Housewarming' });
+t = await text(phone); await shot(phone, 'C-booked');
+const number = (t.match(/[A-Z0-9-]+\/DHB\/\d{6}/) ?? [])[0];
+check('C3 the devotee books two days: a booking number, amount Rs 3,000.00, held until a time, no address shown back', !!number && /3,000/.test(t) && /Held until/.test(t) && !/Temple Road/.test(t), t.slice(0, 400));
+r = await submitForm(phone, posts, 'deity-book', { from: d1, to: d2, name: 'Another Devotee', phone: '9845099999', address: '5, Fort Road, Udupi 576101' });
+t = await text(phone);
+check('C4 a second devotee for the same days is told the deity is already booked', /already booked/i.test(t), t.slice(0, 300));
+await submitForm(phone, posts, 'deity-status', { number, phone: '9845099999' });
+check('C5 a wrong mobile number does not show the booking', /Check the booking number/.test(await text(phone)) );
+await submitForm(phone, posts, 'deity-status', { number, phone: '9845012345' });
+t = await text(phone);
+check('C6 the right number and mobile show the booking status', /booked/i.test(t) && t.includes(number), t.slice(0, 300));
+await phone.goto(base + '/temples/' + code + '/deity-visits?lang=kn', { waitUntil: 'load' }); await wait(1500); await shot(phone, 'C-kannada');
+t = await text(phone);
+const btn = await phone.$eval('form[data-form=deity-book] button[type=submit]', e => e.textContent).catch(() => '');
+const h1 = await phone.$eval('h1', e => e.textContent).catch(() => '');
+check('C7 the Kannada page shows Kannada headings, field labels and the booking button', /ಮನೆಗೆ ದೇವರು/.test(h1) && /ಮೊದಲ ದಿನ/.test(t) && btn.trim() !== 'Book the deity' && /[\u0C80-\u0CFF]/.test(btn), btn + t.slice(0, 200));
+// D. staff see it, pause, isolation
+await go(chief, '/temple/deity-visits'); t = await text(chief);
+check('D1 the Chief Priest sees the online booking on the desk, unpaid', t.includes('Savitha Rao') || t.includes(number), t.slice(0, 300));
+await go(eo, '/temple/deity-visits/deities');
+r = await submitForm(eo, posts, 'deity-online-suspend', { reason: 'Deity in procession, no visits' }, { nth: await nth(eo, 'deity-online-suspend') });
+check('D2 the EO pauses online booking of the deity', okPost(r, /online\/suspend/), JSON.stringify(r));
+await phone.goto(base + '/temples/' + code + '/deity-visits', { waitUntil: 'load' }); await wait(1000); t = await text(phone);
+check('D3 the public page no longer offers the deity', !t.includes(name), t.slice(0, 300));
+const other = await phone.evaluate(async b => (await fetch(b + '/v1/public/temples/TR-KAR-NOSUCH-000009/deity-visits')).status, base);
+check('D4 another temple code shows nothing of this temple', other === 404, other);
+await finish8(b, 'journey4');

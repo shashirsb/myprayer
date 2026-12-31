@@ -660,6 +660,8 @@ export function makeRitualOps(store: HospitalityStore, access: FundAccess, optio
         return { issue: seen, replayed: true };
       }
       await activeIn(tx, o.institution, 'rituals');
+      // Phase 8: once Procurement and Stores is active the ledger controls apply (src/ritual-materials.ts); the Batch 8 direct issue is for temples without Stores.
+      if (((await tx.get('modules', o.institution + '|procurement'))?.state ?? 'not_requested') === 'active') throw new Refusal('use_stores_ledger_for_ritual_material', 409, { occurrenceNumber: o.number });
       const fresh = (await tx.get('ritualOccurrences', o.id))!;
       if (fresh.status !== 'scheduled') throw new Refusal('occurrence_not_scheduled', 409, { occurrenceNumber: fresh.number, status: fresh.status });
       if (Date.parse(fresh.endsAt) <= now.getTime()) throw new Refusal('occurrence_ended', 409, { occurrenceNumber: fresh.number });

@@ -114,6 +114,7 @@ function calendarPage(v: Overview, templeName: string, people: RitualPeople = no
       { href: reconciliationUrl, label: 'Cancellations and refunds' + (v.attention ? ` (${v.attention} need a look)` : ''), does: 'Cancelled rituals with devotee bookings and their refunds.', attrs: 'data-ritual-reconciliation' },
     ] : []),
     { href: inboxUrl, label: 'Notifications' + (v.unread ? ` (${v.unread} new)` : ''), does: 'Rituals given to you, moved or cancelled.', attrs: `data-ritual-inbox="${v.unread}"` },
+    { href: '/temple/ritual-day', label: v.full ? 'Ritual day' : 'My rituals today', does: v.full ? 'Open bookings, stages, what happened to each booking, prasada, free places, priest leave and what waits for the Executive Officer.' : 'Your rituals today: record what happened to each booking.', attrs: 'data-ritual-day' },
     { href: '/temple/ritual-operations', label: v.full ? 'Ritual operations' : 'My remuneration', does: v.full ? 'Part-day closures, seva rates, priest pay, endowments, materials, promised versus performed.' : 'What you are paid for the rituals you performed.', attrs: 'data-ritual-operations', drawer: false },
   ];
   const module = v.moduleState === 'active' ? '' : `<p class="note" data-ritual-module="${e(v.moduleState)}">The ritual calendar is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: nothing new can be scheduled until the Ministry activates it.</p>`;

@@ -1,0 +1,147 @@
+{
+ "ranAt": "2026-12-31T03:20:55.236Z",
+ "results": [
+  {
+   "name": "S0 the golden temple has the Abhisheka seva from Phase 3",
+   "ok": true
+  },
+  {
+   "name": "S1 the Chief Priest plans two rituals of the Abhisheka seva",
+   "ok": true
+  },
+  {
+   "name": "S2 the Archaka is offered as an assignable priest",
+   "ok": true
+  },
+  {
+   "name": "A1 the Chief Priest opens bookings (4 places)",
+   "ok": true
+  },
+  {
+   "name": "A2 the ritual owns a booking slot",
+   "ok": true
+  },
+  {
+   "name": "A3 two places are sold at the counter against the ritual's own slot",
+   "ok": true
+  },
+  {
+   "name": "B0 a ritual cannot be marked in progress before its start time",
+   "ok": true
+  },
+  {
+   "name": "B1 the ritual is moved to \"in progress\"",
+   "ok": true
+  },
+  {
+   "name": "B2 both bookings are listed with \"not recorded\"",
+   "ok": true
+  },
+  {
+   "name": "B3 the first booking is recorded as performed",
+   "ok": true
+  },
+  {
+   "name": "B4 the second booking is recorded as absent, with a note",
+   "ok": true
+  },
+  {
+   "name": "B5 the two outcomes are kept separately, one per booking",
+   "ok": true
+  },
+  {
+   "name": "C0 bookings opened on the second ritual, online booking stopping 120 minutes before",
+   "ok": true
+  },
+  {
+   "name": "C0b the slot records when online booking closes (120 minutes before the start)",
+   "ok": true
+  },
+  {
+   "name": "C1 the Chief Priest asks for 2 complimentary places",
+   "ok": true
+  },
+  {
+   "name": "C2 the EO sees the request under \"Waiting for the Executive Officer\"",
+   "ok": true
+  },
+  {
+   "name": "C3 the EO approves the free places",
+   "ok": true
+  },
+  {
+   "name": "C4 the places left the sale capacity (6 minus 2 = 4)",
+   "ok": true
+  },
+  {
+   "name": "C5 the slot capacity fell from 6 to 4",
+   "ok": true
+  },
+  {
+   "name": "D1 the Archaka's leave is recorded",
+   "ok": true
+  },
+  {
+   "name": "D2 the leave is listed with \"on leave\" and a link to the affected rituals",
+   "ok": true
+  },
+  {
+   "name": "D3 the priest cannot be given a ritual on a day of leave",
+   "ok": true
+  },
+  {
+   "name": "E1 a recurring series is scheduled and waits for approval",
+   "ok": true
+  },
+  {
+   "name": "E2 bookings cannot be opened before the EO approves the series",
+   "ok": true
+  },
+  {
+   "name": "E3 the EO approves the series",
+   "ok": true
+  },
+  {
+   "name": "E4 after approval bookings can be opened",
+   "ok": true
+  },
+  {
+   "name": "F0 a place is sold on the second ritual",
+   "ok": true
+  },
+  {
+   "name": "F1 the ritual is stopped by an exception",
+   "ok": true
+  },
+  {
+   "name": "F2 a ritual in an exception cannot be performed",
+   "ok": true
+  },
+  {
+   "name": "F3 the booking is settled by a full refund (through the refund approval)",
+   "ok": true
+  },
+  {
+   "name": "F4 the exception is resolved once every booking is settled",
+   "ok": true
+  },
+  {
+   "name": "G1 the Archaka sees only their own rituals and no decisions",
+   "ok": true
+  },
+  {
+   "name": "G2 the EO's dashboard shows the temple",
+   "ok": true
+  },
+  {
+   "name": "G3 the DC sees the temple's ritual line on the Ministry page",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/rituals/stage",
+  "409 https://localhost:8232/v1/rituals/assign",
+  "409 https://localhost:8232/v1/rituals/bookings/open",
+  "400 https://localhost:8232/v1/rituals/fulfil"
+ ]
+}

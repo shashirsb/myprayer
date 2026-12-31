@@ -8,17 +8,19 @@ import type { EvidenceInput } from './evidence.ts';
 import type { RefundStore, makeRefunds } from './refunds.ts';
 import type { RitualBookingLink } from './rituals.ts';
 import { policyVersion } from './roles.ts';
+import { NO_LIMIT } from './slots.ts';
 import type { SlotStore } from './slots.ts';
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
-export function makeRitualBookingLink(deps: { slots: Pick<SlotStore, 'slots' | 'slot' | 'updateSlot'>; bookings: Pick<BookingStore, 'ordersForSlot' | 'receipt'>;
+export function makeRitualBookingLink(deps: { slots: Pick<SlotStore, 'slots' | 'slot' | 'updateSlot' | 'createSlot'>; bookings: Pick<BookingStore, 'ordersForSlot' | 'receipt' | 'booking'>;
   refunds: Pick<ReturnType<typeof makeRefunds>, 'requestForTempleCancellation'>; refundStore: Pick<RefundStore, 'refunds'>; clock?: () => Date }): RitualBookingLink {
   const clock = deps.clock ?? (() => new Date());
   return {
-    async affected({ institution, itemId, day, start, end }) {
+    async affected({ institution, itemId, day, start, end, occurrenceId }) {
+      // Phase 8: a slot that names an occurrence belongs to that occurrence only; the time-overlap match is kept for slots made before the link existed.
       const slots = (await deps.slots.slots(institution, itemId)).filter(s => s.institution === institution && s.itemId === itemId && s.date === day
-        && minutes(s.start) < minutes(end) && minutes(start) < minutes(s.end));
+        && (s.occurrenceId ? s.occurrenceId === occurrenceId : minutes(s.start) < minutes(end) && minutes(start) < minutes(s.end)));
       const orders = [];
       for (const slot of slots) {
         for (const o of await deps.bookings.ordersForSlot?.(slot.id) ?? []) {
@@ -39,6 +41,44 @@ export function makeRitualBookingLink(deps: { slots: Pick<SlotStore, 'slots' | '
           detail: { status: 'closed', source: 'ritual.cancellation', reason: reason.slice(0, 120), itemId: slot.itemId, date: slot.date, start: slot.start } } as unknown as EvidenceInput;
         const r = await deps.slots.updateSlot(slot, { status: 'closed' }, event, at.toISOString());
         if (r === 'saved') return 'closed';
+        if (r !== 'conflict') return 'failed';
+      }
+      return 'failed';
+    },
+    async openSlot({ occurrenceId, institution, jurisdiction, itemId, kind, day, start, end, capacity, by, onlineClosesAt }) {
+      const at = clock();
+      const slot = { id: randomUUID(), institution, ...(jurisdiction ? { jurisdiction } : {}), itemId, kind, date: day, start, end,
+        startsAt: new Date(`${day}T${start}:00+05:30`).toISOString(), endsAt: new Date(`${day}T${end}:00+05:30`).toISOString(), capacity, held: 0, booked: 0,
+        status: 'open' as const, version: 1, createdBy: by, createdAt: at.toISOString(), updatedAt: at.toISOString(), occurrenceId, ...(onlineClosesAt ? { onlineClosesAt } : {}) };
+      const event = { actor: by, role: 'ritual-lead', action: 'ticketing.slot.create', outcome: 'allowed', institution, jurisdiction, record: slot.id, correlation: randomUUID(), at, policyVersion,
+        detail: { source: 'ritual.open_bookings', occurrenceId, itemId, date: day, start, end, capacity } } as unknown as EvidenceInput;
+      return { result: await deps.slots.createSlot(slot, event), slotId: slot.id };
+    },
+    async bookingsOf({ slotId, institution }) {
+      const out = [];
+      for (const o of await deps.bookings.ordersForSlot?.(slotId) ?? []) {
+        if (o.institution !== institution || o.status !== 'paid' || !o.bookingId) continue;
+        const b = await deps.bookings.booking(o.bookingId);
+        if (!b) continue;
+        const receipt = o.receiptId ? await deps.bookings.receipt(o.receiptId) : null;
+        out.push({ bookingId: b.id, orderId: o.id, quantity: b.quantity, amountMinor: o.amountMinor, ...(receipt ? { receiptNumber: receipt.number } : {}), onBehalfAllowed: !!b.sankalpa?.onBehalf });
+      }
+      return out;
+    },
+    // Phase 8: places set aside for an approved concession (complimentary or sponsored seva) leave the sale capacity of the occurrence's slot, so a paid sale cannot take
+    // them. A slot with no limit has nothing to reserve. The slot's own guard refuses to go below the places already held or sold.
+    async adjustCapacity({ slotId, institution, by, delta, reason }) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const slot = await deps.slots.slot(slotId);
+        if (!slot || slot.institution !== institution) return 'failed';
+        if (slot.capacity >= NO_LIMIT) return 'unlimited';
+        if (slot.capacity + delta < 1) return 'no_capacity';
+        const at = clock();
+        const event = { actor: by, role: 'ritual-lead', action: 'ticketing.slot.update', outcome: 'allowed', institution, jurisdiction: slot.jurisdiction, record: slot.id, correlation: randomUUID(), at, policyVersion,
+          detail: { source: 'ritual.concession', before: slot.capacity, after: slot.capacity + delta, reason: reason.slice(0, 120), itemId: slot.itemId, date: slot.date } } as unknown as EvidenceInput;
+        const r = await deps.slots.updateSlot(slot, { capacity: slot.capacity + delta }, event, at.toISOString());
+        if (r === 'saved') return 'saved';
+        if (r === 'below_held') return 'no_capacity';
         if (r !== 'conflict') return 'failed';
       }
       return 'failed';

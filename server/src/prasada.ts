@@ -21,6 +21,7 @@ import { openOrder } from './hospitality-payments.ts';
 import { drawFromBatches } from './kitchen.ts';
 import { foodStanding } from './food-compliance.ts';
 import { placeSeatsFor } from './roles.ts';
+import { adjustClaim, entitlementByReference, stateOf } from './ritual-prasada.ts';
 
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
 
@@ -249,6 +250,8 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         }
         const fresh = (await tx.get('slots', slot!.id))!;
         const offering = (await tx.get('offerings', fresh.offeringId))!;
+        // Phase 8: a seva-linked or complimentary item is only given through the order path, which checks its entitlement (this single-coupon path has none).
+        if (offering.serviceClass === 'seva_linked' || offering.serviceClass === 'complimentary') throw new Refusal('entitlement_required_use_order', 409, { offering: offering.name });
         const limit = Math.min(offering.perReservationLimit, policy.prasada.maxPerCoupon);
         if (fresh.status !== 'open' || offering.status !== 'active') throw new Refusal('slot_closed', 409);
         if ((await tx.find('plans', { slotId: fresh.id, status: 'closed' })).length) throw new Refusal('slot_closed', 409);
@@ -351,9 +354,20 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           if (comp && !officerOnly && op.actor.assignment?.role !== 'executive-officer') throw new Refusal('complimentary_needs_officer', 403, { offering: offering.name });
           if (comp && !ownOfficerSeat(op, temple.id)) throw new Refusal('not_delegable', 403, { offering: offering.name });
           if (l.entitlement.length < 4 || l.entitlement.length > 64) throw new Refusal('entitlement_required', 400, { offering: offering.name, field: 'entitlement' });
+          // Phase 8: a seva booking's prasada is a structured entitlement (released after the ritual, one per booking, quantity counted); an older free-text reference still works.
+          const structured = comp ? null : await entitlementByReference(tx, temple.id, l.entitlement);
+          if (structured) {
+            const st = stateOf(structured), facts = { offering: offering.name, entitlement: structured.number };
+            if (structured.offeringId !== offering.id) throw new Refusal('entitlement_offering_mismatch', 409, facts);
+            if (st === 'pending') throw new Refusal('entitlement_not_released', 409, facts);
+            if (st === 'cancelled') throw new Refusal('entitlement_cancelled', 409, facts);
+            if (st === 'collected' || l.quantity > structured.quantity - structured.claimedQty) throw new Refusal(st === 'collected' ? 'entitlement_already_collected' : 'entitlement_quantity_exceeded', 409, { ...facts, remaining: Math.max(structured.quantity - structured.claimedQty, 0), requested: l.quantity });
+            entitlement = { kind: 'seva', reference: structured.number, entitlementId: structured.id };
+          } else {
           const used = (await tx.find('coupons', { institution: temple.id, offeringId: offering.id })).filter(c => c.entitlement?.reference === l.entitlement && c.status !== 'cancelled');
           if (!comp && used.length) throw new Refusal('entitlement_already_used', 409, { offering: offering.name, number: used[0]!.number });
           entitlement = { kind: comp ? 'complimentary' : 'seva', reference: redactNote(l.entitlement), ...(comp ? { valueMinor: unit * l.quantity } : {}) };
+          }
           if (comp) unit = 0;
         }
         picked.push({ slot, offering, quantity: l.quantity, unit, ...(rate && !entitlement?.valueMinor && entitlement?.kind !== 'complimentary' ? { rateId: rate.id } : {}), ...(entitlement ? { entitlement } : {}) });
@@ -388,6 +402,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       }
       for (const c of coupons) {
         if (await tx.insert('coupons', c) === 'duplicate') throw new Retry();
+        await adjustClaim(tx, c, { claim: c.quantity });
         if (payment && c.amountMinor) await postPayment(tx, 'prasada', c, c.amountMinor, payment.mode, op.actor.personId, now);
       }
       await tx.append(event(op, 'allowed', place, coupons[0]!.id, { orderNumber, lines: coupons.length, totalMinor: total, numbers: coupons.map(c => c.number).join(','), ...(payment ? { paymentMode: payment.mode, ...(payment.reference ? { paymentReference: redactText(payment.reference) } : {}) } : { paymentMode: 'online' }), ...(station ? { counter: station } : {}), businessDay: today, policy: policy.version }));
@@ -508,6 +523,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const entry = { id: randomUUID(), requestKey: requestKey!, quantity, at, by: op.actor.personId, ...(station ? { counter: station } : {}), ...(batches ? { batches } : {}) };
         const set = { fulfilledQuantity, status, version: current.version + 1, fulfilments: [...current.fulfilments, entry], history: [...current.history, history(op, at, 'fulfilled', { quantity, fulfilledQuantity })] };
         if (!await tx.update('coupons', current.id, { version: current.version }, set)) throw new Retry();
+        await adjustClaim(tx, current, { served: quantity });
         await tx.append(event(op, 'allowed', place, current.id, { number: current.number, quantity, fulfilledQuantity, remaining: current.quantity - fulfilledQuantity, status, slot: slot.id,
           ...(batches ? { batches: batches.map(b => b.batchCode) } : {}),
           ...(station ? { counter: station } : {}), businessDay: today }));
@@ -543,6 +559,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const set = { status: 'cancelled' as const, version: current.version + 1, cancelled: { at, by: op.actor.personId, reason: reason!, releasedQuantity: released, refundDueMinor, cause, policy: 'food-cancel-v1' },
           history: [...current.history, history(op, at, 'cancelled', { releasedQuantity: released, refundDueMinor, cause })] };
         if (!await tx.update('coupons', current.id, { version: current.version }, set)) throw new Retry();
+        await adjustClaim(tx, current, { claim: -released });
         if (refundDueMinor) await postRefundDue(tx, 'prasada', current, refundDueMinor, op.actor.personId, now);
         await tx.append(event(op, 'allowed', place, current.id, { number: current.number, releasedQuantity: released, refundDueMinor, fulfilledQuantity: current.fulfilledQuantity, slot: slot.id,
           reason: redactNote(reason!), cause, committed, businessDay: istDay(now) }));
@@ -572,6 +589,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           const set = { status: 'cancelled' as const, version: c.version + 1, cancelled: { at, by: op.actor.personId, reason, releasedQuantity: qty, refundDueMinor: refund, cause, policy: 'food-cancel-v1' },
             history: [...c.history, history(op, at, 'cancelled', { releasedQuantity: qty, refundDueMinor: refund, cause, serviceClosed: true })] };
           if (!await tx.update('coupons', c.id, { version: c.version }, set)) throw new Retry();
+          await adjustClaim(tx, c, { claim: -qty });
           if (refund) await postRefundDue(tx, 'prasada', c, refund, op.actor.personId, now);
           released += qty; refundMinor += refund; if (c.charge === 'paid') paid++; else free++;
         }

@@ -1,0 +1,56 @@
+{
+ "ranAt": "2026-12-31T03:09:49.210Z",
+ "results": [
+  {
+   "name": "B1 EO adds Gopalakrishna Bhat (rituals-administrator)",
+   "ok": true
+  },
+  {
+   "name": "B2 EO adds Gopalakrishna Bhat's photo",
+   "ok": true
+  },
+  {
+   "name": "B1 EO adds Narasimha Joshi (ritual-worker)",
+   "ok": true
+  },
+  {
+   "name": "B2 EO adds Narasimha Joshi's photo",
+   "ok": true
+  },
+  {
+   "name": "B3 the people page lists the Chief Priest and the Archaka (eleven people in all with the EO and the DC outside the temple list)",
+   "ok": true
+  },
+  {
+   "name": "B4 the Archaka (priest) signs in and is offered ritual work, not Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "B5 the Archaka cannot open Users & Roles",
+   "ok": true
+  },
+  {
+   "name": "C1 the Chief Priest (Rituals administrator) asks to open Calendar & Rituals (goes to the EO)",
+   "ok": true
+  },
+  {
+   "name": "C2 EO approves and sends to the DC",
+   "ok": true
+  },
+  {
+   "name": "C3 the DC sees who asked (Gopalakrishna Bhat) and the EO approval",
+   "ok": true
+  },
+  {
+   "name": "C4 DC approves; Calendar & Rituals opens",
+   "ok": true
+  },
+  {
+   "name": "C5 the Chief Priest opens the Ritual day page",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/users"
+ ]
+}

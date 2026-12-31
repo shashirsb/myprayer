@@ -1,0 +1,21 @@
+PASS S1 the Chief Priest plans two rituals of the Archaka and one overlapping ritual 
+PASS S2 one place is sold at the counter for the first ritual (a confirmed booking) 
+PASS B1 the Chief Priest records the Archaka's leave for today and tomorrow 
+PASS B2 the page lists both rituals affected (and any other of the Archaka's in those days); the one with a booking says the Executive Officer decides, and names show, not login ids 
+PASS C1 a replacement is asked for the ritual without bookings and approved at once 
+PASS D1 a person who is not on the priest roster is refused as a replacement 
+PASS D2 the Chief Priest applies the approved replacement for the ritual without bookings 
+PASS D3 the ritual now shows the Chief Priest and the history keeps the Archaka's earlier assignment 
+PASS E1 the replacement for the ritual with a booking waits for the Executive Officer 
+PASS E2 the Chief Priest, who asked, is offered no decision 
+PASS E3 the Executive Officer sees the replacement waiting with its booking count 
+PASS E4 the Executive Officer approves 
+PASS F1 while the Chief Priest has an overlapping ritual the replacement is refused 
+PASS F2 after the overlap is cancelled the replacement is applied 
+PASS G1 the Archaka's list no longer holds the rituals that were moved 
+PASS G2 the Chief Priest moves the ritual to in progress 
+PASS G3 the booking is recorded as performed by the replacement 
+PASS G4 the ritual is completed by the replacement 
+PASS G5 the record shows the Chief Priest, fulfilled, and the history still names the Archaka's first assignment and the replacement 
+PASS G6 the priest change left a notification record 
+20/20 passed; 5 unexpected console/network errors

@@ -1,0 +1,77 @@
+{
+ "ranAt": "2026-12-31T05:55:27.746Z",
+ "results": [
+  {
+   "name": "A1 before the suspension the Archaka sees his ritual work",
+   "ok": true
+  },
+  {
+   "name": "B1 the Executive Officer suspends the Archaka with a reason and his own password",
+   "ok": true
+  },
+  {
+   "name": "B2 the Archaka's open session is refused at once: he cannot record a ritual",
+   "ok": true
+  },
+  {
+   "name": "B3 his page no longer shows ritual work (sent to sign in or refused)",
+   "ok": true
+  },
+  {
+   "name": "B4 the Chief Priest is not offered the suspended Archaka as a priest (the Chief Priest himself is)",
+   "ok": true
+  },
+  {
+   "name": "B5 assigning the suspended Archaka to another ritual is refused",
+   "ok": true
+  },
+  {
+   "name": "B6 the Executive Officer reinstates the Archaka",
+   "ok": true
+  },
+  {
+   "name": "B7 the Archaka signs in again with his own password and sees his ritual work and the ritual still given to him",
+   "ok": true
+  },
+  {
+   "name": "B8 the ritual is still assigned to him and the history shows nothing changed",
+   "ok": true
+  },
+  {
+   "name": "C1 only the Executive Officer can decide a series: the Chief Priest, the priest, the cashier and the District Commissioner are all refused",
+   "ok": true
+  },
+  {
+   "name": "C2 the Chief Priest cannot decide a replacement priest or free places either",
+   "ok": true
+  },
+  {
+   "name": "C3 the Executive Officer decides it on the Ritual day page (rejected, so nothing stays)",
+   "ok": true
+  },
+  {
+   "name": "D1 the priest cannot read the free-places list or the reports; the cashier cannot read rituals or priests' leave",
+   "ok": true
+  },
+  {
+   "name": "D2 everything made here is removed and the Archaka is active again (golden left clean)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "401 https://localhost:8232/v1/rituals/fulfil",
+  "409 https://localhost:8232/v1/rituals/assign",
+  "403 https://localhost:8232/v1/rituals/series/decide",
+  "403 https://localhost:8232/v1/rituals/series/decide",
+  "403 https://localhost:8232/v1/rituals/series/decide",
+  "403 https://localhost:8232/v1/rituals/series/decide",
+  "403 https://localhost:8232/v1/rituals/substitution/decide",
+  "403 https://localhost:8232/v1/rituals/concession/decide",
+  "404 https://localhost:8232/v1/rituals/concession?occurrence=5ce237bd-a68d-4f9e-a206-7061818b93f9",
+  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=5ce237bd-a68d-4f9e-a206-7061818b93f9",
+  "403 https://localhost:8232/v1/rituals/concessions?occurrence=5ce237bd-a68d-4f9e-a206-7061818b93f9",
+  "403 https://localhost:8232/v1/rituals/occurrence?id=5ce237bd-a68d-4f9e-a206-7061818b93f9",
+  "403 https://localhost:8232/v1/rituals/leaves",
+  "404 https://localhost:8232/temple/ritual-reports"
+ ]
+}

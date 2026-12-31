@@ -1,0 +1,171 @@
+{
+ "ranAt": "2026-12-31T06:07:24.841Z",
+ "results": [
+  {
+   "name": "A1 the shared employee gets the temple selector listing Seven and Eight",
+   "ok": true
+  },
+  {
+   "name": "A2 at Seven the Rituals pages open and name Seven",
+   "ok": true
+  },
+  {
+   "name": "B1 at Seven the priests offered are Seven's own (the shared employee and Seven's priest), never Eight's",
+   "ok": true
+  },
+  {
+   "name": "B2 at Eight the priests offered are Eight's own, never Seven's",
+   "ok": true
+  },
+  {
+   "name": "B3 the shared priest cannot be given the same hour at Eight: a person cannot serve two temples at once, and the refusal does not name Seven or its ritual",
+   "ok": true
+  },
+  {
+   "name": "B4 the same refusal from the other side: Seven cannot use the shared priest while Eight holds them at that hour",
+   "ok": true
+  },
+  {
+   "name": "B5 Iso Seven: the ritual owns its own booking slot",
+   "ok": true
+  },
+  {
+   "name": "B5 Iso Eight: the ritual owns its own booking slot",
+   "ok": true
+  },
+  {
+   "name": "B6 each temple sells its own ritual at its own counter (Seven with sankalpa details, Eight without)",
+   "ok": true
+  },
+  {
+   "name": "B7 each Executive Officer sees exactly their temple's booking of their ritual",
+   "ok": true
+  },
+  {
+   "name": "C1 each temple adds its own deity and its Executive Officer approves the rate",
+   "ok": true
+  },
+  {
+   "name": "C2 Seven lists only its deity and Eight only its own",
+   "ok": true
+  },
+  {
+   "name": "D1 a request at Seven that names Eight's temple id is refused outright (409 temple mismatch)",
+   "ok": true
+  },
+  {
+   "name": "D2 the same for the deity pages (a field called temple)",
+   "ok": true
+  },
+  {
+   "name": "D3 nothing was recorded by the forged requests",
+   "ok": true
+  },
+  {
+   "name": "D4 Seven cannot read Eight's ritual by its id",
+   "ok": true
+  },
+  {
+   "name": "D5 nor Eight's bookings (names and sankalpa)",
+   "ok": true
+  },
+  {
+   "name": "D6 Seven cannot stage, assign, cancel, open bookings, plan materials or grant prasada on Eight's ritual",
+   "ok": true
+  },
+  {
+   "name": "D7 Eight's ritual is exactly as it was (still scheduled, priest Eight's, not cancelled)",
+   "ok": true
+  },
+  {
+   "name": "D8 a stale tab still showing Seven cannot cancel Seven's ritual after the employee moved to Eight: refused, nothing changed",
+   "ok": true
+  },
+  {
+   "name": "E1 Seven's devotee name and gothra never appear in anything Eight reads",
+   "ok": true
+  },
+  {
+   "name": "E2 at Seven the same details are there for the Executive Officer, in the sankalpa list only (the ritual's booking list for the shared administrator does not carry them)",
+   "ok": true
+  },
+  {
+   "name": "E3 Seven asks for a complimentary place for a named guest (waits for the Executive Officer)",
+   "ok": true
+  },
+  {
+   "name": "F1 each temple has a recurring series waiting for its Executive Officer",
+   "ok": true
+  },
+  {
+   "name": "F2 each Executive Officer's Ritual day page offers the decision for their own waiting series and for none of the other temple's",
+   "ok": true
+  },
+  {
+   "name": "F3 Eight's Executive Officer cannot decide Seven's series",
+   "ok": true
+  },
+  {
+   "name": "F4 the shared employee, administrator at both temples, cannot approve at either (the Executive Officer's decision only)",
+   "ok": true
+  },
+  {
+   "name": "F5 Seven's Executive Officer approves Seven's series; Eight's stays waiting",
+   "ok": true
+  },
+  {
+   "name": "F6 Eight's Executive Officer cannot decide Seven's complimentary request",
+   "ok": true
+  },
+  {
+   "name": "G1 Eight cannot read or plan Seven's ritual materials or read its prasada entitlements",
+   "ok": true
+  },
+  {
+   "name": "H1 Seven's calendar report lists exactly Seven's rituals and none of Eight's",
+   "ok": true
+  },
+  {
+   "name": "H2 Eight's calendar report lists exactly Eight's rituals and none of Seven's",
+   "ok": true
+  },
+  {
+   "name": "H3 the sankalpa list at Seven shows Seven's devotee; Eight's list does not",
+   "ok": true
+  },
+  {
+   "name": "H4 Eight's complimentary report does not carry Seven's guest",
+   "ok": true
+  },
+  {
+   "name": "H5 the District Commissioner's dashboard reads the temples from the Ministry page without any temple's devotee or priest details",
+   "ok": true
+  },
+  {
+   "name": "H6 the shared priest's day record holds each ritual once (no duplicate booking of the person across the temples)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/rituals/assign",
+  "409 https://localhost:8232/v1/rituals/assign",
+  "409 https://localhost:8232/v1/rituals/occurrences",
+  "409 https://localhost:8232/v1/deity-visits/deities",
+  "403 https://localhost:8232/v1/rituals/occurrence?id=abb2e29d-e0f9-4e3b-b742-5d05676db5d0",
+  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=abb2e29d-e0f9-4e3b-b742-5d05676db5d0",
+  "403 https://localhost:8232/v1/rituals/stage",
+  "403 https://localhost:8232/v1/rituals/assign",
+  "403 https://localhost:8232/v1/rituals/cancel",
+  "403 https://localhost:8232/v1/rituals/bookings/open",
+  "403 https://localhost:8232/v1/rituals/materials/plan",
+  "403 https://localhost:8232/v1/rituals/prasada/grant",
+  "400 https://localhost:8232/v1/rituals/cancel",
+  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=17253cae-ab18-494f-9507-1acc33cbf70a",
+  "403 https://localhost:8232/v1/rituals/series/decide",
+  "403 https://localhost:8232/v1/rituals/series/decide",
+  "403 https://localhost:8232/v1/rituals/concession/decide",
+  "403 https://localhost:8232/v1/rituals/materials?occurrence=17253cae-ab18-494f-9507-1acc33cbf70a",
+  "403 https://localhost:8232/v1/rituals/materials/plan",
+  "403 https://localhost:8232/v1/rituals/prasada?occurrence=17253cae-ab18-494f-9507-1acc33cbf70a"
+ ]
+}

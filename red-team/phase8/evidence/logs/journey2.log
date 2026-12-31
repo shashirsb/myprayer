@@ -1,0 +1,35 @@
+PASS S0 the golden temple has the Abhisheka seva from Phase 3 
+PASS S1 the Chief Priest plans two rituals of the Abhisheka seva 
+PASS S2 the Archaka is offered as an assignable priest 
+PASS A1 the Chief Priest opens bookings (4 places) 
+PASS A2 the ritual owns a booking slot 
+PASS A3 two places are sold at the counter against the ritual's own slot 
+PASS B0 a ritual cannot be marked in progress before its start time 
+PASS B1 the ritual is moved to "in progress" 
+PASS B2 both bookings are listed with "not recorded" 
+PASS B3 the first booking is recorded as performed 
+PASS B4 the second booking is recorded as absent, with a note 
+PASS B5 the two outcomes are kept separately, one per booking 
+PASS C0 bookings opened on the second ritual, online booking stopping 120 minutes before 
+PASS C0b the slot records when online booking closes (120 minutes before the start) 
+PASS C1 the Chief Priest asks for 2 complimentary places 
+PASS C2 the EO sees the request under "Waiting for the Executive Officer" 
+PASS C3 the EO approves the free places 
+PASS C4 the places left the sale capacity (6 minus 2 = 4) 
+PASS C5 the slot capacity fell from 6 to 4 
+PASS D1 the Archaka's leave is recorded 
+PASS D2 the leave is listed with "on leave" and a link to the affected rituals 
+PASS D3 the priest cannot be given a ritual on a day of leave 
+PASS E1 a recurring series is scheduled and waits for approval 
+PASS E2 bookings cannot be opened before the EO approves the series 
+PASS E3 the EO approves the series 
+PASS E4 after approval bookings can be opened 
+PASS F0 a place is sold on the second ritual 
+PASS F1 the ritual is stopped by an exception 
+PASS F2 a ritual in an exception cannot be performed 
+PASS F3 the booking is settled by a full refund (through the refund approval) 
+PASS F4 the exception is resolved once every booking is settled 
+PASS G1 the Archaka sees only their own rituals and no decisions 
+PASS G2 the EO's dashboard shows the temple 
+PASS G3 the DC sees the temple's ritual line on the Ministry page 
+34/34 passed; 4 unexpected console/network errors

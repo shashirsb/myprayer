@@ -213,6 +213,20 @@ export function registerWorkflows(path) {
     ['Book','deity-book'], ['Pay','deity-pay'], ['Send out','deity-send'], ['Bring back','deity-return deity-settle'], ['Cancel or refund','deity-cancel deity-refund deity-refund-no']);
   path('Deity day rate', 'The rituals administrator sets the rate per day; the Executive Officer approves it before the deity can be booked.',
     ['Add or change','deity-add deity-rate deity-status'], ['EO decision','deity-rate-approve deity-rate-reject']);
+  path('Ritual booking day', 'Check the ritual, its priest and its bookings. Open bookings once, move the ritual through its stages and record what happened to each booking.',
+    ['Open bookings','bookings-open'], ['Prepare or start','stage-change'], ['Record what happened','outcome-record']);
+  path('Ritual exception', 'Check every booking of the disrupted ritual. Settle each one by a full refund or by a day the devotee agreed to; never move a booking without that agreement.',
+    ['Settle each booking','booking-resolve'], ['Resolve the exception','ritual-exception-resolve']);
+  path('Seva prasada', 'Check the booking and the prasada item. Prasada is released only after the ritual was performed for that booking, and it adds no income.',
+    ['Grant','prasada-grant'], ['Release','prasada-release prasada-release-early']);
+  path('Free seva places', 'Check the reason and the beneficiary. Only the Executive Officer authorises places without a charge; the ticket value is kept for reporting, never as income.',
+    ['Ask','concession-propose'], ['Decision','concession-decide'], ['Cancel if needed','concession-cancel']);
+  path('Ritual materials', 'Ask Stores for the materials of the ritual, then the storekeeper reserves and issues them, the priest confirms what arrived and records what was used, returned or wasted, and the request closes only when every issued quantity is explained.',
+    ['Ask Stores','ritual-material-plan'], ['Reserve and issue','ritual-material-reserve ritual-material-issue'], ['Priest confirms','ritual-material-ack'], ['Used, wasted or returned','ritual-material-consume ritual-material-waste ritual-material-return'], ['Check returns','ritual-material-verify'], ['Close','ritual-material-close']);
+  path('Priest leave', 'Record the leave, then ask for a replacement for every ritual it affects. The Executive Officer decides when confirmed devotee bookings are affected.',
+    ['Record leave','leave-record'], ['Ask for a replacement','substitution-propose'], ['Decision','substitution-decide'], ['End leave','leave-cancel']);
+  path('Recurring ritual series', 'A recurring or festival series takes devotee bookings only after the Executive Officer approves it.',
+    ['Schedule','/v1/rituals/occurrences'], ['Decision','series-decide']);
   path('Ritual supplies', 'Check the material list and required quantities against the scheduled service.',
     ['Set requirements','material-set'], ['Issue materials','material-issue']);
   path('Calendar source', 'Confirm the calendar year and source. Use the approved version when scheduling.',
@@ -377,7 +391,7 @@ assign('Purchase|Invoice|Vendor register|Vendor onboarding|Supplier payment deta
 assign('Asset|Repair|Asset maintenance|Asset value|Asset evidence|Asset tag|Asset disposal|Asset transfer|Maintenance bill|Maintenance rework', 'Give the asset or work order number to the maintenance lead. Check assignment, inspection and outstanding sign-off.');
 assign('Property|Property auction|Encroachment|Lease deposit|Lease renewal|Rent revision|Lease closure|Property notice', 'Ask the estate officer to check the property register, applicable order and lease dates before changing a demand.');
 assign('Complaint|Missing person|Assisted review|Support restriction|Service recovery', 'Give the case reference to the grievance officer. Check the assigned owner and latest response without sharing personal details.');
-assign('Deity home visit|Deity day rate|Ritual|Ritual statement|Ritual restrictions|Endowed service|Ritual supplies|Calendar source|Priest qualification', 'Ask the ritual coordinator to verify the calendar, priest assignment and affected services before changing the schedule.');
+assign('Ritual booking day|Ritual exception|Seva prasada|Free seva places|Priest leave|Ritual materials|Recurring ritual series|Deity home visit|Deity day rate|Ritual|Ritual statement|Ritual restrictions|Endowed service|Ritual supplies|Calendar source|Priest qualification', 'Ask the ritual coordinator to verify the calendar, priest assignment and affected services before changing the schedule.');
 assign('Cleaning round|Cleaning contract|Cleaning invoice|Cleaning supplies|Cleaning sensor|Cleaning setup|Cleaning follow-up', 'Ask the sanitation supervisor to check the location, crew and open inspection findings. Confirm any corrective work before closure.');
 assign('Festival|Incident|Festival announcements|Festival counter|Festival calendar|Festival planning|Festival referral|Festival changes|Festival staffing|Crowd control|Festival notice|Festival sanitation|Festival operations|Procession|Festival review', 'Give the event or incident reference to the festival coordinator. Confirm the approved plan, duty assignment and latest operational status.');
 assign('Pilgrim service|Item custody|Parking|Service point|Pilgrim visit|Lost claim token|Custody handover|Unclaimed item|Tonsure|Service fees|Pilgrim service setup|Transport route|Lost property|Queue token', 'Ask the service desk supervisor to verify the assigned service point, token and last recorded handover.');

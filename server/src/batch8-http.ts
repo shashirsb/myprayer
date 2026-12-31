@@ -1,5 +1,7 @@
 // Routes added in pre-GCP batch 8 (M11-02, M11-03, M12-01), kept in their own table and merged through the small hooks of src/extra-http.ts so the
 // shared router is not edited further. Every service authorizes; this file only maps paths.
+import { ritualMaterialsPage } from './ritual-material-pages.ts';
+import { ritualDayPage } from './ritual-day-pages.ts';
 import type { RitualPeople } from './rituals-ux.ts';
 import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
@@ -46,6 +48,8 @@ export async function batch8Json(h: HospitalityServices, session: string, path: 
 // Temple pages. Undefined: not one of these pages; null: not found.
 export async function batch8TemplePage(h: HospitalityServices, session: string, [a, b, c, d]: (string | undefined)[], query: URLSearchParams, people?: RitualPeople): Promise<Routed | undefined> {
   if (a === 'ritual-operations' && !d && b !== 'report.csv') return ritualOpsPage(h.ritualOps, session, [b, c], query, people);
+  if (a === 'ritual-materials' && b && !c) return ritualMaterialsPage(h, session, [decodeURIComponent(b)], people);
+  if (a === 'ritual-day' && !c) return ritualDayPage(h, session, [b], query, people);
   if (a === 'sanitation-locations' && !b) return sanitationLocationsPage(h.sanitationInsights, session, query);
   return undefined;
 }

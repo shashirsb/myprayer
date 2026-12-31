@@ -169,8 +169,9 @@ export function templeNav(caps: TempleCaps, hideClosed = false): NavGroup[] {
     ...(caps.assetsLifecycle && caps.assetsBooks ? [{ label: caps.assetsRegister ? 'Yearly depreciation' : 'Depreciation', href: '/temple/assets/lifecycle/depreciation' }] : []),
     ...(caps.assetsBills ? [{ label: caps.assetsRegister || caps.assetsLifecycle ? 'Contractor bills' : 'My bills', href: '/temple/assets/bills' }] : []),
   ] });
-  if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/ritual-operations', '/temple/deity-visits'], links: [
+  if (caps.rituals) nav.push({ id: 'rituals', label: 'Calendar & Rituals', icon: 'calendar', match: ['/temple/rituals', '/temple/ritual-operations', '/temple/ritual-day', '/temple/deity-visits'], links: [
     { label: caps.ritualsFull ? 'Ritual calendar today' : 'My rituals', href: '/temple/rituals', match: [] },
+    { label: caps.ritualsFull ? 'Ritual day' : 'My rituals today', href: '/temple/ritual-day' },
     { label: 'Calendar', href: '/temple/rituals/calendar', match: ['/temple/rituals/occurrences', '/temple/rituals/series'] },
     ...(caps.ritualsPlan ? [{ label: 'Plan a ritual', href: '/temple/rituals/new' }] : []),
     ...(caps.ritualsFull ? [{ label: 'Closed days', href: '/temple/rituals/blackouts' }, { label: 'Festival dates', href: '/temple/rituals/sources' }] : []),

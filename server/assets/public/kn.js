@@ -22,6 +22,7 @@ const kn = {
   'Check the number of places or coupons requested.': 'ಕೇಳಿದ ಸ್ಥಳಗಳ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.', 'Online booking is closed. Please contact the temple counter.': 'ಆನ್‌ಲೈನ್ ಕಾಯ್ದಿರಿಸುವಿಕೆ ಮುಚ್ಚಲಾಗಿದೆ. ದಯವಿಟ್ಟು ದೇವಾಲಯದ ಕೌಂಟರ್ ಸಂಪರ್ಕಿಸಿ.',
   'Availability has changed. Check the date and choose another time or a smaller quantity.': 'ಲಭ್ಯತೆ ಬದಲಾಗಿದೆ. ದಿನಾಂಕ ನೋಡಿ, ಬೇರೆ ಸಮಯ ಅಥವಾ ಕಡಿಮೆ ಸಂಖ್ಯೆ ಆಯ್ಕೆಮಾಡಿ.', 'Too many attempts. Wait before trying again.': 'ಹಲವು ಪ್ರಯತ್ನಗಳಾಗಿವೆ. ಸ್ವಲ್ಪ ಕಾಯ್ದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   'We could not confirm the result. Check the status or retry with the same details.': 'ಫಲಿತಾಂಶವನ್ನು ದೃಢೀಕರಿಸಲು ಆಗಲಿಲ್ಲ. ಸ್ಥಿತಿ ನೋಡಿ ಅಥವಾ ಅದೇ ವಿವರಗಳೊಂದಿಗೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', 'This request could not be completed. Check your details or contact the temple counter.': 'ವಿನಂತಿ ಪೂರ್ಣಗೊಳ್ಳಲಿಲ್ಲ. ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಅಥವಾ ದೇವಾಲಯದ ಕೌಂಟರ್ ಸಂಪರ್ಕಿಸಿ.',
+  'The temple has cancelled this service. Your payment will be refunded in full; the temple will confirm the refund.': 'ದೇವಾಲಯವು ಈ ಸೇವೆಯನ್ನು ರದ್ದುಪಡಿಸಿದೆ. ನಿಮ್ಮ ಪಾವತಿಯನ್ನು ಪೂರ್ಣವಾಗಿ ಮರುಪಾವತಿ ಮಾಡಲಾಗುವುದು; ದೇವಾಲಯವು ಮರುಪಾವತಿಯನ್ನು ದೃಢೀಕರಿಸುತ್ತದೆ.',
   'Payment did not go through. No money was taken. You can pay again below, or book again.': 'ಪಾವತಿ ಆಗಲಿಲ್ಲ. ಹಣ ತೆಗೆದುಕೊಂಡಿಲ್ಲ. ಕೆಳಗೆ ಮತ್ತೆ ಪಾವತಿಸಿ ಅಥವಾ ಮತ್ತೆ ಕಾಯ್ದಿರಿಸಿ.',
   'Your places are held. Pay before the time shown, or they go back for others.': 'ನಿಮ್ಮ ಸ್ಥಳಗಳನ್ನು ಕಾದಿರಿಸಲಾಗಿದೆ. ತೋರಿಸಿದ ಸಮಯದೊಳಗೆ ಪಾವತಿಸಿ, ಇಲ್ಲದಿದ್ದರೆ ಇತರರಿಗೆ ಹೋಗುತ್ತದೆ.',
   'Paid. Keep your booking number; show it or the ticket at the temple.': 'ಪಾವತಿಯಾಗಿದೆ. ನಿಮ್ಮ ಬುಕಿಂಗ್ ಸಂಖ್ಯೆಯನ್ನು ಇಟ್ಟುಕೊಳ್ಳಿ; ದೇವಾಲಯದಲ್ಲಿ ತೋರಿಸಿ.',
@@ -39,6 +40,10 @@ const kn = {
 };
 // Stays and prasada page (Phase 5): provisional wording, awaiting the department's language review.
 Object.assign(kn, {
+  'Deity at home': 'ಮನೆಗೆ ದೇವರು', 'Deities that can visit your home': 'ನಿಮ್ಮ ಮನೆಗೆ ಬರಬಹುದಾದ ದೇವರುಗಳು', 'Deity': 'ದೇವರು', 'First day': 'ಮೊದಲ ದಿನ', 'Last day (counts as a day)': 'ಕೊನೆಯ ದಿನ (ಅದೂ ಒಂದು ದಿನ)',
+  'Your name': 'ನಿಮ್ಮ ಹೆಸರು', 'House address where the deity will be taken': 'ದೇವರನ್ನು ಕರೆದೊಯ್ಯಬೇಕಾದ ಮನೆಯ ವಿಳಾಸ', 'Occasion (optional)': 'ಸಂದರ್ಭ (ಐಚ್ಛಿಕ)', 'Book the deity': 'ದೇವರನ್ನು ಕಾಯ್ದಿರಿಸಿ',
+  'Your booking': 'ನಿಮ್ಮ ಬುಕಿಂಗ್', 'Booking number': 'ಬುಕಿಂಗ್ ಸಂಖ್ಯೆ', 'Check my booking': 'ನನ್ನ ಬುಕಿಂಗ್ ಪರಿಶೀಲಿಸಿ',
+  'No deity is offered for home visits online at this temple today. Please ask at the temple counter.': 'ಈ ದೇವಾಲಯದಲ್ಲಿ ಇಂದು ಮನೆ ಭೇಟಿಗೆ ಯಾವ ದೇವರೂ ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ದೇವಾಲಯದ ಕೌಂಟರ್‌ನಲ್ಲಿ ಕೇಳಿ.',
   'Stay and prasada': 'ವಸತಿ ಮತ್ತು ಪ್ರಸಾದ', 'Rooms': 'ಕೊಠಡಿಗಳು', 'Prasada coupons': 'ಪ್ರಸಾದ ಕೂಪನ್‌ಗಳು', 'Room type': 'ಕೊಠಡಿ ಪ್ರಕಾರ', 'Per night': 'ಒಂದು ರಾತ್ರಿಗೆ',
   'Visit date (IST)': 'ಭೇಟಿ ದಿನಾಂಕ (IST)', 'Check availability': 'ಲಭ್ಯತೆ ನೋಡಿ', 'Check-in': 'ಬರುವ ದಿನ', 'Check-out': 'ಹೊರಡುವ ದಿನ', 'Guests': 'ಅತಿಥಿಗಳು', 'Guest name': 'ಅತಿಥಿಯ ಹೆಸರು',
   'Mobile number': 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', 'Book the room': 'ಕೊಠಡಿ ಕಾಯ್ದಿರಿಸಿ', 'Refresh status': 'ಸ್ಥಿತಿ ನೋಡಿ', 'Tell the temple': 'ದೇವಾಲಯಕ್ಕೆ ತಿಳಿಸಿ', 'Your stay': 'ನಿಮ್ಮ ವಾಸ್ತವ್ಯ',

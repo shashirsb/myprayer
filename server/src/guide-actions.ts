@@ -842,6 +842,42 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Generate', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
     { label: 'End', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
   ],
+  'Ritual booking day': [
+    { label: 'Open bookings', kind: 'Create', anyOf: ['ritual.schedule.propose'] },
+    { label: 'Prepare or start', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil'] },
+    { label: 'Record what happened', kind: 'Modify', anyOf: ['ritual.fulfil', 'ritual.schedule.propose'] },
+  ],
+  'Ritual exception': [
+    { label: 'Settle each booking', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
+    { label: 'Resolve the exception', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
+  ],
+  'Seva prasada': [
+    { label: 'Grant', kind: 'Create', anyOf: ['ritual.schedule.propose'] },
+    { label: 'Release', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil'] },
+  ],
+  'Free seva places': [
+    { label: 'Ask', kind: 'Create', anyOf: ['ritual.schedule.propose', 'temple.operations.read'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['temple.operations.read'] },
+    { label: 'Cancel if needed', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'temple.operations.read'] },
+  ],
+  'Ritual materials': [
+    { label: 'Ask Stores', kind: 'Create', anyOf: ['ritual.schedule.propose'] },
+    { label: 'Reserve and issue', kind: 'Create', anyOf: ['stores.issue.record'] },
+    { label: 'Priest confirms', kind: 'Review', anyOf: ['ritual.fulfil'] },
+    { label: 'Used, wasted or returned', kind: 'Modify', anyOf: ['ritual.fulfil'] },
+    { label: 'Check returns', kind: 'Review', anyOf: ['stores.issue.record'] },
+    { label: 'Close', kind: 'Modify', anyOf: ['stores.issue.record', 'ritual.schedule.propose'] },
+  ],
+  'Priest leave': [
+    { label: 'Record leave', kind: 'Create', anyOf: ['ritual.schedule.propose'] },
+    { label: 'Ask for a replacement', kind: 'Create', anyOf: ['ritual.schedule.propose'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['temple.operations.read'] },
+    { label: 'End leave', kind: 'Modify', anyOf: ['ritual.schedule.propose'] },
+  ],
+  'Recurring ritual series': [
+    { label: 'Schedule', kind: 'Create', anyOf: ['ritual.schedule.propose'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['temple.operations.read'] },
+  ],
   'Deity home visit': [
     { label: 'Book', kind: 'Create', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },
     { label: 'Pay', kind: 'Modify', anyOf: ['ritual.schedule.propose', 'ritual.fulfil', 'slot.configure'] },

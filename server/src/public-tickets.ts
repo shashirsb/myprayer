@@ -31,7 +31,7 @@ import { offeringEligibility } from './offerings.ts';
 import { qrSvg } from './qr-image.ts';
 import type { TempleRecord } from './registry.ts';
 import type { Hold, Slot, SlotStore } from './slots.ts';
-import { isWholeDay, sankalpaOf, slotStart, slotTimeLabel } from './slots.ts';
+import { isWholeDay, sankalpaOf, publicCutoff, slotStart, slotTimeLabel } from './slots.ts';
 import type { CatalogueItem, Tariff } from './ticketing.ts';
 import { localDay, onlineBookable } from './ticketing.ts';
 
@@ -97,10 +97,12 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
   // Public view of one booking (never the digest; the QR only once confirmed).
   async function view(b: TicketBooking) {
     const receipt = b.receiptId ? await link().bookings.receipt(b.receiptId) : null;
+    // Phase 8: a ritual the temple cancelled closes its booking slot; the devotee is told, in plain words, that the service will not happen and a full refund follows.
+    const closed = b.status === 'confirmed' && b.slotId ? (await link().slots.slot(b.slotId))?.status === 'closed' : false;
     return { booking: b.id, number: b.number, status: b.status, offering: b.offeringName, kind: b.kind, date: b.slot.date, start: b.slot.start, end: b.slot.end,
       quantity: b.quantity, paidCount: b.paidCount, free: b.free, amountMinor: b.amountMinor, expiresAt: b.expiresAt, ...(b.group ? { group: { size: b.group.size } } : {}),
       ...(b.assistance?.length ? { assistance: b.assistance } : {}), ...(b.reason ? { reason: b.reason } : {}), ...(b.sankalpa ? { sankalpa: b.sankalpa } : {}),
-      ...(receipt && b.status === 'confirmed' ? { receiptNumber: receipt.number, qr: receipt.qr, qrSvg: qrSvg(receipt.qr, 'QR code for ticket ' + receipt.number), receiptStatus: receipt.status ?? 'confirmed' } : {}) };
+      ...(closed ? { serviceCancelled: true } : {}), ...(receipt && b.status === 'confirmed' ? { receiptNumber: receipt.number, qr: receipt.qr, qrSvg: qrSvg(receipt.qr, 'QR code for ticket ' + receipt.number), receiptStatus: receipt.status ?? 'confirmed' } : {}) };
   }
   // Brings a booking up to date with its order (paid → confirmed; captured too late → failed, refund due; hold lapsed → expired).
   async function refresh(b: TicketBooking): Promise<TicketBooking> {
@@ -185,6 +187,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     const startsAt = slotStart(slot);
     if (slot.status !== 'open') return refuse('slot_closed', 409, slot.id);
     if (startsAt <= at) return refuse('slot_started', 409, slot.id);
+    if (!staff && publicCutoff(slot) <= at) return refuse('booking_cutoff_passed', 409, slot.id);
     const item = await t.items.item(slot.itemId);
     const elig = item ? await eligibility(item, temple, slot.date) : null;
     if (!item || !elig?.eligible) return refuse('offering_not_eligible', 409, slot.id, { reasons: (elig?.reasons ?? ['offering_not_found']).join(',') });
@@ -325,7 +328,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
             amountMinor: pe.tariff.amountMinor, effectiveOn: pe.tariff.effectiveOn, upcoming });
         }
         for (const slot of await t.slots.slots(temple.id, item.id)) {
-          if (slot.status !== 'open' || (slot.date !== date && !calendar?.includes(slot.date)) || slotStart(slot) <= at) continue;
+          if (slot.status !== 'open' || (slot.date !== date && !calendar?.includes(slot.date)) || publicCutoff(slot) <= at) continue;
           if (slot.date !== date) {
             if (!scheduled.has(slot.date) && onDay(slot.date).eligible) scheduled.add(slot.date);
             continue;

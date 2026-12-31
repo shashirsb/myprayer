@@ -1,0 +1,679 @@
+{
+ "calendar": [
+  [
+   "Ritual calendar",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Ritual",
+   "Seva",
+   "When",
+   "Stage",
+   "Priest",
+   "Bookings",
+   "Paid bookings"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000001",
+   "Abhisheka",
+   "2026-12-31 08:50",
+   "in progress",
+   "Narasimha Joshi",
+   "open",
+   "3"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000002",
+   "Abhisheka",
+   "2027-02-16 06:40",
+   "scheduled",
+   "Narasimha Joshi",
+   "open",
+   "0"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000003",
+   "Abhisheka",
+   "2027-03-11 08:10",
+   "scheduled",
+   "not assigned",
+   "counter only",
+   "0"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000004",
+   "Abhisheka",
+   "2027-03-22 06:50",
+   "scheduled",
+   "not assigned",
+   "open",
+   "0"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000005",
+   "Abhisheka",
+   "2027-03-23 06:50",
+   "scheduled",
+   "not assigned",
+   "counter only",
+   "0"
+  ]
+ ],
+ "series": [
+  [
+   "Recurring series",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Series",
+   "Seva",
+   "Repeats",
+   "From",
+   "To",
+   "Rituals",
+   "Approval",
+   "Decided by",
+   "Reason"
+  ],
+  [
+   "TR-KARNATAKA-000001/RSR/000001",
+   "Abhisheka",
+   "once",
+   "2026-12-31",
+   "2026-12-31",
+   "1",
+   "not needed",
+   "",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RSR/000002",
+   "Abhisheka",
+   "once",
+   "2027-02-16",
+   "2027-02-16",
+   "1",
+   "not needed",
+   "",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RSR/000003",
+   "Abhisheka",
+   "once",
+   "2027-03-11",
+   "2027-03-11",
+   "1",
+   "not needed",
+   "",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RSR/000004",
+   "Abhisheka",
+   "daily",
+   "2027-03-22",
+   "2027-03-23",
+   "2",
+   "approved",
+   "Meera Rao",
+   "Daily puja agreed with the priests (synthetic)"
+  ]
+ ],
+ "deities": [
+  [
+   "Deity register",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Deity",
+   "Rate per day",
+   "Most days",
+   "Status",
+   "Online booking",
+   "Rate waiting"
+  ]
+ ],
+ "visits": [
+  [
+   "Deity home visits",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Visit",
+   "Deity",
+   "From",
+   "To",
+   "Days",
+   "Amount",
+   "Status",
+   "Paid"
+  ],
+  [
+   "Total",
+   "",
+   "",
+   "",
+   "0",
+   "₹0.00",
+   "",
+   ""
+  ]
+ ],
+ "assignment": [
+  [
+   "Priest assignment",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Ritual",
+   "When",
+   "Priest",
+   "Assigned by",
+   "Earlier priests"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000001",
+   "2026-12-31 08:50",
+   "Narasimha Joshi",
+   "Gopalakrishna Bhat",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000002",
+   "2027-02-16 06:40",
+   "Narasimha Joshi",
+   "Gopalakrishna Bhat",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000003",
+   "2027-03-11 08:10",
+   "not assigned",
+   "",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000004",
+   "2027-03-22 06:50",
+   "not assigned",
+   "",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000005",
+   "2027-03-23 06:50",
+   "not assigned",
+   "",
+   ""
+  ]
+ ],
+ "qualification": [
+  [
+   "Priest qualification",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Priest",
+   "Qualification",
+   "Status",
+   "Valid until",
+   "Recorded by",
+   "Verified by",
+   "Seva that needs it"
+  ]
+ ],
+ "leave": [
+  [
+   "Priest leave and substitution",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Reference",
+   "Priest",
+   "From",
+   "To",
+   "What",
+   "Status",
+   "Decided by"
+  ],
+  [
+   "TR-KARNATAKA-000001/RLV/000001",
+   "Narasimha Joshi",
+   "2027-03-11",
+   "2027-03-12",
+   "Leave",
+   "recorded",
+   ""
+  ]
+ ],
+ "reservation": [
+  [
+   "Reservations",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Ritual",
+   "When",
+   "Limit",
+   "Sold",
+   "Set aside free",
+   "Online booking stops",
+   "Series approval"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000001",
+   "2026-12-31 08:50",
+   "4",
+   "3",
+   "0",
+   "at the start",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000002",
+   "2027-02-16 06:40",
+   "6",
+   "0",
+   "2",
+   "120 minutes before the start",
+   ""
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000004",
+   "2027-03-22 06:50",
+   "3",
+   "0",
+   "0",
+   "at the start",
+   "approved"
+  ]
+ ],
+ "completion": [
+  [
+   "Completion",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Ritual",
+   "When",
+   "Stage",
+   "Performed",
+   "On behalf",
+   "Absent",
+   "Not performed",
+   "Not recorded"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000001",
+   "2026-12-31 08:50",
+   "in progress",
+   "1",
+   "0",
+   "1",
+   "0",
+   "1"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000002",
+   "2027-02-16 06:40",
+   "scheduled",
+   "0",
+   "0",
+   "0",
+   "1",
+   "0"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000004",
+   "2027-03-22 06:50",
+   "scheduled",
+   "0",
+   "0",
+   "0",
+   "0",
+   "0"
+  ]
+ ],
+ "unfulfilled": [
+  [
+   "Unfulfilled and absent",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Ritual",
+   "Receipt",
+   "Places",
+   "What happened",
+   "Settled by",
+   "Note"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000002",
+   "3104620a",
+   "1",
+   "unfulfilled",
+   "refund 1cba4d1a",
+   "Refunded: Door repair, full refund (synthetic)"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000001",
+   "caae167b",
+   "1",
+   "absent",
+   "not settled",
+   "Devotee did not come (synthetic)"
+  ]
+ ],
+ "sponsored": [
+  [
+   "Sponsored places",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Reference",
+   "Ritual",
+   "Places",
+   "Ticket value",
+   "Status",
+   "Authorised by",
+   "Donation receipt"
+  ],
+  [
+   "Total",
+   "",
+   "0",
+   "₹0.00",
+   "Income: ₹0.00",
+   "",
+   ""
+  ]
+ ],
+ "complimentary": [
+  [
+   "Complimentary places",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Reference",
+   "Ritual",
+   "Places",
+   "Ticket value",
+   "Status",
+   "Authorised by",
+   "Donation receipt"
+  ],
+  [
+   "TR-KARNATAKA-000001/RCN/000001",
+   "TR-KARNATAKA-000001/RIT/000002",
+   "2",
+   "₹1,000.00",
+   "approved",
+   "Meera Rao",
+   ""
+  ],
+  [
+   "Total",
+   "",
+   "2",
+   "₹1,000.00",
+   "Income: ₹0.00",
+   "",
+   ""
+  ]
+ ],
+ "sankalpa": [
+  [
+   "Sankalpa list",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Receipt",
+   "Day",
+   "Seva",
+   "Name",
+   "Gothra",
+   "Nakshatra",
+   "Rashi",
+   "On behalf"
+  ]
+ ],
+ "requirements": [
+  [
+   "Material requirements",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Seva",
+   "Material",
+   "Unit",
+   "For one performance",
+   "Qualification needed"
+  ]
+ ],
+ "reconciliation": [
+  [
+   "Material reconciliation",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Issue",
+   "Ritual",
+   "Material",
+   "Unit",
+   "Standard",
+   "Issued",
+   "Over standard",
+   "Stock lot",
+   "Issued by"
+  ]
+ ],
+ "prasada": [
+  [
+   "Seva prasada",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Entitlement",
+   "Ritual",
+   "Prasada",
+   "Granted",
+   "Collected",
+   "State",
+   "Released by",
+   "Reason"
+  ]
+ ],
+ "exceptions": [
+  [
+   "Exceptions",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Ritual",
+   "When",
+   "Why",
+   "Raised by",
+   "Resolved by",
+   "Open",
+   "Bookings settled"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000002",
+   "2027-02-16 06:40",
+   "Shrine door under repair (synthetic)",
+   "Gopalakrishna Bhat",
+   "Gopalakrishna Bhat",
+   "no",
+   "1"
+  ]
+ ],
+ "revenue": [
+  [
+   "Seva revenue",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Seva",
+   "Paid bookings",
+   "Amount",
+   "Refunded"
+  ],
+  [
+   "Abhisheka",
+   "3",
+   "₹6,000.00",
+   "₹500.00"
+  ],
+  [
+   "Total",
+   "3",
+   "₹6,000.00",
+   "₹500.00"
+  ]
+ ],
+ "refunds": [
+  [
+   "Refunds after disruption",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Ritual",
+   "Refund",
+   "Amount",
+   "State"
+  ],
+  [
+   "TR-KARNATAKA-000001/RIT/000002",
+   "1cba4d1a",
+   "₹500.00",
+   "pending"
+  ],
+  [
+   "Total",
+   "",
+   "₹500.00",
+   ""
+  ]
+ ],
+ "cancellations": [
+  [
+   "Cancelled rituals",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Ritual",
+   "When",
+   "Reason",
+   "Cancelled by",
+   "Refunds asked",
+   "Settlement"
+  ]
+ ],
+ "waiting": [
+  [
+   "Decisions waiting",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Reference",
+   "What",
+   "Asked by",
+   "Asked on"
+  ]
+ ],
+ "ministry": [
+  [
+   "Ministry oversight",
+   "Sri Vishnu Saraswathy Temple",
+   "TR-KARNATAKA-000001",
+   "2026-12-31 to 2027-04-30"
+  ],
+  [
+   "Measure",
+   "Value"
+  ],
+  [
+   "Rituals in the period",
+   "5"
+  ],
+  [
+   "Performed",
+   "0"
+  ],
+  [
+   "Cancelled",
+   "0"
+  ],
+  [
+   "Stopped by an exception",
+   "0"
+  ],
+  [
+   "Paid bookings",
+   "3"
+  ],
+  [
+   "Money from paid bookings",
+   "₹6,000.00"
+  ],
+  [
+   "Places given free (complimentary)",
+   "2"
+  ],
+  [
+   "Places paid by a donation (sponsored)",
+   "0"
+  ],
+  [
+   "Bookings not performed or absent",
+   "2"
+  ],
+  [
+   "Priest replacements",
+   "0"
+  ]
+ ]
+}

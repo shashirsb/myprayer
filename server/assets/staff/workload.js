@@ -319,7 +319,7 @@ function mount() {
         body.append(none);
       }
       if (!rows.length && !steps.length && !data.checked.length && !data.limited.length && !data.unavailable.length && !data.setup.length) {
-        const access = element('a', 'Check your assignment');
+        const access = element('a', 'Check your assignment'); access.className = 'tap';
         access.href = '/staff/sign-in?manage';
         body.append(element('p', 'No queues assigned to this role.'), access);
       }
@@ -356,7 +356,7 @@ function mount() {
       if (data.limited.length) body.append(element('p', 'Some counts are outside this assignment for ' + data.limited.join(', ') + '.'));
       for (const note of data.guidance) body.append(element('p', note));
       if (data.limited.length || data.unavailable.length) {
-        const link = element('a', 'Check your assignment');
+        const link = element('a', 'Check your assignment'); link.className = 'tap';
         link.href = '/staff/sign-in?manage';
         body.append(link);
       }

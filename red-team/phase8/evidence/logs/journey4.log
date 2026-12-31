@@ -1,0 +1,21 @@
+PASS A1 the Chief Priest adds a deity with a day rate (it waits for the EO) 
+PASS A2 the EO approves the rate 
+PASS A3 the deity is bookable at the counter but "Counter only" online, with an ask button 
+PASS B1 the Chief Priest asks to offer the deity online 
+PASS B2 nothing is online yet: the page says waiting for the EO and the public page lists no such deity 
+PASS B3 the Chief Priest cannot decide his own ask; the EO sees the approve button 
+PASS B4 the EO approves; it now waits for the DC 
+PASS B5 the DC sees the ask by deity name with the temple 
+PASS B6 the DC approves; the deity is offered online 
+PASS C1 the public page lists the deity with its day rate and shows no address or identity field beyond name, mobile and house address 
+PASS C2 the page fits a 390 px phone screen without sideways scrolling 
+PASS C3 the devotee books two days: a booking number, amount Rs 3,000.00, held until a time, no address shown back 
+PASS C4 a second devotee for the same days is told the deity is already booked 
+PASS C5 a wrong mobile number does not show the booking 
+PASS C6 the right number and mobile show the booking status 
+PASS C7 the Kannada page shows Kannada headings, field labels and the booking button 
+PASS D1 the Chief Priest sees the online booking on the desk, unpaid 
+PASS D2 the EO pauses online booking of the deity 
+PASS D3 the public page no longer offers the deity 
+PASS D4 another temple code shows nothing of this temple 
+20/20 passed; 3 unexpected console/network errors

@@ -1,0 +1,20 @@
+PASS S1 a ritual is planned with 6 places on sale 
+PASS A1 an anonymous gift of Rs 5,001 and a named gift of Rs 2,001 get receipts in Fund Collection 
+PASS B1 the Chief Priest asks for 2 sponsored places against the anonymous receipt 
+PASS B2 the Executive Officer sees the ask with its ticket value and "no income" 
+PASS B3 the Executive Officer approves the sponsored places 
+PASS B4 the 2 places leave the sale capacity (6 minus 2) 
+PASS B5 the same receipt, already used for places, cannot pay for 2 more than its value allows (or is refused) 
+PASS B6 a second ask with the same receipt does not make a second approved set of places 
+PASS B7 the named receipt pays for 1 place 
+PASS B8 the Executive Officer approves the named sponsor's place 
+PASS B9 now 3 places are set aside: capacity 3 
+PASS C1 the temple sees the beneficiary names on the ritual (private to the temple) 
+PASS C2 the priest's own page shows no sponsor or beneficiary 
+PASS C3 the public ticket page never shows a beneficiary or sponsor 
+PASS C4 the Sponsored places report lists the two sponsored sets with the receipt numbers 
+PASS C5 the Seva revenue report counts no income from the sponsored places 
+PASS C6 the donations in Fund Collection are unchanged by the places (no duplicate revenue) 
+PASS D1 after the ritual is moved the sponsored places stay with it 
+PASS D2 the ritual is cancelled at the end of the journey (golden left clean) 
+19/19 passed; 1 unexpected console/network errors

@@ -172,10 +172,10 @@ test('public services show only bookable choices and keep payment controls behin
 
 test('service menus keep the temple scope, mark one destination and offer Kannada help navigation', async () => {
   const { serviceNav, queueDisplayPage } = await import('../src/devotee-public.ts');
-  for (const page of ['tickets', 'stays', 'giving', 'amenity-booking', 'grievances'] as const) {
+  for (const page of ['tickets', 'stays', 'giving', 'deity-visits', 'amenity-booking', 'grievances'] as const) {
     const menu = serviceNav('lotus/test', page);
     assert.equal(menu.match(/aria-current="page"/g)?.length, 1);
-    assert.equal(menu.match(/href="\/temples\/lotus%2Ftest\//g)?.length, 4);
+    assert.equal(menu.match(/href="\/temples\/lotus%2Ftest\//g)?.length, 5);
     assert.ok(!menu.includes('/lotus%2Ftest/' + page));
   }
   assert.match(serviceNav('lotus', 'grievances', 'kn'), /ಸಹಾಯ ಮತ್ತು ದೂರುಗಳು/);

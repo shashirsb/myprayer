@@ -1,0 +1,120 @@
+{
+ "ranAt": "2026-12-31T05:59:05.256Z",
+ "period": [
+  "2026-12-31",
+  "2027-04-30"
+ ],
+ "temple": "kar-tm999001",
+ "reports": [
+  {
+   "kind": "calendar",
+   "ok": true,
+   "detail": "18 rows = 18 stored rituals; paid bookings per row equal the stored paid orders"
+  },
+  {
+   "kind": "series",
+   "ok": true,
+   "detail": "16 rows = 16 stored series, ritual counts equal"
+  },
+  {
+   "kind": "deities",
+   "ok": true,
+   "detail": "1 rows = 1 stored deities, rates equal"
+  },
+  {
+   "kind": "visits",
+   "ok": true,
+   "detail": "1 rows = 1 stored visits; total days 2 and amount ₹3,000.00 equal"
+  },
+  {
+   "kind": "assignment",
+   "ok": true,
+   "detail": "18 rows = 18 rituals; \"not assigned\" exactly where no priest is stored"
+  },
+  {
+   "kind": "qualification",
+   "ok": true,
+   "detail": "0 rows = 0 stored qualifications"
+  },
+  {
+   "kind": "leave",
+   "ok": true,
+   "detail": "4 rows = 2 leaves + 2 replacements"
+  },
+  {
+   "kind": "reservation",
+   "ok": true,
+   "detail": "9 rows = 9 rituals with bookings; sold and limit equal the stored orders and capacity"
+  },
+  {
+   "kind": "completion",
+   "ok": true,
+   "detail": "9 rows; performed, on behalf, absent and not performed equal the 7 stored outcomes"
+  },
+  {
+   "kind": "unfulfilled",
+   "ok": true,
+   "detail": "3 rows = 3 stored absent or not-performed outcomes, places equal"
+  },
+  {
+   "kind": "sponsored",
+   "ok": true,
+   "detail": "2 rows = 2 stored; approved places 3 and ticket value ₹1,500.00 equal; income ₹0.00"
+  },
+  {
+   "kind": "complimentary",
+   "ok": true,
+   "detail": "1 rows = 1 stored; approved places 2 and ticket value ₹1,000.00 equal; income ₹0.00"
+  },
+  {
+   "kind": "sankalpa",
+   "ok": true,
+   "detail": "1 rows = 1 stored paid bookings that carry sankalpa details"
+  },
+  {
+   "kind": "requirements",
+   "ok": true,
+   "detail": "1 rows = 1 stored seva profiles (one row per material, or one empty row)"
+  },
+  {
+   "kind": "reconciliation",
+   "ok": true,
+   "detail": "2 rows = 2 ledger issues + 0 earlier issues, quantities equal"
+  },
+  {
+   "kind": "prasada",
+   "ok": true,
+   "detail": "5 rows = 5 stored entitlements; granted and collected equal"
+  },
+  {
+   "kind": "exceptions",
+   "ok": true,
+   "detail": "1 rows = 1 stored rituals that were stopped; settled bookings equal"
+  },
+  {
+   "kind": "revenue",
+   "ok": true,
+   "detail": "total 6 paid bookings = 6; ₹3,000.00 and refunded ₹23,500.00 equal the stored orders"
+  },
+  {
+   "kind": "refunds",
+   "ok": true,
+   "detail": "8 rows = 8 stored refunds; total ₹8,500.00 equal"
+  },
+  {
+   "kind": "cancellations",
+   "ok": true,
+   "detail": "11 rows = 11 stored cancelled rituals"
+  },
+  {
+   "kind": "waiting",
+   "ok": true,
+   "detail": "0 rows = 0 series + 0 replacements + 0 places waiting"
+  },
+  {
+   "kind": "ministry",
+   "ok": true,
+   "detail": "all 12 measures equal the stored records"
+  }
+ ]
+}

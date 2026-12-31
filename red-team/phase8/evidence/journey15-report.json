@@ -1,0 +1,77 @@
+{
+ "ranAt": "2026-12-31T06:09:28.167Z",
+ "results": [
+  {
+   "name": "A0 the earlier Officer decides a complimentary place; the record names them",
+   "ok": true
+  },
+  {
+   "name": "A1 four things now wait for the Executive Officer: a complimentary place, a recurring series, a priest substitution and a refund after a disrupted ritual",
+   "ok": true
+  },
+  {
+   "name": "B1 the replacement is proposed and waits: until approval the earlier Officer keeps working",
+   "ok": true
+  },
+  {
+   "name": "B2 on approval the post moves to the new Officer and the earlier one stays in the history",
+   "ok": true
+  },
+  {
+   "name": "B3 the earlier Officer's open browser session is refused at once",
+   "ok": true
+  },
+  {
+   "name": "B4 the earlier Officer cannot decide any of the four waiting items any more",
+   "ok": true
+  },
+  {
+   "name": "B5 nor by signing in again: Seven's rituals stay closed to the earlier Officer",
+   "ok": true
+  },
+  {
+   "name": "C0 the new Officer signs in with the permanent password and reaches Seven",
+   "ok": true
+  },
+  {
+   "name": "C1 the new Officer's page offers the decision for the waiting series, substitution and complimentary place",
+   "ok": true
+  },
+  {
+   "name": "C2 the new Officer approves the recurring series",
+   "ok": true
+  },
+  {
+   "name": "C3 the new Officer approves the priest substitution",
+   "ok": true
+  },
+  {
+   "name": "C4 the new Officer approves the complimentary place",
+   "ok": true
+  },
+  {
+   "name": "C5 the new Officer approves the refund after the disrupted ritual",
+   "ok": true
+  },
+  {
+   "name": "D1 the earlier Officer's decision still names them after the change, unchanged",
+   "ok": true
+  },
+  {
+   "name": "D2 the new decision names the new Officer, a different actor, and the earlier Officer is not named in it",
+   "ok": true
+  },
+  {
+   "name": "D3 nothing of what was waiting at the change is left waiting for a person who no longer holds the post",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/temple/verification",
+  "401 https://localhost:8232/v1/rituals/series/decide",
+  "401 https://localhost:8232/v1/rituals/substitution/decide",
+  "401 https://localhost:8232/v1/rituals/concession/decide",
+  "401 https://localhost:8232/v1/refunds/decide",
+  "401 https://localhost:8232/v1/rituals/occurrence?id=8a028136-18cb-4e6c-80c9-bad2a0c6df55"
+ ]
+}

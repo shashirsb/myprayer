@@ -1,0 +1,30 @@
+PASS A1 the Prasada administrator adds a seva-linked item (part of a seva, no price) 
+PASS A2 a serving time for today is added 
+PASS B1 three devotees book one place each at the counter 
+PASS B2 the Chief Priest links 2 packets of the seva prasada to each of the three bookings 
+PASS B3 all three entitlements are pending and the page says so 
+PASS C1 the Distribution Worker cannot give the prasada while the ritual has not been performed for that booking 
+PASS C2 the Chief Priest is not offered an early release (Executive Officer only) 
+waiting 4205 s
+PASS D1 the Chief Priest starts the ritual (in progress) 
+PASS D2 booking 1 is recorded as performed with the devotee present 
+PASS D3 booking 2 is recorded as performed on behalf of the devotee 
+PASS D4 booking 3 is recorded as absent 
+PASS D5 the absent devotee's prasada is cancelled by the outcome; the other two stay pending until released 
+PASS E1 the Chief Priest releases the prasada of the two performed bookings 
+PASS E2 both are now available; the absent one stays cancelled 
+PASS E3 releasing the absent devotee's prasada is refused 
+PASS F1 the Distribution Worker gives 1 of the 2 packets to booking 1 
+PASS F2 giving 2 more than the 1 packet left is refused 
+PASS F3 the last packet is given 
+PASS F4 a third collection is refused (already collected) 
+PASS F5 the cancelled entitlement gives nothing 
+PASS F6 the proxy booking's prasada is given in full (2 packets) 
+PASS F7 the prasada adds no income: every order of the item totals zero rupees 
+PASS F8 the entitlements reconcile: booking 1 collected 2 of 2, booking 2 collected 2 of 2, booking 3 collected 0 
+PASS G1 the Executive Officer is offered an early release with a reason; the Chief Priest was not 
+PASS G2 the Executive Officer releases one booking's prasada early, with a reason 
+PASS G3 one entitlement is available (basis: exception) and one is still pending 
+PASS G4 when the ritual is cancelled the pending prasada is cancelled with it (an already released one is not taken back silently) 
+PASS H1 the Archaka records the ritual as performed once every booking has its outcome 
+28/28 passed; 8 unexpected console/network errors

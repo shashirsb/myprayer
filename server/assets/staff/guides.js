@@ -99,7 +99,7 @@ export const topics = {
   'prasada': ['Meal service', 'Rate', 'Kitchen', 'Kitchen stock', 'Delivery count', 'Meal availability', 'Meal dispatch', 'Coupon cancellation', 'Printed slip', 'Test payment', 'Batch release', 'Food registration', 'Kitchen entry', 'Uncollected prasada', 'Shelf life', 'Online sale of a meal', 'Serving time closure', 'Sponsored Annadanam', 'Coupon reprint', 'Payment reversal', 'Counter order', 'Head count'],
   'stores': ['Supplies', 'Purchase', 'Invoice', 'Stock transfer', 'Stock count', 'Stock quality', 'Vendor register', 'Stocktake', 'Emergency purchase', 'Emergency purchase policy', 'Delivery verification', 'Item catalogue', 'Kitchen materials', 'Stock write-off', 'Kitchen stock conversion', 'Supplier payment details', 'Order change'],
   'assets': ['Asset', 'Repair', 'Asset maintenance', 'Spare parts', 'Asset value', 'Asset evidence', 'Asset tag', 'Asset disposal', 'Asset transfer'],
-  'rituals': ['Ritual', 'Deity home visit', 'Deity day rate', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
+  'rituals': ['Ritual', 'Ritual booking day', 'Ritual exception', 'Seva prasada', 'Free seva places', 'Priest leave', 'Ritual materials', 'Recurring ritual series', 'Deity home visit', 'Deity day rate', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
   'governance': ['Decision', 'Government case', 'Committee meeting', 'Governance follow-up', 'Inspection findings', 'Direction compliance', 'Court order'],
   'verification':['Workflow verification'],
   'users': ['Users and roles', 'Staff access'],
@@ -133,6 +133,35 @@ export const topics = {
 
 // Sample records, never submitted. Each pair describes one stage of a module's main task.
 export const stories = {
+  'Ritual booking day': [
+    ['Open bookings for the ritual once. Counter and online sales share the places; online booking can stop some minutes before the start.', '12 places · online booking stops 120 minutes before'],
+    ['Mark the ritual as needing preparation, ready, or in progress. A ritual in preparation or in an exception cannot be performed.', 'Ready · In progress at 07:00'],
+    ['Record each booking by itself: performed, performed on behalf, absent or not performed. Completing the ritual marks no booking for you.', 'Booking 1 · Performed, devotee present']],
+  'Ritual exception': [
+    ['For each booking of the disrupted ritual, choose a full refund or a day the devotee agreed to. Write how and what was agreed.', 'Booking 2 · Agreed by phone to the next day'],
+    ['When every booking is settled, resolve the exception so the ritual can go on.', 'Shrine door repaired · Ritual ready again']],
+  'Seva prasada': [
+    ['Grant a quantity of the seva-linked prasada to one booking. It cannot be collected yet.', 'Booking 1 · 2 packets · Waiting'],
+    ['After the ritual was performed for the booking, release it. It is then collected once, in the quantity granted.', '2 packets · Available']],
+  'Free seva places': [
+    ['Ask for places without a charge. Give the beneficiary and the reason. The ticket value is kept for reporting and is not income.', '2 places · Temple guest'],
+    ['Only the Executive Officer approves. The places leave the sale capacity until cancelled.', 'Approved · 2 places set aside'],
+    ['Cancel if the guest cannot come; the places go back on sale.', 'Cancelled · Places returned']],
+  'Ritual materials': [
+    ['The ritual lead asks Stores for the standard materials of this ritual.', 'Asked of Stores'],
+    ['The storekeeper reserves the stock and issues it from a lot to the assigned priest.', 'Reserved · Issued'],
+    ['The priest confirms what arrived.', 'Received'],
+    ['The priest records what was used, wasted or returned.', 'Used 1,000 g'],
+    ['The storekeeper checks a return.', 'Return checked'],
+    ['The request closes when every issued quantity is explained.', 'Closed']],
+  'Priest leave': [
+    ['Record the days of leave and a short reason. The priest cannot be given another ritual on those days.', 'Fever · 11 to 12 January'],
+    ['For each affected ritual, ask for a qualified replacement who is free at that time.', 'Replacement chosen · Waiting for approval'],
+    ['When confirmed devotee bookings are affected, the Executive Officer decides. Then the replacement is assigned.', 'Approved · Assigned'],
+    ['End the leave early if the priest returns.', 'Leave ended']],
+  'Recurring ritual series': [
+    ['Schedule the recurring or festival series. Its rituals take no devotee bookings yet.', 'Daily puja · 14 rituals · Waiting'],
+    ['The Executive Officer approves or rejects the series. Approved rituals can open bookings.', 'Approved']],
   'Deity home visit': [
     ['Choose the deity and the first and last day. Both days are charged. Enter the devotee\'s name, 10-digit mobile number and full house address.', 'Utsava Srinivasa · 3 days × ₹1,500 = ₹4,500'],
     ['Take the full amount in cash or UPI, at booking or later. The deity cannot go out until the visit is paid.', '₹4,500 · Cash · Paid'],
@@ -587,6 +616,13 @@ export const stageButtons = {
   "Ritual": {"Schedule or cancel": ["Schedule", "Move ritual", "Cancel ritual"], "Record service": ["Record as performed"], "Service profile": ["Save requirement"]},
   "Ritual restrictions": {"Lift": ["Lift"], "Declare": ["Declare window", "Declare blackout"], "Decide": ["Decide the closure"]},
   "Ritual statement": {"Decision": ["Record decision"], "Prepare": ["Prepare statement"]},
+  "Ritual booking day": {"Open bookings": ["Open bookings"], "Prepare or start": ["Change stage"], "Record what happened": ["Record"]},
+  "Ritual exception": {"Settle each booking": ["Settle this booking"], "Resolve the exception": ["Resolve the exception"]},
+  "Seva prasada": {"Grant": ["Grant prasada"], "Release": ["Release"]},
+  "Free seva places": {"Ask": ["Ask for places"], "Decision": ["Decide"], "Cancel if needed": ["Cancel"]},
+  "Ritual materials": {"Ask Stores": ["Ask Stores"], "Reserve and issue": ["Reserve", "Issue"], "Priest confirms": ["Confirm"], "Used, wasted or returned": ["Record"], "Check returns": ["Record the check"], "Close": ["Close"]},
+  "Priest leave": {"Record leave": ["Record leave"], "Ask for a replacement": ["Ask for this priest"], "Decision": ["Decide"], "End leave": ["End leave"]},
+  "Recurring ritual series": {"Schedule": ["Schedule"], "Decision": ["Decide"]},
   "Deity home visit": {"Book": ["Book the visit"], "Pay": ["Record payment received"], "Send out": ["Send out now"], "Bring back": ["Record the return", "Mark the problem settled"], "Cancel or refund": ["Cancel the visit", "Approve the refund", "Refuse the refund"]},
   "Deity day rate": {"Add or change": ["Add the deity", "Send to the EO for approval", "Save the new rate", "Send the new rate to the EO", "Pause bookings"], "EO decision": ["Approve", "Reject"]},
   "Ritual supplies": {"Set requirements": ["Save material"], "Issue materials": ["Issue to ritual"]},

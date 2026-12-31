@@ -45,6 +45,7 @@ const tasks: Record<string, string> = {
   '/temple/rituals/qualifications': 'priests qualification certificate verify seva requires',
   '/temple/rituals/reconciliation': 'refunds cancelled ritual devotee bookings',
   '/temple/rituals/notifications': 'notifications rituals given moved cancelled',
+  '/temple/ritual-day': 'ritual day bookings stage exception outcome prasada complimentary leave substitution series approval priest',
   '/temple/ritual-operations': 'ritual operations part day closure seva rate priest pay endowment materials remuneration',
   '/ministry/rituals/sources': 'festival dates panchanga edition tithi statewide propose approve',
   '/ministry/rituals/rules': 'ritual rules cr department decision district',

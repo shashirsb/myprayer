@@ -1,0 +1,16 @@
+PASS S1 E-tickets is open at Iso Seven 
+PASS S1 Calendar & Rituals is open at Iso Seven 
+PASS S1 E-tickets is open at Iso Eight 
+PASS S1 Calendar & Rituals is open at Iso Eight 
+PASS S2 Iso Seven Priest exists with the job at Iso Seven 
+PASS S2 Iso Eight Priest exists with the job at Iso Eight 
+PASS S2 Iso Eight Cashier exists with the job at Iso Eight 
+PASS S3 the shared employee is Rituals administrator and priest at Iso Seven 
+PASS S3 the shared employee is Rituals administrator and priest at Iso Eight 
+PASS S4 a counter is registered at Iso Seven 
+PASS S4b the cashier at Iso Seven holds the cashier job at the counter 
+PASS S4 a counter is registered at Iso Eight 
+PASS S4b the cashier at Iso Eight holds the cashier job at the counter 
+PASS S5 Iso Abhisheka Seven is an approved seva with a price at Iso Seven 
+PASS S5 Iso Abhisheka Eight is an approved seva with a price at Iso Eight 
+15/15 passed
