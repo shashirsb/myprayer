@@ -913,6 +913,22 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Decision', kind: 'Review', anyOf: ['contract.payment.approve'] },
     { label: 'Payout', kind: 'Modify', anyOf: ['contract.payment.release'] },
   ],
+  'Cleaning shift': [
+    { label: 'Plan', kind: 'Create', anyOf: ['sanitation.work.assign'] },
+    { label: 'Check in', kind: 'Modify', anyOf: ['sanitation.task.perform'] },
+    { label: 'Check out or mark absent', kind: 'Modify', anyOf: ['sanitation.task.perform', 'sanitation.work.assign'] },
+    { label: 'Review', kind: 'Review', anyOf: ['sanitation.work.assign'] },
+  ],
+  'Cleaning materials': [
+    { label: 'Request', kind: 'Create', anyOf: ['sanitation.materials.request'] },
+    { label: 'Reserve', kind: 'Modify', anyOf: ['stores.issue.record'] },
+    { label: 'Close', kind: 'Modify', anyOf: ['stores.issue.record'] },
+  ],
+  'Cleaning registers': [
+    { label: 'Record', kind: 'Create', anyOf: ['sanitation.waste.record', 'sanitation.hazard.report', 'sanitation.round.inspect'] },
+    { label: 'Follow up', kind: 'Modify', anyOf: ['sanitation.round.inspect', 'sanitation.task.perform'] },
+    { label: 'Close hazard', kind: 'Modify', anyOf: ['slot.configure'] },
+  ],
   'Cleaning supplies': [
     { label: 'Item', kind: 'Create', anyOf: ['stores.receipt.record'] },
     { label: 'Receive', kind: 'Modify', anyOf: ['stores.receipt.record'] },

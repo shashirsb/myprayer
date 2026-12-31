@@ -28,12 +28,12 @@ const teams = [
 const bundles = [
   'executive-officer committee-chair',
   'appointed-administrator grant-approver procurement-sanctioner',
-  'ticketing-supervisor module-supervisor temple-sponsor accommodation-supervisor maintenance-supervisor ' + Object.keys(moduleAdministrators).join(' '),
+  'ticketing-supervisor module-supervisor sanitation-supervisor temple-sponsor accommodation-supervisor maintenance-supervisor ' + Object.keys(moduleAdministrators).join(' '),
   'cashier donation-counter-worker print-operator helpdesk-operator',
   'ritual-lead ritual-worker volunteer',
   'accountant hundi-counter auditor committee-member',
   'asset-custodian procurement-officer maintenance-worker works-contractor vendor-roster-sponsor',
-  'accommodation-worker housekeeper kitchen-lead meal-worker',
+  'accommodation-worker housekeeper cleaning-attendant kitchen-lead meal-worker',
   'access-administrator photo-enrollment-operator device-support crowd-worker gate-verifier grievance-officer',
   'finance-approver works-certifier asset-valuer evaluation-panel-member trustee',
 ].map(s => s.split(' '));

@@ -12,6 +12,8 @@ const topics: Record<string, string> = {
   'ritual-materials': 'Ask Stores for the ritual\'s materials, issue them to the priest, confirm what arrived, record what was used, and check any return.',
   'ritual-day': 'Check which rituals need bookings opened, an exception settled or a decision from the Executive Officer.',
   'ritual-operations': 'Check the service date, required materials and outstanding priest statements.',
+  'sanitation-reports': 'Choose the report and the period. Download the CSV or print it in English or Kannada.',
+  'sanitation-dashboard': 'Check overdue rounds, open hazards and restricted water points first.',
   'sanitation-locations': 'Choose the area and check scheduled rounds, inspection history and unresolved issues.',
   'tender-market': 'Check the bid deadline and submission requirements before preparing a bid.',
   'assets/lifecycle': 'Find the asset and check its tag, service schedule, valuation and pending transfer.',

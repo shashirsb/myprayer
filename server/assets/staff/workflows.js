@@ -245,6 +245,12 @@ export function registerWorkflows(path) {
     ['Area','sanitation-area-create sanitation-area-update'], ['Draft checklist','sanitation-checklist-draft'], ['Review','sanitation-checklist-decide']);
   path('Cleaning follow-up', 'Check the failed inspection, owner and due date before recording corrective work.',
     ['Assign','sanitation-action-reassign'], ['Complete','sanitation-action-complete']);
+  path('Cleaning shift', 'Check the day, hours and attendant. An attendant cannot hold overlapping shifts; hand over unfinished rounds at check-out.',
+    ['Plan','shift-plan'], ['Check in','shift-checkin'], ['Check out or mark absent','shift-checkout shift-absent'], ['Review','shift-review']);
+  path('Cleaning materials', 'Check the item and quantity. The storekeeper issues it; you confirm what arrived, then record use, returns and waste.',
+    ['Request','sanitation-material-request'], ['Reserve','sanitation-material-reserve'], ['Close','sanitation-material-close']);
+  path('Cleaning registers', 'Check the area before recording. A failed water test restricts the water point; a manual-entry hazard blocks cleaning rounds there.',
+    ['Record','register-waste register-water register-pest register-hazard'], ['Follow up','water-release pest-resolve pest-reopen'], ['Close hazard','hazard-close']);
   path('Stock transfer', 'Check the lot and destination. Confirm quantities actually received at the new location.',
     ['Dispatch','transfer-dispatch stock-transfer-cancel'], ['Receive','transfer-receive stock-transfer-refuse'], ['Settle a difference','stock-transfer-settle']);
   path('Stock count', 'Compare the physical count with the lot balance. Review differences before approving a correction.',
@@ -392,7 +398,7 @@ assign('Asset|Repair|Asset maintenance|Asset value|Asset evidence|Asset tag|Asse
 assign('Property|Property auction|Encroachment|Lease deposit|Lease renewal|Rent revision|Lease closure|Property notice', 'Ask the estate officer to check the property register, applicable order and lease dates before changing a demand.');
 assign('Complaint|Missing person|Assisted review|Support restriction|Service recovery', 'Give the case reference to the grievance officer. Check the assigned owner and latest response without sharing personal details.');
 assign('Ritual booking day|Ritual exception|Seva prasada|Free seva places|Priest leave|Ritual materials|Recurring ritual series|Deity home visit|Deity day rate|Ritual|Ritual statement|Ritual restrictions|Endowed service|Ritual supplies|Calendar source|Priest qualification', 'Ask the ritual coordinator to verify the calendar, priest assignment and affected services before changing the schedule.');
-assign('Cleaning round|Cleaning contract|Cleaning invoice|Cleaning supplies|Cleaning sensor|Cleaning setup|Cleaning follow-up', 'Ask the sanitation supervisor to check the location, crew and open inspection findings. Confirm any corrective work before closure.');
+assign('Cleaning round|Cleaning shift|Cleaning materials|Cleaning registers|Cleaning contract|Cleaning invoice|Cleaning supplies|Cleaning sensor|Cleaning setup|Cleaning follow-up', 'Ask the sanitation supervisor to check the location, crew and open inspection findings. Confirm any corrective work before closure.');
 assign('Festival|Incident|Festival announcements|Festival counter|Festival calendar|Festival planning|Festival referral|Festival changes|Festival staffing|Crowd control|Festival notice|Festival sanitation|Festival operations|Procession|Festival review', 'Give the event or incident reference to the festival coordinator. Confirm the approved plan, duty assignment and latest operational status.');
 assign('Pilgrim service|Item custody|Parking|Service point|Pilgrim visit|Lost claim token|Custody handover|Unclaimed item|Tonsure|Service fees|Pilgrim service setup|Transport route|Lost property|Queue token', 'Ask the service desk supervisor to verify the assigned service point, token and last recorded handover.');
 assign('Heritage custody|Heritage register|Heritage inspection|Heritage discrepancy|Heritage insurance|Heritage incident|Heritage archive|Heritage import|Appraisal evidence|Ornament photos', 'Ask the custodian to check the register entry, latest inspection and supporting evidence before any change of custody.');

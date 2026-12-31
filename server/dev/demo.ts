@@ -335,10 +335,12 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const secondContractor = contractor(demoSecondContractor, 'Synthetic Civil Works', 'syn-wo-civil');
   const priest = persona(demoPriest, 'ritual-worker');
   const secondPriest = persona(demoSecondPriest, 'ritual-worker');
-  const sanitationSupervisor = persona(demoSanitationSupervisor, 'sanitation-supervisor');
-  const sanitationInspector = persona(demoSanitationInspector, 'sanitation-supervisor');
-  const cleaner = persona(demoCleaner, 'cleaning-attendant');
-  const secondCleaner = persona(demoSecondCleaner, 'cleaning-attendant');
+  // Phase 10: these four people hold the earlier generic seat (module-supervisor, housekeeper) AND the new cleaning seat, so other modules' fixtures keep working.
+  const both = (id: string, older: string, newer: string) => { const a = persona(id, older); a.assignments.push(...approvalPlaces.map(place => assignmentFor(newer, place))); return a; };
+  const sanitationSupervisor = both(demoSanitationSupervisor, 'module-supervisor', 'sanitation-supervisor');
+  const sanitationInspector = both(demoSanitationInspector, 'module-supervisor', 'sanitation-supervisor');
+  const cleaner = both(demoCleaner, 'housekeeper', 'cleaning-attendant');
+  const secondCleaner = both(demoSecondCleaner, 'housekeeper', 'cleaning-attendant');
   const festivalControl = persona(demoFestivalControl, 'module-supervisor');
   const institutionSupervisor = persona(demoInstitutionSupervisor, 'module-supervisor');
   const marshal = persona(demoMarshal, 'crowd-worker');

@@ -2,6 +2,7 @@
 // incidents and their escalation, notices, sanitation requests, shuttle departures and the notification inbox.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { demoSanitationSupervisor } from '../dev/demo.ts';
 import { festivalWorld } from './festival-world.ts';
 
 const DAY = 86_400_000;
@@ -149,10 +150,11 @@ test('go-live readiness: meals within approved slots and cleaning rounds per lin
   assert.equal(refusalOf(await req('/v1/festival/plans/live', p.control.a, { festival: plan.id })), 'meal_over_capacity');
   await ok(req('/v1/prasada/slots', p.officer.a, { offering: kitchen.free.id, date: plan.startDay, start: '06:00', end: '22:00', capacity: 600 }));
   assert.equal(refusalOf(await req('/v1/festival/plans/live', p.control.a, { festival: plan.id })), 'sanitation_rounds');
-  const checklist = await ok(req('/v1/sanitation/choices', p.control.a), 200);
+  const cleaning = await f.h.signIn(demoSanitationSupervisor, 'sanitation-supervisor@temple-a');   // Phase 10: cleaning rounds are scheduled by the sanitation supervisor, not the control room
+  const checklist = await ok(req('/v1/sanitation/choices', cleaning), 200);
   void checklist;
   for (const d of [plan.startDay, plan.endDay]) for (const t of ['08:00', '14:00']) {
-    await ok(req('/v1/sanitation/rounds', p.control.a, { requestKey: w.next('sch'), area: area.id, repeat: 'once', date: d, times: t, dueMinutes: '60' }));
+    await ok(req('/v1/sanitation/rounds', cleaning, { requestKey: w.next('sch'), area: area.id, repeat: 'once', date: d, times: t, dueMinutes: '60' }));
   }
   await ok(req('/v1/festival/plans/live', p.control.a, { festival: plan.id }), 200);
   // Sanitation request for the area: needs a time in the festival; the control room links it to a scheduled round; the cleaner workflow stays in sanitation.

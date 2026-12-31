@@ -16,7 +16,7 @@ test('desk pages: each page opens for the roles that hold the power and shows th
   const shifts = await get('/temple/sanitation/shifts', x.supervisor.a);
   assert.ok(shifts.includes('data-form="shift-plan"'));
   assert.ok(!(await get('/temple/sanitation/shifts', x.cleaner.a)).includes('data-form="shift-plan"'), 'an attendant cannot plan shifts');
-  assert.ok((await get('/temple/sanitation/materials', x.cleaner.a)).includes('data-form="material-request"'));
+  assert.ok((await get('/temple/sanitation/materials', x.cleaner.a)).includes('data-form="sanitation-material-request"'));
   assert.ok(!(await get('/temple/sanitation/reports', x.supervisor.a)).includes('data-no-access'));
   assert.ok((await get('/temple/sanitation/reports', x.cleaner.a)).includes('data-no-access'), 'an attendant does not see devotee reports');
   assert.ok((await get('/temple/sanitation', x.supervisor.a)).includes('data-sanitation-registers-link'));

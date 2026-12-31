@@ -57,14 +57,14 @@ async function shiftsPage(h: Hs, session: string, day?: string) {
 async function materialsPage(h: Hs, session: string) {
   const r = await none(() => h.sanitationMaterials.list(session));
   if (!r) return page('sanitation-materials-title', 'Cleaning materials', 'Consumables and protective equipment', noAccess('cleaning materials'));
-  const req = form('/v1/sanitation/materials/request', 'material-request', hidden('requestKey', key('smr')) + input('purpose', 'What it is for', 'required minlength="5" maxlength="200"') +
+  const req = form('/v1/sanitation/materials/request', 'sanitation-material-request', hidden('requestKey', key('smr')) + input('purpose', 'What it is for', 'required minlength="5" maxlength="200"') +
     input('ingredient', 'Item id (from Stores)', 'required pattern="[0-9a-f-]{36}" spellcheck="false"') + input('quantity', 'Quantity', 'required inputmode="numeric" pattern="\\d{1,6}"') +
     '<label><input type="checkbox" name="ppe" value="true"> This is protective equipment (PPE)</label>' +
     '<p class="consequence">Stores sets it aside and the storekeeper hands it to you. You confirm what arrived.</p>', 'Ask Stores');
   const rows = r.requests.map(m => {
     const open = ['reserved', 'partly_issued', 'issued'].includes(m.status);
-    const actions = (m.status === 'requested' ? form('/v1/sanitation/materials/reserve', 'material-reserve', hidden('materialRequest', m.id), 'Reserve in Stores', true) : '') +
-      (open ? form('/v1/sanitation/materials/close', 'material-close', hidden('materialRequest', m.id), 'Close', true) : '');
+    const actions = (m.status === 'requested' ? form('/v1/sanitation/materials/reserve', 'sanitation-material-reserve', hidden('materialRequest', m.id), 'Reserve in Stores', true) : '') +
+      (open ? form('/v1/sanitation/materials/close', 'sanitation-material-close', hidden('materialRequest', m.id), 'Close', true) : '');
     return [e(m.number), e(m.sanitation!.recipientId), m.lines.map(l => `${e(l.ingredientName)} ${l.issuedQty}/${l.required} ${e(l.unit)}${m.sanitation!.ppe.includes(l.n) ? ' (PPE)' : ''}`).join('<br>'),
       `<span data-material-status="${e(m.number)}:${e(m.status)}">${chip(m.status.replace('_', ' '), m.status === 'closed' ? 'ok' : 'warn')}</span>`, actions];
   });
