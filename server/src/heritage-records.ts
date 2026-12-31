@@ -181,6 +181,8 @@ export function makeHeritageRecords(heritage: Heritage, ctx: HeritageContext, op
     }
     const record = target?.id ?? place.id;
     const declared = declaredType.split(';')[0].trim().toLowerCase();
+    // Phase 9 (DD-147): a photography-restricted item accepts documents (PDF) but no photograph.
+    if (target?.heritage?.photographyRestricted && declared !== 'application/pdf') return refuse(op, 'photography_restricted', 403, place, record, ctx.facts(target));
     let stored: { bytes: Buffer; contentType: 'image/jpeg' | 'application/pdf'; sha256: string; width?: number; height?: number };
     if (declared === 'application/pdf') {
       if (!data.length) return refuse(op, 'file_missing', 400, place, record);

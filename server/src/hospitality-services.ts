@@ -270,7 +270,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const heritageOps = heritage ? makeHeritageOps(heritage.ctx) : undefined;
   const heritage9 = heritage ? makeHeritagePhase9(heritage.ctx) : undefined;
   const heritageReports = heritage ? makeHeritageReports(heritage.ctx) : undefined;
-  if (heritage && options.heritageFunds) disposalGates.set(options.heritageFunds, async institution => (await heritage.ctx.settingsOf(await heritage.ctx.templeOf(institution))).settings.disposalEnabled);
+  // DD-139: the disposal ban belongs to Jewellery and heritage: a temple that has not opened that module keeps the Fund Collection register as it was.
+  if (heritage && options.heritageFunds) disposalGates.set(options.heritageFunds, async institution => (await heritage.ctx.moduleState(institution)) !== 'active' || (await heritage.ctx.settingsOf(await heritage.ctx.templeOf(institution))).settings.disposalEnabled);
   // M15-01..03 (pre-GCP batch 7): appraisals, staged import, write-off and claim postings, external notices, archives (src/heritage-records.ts).
   const heritageNoticeSim = options.production ? undefined : heritageNoticeSimulator();
   const heritageRecords = heritage ? makeHeritageRecords(heritage, heritage.ctx, { images: options.images, channel: options.production ? undefined : options.heritageNoticeChannel ?? heritageNoticeSim }) : undefined;

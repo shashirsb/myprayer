@@ -249,6 +249,8 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
         : evidenceRef === null ? 'invalid_evidence_reference' : files === null ? 'invalid_evidence_file' : s.settings.evidenceRefRequired && !evidenceRef && !files.length ? 'evidence_reference_required' : !condition ? 'invalid_condition'
         : purity === null || deity === null || nameEn === null || nameKn === null || dimensions === null || acquiredOn === null ? 'invalid_description' : null;
       if (invalid || weight === null) return refuse(op, invalid ?? 'invalid_weight', 400, place, temple.id);
+      // Phase 9 (DD-147): an item marked photography-restricted accepts documents but no photograph.
+      if (photographyRestricted && (files ?? []).some(f => (f as { contentType?: string }).contentType === 'image/jpeg')) return refuse(op, 'photography_restricted', 403, place, temple.id);
       // An optional link to the Module 8 asset register (same temple only).
       if (assetNumber && !(await ctx.hosp.find('assets', { institution: temple.id, number: assetNumber }, 1)).length) return refuse(op, 'asset_not_found', 404, place, temple.id);
       const existing = (await store.find('valuables', { institution: temple.id, intakeKey: requestKey }, 1))[0];

@@ -99,3 +99,19 @@ test('temporary custody records the original custodian and the end day; custodia
   await w.ok(w.req('/v1/hundi/valuables/transfer/accept', third, { valuable: v2.id, decision: 'accept' }));
   assert.equal((await w.item(v2.id)).custodian, 'demo-operator');
 });
+
+test('photography-restricted item: documents are accepted, photographs refused (at intake and on the item page)', async () => {
+  const { encodeJpeg } = await import('../src/receipt-image-process.ts');
+  const jpeg = encodeJpeg({ width: 320, height: 240, rgb: Uint8Array.from({ length: 320 * 240 * 3 }, (_, i) => ((Math.floor(i / 3) % 320) * 255 / 320) & 255) }, 85);
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+  const w = await heritageWorld();
+  const up = (body: Buffer, type: string, q: Record<string, string> = {}) => w.h.raw('/v1/heritage/evidence?' + new URLSearchParams({ name: 'file.pdf', ...q }), w.p.clerk.a, body, type);
+  const photo = (await up(jpeg, 'image/jpeg', { name: 'x.jpg' })).json().file;
+  const doc = (await up(pdf, 'application/pdf')).json().file;
+  await w.refused(w.intake({ photographyRestricted: true, evidenceRef: '', evidenceFiles: photo.id }), 403, 'photography_restricted');
+  const ok = await w.ok(w.intake({ photographyRestricted: true, evidenceRef: '', evidenceFiles: doc.id }), 201);
+  assert.equal(ok.valuable.heritage.photographyRestricted, true);
+  const r = await up(jpeg, 'image/jpeg', { name: 'late.jpg', valuable: ok.valuable.id });
+  assert.equal(r.status, 403, r.text);
+  assert.equal((await up(Buffer.concat([pdf, Buffer.from('% second deed\n')]), 'application/pdf', { name: 'deed2.pdf', valuable: ok.valuable.id })).status, 201);
+});
