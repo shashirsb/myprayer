@@ -28,7 +28,9 @@ export const notifyEventLabels: [string, string][] = [['round_assigned', 'Round 
   ['action_assigned', 'Corrective action assigned (to its owner)'], ['reinspection_due', 'Corrective actions done, reinspection due (to supervisors)'],
   ['escalation', 'Overdue escalation (supervisors, then the executive officer)'], ['reopened', 'Round reopened (to supervisors)'],
   ['sensor_breach', 'Sensor threshold breached, inspection or action opened (to supervisors)'], ['public_report', 'Devotee reported an unclean area, inspection opened (to supervisors)'], ['shift_planned', 'Cleaning shift planned (to the attendant)'], ['shift_handover', 'Unfinished rounds handed over (to the next attendant and supervisors)'], ['shift_absent', 'Attendant marked absent, replacement needed (to supervisors)'], ['invoice_recorded', 'Contractor invoice matched, approval due (to finance approvers)'],
-  ['payout_failed', 'Simulated payout failed permanently or ran out of attempts (to the accounts staff)'], ['low_stock', 'Cleaning consumable at or below its low-stock level (to storekeepers)']];
+  ['payout_failed', 'Simulated payout failed permanently or ran out of attempts (to the accounts staff)'], ['low_stock', 'Cleaning consumable at or below its low-stock level (to storekeepers)'],
+  ['water_restricted', 'Drinking-water test failed, water point restricted (to supervisors and the executive officer)'], ['pest_critical', 'Critical pest report (to supervisors)'],
+  ['hazard_escalation', 'Hazard reported; manual entry is never assigned (to supervisors and the executive officer)']];
 export const breachActionLabels: [string, string][] = [['inspection', 'Open an inspection for the supervisors'], ['corrective-action', 'Open a corrective action for a named owner']];
 export const sensorKindLabels: [string, string][] = [['odour', 'Odour (ppm)'], ['bin-fill', 'Waste bin fill (%)'], ['water-level', 'Water or drain level (cm)'], ['footfall', 'Footfall (people per hour)'], ['humidity', 'Humidity (%)']];
 // Plausible physical range per sensor kind: a reading outside it is invalid (a faulty or tampered device), not a breach.

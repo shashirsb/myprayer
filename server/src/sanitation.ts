@@ -12,6 +12,7 @@
 // until the department has decided all of them. Every allowed and refused action writes an evidence event on the shared chain (forwarded
 // through the outbox to the reporting mart). Rounds, actions, areas and rooms carry version fences so racing writes are serialized and
 // re-checked; request keys make retries idempotent.
+import { hazardBlock } from './sanitation-registers.ts';
 import { forLine } from './approval-line.ts';
 import type { PayoutSeam } from './sanitation-simulators.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -117,7 +118,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const policyRef = (s: Effective) => ({ version: s.policy.version, source: s.policy.source });
 
-  const numberFor = async (tx: HospitalityTx, institution: string, series: 'SAN' | 'SSR' | 'CAP' | 'CLR' | 'SFT') => {
+  const numberFor = async (tx: HospitalityTx, institution: string, series: 'SAN' | 'SSR' | 'CAP' | 'CLR' | 'SFT' | 'SRG') => {
     const temple = await options.registry.temple(institution);
     const seq = await tx.nextNumber(institution, 'SANITATION-' + series);
     return { seq, number: `${temple?.registryCode ?? institution}/${series}/${String(seq).padStart(6, '0')}` };
@@ -740,6 +741,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
         }
         const fresh = (await tx.get('sanitationAreas', area.id))!;
         if (fresh.status !== 'active') throw new Refusal('area_retired', 409);
+        await hazardBlock(tx, area.institution, area.id);
         const checklist = (await tx.find('sanitationChecklists', { institution: area.institution, code: fresh.checklistCode, status: 'approved' })).sort((a, b) => b.version - a.version)[0];
         if (!checklist) throw new Refusal('checklist_not_approved', 409, { code: fresh.checklistCode });
         const at = op.at.toISOString();
@@ -790,6 +792,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
           return { round: fresh, replayed: true };
         }
         if (fresh.status !== 'scheduled') throw new Refusal('round_not_assignable', 409, { status: fresh.status });
+        await hazardBlock(tx, fresh.institution, fresh.areaId);
         const at = op.at.toISOString();
         const assignee = { ...cleaner, assignedBy: op.actor.personId, at };
         const set = { assignee, ...(engagement ? { engagement } : {}), previousAssignees: fresh.assignee ? [...fresh.previousAssignees, { ...fresh.assignee, until: at }] : fresh.previousAssignees, version: fresh.version + 1,

@@ -11,6 +11,8 @@ import { opsWorld } from './sanitation-ops-world.ts';
 test('M12-02: onboarding gates the engagement; invoice and payout post to the journal; consumables ordered, received into the store and matched', async () => {
   const x = await opsWorld();
   const { w, h, ok } = x;
+  // The older sanitation item exists before Stores is activated (Phase 10 closes that ledger to new items once Stores is active).
+  const item = (await ok(h.request('/v1/sanitation/stock/items', x.storekeeper.a, { requestKey: w.next('itm'), code: 'PHENYL', name: 'Phenyl', unit: 'litre', lowStockAt: 5 }), 201)).item;
   await w.setModule('a', 'tenders', 'active');
   await (w.setModule as unknown as (t: string, m: string, s: string) => Promise<void>)('a', 'procurement', 'active');
   w.minute();
@@ -48,7 +50,6 @@ test('M12-02: onboarding gates the engagement; invoice and payout post to the jo
   assert.ok(board.journal.some((e: { kind: string }) => e.kind === 'sanitation_payment'));
 
   // Consumables through procurement: budget, indent, a single quotation below the single-quote value, order, receipt into the sanitation store.
-  const item = (await ok(h.request('/v1/sanitation/stock/items', x.storekeeper.a, { requestKey: w.next('itm'), code: 'PHENYL', name: 'Phenyl', unit: 'litre', lowStockAt: 5 }), 201)).item;
   const supplier = (await ok(h.request('/v1/tenders/vendors', buyer, { requestKey: w.next('ven'), name: 'Synthetic Supplies 1', registrationRef: 'SYN-REG-3001', city: 'Mysuru', categories: 'goods' }))).vendor;
   await ok(h.request('/v1/tenders/vendors/verify', x.approver.a, { vendor: supplier.id, outcome: 'verified', note: 'Synthetic verification' }), 200);
   const budget = (await ok(h.request('/v1/procurement/budgets', x.accountant.a, { requestKey: w.next('bgt'), head: 'SANITATION', name: 'Sanitation consumables', amount: 20000 }))).budget;
@@ -59,19 +60,14 @@ test('M12-02: onboarding gates the engagement; invoice and payout post to the jo
   const po = (await ok(h.request('/v1/procurement/orders', buyer, { requestKey: w.next('po'), indent: indent.id, quote: q.id }))).order;
   assert.deepEqual([po.netMinor, po.taxMinor], [300_000, 15_000]);
   await ok(h.request('/v1/procurement/orders/decide', x.approver.a, { order: po.id, decision: 'approve', reason: 'Single quotation below the value' }), 200);
+  // Phase 10: Stores is the one ledger once Procurement and Stores is active; the older sanitation store takes no receipt, new item or issue.
   const receive = (fields: Record<string, unknown>, who = x.storekeeper.a) => h.request('/v1/procurement/consumables/receive', who, { order: po.id, requestKey: w.next('rcv'), line: 1, supplierRef: 'DC-SYN-0001', supplierLot: 'PH-LOT-1', ...fields });
   assert.equal((await receive({ receivedQty: 20, acceptedQty: 18 }, x.storekeeper.b)).status, 403);
-  assert.equal((await receive({ receivedQty: 25 })).json().error, 'over_receipt');
-  const got = await ok(receive({ receivedQty: 20, acceptedQty: 18 }));
-  assert.equal(got.move.onHandAfter, 18);
-  assert.match(got.move.number, /\/STK\/\d{6}$/);
-  const stock = await ok(h.request('/v1/sanitation/stock', x.storekeeper.a), 200);
-  assert.equal(stock.items.find((i: { id: string }) => i.id === item.id).onHand, 18);
-  const pinv = (await ok(h.request('/v1/procurement/invoices', x.accountant.a, { requestKey: w.next('inv'), order: po.id, vendorInvoiceRef: 'SI-SYN-PH1', invoiceDay: x.today, lines: '1=18@150+135' }))).invoice;
-  assert.equal(pinv.status, 'matched');
+  assert.equal((await receive({ receivedQty: 20, acceptedQty: 18 })).json().error, 'stores_ledger_in_use');
+  assert.equal((await h.request('/v1/sanitation/stock/receive', x.storekeeper.a, { requestKey: w.next('rcv'), item: item.id, quantity: 5, supplierLot: 'LOT-X1' })).json().error, 'stores_ledger_in_use');
   board = await ok(h.request('/v1/procurement', x.accountant.a), 200);
   assert.equal(board.journalBalanced, true);
   const ev = (await h.events()).map(e => e.action + ':' + e.outcome + (e.reason ? ':' + e.reason : ''));
-  for (const a of ['procurement.onboarding.record:allowed', 'procurement.onboarding.approve:allowed', 'procurement.consumables.receive:allowed', 'sanitation.contract.approve:allowed']) assert.ok(ev.includes(a), a);
+  for (const a of ['procurement.onboarding.record:allowed', 'procurement.onboarding.approve:allowed', 'sanitation.contract.approve:allowed']) assert.ok(ev.includes(a), a);
   assert.ok(ev.some(e => e.endsWith(':contractor_onboarding_required')) && ev.some(e => e.endsWith(':bank_verification_failed')));
 });

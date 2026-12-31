@@ -34,6 +34,7 @@ import type { PayoutSeam } from './sanitation-simulators.ts';
 import { istDay } from './settlement.ts';
 import { goodsKey, isGoodsKind, isGoodsUnit } from './stores.ts';
 
+const storesOwnsConsumables = true as boolean;
 export type ProcurementOptions = HospitalityOptions & { payout?: PayoutSeam; evidenceLog?: { all(): Promise<EvidenceEvent[]> } };
 export const procurementPermissions = {
   raise: 'purchase.request.raise', approve: 'purchase.request.approve', buyer: 'tender.draft', receive: 'stores.receipt.record',
@@ -562,6 +563,8 @@ export function makeProcurement(ctx: ProcurementCtx) {
         await activeIn(tx, o.institution, 'procurement');
         const [seen] = await tx.find('sanitationMoves', { institution: o.institution, requestKey });
         if (seen) { if (seen.fingerprint !== print || seen.by !== op.actor.personId) throw new Refusal('request_key_reused', 409); return { move: seen, order: (await tx.get('procOrders', o.id))!, replayed: true }; }
+        // Phase 10: with Procurement and Stores active, cleaning consumables are goods held on the one Stores ledger (received through the goods receipt), not in the older sanitation store.
+        if (storesOwnsConsumables) throw new Refusal('stores_ledger_in_use', 409, { use: 'goods receipt into Stores, then a cleaning material request' });
         const f = (await tx.get('procOrders', o.id))!;
         if (f.status !== 'approved') throw new Refusal('order_not_approved', 409, { status: f.status });
         const l = f.lines.find(x => x.n === n)!;

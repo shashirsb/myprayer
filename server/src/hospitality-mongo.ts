@@ -49,7 +49,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   sanitationAreas: 'sanitation_areas', sanitationChecklists: 'sanitation_checklists', sanitationRounds: 'sanitation_rounds', sanitationSeries: 'sanitation_series',
   sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
   sanitationContracts: 'sanitation_contracts', sanitationInvoices: 'sanitation_invoices', sanitationItems: 'sanitation_items', sanitationMoves: 'sanitation_stock_moves',
-  sanitationSensors: 'sanitation_sensors', sanitationReadings: 'sanitation_sensor_readings', sanitationReports: 'sanitation_public_reports', sanitationShifts: 'sanitation_shifts',
+  sanitationSensors: 'sanitation_sensors', sanitationReadings: 'sanitation_sensor_readings', sanitationReports: 'sanitation_public_reports', sanitationShifts: 'sanitation_shifts', sanitationRecords: 'sanitation_records',
   govCases: 'governance_cases', govCourtOrders: 'governance_court_orders', govDirections: 'governance_directions', govCommittees: 'governance_committees',
   govAppointments: 'governance_appointments', govResolutions: 'governance_resolutions', govMeetings: 'governance_meetings', govInspections: 'governance_inspections', govFindings: 'governance_findings',
   staffOrg: 'staff_org', staffDelegations: 'staff_delegations', staffWorkers: 'staff_workers', staffShifts: 'staff_shifts', staffAttendance: 'staff_attendance', staffPayroll: 'staff_payroll', staffBudgets: 'staff_budgets', labourBudgets: 'contract_labour_budgets', labourEngagements: 'contract_labour_engagements',

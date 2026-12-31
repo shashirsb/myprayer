@@ -145,6 +145,41 @@ export function makeSanitationStock(store: HospitalityStore, access: FundAccess,
     return { move, item: { ...fresh, ...set }, replayed: false as const };
   }
 
+
+  // Phase 10: recognise the balance still held in this older store on the Stores ledger, exactly once per item (the ingredient code SAN-<code> is the idempotency key; the
+  // legacy balance goes to zero by a numbered adjustment, so there is never a second live balance). Stock already issued to rounds stays and is accounted for there.
+  async function migrate(session: string, body: Record<string, unknown>) {
+    const op = await operation(session, 'sanitation.stock.migrate');
+    const item0 = typeof body.item === 'string' && uuidPattern.test(body.item) ? await store.get('sanitationItems', body.item) : null;
+    await ctx.require(op, [P.stockReceive], item0 ? placeOf(item0) : null, typeof body.item === 'string' ? body.item.slice(0, 64) : undefined);
+    const item = item0!, place = placeOf(item), temple = await ctx.templeOf(item.institution), s = (await ctx.gate(op, temple, place)).settings;
+    const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
+    if (!requestKey) return refuse(op, 'request_key_required', 400, place, item.id, { field: 'request_key_required' });
+    return guarded(op, place, item.id, async tx => {
+      await activeIn(tx, item.institution, 'sanitation');
+      const [seen] = await tx.find('sanitationMoves', { institution: item.institution, requestKey });
+      if (seen) return { item: (await tx.get('sanitationItems', item.id))!, move: seen, replayed: true as const };
+      if (((await tx.get('modules', `${item.institution}|procurement`))?.state ?? 'not_requested') !== 'active') throw new Refusal('stores_not_active', 409);
+      const fresh = (await tx.get('sanitationItems', item.id))!;
+      if (fresh.onHand <= 0) throw new Refusal('nothing_to_migrate', 409, { item: fresh.code });
+      const factor = fresh.unit === 'litre' || fresh.unit === 'kg' ? 1000 : 1, unit = fresh.unit === 'litre' ? 'ml' as const : fresh.unit === 'kg' ? 'g' as const : 'piece' as const;
+      const at = tx.now().toISOString(), code = 'SAN-' + fresh.code;
+      let ingredient = (await tx.find('ingredients', { institution: fresh.institution, code }))[0];
+      if (!ingredient) {
+        ingredient = { id: randomUUID(), institution: fresh.institution, ...(fresh.jurisdiction ? { jurisdiction: fresh.jurisdiction } : {}), code, name: fresh.name, unit, status: 'active', createdBy: op.actor.personId, createdAt: at, ...synthetic(op) };
+        if (await tx.insert('ingredients', ingredient) === 'duplicate') throw new Retry();
+      }
+      const qty = fresh.onHand * factor, ref = `MIGR-${fresh.code}`;
+      const lot = { id: randomUUID(), institution: fresh.institution, ...(fresh.jurisdiction ? { jurisdiction: fresh.jurisdiction } : {}), ingredientId: ingredient.id, ingredientName: ingredient.name, unit, supplierLot: ref,
+        supplier: 'Migrated from the cleaning store', acceptedQty: qty, issuedQty: 0, onHand: qty, status: 'available' as const,
+        receipts: [{ receiptId: randomUUID(), number: ref, requestId: fresh.id, requestNumber: fresh.code, supplierRef: ref, quantity: qty, at }], issues: [], version: 1, createdAt: at, ...synthetic(op) };
+      if (await tx.insert('storesLots', lot) === 'duplicate') throw new Retry();
+      const done = await applyMove(tx, op, s, temple, fresh.id, requestKey, fingerprint({ migrate: fresh.id, qty }), { type: 'adjust', quantity: -fresh.onHand, reason: 'Migrated to the Stores ledger as ' + ref }, place);
+      await tx.append(event(op, 'allowed', place, fresh.id, { item: fresh.code, migratedQty: fresh.onHand, storesQty: qty, storesLot: lot.id, ingredient: code }, 'sanitation.stock.migrate'));
+      return { ...done, storesLot: lot, ingredient };
+    });
+  }
+
   // The shared write path of receive, issue, consume, return and adjust: validate, authorize by type, then one guarded transaction.
   async function move(session: string, type: SanitationMove['type'], body: Record<string, unknown>) {
     const op = await operation(session, 'sanitation.stock.' + type);
@@ -227,5 +262,5 @@ export function makeSanitationStock(store: HospitalityStore, access: FundAccess,
   }
   return { createItem, receive: (s: string, b: Record<string, unknown>) => move(s, 'receipt', b), issue: (s: string, b: Record<string, unknown>) => move(s, 'issue', b),
     consume: (s: string, b: Record<string, unknown>) => move(s, 'consume', b), returnStock: (s: string, b: Record<string, unknown>) => move(s, 'return', b), adjust: (s: string, b: Record<string, unknown>) => move(s, 'adjust', b),
-    overview, item, roundStock };
+    overview, item, roundStock, migrate };
 }

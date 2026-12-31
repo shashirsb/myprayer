@@ -110,3 +110,25 @@ test('sanitation materials: the older consumables ledger refuses new items-stock
   await ok(h.request('/v1/sanitation/stock/consume', x.cleaner.a, { requestKey: w.next('con'), item: item.id, round: round.id, quantity: 4 }), 201);
   await ok(h.request('/v1/sanitation/stock/return', x.storekeeper.a, { requestKey: w.next('ret'), item: item.id, round: round.id, quantity: 2 }), 201);
 });
+
+test('migration: the older store balance is recognised on the Stores ledger exactly once; the legacy balance goes to zero; the stock can then be requested', async () => {
+  const x = await opsWorld();
+  const { w, h, ok } = x;
+  await x.checklist('a');
+  const item = (await ok(h.request('/v1/sanitation/stock/items', x.storekeeper.a, { requestKey: w.next('itm'), code: 'PHENYL', name: 'Phenyl floor cleaner', unit: 'litre', lowStockAt: 5 }), 201)).item;
+  await ok(h.request('/v1/sanitation/stock/receive', x.storekeeper.a, { requestKey: w.next('rcv'), item: item.id, quantity: 8, supplierLot: 'LOT-OLD-1' }), 201);
+  const mig = (who = x.storekeeper.a, key = w.next('mig')) => h.request('/v1/sanitation/stock/migrate', who, { requestKey: key, item: item.id });
+  assert.equal((await mig()).json().error, 'stores_not_active', 'only once Stores is active');
+  await w.setModule('a', 'procurement' as 'prasada', 'active');
+  w.minute();
+  assert.equal((await mig(x.cleaner.a)).status, 403);
+  const first = await mig(x.storekeeper.a, 'mig-fixed-key-0001');
+  assert.equal(first.status, 201, first.text);
+  assert.deepEqual([first.json().item.onHand, first.json().storesLot.onHand, first.json().storesLot.unit], [0, 8000, 'ml']);
+  assert.equal((await mig(x.storekeeper.a, 'mig-fixed-key-0001')).json().replayed, true);
+  assert.equal((await mig()).json().error, 'nothing_to_migrate', 'a second migration finds no legacy balance: no double count');
+  const lots = await h.hospitalityStore.find('storesLots', { institution: w.temple('a') });
+  assert.equal(lots.filter(l => l.supplierLot === 'MIGR-PHENYL').length, 1);
+  const stock = await ok(h.request('/v1/sanitation/stock', x.storekeeper.a), 200);
+  assert.equal(stock.items.find((i: { id: string }) => i.id === item.id).onHand, 0);
+});
