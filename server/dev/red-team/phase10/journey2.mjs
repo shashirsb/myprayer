@@ -12,7 +12,7 @@ check('A1 the Sanitation Supervisor (administrator) drafts a four-item checklist
 let ck = r.json.checklist; if (ck && ck.status !== 'approved') { const d = await api(eo, '/v1/sanitation/checklists/decide', { checklist: ck.id, decision: 'approve', note: 'Approved (synthetic)' }); check('A2 the EO, a different person, approves the checklist (the drafter cannot)', d.status < 300, JSON.stringify(d)); const own = await api(sup, '/v1/sanitation/checklists/decide', { checklist: ck.id, decision: 'approve', note: 'self' }); check('A2b the drafter cannot approve their own checklist', own.status >= 400, JSON.stringify(own).slice(0, 160)); }
 else check('A2 the checklist is approved', !!ck && ck.status === 'approved', JSON.stringify(r.json).slice(0, 200));
 const areas = [];
-for (const [i, [name, category]] of [['North toilet block', 'toilets'], ['Main hall floor', 'halls'], ['Kitchen yard', 'kitchen'], ['Queue complex', 'queue-complex']].entries()) {
+for (const [i, [name, category]] of [['North toilet block', 'toilets'], ['Main hall floor', 'sanctum-surrounds'], ['Kitchen yard', 'kitchen'], ['Queue complex', 'queue-complex'], ['Waste collection yard', 'waste-yard'], ['Drinking water point', 'water-points']].entries()) {
   const a = await api(sup, '/v1/sanitation/areas', { requestKey: key('area' + i), code: code(i), name, category, location: 'Golden temple, ' + name, checklistCode: 'P10TOILET' });
   check(`A3 the Supervisor adds the area ${name} (${category})`, a.status < 300 && !!a.json.area, JSON.stringify(a).slice(0, 240)); if (a.json.area) areas.push(a.json.area);
 }
@@ -22,11 +22,11 @@ await go(eo, '/temple/sanitation'); await shot(eo, 'A-eo-board');
 // ---- the Supervisor schedules, assigns; the Attendant cannot ----
 const slot = nextSlot(); const ch = await api(sup, '/v1/sanitation/choices'); const mine = (ch.json.cleaners ?? []).find(x => /Savitha/.test(JSON.stringify(x)) || true);
 check('B1 the Supervisor sees cleaning attendants to assign', (ch.json.cleaners ?? []).length >= 2, JSON.stringify(ch.json).slice(0, 300));
-const savitha = (ch.json.cleaners ?? []).find(x => /Savitha/i.test(x.name ?? x.label ?? '')) ?? ch.json.cleaners?.[0]; const assignee = savitha ? savitha.personId + '|' + savitha.assignmentId : undefined;
+const savitha = (ch.json.cleaners ?? []).find(x => x.personId === 'syn-savitha-poojary'); const assignee = savitha ? savitha.personId + '|' + savitha.assignmentId : undefined;
 const attSched = await api(att, '/v1/sanitation/rounds', { requestKey: key('att'), area: areas[0]?.id, repeat: 'once', date: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), times: slot.time, dueMinutes: '60' });
 check('B2 the Cleaning Attendant cannot schedule rounds', attSched.status === 403, JSON.stringify(attSched).slice(0, 200));
 const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); const rounds = [];
-for (const [i, a] of areas.entries()) {
+for (const [i, a] of areas.slice(0, 4).entries()) {
   const s = await api(sup, '/v1/sanitation/rounds', { requestKey: key('sch' + i), area: a.id, repeat: 'once', date: today, times: slot.time, dueMinutes: '60', assignee });
   check(`B3 the Supervisor schedules the ${slot.time} round for ${a.name} and assigns it`, s.status < 300 && s.json.rounds?.length === 1, JSON.stringify(s).slice(0, 300)); if (s.json.rounds?.[0]) rounds.push(s.json.rounds[0]);
 }
@@ -40,7 +40,7 @@ const toWait = Math.max(0, slot.wait); console.log(`waiting ${Math.round(toWait 
 await go(att, '/temple/sanitation'); await shot(att, 'C-attendant-work'); check('C1 the Attendant sees the four rounds assigned', (await text(att)).includes(areas[0].name), (await text(att)).slice(0, 300));
 const early = await api(att, '/v1/sanitation/rounds/submit', { round: rounds[0].id, requestKey: key('ear'), ['done.i1']: 'yes' });
 check('C2 an incomplete round is refused (every item needs a result)', early.status >= 400, JSON.stringify(early).slice(0, 200));
-const body = rd => { const o = { round: rd.id, requestKey: key('sub-' + rd.number) }; for (const i of rd.items) o['done.' + i.ref] = 'yes'; return o; };
+const body = rd => { const o = { round: rd.id, requestKey: key('sub-' + rd.id.slice(0, 8)) }; for (const i of rd.items) o['done.' + i.ref] = 'yes'; return o; };
 let photoOk = true;
 for (const [n, rd] of rounds.entries()) { for (const i of rd.items.filter(x => x.photo)) { const u = await uploadPhoto(att, { purpose: 'completion', round: rd.id, item: i.ref }, n + 3); photoOk &&= u.status < 300; } }
 check('C3 the Attendant uploads the checklist photos for all rounds', photoOk);
@@ -50,7 +50,7 @@ const again = await api(att, '/v1/sanitation/rounds/submit', body(rounds[0])); c
 const selfIns = await api(att, '/v1/sanitation/rounds/inspect', { round: rounds[0].id, requestKey: key('si'), ...Object.fromEntries(rounds[0].items.map(i => ['result.' + i.ref, 'pass'])) });
 check('D1 the Cleaning Attendant cannot inspect a round', selfIns.status === 403, JSON.stringify(selfIns).slice(0, 200));
 await go(sup, '/temple/sanitation'); await shot(sup, 'D-inspect-queue');
-const insBody = (rd, fails = {}) => { const o = { round: rd.id, requestKey: key('ins-' + rd.number) }; for (const i of rd.items) { o['result.' + i.ref] = fails[i.ref] ? 'fail' : 'pass'; if (fails[i.ref]) Object.assign(o, { ['severity.' + i.ref]: 'major', ['owner.' + i.ref]: assignee, ['itemNote.' + i.ref]: 'Floor still wet near the drain (synthetic)' }); } return o; };
+const insBody = (rd, fails = {}) => { const o = { round: rd.id, requestKey: key('ins-' + rd.id.slice(0, 8)) }; for (const i of rd.items) { o['result.' + i.ref] = fails[i.ref] ? 'fail' : 'pass'; if (fails[i.ref]) Object.assign(o, { ['severity.' + i.ref]: 'major', ['owner.' + i.ref]: assignee, ['itemNote.' + i.ref]: 'Floor still wet near the drain (synthetic)' }); } return o; };
 for (const rd of rounds.slice(1)) { const i = await api(sup, '/v1/sanitation/rounds/inspect', insBody(rd)); check(`D2 the Supervisor passes ${rd.areaName}`, i.status < 300, JSON.stringify(i).slice(0, 240)); }
 const failItem = rounds[0].items[0].ref; await uploadPhoto(sup, { purpose: 'inspection', round: rounds[0].id, item: failItem }, 9);
 const fail = await api(sup, '/v1/sanitation/rounds/inspect', insBody(rounds[0], { [failItem]: true }));

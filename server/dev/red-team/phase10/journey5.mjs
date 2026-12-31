@@ -44,7 +44,7 @@ await go(eo, '/temple/sanitation-dashboard'); const et = await text(eo); await s
 const openActions = await db.collection('sanitation_corrective_actions').countDocuments({ institution: inst, status: { $in: ['open', 'overdue', 'in_progress', 'reopened'] } });
 const dashNum = /Open (corrective )?actions?\D{0,10}(\d+)/i.exec(et); check('E3 the EO dashboard open actions equal the store count', !dashNum || Number(dashNum[2]) === openActions, `${dashNum?.[0]} vs ${openActions}`);
 // ---- authority and concurrency on a fresh round ----
-const slot = nextSlot(); const areas = await db.collection('sanitation_areas').find({ institution: inst, category: 'halls' }).toArray(); const area = areas[0]; const ch = await api(sup, '/v1/sanitation/choices'); const asg = ch.json.cleaners.find(x => /Savitha/.test(JSON.stringify(x))) ?? ch.json.cleaners[0]; const token = asg.personId + '|' + asg.assignmentId;
+const slot = nextSlot(); const areas = await db.collection('sanitation_areas').find({ institution: inst, category: 'sanctum-surrounds' }).toArray(); const area = areas[0]; const ch = await api(sup, '/v1/sanitation/choices'); const asg = ch.json.cleaners.find(x => /Savitha/.test(JSON.stringify(x))) ?? ch.json.cleaners[0]; const token = asg.personId + '|' + asg.assignmentId;
 const today = day(0); const s = await api(sup, '/v1/sanitation/rounds', { requestKey: key('cc'), area: area.id, repeat: 'once', date: today, times: slot.time, dueMinutes: '60', assignee: token }); const rd = s.json.rounds?.[0];
 check('F1 the Supervisor schedules one more round for the concurrency checks', !!rd, JSON.stringify(s).slice(0, 240));
 console.log('waiting', Math.round(slot.wait / 1000), 's'); await wait(Math.max(0, slot.wait));
