@@ -25,7 +25,19 @@ export const packKn: Record<string, string> = { 'Cleanliness today': 'ಇಂದ�
   'Drinking-water tests': 'ಕುಡಿಯುವ ನೀರಿನ ಪರೀಕ್ಷೆ', 'Pest control': 'ಕೀಟ ನಿಯಂತ್ರಣ', 'Hazards': 'ಅಪಾಯಗಳು', 'Contractor invoices and payments': 'ಗುತ್ತಿಗೆದಾರರ ಬಿಲ್ ಮತ್ತು ಪಾವತಿ',
   'Area': 'ಸ್ಥಳ', 'Rounds': 'ಸುತ್ತುಗಳು', 'Submitted': 'ಸಲ್ಲಿಸಿದ', 'Missed': 'ತಪ್ಪಿದ', 'Passed first time': 'ಮೊದಲ ಬಾರಿ ಉತ್ತೀರ್ಣ', 'Fixes open': 'ಬಾಕಿ ಸರಿಪಡಿಕೆ', 'Reference': 'ಉಲ್ಲೇಖ', 'What': 'ವಿಷಯ', 'Received': 'ಸ್ವೀಕೃತ',
   'Attendant': 'ಸಿಬ್ಬಂದಿ', 'Day': 'ದಿನ', 'Status': 'ಸ್ಥಿತಿ', 'Stream': 'ವರ್ಗ', 'Quantity (kg)': 'ಪ್ರಮಾಣ (ಕೆ.ಜಿ.)', 'Kind': 'ಪ್ರಕಾರ', 'Result': 'ಫಲಿತಾಂಶ', 'Item': 'ವಸ್ತು', 'Issued': 'ನೀಡಿದ', 'Used': 'ಬಳಸಿದ', 'Returned': 'ಹಿಂತಿರುಗಿಸಿದ',
-  'Wasted': 'ವ್ಯರ್ಥ', 'Invoice': 'ಬಿಲ್', 'Amount (₹)': 'ಮೊತ್ತ (₹)', 'Count': 'ಸಂಖ್ಯೆ', 'Measure': 'ಅಳತೆ', 'Who acts': 'ಯಾರು ಕ್ರಮ ಕೈಗೊಳ್ಳುತ್ತಾರೆ', 'Sanitation supervisor': 'ಸ್ವಚ್ಛತಾ ಮೇಲ್ವಿಚಾರಕ', 'Storekeeper': 'ಭಂಡಾರ ಪಾಲಕ', 'Executive Officer': 'ಕಾರ್ಯನಿರ್ವಹಣಾಧಿಕಾರಿ' };
+  'Wasted': 'ವ್ಯರ್ಥ', 'Invoice': 'ಬಿಲ್', 'Amount (₹)': 'ಮೊತ್ತ (₹)', 'Count': 'ಸಂಖ್ಯೆ', 'Measure': 'ಅಳತೆ', 'Who acts': 'ಯಾರು ಕ್ರಮ ಕೈಗೊಳ್ಳುತ್ತಾರೆ', 'Sanitation supervisor': 'ಸ್ವಚ್ಛತಾ ಮೇಲ್ವಿಚಾರಕ', 'Storekeeper': 'ಭಂಡಾರ ಪಾಲಕ', 'Executive Officer': 'ಕಾರ್ಯನಿರ್ವಹಣಾಧಿಕಾರಿ',
+  'Rounds today': 'ಇಂದಿನ ಸುತ್ತುಗಳು', 'Rounds submitted today': 'ಇಂದು ಸಲ್ಲಿಸಿದ ಸುತ್ತುಗಳು', 'Rounds overdue (not recorded)': 'ಮಿತಿ ಮೀರಿದ ಸುತ್ತುಗಳು (ದಾಖಲಾಗಿಲ್ಲ)', 'Inspections waiting': 'ಬಾಕಿ ಇರುವ ತಪಾಸಣೆಗಳು',
+  'Unfinished shifts': 'ಮುಗಿಯದ ಪಾಳಿಗಳು', 'Absent attendants today': 'ಇಂದು ಗೈರುಹಾಜರಾದ ಸಿಬ್ಬಂದಿ', 'Devotee reports open': 'ಬಾಕಿ ಇರುವ ಭಕ್ತರ ವರದಿಗಳು',
+  'Water points restricted': 'ನಿರ್ಬಂಧಿತ ನೀರಿನ ಸ್ಥಳಗಳು', 'Open pest problems': 'ಬಾಕಿ ಇರುವ ಕೀಟ ಸಮಸ್ಯೆಗಳು', 'Open hazards': 'ಬಾಕಿ ಇರುವ ಅಪಾಯಗಳು', 'Areas blocked for manual cleaning': 'ಕೈಯಿಂದ ಸ್ವಚ್ಛಗೊಳಿಸಲು ತಡೆಹಿಡಿದ ಸ್ಥಳಗಳು',
+  'Material requests waiting for Stores': 'ಭಂಡಾರದ ನಿರೀಕ್ಷೆಯಲ್ಲಿರುವ ಸಾಮಗ್ರಿ ಕೋರಿಕೆಗಳು',
+  'What the Executive Officer looks at today, with who acts on each line.': 'ಇಂದು ಕಾರ್ಯನಿರ್ವಹಣಾಧಿಕಾರಿ ನೋಡುವ ಅಂಶಗಳು, ಪ್ರತಿ ಸಾಲಿಗೂ ಕ್ರಮ ಕೈಗೊಳ್ಳುವವರೊಂದಿಗೆ.',
+  'Each area: rounds scheduled, recorded, missed and passed at the first inspection, with fixes still open.': 'ಪ್ರತಿ ಸ್ಥಳ: ನಿಗದಿತ, ದಾಖಲಾದ, ತಪ್ಪಿದ ಮತ್ತು ಮೊದಲ ತಪಾಸಣೆಯಲ್ಲಿ ಉತ್ತೀರ್ಣವಾದ ಸುತ್ತುಗಳು, ಬಾಕಿ ಸರಿಪಡಿಸುವಿಕೆಗಳೊಂದಿಗೆ.',
+  'Rounds in the period; cancelled rounds are not counted.': 'ಅವಧಿಯ ಸುತ್ತುಗಳು; ರದ್ದಾದ ಸುತ್ತುಗಳನ್ನು ಎಣಿಸಿಲ್ಲ.', 'Only the Executive Officer closes a hazard.': 'ಅಪಾಯವನ್ನು ಕಾರ್ಯನಿರ್ವಹಣಾಧಿಕಾರಿ ಮಾತ್ರ ಮುಚ್ಚುತ್ತಾರೆ.',
+  'Payments are simulated; no money moves.': 'ಪಾವತಿಗಳು ಅನುಕರಣೆ; ಹಣ ಚಲಿಸುವುದಿಲ್ಲ.', 'Attendance only.': 'ಹಾಜರಾತಿ ಮಾತ್ರ.', 'Free text and photographs are not in this report.': 'ಈ ವರದಿಯಲ್ಲಿ ಮುಕ್ತ ಪಠ್ಯ ಮತ್ತು ಫೋಟೋಗಳಿಲ್ಲ.',
+  'History of every reopening is kept on the record.': 'ಪ್ರತಿ ಮರುತೆರೆಯುವಿಕೆಯ ಇತಿಹಾಸವನ್ನು ದಾಖಲೆಯಲ್ಲಿ ಇಡಲಾಗಿದೆ.', 'No round is lost: each is moved to a named person.': 'ಯಾವುದೇ ಸುತ್ತು ಕಳೆದುಹೋಗುವುದಿಲ್ಲ: ಪ್ರತಿಯೊಂದನ್ನೂ ಹೆಸರಿಸಿದ ವ್ಯಕ್ತಿಗೆ ವರ್ಗಾಯಿಸಲಾಗುತ್ತದೆ.',
+  'Only lines marked as protective equipment.': 'ರಕ್ಷಣಾ ಸಾಧನ ಎಂದು ಗುರುತಿಸಿದ ಸಾಲುಗಳು ಮಾತ್ರ.', 'No rounds in this period.': 'ಈ ಅವಧಿಯಲ್ಲಿ ಸುತ್ತುಗಳಿಲ್ಲ.', 'No devotee reports in this period.': 'ಈ ಅವಧಿಯಲ್ಲಿ ಭಕ್ತರ ವರದಿಗಳಿಲ್ಲ.',
+  'No shifts in this period.': 'ಈ ಅವಧಿಯಲ್ಲಿ ಪಾಳಿಗಳಿಲ್ಲ.', 'No hazards in this period.': 'ಈ ಅವಧಿಯಲ್ಲಿ ಅಪಾಯಗಳಿಲ್ಲ.', 'No pest problems in this period.': 'ಈ ಅವಧಿಯಲ್ಲಿ ಕೀಟ ಸಮಸ್ಯೆಗಳಿಲ್ಲ.',
+  'No water tests in this period.': 'ಈ ಅವಧಿಯಲ್ಲಿ ನೀರಿನ ಪರೀಕ್ಷೆಗಳಿಲ್ಲ.', 'No waste recorded in this period.': 'ಈ ಅವಧಿಯಲ್ಲಿ ತ್ಯಾಜ್ಯ ದಾಖಲಾಗಿಲ್ಲ.' };
 
 export type PackData = {
   temple: { name: string; registryCode: string }; from: string; to: string; generatedAt: string; today: string; areas: { id: string; code: string; name: string }[];
@@ -111,7 +123,9 @@ export function buildPack(kind: PackKind, d: PackData, who: (id: string) => stri
 }
 
 export const packCsv = (p: Pack) => toCsv([p.columns.map(c => c.label), ...p.rows]);
-export const translatePack = (p: Pack): Pack => ({ ...p, title: packKn[p.title] ?? p.title, columns: p.columns.map(c => ({ ...c, label: packKn[c.label] ?? c.label })), lead: p.kind === 'dashboard' || packKn[p.title] ? p.lead : p.lead });
+// Kannada: the title, column names, labels in the first and role columns, the lead, the note and the empty message when the translation is known; anything not translated stays in English rather than being guessed.
+export const translatePack = (p: Pack): Pack => ({ ...p, title: packKn[p.title] ?? p.title, columns: p.columns.map(c => ({ ...c, label: packKn[c.label] ?? c.label })), lead: packKn[p.lead] ?? p.lead, note: packKn[p.note] ?? p.note, empty: packKn[p.empty] ?? p.empty,
+  rows: p.rows.map(r => r.map(v => packKn[v] ?? v)) });
 export function packTable(p: Pack, attr: string) {
   const cell = (v: string, num?: boolean) => `<td${num ? ' class="n"' : ''}>${escapeHtml(v)}</td>`;
   return p.rows.length ? `<div class="table-wrap"><table class="report-table" ${attr}><thead><tr>${p.columns.map(c => `<th scope="col"${c.num ? ' class="n"' : ''}>${escapeHtml(c.label)}</th>`).join('')}</tr></thead><tbody>` +
