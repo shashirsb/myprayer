@@ -127,9 +127,9 @@ test('frontline My work desks: ready state names the job, a closed module names 
   assert.ok(desk.step.waiting);
   assert.deepEqual(desk.shortcuts.map((s:{note?:string})=>s.note),['Not open yet','Not open yet',undefined]);
   const rooms = {...closed,href:'/temple/accommodation/housekeeping'};
-  const cleaner = rolePlan({role:'housekeeper',setup:[rooms]},['/temple/accommodation/housekeeping','/temple/sanitation']);
+  const cleaner = rolePlan({role:'cleaning-attendant',setup:[rooms]},['/temple/accommodation/housekeeping','/temple/sanitation']);
   assert.equal(cleaner.step.href,'/temple/sanitation');
-  assert.equal(cleaner.step.title,'Cleaning rounds');
+  assert.equal(cleaner.step.title,'Clean your areas');
   const hundi = rolePlan({role:'hundi-counter',rows:[{href:'/temple/hundi',label:'Openings to count',priority:'due',count:2,action:'Count'}]},['/temple/hundi','/temple/hundi/valuables']);
   assert.equal(hundi.step.title,'Openings to count');
   const urgent = rolePlan({role:'kitchen-lead',rows:[{href:'/temple/stores#issues',module:'Stores',label:'Stock ran out',priority:'urgent',count:1,action:'View'}]},['/temple/kitchen','/temple/stores']);

@@ -1623,7 +1623,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           // Cleaning staff, crews and the sanitation supervisor: the desk leads with their own next cleaning step (a fix, a round to clean,
           // an inspection, a late round, or getting started), with the person who acts next (src/sanitation-guide.ts). Leaders keep their plan.
-          if (hospitality && caps.sanitation && !extra.path && !query.has('approvals') && ['housekeeper', 'module-supervisor', 'accommodation-supervisor', 'works-contractor'].includes(active.role)) {
+          if (hospitality && caps.sanitation && !extra.path && !query.has('approvals') && ['cleaning-attendant', 'sanitation-supervisor', 'works-contractor'].includes(active.role)) {
             try {
               const [v, people] = await Promise.all([hospitality.sanitation.overview(session), sanitationPeopleFor(session, active)]);
               const step = sanitationDeskStep(v, people, { round: sanitationRoundUrl, action: sanitationActionUrl, home: '/temple/sanitation' });

@@ -126,9 +126,9 @@ export function whoDoesWhat(P: SanitationPeople) {
   const add = (roles: string[], what: string, max = 3) => { for (const role of roles) for (const p of (P.byRole[role] ?? []).slice(0, max)) { const id = p.id ?? p.login ?? p.name; if (seen.has(id) || p.you) continue; seen.add(id); cards.push(personTile(p.name, what, role)); } };
   add(['sanitation-administrator'], 'Sanitation administrator: adds areas, writes checklists, schedules rounds, adds contractors');
   add(['executive-officer'], 'EO: approves checklists, contractors, bills and payments; hears about late work', 1);
-  add(['module-supervisor', 'accommodation-supervisor'], 'Supervisor: gives rounds to cleaners and inspects what they cleaned');
+  add(['sanitation-supervisor'], 'Supervisor: gives rounds to cleaners and inspects what they cleaned');
   add(['appointed-administrator'], 'Approver: approves cleaning checklists and contractors');
-  add(['housekeeper'], 'Cleaner: cleans a round and ticks each item with photos', 4);
+  add(['cleaning-attendant'], 'Cleaner: cleans a round and ticks each item with photos', 4);
   add(['works-contractor'], 'Contract crew: cleans the rounds given to the crew', 3);
   add(['accountant'], 'Accounts: records contractor bills and pays them', 2);
   add(['finance-approver'], 'Finance approver: approves contractor bills for payment', 2);

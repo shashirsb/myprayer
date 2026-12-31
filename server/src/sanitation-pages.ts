@@ -122,7 +122,7 @@ function setupStops(v: Overview, P: SanitationPeople): SetupStop[] | null {
   const writers = holders(P, P.roles.configure), approvers = holders(P, P.roles.approve, [pending?.draftedBy]), schedulers = holders(P, P.roles.schedule);
   const button = (href: string, text: string, attr: string) => `<a class="button path-action" href="${e(href)}" ${attr}>${e(text)} →</a>`;
   return [
-    { n: 1, title: 'Write the first cleaning checklist', whoRole: P.roles.configure[0] ?? 'module-supervisor', who: writers, mine: v.can.configure,
+    { n: 1, title: 'Write the first cleaning checklist', whoRole: P.roles.configure[0] ?? 'sanitation-supervisor', who: writers, mine: v.can.configure,
       state: anyChecklist ? 'done' : 'now', status: anyChecklist ? 'Written by ' + nameOf(P, v.checklists[v.checklists.length - 1]!.draftedBy) : undefined,
       detail: 'List what a cleaner checks in one place, one line per item, for example “Floor swept and mopped”. Mark items that need a photo or are critical.',
       act: v.can.configure ? button(checklistsUrl, 'Write the checklist', 'data-setup-checklist') : undefined },
@@ -131,11 +131,11 @@ function setupStops(v: Overview, P: SanitationPeople): SetupStop[] | null {
       status: approved ? 'Approved' : pending ? 'Waiting on ' + (approvers[0]?.name ?? 'the approver') : undefined,
       detail: pending ? `“${pending.title}” waits for approval by someone who did not write it. Rounds can use it as soon as it is approved.` : 'Someone who did not write the checklist approves it.',
       act: pending && v.can.approve && pending.draftedBy !== v.personId ? button(checklistUrl(pending.id), 'Check and approve', 'data-setup-approve') : undefined },
-    { n: 3, title: 'Add the first cleaning area', whoRole: P.roles.configure[0] ?? 'module-supervisor', who: writers, mine: v.can.configure,
+    { n: 3, title: 'Add the first cleaning area', whoRole: P.roles.configure[0] ?? 'sanitation-supervisor', who: writers, mine: v.can.configure,
       state: areas ? 'done' : anyChecklist ? 'now' : 'later', status: areas ? v.areas.length + ' area' + (v.areas.length === 1 ? '' : 's') : undefined,
       detail: 'Name a place that is cleaned on a schedule, such as “North prakara”, and pick the checklist it uses.',
       act: v.can.configure ? button(newAreaUrl, 'Add an area', 'data-setup-area') : undefined },
-    { n: 4, title: 'Schedule the first round with a cleaner', whoRole: P.roles.schedule[0] ?? 'module-supervisor', who: schedulers, mine: v.can.schedule,
+    { n: 4, title: 'Schedule the first round with a cleaner', whoRole: P.roles.schedule[0] ?? 'sanitation-supervisor', who: schedulers, mine: v.can.schedule,
       state: v.rounds.length ? 'done' : approved && areas ? 'now' : 'later',
       detail: 'Pick the area, the time and the cleaner. The cleaner sees the round on their desk.',
       act: v.can.schedule && approved && areas ? button(scheduleUrl(), 'Schedule rounds', 'data-setup-schedule') : undefined },
@@ -173,7 +173,7 @@ function newAreaDrawer(v: Overview, c: Choices, P: SanitationPeople = noPeople) 
   const s = v.settings;
   const codes = [...new Set(v.checklists.map(x => x.code))];
   const lead = `<p class="san-lead">A place that is cleaned on a schedule. Give it a short code and a name people know, say where it is, and pick the checklist it uses.</p>`;
-  const body = !v.can.configure ? '<p>Areas are added by ' + e(holders(P, P.roles.configure).map(p => p.name).join(' or ') || roleLabel(P.roles.configure[0] ?? 'module-supervisor')) + '.</p>' : lead + (codes.length ? `<datalist id="san-checklist-codes">${codes.map(x => `<option value="${e(x)}">`).join('')}</datalist>` : '') + form('/v1/sanitation/areas', 'sanitation-area-create', hidden('requestKey', key('area')) +
+  const body = !v.can.configure ? '<p>Areas are added by ' + e(holders(P, P.roles.configure).map(p => p.name).join(' or ') || roleLabel(P.roles.configure[0] ?? 'sanitation-supervisor')) + '.</p>' : lead + (codes.length ? `<datalist id="san-checklist-codes">${codes.map(x => `<option value="${e(x)}">`).join('')}</datalist>` : '') + form('/v1/sanitation/areas', 'sanitation-area-create', hidden('requestKey', key('area')) +
     input('code', 'Short code (letters, digits and dashes, for example PRAKARA-N)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24" placeholder="PRAKARA-N"') + input('name', 'Name people know (for example North prakara)', 'required minlength="3" maxlength="80" placeholder="North prakara"') +
     select('category', 'Category', areaCategoryLabels.filter(([k]) => s.areaCategories.includes(k))) + input('location', 'Where it is in the temple (for example Outer corridor, north side)', 'required minlength="3" maxlength="120" placeholder="Outer corridor, north side"') +
     input('checklistCode', codes.length ? 'Checklist it uses (pick: ' + codes.join(', ') + ')' : 'Checklist code (the code of a checklist you wrote)', 'required pattern="[A-Za-z0-9][A-Za-z0-9\\-]{1,23}" maxlength="24"' + (codes.length ? ' list="san-checklist-codes" value="' + e(codes[0]!) + '"' : '')) +

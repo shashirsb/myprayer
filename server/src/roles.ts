@@ -116,6 +116,12 @@ const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   // service). room.guest.id.reveal: restricted, purpose-bound view of a sealed guest identity number (module 6; pending HX-3).
   'accommodation-supervisor': ['room.booking.read', 'room.block.approve', 'room.charge.dispute', 'room.task.assign', 'room.ready.release', 'room.guest.id.reveal'],
   'housekeeper': ['room.task.read', 'room.task.complete'],
+  // Phase 10 (red team): cleanliness and sanitation has its own two functional roles. The accommodation housekeeper above keeps room work only and
+  // holds no sanitation permission (a person may hold both seats through the normal assignment path). Neither role touches bookings, rooms, heritage
+  // assets or its own financial requests. sanitation.round.inspect is held by the supervisor only (never the cleaner who did the round).
+  'cleaning-attendant': ['sanitation.task.read', 'sanitation.task.perform', 'sanitation.waste.record', 'sanitation.hazard.report', 'sanitation.materials.request'],
+  'sanitation-supervisor': ['sanitation.task.read', 'sanitation.task.perform', 'sanitation.waste.record', 'sanitation.hazard.report', 'sanitation.materials.request',
+    'sanitation.work.assign', 'sanitation.round.inspect', 'sanitation.action.initiate'],
   'kitchen-lead': ['meal.shift.read', 'meal.stock.record', 'meal.fulfil', 'meal.hygiene.record', 'purchase.request.raise'],
   'meal-worker': ['meal.shift.read', 'meal.fulfil'],
   'maintenance-supervisor': ['work.order.assign', 'work.order.read'],
@@ -195,6 +201,7 @@ const escalatedDecisions = ['ticket.reprint.approve', 'admission.exception.appro
 const preparation: Record<string,string[]> = {
   'ticketing-supervisor': ['tariff.read','tariff.propose','ticket.slot.configure'],
   'module-supervisor': ['slot.configure','hospitality.rate.propose'],
+  'sanitation-supervisor': ['slot.configure'],
   // verify.refunds: the appointed administrator gives the first-level refund check (Shashi, 2026-12-14); an EO who also holds this
   // role, or a temple with no other checker, passes the refund straight to the EO (same-person rule).
   'appointed-administrator': ['policy.propose','verify.refunds'],

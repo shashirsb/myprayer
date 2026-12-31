@@ -50,8 +50,8 @@ export async function seedSanitation(store: HospitalityStore, options: Hospitali
   for (const t of temples.slice(0, 2)) {
     const place = { institution: t.id, jurisdiction: t.jurisdiction };
     actors['approver@' + t.jurisdiction] = { personId: people.approver, assignment: { ...as('registry-approver', { institution: state, jurisdiction: t.jurisdiction }), id: 'registry-approver@' + t.jurisdiction }, synthetic: true };
-    for (const [k, person, role] of [['officer', people.officer, 'executive-officer'], ['admin', people.checklistApprover, 'appointed-administrator'], ['supervisor', people.supervisor, 'module-supervisor'],
-      ['inspector', people.inspector, 'module-supervisor'], ['cleaner', people.cleaner, 'housekeeper'], ['cleaner2', people.secondCleaner, 'housekeeper'], ['clerk', people.clerk, 'asset-custodian'],
+    for (const [k, person, role] of [['officer', people.officer, 'executive-officer'], ['admin', people.checklistApprover, 'appointed-administrator'], ['supervisor', people.supervisor, 'sanitation-supervisor'],
+      ['inspector', people.inspector, 'sanitation-supervisor'], ['cleaner', people.cleaner, 'cleaning-attendant'], ['cleaner2', people.secondCleaner, 'cleaning-attendant'], ['clerk', people.clerk, 'asset-custodian'],
       ['maintenance', people.maintenance, 'maintenance-supervisor'], ...(people.accountant ? [['accountant', people.accountant, 'accountant'] as const] : []),
       ...(people.financeApprover ? [['finance', people.financeApprover, 'finance-approver'] as const] : [])] as const) actors[k + '@' + t.id] = { personId: person, assignment: as(role, place), synthetic: true };
     // The contract crew member: a works-contractor assignment bound to the engagement code, linked to the vendor and an active roster entry.

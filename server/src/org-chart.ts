@@ -22,7 +22,7 @@ export const orgModules: readonly ModuleCard[] = [
     creates: ['Menu and coupon types', 'Coupon prices', 'Kitchen stock'], does: ['Cook and record stock', 'Serve coupons'], eo: ['Prices', 'Purchase requests'] },
   { key: 'rituals', label: 'Rituals', icon: 'calendar', adminRole: 'rituals-administrator', workerRoles: ['ritual-worker'],
     creates: ['Ritual calendar', 'Seva slots', 'Deity home booking fees'], does: ['Perform rituals', 'Mark them done'], eo: ['Calendar', 'Fees'] },
-  { key: 'sanitation', label: 'Sanitation', icon: 'spark', adminRole: 'sanitation-administrator', workerRoles: ['housekeeper'],
+  { key: 'sanitation', label: 'Sanitation', icon: 'spark', adminRole: 'sanitation-administrator', workerRoles: ['cleaning-attendant', 'sanitation-supervisor'],
     creates: ['Zones and cleaning rounds', 'Crews', 'Contractor rates'], does: ['Do rounds', 'Report issues'], eo: ['Contractor payments'] },
   { key: 'festivals', label: 'Festivals', icon: 'flag', adminRole: 'festival-administrator', workerRoles: ['volunteer', 'crowd-worker'],
     creates: ['Festival plans', 'Queues', 'Volunteer duties'], does: ['Manage queues', 'Report incidents'], eo: ['Festival plan'] },

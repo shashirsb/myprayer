@@ -85,7 +85,7 @@ test('round lifecycle: record with photos, independent inspection, corrective ac
   await w.ok(x.photo({ purpose: 'corrective', action: minor.id }, x.cleaner.a, 5));
   assert.equal((await w.ok(x.complete(minor.id), 200)).roundStatus, 'reinspection_due');
   // Reinspection: the cleaner who owned and completed the actions cannot reinspect even as a supervisor; the critical item needs a photo.
-  const selfSup = await h.signIn('demo', 'module-supervisor@temple-a');
+  const selfSup = await h.signIn('demo', 'sanitation-supervisor@temple-a');
   assert.equal((await x.reinspect(round, { i2: 'pass', i3: 'pass' }, x.cleaner.a)).status, 403);
   assert.equal((await x.reinspect(round, { i2: 'pass', i3: 'pass' })).json().error, 'photo_required');
   // Sent back: one item not corrected → that action reopens with a new deadline; the round goes back to action_required.
@@ -182,8 +182,8 @@ test('recurring rounds: daily and weekly series within limits, one live round pe
   await w.ok(h.request('/v1/sanitation/rounds/assign', x.supervisor.a, { round: r2.id, assignee: await x.pick('demo-second-cleaner') }), 200);
   assert.deepEqual([(await h.request('/v1/sanitation/round?id=' + r2.id, x.cleaner.a)).status, (await h.request('/v1/sanitation/round?id=' + r2.id, x.cleaner.a)).json().error], [403, 'round_not_assigned']);
   assert.equal((await h.request('/v1/sanitation/round?id=' + r2.id, x.second.a)).status, 200);
-  // Only housekeeping staff can be assigned; a cleaner cannot schedule or assign.
-  assert.equal((await h.request('/v1/sanitation/rounds/assign', x.supervisor.a, { round: r2.id, assignee: 'demo-sanitation-inspector' })).json().error, 'cleaner_not_eligible');
+  // Only cleaning staff (Phase 10: the cleaning-attendant and sanitation-supervisor roles; a maintenance supervisor is not eligible) can be assigned; a cleaner cannot schedule or assign.
+  assert.equal((await h.request('/v1/sanitation/rounds/assign', x.supervisor.a, { round: r2.id, assignee: 'demo-maintenance-supervisor' })).json().error, 'cleaner_not_eligible');
   assert.equal((await x.schedule(a.id, { times: '11:00' }, x.cleaner.a)).status, 403);
   // Late record: a round today at 10:30 due in 15 minutes, with a 30-minute grace (SN-4): recorded at 11:20 it is accepted and marked late.
   const today = await x.once(a.id, { dueMinutes: '15', assignee: await x.pick('demo-second-cleaner') });

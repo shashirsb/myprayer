@@ -242,15 +242,15 @@ export const sanitationPolicy = {
     configure: 'slot.configure',
     // An independent approver of checklist versions (policy approval with a current authority instrument; never the drafter).
     approveChecklist: 'policy.approve',
-    // Sanitation supervisor (module-supervisor): schedules, assigns, cancels, inspects, reinspects and reopens. Housekeeping supervisors
-    // (accommodation-supervisor) also inspect and reinspect (they already inspect room turnover).
-    schedule: 'module.tasks.assign', inspect: ['module.tasks.assign', 'room.task.assign'], reopen: ['module.tasks.assign', 'slot.configure'],
-    // Cleaners: housekeeping staff record the rounds assigned to them and complete corrective actions they own.
-    perform: 'room.task.complete',
+    // Sanitation supervisor (sanitation-supervisor, Phase 10): schedules, assigns, cancels, inspects, reinspects and reopens. Accommodation
+    // supervisors and generic module supervisors no longer hold sanitation powers.
+    schedule: 'sanitation.work.assign', inspect: ['sanitation.round.inspect'], reopen: ['sanitation.work.assign', 'slot.configure'],
+    // Cleaners (cleaning-attendant): record the rounds assigned to them and complete corrective actions they own.
+    perform: 'sanitation.task.perform',
     // Corrective-action owners may be cleaners, supervisors or the maintenance supervisor (repairs through a work order).
-    owner: ['room.task.complete', 'module.tasks.assign', 'room.task.assign', 'work.order.assign'],
-    read: ['module.tasks.assign', 'module.tasks.read', 'room.task.assign', 'slot.configure', 'temple.operations.read', 'audit.read'],
-    assigned: ['room.task.read', 'room.task.complete', 'work.order.assign', 'work.order.submit'],
+    owner: ['sanitation.task.perform', 'sanitation.work.assign', 'work.order.assign'],
+    read: ['sanitation.work.assign', 'slot.configure', 'temple.operations.read', 'audit.read'],
+    assigned: ['sanitation.task.read', 'sanitation.task.perform', 'work.order.assign', 'work.order.submit'],
     // Contractor crew members (works-contractor, bound to an engagement) record the rounds assigned to them (module 8's contractor permission).
     crewPerform: 'work.order.submit',
     // Invoices and payouts (SN-14): accounts staff record and release; a finance approver with a limit approves.

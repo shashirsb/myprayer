@@ -90,7 +90,7 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
     ['executive-officer','ticketing-administrator'],['catalogue-reviewer'],['ticketing-supervisor','ticketing-administrator'],
   ]);
   assert.deepEqual(describeRoles('group','Rate',menus,active)!.steps.map(s=>s.roles),[['module-supervisor','accommodation-administrator','prasada-administrator',
-    'sanitation-administrator','festival-administrator','amenities-administrator','institutions-administrator'],['executive-officer']]);
+    'festival-administrator','amenities-administrator','institutions-administrator'],['executive-officer']]);
   for (const permission of ['tariff.approve','policy.approve','purchase.request.approve','estate.lease.approve',
     'refund.approve','adjustment.approve','contract.payment.approve','staff.assignment.approve']) {
     // Temple side: only the Executive Officer. Ministry side: the district Deputy Commissioner approves first hires (rule SA-1) only.

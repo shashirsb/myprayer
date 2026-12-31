@@ -55,7 +55,7 @@ test('Ministry oversight is read only and jurisdiction scoped: counts per temple
   x.ministry1 = await h.signIn('demo', 'jurisdiction-reviewer@state@dist-1');
   x.ministry2 = await h.signIn('demo', 'jurisdiction-reviewer@state@dist-2');
   x.state = await h.signIn('demo', 'state-oversight-reader@state');
-  x.supervisor.a = await h.signIn('demo-sanitation-supervisor', 'module-supervisor@temple-a');
+  x.supervisor.a = await h.signIn('demo-sanitation-supervisor', 'sanitation-supervisor@temple-a');
   const v = await w.ok(h.request('/v1/ministry/sanitation', x.ministry1), 200);
   const rowA = v.rows.find((r: { temple: { id: string } }) => r.temple.id === x.t('a'));
   const rowB = v.rows.find((r: { temple: { id: string } }) => r.temple.id === x.t('b'));
@@ -161,7 +161,7 @@ test('overdue rounds, inspections and actions escalate once per level to supervi
   assert.deepEqual(await sweep(), { rounds: 0, actions: 1 });
   assert.equal((await h.hospitalityStore.get('sanitationActions', r.actions[0].id))!.escalation!.level, 1);
   // SMS copies go through the local delivery adapter (shared with module 11) with retries; nothing leaves the process.
-  const supervisor = await h.signIn('demo-sanitation-supervisor', 'module-supervisor@temple-a');
+  const supervisor = await h.signIn('demo-sanitation-supervisor', 'sanitation-supervisor@temple-a');
   const log = (await w.ok(h.request('/v1/sanitation/notifications', supervisor), 200)).log as { channel: string; status: string; kind: string }[];
   assert.ok(log.some(n => n.channel === 'sms'));
   await h.hospitality.rituals.sweep();

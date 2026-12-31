@@ -27,7 +27,7 @@ export const moduleAdministrators: Readonly<Record<string, ModuleAdministrator>>
     add: ['room.booking.write', 'room.checkin', 'room.checkout', 'room.task.read'] },
   'prasada-administrator': { module: 'prasada', label: 'Prasada administrator', from: ['module-supervisor', 'kitchen-lead'] },
   'rituals-administrator': { module: 'rituals', label: 'Rituals administrator', from: ['ritual-lead'], add: ['slot.configure', 'module.tasks.read', 'module.tasks.assign'] },
-  'sanitation-administrator': { module: 'sanitation', label: 'Sanitation administrator', from: ['module-supervisor'], add: ['room.task.assign', 'room.task.read'] },
+  'sanitation-administrator': { module: 'sanitation', label: 'Sanitation administrator', from: ['sanitation-supervisor'] },
   'festival-administrator': { module: 'festivals', label: 'Festival administrator', from: ['module-supervisor'], add: ['queue.task.read', 'incident.report'] },
   'amenities-administrator': { module: 'amenities', label: 'Amenities administrator', from: ['module-supervisor'] },
   'grievance-administrator': { module: 'grievances', label: 'Grievance administrator', from: ['grievance-officer', 'helpdesk-operator'] },

@@ -22,11 +22,11 @@ export async function sanitationWorld() {
   const selfDrafter = drafter, selfDraftApprover = await h.signIn(demoModuleAdmin, approvingSeat);
   const approver = w.rateApprover;                                                     // appointed-administrator at A and B (another person)
   const selfApprover = w.selfRateApprover;                                             // demo-operator as appointed-administrator (the drafter)
-  const supervisor = { a: await h.signIn(demoSanitationSupervisor, 'module-supervisor@temple-a'), b: await h.signIn(demoSanitationSupervisor, 'module-supervisor@temple-b') };
-  const inspector = { a: await h.signIn(demoSanitationInspector, 'module-supervisor@temple-a'), b: await h.signIn(demoSanitationInspector, 'module-supervisor@temple-b') };
+  const supervisor = { a: await h.signIn(demoSanitationSupervisor, 'sanitation-supervisor@temple-a'), b: await h.signIn(demoSanitationSupervisor, 'sanitation-supervisor@temple-b') };
+  const inspector = { a: await h.signIn(demoSanitationInspector, 'sanitation-supervisor@temple-a'), b: await h.signIn(demoSanitationInspector, 'sanitation-supervisor@temple-b') };
   w.minute();
-  const cleaner = { a: await h.signIn(demoCleaner, 'housekeeper@temple-a'), b: await h.signIn(demoCleaner, 'housekeeper@temple-b') };
-  const second = { a: await h.signIn(demoSecondCleaner, 'housekeeper@temple-a'), b: await h.signIn(demoSecondCleaner, 'housekeeper@temple-b') };
+  const cleaner = { a: await h.signIn(demoCleaner, 'cleaning-attendant@temple-a'), b: await h.signIn(demoCleaner, 'cleaning-attendant@temple-b') };
+  const second = { a: await h.signIn(demoSecondCleaner, 'cleaning-attendant@temple-a'), b: await h.signIn(demoSecondCleaner, 'cleaning-attendant@temple-b') };
   const maintenance = await h.signIn(demoMaintenanceSupervisor, 'maintenance-supervisor@temple-a');
   w.minute();
   const worker = await h.signIn(demoLogin, 'maintenance-worker@temple-a');
@@ -37,7 +37,7 @@ export async function sanitationWorld() {
   w.minute();
   const state = await h.signIn(demoLogin, 'state-oversight-reader@state');
   const ruleDecider = await h.signIn(demoLogin, 'registry-approver@state');
-  const accSupervisor = w.supervisor;                                                  // demo-accommodation-supervisor (room.task.assign): may inspect
+  const accSupervisor = inspector.a;                                                   // Phase 10: the accommodation supervisor no longer inspects sanitation; this is a second sanitation supervisor
   const t = (x: T) => w.temple(x);
   const ok = w.ok;
   const minutes = (n: number) => h.advance(n * 60_000);

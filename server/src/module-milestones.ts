@@ -90,7 +90,7 @@ export const moduleHome: Record<string, string> = {
 // The people who do the module's daily work (the staff milestone). Oversight is answered by the executive officer; it has none.
 const baseWorkingRoles: Record<string, string[]> = {
   accommodation: ['accommodation-worker', 'accommodation-supervisor', 'housekeeper'], prasada: ['kitchen-lead', 'meal-worker'],
-  grievances: ['helpdesk-operator', 'grievance-officer'], rituals: ['ritual-lead', 'ritual-worker'], sanitation: ['module-supervisor'],
+  grievances: ['helpdesk-operator', 'grievance-officer'], rituals: ['ritual-lead', 'ritual-worker'], sanitation: ['sanitation-supervisor'],
   festivals: ['module-supervisor', 'crowd-worker'], governance: ['committee-member', 'committee-chair'], amenities: ['module-supervisor'],
   heritage: ['asset-custodian', 'asset-valuer'], tenders: ['procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner'],
   estate: ['asset-custodian', 'accountant'], procurement: ['accountant', 'finance-approver'], maintenance: ['maintenance-supervisor', 'works-contractor'],

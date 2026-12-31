@@ -320,7 +320,7 @@ export function closeModules(nav: NavGroup[], closed: Set<string>, hide = false)
   });
 }
 // Frontline roles whose home is a single "My work" desk (assets/staff/journeys.js roleDesks). Classic view stays available.
-export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housekeeper', 'accommodation-worker', 'kitchen-lead', 'meal-worker', 'donation-counter-worker', 'hundi-counter',
+export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housekeeper', 'cleaning-attendant', 'sanitation-supervisor', 'accommodation-worker', 'kitchen-lead', 'meal-worker', 'donation-counter-worker', 'hundi-counter',
   'ritual-lead', 'ritual-worker', 'helpdesk-operator', 'grievance-officer', 'crowd-worker', 'volunteer', 'maintenance-supervisor', 'maintenance-worker', 'works-contractor', 'accommodation-supervisor', 'asset-custodian',
   'accountant', 'finance-approver', 'procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner', 'works-certifier', 'asset-valuer', 'access-administrator', 'grant-approver', 'photo-enrollment-operator', 'device-support', 'module-supervisor', 'vendor-roster-sponsor', 'temple-sponsor',
   'executive-officer', 'appointed-administrator', 'committee-member', 'committee-chair', 'trustee', 'auditor']);

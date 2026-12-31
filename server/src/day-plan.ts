@@ -52,7 +52,7 @@ const focus: Record<string, string[]> = {
   cashier: ['counter','funds'], 'ticketing-supervisor': ['counter','eticketing','devices'], 'print-operator': ['counter'],
   'gate-verifier': ['gate'], 'donation-counter-worker': ['funds'], 'hundi-counter': ['funds'],
   'accommodation-worker': ['accommodation'], 'accommodation-supervisor': ['accommodation','housekeeping'],
-  housekeeper: ['housekeeping','accommodation'], 'meal-worker': ['prasada'], 'kitchen-lead': ['kitchen','prasada'],
+  housekeeper: ['housekeeping','accommodation'], 'cleaning-attendant': ['sanitation'], 'sanitation-supervisor': ['sanitation'], 'meal-worker': ['prasada'], 'kitchen-lead': ['kitchen','prasada'],
   'helpdesk-operator': ['grievances','devotee'], 'grievance-officer': ['grievances'],
   'ritual-worker': ['rituals','heritage'], 'ritual-lead': ['rituals','heritage'],
   'asset-custodian': ['assets','heritage'], 'procurement-officer': ['stores','procurement','tenders'],

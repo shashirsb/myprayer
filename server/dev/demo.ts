@@ -335,10 +335,10 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const secondContractor = contractor(demoSecondContractor, 'Synthetic Civil Works', 'syn-wo-civil');
   const priest = persona(demoPriest, 'ritual-worker');
   const secondPriest = persona(demoSecondPriest, 'ritual-worker');
-  const sanitationSupervisor = persona(demoSanitationSupervisor, 'module-supervisor');
-  const sanitationInspector = persona(demoSanitationInspector, 'module-supervisor');
-  const cleaner = persona(demoCleaner, 'housekeeper');
-  const secondCleaner = persona(demoSecondCleaner, 'housekeeper');
+  const sanitationSupervisor = persona(demoSanitationSupervisor, 'sanitation-supervisor');
+  const sanitationInspector = persona(demoSanitationInspector, 'sanitation-supervisor');
+  const cleaner = persona(demoCleaner, 'cleaning-attendant');
+  const secondCleaner = persona(demoSecondCleaner, 'cleaning-attendant');
   const festivalControl = persona(demoFestivalControl, 'module-supervisor');
   const institutionSupervisor = persona(demoInstitutionSupervisor, 'module-supervisor');
   const marshal = persona(demoMarshal, 'crowd-worker');

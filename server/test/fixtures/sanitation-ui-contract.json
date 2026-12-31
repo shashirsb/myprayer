@@ -561,9 +561,12 @@
        "type": "select",
        "choices": [
         "",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -653,9 +656,12 @@
        "type": "select",
        "choices": [
         "",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -730,38 +736,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i2": {
@@ -777,38 +764,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i3": {
@@ -833,38 +801,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i4": {
@@ -889,38 +838,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -1087,9 +1017,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -1151,9 +1084,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -1215,9 +1151,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -1336,38 +1275,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i2": {
@@ -1383,38 +1303,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i3": {
@@ -1439,38 +1340,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i4": {
@@ -1495,38 +1377,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -1562,9 +1425,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -1632,38 +1498,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -1704,38 +1551,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -1795,38 +1623,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -2431,38 +2240,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -5217,38 +5007,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -8064,9 +7835,12 @@
        "type": "select",
        "choices": [
         "",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -8156,9 +7930,12 @@
        "type": "select",
        "choices": [
         "",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -8233,38 +8010,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i2": {
@@ -8280,38 +8038,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i3": {
@@ -8336,38 +8075,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i4": {
@@ -8392,38 +8112,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -8590,9 +8291,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -8654,9 +8358,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -8718,9 +8425,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -8839,38 +8549,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i2": {
@@ -8886,38 +8577,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i3": {
@@ -8942,38 +8614,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i4": {
@@ -8998,38 +8651,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -9065,9 +8699,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -9135,38 +8772,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -9207,38 +8825,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -9298,38 +8897,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -10255,9 +9835,12 @@
        "type": "select",
        "choices": [
         "",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -10347,9 +9930,12 @@
        "type": "select",
        "choices": [
         "",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -10424,38 +10010,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i2": {
@@ -10471,38 +10038,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i3": {
@@ -10527,38 +10075,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i4": {
@@ -10583,38 +10112,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -10781,9 +10291,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -10845,9 +10358,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -10909,9 +10425,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -11030,38 +10549,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i2": {
@@ -11077,38 +10577,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i3": {
@@ -11133,38 +10614,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i4": {
@@ -11189,38 +10651,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -11256,9 +10699,12 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-operator|housekeeper@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
         "demo-crew-1|works-contractor@temple-a",
         "demo-crew-2|works-contractor@temple-a"
        ]
@@ -11326,38 +10772,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -11398,38 +10825,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -11489,38 +10897,19 @@
        "type": "select",
        "required": true,
        "choices": [
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -12190,6 +11579,7 @@
     "/temple/sanitation/rounds/{rReopen}",
     "/temple/sanitation/rounds/{rRepair}",
     "/temple/sanitation/rounds/{rSub}",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/sensors",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
@@ -12207,6 +11597,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12226,6 +11617,8 @@
     "/temple/sanitation/rounds/{rLate}",
     "/temple/sanitation/rounds/{rReopen}",
     "/temple/sanitation/rounds/{rSub}",
+    "/temple/sanitation/schedule",
+    "/temple/sanitation/schedule?area={area toilets}",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12244,6 +11637,8 @@
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{rFix}",
     "/temple/sanitation/rounds/{rOther}",
+    "/temple/sanitation/schedule",
+    "/temple/sanitation/schedule?area={area guest block}",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12262,6 +11657,8 @@
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{rCancel}",
     "/temple/sanitation/rounds/{rRepair}",
+    "/temple/sanitation/schedule",
+    "/temple/sanitation/schedule?area={area water}",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12278,6 +11675,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12298,6 +11696,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12316,6 +11715,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12334,6 +11734,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12351,6 +11752,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12368,13 +11770,92 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/schedule": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/rounds",
+     "method": "post",
+     "fixed": {
+      "requestKey": "sch-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "times": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*"
+      },
+      "dueMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,4}",
+       "inputmode": "numeric"
+      },
+      "area": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{area guest block}",
+        "{area grounds}",
+        "{area kitchen}",
+        "{area toilets}",
+        "{area water}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly"
+       ]
+      },
+      "assignee": {
+       "type": "select",
+       "choices": [
+        "",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
+        "demo-crew-1|works-contractor@temple-a",
+        "demo-crew-2|works-contractor@temple-a"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -12384,13 +11865,92 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/schedule?area={area toilets}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/rounds",
+     "method": "post",
+     "fixed": {
+      "requestKey": "sch-{key}"
+     },
+     "fields": {
+      "date": {
+       "type": "date",
+       "required": true,
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "until": {
+       "type": "date",
+       "min": "{day}",
+       "max": "{day}"
+      },
+      "weekdays[]": {
+       "type": "checkbox",
+       "choices": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "0"
+       ]
+      },
+      "times": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*"
+      },
+      "dueMinutes": {
+       "type": "text",
+       "required": true,
+       "pattern": "\\d{1,4}",
+       "inputmode": "numeric"
+      },
+      "area": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "{area guest block}",
+        "{area grounds}",
+        "{area kitchen}",
+        "{area toilets}",
+        "{area water}"
+       ]
+      },
+      "repeat": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "once",
+        "daily",
+        "weekly"
+       ]
+      },
+      "assignee": {
+       "type": "select",
+       "choices": [
+        "",
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
+        "demo-crew-1|works-contractor@temple-a",
+        "demo-crew-2|works-contractor@temple-a"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -12400,6 +11960,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12457,38 +12018,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i2": {
@@ -12504,38 +12046,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i3": {
@@ -12560,38 +12083,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i4": {
@@ -12616,38 +12120,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -12664,6 +12149,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12682,6 +12168,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12728,13 +12215,41 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/rounds/{rClosed}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/rounds/reopen",
+     "method": "post",
+     "fixed": {
+      "round": "{rClosed}",
+      "requestKey": "reo-{key}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "10",
+       "maxlength": "300"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "devotee-complaint",
+        "later-finding",
+        "audit-finding",
+        "other"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -12746,6 +12261,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12764,13 +12280,63 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/rounds/{rLate}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/rounds/assign",
+     "method": "post",
+     "fixed": {
+      "round": "{rLate}"
+     },
+     "fields": {
+      "assignee": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
+        "demo-crew-1|works-contractor@temple-a",
+        "demo-crew-2|works-contractor@temple-a"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/sanitation/rounds/cancel",
+     "method": "post",
+     "fixed": {
+      "round": "{rLate}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "area-closed",
+        "scheduled-in-error",
+        "festival-change",
+        "other"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -12781,13 +12347,63 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/rounds/{rLater}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/rounds/assign",
+     "method": "post",
+     "fixed": {
+      "round": "{rLater}"
+     },
+     "fields": {
+      "assignee": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
+        "demo-crew-1|works-contractor@temple-a",
+        "demo-crew-2|works-contractor@temple-a"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/sanitation/rounds/cancel",
+     "method": "post",
+     "fixed": {
+      "round": "{rLater}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "area-closed",
+        "scheduled-in-error",
+        "festival-change",
+        "other"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -12798,13 +12414,63 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/rounds/{rFree}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/rounds/assign",
+     "method": "post",
+     "fixed": {
+      "round": "{rFree}"
+     },
+     "fields": {
+      "assignee": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
+        "demo-crew-1|works-contractor@temple-a",
+        "demo-crew-2|works-contractor@temple-a"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/sanitation/rounds/cancel",
+     "method": "post",
+     "fixed": {
+      "round": "{rFree}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "area-closed",
+        "scheduled-in-error",
+        "festival-change",
+        "other"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -12815,6 +12481,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12832,6 +12499,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -12889,38 +12557,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i2": {
@@ -12936,38 +12585,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i3": {
@@ -12992,38 +12622,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       },
       "result.i4": {
@@ -13048,38 +12659,19 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-a",
-        "demo-amenity-supervisor|module-supervisor@temple-a",
-        "demo-cleaner|housekeeper@temple-a",
-        "demo-festival-control|module-supervisor@temple-a",
-        "demo-institution-supervisor|module-supervisor@temple-a",
+        "demo-cleaner|cleaning-attendant@temple-a",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
-        "demo-module-admin|accommodation-administrator@temple-a",
-        "demo-module-admin|prasada-administrator@temple-a",
-        "demo-module-admin|rituals-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@temple-a",
-        "demo-module-admin|festival-administrator@temple-a",
-        "demo-module-admin|amenities-administrator@temple-a",
         "demo-module-admin|maintenance-administrator@temple-a",
-        "demo-module-admin|staff-administrator@temple-a",
-        "demo-module-admin|institutions-administrator@temple-a",
         "demo-module-admin|sanitation-administrator@final",
-        "demo-operator|module-supervisor@temple-a",
-        "demo-operator|accommodation-supervisor@temple-a",
-        "demo-operator|housekeeper@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
         "demo-operator|maintenance-supervisor@temple-a",
-        "demo-operator|accommodation-administrator@temple-a",
-        "demo-operator|prasada-administrator@temple-a",
-        "demo-operator|rituals-administrator@temple-a",
         "demo-operator|sanitation-administrator@temple-a",
-        "demo-operator|festival-administrator@temple-a",
-        "demo-operator|amenities-administrator@temple-a",
         "demo-operator|maintenance-administrator@temple-a",
-        "demo-operator|staff-administrator@temple-a",
-        "demo-operator|institutions-administrator@temple-a",
-        "demo-sanitation-inspector|module-supervisor@temple-a",
-        "demo-sanitation-supervisor|module-supervisor@temple-a",
-        "demo-second-cleaner|housekeeper@temple-a"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
        ]
       }
      }
@@ -13096,13 +12688,63 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/rounds/{rOther}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/rounds/assign",
+     "method": "post",
+     "fixed": {
+      "round": "{rOther}"
+     },
+     "fields": {
+      "assignee": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a",
+        "demo-crew-1|works-contractor@temple-a",
+        "demo-crew-2|works-contractor@temple-a"
+       ]
+      }
+     }
+    },
+    {
+     "action": "/v1/sanitation/rounds/cancel",
+     "method": "post",
+     "fixed": {
+      "round": "{rOther}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "category": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "area-closed",
+        "scheduled-in-error",
+        "festival-change",
+        "other"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -13113,13 +12755,49 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/actions/{fix open critical}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/actions/reassign",
+     "method": "post",
+     "fixed": {
+      "action": "{fix open critical}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "owner": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-module-admin|maintenance-administrator@temple-a",
+        "demo-module-admin|sanitation-administrator@final",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
+        "demo-operator|maintenance-supervisor@temple-a",
+        "demo-operator|sanitation-administrator@temple-a",
+        "demo-operator|maintenance-administrator@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -13130,13 +12808,49 @@
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{rFix}",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/actions/{fix open minor}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/actions/reassign",
+     "method": "post",
+     "fixed": {
+      "action": "{fix open minor}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "owner": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-module-admin|maintenance-administrator@temple-a",
+        "demo-module-admin|sanitation-administrator@final",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
+        "demo-operator|maintenance-supervisor@temple-a",
+        "demo-operator|sanitation-administrator@temple-a",
+        "demo-operator|maintenance-administrator@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -13147,6 +12861,7 @@
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{rFix}",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13165,13 +12880,49 @@
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{rDone}",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/actions/{fix repair}": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/actions/reassign",
+     "method": "post",
+     "fixed": {
+      "action": "{fix repair}"
+     },
+     "fields": {
+      "reason": {
+       "type": "text",
+       "required": true,
+       "minlength": "5",
+       "maxlength": "250"
+      },
+      "owner": {
+       "type": "select",
+       "required": true,
+       "choices": [
+        "demo-cleaner|cleaning-attendant@temple-a",
+        "demo-maintenance-supervisor|maintenance-supervisor@temple-a",
+        "demo-module-admin|sanitation-administrator@temple-a",
+        "demo-module-admin|maintenance-administrator@temple-a",
+        "demo-module-admin|sanitation-administrator@final",
+        "demo-operator|cleaning-attendant@temple-a",
+        "demo-operator|sanitation-supervisor@temple-a",
+        "demo-operator|maintenance-supervisor@temple-a",
+        "demo-operator|sanitation-administrator@temple-a",
+        "demo-operator|maintenance-administrator@temple-a",
+        "demo-sanitation-inspector|sanitation-supervisor@temple-a",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-a",
+        "demo-second-cleaner|cleaning-attendant@temple-a"
+       ]
+      }
+     }
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -13182,13 +12933,167 @@
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{rRepair}",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
   },
   "/temple/sanitation/notifications": {
    "status": 200,
-   "forms": [],
+   "forms": [
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    },
+    {
+     "action": "/v1/sanitation/notifications/read",
+     "method": "post",
+     "fixed": {
+      "notification": "{id}"
+     },
+     "fields": {}
+    }
+   ],
    "links": [
     "/temple/sanitation",
     "/temple/sanitation/actions",
@@ -13198,6 +13103,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13214,6 +13120,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13236,6 +13143,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13256,6 +13164,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13272,6 +13181,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13288,6 +13198,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13304,6 +13215,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13320,6 +13232,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13336,6 +13249,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13352,6 +13266,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation/stock/{item brooms}",
     "/temple/sanitation/stock/{item phenyl}",
@@ -13370,6 +13285,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13386,6 +13302,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13402,6 +13319,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/sensors/{sensor breached}",
     "/temple/sanitation/sensors/{sensor quiet}",
     "/temple/sanitation/stock",
@@ -13446,6 +13364,7 @@
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
     "/temple/sanitation/rounds/{id}",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13487,6 +13406,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13518,6 +13438,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13547,6 +13468,7 @@
     "/temple/sanitation/rounds/{rRepair}",
     "/temple/sanitation/rounds/{rSub}",
     "/temple/sanitation/rounds?from={day}",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13567,6 +13489,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13583,6 +13506,7 @@
     "/temple/sanitation/notifications",
     "/temple/sanitation/report",
     "/temple/sanitation/rounds",
+    "/temple/sanitation/schedule",
     "/temple/sanitation/stock",
     "/temple/sanitation?milestones=1"
    ]
@@ -13623,6 +13547,7 @@
    "/temple/sanitation/notifications",
    "/temple/sanitation/report",
    "/temple/sanitation/rounds",
+   "/temple/sanitation/schedule",
    "/temple/sanitation/stock"
   ]
  },
@@ -17432,37 +17357,18 @@
        "type": "select",
        "choices": [
         "",
-        "demo-accommodation-supervisor|accommodation-supervisor@temple-b",
-        "demo-amenity-supervisor|module-supervisor@temple-b",
-        "demo-cleaner|housekeeper@temple-b",
-        "demo-festival-control|module-supervisor@temple-b",
-        "demo-institution-supervisor|module-supervisor@temple-b",
+        "demo-cleaner|cleaning-attendant@temple-b",
         "demo-maintenance-supervisor|maintenance-supervisor@temple-b",
-        "demo-module-admin|accommodation-administrator@temple-b",
-        "demo-module-admin|prasada-administrator@temple-b",
-        "demo-module-admin|rituals-administrator@temple-b",
         "demo-module-admin|sanitation-administrator@temple-b",
-        "demo-module-admin|festival-administrator@temple-b",
-        "demo-module-admin|amenities-administrator@temple-b",
         "demo-module-admin|maintenance-administrator@temple-b",
-        "demo-module-admin|staff-administrator@temple-b",
-        "demo-module-admin|institutions-administrator@temple-b",
-        "demo-operator|module-supervisor@temple-b",
-        "demo-operator|accommodation-supervisor@temple-b",
-        "demo-operator|housekeeper@temple-b",
+        "demo-operator|cleaning-attendant@temple-b",
+        "demo-operator|sanitation-supervisor@temple-b",
         "demo-operator|maintenance-supervisor@temple-b",
-        "demo-operator|accommodation-administrator@temple-b",
-        "demo-operator|prasada-administrator@temple-b",
-        "demo-operator|rituals-administrator@temple-b",
         "demo-operator|sanitation-administrator@temple-b",
-        "demo-operator|festival-administrator@temple-b",
-        "demo-operator|amenities-administrator@temple-b",
         "demo-operator|maintenance-administrator@temple-b",
-        "demo-operator|staff-administrator@temple-b",
-        "demo-operator|institutions-administrator@temple-b",
-        "demo-sanitation-inspector|module-supervisor@temple-b",
-        "demo-sanitation-supervisor|module-supervisor@temple-b",
-        "demo-second-cleaner|housekeeper@temple-b"
+        "demo-sanitation-inspector|sanitation-supervisor@temple-b",
+        "demo-sanitation-supervisor|sanitation-supervisor@temple-b",
+        "demo-second-cleaner|cleaning-attendant@temple-b"
        ]
       }
      }
