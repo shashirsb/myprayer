@@ -3,8 +3,10 @@
 import { launch, as, text, wait, mkCheck, go, errs, finish10, shot as shot0, api, key, mongo, uploadPhoto, nextSlot } from './lib10.mjs';
 const check = mkCheck('p10j7'); const shot = (p, n) => shot0(p, 'p10j7-' + n);
 const b = await launch(); let eo = await as(b, 'eo', errs), sup = await as(b, 'supervisor', errs), att = await as(b, 'attendant', errs);
-const { c, db } = await mongo(); const room = await db.collection('accommodation_rooms').findOne({ institution: 'kar-tm999001', sanitationHold: { $exists: false } });
-check('A0 the golden has a guest room from Phase 5', !!room, 'none');
+const { c, db } = await mongo(); let room = await db.collection('accommodation_rooms').findOne({ institution: 'kar-tm999001', sanitationHold: { $exists: false } });
+if (!room) { // the golden keeps no guest rooms (Phase 5 rooms live on its disposable temples): one synthetic room is seeded for the hold check
+  const at = new Date().toISOString(); room = { id: crypto.randomUUID(), institution: 'kar-tm999001', jurisdiction: 'mysuru', roomTypeId: 'syn-room-type', roomTypeName: 'Synthetic guest room', label: 'P10-' + key('x').slice(-4).toUpperCase(), status: 'ready', version: 1, history: [], createdBy: 'syn-p10-seed', createdAt: at, synthetic: true }; await db.collection('accommodation_rooms').insertOne({ ...room }); }
+check('A0 a guest room is available for the hold check (seeded when the golden has none)', !!room, 'none');
 const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); const ch = await api(sup, '/v1/sanitation/choices'); const sav = ch.json.cleaners.find(x => x.personId === 'syn-savitha-poojary'); const tok = sav.personId + '|' + sav.assignmentId;
 // the cleaner has no accommodation or heritage authority
 const acc = await api(att, '/v1/accommodation/rooms', { roomType: 'x', label: 'P10-intruder' }); check('B1 the Cleaning Attendant cannot register or change guest rooms', acc.status === 403, JSON.stringify(acc).slice(0, 160));
