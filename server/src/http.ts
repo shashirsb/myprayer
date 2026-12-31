@@ -2443,7 +2443,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // Pre-GCP batch 7 temple pages (src/extra-http.ts).
         if (hospitality) {
           const file = await extraTempleFile(hospitality, session, path, query);
-          if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': file.disposition ?? (file.filename ? `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, '-')}"` : 'inline'), 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }); return res.end(file.body); }
+          if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': file.disposition ?? (file.filename ? `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, '-')}"` : 'inline'), 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': file.type.startsWith('text/html') ? "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; script-src 'self'; frame-ancestors 'none'" : "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }); return res.end(file.body); }
           // Module 8 lifecycle pages name people (src/assets-path.ts); same page and checks as through extraTemplePage, with the roster lookup.
           if (a === 'assets' && b === 'lifecycle' && !(c === 'tags' && d?.endsWith('.svg'))) {
             const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));

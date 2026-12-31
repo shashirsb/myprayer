@@ -30,6 +30,7 @@ const unk = await csvOf(eo, q('nothing', '&format=csv')); check('B6 an unknown r
 let pdfs = 0;
 for (const k of kinds) for (const lang of ['en', 'kn']) {
   const pg = await b.newPage(); await pg.setCookie(...await eo.cookies()); await pg.goto(base + q(k, '&format=print' + (lang === 'kn' ? '&lang=kn' : '')), { waitUntil: 'load' }); await wait(500);
+  { const ok = await pg.evaluate(() => { const sh = [...document.styleSheets].find(x => /report-print/.test(x.href ?? '')); const img = document.querySelector('header img'); return { css: !!sh && sh.cssRules.length > 0, logo: !!img && img.complete && img.naturalWidth > 0 }; }); check(`C0 the ${k} ${lang} print page loads its print style and the temple logo`, ok.css && ok.logo, JSON.stringify(ok)); }
   if (lang === 'kn' && k === 'rounds') { const kt = await pg.evaluate(() => document.body.innerText); check('C1 the Kannada print page carries Kannada labels', /[\u0C80-\u0CFF]{3,}/.test(kt), kt.slice(0, 200)); }
   await pg.pdf({ path: OUT10 + `pdf/sanitation-${k}-${lang}.pdf`, format: 'A4', printBackground: true, margin: { top: '12mm', bottom: '14mm', left: '10mm', right: '10mm' } }); pdfs++; await pg.close();
 }
