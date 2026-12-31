@@ -1,0 +1,4 @@
+# Files Phase 10 expects to modify
+Sanitation-owned: server/src/sanitation*.ts; new sanitation-complaints.ts, sanitation-attendance.ts, sanitation-waste.ts; server/test/sanitation-*.test.ts; server/dev/red-team/phase10/**; red-team/phase10/**.
+Shared (additive): server/src/roles.ts, module-catalogue.ts, module-administrators.ts, module-approvers.ts, http.ts or hospitality-http.ts, hospitality-store.ts, reports.ts, reports-pages.ts, reports-pdf.ts, workload.ts, day-plan.ts, role-view.ts, org-chart.ts, ministry.ts, ministry-admin.ts, layout.ts (menu only), red-team/DEPARTMENTAL-DECISIONS.md (append DD-300..DD-349), possibly server/Dockerfile and assets if new public page assets are added.
+Not modified: red-team/{README.md,lib.sh,start.sh,stop.sh,reset.sh,tls-proxy.mjs}, server/dev/red-team/stack.ts, verify-clean.mjs, discard-disposable.mjs, phase0..phase9 folders.
