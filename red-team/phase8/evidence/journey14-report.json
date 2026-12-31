@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-30T18:09:56.479Z",
+ "ranAt": "2026-12-31T06:07:24.841Z",
  "results": [
   {
    "name": "A1 the shared employee gets the temple selector listing Seven and Eight",
@@ -151,8 +151,8 @@
   "409 https://localhost:8232/v1/rituals/assign",
   "409 https://localhost:8232/v1/rituals/occurrences",
   "409 https://localhost:8232/v1/deity-visits/deities",
-  "403 https://localhost:8232/v1/rituals/occurrence?id=12d8508f-e42b-48c8-b25d-823008060e6f",
-  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=12d8508f-e42b-48c8-b25d-823008060e6f",
+  "403 https://localhost:8232/v1/rituals/occurrence?id=abb2e29d-e0f9-4e3b-b742-5d05676db5d0",
+  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=abb2e29d-e0f9-4e3b-b742-5d05676db5d0",
   "403 https://localhost:8232/v1/rituals/stage",
   "403 https://localhost:8232/v1/rituals/assign",
   "403 https://localhost:8232/v1/rituals/cancel",
@@ -160,12 +160,12 @@
   "403 https://localhost:8232/v1/rituals/materials/plan",
   "403 https://localhost:8232/v1/rituals/prasada/grant",
   "400 https://localhost:8232/v1/rituals/cancel",
-  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=561a45d1-4c9f-4e0f-9fb6-32cec5908179",
+  "403 https://localhost:8232/v1/rituals/occurrence/bookings?id=17253cae-ab18-494f-9507-1acc33cbf70a",
   "403 https://localhost:8232/v1/rituals/series/decide",
   "403 https://localhost:8232/v1/rituals/series/decide",
   "403 https://localhost:8232/v1/rituals/concession/decide",
-  "403 https://localhost:8232/v1/rituals/materials?occurrence=561a45d1-4c9f-4e0f-9fb6-32cec5908179",
+  "403 https://localhost:8232/v1/rituals/materials?occurrence=17253cae-ab18-494f-9507-1acc33cbf70a",
   "403 https://localhost:8232/v1/rituals/materials/plan",
-  "403 https://localhost:8232/v1/rituals/prasada?occurrence=561a45d1-4c9f-4e0f-9fb6-32cec5908179"
+  "403 https://localhost:8232/v1/rituals/prasada?occurrence=17253cae-ab18-494f-9507-1acc33cbf70a"
  ]
 }

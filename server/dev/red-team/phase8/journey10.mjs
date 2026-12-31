@@ -16,7 +16,8 @@ const days = j => (j.occurrences ?? []).map(o => o.day);
 const clean = async () => { for (const s of await db.collection('ritual_series').find({ requestKey: /^p8j10-/, 'approval.status': 'awaiting_eo' }).toArray()) await api(eo, '/v1/rituals/series/decide', { series: s.id, decision: 'reject', reason: 'Journey 10 leftover', requestKey: 'p8j10-lo-' + s.id.slice(0, 8) + '-0001' }); };
 for (const o of await db.collection('ritual_occurrences').find({ requestKey: /^p8j10-/, status: 'scheduled' }).toArray()) await api(chief, '/v1/rituals/cancel', { occurrence: o.id, category: 'temple-closure', reason: 'Journey 10 leftover', requestKey: 'p8j10-lo-' + o.id.slice(0, 8) + '-0001' });
 await clean();
-const mm = () => '06:' + String(10 + 5 * Math.floor(Math.random() * 9)).padStart(2, '0');
+// slots late in the IST evening so the journey stays valid whenever in the daytime window it runs (a 06:xx start is in the past after 06:50 IST on the series' first day)
+const mm = () => '22:' + String(10 + 5 * Math.floor(Math.random() * 9)).padStart(2, '0');
 // A. year end
 const tA = mm(); let r = await mk('A', { date: '2026-12-31', start: tA, repeat: 'daily', until: '2027-01-04' });
 check('A1 a daily series from 31 Dec to 4 Jan is created and waits for the Executive Officer', r.status === 201, JSON.stringify(r).slice(0, 300));

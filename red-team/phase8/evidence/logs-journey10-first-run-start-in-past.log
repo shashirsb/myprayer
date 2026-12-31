@@ -1,0 +1,10 @@
+FAIL A1 a daily series from 31 Dec to 4 Jan is created and waits for the Executive Officer ::{"status":400,"json":{"error":"start_in_past"}}
+FAIL A2 it has five consecutive days across the year end: 31 Dec, 1 Jan, 2 Jan, 3 Jan, 4 Jan ::[]
+file:///home/user/myprayer/server/dev/red-team/phase8/journey10.mjs:25
+await go(chief, '/temple/rituals/series/' + serA.id); await shot(chief, 'A-series'); let t = await fullText(chief);
+                                                 ^
+
+TypeError: Cannot read properties of undefined (reading 'id')
+    at file:///home/user/myprayer/server/dev/red-team/phase8/journey10.mjs:25:50
+
+Node.js v22.24.0

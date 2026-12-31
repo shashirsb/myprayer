@@ -1,0 +1,8 @@
+PASS S0 the DC signs in 
+PASS S1.7 temple kar-tm999807 exists 
+PASS S1.8 temple kar-tm999808 exists 
+PASS S2 both Executive Officers sign in 
+PASS S3 the employee is created through the Executive Officer with three seats at Iso Seven 
+PASS S4 the same account (one person) now has seats at both temples 
+PASS S5 the employee signs in normally (face check done) 
+7/7 passed

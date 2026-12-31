@@ -5,7 +5,7 @@ PASS B2 the Chief Priest links 2 packets of the seva prasada to each of the thre
 PASS B3 all three entitlements are pending and the page says so 
 PASS C1 the Distribution Worker cannot give the prasada while the ritual has not been performed for that booking 
 PASS C2 the Chief Priest is not offered an early release (Executive Officer only) 
-waiting 4202 s
+waiting 4205 s
 PASS D1 the Chief Priest starts the ritual (in progress) 
 PASS D2 booking 1 is recorded as performed with the devotee present 
 PASS D3 booking 2 is recorded as performed on behalf of the devotee 

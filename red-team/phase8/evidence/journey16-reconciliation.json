@@ -1,20 +1,20 @@
 {
- "ranAt": "2026-12-30T18:21:27.731Z",
+ "ranAt": "2026-12-31T05:59:05.256Z",
  "period": [
-  "2026-12-30",
-  "2027-04-29"
+  "2026-12-31",
+  "2027-04-30"
  ],
  "temple": "kar-tm999001",
  "reports": [
   {
    "kind": "calendar",
    "ok": true,
-   "detail": "29 rows = 29 stored rituals; paid bookings per row equal the stored paid orders"
+   "detail": "18 rows = 18 stored rituals; paid bookings per row equal the stored paid orders"
   },
   {
    "kind": "series",
    "ok": true,
-   "detail": "19 rows = 19 stored series, ritual counts equal"
+   "detail": "16 rows = 16 stored series, ritual counts equal"
   },
   {
    "kind": "deities",
@@ -29,7 +29,7 @@
   {
    "kind": "assignment",
    "ok": true,
-   "detail": "29 rows = 29 rituals; \"not assigned\" exactly where no priest is stored"
+   "detail": "18 rows = 18 rituals; \"not assigned\" exactly where no priest is stored"
   },
   {
    "kind": "qualification",
@@ -104,7 +104,7 @@
   {
    "kind": "cancellations",
    "ok": true,
-   "detail": "22 rows = 22 stored cancelled rituals"
+   "detail": "11 rows = 11 stored cancelled rituals"
   },
   {
    "kind": "waiting",

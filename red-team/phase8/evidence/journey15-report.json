@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-30T18:12:01.290Z",
+ "ranAt": "2026-12-31T06:09:28.167Z",
  "results": [
   {
    "name": "A0 the earlier Officer decides a complimentary place; the record names them",
@@ -72,6 +72,6 @@
   "401 https://localhost:8232/v1/rituals/substitution/decide",
   "401 https://localhost:8232/v1/rituals/concession/decide",
   "401 https://localhost:8232/v1/refunds/decide",
-  "401 https://localhost:8232/v1/rituals/occurrence?id=815f0e10-0f2f-4de2-a93f-cec1d0bbc546"
+  "401 https://localhost:8232/v1/rituals/occurrence?id=8a028136-18cb-4e6c-80c9-bad2a0c6df55"
  ]
 }

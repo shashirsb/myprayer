@@ -1,12 +1,12 @@
 {
- "ranAt": "2026-12-30T18:21:27.731Z",
+ "ranAt": "2026-12-31T05:59:05.257Z",
  "results": [
   {
-   "name": "R-calendar the calendar report reconciles to the stored records: 29 rows = 29 stored rituals; paid bookings per row equal the stored paid orders",
+   "name": "R-calendar the calendar report reconciles to the stored records: 18 rows = 18 stored rituals; paid bookings per row equal the stored paid orders",
    "ok": true
   },
   {
-   "name": "R-series the series report reconciles to the stored records: 19 rows = 19 stored series, ritual counts equal",
+   "name": "R-series the series report reconciles to the stored records: 16 rows = 16 stored series, ritual counts equal",
    "ok": true
   },
   {
@@ -18,7 +18,7 @@
    "ok": true
   },
   {
-   "name": "R-assignment the assignment report reconciles to the stored records: 29 rows = 29 rituals; \"not assigned\" exactly where no priest is stored",
+   "name": "R-assignment the assignment report reconciles to the stored records: 18 rows = 18 rituals; \"not assigned\" exactly where no priest is stored",
    "ok": true
   },
   {
@@ -78,7 +78,7 @@
    "ok": true
   },
   {
-   "name": "R-cancellations the cancellations report reconciles to the stored records: 22 rows = 22 stored cancelled rituals",
+   "name": "R-cancellations the cancellations report reconciles to the stored records: 11 rows = 11 stored cancelled rituals",
    "ok": true
   },
   {
