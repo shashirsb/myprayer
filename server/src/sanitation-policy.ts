@@ -254,6 +254,8 @@ export const sanitationPolicy = {
     // supervisors and generic module supervisors no longer hold sanitation powers.
     schedule: 'sanitation.work.assign', inspect: ['sanitation.round.inspect'], reopen: ['sanitation.work.assign', 'slot.configure'],
     // Cleaners (cleaning-attendant): record the rounds assigned to them and complete corrective actions they own.
+    // Only the Executive Officer closes a manual-entry hazard; a restricted water point is released by a supervisor or the EO who did not record the test.
+    hazardClose: ['sanitation.hazard.close'], waterRelease: ['sanitation.round.inspect', 'sanitation.water.release'],
     perform: 'sanitation.task.perform',
     // Corrective-action owners may be cleaners, supervisors or the maintenance supervisor (repairs through a work order).
     owner: ['sanitation.task.perform', 'sanitation.work.assign', 'work.order.assign'],

@@ -82,7 +82,7 @@ const baseRoles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   // estate.lease.approve: lease activation (module 9, pilot mapping LR-3); estate.rent.collect on the accountant records rent receipts (LR-5).
   'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'staff.budget.propose', 'purchase.request.approve', 'estate.lease.approve', 'verify.refunds'],
-  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.budget.approve', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve', 'sankalpa.read'],
+  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.budget.approve', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve', 'sankalpa.read', 'sanitation.hazard.close', 'sanitation.water.release'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -246,7 +246,9 @@ function template(role: string, eoFinal = false, singleLine = false): readonly s
       // RS-1 (Shashi 2026-12-20): the EO signs off a repair that its own giver may not (src/assets.ts signOff).
       'work.order.certify',
       // Sankalpa details (Red Team Phase 3): the EO reads the priest's list.
-      'sankalpa.read'];
+      'sankalpa.read',
+      // Phase 10 (cleanliness): only the EO closes a manual-entry hazard, and may release a restricted water point another person tested.
+      'sanitation.hazard.close', 'sanitation.water.release'];
     // A set: an administrator (MA-1) can hold a preparation permission in its own template too; a duplicate makes a grant proposal fail.
     // ED-1 (Shashi 2026-12-19 "only EO can do this work"): ticket reprints, gate exceptions and room blocks are the EO's alone, whoever asks.
     return [...new Set([...roles[role].filter(p => !templeDecisions.has(p) && !escalatedDecisions.includes(p)), ...(preparation[role] ?? [])])];

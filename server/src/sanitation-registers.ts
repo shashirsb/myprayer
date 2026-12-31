@@ -138,7 +138,7 @@ export function makeSanitationRegisters(store: HospitalityStore, access: FundAcc
       if (rec.detail.result === 'fail') await alerts(tx, c.s, c.temple, c.at, rec, 'water_restricted', `Drinking water restricted: ${rec.areaName}`, `A water test failed at ${rec.areaName} (${rec.number}). Do not use it until a passing retest releases it.`, true);
     }),
     async releaseWater(session: string, body: Record<string, unknown>) {
-      return move(session, body, 'water', 'release', P.inspect, (rec, by, b) => {
+      return move(session, body, 'water', 'release', P.waterRelease, (rec, by, b) => {
         if (rec.status !== 'restricted') return 'not_restricted';
         if (rec.by === by) return 'self_review_refused';
         const note = text(b.note, 5, 200);
@@ -181,7 +181,7 @@ export function makeSanitationRegisters(store: HospitalityStore, access: FundAcc
         ? `${rec.number}: manual entry is not permitted. No cleaning round can be assigned here until the Executive Officer arranges a mechanised or licensed method.` : `${rec.number} needs attention.`, true);
     }),
     async closeHazard(session: string, body: Record<string, unknown>) {
-      return move(session, body, 'hazard', 'close', [P.configure], (rec, _by, b) => {
+      return move(session, body, 'hazard', 'close', P.hazardClose, (rec, _by, b) => {
         if (rec.status !== 'open') return 'not_open';
         const method = choice(b.method, closeMethods), note = text(b.note, 5, 300);
         if (!method) return 'method_required';

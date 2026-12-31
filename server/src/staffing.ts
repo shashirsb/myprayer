@@ -36,7 +36,7 @@ const categories = new Map(workerCategoryLabels);
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 const codePattern = /^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$/;
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-const nonDelegable = (permission: string) => permission.startsWith('staff.') || permission.startsWith('roster.');
+const nonDelegable = (permission: string) => permission.startsWith('staff.') || permission.startsWith('roster.') || permission === 'sanitation.hazard.close' || permission === 'sanitation.water.release'; // Phase 10: unsafe-work and water decisions stay with the EO
 
 export function makeStaffing(ctx: GovernanceContext) {
   const { access, core, store, options, settingsOf, gate, activeIn, bump, numberFor, notify, templeHolders, requestKeyOf, synthetic, role, operation, event, refuse, guarded, templePlace, templeOf } = ctx;
