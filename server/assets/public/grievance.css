@@ -122,3 +122,6 @@ main form label :is(input:not([type=checkbox],[type=radio]),textarea,select) { b
 .public-choose a span { font-size:22px; }
 .public-next ol { margin:0; padding-left:22px; } .public-next li { margin:6px 0; }
 details.public-more { margin:16px 0; } details.public-more > summary { cursor:pointer; font-weight:600; color:var(--gold-ink); padding:8px 0; }
+
+/* Phase 10: the language switch on the public cleanliness page is a 44 px tap target on a phone. */
+.public-lang{display:inline-flex;align-items:center;min-height:44px;padding:0 12px}
