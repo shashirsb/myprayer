@@ -68,6 +68,9 @@ test('roster workflow: vendor proposes on its own contract, a different temple s
   await assert.rejects(w.access.roster.propose(vs, proposal({ role: 'staff-administrator', permissions: ['staff.invite'] })), { status: 403 });
   await assert.rejects(w.access.roster.propose(vs, proposal({ contract: undefined })), { status: 403 });
   await assert.rejects(w.access.roster.propose(vs, proposal({ validUntil: new Date(t0.getTime() + 26 * day) })), { status: 400 });     // beyond the contract end
+  // Phase 10 (red team): crew can only be nominated inside the sponsor's OWN contract (its end date and its duties), not just a later date of the crew's own.
+  await assert.rejects(w.access.roster.propose(vs, proposal({ key: 'past-sponsor-end', validUntil: new Date(t0.getTime() + 20 * day), contract: { rosterRef: 'ROSTER-1', duties: ['counter'], endsOn: new Date(t0.getTime() + 40 * day) } })), { status: 400, message: /outside_sponsor_contract/ });
+  await assert.rejects(w.access.roster.propose(vs, proposal({ key: 'other-duty', contract: { rosterRef: 'ROSTER-1', duties: ['cleaning'], endsOn: new Date(t0.getTime() + 25 * day) } })), { status: 400, message: /outside_sponsor_contract/ });
   await assert.rejects(w.access.roster.propose(vs, proposal({ subjectAccountId: 'nobody' })), { status: 403 });
   await assert.rejects(w.access.roster.propose(vs, proposal({ key: 'x' })), { status: 400 });
   await assert.rejects(w.access.roster.propose(vs, proposal({ permissions: ['ticket.print', 'not.a.permission'] })), { status: 400 });

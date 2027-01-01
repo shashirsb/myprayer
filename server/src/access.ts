@@ -459,6 +459,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         if (!mine || !input.contract) return refuse(403, 'own_contract_required');
         if (permissions.some(isPrivilegedPermission)) return refuse(403, 'privileged_grant_not_proposable');
         if (!(input.contract.endsOn > now) || input.validUntil > input.contract.endsOn || !input.contract.rosterRef || !input.contract.duties?.length) return refuse(400, 'invalid_contract');
+        // Phase 10 (red team): a sponsor can nominate crew only inside its own contract: still running, not past its end date, and only for duties the sponsor's contract lists.
+        const mineDuties = new Set((mine.duties ?? []).map(d => d.trim().toLowerCase()));
+        if (!mine.rosterActive || mine.endsOn <= now || input.contract.endsOn > mine.endsOn || input.validUntil > mine.endsOn || (mineDuties.size > 0 && input.contract.duties.some(d => !mineDuties.has(String(d).trim().toLowerCase())))) return refuse(400, 'outside_sponsor_contract');
       }
       // Roles that work only on assigned jobs (maintenance worker, works contractor) or cases (grievance officer, auditor, tender panel) carry
       // the reference of the work or case engagement they cover; the job itself is attached when a supervisor or the help desk assigns it.
