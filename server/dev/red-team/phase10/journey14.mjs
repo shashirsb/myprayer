@@ -9,7 +9,7 @@ const { c, db } = await mongo(); const area = async cat => (await db.collection(
 const toilet = await area('toilets'); check('A0 the golden has a public toilet area', !!toilet);
 // a real 1x1 PNG
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-const phone = await newPage(b, { width: 390, height: 844 }); await phone.goto(`${base}/temples/${TEMPLE}/cleanliness`, { waitUntil: 'load' }); await wait(800);
+const phone = await newPage(b, errs); await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await phone.goto(`${base}/temples/${TEMPLE}/cleanliness`, { waitUntil: 'load' }); await wait(800);
 const pub = body => phone.evaluate(async (u, body) => { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, text: await r.text() }; }, `/v1/public/temples/${TEMPLE}/cleanliness/report`, body);
 const ok = await pub({ requestKey: key('img'), area: toilet.id, category: 'blocked', description: 'Drain blocked, photo attached (synthetic)', photo: { contentType: 'image/png', base64: PNG } });
 check('A1 a devotee sends a report with a photo from the phone', ok.status === 201 || ok.status === 200, ok.text.slice(0, 300)); let j = {}; try { j = JSON.parse(ok.text); } catch { }
