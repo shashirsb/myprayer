@@ -14,6 +14,12 @@ const b = await launch(); const k = kit14(b, errs, posts);
 const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); const addDays = (d, n) => new Date(Date.parse(d) + n * 86400e3).toISOString().slice(0, 10);
 const CODE = 'ISO7CREW' + key('j10').slice(-4).toUpperCase(); const WORKREF = CODE;
 const CREW = { name: 'Iso Crew Worker A', login: 'syn-iso-crew7a', mobile: '9000002011', temp: 'Quartz-Lantern-Harbor-Temp-2011x', next: 'Quartz-Lantern-Harbor-2011a!' };
+const addContractorWorker = async (eo, pp) => {
+  await k.go(eo, '/temple/users/new'); await eo.type('input[name=name]', pp.name); await eo.type('input[name=mobile]', pp.mobile); await k.fill(eo, 'input[name=login]', pp.login); await eo.type('input[name=password]', pp.temp);
+  await eo.evaluate(() => { const r = document.querySelector('input[name=kind][value=contractor]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await k.fill(eo, 'input[name="contractor.firm"]', VENDOR.firm); await eo.evaluate(() => { const c = [...document.querySelectorAll('input[name="contractor.duties[]"]')].find(x => x.value === 'Cleaning and sanitation'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  return (await k.click(eo, 'form[data-form=user-add] button[type=submit]'))[0]; };
+const CREWB = { name: 'Iso Crew Worker B', login: 'syn-iso-crew7b', mobile: '9000002012', temp: 'Quartz-Lantern-Harbor-Temp-2012x', next: 'Quartz-Lantern-Harbor-2012a!' };
 const signed = async pp => { const p = await k.mk(); await signIn(p, pp.login, pp.next); await wait(1500); return p; };
 const F = 'form[data-form=roster-propose] ';
 const propose = async (sp, account, over = {}) => {
@@ -32,14 +38,22 @@ try {
   // ---- A. the roster chain ----
   const hasSeat = async () => ((await db.collection('staff_accounts').findOne({ id: CREW.login }))?.assignments ?? []).find(a => !a.revoked && a.role === 'works-contractor' && a.institution === T7 && a.contract);
   let crewSeat = await hasSeat();
-  if (!crewSeat) {
-    // refusals first: a person of another temple, and a contract longer than the sponsor's own
+  if (!(await db.collection('staff_accounts').findOne({ id: CREWB.login }))) {
+    const added = await addContractorWorker(eo, CREWB); check('A-1 the EO adds a second contractor worker through Users & Roles', added?.status === 201, JSON.stringify(added).slice(0, 200));
     const far = await propose(sponsor, 'syn-iso-cash8'); check('A1 the sponsor cannot nominate a person who belongs to another temple', !far || far.status >= 400, JSON.stringify(far).slice(0, 220));
-    const longer = await propose(sponsor, CREW.login, { end: addDays(today, 120) }); check('A2 the sponsor cannot nominate crew past its own contract end (60 days)', !longer || longer.status >= 400, JSON.stringify(longer).slice(0, 220));
-    const ok = await propose(sponsor, CREW.login); check('A3 the sponsor proposes the crew worker for the engagement', ok?.status === 200 && /proposed/.test(ok.body), JSON.stringify(ok).slice(0, 220)); await shot(sponsor, 'p10j10-A3-sponsor-proposal');
-    await k.go(eo, '/temple/users'); const waiting = (await eo.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).match(/Iso Crew Worker A.{0,140}/)?.[0] ?? '';
-    check('A4 the status names the confirmation stage before the EO ("Waiting for confirmation, then the EO")', /Waiting for confirmation, then the EO/.test(waiting), waiting); await shot(eo, 'p10j10-A4-eo-waiting');
+    const longer = await propose(sponsor, CREWB.login, { end: addDays(today, 120) }); check('A2 the sponsor cannot nominate crew past its own contract end (60 days)', !longer || longer.status >= 400, JSON.stringify(longer).slice(0, 220));
+    const okB = await propose(sponsor, CREWB.login); check('A2b the sponsor proposes worker B inside its contract', okB?.status === 200, JSON.stringify(okB).slice(0, 200));
+    await k.go(eo, '/temple/users'); const wb = (await eo.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).match(/Iso Crew Worker B.{0,200}/)?.[0] ?? '';
+    check('A4 the status names the confirmation stage before the EO ("Waiting for confirmation, then the EO")', /Waiting for confirmation, then the EO/.test(wb), wb); await shot(eo, 'p10j10-A4-eo-waiting');
     await k.go(sponsor, '/temple/staff'); check('A5 the sponsor cannot confirm its own proposal (no confirm button on its page)', !(await sponsor.$('form[data-form=roster-confirm]')));
+    await k.go(confirmer, '/temple/staff'); await confirmer.evaluate(() => { const f = document.querySelector('form[data-form=roster-reject]'); const n = f?.querySelector('[name=reason],[name=note]'); if (n) { n.value = 'Not this worker (synthetic)'; n.dispatchEvent(new Event('input', { bubbles: true })); } });
+    const rj = await k.click(confirmer, 'form[data-form=roster-reject] button[type=submit]'); check('A5b the confirmer rejects worker B with a reason (a rejected request grants nothing)', rj[0]?.status === 200, JSON.stringify(rj).slice(0, 200));
+    check('A5c worker B holds no role after the rejection', !((await db.collection('staff_accounts').findOne({ id: CREWB.login }))?.assignments ?? []).some(a => !a.revoked && a.role === 'works-contractor'));
+  }
+  crewSeat = await hasSeat();
+  if (!crewSeat) {
+    const ok = await propose(sponsor, CREW.login); check('A3 the sponsor proposes the crew worker for the engagement', ok?.status === 200 && /proposed/.test(ok.body), JSON.stringify(ok).slice(0, 220)); await shot(sponsor, 'p10j10-A3-sponsor-proposal');
+    await k.go(sponsor, '/temple/staff');
     await k.go(confirmer, '/temple/staff'); const cf = await k.click(confirmer, 'form[data-form=roster-confirm] button[type=submit]'); check('A6 the confirmer (a third person) confirms the duties', cf[0]?.status === 200 && /confirmed/.test(cf[0].body), JSON.stringify(cf).slice(0, 200));
     await k.go(eo, '/temple/users'); const ap = await k.click(eo, 'form[data-form=user-approve] button[type=submit]'); check('A7 the EO approves the crew seat', ap[0]?.status < 300, JSON.stringify(ap).slice(0, 220)); await shot(eo, 'p10j10-A7-eo-approved');
     crewSeat = await hasSeat();
