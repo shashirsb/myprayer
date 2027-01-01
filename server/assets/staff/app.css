@@ -3892,3 +3892,5 @@ html[lang="kn"] .acc-page { font-family: "Noto Sans Kannada", system-ui, sans-se
 .tap{display:inline-flex;align-items:center;min-height:40px}
 @media (max-width:699px){body .task-layout>button,body .task-layout>a,body .crumb a,body .module-line a,body .skip{display:inline-flex!important;align-items:center;min-height:40px!important;height:auto!important}}
 @media (max-width:699px){body td a[data-opens-drawer],body .data-table td a{display:inline-flex!important;align-items:center;min-height:40px!important}}
+/* Phase 10: folded help and detail rows are at least 40 px tall on a phone (same rule as the other phone targets). */
+@media (max-width:699px){body details>summary{min-height:40px;box-sizing:border-box;display:flex;align-items:center}}
