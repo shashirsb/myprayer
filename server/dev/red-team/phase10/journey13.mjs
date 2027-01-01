@@ -1,5 +1,5 @@
 // Red Team Phase 10, journey 13 (browser, DISPOSABLE temple Iso Seven, after journey 12): J14. The guest room is created through the Phase 5 accommodation screens (guest house, kind of room, room number, price approved by the Officer).
-// A critical cleaning failure then holds that room: a new booking is refused in the browser; a verified corrective action plus an independent reinspection releases the hold and the booking is accepted.
+// A critical cleaning failure then holds that room: a new same-day booking is refused in the browser (later reservations are still taken; the hold bites when a room is allocated); a verified corrective action plus an independent reinspection releases the hold and the booking is accepted.
 // Uses the Officer who took the post in journey 12 (syn-iso-eo7s). Removed by discard-disposable.mjs --phase4.
 import { MongoClient } from 'mongodb';
 import { launch, kit14, T7, LABEL, P, wait, signIn, dcPassword } from '../phase8/lib14.mjs';
@@ -46,7 +46,7 @@ try {
   const book = async (name, from, to) => { await k.go(sh, '/temple/accommodation/bookings/new'); await setv(sh, '[name="guest.name"]', name); await setv(sh, '[name="guest.phone"]', '98765' + String(Math.floor(10000 + Math.random() * 89999))); await setv(sh, '[name=guests]', '2'); await setv(sh, '[name=checkIn]', from); await setv(sh, '[name=checkOut]', to);
     await sh.$$eval('input[name=roomType]', els => { const e = els.find(x => x.closest('label,li,div')?.innerText.includes('Hold single')) ?? els[0]; e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true })); });
     const rr = await k.click(sh, 'form[data-form=booking-create] button[type=submit]'); return { rr, url: sh.url(), text: await sh.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 400)) }; };
-  const d1 = istDay(3), d2 = istDay(4), d3 = istDay(6), d4 = istDay(7);
+  const d1 = istDay(3), d2 = istDay(4), d3 = istDay(0), d4 = istDay(1); // the hold withdraws the room from SAME-DAY sales (availability counts ready rooms); a later reservation of the room type is still taken and the hold bites at room allocation
   const first = await book('Synthetic Hold Guest One ' + sx, d1, d2); check('C1 before any cleaning failure a booking for the room is accepted in the browser', first.rr.some(x => x.status < 300 && /accommodation\/bookings/.test(x.url)) && /bookings\//.test(first.url), JSON.stringify(first).slice(0, 260));
   // ---- D. cleaning: an accommodation block linked to the room; an attendant records; the supervisor fails a critical item ----
   await k.addPerson(eo, ATT, ['cleaning-attendant']).catch(() => {}); await k.photo(eo, ATT).catch(() => {}); await k.changePassword(ATT).catch(() => {});
