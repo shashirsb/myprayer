@@ -88,9 +88,9 @@ function apply(kn) {
   for (const el of root.querySelectorAll('[placeholder],[aria-label],[title],input[type=submit],input[type=button]')) {
     for (const attr of ['placeholder', 'aria-label', 'title']) {
       if (!el.hasAttribute(attr)) continue;
-      const key = '_en_' + attr;
-      if (!(key in el.dataset)) el.dataset[key] = el.getAttribute(attr);
-      el.setAttribute(attr, kn ? translate(el.dataset[key]) : el.dataset[key]);
+      const key = 'data-_en_' + attr;   // an attribute, not dataset[...]: a dashed name such as aria-label cannot be set through dataset (it threw on the booking page)
+      if (!el.hasAttribute(key)) el.setAttribute(key, el.getAttribute(attr));
+      el.setAttribute(attr, kn ? translate(el.getAttribute(key)) : el.getAttribute(key));
     }
   }
   document.documentElement.lang = kn ? 'kn' : 'en';
