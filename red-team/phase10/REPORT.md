@@ -48,3 +48,13 @@ Contract crew engagement, invoice, finance approval and simulated payout (SN-13,
 1. Phase 9 (Jewellery and Heritage) merges first; then rebase (expected append-only conflicts in `DEPARTMENTAL-DECISIONS.md`, `http.ts`, `task-guidance.ts`, `journeys.js`, `workflows.js`, `hospitality-services.ts`, `hospitality-http.ts`).
 2. Combined clean replay of Phases 1-10 (needs about 285 minutes inside one IST day, 06:30-23:00).
 3. Final acceptance by ChatGPT, CI green, merge (no deploy).
+
+## Update 2027-01-01: journeys 8 and 9, legal sources
+
+- Journey 7: 17/18 earlier; the one failing check was a wrong area code in the script (fixed, to be re-run in the combined replay).
+- Journey 8 (J19, two disposable temples, one shared employee): 19/19. It found a real defect: sanitation requests that named another temple (`institution` or `temple` field) were silently recorded at the session's temple. They are now refused with 409 `temple_mismatch`, as for Rituals (one regex in `http.ts`). Also proved: separate checklists and areas per temple, forged ids record nothing, a tab that showed Seven cannot act at Eight after the employee switched, an overlapping shift for the same employee at the other temple is refused without naming that temple.
+- Journey 9 (J22, Cleaning Attendant on a 390 px phone): rounds seen and recorded through the phone form, failed item, corrective action completed on the phone, reinspection. Functional checks 21/23 on the first run; the two failures were folded "Need help?/More details" rows under 40 px. Fixed with a phone CSS rule (project rule is 40 px, Phase 8); verified on the round page, full journey re-run is part of the combined replay.
+- `LEGAL-SOURCES.md` rewritten from primary sources: Manual Scavengers Act 2013 and Rules, SWM Rules 2026 (four streams), Bio-Medical Waste Rules 2016, IS 10500:2012, OSH Code 2020 (commenced 21 Nov 2025), Karnataka HRCE Act 1997. Unconfirmed items stay departmental decisions, not compliance claims.
+
+### Still open (mandatory per ChatGPT's interim review)
+J11 contractor crew payout and duplicate invoice, J08 overdue escalation and EO replacement mid-round, J14 booking blocked while a room is held (hold works; booking refusal needs room inventory), J01 reject/return/resubmit history, the extra scenarios list, visual inspection of all 24 PDFs, then the Phase 9 merge, rebase and combined replay.
