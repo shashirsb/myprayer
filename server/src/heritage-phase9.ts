@@ -196,8 +196,9 @@ export function makeHeritagePhase9(ctx: HeritageContext) {
       if ((v.restorations ?? []).some(r => ['proposed', 'authorised', 'in_progress', 'returned'].includes(r.status))) return refuse(op, 'restoration_already_open', 409, place, v.id, facts(v));
       // A Procurement order is linked by reference only; the money stays in Procurement (DD-144).
       if (procurementRef) {
-        const found = (await hosp.find('purchaseOrders' as never, { institution: v.institution, number: procurementRef } as never, 1) as unknown[]).length
-          || (await hosp.find('purchaseRequests' as never, { institution: v.institution, number: procurementRef } as never, 1) as unknown[]).length;
+        // DD-151: the reference must be a purchase request of this temple that Procurement has approved (approved, partly or fully received); a draft, pending or rejected request is refused.
+        const found = (await hosp.find('purchaseRequests', { institution: v.institution, number: procurementRef }, 1))[0];
+        if (found && !['approved', 'partially_received', 'received'].includes(String((found as { status?: string }).status))) return refuse(op, 'procurement_reference_not_approved', 409, place, v.id, facts(v));
         if (!found) return refuse(op, 'procurement_reference_not_found', 404, place, v.id, facts(v));
       }
       return guarded(op, place, v.id, async tx => {
