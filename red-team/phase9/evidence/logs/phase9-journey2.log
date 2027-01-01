@@ -1,0 +1,33 @@
+PASS S0 the register page shows the items from journey 1 
+PASS S1 the Chief Priest sees the issue form with the priests of the temple to choose from 
+PASS S2 an issue with no scheduled ritual and no reason is refused (occurrence_required) 
+PASS S3 with a stated reason the request is accepted as an exception 
+PASS S4 the Executive Officer authorises the exception issue 
+PASS S5 the custodian hands the kavacha over (weight and condition checked) 
+PASS S6 the priest acknowledges receipt 
+PASS S7 the same item cannot be issued a second time while it is out 
+PASS S8 an inspection is started over the whole register 
+PASS S9 the item that is out is a line of the inspection and may be recorded "out on issue" (never missing) 
+PASS S10 "out on issue" is accepted for the item that is really out 
+PASS S11 the priest hands the item back 
+PASS S12 the custodian receives it back (weight within tolerance) 
+PASS S13 the custodian suspends the necklace 
+PASS S14 a suspended item cannot be requested (item_suspended) 
+PASS S15 the person who suspended cannot reinstate 
+PASS S16 a different authoriser (the Executive Officer) reinstates it 
+PASS S17 the custodian proposes an external restoration 
+PASS S18 the proposer cannot authorise her own restoration 
+PASS S19 the Executive Officer authorises it; the item is held 
+PASS S20 an item under restoration is refused for ritual use (item_under_restoration) 
+PASS S21 the work starts 
+PASS S22 the item comes back with its condition after 
+PASS S23 the custodian cannot verify her own restoration 
+PASS S24 the independent Asset Verification Officer verifies; the hold is lifted 
+PASS S25 a loss is reported at once 
+PASS S26 the item stays in the register as lost (never deleted) 
+PASS S27 a recovery after the loss is recorded and the incident history is kept 
+PASS S28 the missing and damaged report lists the loss with its status 
+PASS S29 the restoration report lists the restoration with the verifier 
+PASS S30 the District Commissioner cannot open an item (counts only) 
+PASS S31 a priest cannot record intake 
+32/32 passed; 10 unexpected console/network errors

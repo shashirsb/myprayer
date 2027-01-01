@@ -1,32 +1,32 @@
 {
- "ranAt": "2027-01-01T08:08:57.643Z",
+ "ranAt": "2027-01-01T15:41:41.556Z",
  "results": [
   {
    "name": "R0 the reports page lists all 23 kinds",
    "ok": true
   },
   {
-   "name": "R-register rows 10 = source 10",
+   "name": "R-register rows 8 = source 8",
    "ok": true
   },
   {
-   "name": "R-category items across kinds = register (10); 3 kinds",
+   "name": "R-category items across kinds = register (8); 3 kinds",
    "ok": true
   },
   {
-   "name": "R-deity rows 10 = source 10",
+   "name": "R-deity rows 8 = source 8",
    "ok": true
   },
   {
-   "name": "R-acquisition rows 10 = source 10",
+   "name": "R-acquisition rows 8 = source 8",
    "ok": true
   },
   {
-   "name": "R-provenance rows 10 = source 10",
+   "name": "R-provenance rows 8 = source 8",
    "ok": true
   },
   {
-   "name": "R-valuation rows 10 = source 10",
+   "name": "R-valuation rows 8 = source 8",
    "ok": true
   },
   {
@@ -34,19 +34,19 @@
    "ok": true
   },
   {
-   "name": "R-awaiting-valuation rows 9 = source 9",
+   "name": "R-awaiting-valuation rows 7 = source 7",
    "ok": true
   },
   {
-   "name": "R-custody rows 10 = source 10",
+   "name": "R-custody rows 8 = source 8",
    "ok": true
   },
   {
-   "name": "R-handovers rows 8 = source 8",
+   "name": "R-handovers rows 6 = source 6",
    "ok": true
   },
   {
-   "name": "R-issues rows 6 = source 6",
+   "name": "R-issues rows 4 = source 4",
    "ok": true
   },
   {
@@ -54,11 +54,11 @@
    "ok": true
   },
   {
-   "name": "R-overdue rows 5 = source 5",
+   "name": "R-overdue rows 3 = source 3",
    "ok": true
   },
   {
-   "name": "R-utilisation issues counted across rituals equal the source (6)",
+   "name": "R-utilisation issues counted across rituals equal the source (4)",
    "ok": true
   },
   {
@@ -82,7 +82,7 @@
    "ok": true
   },
   {
-   "name": "R-insurance rows 10 = source 10",
+   "name": "R-insurance rows 8 = source 8",
    "ok": true
   },
   {
@@ -90,11 +90,11 @@
    "ok": true
   },
   {
-   "name": "R-pending rows 8 = source 8",
+   "name": "R-pending rows 6 = source 6",
    "ok": true
   },
   {
-   "name": "R-audit rows 37 = source 37",
+   "name": "R-audit rows 31 = source 31",
    "ok": true
   },
   {

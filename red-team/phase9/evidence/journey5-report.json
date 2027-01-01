@@ -1,5 +1,5 @@
 {
- "ranAt": "2027-01-01T08:07:47.269Z",
+ "ranAt": "2027-01-01T15:41:27.833Z",
  "results": [
   {
    "name": "A0 a silver item is recorded",
@@ -52,10 +52,7 @@
  ],
  "errors": [
   "409 https://localhost:8232/v1/heritage/issues",
-  "409 https://localhost:8232/v1/heritage/issues/authorise",
-  "403 https://localhost:8232/v1/heritage/issues/authorise",
   "409 https://localhost:8232/v1/heritage/issues/handover",
-  "503 https://localhost:8232/v1/heritage/evidence?valuable=164ad870-5d9b-4055-bda2-84c1ed879dbb&name=valuation-p9.pdf",
-  "502 https://localhost:8232/temple/workload?approvals=1"
+  "503 https://localhost:8232/v1/heritage/evidence?valuable=a5f74e51-2c96-443e-a153-dd1762b2ebf9&name=valuation-p9.pdf"
  ]
 }

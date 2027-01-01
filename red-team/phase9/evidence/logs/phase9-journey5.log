@@ -1,0 +1,14 @@
+PASS A0 a silver item is recorded 
+PASS A1 the custodian takes it into custody 
+RECIPIENTS ["syn-gopalakrishna-bhat","syn-narasimha-joshi"]
+PASS A2 two simultaneous issue requests for one ornament: one stands, one is refused 
+PASS A3 the standing request is authorised (or auto-approved as the Officer's own request) 
+PASS A4 two simultaneous hand-overs: the item moves once 
+PASS A5 the item shows as issued exactly once 
+PASS B0 the object store process is found 
+PASS B1 with the object store stopped the upload is refused (image_storage_unavailable, 503) 
+PASS B2 nothing was half-recorded 
+PASS B3 the object store is started again and the stack is ready 
+PASS B4 after the outage the same upload works 
+PASS B5 sending it again is recognised: one file recorded 
+12/12 passed; 3 unexpected console/network errors
