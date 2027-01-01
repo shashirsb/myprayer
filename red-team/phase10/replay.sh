@@ -20,7 +20,7 @@ cd server; export MYPRAYER_MINISTRY_APPROVALS=cascade
 for n in $list; do alive || { log "LIVENESS FAILED before phase10/journey$n"; exit 6; }; timeout 5400 node dev/red-team/phase10/journey$n.mjs > /tmp/replay-phase10-journey$n.log 2>&1; rc=$?; mkdir -p "$ev/logs"; cp /tmp/replay-phase10-journey$n.log "$ev/logs/journey$n.log"; log "phase10/journey$n: exit $rc: $(tail -1 /tmp/replay-phase10-journey$n.log | cut -c1-120)"; done
 if [ "$full" = 1 ]; then
   node dev/red-team/discard-disposable.mjs --confirm-red-team-local --phase4 > /tmp/replay-discard10a.log 2>&1
-  for s in phase4/setup15 phase10/setup19 phase10/journey8; do n="$(basename "$s")"; alive || { log "LIVENESS FAILED before $s"; exit 6; }; timeout 5400 node dev/red-team/$s.mjs > /tmp/replay-phase10-$n.log 2>&1; rc=$?; mkdir -p "$ev/logs"; cp /tmp/replay-phase10-$n.log "$ev/logs/$n.log"; log "$s: exit $rc: $(tail -1 /tmp/replay-phase10-$n.log | cut -c1-120)"; done
+  for s in phase4/setup15 phase10/setup19 phase10/journey8 phase10/setup20 phase10/journey10 phase10/journey11; do n="$(basename "$s")"; alive || { log "LIVENESS FAILED before $s"; exit 6; }; timeout 5400 node dev/red-team/$s.mjs > /tmp/replay-phase10-$n.log 2>&1; rc=$?; mkdir -p "$ev/logs"; cp /tmp/replay-phase10-$n.log "$ev/logs/$n.log"; log "$s: exit $rc: $(tail -1 /tmp/replay-phase10-$n.log | cut -c1-120)"; done
   node dev/red-team/discard-disposable.mjs --confirm-red-team-local --phase4 > /tmp/replay-discard10b.log 2>&1; log "discard: $(tail -1 /tmp/replay-discard10b.log | cut -c1-120)"
 fi
 log "DONE"

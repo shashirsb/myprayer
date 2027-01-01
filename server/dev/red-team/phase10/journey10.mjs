@@ -33,7 +33,7 @@ try {
   const eo = await k.login('eo7'); const sh = await k.login('sh'); await k.switchTo(sh, LABEL[T7]);
   const sponsor = await signed(P20.sponsor), confirmer = await signed(P20.confirmer), acct = await signed(P20.accountant), fin = await signed(P20.finance);
   // the crew worker was added by the EO as a contractor's worker (setup or earlier run)
-  if (!(await db.collection('staff_accounts').findOne({ id: CREW.login }))) { check('crew account missing: run the exploration first', false); throw new Error('no crew account'); }
+  if (!(await db.collection('staff_accounts').findOne({ id: CREW.login }))) { const added = await addContractorWorker(eo, CREW); check('A-2 the EO adds the contractor\'s crew worker through Users & Roles', added?.status === 201, JSON.stringify(added).slice(0, 200)); }
   await k.photo(eo, CREW).catch(() => {}); await k.changePassword(CREW).catch(() => {});
   // ---- A. the roster chain ----
   const hasSeat = async () => ((await db.collection('staff_accounts').findOne({ id: CREW.login }))?.assignments ?? []).find(a => !a.revoked && a.role === 'works-contractor' && a.institution === T7 && a.contract);
