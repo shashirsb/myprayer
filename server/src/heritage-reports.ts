@@ -237,6 +237,8 @@ export function buildHeritageDash(d: HeritageReportData, inspectionIntervalDays 
   const escalated = d.discrepancies.filter(x => x.status !== 'closed' && x.escalation).length;
   const ex: HeritageDash['exceptions'] = [];
   if (overdue) ex.push({ text: `${overdue} item(s) are overdue for return`, who: 'Custodian', next: 'Chase the priest and record the return', link: '/temple/heritage/rituals' });
+  const tempOverdue = live.filter(v => v.tempCustody && v.tempCustody.until < d.today).length;   // DD-150: a temporary custody past its end day is a visible exception
+  if (tempOverdue) ex.push({ text: `${tempOverdue} item(s) are in temporary custody past their end day`, who: 'Custodian', next: 'Return the item to its custodian by a governed transfer', link: '/temple/heritage/custody' });
   if (approvals) ex.push({ text: `${approvals} decision(s) wait for the Executive Officer or the authoriser`, who: 'Authoriser', next: 'Decide on the Today page', link: '/temple/heritage' });
   if (serious) ex.push({ text: `${serious} loss or theft report(s) are open`, who: 'Executive Officer', next: 'Investigate and close or escalate', link: '/temple/heritage/incidents' });
   if (openDisc) ex.push({ text: `${openDisc} inspection discrepancy(ies) are unresolved`, who: 'Discrepancy owner', next: 'Respond and decide', link: '/temple/heritage/incidents' });

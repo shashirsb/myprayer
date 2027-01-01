@@ -10,6 +10,7 @@ export const shot = (p, n) => p.screenshot({ path: OUT9 + 'shots/' + n + '.png' 
 // The employees the golden gets in Phase 9: a second Heritage Custodian (asset-custodian: the recorder never takes custody), and the Asset Verification Officer (asset-valuer: the independent checker). The Executive Officer (final seat at the golden temple) authorises. Synthetic names only.
 export const people9 = {
   custodian: { name: 'Lalitha Hegde', login: 'syn-lalitha-hegde', mobile: '9000000091', temp: 'Peacock-Granite-Harbor-3341!', pass: 'Amethyst-Cedar-Valley-8820!', roles: ['asset-custodian'] },
+  custodian3: { name: 'Devaraj Kamath', login: 'syn-devaraj-kamath', mobile: '9000000093', temp: 'Saffron-Harbor-Meadow-2281!', pass: 'Indigo-Temple-Lantern-6637!', roles: ['asset-custodian'] },
   verifier: { name: 'Mohan Prabhu', login: 'syn-mohan-prabhu', mobile: '9000000092', temp: 'Topaz-Willow-Summit-5517!', pass: 'Garnet-Marble-Stream-4406!', roles: ['asset-valuer'] },
 };
 for (const [k, v] of Object.entries(people9)) { logins[k] = v.login; pw[k] = v.pass; }
