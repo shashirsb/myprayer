@@ -70,5 +70,8 @@ Capability gaps (not fixed by seeding; `red-team/CAPABILITY-GAPS.md`, CG-1a to C
 
 Things stated plainly: cleaning versus an active ritual is not built (no link exists); a later reservation of a held room type is still taken, the hold bites at same-day sales and allocation (DD-326). Stack note: the Red Team stack must run without `MYPRAYER_MINISTRY_APPROVALS` (only the node test suite needs `cascade`).
 
+### All 24 PDFs inspected by eye (2027-01-01)
+All 12 reports in English and Kannada (attendance, contractors, dashboard, handover, hazard, materials, pest, PPE, public reports, rounds, waste, water) were rendered to images and looked at on contact sheets: logo, Karnataka header line, temple name and registry code, period and print time, footer and "page 1 of 1" are present on every one; Kannada titles, column heads and notes render with correct glyphs (no boxes); tables fit the A4 width; the empty contractor report says so. Observed limits, not defects of layout: in the Kannada versions the title and column heads are Kannada, but the row labels of the dashboard and free-text values stay English (DD-320 already says the Kannada wording is a draft until the department confirms it), and the page-number footer is English.
+
 ### Still open
-The visual inspection of all 24 PDFs, the Phase 9 rebase, full suite and `tsc`, the combined clean replay of Phases 1-10 (about 475 minutes, after 06:30 IST), ChatGPT's acceptance and the single PR.
+The Phase 9 rebase, full suite and `tsc`, the combined clean replay of Phases 1-10 (about 475 minutes, after 06:30 IST), ChatGPT's acceptance and the single PR.
