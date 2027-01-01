@@ -15,7 +15,7 @@ const setv = (p, sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEven
 try {
   const dc = await k.mk(); await signIn(dc, 'syn-girish-bhat', dcPassword);
   const eo = await k.mk(); await signIn(eo, ...EO); await wait(1500); if (!/\/temple/.test(eo.url())) await k.pick(eo, 'Synthetic Iso Seven');
-  const sh = await k.login('sh'); await k.switchTo(sh, LABEL[T7]);
+  let sh = await k.login('sh'); await k.switchTo(sh, LABEL[T7]);
   // ---- A. the Accommodation module at Seven: administrator asks, Officer forwards, Commissioner opens ----
   await k.grant(eo, P.sh[0], ['accommodation-administrator', 'accommodation-worker']);
   const open = async () => { await k.go(sh, '/temple/modules'); return !!(await sh.$('[data-ma-ask=accommodation] form[data-form=module-close-request]')); };
@@ -50,13 +50,13 @@ try {
   const first = await book('Synthetic Hold Guest One ' + sx, d1, d2); check('C1 before any cleaning failure a booking for the room is accepted in the browser', first.rr.some(x => x.status < 300 && /accommodation\/bookings/.test(x.url)) && /bookings\//.test(first.url), JSON.stringify(first).slice(0, 260));
   // ---- D. cleaning: an accommodation block linked to the room; an attendant records; the supervisor fails a critical item ----
   await k.addPerson(eo, ATT, ['cleaning-attendant']).catch(() => {}); await k.photo(eo, ATT).catch(() => {}); await k.changePassword(ATT).catch(() => {});
-  const att = await k.mk(); await signIn(att, ATT.login, ATT.next); await wait(1500); if (!/\/temple/.test(att.url())) await k.pick(att, 'Synthetic Iso Seven');
+  const mkAtt = async () => { const a = await k.mk(); await signIn(a, ATT.login, ATT.next); await wait(1500); if (!/\/temple/.test(a.url())) await k.pick(a, 'Synthetic Iso Seven'); return a; }; let att = await mkAtt();
   const cl = await api(sh, '/v1/sanitation/checklists', { requestKey: key('hc'), code: 'HOLD' + sx, title: 'Guest room checks', items: 'Room swept and bed made; photo\nWater at the basin; critical', reason: 'Guest room checklist (synthetic)' });
   const dcl = await api(eo, '/v1/sanitation/checklists/decide', { checklist: cl.json.checklist?.id, decision: 'approve', note: 'Approved (synthetic)' }); check('D1 the checklist is drafted by the administrator and approved by the Officer', cl.status < 300 && dcl.status < 300, JSON.stringify([cl.status, dcl.status]));
   const ar = await api(sh, '/v1/sanitation/areas', { requestKey: key('ha'), code: 'HOLDA' + sx, name: 'Hold House block ' + sx, category: 'accommodation', location: FAC, checklistCode: 'HOLD' + sx, rooms: [room.id] }); check('D2 an accommodation block is linked to the room', ar.status < 300 && !!ar.json.area, JSON.stringify(ar).slice(0, 240));
   const ch = await api(sh, '/v1/sanitation/choices'); const me = (ch.json.cleaners ?? []).find(x => x.personId === ATT.login); check('D3 the attendant is offered for assignment', !!me, JSON.stringify((ch.json.cleaners ?? []).map(x => x.personId)));
   const slot = nextSlot(); const s = await api(sh, '/v1/sanitation/rounds', { requestKey: key('hr'), area: ar.json.area.id, repeat: 'once', date: istDay(0), times: slot.time, dueMinutes: '60', assignee: me.personId + '|' + me.assignmentId }); const rd = s.json.rounds?.[0];
-  check(`D4 a ${slot.time} round is assigned to the attendant`, !!rd, JSON.stringify(s).slice(0, 200)); console.log('waiting', Math.round(slot.wait / 1000), 's'); await wait(Math.max(0, slot.wait));
+  check(`D4 a ${slot.time} round is assigned to the attendant`, !!rd, JSON.stringify(s).slice(0, 200)); console.log('waiting', Math.round(slot.wait / 1000), 's'); await wait(Math.max(0, slot.wait)); sh = await k.login('sh'); await k.switchTo(sh, LABEL[T7]); att = await mkAtt(); // idle pages are reloaded during the long wait, so both sign in afresh
   for (const i of rd.items.filter(x => x.photo)) await uploadPhoto(att, { purpose: 'completion', round: rd.id, item: i.ref }, 41);
   const sub = { round: rd.id, requestKey: key('hs') }; for (const i of rd.items) sub['done.' + i.ref] = 'yes'; check('D5 the attendant records the round', (await api(att, '/v1/sanitation/rounds/submit', sub)).status < 300);
   const crit = rd.items.find(i => i.critical); const ins = { round: rd.id, requestKey: key('hi') }; for (const i of rd.items) ins['result.' + i.ref] = i.ref === crit.ref ? 'fail' : 'pass'; ins['owner.' + crit.ref] = me.personId + '|' + me.assignmentId; ins['itemNote.' + crit.ref] = 'No water at the basin (synthetic)'; ins['severity.' + crit.ref] = 'critical';
