@@ -1,6 +1,7 @@
 // Red Team Phase 9, journey 5 (browser sessions, golden): concurrency and outage. (A) two people request the same ornament for issue at the same moment: exactly one issue stands, the other is refused; a second concurrent
 // hand-over attempt cannot move it twice. (B) the object store is stopped: a document upload is refused with image_storage_unavailable and nothing is half-recorded; after the store is back the same upload works and is recorded once.
 import { spawnSync } from 'node:child_process';
+const ROOT = new URL('../../../../', import.meta.url).pathname.replace(/\/$/, '');
 import { launch, as, go, mkCheck, errs, finish9, api, OUT9 } from './lib9.mjs';
 const check = mkCheck('p9j5'); const b = await launch(); const RUN = Date.now().toString().slice(-6);
 const who = {}; for (const k of ['eo', 'sunita', 'custodian', 'chief', 'archaka']) who[k] = await as(b, k, errs);
@@ -36,7 +37,7 @@ spawnSync('kill', [pid]); await new Promise(x => setTimeout(x, 3000));
 const down = await upload(); check('B1 with the object store stopped the upload is refused (image_storage_unavailable, 503)', down.status === 503 && /image_storage_unavailable/.test(down.text), JSON.stringify(down));
 const listFiles = async () => ((await api(who.sunita, '/v1/heritage/item?id=' + v.id)).json?.files ?? (await api(who.sunita, '/v1/heritage/item?id=' + v.id)).json?.valuable?.files ?? []).length;
 const n0 = await listFiles(); check('B2 nothing was half-recorded', n0 === 0, n0);
-const st = spawnSync('bash', ['-c', 'cd /home/user/p9 && red-team/stop.sh >/dev/null 2>&1; MONGOD=/home/user/tools/mongod CLICKHOUSE=/home/user/tools/ch WEED=/home/user/tools/swfs/weed setsid nohup red-team/start.sh > red-team/.local/stack2.log 2>&1 & sleep 1; cd /home/user/p9 && red-team/wait-ready.sh 240 | tail -1'], { timeout: 280000 }).stdout.toString();
+const st = spawnSync('bash', ['-c', `cd ${ROOT} && red-team/stop.sh >/dev/null 2>&1; MONGOD=/home/user/tools/mongod CLICKHOUSE=/home/user/tools/ch WEED=/home/user/tools/swfs/weed setsid nohup red-team/start.sh > red-team/.local/stack2.log 2>&1 & sleep 1; cd ${ROOT} && red-team/wait-ready.sh 240 | tail -1`], { timeout: 280000 }).stdout.toString();
 check('B3 the object store is started again and the stack is ready', /ready/.test(st), st);
 let up = await upload(); for (let i = 0; i < 5 && up.status >= 500; i++) { await new Promise(x => setTimeout(x, 4000)); up = await upload(); }
 check('B4 after the outage the same upload works', up.status < 300, JSON.stringify(up));
