@@ -1,6 +1,6 @@
 // Red Team Phase 10, journey 12 (browser, DISPOSABLE temple Iso Seven, after setup19, journey 8 and journey 10; it REPLACES the Executive Officer, so it runs last at Seven): J08.
 // Waiting for the Executive Officer at the moment of the change: a checklist draft and a cleaning engagement draft (both need the Officer's decision). A cleaning round is also left unrecorded so it becomes overdue and escalates to the supervisors
-// (level 1 after 30 minutes; level 2 to the Executive Officer after 240 minutes is proved by the unit tests, not waited for here). The District Commissioner replaces the Officer on the Ministry page; the earlier Officer is refused at once;
+// (level 1 after the 30-minute grace plus 30 minutes; level 2 to the Executive Officer after 240 minutes is proved by the unit tests, not waited for here). The District Commissioner replaces the Officer on the Ministry page; the earlier Officer is refused at once;
 // the new Officer finds both decisions, makes them, and sees the escalated overdue round; the earlier Officer's own earlier decision still names them. Removed by discard-disposable.mjs --phase4.
 import { MongoClient } from 'mongodb';
 import { launch, kit14, T7, LABEL, P, wait, signIn, dcPassword } from '../phase8/lib14.mjs';
@@ -51,7 +51,7 @@ try {
   check('D1 the earlier Officer\'s own decision still names them, unchanged', after0 === before && after0.includes(OLD));
   check('D2 the new decision names the new Officer and not the earlier one', after1.includes(NEW.login) && !/syn-iso-eo7(?![\w-])/.test(after1), after1.slice(0, 260));
   // ---- E. the overdue round escalates (waits for the round start, its 15-minute due time and the 30-minute level-1 window) ----
-  const until = Date.now() + slot.wait + 15 * 60e3 + 30 * 60e3 + 12 * 60e3; let esc = null; console.log(`waiting up to ${Math.round((until - Date.now()) / 60000)} min for the level-1 escalation`);
+  const until = Date.now() + slot.wait + (15 + 30 + 30 + 12) * 60e3; let esc = null; console.log(`waiting up to ${Math.round((until - Date.now()) / 60000)} min for the level-1 escalation`);
   while (Date.now() < until) { const r = await db.collection('sanitation_rounds').findOne({ id: roundId }); if ((r?.escalation?.level ?? 0) >= 1) { esc = r.escalation; break; } await wait(60_000); }
   check('E1 the unrecorded round becomes overdue and escalates to the supervisors (level 1) on its own', !!esc, JSON.stringify(esc));
   await k.go(eoNew, '/temple/sanitation'); const t2 = await eoNew.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); await shot(eoNew, 'p10j12-E1-new-officer-overdue');
