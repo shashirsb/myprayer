@@ -56,5 +56,19 @@ Contract crew engagement, invoice, finance approval and simulated payout (SN-13,
 - Journey 9 (J22, Cleaning Attendant on a 390 px phone): rounds seen and recorded through the phone form, failed item, corrective action completed on the phone, reinspection. Functional checks 21/23 on the first run; the two failures were folded "Need help?/More details" rows under 40 px. Fixed with a phone CSS rule (project rule is 40 px, Phase 8); verified on the round page, full journey re-run is part of the combined replay.
 - `LEGAL-SOURCES.md` rewritten from primary sources: Manual Scavengers Act 2013 and Rules, SWM Rules 2026 (four streams), Bio-Medical Waste Rules 2016, IS 10500:2012, OSH Code 2020 (commenced 21 Nov 2025), Karnataka HRCE Act 1997. Unconfirmed items stay departmental decisions, not compliance claims.
 
-### Still open (mandatory per ChatGPT's interim review)
-J11 contractor crew payout and duplicate invoice, J08 overdue escalation and EO replacement mid-round, J14 booking blocked while a room is held (hold works; booking refusal needs room inventory), J01 reject/return/resubmit history, the extra scenarios list, visual inspection of all 24 PDFs, then the Phase 9 merge, rebase and combined replay.
+### Update 2027-01-01 (later): journeys 10-14, defects, gaps
+
+Browser journeys added since: journey 10 (J11 contractor crew to simulated payout, 31/31, Iso Seven), journey 11 (J01 send back, decline, approve, close and re-open with history, 22/22, Iso Eight), journey 12 (J08 EO replaced by the District Commissioner with decisions waiting, 14/14) and 12b (unrecorded round escalates, 3/3), journey 13 (J14 guest room made through the Phase 5 screens, held by a critical failure, same-day booking refused, then accepted after a verified fix and independent reinspection, 24/24), journey 14 (photo on a public report stays private, the Executive Officer cannot override the manual-cleaning refusal, 16/16). The two Cleanliness journeys 10 to 13 run on the disposable temples and never add people to the golden.
+
+Defects found by these journeys and fixed in this branch:
+- A vendor sponsor could nominate crew past its own contract end date or outside its duties (`outside_sponsor_contract`, with a unit test); works-contractor was missing from the sponsor's role list; the status text said "Waiting for the EO" while the temple sponsor still had to confirm (DD-324, DD-325).
+- Sanitation requests naming another temple were recorded instead of refused (journey 8): now 409 `temple_mismatch`.
+- Folded "Need help?" and "More details" rows were under the 40 px tap size on a phone (journey 9).
+- The Kannada toggle script on the accommodation booking page threw a JavaScript error on `aria-label` (journey 13; a Phase 5 file, fixed by storing the English text in an attribute).
+
+Capability gaps (not fixed by seeding; `red-team/CAPABILITY-GAPS.md`, CG-1a to CG-1c, one ESSENTIAL gap, remediation in the Tenders, Contracts and Works phase): no screen creates the first contract-backed vendor sponsor seat; none creates the temple-sponsor confirmer; a finance approver granted directly by the EO cannot receive a department order. Two seats were written through the seat builder and account store under ChatGPT's approval (2027-01-01). Contractor onboarding is NOT claimed as proven end to end.
+
+Things stated plainly: cleaning versus an active ritual is not built (no link exists); a later reservation of a held room type is still taken, the hold bites at same-day sales and allocation (DD-326). Stack note: the Red Team stack must run without `MYPRAYER_MINISTRY_APPROVALS` (only the node test suite needs `cascade`).
+
+### Still open
+The visual inspection of all 24 PDFs, the Phase 9 rebase, full suite and `tsc`, the combined clean replay of Phases 1-10 (about 475 minutes, after 06:30 IST), ChatGPT's acceptance and the single PR.
