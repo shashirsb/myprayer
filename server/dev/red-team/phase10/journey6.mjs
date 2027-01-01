@@ -42,6 +42,7 @@ check('D4 an attendant cannot inspect it either', (await api(att, '/v1/sanitatio
 // ---- restart the stack between the photos and the recording ----
 for (const i of rb.items.filter(x => x.photo)) await uploadPhoto(att, { purpose: 'completion', round: rb.id, item: i.ref }, 8);
 const env = { ...process.env, MONGOD: '/home/user/tools/mongo/bin/mongod', CLICKHOUSE: '/home/user/tools/ch', WEED: '/home/user/tools/swfs/weed' };
+delete env.MYPRAYER_MINISTRY_APPROVALS;   // the Red Team stack runs with one Ministry officer (cascading approval is only for the unit-test suite): with it set the District Commissioner loses the registry and module powers
 execSync('cd /home/user/myprayer && red-team/stop.sh >/dev/null 2>&1; sleep 3; (nohup red-team/start.sh > red-team/.local/stack.log 2>&1 &)', { env, shell: '/bin/bash', stdio: 'ignore' });
 let up = false; for (let i = 0; i < 40 && !up; i++) { await wait(3000); up = await fresh.evaluate(async () => (await fetch('/healthz').then(r => r.ok).catch(() => false))).catch(() => false) || await (async () => { try { return !!(await att.evaluate(() => fetch('/healthz').then(r => r.ok).catch(() => false))); } catch { return false; } })(); }
 check('E1 the stack restarted and is healthy', up);

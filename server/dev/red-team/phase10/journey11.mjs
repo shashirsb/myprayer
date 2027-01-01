@@ -15,7 +15,7 @@ const ask = async (sh, to, reason) => {
   await sh.evaluate(() => document.querySelector('[data-ma-ask=sanitation] summary')?.click());
   await k.fill(sh, '[data-ma-ask=sanitation] form [name=reason]', reason);
   return (await k.click(sh, '[data-ma-ask=sanitation] button[type=submit]'))[0]; };
-const isOpen = async sh => { await k.switchTo(sh, LABEL[T8]); await k.go(sh, '/temple/modules'); return !!(await sh.$('[data-ma-ask=sanitation] form[data-form=module-close-request]')); };
+const isOpen = async () => { const d = await db.collection('hospitality_module_settings').findOne({ institution: T8, module: 'sanitation' }) ?? await db.collection('hospitality_module_settings').findOne({ templeId: T8, module: 'sanitation' }); return (d?.state ?? d?.status) === 'active'; };
 const eoDecide = async (eo, outcome, note) => {
   await k.go(eo, '/temple/modules'); const form = outcome === 'approve' ? 'module-request-eo-approve' : 'module-request-eo-back';
   if (outcome !== 'approve') await eo.evaluate(() => document.querySelectorAll('details.decide-back').forEach(d => { d.open = true; }));
@@ -29,18 +29,20 @@ const dcDecide = async (dc, outcome, note) => {
 try {
   const dc = await k.mk(); await signIn(dc, 'syn-girish-bhat', dcPassword);
   const eo = await k.login('eo8'); const sh = await k.login('sh'); await k.switchTo(sh, LABEL[T8]);
-  check('A0 the module is open at Iso Eight to start with', await isOpen(sh));
+  // a request left pending by an earlier run is declined first so the journey starts from a clean state
+  await k.go(dc, '/ministry/modules'); while (await dc.$('form[data-form=module-request-decline]')) { const left = await dcDecide(dc, 'decline', 'Cleared before the journey starts (synthetic).'); if (!left) break; }
+  check('A0 the module is open at Iso Eight to start with', await isOpen());
   // 1. asked, sent back by the EO
   const r1 = await ask(sh, 'close', 'Closing for the festival week (synthetic scenario, first attempt).'); check('A1 the administrator asks to close the module', r1?.status < 300, JSON.stringify(r1).slice(0, 200));
   await k.go(eo, '/temple/modules'); check('A2 the EO sees the request waiting for them', /Waiting for you/.test(await txt(eo))); await shot(eo, 'p10j11-A2-eo-waiting');
   const back = await eoDecide(eo, 'back', 'Please say which days and who covers the cleaning (synthetic).'); check('A3 the EO sends it back with a reason', back?.status < 300, JSON.stringify(back).slice(0, 200));
-  await k.switchTo(sh, LABEL[T8]); await k.go(sh, '/temple/modules'); const t1 = await txt(sh); check('A4 the administrator sees the EO\'s reason and the module is still open', /The EO sent it back/.test(t1) && /which days and who covers/.test(t1) && await isOpen(sh), t1.slice(0, 200)); await shot(sh, 'p10j11-A4-sent-back');
+  await k.switchTo(sh, LABEL[T8]); await k.go(sh, '/temple/modules'); const t1 = await txt(sh); check('A4 the administrator sees the EO\'s reason and the module is still open', /The EO sent it back/.test(t1) && /which days and who covers/.test(t1) && await isOpen(), t1.slice(0, 200)); await shot(sh, 'p10j11-A4-sent-back');
   // 2. asked again, forwarded, declined by the DC
   const r2 = await ask(sh, 'close', 'Closing 3 to 9 March for the festival week; the contractor covers the grounds (synthetic, second attempt).'); check('B1 the administrator asks again with the details', r2?.status < 300, JSON.stringify(r2).slice(0, 200));
   const fw = await eoDecide(eo, 'approve', 'Checked. Please close it.'); check('B2 the EO approves and sends it to the District Commissioner', fw?.status < 300, JSON.stringify(fw).slice(0, 200));
-  check('B3 the module is still open while the request is with the DC (nobody can skip a stage)', await isOpen(sh));
+  check('B3 the module is still open while the request is with the DC (nobody can skip a stage)', await isOpen());
   const dn = await dcDecide(dc, 'decline', 'Festival week needs cleaning at full strength; do not close (synthetic).'); check('B4 the District Commissioner declines with a reason', dn?.status < 300, JSON.stringify(dn).slice(0, 200)); await shot(dc, 'p10j11-B4-dc-declined');
-  await k.switchTo(sh, LABEL[T8]); await k.go(sh, '/temple/modules'); const t2 = await txt(sh); check('B5 the temple sees the DC\'s reason and the module is still open', /District Commissioner declined/.test(t2) && /full strength/.test(t2) && await isOpen(sh), t2.slice(0, 220));
+  await k.switchTo(sh, LABEL[T8]); await k.go(sh, '/temple/modules'); const t2 = await txt(sh); check('B5 the temple sees the DC\'s reason and the module is still open', /District Commissioner declined/.test(t2) && /full strength/.test(t2) && await isOpen(), t2.slice(0, 220));
   // 3. asked a third time and approved: the module closes
   const r3 = await ask(sh, 'close', 'Closing after the festival: the contract crew takes over from April (synthetic, third attempt).'); check('C1 the administrator asks a third time', r3?.status < 300, JSON.stringify(r3).slice(0, 200));
   check('C2 the EO forwards it', (await eoDecide(eo, 'approve', 'Checked after the festival plan.'))?.status < 300);
@@ -52,7 +54,7 @@ try {
   const o1 = await ask(sh, 'open', 'Festival week is over: open the module again (synthetic).'); check('D1 the administrator asks to open it again', o1?.status < 300, JSON.stringify(o1).slice(0, 200));
   check('D2 the EO forwards it', (await eoDecide(eo, 'approve', 'Checked. Please open it again.'))?.status < 300);
   check('D3 the District Commissioner approves', (await dcDecide(dc, 'approve', 'Approved to open again (synthetic).'))?.status < 300);
-  check('D4 the module is open again and the cleaning pages work', await isOpen(sh)); await k.go(sh, '/temple/sanitation'); check('D5 the Today page loads', /Cleanliness and sanitation/.test(await txt(sh)));
+  check('D4 the module is open again and the cleaning pages work', await isOpen()); await k.go(sh, '/temple/sanitation'); check('D5 the Today page loads', /Cleanliness and sanitation/.test(await txt(sh)));
   // 5. history
   const colls = (await db.listCollections().toArray()).map(c => c.name).filter(n => /module.*request/i.test(n)); const reqs = colls.length ? await db.collection(colls[0]).find({ institution: T8, module: 'sanitation' }).toArray() : [];
   const statuses = reqs.map(x => x.status).join(',');
