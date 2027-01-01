@@ -52,7 +52,11 @@ function statusOf(u: User, pending: Request[]): Status {
   const active = u.roles.filter(r => r.status === 'Active');
   if (!u.enabled) return { kind: 'removed', text: 'Cannot sign in', tone: 'danger' };
   if (u.suspended) return { kind: 'removed', text: u.suspended.removalRequested ? 'Suspended, removal asked' : 'Suspended', tone: 'danger' };
-  if (pending.length) return { kind: 'waiting', text: pending.length === 1 ? 'Waiting for the EO: ' + roleLabel(pending[0].role) : `Waiting for the EO: ${pending.length} roles`, tone: 'warn' };
+  if (pending.length) {
+    // A proposal from a vendor sponsor is first checked by a confirmer (roster.confirm) and only then decided by the EO (Phase 10 red team: the status used to say "Waiting for the EO" for both stages).
+    const stage = pending.some(r => r.state === 'proposed' || r.state === 'exception') ? 'Waiting for confirmation, then the EO' : 'Waiting for the EO';
+    return { kind: 'waiting', text: pending.length === 1 ? stage + ': ' + roleLabel(pending[0].role) : `${stage}: ${pending.length} roles`, tone: 'warn' };
+  }
   if (active.length) return { kind: 'active', text: 'Active', tone: 'ok' };
   if (u.roles.length) return { kind: 'removed', text: 'No active role', tone: 'neutral' };
   return { kind: 'new', text: 'No role yet', tone: 'neutral' };
@@ -167,7 +171,7 @@ export function usersPage(ctx: UsersContext, show = 'all', query = '') {
 
 // Role checkboxes. `held`: active roles (checked). `pending`: roles waiting for the EO (checked, locked). `locked`: roles that cannot be
 // unticked here (the one you are signed in with). Station and work/case reference fields sit under the role that needs them.
-function roleFields(ctx: UsersContext, o: { held?: Map<string, string>; pending?: Set<string>; locked?: Set<string>; contractor?: boolean } = {}) {
+function roleFields(ctx: UsersContext, o: { held?: Map<string, string>; pending?: Set<string>; unconfirmed?: Set<string>; locked?: Set<string>; contractor?: boolean } = {}) {
   const eoFinal = !!ctx.roster?.self.eoFinal;
   const counters = ctx.counters ?? [];
   // Roles a person holds that are no longer offered (retired, or replaced by an administrator role) are still listed, so they can be kept or
@@ -187,7 +191,7 @@ function roleFields(ctx: UsersContext, o: { held?: Map<string, string>; pending?
       const held = o.held?.has(r), pending = o.pending?.has(r), locked = o.locked?.has(r);
       const station = perms.some(needsStation) && !held && !pending;
       const ref = !held && !pending && (needsWorkOrder(r) ? 'work' : perms.some(needsCase) && !ctx.roster?.self.singleLine ? 'case' : '');
-      const tag = pending ? chip('Waiting for the EO', 'warn') : held ? chip('Has it', 'ok') : '';
+      const tag = pending ? chip(o.unconfirmed?.has(r) ? 'Waiting for confirmation, then the EO' : 'Waiting for the EO', 'warn') : held ? chip('Has it', 'ok') : '';
       const hint = roleHint(r);
       return `<div class="ur-role${pending ? ' ur-role-pending' : ''}" data-role="${e(r)}"><label class="check"><input type="checkbox" name="roles[]" value="${e(r)}"${held || pending ? ' checked' : ''}${pending || locked ? ' disabled' : ''}>` +
         `<span><b>${e(roleLabel(r))}</b>${hint ? `<small>${e(hint)}</small>` : ''}${locked ? '<small>You are signed in with this role. Ask the EO to remove it.</small>' : ''}</span>${tag}</label>` +
@@ -220,7 +224,7 @@ export function personPage(ctx: UsersContext, accountId: string) {
   const selfNote = u.self && !approve ? `<p class="ur-banner" data-own-roles><b>You are changing your own roles.</b> That is allowed. Any role you add for yourself goes to ${whoApproves(ctx)} before it works. Roles you take off yourself stop at once.</p>` : '';
   const editable = manage && !eoRow && !(u.self && approve);
   const form = editable ? `<form class="ur-form" data-drawer-form data-form="user-roles" action="/v1/users/roles" method="post">${hidden('account', u.accountId)}${hidden('key', key())}` +
-      `<p class="ur-lead">Tick a role to add it, untick to remove it. Then press Save changes.</p>${roleFields(ctx, { held, pending: new Set(pending.map(r => r.role)), locked, contractor: !!u.contractor })}` +
+      `<p class="ur-lead">Tick a role to add it, untick to remove it. Then press Save changes.</p>${roleFields(ctx, { held, pending: new Set(pending.map(r => r.role)), unconfirmed: new Set(pending.filter(r => r.state === 'proposed' || r.state === 'exception').map(r => r.role)), locked, contractor: !!u.contractor })}` +
       `<label class="ur-date">New roles last until<input type="date" name="validUntil" required value="${defaultEnd()}"></label>` +
       `<p class="consequence">${approve ? 'Your changes work at once.' : 'Added roles go to the EO. Removed roles stop at once.'}</p><button type="submit">Save changes</button><p role="alert" data-form-error></p></form>`
     : `<ul class="ur-held">${activeRoles.filter(r => !(replacedByAdministrator[r.role] && activeRoles.some(x => x.role === replacedByAdministrator[r.role]))).map(r => `<li><b>${e(roleLabel(r.role))}</b>${r.station ? ' · ' + e(r.station) : ''} <span class="muted">until ${r.end ? day(r.end) : 'no end date'}</span></li>`).join('') || '<li class="muted">No active role.</li>'}</ul>` +
