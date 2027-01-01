@@ -24,7 +24,7 @@ type View = {
 };
 export const staffUrl = '/temple/staff';
 // Counter and gate roles offered in the propose form (the roster this page manages). Vendors may only propose non-privileged roles.
-const baseRoles = ['cashier', 'gate-verifier', 'ticketing-supervisor', 'accountant'];
+const baseRoles = ['cashier', 'gate-verifier', 'ticketing-supervisor', 'accountant', 'works-contractor'];
 const roleName = (r: string) => r === 'workflow-verifier' ? 'Workflow Verifier' : r[0].toUpperCase() + r.slice(1).replaceAll('-', ' ');
 const day = (d?: Date) => d ? new Date(d).toISOString().slice(0, 10) : '—';
 const key = () => 'ros-' + randomBytes(12).toString('base64url');
