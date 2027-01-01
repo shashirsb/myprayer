@@ -107,7 +107,7 @@ export const topics = {
   'institutions': ['Programme', 'Course', 'Scholarship', 'Publication', 'Hall setup', 'Programme changes', 'Course certificate', 'Animal register', 'Goshala records', 'Scholarship scheme', 'Affiliate listing', 'Public card', 'Publication media'],
   'oversight': ['Oversight', 'Visit', 'Evidence pack', 'Evidence disclosure', 'Oversight escalation', 'Evidence export'],
   'tenders': ['Tender', 'Contract', 'Vendor onboarding', 'Maintenance bill', 'Maintenance rework', 'Sealed bids', 'Tender clarification', 'Reverse auction', 'Tender challenge', 'Tender security', 'Rate contract', 'Concession', 'Tender changes', 'Bid evaluation', 'Works amendment', 'Works milestone', 'Works measurement', 'Defect repair', 'Works bill'],
-  'heritage': ['Heritage register', 'Heritage custody', 'Heritage inspection', 'Heritage discrepancy', 'Heritage insurance', 'Heritage incident', 'Heritage archive', 'Heritage import'],
+  'heritage': ['Heritage register', 'Heritage custody', 'Heritage inspection', 'Heritage discrepancy', 'Heritage insurance', 'Heritage incident', 'Heritage archive', 'Heritage import', 'Heritage gift', 'Heritage hold', 'Heritage restoration', 'Heritage custodian change'],
   'festivals': ['Festival', 'Incident', 'Festival announcements', 'Festival counter', 'Festival calendar', 'Festival planning', 'Festival referral', 'Festival changes', 'Festival staffing', 'Crowd control', 'Festival notice', 'Festival sanitation', 'Festival operations', 'Procession', 'Festival review'],
   'amenities': ['Pilgrim visit', 'Pilgrim service', 'Item custody', 'Parking', 'Service point', 'Lost claim token', 'Custody handover', 'Unclaimed item', 'Tonsure', 'Service fees', 'Pilgrim service setup', 'Transport route'],
   'sanitation': ['Cleaning round', 'Cleaning contract', 'Cleaning invoice', 'Cleaning supplies', 'Cleaning sensor', 'Cleaning setup', 'Cleaning follow-up'],
@@ -688,6 +688,10 @@ export const stageButtons = {
 
 // Read-only checks and specialised controls without a fixed submit caption.
 export const stageNotes = {
+  'Heritage gift':{Record:'Match the donor kind, the receipt or deed reference and each item described before recording the lot.','Move into register':'Check every line of the lot. Moving a lot twice never creates a second asset; the register numbers appear on the lot.'},
+  'Heritage hold':{Suspend:'Say why the item is held. A held item cannot be requested for a ritual.',Reinstate:'A different authoriser than the person who suspended reads the reason and lifts the hold.'},
+  'Heritage restoration':{Propose:'Name the work, the conservator and the reason. The proposer cannot authorise it.',Decision:'The Executive Officer or another authoriser reads the reason and decides.',Start:'Record the condition as the item leaves. It stays held from rituals.',Complete:'Record the condition as it returns, with the work done.',Verify:'An independent verifier checks the item and lifts the hold.'},
+  'Heritage custodian change':{Replace:'Choose the outgoing and incoming custodian. Every held item is offered to the new custodian.','Accept each item':'The incoming custodian checks each item physically before accepting. Custody stays with the outgoing custodian until then.'},
   Repair:{Assign:'Match the repair to the asset and location. Choose the worker responsible and check that their name appears on the work order.'},
   Payroll:{Export:'Check the pay period and approved shifts. Compare worker and minute totals before exporting. Keep the export reference for delivery checks.'},
   'Lost claim token':{'Check release status':'Reopen the original custody entry. Check the claim decision and whether the item has already been released before handing anything over.'},
