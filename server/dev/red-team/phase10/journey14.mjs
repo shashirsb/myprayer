@@ -18,7 +18,7 @@ const bad = await pub({ requestKey: key('imgbad'), area: toilet.id, category: 'd
 const big = await pub({ requestKey: key('imgbig'), area: toilet.id, category: 'smell', photo: { contentType: 'image/png', base64: 'A'.repeat(600000) } }); check('A4 an oversize photo is refused (413)', big.status === 413, big.status + ' ' + big.text.slice(0, 160));
 const doc = await db.collection('sanitation_public_reports').findOne({ institution: 'kar-tm999001', description: /photo attached/ }, { sort: { _id: -1 } });
 check('A5 the photo is stored with the report on the private database, not on a public address', !!doc?.photo?.base64 && !doc.photoUrl, JSON.stringify(Object.keys(doc ?? {})));
-const lst = await api(sup, '/v1/sanitation/reports'); const row = (lst.json.reports ?? []).find(r => r.hasPhoto);
+let lst = await api(sup, '/v1/sanitation/reports'); if (lst.status === 502) lst = await api(sup, '/v1/sanitation/reports'); // the local TLS front can hand out a socket the server closed after the 413; the second try is the real answer const row = (lst.json.reports ?? []).find(r => r.hasPhoto);
 check('A6 the Supervisor\'s list says a photo exists but never carries its bytes', !!row && !JSON.stringify(lst.json).includes(PNG.slice(0, 40)), JSON.stringify(lst.json).slice(0, 240));
 check('A7 the Cleaning Attendant cannot read the list at all', (await api(att, '/v1/sanitation/reports')).status === 403);
 const anon = await phone.evaluate(async () => (await fetch('/v1/sanitation/reports')).status); check('A8 nobody signed out can read the list', anon === 401 || anon === 403, String(anon));
