@@ -11,12 +11,12 @@ export MONGOD="${MONGOD:-/home/user/tools/mongo/bin/mongod}" CLICKHOUSE="${CLICK
 ev="$here/evidence"; mkdir -p "$ev/logs"; log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$ev/replay.log"; }
 alive() { curl -sk -m 5 https://localhost:8232/healthz | grep -q '"ok":true'; }
 log "commit under test: $(git rev-parse HEAD) ($(git status --porcelain server/src server/assets | wc -l) uncommitted changes under server/src and server/assets)"
-if [ "${1:-}" != "--only" ]; then bash red-team/phase8/replay.sh || { log "PHASE 1-8 REPLAY FAILED (exit $?)"; exit 8; }; list="1 2 5 6 7"; full=1; else shift; list="$*"; fi
+if [ "${1:-}" != "--only" ]; then bash red-team/phase8/replay.sh || { log "PHASE 1-8 REPLAY FAILED (exit $?)"; exit 8; }; list="1 2 5 8 9 6 7"; full=1; else shift; list="$*"; fi
 cd server; export MYPRAYER_MINISTRY_APPROVALS=cascade
 run() { n="$1"; f="$2"; alive || { log "LIVENESS FAILED before $n"; exit 6; }; timeout 3000 node "dev/red-team/$f.mjs" > "/tmp/replay-$n.log" 2>&1; rc=$?; cp "/tmp/replay-$n.log" "$ev/logs/$n.log"; line="$(grep -E 'passed' /tmp/replay-$n.log | tail -1)"; log "$n exit $rc: $line"; a="$(echo "$line" | sed -n 's#^\([0-9]*\)/\([0-9]*\) passed.*#\1#p')"; t="$(echo "$line" | sed -n 's#^\([0-9]*\)/\([0-9]*\) passed.*#\2#p')"; [ -n "$a" ] && [ "$a" = "$t" ] || { log "CHECKS FAILED in $n"; return 1; }; return $rc; }
 fail=0
 for n in $list; do run "phase9-journey$n" "phase9/journey$n" || fail=1; done
-# Order matters on the golden: 1 (records), 2 (issues and restorations), 5 (concurrency, object-store outage: stops and restarts the local object store), then 6 (reconciles every report) and 7 (46 PDFs).
+# Order matters on the golden: 1 (records), 2 (issues and restorations), 5 (concurrency, object-store outage: stops and restarts the local object store), 8 (ritual cancelled, overdue custody on the guarded clock, suspension, EO replacement; restarts the stack twice), 9 (hundi find, donation receipt, insurance cycle on the guarded clock, restoration with Procurement, disposal refused, revaluation while issued), then 6 (reconciles every report) and 7 (46 PDFs).
 if [ "$full" = 1 ]; then
   node dev/red-team/discard-disposable.mjs --confirm-red-team-local --phase4 > /tmp/replay-discard9a.log 2>&1
   for s in phase4/setup15 phase9/journey3 phase9/journey4; do run "$(basename "$s")-p9" "$s" || fail=1; done

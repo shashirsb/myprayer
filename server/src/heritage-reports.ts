@@ -31,6 +31,9 @@ export type HeritageReport = { kind: HeritageReportKind; title: string; lead: st
 const inr = (minor?: number) => minor === undefined ? 'Not recorded' : '₹' + (minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const txt = (label: string) => ({ label }), num = (label: string) => ({ label, num: true });
 const words = (s: string) => s.replaceAll('_', ' ').replaceAll('-', ' ');
+// Hundi finds carry the count's own category (gold, foreign currency ...), not a heritage kind: named in words here so no report shows a raw code (DD-153).
+const hundiFindLabels: [string, string][] = [['gold', 'Gold (hundi find)'], ['silver', 'Silver (hundi find)'], ['jewellery', 'Jewellery (hundi find)'], ['foreign_currency', 'Foreign currency (hundi find)'], ['cheque_or_instrument', 'Cheque or instrument (hundi find)'], ['other', 'Other hundi find']];
+const kindWords: [string, string][] = [...heritageKindLabels, ...hundiFindLabels];
 const label = (pairs: readonly (readonly [string, string])[], v?: string) => v === undefined ? 'Not recorded' : pairs.find(([k]) => k === v)?.[1] ?? words(v);
 const dayOf = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const inPeriod = (d: Pick<HeritageReportData, 'from' | 'to'>, iso?: string) => !!iso && dayOf(iso) >= d.from && dayOf(iso) <= d.to;
@@ -51,12 +54,12 @@ export function buildHeritageReport(kind: HeritageReportKind, d: HeritageReportD
   switch (kind) {
     case 'register':
       return rep('Every item in the register with its kind, status, custodian and recorded value.', [txt('Register number'), txt('Item'), txt('Kind'), txt('Status'), txt('Custodian'), num('Recorded value')],
-        items.map(v => [regNo(v), nameOfItem(v), label(heritageKindLabels, v.heritage?.kind), words(v.status) + (v.hold ? ' (' + v.hold.kind + ')' : ''), v.custodian ? d.names(v.custodian) : 'Not recorded', inr(known(v))]),
+        items.map(v => [regNo(v), nameOfItem(v), label(kindWords, v.heritage?.kind), words(v.status) + (v.hold ? ' (' + v.hold.kind + ')' : ''), v.custodian ? d.names(v.custodian) : 'Not recorded', inr(known(v))]),
         { links: itemLinks(items), total: ['Total of recorded values', '', '', '', '', inr(items.reduce((s, v) => s + (known(v) ?? 0), 0)) + ` (${items.filter(v => known(v) === undefined).length} not valued)`] });
     case 'category': {
       const kinds = [...new Set(items.map(v => v.heritage?.kind ?? v.category))].sort();
       return rep('The register grouped by kind, with how many items have a recorded value.', [txt('Kind'), num('Items'), num('Valued'), num('Not valued'), num('Recorded value')],
-        kinds.map(k => { const l = items.filter(v => (v.heritage?.kind ?? v.category) === k); const vs = l.filter(v => known(v) !== undefined); return [label(heritageKindLabels, k), String(l.length), String(vs.length), String(l.length - vs.length), inr(vs.reduce((s, v) => s + known(v)!, 0))]; }));
+        kinds.map(k => { const l = items.filter(v => (v.heritage?.kind ?? v.category) === k); const vs = l.filter(v => known(v) !== undefined); return [label(kindWords, k), String(l.length), String(vs.length), String(l.length - vs.length), inr(vs.reduce((s, v) => s + known(v)!, 0))]; }));
     }
     case 'deity': {
       const places = [...new Set(items.map(v => v.heritage?.deity ?? 'Not recorded'))].sort();
@@ -153,7 +156,7 @@ export function buildHeritageReport(kind: HeritageReportKind, d: HeritageReportD
     case 'renewals': {
       const rows = d.coverages.filter(c => ['bound', 'renewed'].includes(c.status)).sort((a, b) => a.endDay.localeCompare(b.endDay));
       return rep('Cover that ends soon or has ended.', [txt('Cover'), txt('Insurer'), txt('Ends'), num('Days left'), num('Items'), num('Sum insured'), txt('State')],
-        rows.map(c => { const left = Math.round((Date.parse(c.endDay) - Date.parse(d.today)) / 86400e3); return [c.number, c.insurerName, c.endDay, String(left), String(c.items.length), inr(c.sumInsuredMinor), left < 0 ? 'Expired' : left <= 30 ? 'Renewal due' : 'In force']; }), { links: rows.map(c => '/temple/heritage/coverages/' + c.id) });
+        rows.map(c => { const left = Math.round((Date.parse(c.endDay) - Date.parse(d.today)) / 86400e3); return [c.number, c.insurerName, c.endDay, String(left), String(c.items.length), inr(c.sumInsuredMinor), left < 0 ? 'Expired' : left <= 30 ? (d.coverages.some(x => x.renewalOf === c.id && ['approved', 'bound', 'renewed'].includes(x.status)) ? 'Renewed' : 'Renewal due') : 'In force']; }), { links: rows.map(c => '/temple/heritage/coverages/' + c.id) });
     }
     case 'pending': {
       const rows: string[][] = [], links: (string | undefined)[] = [];
@@ -201,7 +204,15 @@ export const heritageReportKn: Record<string, string> = {
   'Conservator': 'ಸಂರಕ್ಷಕ', 'Procurement': 'ಖರೀದಿ', 'Condition before and after': 'ಮೊದಲು ಮತ್ತು ನಂತರದ ಸ್ಥಿತಿ', 'Cover': 'ವಿಮೆ', 'Policy': 'ಪಾಲಿಸಿ', 'Ends': 'ಮುಕ್ತಾಯ', 'Insurer': 'ವಿಮಾದಾರ', 'Days left': 'ಉಳಿದ ದಿನಗಳು', 'Sum insured': 'ವಿಮಾ ಮೊತ್ತ', 'State': 'ಸ್ಥಿತಿ',
   'What waits': 'ಬಾಕಿ ಇರುವುದು', 'Number': 'ಸಂಖ್ಯೆ', 'Raised by': 'ಎತ್ತಿದವರು', 'Since or detail': 'ಇಂದಿನಿಂದ ಅಥವಾ ವಿವರ', 'Not recorded': 'ದಾಖಲಾಗಿಲ್ಲ', 'Not insured': 'ವಿಮೆ ಇಲ್ಲ', 'Not valued yet': 'ಇನ್ನೂ ಮೌಲ್ಯಮಾಪನವಾಗಿಲ್ಲ', 'Anonymous donor': 'ಅನಾಮಧೇಯ ದಾನಿ', 'Named donor': 'ಹೆಸರಿಸಿದ ದಾನಿ',
   'in custody': 'ಸುಪರ್ದಿಯಲ್ಲಿ', 'awaiting custody': 'ಸುಪರ್ದಿ ಬಾಕಿ', 'issued': 'ನೀಡಲಾಗಿದೆ', 'lost': 'ಕಾಣೆ', 'written off': 'ಬರೆದು ತೆಗೆಯಲಾಗಿದೆ', 'transfer pending': 'ವರ್ಗಾವಣೆ ಬಾಕಿ', 'returned': 'ಹಿಂದಿರುಗಿದೆ', 'requested': 'ಕೋರಲಾಗಿದೆ', 'authorised': 'ಅನುಮೋದಿತ',
-  'open': 'ಮುಕ್ತ', 'closed': 'ಮುಚ್ಚಲಾಗಿದೆ', 'Overdue ': 'ತಡ', 'No': 'ಇಲ್ಲ', 'Expired': 'ಮುಕ್ತಾಯವಾಗಿದೆ', 'Renewal due': 'ನವೀಕರಣ ಬಾಕಿ', 'In force': 'ಜಾರಿಯಲ್ಲಿದೆ', 'Not yet in custody': 'ಇನ್ನೂ ಸುಪರ್ದಿಯಲ್ಲಿಲ್ಲ',
+  'open': 'ಮುಕ್ತ', 'closed': 'ಮುಚ್ಚಲಾಗಿದೆ', 'Overdue ': 'ತಡ', 'No': 'ಇಲ್ಲ', 'Expired': 'ಮುಕ್ತಾಯವಾಗಿದೆ', 'Renewal due': 'ನವೀಕರಣ ಬಾಕಿ', 'Renewed': 'ನವೀಕರಿಸಲಾಗಿದೆ', 'In force': 'ಜಾರಿಯಲ್ಲಿದೆ', 'Not yet in custody': 'ಇನ್ನೂ ಸುಪರ್ದಿಯಲ್ಲಿಲ್ಲ',
+  // Common status words in the rows (DD-152), so a Kannada report does not show English status words beside Kannada headings. Free text (places, names, item descriptions) stays as entered.
+  'received': 'ಸ್ವೀಕರಿಸಲಾಗಿದೆ', 'recovered': 'ಮರುಪಡೆಯಲಾಗಿದೆ', 'loss': 'ನಷ್ಟ', 'theft': 'ಕಳ್ಳತನ', 'damage': 'ಹಾನಿ', 'proposed': 'ಪ್ರಸ್ತಾಪಿಸಲಾಗಿದೆ', 'approved': 'ಅನುಮೋದಿಸಲಾಗಿದೆ', 'bound': 'ಜಾರಿಗೆ ಬಂದಿದೆ', 'renewed': 'ನವೀಕರಿಸಲಾಗಿದೆ',
+  'verified': 'ಪರಿಶೀಲಿಸಲಾಗಿದೆ', 'in progress': 'ಪ್ರಗತಿಯಲ್ಲಿದೆ', 'suspended': 'ತಡೆಹಿಡಿಯಲಾಗಿದೆ', 'reinstated': 'ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ', 'handed over': 'ಹಸ್ತಾಂತರಿಸಲಾಗಿದೆ', 'acknowledged': 'ಒಪ್ಪಿಕೊಳ್ಳಲಾಗಿದೆ', 'rejected': 'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ', 'cancelled': 'ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ',
+  'external': 'ಹೊರಗಿನ', 'internal': 'ಒಳಗಿನ', 'reported': 'ವರದಿಯಾಗಿದೆ', 'investigating': 'ತನಿಖೆಯಲ್ಲಿದೆ', 'repaired': 'ದುರಸ್ತಿಯಾಗಿದೆ',
+  'Gold (hundi find)': 'ಚಿನ್ನ (ಹುಂಡಿಯಲ್ಲಿ ಸಿಕ್ಕಿದ್ದು)', 'Silver (hundi find)': 'ಬೆಳ್ಳಿ (ಹುಂಡಿಯಲ್ಲಿ ಸಿಕ್ಕಿದ್ದು)', 'Jewellery (hundi find)': 'ಆಭರಣ (ಹುಂಡಿಯಲ್ಲಿ ಸಿಕ್ಕಿದ್ದು)', 'Foreign currency (hundi find)': 'ವಿದೇಶಿ ಕರೆನ್ಸಿ (ಹುಂಡಿಯಲ್ಲಿ ಸಿಕ್ಕಿದ್ದು)', 'Cheque or instrument (hundi find)': 'ಚೆಕ್ ಅಥವಾ ಪತ್ರ (ಹುಂಡಿಯಲ್ಲಿ ಸಿಕ್ಕಿದ್ದು)', 'Other hundi find': 'ಹುಂಡಿಯಲ್ಲಿ ಸಿಕ್ಕ ಇತರ ವಸ್ತು',
+  'transfer requested': 'ವರ್ಗಾವಣೆ ಕೋರಲಾಗಿದೆ', 'transferred': 'ವರ್ಗಾಯಿಸಲಾಗಿದೆ', 'intake recorded': 'ದಾಖಲಿಸಲಾಗಿದೆ', 'valued': 'ಮೌಲ್ಯಮಾಪನ ಮಾಡಲಾಗಿದೆ', 'issue handed over': 'ನೀಡಿಕೆ ಹಸ್ತಾಂತರಿಸಲಾಗಿದೆ', 'issue acknowledged': 'ನೀಡಿಕೆ ಒಪ್ಪಿಕೊಳ್ಳಲಾಗಿದೆ',
+  'issue return offered': 'ಹಿಂದಿರುಗಿಸಲು ಮುಂದಾಗಲಾಗಿದೆ', 'issue returned': 'ನೀಡಿಕೆ ಹಿಂದಿರುಗಿದೆ', 'asset suspended': 'ವಸ್ತು ತಡೆಹಿಡಿಯಲಾಗಿದೆ', 'asset reinstated': 'ವಸ್ತು ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ', 'incident reported': 'ಘಟನೆ ವರದಿಯಾಗಿದೆ', 'incident recovered': 'ಘಟನೆ: ಮರುಪಡೆಯಲಾಗಿದೆ',
+  'restoration proposed': 'ಪುನಶ್ಚೇತನ ಪ್ರಸ್ತಾಪ', 'restoration authorised': 'ಪುನಶ್ಚೇತನ ಅನುಮೋದನೆ', 'restoration in progress': 'ಪುನಶ್ಚೇತನ ಪ್ರಗತಿಯಲ್ಲಿದೆ', 'restoration returned': 'ಪುನಶ್ಚೇತನದ ನಂತರ ಹಿಂದಿರುಗಿದೆ', 'restoration verified': 'ಪುನಶ್ಚೇತನ ಪರಿಶೀಲನೆ',
   // Kind and material labels (DD-149): the register's own category names, so a Kannada report is not half English.
   'Deity ornament (abharana)': 'ದೇವರ ಆಭರಣ', 'Ritual vessel or lamp': 'ಪೂಜಾ ಪಾತ್ರೆ ಅಥವಾ ದೀಪ', 'Crown, kavacha or armour': 'ಕಿರೀಟ, ಕವಚ ಅಥವಾ ಕವಚಾಭರಣ', 'Coin or medal': 'ನಾಣ್ಯ ಅಥವಾ ಪದಕ', 'Heritage artefact': 'ಪಾರಂಪರಿಕ ವಸ್ತು',
   'Heritage textile': 'ಪಾರಂಪರಿಕ ವಸ್ತ್ರ', 'Idol or heritage sculpture': 'ವಿಗ್ರಹ ಅಥವಾ ಪಾರಂಪರಿಕ ಶಿಲ್ಪ', 'Historical manuscript': 'ಐತಿಹಾಸಿಕ ಹಸ್ತಪ್ರತಿ', 'Historical document or record': 'ಐತಿಹಾಸಿಕ ದಾಖಲೆ', 'Other valuable': 'ಇತರ ಮೌಲ್ಯಯುತ ವಸ್ತು',

@@ -19,3 +19,5 @@ th { background: #fbe6e9; }
 @media print { .bar { display: none; } }
 /* Money and counts never break across lines in a printed report (a wrapped amount is hard to read); the cell grows instead. */
 [data-fund-report-table] th.n, [data-fund-report-table] td.n { white-space: nowrap; }
+/* Jewellery and heritage reports: a word is never split in the middle (the shared rule above breaks anywhere, which turned "Recorded on" into "Recorde d on" in narrow columns); long register numbers still wrap at hyphens. */
+[data-heritage-report-print] th, [data-heritage-report-print] td { overflow-wrap: break-word; }
