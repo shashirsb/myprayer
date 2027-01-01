@@ -115,3 +115,22 @@ test('photography-restricted item: documents are accepted, photographs refused (
   assert.equal(r.status, 403, r.text);
   assert.equal((await up(Buffer.concat([pdf, Buffer.from('% second deed\n')]), 'application/pdf', { name: 'deed2.pdf', valuable: ok.valuable.id })).status, 201);
 });
+
+test('revaluation while an item is issued: the value changes, the item stays issued with the priest and the return still closes the issue (ChatGPT scenario)', async () => {
+  const w = await heritageWorld();
+  const v = await w.valued();
+  const issue = await w.issued(v.id);
+  await w.ok(w.req('/v1/heritage/issues/handover', w.p.custodian2.a, { issue: issue.id, weight: '412.500', condition: 'good' }));
+  await w.ok(w.req('/v1/heritage/issues/acknowledge', w.p.priest.a, { issue: issue.id }));
+  const i0 = await w.item(v.id);
+  assert.equal(i0.status, 'issued');
+  const val = await w.ok(w.req('/v1/heritage/valuation', w.p.valuer.a, { valuable: v.id, value: '41000', basis: 'Synthetic small revaluation while issued' }));
+  assert.ok(val, 'valuation accepted');
+  const i1 = await w.item(v.id);
+  assert.equal(i1.status, 'issued', 'still issued after revaluation');
+  assert.equal(i1.custodian, i0.custodian);
+  assert.ok(i1.valuations.length >= 2, 'both valuations kept in history');
+  await w.ok(w.req('/v1/heritage/issues/return', w.p.priest.a, { issue: issue.id, note: 'Returned after the procession' }));
+  await w.ok(w.req('/v1/heritage/issues/receive', w.p.custodian2.a, { issue: issue.id, weight: '412.500', condition: 'good', note: 'Synthetic receipt' }));
+  assert.equal((await w.item(v.id)).status, 'in_custody');
+});

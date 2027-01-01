@@ -202,6 +202,12 @@ export const heritageReportKn: Record<string, string> = {
   'What waits': 'ಬಾಕಿ ಇರುವುದು', 'Number': 'ಸಂಖ್ಯೆ', 'Raised by': 'ಎತ್ತಿದವರು', 'Since or detail': 'ಇಂದಿನಿಂದ ಅಥವಾ ವಿವರ', 'Not recorded': 'ದಾಖಲಾಗಿಲ್ಲ', 'Not insured': 'ವಿಮೆ ಇಲ್ಲ', 'Not valued yet': 'ಇನ್ನೂ ಮೌಲ್ಯಮಾಪನವಾಗಿಲ್ಲ', 'Anonymous donor': 'ಅನಾಮಧೇಯ ದಾನಿ', 'Named donor': 'ಹೆಸರಿಸಿದ ದಾನಿ',
   'in custody': 'ಸುಪರ್ದಿಯಲ್ಲಿ', 'awaiting custody': 'ಸುಪರ್ದಿ ಬಾಕಿ', 'issued': 'ನೀಡಲಾಗಿದೆ', 'lost': 'ಕಾಣೆ', 'written off': 'ಬರೆದು ತೆಗೆಯಲಾಗಿದೆ', 'transfer pending': 'ವರ್ಗಾವಣೆ ಬಾಕಿ', 'returned': 'ಹಿಂದಿರುಗಿದೆ', 'requested': 'ಕೋರಲಾಗಿದೆ', 'authorised': 'ಅನುಮೋದಿತ',
   'open': 'ಮುಕ್ತ', 'closed': 'ಮುಚ್ಚಲಾಗಿದೆ', 'Overdue ': 'ತಡ', 'No': 'ಇಲ್ಲ', 'Expired': 'ಮುಕ್ತಾಯವಾಗಿದೆ', 'Renewal due': 'ನವೀಕರಣ ಬಾಕಿ', 'In force': 'ಜಾರಿಯಲ್ಲಿದೆ', 'Not yet in custody': 'ಇನ್ನೂ ಸುಪರ್ದಿಯಲ್ಲಿಲ್ಲ',
+  // Kind and material labels (DD-149): the register's own category names, so a Kannada report is not half English.
+  'Deity ornament (abharana)': 'ದೇವರ ಆಭರಣ', 'Ritual vessel or lamp': 'ಪೂಜಾ ಪಾತ್ರೆ ಅಥವಾ ದೀಪ', 'Crown, kavacha or armour': 'ಕಿರೀಟ, ಕವಚ ಅಥವಾ ಕವಚಾಭರಣ', 'Coin or medal': 'ನಾಣ್ಯ ಅಥವಾ ಪದಕ', 'Heritage artefact': 'ಪಾರಂಪರಿಕ ವಸ್ತು',
+  'Heritage textile': 'ಪಾರಂಪರಿಕ ವಸ್ತ್ರ', 'Idol or heritage sculpture': 'ವಿಗ್ರಹ ಅಥವಾ ಪಾರಂಪರಿಕ ಶಿಲ್ಪ', 'Historical manuscript': 'ಐತಿಹಾಸಿಕ ಹಸ್ತಪ್ರತಿ', 'Historical document or record': 'ಐತಿಹಾಸಿಕ ದಾಖಲೆ', 'Other valuable': 'ಇತರ ಮೌಲ್ಯಯುತ ವಸ್ತು',
+  'Item awaiting custody': 'ಸುಪರ್ದಿ ಬಾಕಿ ಇರುವ ವಸ್ತು', 'Incident open': 'ಘಟನೆ ಮುಕ್ತ', 'Ritual issue to authorise': 'ಅನುಮತಿ ಬೇಕಾದ ಪೂಜಾ ನೀಡಿಕೆ', 'Restoration to authorise': 'ಅನುಮತಿ ಬೇಕಾದ ಪುನಶ್ಚೇತನ', 'Restoration to verify': 'ಪರಿಶೀಲನೆ ಬೇಕಾದ ಪುನಶ್ಚೇತನ',
+  'Revaluation to decide': 'ತೀರ್ಮಾನಿಸಬೇಕಾದ ಮರುಮೌಲ್ಯಮಾಪನ', 'Custody transfer to accept': 'ಸ್ವೀಕರಿಸಬೇಕಾದ ಸುಪರ್ದಿ ವರ್ಗಾವಣೆ', 'Discrepancy open': 'ವ್ಯತ್ಯಾಸ ಮುಕ್ತ', 'Exception: issue not tied to a ritual': 'ವಿನಾಯಿತಿ: ಪೂಜೆಗೆ ಸಂಬಂಧಿಸದ ನೀಡಿಕೆ',
+  'Suspended item to reinstate or keep': 'ಮರುಸ್ಥಾಪಿಸಬೇಕಾದ ಅಥವಾ ತಡೆಹಿಡಿದ ವಸ್ತು', 'Insurance cover to approve': 'ಅನುಮೋದಿಸಬೇಕಾದ ವಿಮೆ', 'Gift recorded, not yet transferred': 'ದಾಖಲಾದ ಕೊಡುಗೆ, ಇನ್ನೂ ವರ್ಗಾವಣೆಯಾಗಿಲ್ಲ', 'A staff member': 'ಒಬ್ಬ ಸಿಬ್ಬಂದಿ',
 };
 const knOf = (s: string) => heritageReportKn[s] ?? s;
 export function translateHeritageReport(r: HeritageReport): HeritageReport {
