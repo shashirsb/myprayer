@@ -16,7 +16,8 @@ try {
   const eo = { [T7]: await k.login('eo7'), [T8]: await k.login('eo8') };
   // 1. modules (Donations and hundi first, then Jewellery and heritage), through the real request chain
   for (const [mod, label] of [['funds', 'Donations'], ['heritage', 'Jewellery']]) for (const t of [T7, T8]) {
-    const isOpen = async () => { await k.go(eo[t], mod === 'funds' ? '/temple/hundi' : '/temple/heritage'); const tx = await eo[t].evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); return !/Not open yet/.test(tx) && !/not open yet/i.test(tx.slice(0, 600)); };
+    const isOpen = async () => { await k.go(eo[t], '/temple/modules'); const tx = await eo[t].evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); const m = tx.match(mod === 'funds' ? /Donations and hundi.{0,160}/ : /Jewellery and heritage.{0,160}/); return !!m && !/Not open/.test(m[0]); };
+    if (!(await isOpen())) await k.go(eo[t], '/temple/modules');
     if (!(await isOpen()) && await eo[t].$(`[data-ma-ask=${mod}] form`)) {
       await eo[t].evaluate(m => document.querySelector(`[data-ma-ask=${m}] summary`)?.click(), mod);
       await k.fill(eo[t], `[data-ma-ask=${mod}] form [name=reason]`, 'Disposable multi-temple Jewellery scenario: open the module.').catch(() => {});

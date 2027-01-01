@@ -13,7 +13,7 @@ alive() { curl -sk -m 5 https://localhost:8232/healthz | grep -q '"ok":true'; }
 log "commit under test: $(git rev-parse HEAD) ($(git status --porcelain server/src server/assets | wc -l) uncommitted changes under server/src and server/assets)"
 if [ "${1:-}" != "--only" ]; then bash red-team/phase8/replay.sh || { log "PHASE 1-8 REPLAY FAILED (exit $?)"; exit 8; }; list="1 2 5 6 7"; full=1; else shift; list="$*"; fi
 cd server; export MYPRAYER_MINISTRY_APPROVALS=cascade
-run() { n="$1"; f="$2"; alive || { log "LIVENESS FAILED before $n"; exit 6; }; timeout 3000 node "dev/red-team/$f.mjs" > "/tmp/replay-$n.log" 2>&1; rc=$?; cp "/tmp/replay-$n.log" "$ev/logs/$n.log"; log "$n exit $rc: $(grep -E 'passed' /tmp/replay-$n.log | tail -1)"; return $rc; }
+run() { n="$1"; f="$2"; alive || { log "LIVENESS FAILED before $n"; exit 6; }; timeout 3000 node "dev/red-team/$f.mjs" > "/tmp/replay-$n.log" 2>&1; rc=$?; cp "/tmp/replay-$n.log" "$ev/logs/$n.log"; line="$(grep -E 'passed' /tmp/replay-$n.log | tail -1)"; log "$n exit $rc: $line"; a="$(echo "$line" | sed -n 's#^\([0-9]*\)/\([0-9]*\) passed.*#\1#p')"; t="$(echo "$line" | sed -n 's#^\([0-9]*\)/\([0-9]*\) passed.*#\2#p')"; [ -n "$a" ] && [ "$a" = "$t" ] || { log "CHECKS FAILED in $n"; return 1; }; return $rc; }
 fail=0
 for n in $list; do run "phase9-journey$n" "phase9/journey$n" || fail=1; done
 # Order matters on the golden: 1 (records), 2 (issues and restorations), 5 (concurrency, object-store outage: stops and restarts the local object store), then 6 (reconciles every report) and 7 (46 PDFs).
