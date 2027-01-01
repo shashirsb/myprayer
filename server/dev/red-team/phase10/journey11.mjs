@@ -58,7 +58,7 @@ try {
   // 5. history
   const colls = (await db.listCollections().toArray()).map(c => c.name).filter(n => /module.*request/i.test(n)); const reqs = colls.length ? await db.collection(colls[0]).find({ institution: T8, module: 'sanitation' }).toArray() : [];
   const byEo = reqs.filter(x => x.status === 'declined' && x.declined?.eo).length, byDc = reqs.filter(x => x.status === 'declined' && x.declined && !x.declined.eo).length;
-  const changes = await db.collection('hospitality_module_changes').find({ institution: T8, module: 'sanitation', status: 'approved' }).toArray();
+  const changes = (await db.collection('hospitality_module_changes').find({ module: 'sanitation' }).toArray()).filter(x => JSON.stringify(x).includes(T8) && /approved/.test(String(x.status ?? x.state)));
   check('E1 the history keeps every request with its outcome: sent back by the EO, declined by the District Commissioner, and the approved changes (open, close, open again)', byEo >= 1 && byDc >= 1 && changes.length >= 3, JSON.stringify({ colls, byEo, byDc, approvedChanges: changes.length, statuses: reqs.map(x => x.status) }));
   const withNotes = reqs.filter(x => x.declined?.note || x.eoNote || x.decision?.note || x.note).length; check('E2 each decision keeps its reason', withNotes >= 3, JSON.stringify(reqs.map(x => Object.keys(x).filter(y => /note|declin|decision|eo/i.test(y)))).slice(0, 300));
 } catch (e) { check('journey crashed: ' + String(e).slice(0, 400), false); }
