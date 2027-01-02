@@ -2,6 +2,8 @@
 
 Branch `red-team/phase9-jewellery-and-heritage` from main 81c4afe8. One PR, no deploy. Module key `heritage`.
 
+> **Final acceptance summary (authoritative): see "Round 3" at the end of this file.** Everything above it is the historical record of the first and second submissions. Statements there about failures, gaps or scenarios "not exercised" (for example the four disclosed browser gaps, the date-dependent reports test and the partly viewed PDFs) are superseded: all were resolved in Round 3 and the original failure evidence is kept unchanged in `evidence/`, `DEFECT-REGISTER.md` and `RELIABILITY-REGISTER.md`.
+
 ## Models
 Research and policy: Fable was preferred for research; this thread ran on Sonnet 5.5 throughout (recorded substitution). Build and browser testing: Sonnet.
 
@@ -20,7 +22,7 @@ See TEST-MATRIX.md (journeys 1-7 and scenario map), TRACEABILITY.md, DEFECT-REGI
 | 46 PDFs | written; pages inspected: register (Kannada), pending (English and Kannada). Kannada shapes render correctly; Kannada labels for item kinds and pending-row types were missing and were added (DD-149) |
 | Clean replay of Phases 1-8 on final server code | one uninterrupted pass (started 15:44 IST after an earlier attempt was killed by a session restart at 14:03 IST) |
 
-## Honest limits
+## Honest limits (historical, as of the second submission; resolved items are marked superseded in Round 3)
 - The clean replay ran on eca95349. Phase 9 journeys 1, 2, 6, 7 passed in it. Journey 5 (hard-coded path to my working tree) and journeys 3 and 4 (opened modules from the wrong page) failed in that replay for journey-script reasons, not product reasons; fixed in 567930cb (journey files and replay.sh only; `server/src` and `server/assets` unchanged since eca95349) and rerun on it: 3 = 22/22, 4 = 13/13, 5 = 12/12, 6 = 26/26, 7 = 1/1. So the Phase 9 part is not one single uninterrupted pass. The replay script now also counts failed checks (it first reported "fail=0" despite them).
 - Not exercised in the browser: a ritual cancelled while an item is issued through a real Phase 8 occurrence, account-level suspension of a custodian holding items, temporary-custody overdue, custodian replacement by the EO page. Integration tests and the overdue report cover them (TEST-MATRIX.md, D9-5).
 - HRCE primary sources: the Act was read through India Code (s.31, s.38-41, s.49); the Rules and any departmental SOP were not found online. Wording of the decisions must be confirmed by the department.
