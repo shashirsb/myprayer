@@ -1,0 +1,110 @@
+{
+ "ranAt": "2027-01-02T06:18:13.942Z",
+ "results": [
+  {
+   "name": "R0 the reports page lists all 23 kinds",
+   "ok": true
+  },
+  {
+   "name": "R-register rows 12 = source 12",
+   "ok": true
+  },
+  {
+   "name": "R-category items across kinds = register (12); 5 kinds",
+   "ok": true
+  },
+  {
+   "name": "R-deity rows 12 = source 12",
+   "ok": true
+  },
+  {
+   "name": "R-acquisition rows 12 = source 12",
+   "ok": true
+  },
+  {
+   "name": "R-provenance rows 12 = source 12",
+   "ok": true
+  },
+  {
+   "name": "R-valuation rows 12 = source 12",
+   "ok": true
+  },
+  {
+   "name": "R-valuation-history rows 1 = source 1",
+   "ok": true
+  },
+  {
+   "name": "R-awaiting-valuation rows 11 = source 11",
+   "ok": true
+  },
+  {
+   "name": "R-custody rows 12 = source 12",
+   "ok": true
+  },
+  {
+   "name": "R-handovers rows 28 = source 28",
+   "ok": true
+  },
+  {
+   "name": "R-issues rows 3 = source 3",
+   "ok": true
+  },
+  {
+   "name": "R-returns rows 2 = source 2",
+   "ok": true
+  },
+  {
+   "name": "R-overdue rows 1 = source 1",
+   "ok": true
+  },
+  {
+   "name": "R-utilisation issues counted across rituals equal the source (3)",
+   "ok": true
+  },
+  {
+   "name": "R-inspections rows 1 = source 1",
+   "ok": true
+  },
+  {
+   "name": "R-discrepancies rows 0 = source 0",
+   "ok": true
+  },
+  {
+   "name": "R-missing rows 1 = source 1",
+   "ok": true
+  },
+  {
+   "name": "R-incidents rows 1 = source 1",
+   "ok": true
+  },
+  {
+   "name": "R-restoration rows 1 = source 1",
+   "ok": true
+  },
+  {
+   "name": "R-insurance rows 12 = source 12",
+   "ok": true
+  },
+  {
+   "name": "R-renewals rows 0 = source 0",
+   "ok": true
+  },
+  {
+   "name": "R-pending rows 6 = source 6",
+   "ok": true
+  },
+  {
+   "name": "R-audit rows 59 = source 59",
+   "ok": true
+  },
+  {
+   "name": "R-print the English print page opens for all 23 kinds",
+   "ok": true
+  },
+  {
+   "name": "R-kn the Kannada print page carries Kannada text for all 23 kinds",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

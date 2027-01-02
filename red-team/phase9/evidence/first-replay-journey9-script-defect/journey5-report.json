@@ -1,0 +1,58 @@
+{
+ "ranAt": "2027-01-02T06:11:07.334Z",
+ "results": [
+  {
+   "name": "A0 a silver item is recorded",
+   "ok": true
+  },
+  {
+   "name": "A1 the custodian takes it into custody",
+   "ok": true
+  },
+  {
+   "name": "A2 two simultaneous issue requests for one ornament: one stands, one is refused",
+   "ok": true
+  },
+  {
+   "name": "A3 the standing request is authorised (or auto-approved as the Officer's own request)",
+   "ok": true
+  },
+  {
+   "name": "A4 two simultaneous hand-overs: the item moves once",
+   "ok": true
+  },
+  {
+   "name": "A5 the item shows as issued exactly once",
+   "ok": true
+  },
+  {
+   "name": "B0 the object store process is found",
+   "ok": true
+  },
+  {
+   "name": "B1 with the object store stopped the upload is refused (image_storage_unavailable, 503)",
+   "ok": true
+  },
+  {
+   "name": "B2 nothing was half-recorded",
+   "ok": true
+  },
+  {
+   "name": "B3 the object store is started again and the stack is ready",
+   "ok": true
+  },
+  {
+   "name": "B4 after the outage the same upload works",
+   "ok": true
+  },
+  {
+   "name": "B5 sending it again is recognised: one file recorded",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/heritage/issues",
+  "409 https://localhost:8232/v1/heritage/issues/handover",
+  "503 https://localhost:8232/v1/heritage/evidence?valuable=be303471-fbab-40c3-93e6-6f918b305465&name=valuation-p9.pdf"
+ ]
+}

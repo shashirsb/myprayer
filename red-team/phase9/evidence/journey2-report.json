@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-31T14:00:23.329Z",
+ "ranAt": "2027-01-02T11:24:37.086Z",
  "results": [
   {
    "name": "S0 the register page shows the items from journey 1",
@@ -139,7 +139,7 @@
   "403 https://localhost:8232/v1/heritage/restorations/decide",
   "409 https://localhost:8232/v1/heritage/issues",
   "403 https://localhost:8232/v1/heritage/restorations/step",
-  "403 https://localhost:8232/v1/heritage/item?id=62a540e4-f1c4-4171-86f6-f40f45071674",
+  "403 https://localhost:8232/v1/heritage/item?id=e2fa623f-7ae7-42c7-a12c-24e9e7b4a3d2",
   "403 https://localhost:8232/v1/heritage/intake"
  ]
 }

@@ -1,5 +1,5 @@
 {
- "ranAt": "2027-01-01T16:42:16.932Z",
+ "ranAt": "2027-01-02T11:39:08.732Z",
  "results": [
   {
    "name": "A0 a gold chain counted out of a hundi box (a real Phase 4 count) is on the golden",
@@ -10,11 +10,11 @@
    "ok": true
   },
   {
-   "name": "A2 the hundi find is already in custody (Phase 4 did it)",
+   "name": "A2 a custodian other than the counter takes the hundi find into custody",
    "ok": true
   },
   {
-   "name": "A3 it already has a value",
+   "name": "A3 the Asset Verification Officer values the hundi find",
    "ok": true
   },
   {
@@ -221,6 +221,8 @@
  "errors": [
   "404 https://localhost:8232/v1/heritage/gifts",
   "403 https://localhost:8232/v1/heritage/coverages/decide",
+  "502 https://localhost:8232/temple/workload?approvals=1",
+  "502 https://localhost:8232/temple/workload?approvals=1",
   "502 https://localhost:8232/temple/workload?approvals=1",
   "502 https://localhost:8232/temple/workload?approvals=1",
   "502 https://localhost:8232/temple/workload?approvals=1",

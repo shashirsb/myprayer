@@ -1,0 +1,14 @@
+FAIL A0 three items are in custody at Iso Eight ::[]
+FAIL A1 the earlier Officer authorises a restoration; the record names them ::{"p1":403,"d1":403,"t":"{\"error\":\"permission_denied\"}"}
+FAIL A2 two things now wait for the Executive Officer: a restoration to authorise and a suspended item to reinstate ::{"p2":403,"sp":403}
+PASS B1 until approval the earlier Officer keeps working 
+PASS B2 on approval the post moves to the new Officer; the earlier one stays in the history 
+PASS B3 the earlier Officer's open session is refused at once 
+PASS B4 the earlier Officer can no longer decide either waiting item 
+PASS C0 the new Officer signs in and reaches Iso Eight 
+FAIL C1 the new Officer's page offers the decision on the waiting restoration ::[]
+FAIL C2 the new Officer authorises the restoration ::{"error":"permission_denied"}
+FAIL C3 the new Officer reinstates the suspended item ::{"error":"permission_denied"}
+FAIL ERR journey crashed ::TypeError: Cannot read properties of undefined (reading 'includes')
+    at file:///home/user/myprayer/server/dev/red-team/phase9/journey4.mjs:62:81
+5/12 passed

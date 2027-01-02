@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-31T13:59:11.204Z",
+ "ranAt": "2027-01-02T11:23:23.306Z",
  "results": [
   {
    "name": "A1 EO adds Lalitha Hegde (asset-custodian)",
@@ -7,6 +7,14 @@
   },
   {
    "name": "A2 EO adds Lalitha Hegde's photo",
+   "ok": true
+  },
+  {
+   "name": "A1 EO adds Devaraj Kamath (asset-custodian)",
+   "ok": true
+  },
+  {
+   "name": "A2 EO adds Devaraj Kamath's photo",
    "ok": true
   },
   {
@@ -54,11 +62,11 @@
    "ok": true
   },
   {
-   "name": "C7 the second custodian takes 62a540e4 into custody",
+   "name": "C7 the second custodian takes e2fa623f into custody",
    "ok": true
   },
   {
-   "name": "C7 the second custodian takes c2363560 into custody",
+   "name": "C7 the second custodian takes 457f9354 into custody",
    "ok": true
   },
   {

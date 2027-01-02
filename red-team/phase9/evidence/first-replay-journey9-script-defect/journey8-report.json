@@ -1,0 +1,141 @@
+{
+ "ranAt": "2027-01-02T06:14:58.631Z",
+ "results": [
+  {
+   "name": "P0 the incoming custodian (Devaraj Kamath) can sign in",
+   "ok": true
+  },
+  {
+   "name": "A0 a ritual is planned today, later than now (IST window 06:30-22:00)",
+   "ok": true
+  },
+  {
+   "name": "A1 an issue is requested against the scheduled ritual",
+   "ok": true
+  },
+  {
+   "name": "A2 the Executive Officer authorises it",
+   "ok": true
+  },
+  {
+   "name": "A3 the custodian hands it over",
+   "ok": true
+  },
+  {
+   "name": "A4 the priest acknowledges: the item is issued",
+   "ok": true
+  },
+  {
+   "name": "A5 the ritual is cancelled while the item is out",
+   "ok": true
+  },
+  {
+   "name": "A6 the item is still issued and outstanding (not back, not lost)",
+   "ok": true
+  },
+  {
+   "name": "A7 the outstanding-returns report lists it as \"(ritual cancelled)\"",
+   "ok": true
+  },
+  {
+   "name": "A8 it cannot be received before the priest hands it back",
+   "ok": true
+  },
+  {
+   "name": "A9 the priest hands it back",
+   "ok": true
+  },
+  {
+   "name": "A10 the custodian receives it with weight and condition checked",
+   "ok": true
+  },
+  {
+   "name": "A11 the item is back in custody",
+   "ok": true
+  },
+  {
+   "name": "B1 Lalitha hands an item to Devaraj temporarily, with an end day",
+   "ok": true
+  },
+  {
+   "name": "B2 Devaraj accepts it",
+   "ok": true
+  },
+  {
+   "name": "B3 the item records the original custodian and the end day",
+   "ok": true
+  },
+  {
+   "name": "B4 before the end day the report does not call it overdue",
+   "ok": true
+  },
+  {
+   "name": "B5 six days later (guarded clock) the custody report flags it OVERDUE",
+   "ok": true
+  },
+  {
+   "name": "B6 the Executive Officer dashboard lists the overdue temporary custody as an exception",
+   "ok": true
+  },
+  {
+   "name": "B7 Devaraj returns it by a governed transfer",
+   "ok": true
+  },
+  {
+   "name": "B8 Lalitha accepts it back",
+   "ok": true
+  },
+  {
+   "name": "B9 the temporary custody is cleared and the report no longer flags it",
+   "ok": true
+  },
+  {
+   "name": "C0 Lalitha holds items (custody responsibility to be kept)",
+   "ok": true
+  },
+  {
+   "name": "C1 the EO suspends Lalitha's account with a reason and the EO's own password",
+   "ok": true
+  },
+  {
+   "name": "C2 her open session is refused at once for every custody action",
+   "ok": true
+  },
+  {
+   "name": "C3 the items stay in her name (responsibility is not lost)",
+   "ok": true
+  },
+  {
+   "name": "C4 the EO's custody page offers the replacement with her as outgoing custodian",
+   "ok": true
+  },
+  {
+   "name": "D1 the EO hands everything over on the page",
+   "ok": true
+  },
+  {
+   "name": "D2 until Devaraj accepts, each item stays with Lalitha (transfer pending)",
+   "ok": true
+  },
+  {
+   "name": "D3 Devaraj accepts every item (the first through the page)",
+   "ok": true
+  },
+  {
+   "name": "D4 the history keeps the earlier actors: Lalitha's custody and the EO's replacement are both there",
+   "ok": true
+  },
+  {
+   "name": "D5 the EO reinstates Lalitha so the golden keeps its custodian",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "409 https://localhost:8232/v1/heritage/issues/receive",
+  "502 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/v1/hundi/valuables/custody",
+  "401 https://localhost:8232/v1/heritage/suspend",
+  "401 https://localhost:8232/temple/workload?approvals=1",
+  "401 https://localhost:8232/temple/workload?approvals=1"
+ ]
+}

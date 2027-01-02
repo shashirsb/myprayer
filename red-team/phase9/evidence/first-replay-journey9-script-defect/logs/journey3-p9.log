@@ -1,0 +1,23 @@
+FAIL M Donations is open at Iso Seven ::
+FAIL M Donations is open at Iso Eight ::
+FAIL M Jewellery is open at Iso Seven ::
+FAIL M Jewellery is open at Iso Eight ::
+PASS P1 Iso Seven Custodian is an asset custodian at Iso Seven 
+PASS P1 Iso Eight Custodian is an asset custodian at Iso Eight 
+PASS P2 the shared employee is an asset custodian at Iso Seven 
+PASS P2 the shared employee is an asset custodian at Iso Eight 
+PASS T1 the shared employee switches to Iso Seven 
+FAIL T2 intake at Iso Seven ::{"error":"heritage_module_not_active"}
+PASS T3 the shared employee switches to Iso Eight 
+FAIL T4 intake at Iso Eight (own register number series) ::{"error":"heritage_module_not_active"}
+PASS F1 the Iso Seven custodian cannot take Iso Eight's item into custody (forged id) 
+PASS F2 and the reverse is refused 
+FAIL F3 the Iso Seven custodian takes Iso Seven's item into custody ::{"error":"permission_denied"}
+FAIL F4 the Iso Eight custodian takes Iso Eight's item into custody ::{"error":"permission_denied"}
+PASS F5 a hold on the other temple's item is refused 
+PASS F6 the Iso Seven EO cannot open the Iso Eight item 
+FAIL R1 the register report at Iso Seven shows its own item and not the other temple's ::Skip to content Menu mytemple IS Iso Seven Officer Executive officer · Synthetic Iso Seven Today Services How it works All services Modules Refunds and settlement Verification queue Users & Roles Devo
+FAIL R1 the register report at Iso Eight shows its own item and not the other temple's ::Skip to content Menu mytemple IE Iso Eight Officer Executive officer · Synthetic Iso Eight Today Services How it works All services Modules Refunds and settlement Verification queue Users & Roles Devo
+PASS R2 the DC district page shows both disposable temples in the heritage dashboard, with no item descriptions 
+FAIL C1 two simultaneous transfers of one gift lot create exactly one asset ::[403,403] assets=0
+11/22 passed

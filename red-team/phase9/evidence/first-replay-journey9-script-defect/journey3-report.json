@@ -1,0 +1,15 @@
+{
+ "ranAt": "2027-01-02T06:22:19.223Z",
+ "results": [
+  {
+   "name": "M Donations is open at Iso Seven",
+   "ok": true
+  },
+  {
+   "name": "ERR journey crashed",
+   "ok": false,
+   "info": "Error: Attempted to use detached Frame '396298FEC513F1EED470A61B0AE32EF4'.\n    at CdpFrame.<anonymous> (file:///home/user/myprayer/server/node_modules/puppeteer-core/lib/puppeteer/util/decorators.js:99:23)\n    at CdpPage.goto (file:///home/user/myprayer/server/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:559:39)\n    at Object.go (file:///home/user/myprayer/server/dev/red-team/phase8/lib14"
+  }
+ ],
+ "errors": []
+}

@@ -20,3 +20,16 @@
 [15:41:42] phase9-journey6 exit 0: 26/26 passed; 0 unexpected console/network errors
 [15:42:26] phase9-journey7 exit 0: 1/1 passed; 0 unexpected console/network errors
 [15:42:26] DONE (fail=0)
+[06:22:41] commit under test: deb9971f54f786dd4deae4598b6564e537884df1 (0 uncommitted changes under server/src and server/assets)
+[11:23:24] phase9-journey1 exit 0: 28/28 passed; 1 unexpected console/network errors
+[11:24:37] phase9-journey2 exit 0: 32/32 passed; 10 unexpected console/network errors
+[11:26:12] phase9-journey5 exit 0: 12/12 passed; 3 unexpected console/network errors
+[11:30:09] phase9-journey8 exit 0: 32/32 passed; 7 unexpected console/network errors
+[11:39:10] phase9-journey9 exit 0: 54/54 passed; 10 unexpected console/network errors
+[11:39:24] phase9-journey6 exit 0: 26/26 passed; 0 unexpected console/network errors
+[11:40:10] phase9-journey7 exit 0: 1/1 passed; 0 unexpected console/network errors
+[11:42:43] setup15-p9 exit 0: 7/7 passed
+[11:45:46] journey3-p9 exit 0: 22/22 passed
+[11:47:24] journey4-p9 exit 0: 13/13 passed
+[11:47:25] discard: {"discarded":{"staff_accounts":7,"staff_credentials":7,"staff_auth_limits":0,"temple_registry":2,"fund_module_changes":2
+[11:47:25] DONE (fail=0)

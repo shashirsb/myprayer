@@ -1,0 +1,55 @@
+PASS A0 a gold chain counted out of a hundi box (a real Phase 4 count) is on the golden 
+PASS A1 it comes from a closed, witnessed hundi count 
+PASS A2 a custodian other than the counter takes the hundi find into custody 
+PASS A3 the Asset Verification Officer values the hundi find 
+PASS A4 the register lists the hundi find with its register number 
+PASS A5 the acquisition report shows it as a hundi find with the opening number 
+PASS A6 the custodian of record is a custodian, not the person who counted it 
+PASS B1 a Fund Collection donation receipt is issued at the counter 
+PASS B2 the donation is counted once in revenue 
+PASS B3 a gift naming a receipt that does not exist is refused 
+PASS B4 the gift lot is recorded through the page with the receipt number 
+PASS B5 the lot keeps the receipt reference 
+PASS B6 the gifts page shows the receipt against the lot 
+PASS B7 the lot moves into the register (two assets) 
+PASS B8 two register items exist for the lot, linked to it 
+PASS B9 moving the lot again creates nothing 
+PASS B10 no second revenue line: donations count and total are unchanged by the gift lot and transfer 
+PASS B11 the acquisition report lists the gift items, and names the receipt but not the donor 
+PASS C0 Arjun (insurance) sees the propose-cover page with an insurer list 
+PASS C1 Arjun proposes cover for the two items for three days 
+PASS C2 the cover exists as proposed, sum and premium recorded 
+PASS C3 the proposer cannot approve the cover herself/himself 
+PASS C4 the Executive Officer approves it on the cover page 
+PASS C5 the cover is bound with the (simulated) insurer 
+PASS C6 it is bound with a policy reference 
+PASS C7 the insurance report shows the two items as covered under the policy 
+PASS C8 Lalitha reports the crown as lost on the item page 
+PASS C9 Arjun lodges the claim against the cover 
+PASS C10 the insurer (simulator) settles the claim and the page records it 
+PASS C11 the incident holds the claim with its outcome 
+PASS C12 five days later (guarded clock) the renewals report shows the cover as Expired 
+PASS C13 the cover page offers renewal 
+PASS C14 Arjun proposes the renewal through the page 
+PASS C15 the renewal is a new proposed cover linked to the old one 
+PASS C16 the renewal is approved and bound 
+PASS D1 a restoration naming a purchase request that does not exist is refused 
+PASS D2 (no unapproved purchase request on the golden; covered by the unit test) 
+PASS D3 a restoration naming an approved Procurement purchase request is accepted 
+PASS D4 the restoration record keeps the purchase request number 
+PASS D5 the restoration report shows the purchase request 
+PASS D6 the Executive Officer authorises it 
+PASS E1 asking to dispose of a register item is refused (JH-14, no department order) 
+PASS E2 the item page offers no disposal form 
+PASS E3 writing the damaged item off is refused 
+PASS E4 the item is still in the register, not written off 
+PASS F-1 an issue is requested for a display (no ritual) 
+PASS F0 the item is issued to the priest for a ritual 
+PASS F1 the Asset Verification Officer records a higher value on the item page while it is issued 
+PASS F2 the rise of more than 10% waits for approval; the old value stands 
+PASS F3 the Executive Officer approves the revaluation 
+PASS F4 the value is the new one (₹75,000) 
+PASS F5 the item is still issued, with the same custodian, and the issue is still open 
+PASS F6 the ritual issue record is unchanged (still out, same priest) 
+PASS F7 the item returns to custody through the normal return and receipt 
+54/54 passed; 10 unexpected console/network errors
