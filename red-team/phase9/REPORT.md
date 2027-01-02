@@ -26,3 +26,23 @@ See TEST-MATRIX.md (journeys 1-7 and scenario map), TRACEABILITY.md, DEFECT-REGI
 - HRCE primary sources: the Act was read through India Code (s.31, s.38-41, s.49); the Rules and any departmental SOP were not found online. Wording of the decisions must be confirmed by the department.
 - Defaults-ports: this thread ran in its own container with the default ports; accepted by ChatGPT, recorded in FILES-AND-STACK.md. Phase 10 was told the shared-file list.
 - CI: the existing reports-ui-contract test will be red on 1 Jan for the reason above; rerun after midnight IST on 2 Jan.
+
+## Round 3 (2027-01-01 to 2027-01-02): what ChatGPT asked for after the second review
+
+| Requirement | Result | Evidence |
+|---|---|---|
+| Ritual cancelled while issued, custodian suspended, temporary custody overdue (guarded clock), EO replacement with acknowledged handover | Journey 8, 32/32 | evidence/journey8-report.json |
+| Real Phase 4 hundi find enters the register (count, custody, valuation, acquisition report) | Journey 9 part A | journey9-report.json |
+| Real Fund Collection donation receipt on a gift lot, assets linked, no second revenue line (donations count and total unchanged) | Journey 9 part B | same |
+| Insurance: propose, approve, bind, claim, expiry on the guarded clock, renewal, all through the pages | Journey 9 part C | same |
+| Restoration linked to an approved Procurement purchase request (made-up request refused) | Journey 9 part D, DD-151 | same |
+| Unauthorised disposal and write-off refused | Journey 9 part E | same |
+| Revaluation while issued leaves holder and issue unchanged | Journey 9 part F | same |
+| All 46 PDFs inspected | Done, four defects fixed (D9-9..D9-12), DD-152/153 | evidence/pdf-visual-review.md, pdf/, shots/ |
+| Date-dependent reports test fixed at the root | Clock pinned in the test world; proved on 1 Jan, a normal day, month end | evidence/reports-contract-date-fix.md |
+| Full server suite | 1244/1244 on cb197b71 | CI acceptance and browser green on cb197b71 |
+| One uninterrupted replay with the new journeys | Second full replay on deb9971f from a clean start: Phases 1-8 and Phase 9 journeys 1, 2, 5, 8, 9, 6, 7 then disposable journeys 3 and 4, fail=0 | evidence/replay.log, replay-stdout.log |
+
+The first replay (on cb197b71) passed the same way except that journey 9 crashed on a script defect (it assumed a hundi count already existed on the golden). That is kept in evidence/first-replay-journey9-script-defect and is why a second full replay was run.
+
+Application code changed since the accepted Phases 1-8 replays only in heritage files (heritage-reports.ts, heritage-phase9.ts, guide-actions.ts, guides.js) and the heritage-scoped rule in report-print.css; the Phases 1-8 replay was nevertheless repeated in full in this run.
