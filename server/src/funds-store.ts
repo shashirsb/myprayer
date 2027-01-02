@@ -132,21 +132,43 @@ export type Valuable = {
   // Valuables register: per-temple register number, current location, append-only custody history, valuations and verifications.
   registerNumber?: string; location?: string; history?: ValuableEvent[]; version?: number;
   valuation?: { valueMinor: number; basis: string; by: string; at: string }; lastVerifiedAt?: string; intakeKey?: string;
-  pendingTransfer?: { to: string; location: string; requestedBy: string; at: string; reason: string };
+  pendingTransfer?: { to: string; location: string; requestedBy: string; at: string; reason: string; until?: string };
   pendingDisposal?: { method: string; requestedBy: string; at: string; reason: string };
   disposal?: { method: string; approvedBy: string; at: string; reason: string };
   // Module 15 (Jewellery & Heritage). `source` is set for items that entered through a heritage intake (hundi finds have none: their
   // source is the opening). `valuations` is the full history (`valuation` stays the current applied value for the Fund Collection views).
   source?: { kind: 'gift' | 'inventory' | 'transfer-in'; reference: string; intakeNumber: string };
-  heritage?: { kind: string; material: string; purity?: string; deity?: string; assetNumber?: string };
+  heritage?: { kind: string; material: string; purity?: string; deity?: string; assetNumber?: string; nameEn?: string; nameKn?: string; dimensions?: string; acquiredOn?: string; photographyRestricted?: boolean };
   condition?: 'good' | 'fair' | 'worn' | 'damaged';
   valuations?: ValuationEntry[];
   pendingRevaluation?: true;
   issue?: { id: string; number: string; recipient: string; dueBack: string };
   openIncident?: { id: string; number: string; kind: string };
   lastInspectedAt?: string;
+  // Phase 9: an asset-level hold (suspension or restoration) makes the item unavailable for ritual issue while the record stays intact; restoration records; temporary custody.
+  hold?: { kind: 'suspended' | 'restoration'; reason: string; by: string; at: string; ref?: string };
+  restorations?: HeritageRestoration[];
+  tempCustody?: { from: string; until: string; reason: string; at: string };
+  giftLine?: string;
   writtenOff?: { incidentId: string; approvedBy: string; at: string };
   synthetic?: boolean;
+};
+
+// ---- Phase 9 (red team): restoration and conservation, and precious gift lots from Fund Collection. ----
+export type HeritageRestoration = {
+  id: string; number: string; requestKey: string; kind: 'internal' | 'external'; reason: string; conditionBefore?: string; proposedBy: string; proposedAt: string;
+  status: 'proposed' | 'authorised' | 'rejected' | 'in_progress' | 'returned' | 'verified' | 'cancelled'; conservator?: string; dueBack?: string; procurementRef?: string;
+  authorisation?: { by: string; at: string; reason: string; authorityReference: string; decision: 'authorised' | 'rejected' };
+  started?: { by: string; at: string; weightMilligrams?: number; condition: string };
+  completed?: { by: string; at: string; weightMilligrams?: number; condition: string; note: string };
+  verification?: { by: string; at: string; note: string };
+  history: HeritageHistory[];
+};
+export type GiftLine = { line: number; kind: string; material: string; description: string; quantity: number; weightMilligrams?: number; valuableId?: string; registerNumber?: string };
+export type HeritageGift = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; donorKind: 'named' | 'anonymous'; donorDisplay: string; receiptRef?: string; occasion: string;
+  recordedBy: string; recordedAt: string; lines: GiftLine[]; status: 'recorded' | 'transferred'; transferredBy?: string; transferredAt?: string; version: number;
+  history: HeritageHistory[]; synthetic?: boolean;
 };
 
 // ---- Module 15: Jewellery & Heritage. ----
@@ -154,7 +176,7 @@ export type HeritageHistory = { at: string; by: string; action: string; detail?:
 export type HeritageIssueStatus = 'requested' | 'authorised' | 'rejected' | 'cancelled' | 'handed_over' | 'issued' | 'return_offered' | 'returned' | 'lost';
 export type HeritageIssue = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; valuableId: string; registerNumber: string;
-  purpose: string; occasion: string; occurrenceRef?: string; recipient: string; requestedBy: string; requestedAt: string; outAt: string; dueBack: string;
+  purpose: string; occasion: string; occurrenceRef?: string; nonRitualReason?: string; recipient: string; requestedBy: string; requestedAt: string; outAt: string; dueBack: string;
   status: HeritageIssueStatus; open?: true; version: number;
   authorisation?: { by: string; at: string; reason: string; authorityReference: string; decision: 'authorised' | 'rejected' };
   handover?: { by: string; at: string; weightMilligrams?: number; condition: string };
@@ -270,7 +292,7 @@ export type Kinds = {
   modules: FundModule; changes: FundModuleChange; donations: DonationReceipt; donors: DonorDetail; remittances: Remittance;
   boxes: HundiBox; openings: HundiOpening; valuables: Valuable;
   corrections: Correction; certificates: TaxCertificate; alerts: FundAlert; journal: JournalEntry; imageObjects: FundImageObject; ledgerExports: FundLedgerExport;
-  heritageIssues: HeritageIssue; heritageInspections: HeritageInspection; heritageDiscrepancies: HeritageDiscrepancy; heritageCoverages: HeritageCoverage; heritageIncidents: HeritageIncident;
+  heritageIssues: HeritageIssue; heritageGifts: HeritageGift; heritageInspections: HeritageInspection; heritageDiscrepancies: HeritageDiscrepancy; heritageCoverages: HeritageCoverage; heritageIncidents: HeritageIncident;
   fundHeads: FundHead; fundHeadRequests: FundHeadRequest; fundOnline: FundOnline; fundSettings: FundSetting;
 };
 export type Kind = keyof Kinds;
@@ -278,7 +300,7 @@ export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   modules: 'templeId', changes: 'id', donations: 'id', donors: 'id', remittances: 'id', boxes: 'id', openings: 'id', valuables: 'id',
   corrections: 'id', certificates: 'id', alerts: 'id', journal: 'id', imageObjects: 'key', ledgerExports: 'id',
-  heritageIssues: 'id', heritageInspections: 'id', heritageDiscrepancies: 'id', heritageCoverages: 'id', heritageIncidents: 'id',
+  heritageIssues: 'id', heritageGifts: 'id', heritageInspections: 'id', heritageDiscrepancies: 'id', heritageCoverages: 'id', heritageIncidents: 'id',
   fundHeads: 'id', fundHeadRequests: 'id', fundOnline: 'id', fundSettings: 'id',
 };
 // Unique field sets. A set applies only to records that have every field (partial index semantics).
@@ -291,7 +313,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   remittances: [['id'], ['institution', 'reference', 'active']],
   boxes: [['id'], ['institution', 'code']],
   openings: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['boxId', 'open']],
-  valuables: [['id'], ['institution', 'registerNumber'], ['institution', 'intakeKey']],
+  valuables: [['id'], ['institution', 'registerNumber'], ['institution', 'intakeKey'], ['institution', 'giftLine']],
   // One pending correction per record; one active (requested or issued) certificate per receipt; one open alert per source;
   // one journal entry per business event (idempotent posting and migration retries).
   corrections: [['id'], ['target', 'pending']],
@@ -302,6 +324,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ledgerExports: [['id'], ['institution', 'key']],
   // Module 15: one open issue and one open incident per item; idempotent request keys; one discrepancy per source line and kind; one open
   // inspection per temple; one renewal per cover.
+  heritageGifts: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   heritageIssues: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['valuableId', 'open']],
   heritageInspections: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['institution', 'open']],
   heritageDiscrepancies: [['id'], ['institution', 'number'], ['institution', 'sourceKey']],

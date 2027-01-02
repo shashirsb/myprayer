@@ -1,0 +1,27 @@
+PASS R0 the reports page lists all 23 kinds 
+PASS R-register rows 12 = source 12 
+PASS R-category items across kinds = register (12); 5 kinds 
+PASS R-deity rows 12 = source 12 
+PASS R-acquisition rows 12 = source 12 
+PASS R-provenance rows 12 = source 12 
+PASS R-valuation rows 12 = source 12 
+PASS R-valuation-history rows 1 = source 1 
+PASS R-awaiting-valuation rows 11 = source 11 
+PASS R-custody rows 12 = source 12 
+PASS R-handovers rows 28 = source 28 
+PASS R-issues rows 3 = source 3 
+PASS R-returns rows 2 = source 2 
+PASS R-overdue rows 1 = source 1 
+PASS R-utilisation issues counted across rituals equal the source (3) 
+PASS R-inspections rows 1 = source 1 
+PASS R-discrepancies rows 0 = source 0 
+PASS R-missing rows 1 = source 1 
+PASS R-incidents rows 1 = source 1 
+PASS R-restoration rows 1 = source 1 
+PASS R-insurance rows 12 = source 12 
+PASS R-renewals rows 0 = source 0 
+PASS R-pending rows 6 = source 6 
+PASS R-audit rows 59 = source 59 
+PASS R-print the English print page opens for all 23 kinds 
+PASS R-kn the Kannada print page carries Kannada text for all 23 kinds 
+26/26 passed; 0 unexpected console/network errors

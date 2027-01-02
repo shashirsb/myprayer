@@ -31,6 +31,8 @@ const topics: Record<string, string> = {
   'seva-list': 'Pick the day, then read each devotee’s name, gothra, nakshatra and rashi for the sankalpa. These are personal details: use them for the sankalpa only.',
   reprints: 'Match the original ticket to the request and check why a replacement is needed.',
   'ritual-reports': 'Pick a report and the days, then read the figures. Print it for the file or download it for Excel. Free and sponsored places are never income, and a devotee\'s sankalpa details appear only in the priest\'s list.',
+  'heritage-reports': 'Pick a report and the days, then read the figures. Print it for the file or download it for Excel. A value that is not recorded shows as Not recorded and is never counted as zero. Donor names do not appear.',
+  'heritage-dashboard': 'What needs a person today: items overdue for return, decisions waiting, open loss or theft reports, unresolved discrepancies, items with no value, overdue inspections and insurance ending soon. Each line names who acts.',
   'ritual-dashboard': 'What needs a person today: rituals stopped by an exception, rituals with no priest, decisions waiting for the Executive Officer and bookings with no recorded outcome. Each line says who acts.',
   'stores-reports': 'Pick a report and the days, then read the figures. Print it for the file or download it for Excel. Supplier bank details never appear.',
   'stores-dashboard': 'What needs a person today: deliveries waiting for a second count, requests waiting, write-offs, items below minimum, stock past its date and invoices that do not match. Each line says who acts.',

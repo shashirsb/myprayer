@@ -1,0 +1,9 @@
+file:///home/user/myprayer/server/dev/red-team/phase9/journey9.mjs:28
+if (!hv) { execSync(`cd ${ROOT}server && SFX=H9X${RUN.slice(-3)} timeout 1500 node dev/red-team/phase4/journey16.mjs`, { stdio: 'ignore', timeout: 1600000 }).toString(); await relogin(); hv = await db.collection('hundi_valuables').findOne({ institution: T, openingNumber: { $exists: true }, description: /Gold chain/ }, { sort: { recordedAt: -1 } }); }
+                                                                                                                                                             ^
+
+TypeError: Cannot read properties of null (reading 'toString')
+    at file:///home/user/myprayer/server/dev/red-team/phase9/journey9.mjs:28:158
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0

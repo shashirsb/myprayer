@@ -1,0 +1,23 @@
+PASS M Donations is open at Iso Seven 
+PASS M Donations is open at Iso Eight 
+PASS M Jewellery is open at Iso Seven 
+PASS M Jewellery is open at Iso Eight 
+PASS P1 Iso Seven Custodian is an asset custodian at Iso Seven 
+PASS P1 Iso Eight Custodian is an asset custodian at Iso Eight 
+PASS P2 the shared employee is an asset custodian at Iso Seven 
+PASS P2 the shared employee is an asset custodian at Iso Eight 
+PASS T1 the shared employee switches to Iso Seven 
+PASS T2 intake at Iso Seven 
+PASS T3 the shared employee switches to Iso Eight 
+PASS T4 intake at Iso Eight (own register number series) 
+PASS F1 the Iso Seven custodian cannot take Iso Eight's item into custody (forged id) 
+PASS F2 and the reverse is refused 
+PASS F3 the Iso Seven custodian takes Iso Seven's item into custody 
+PASS F4 the Iso Eight custodian takes Iso Eight's item into custody 
+PASS F5 a hold on the other temple's item is refused 
+PASS F6 the Iso Seven EO cannot open the Iso Eight item 
+PASS R1 the register report at Iso Seven shows its own item and not the other temple's 
+PASS R1 the register report at Iso Eight shows its own item and not the other temple's 
+PASS R2 the DC district page shows both disposable temples in the heritage dashboard, with no item descriptions 
+PASS C1 two simultaneous transfers of one gift lot create exactly one asset 
+22/22 passed

@@ -86,7 +86,7 @@ export async function seedHeritage(store: HospitalityStore, options: Hospitality
   await item(b, { kind: 'artefact', material: 'bronze', description: 'Synthetic bronze processional vessel at B (demo)', weight: '2100.000' }, '9000');
   // 4. A ritual issue of the kiritam: requested by the ritual lead (the EO's own request would be authorised at once), authorised by the administrator, handed over and acknowledged yesterday... due back later today.
   const day1 = at(past(0.2));
-  await day1.heritage!.requestIssue('lead@' + a.id, { requestKey: k('jis'), valuable: kiritam.id, recipient: people.priest, occasion: 'Synthetic Rathotsava (demo)', purpose: 'Adorn the utsava murti for the procession',
+  await day1.heritage!.requestIssue('lead@' + a.id, { requestKey: k('jis'), valuable: kiritam.id, recipient: people.priest, occasion: 'Synthetic Rathotsava (demo)', purpose: 'Adorn the utsava murti for the procession', nonRitualReason: 'Demo seed outside a scheduled ritual',
     outAt: ist(1), dueBack: ist(8) });
   // 5. Insurance over the coin and the kavacha (simulated insurer), and a damage incident on the kavacha.
   const cover = at(past(4));

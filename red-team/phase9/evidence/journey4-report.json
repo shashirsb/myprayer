@@ -1,0 +1,62 @@
+{
+ "ranAt": "2027-01-02T11:47:24.201Z",
+ "results": [
+  {
+   "name": "A0 three items are in custody at Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "A1 the earlier Officer authorises a restoration; the record names them",
+   "ok": true
+  },
+  {
+   "name": "A2 two things now wait for the Executive Officer: a restoration to authorise and a suspended item to reinstate",
+   "ok": true
+  },
+  {
+   "name": "B1 until approval the earlier Officer keeps working",
+   "ok": true
+  },
+  {
+   "name": "B2 on approval the post moves to the new Officer; the earlier one stays in the history",
+   "ok": true
+  },
+  {
+   "name": "B3 the earlier Officer's open session is refused at once",
+   "ok": true
+  },
+  {
+   "name": "B4 the earlier Officer can no longer decide either waiting item",
+   "ok": true
+  },
+  {
+   "name": "C0 the new Officer signs in and reaches Iso Eight",
+   "ok": true
+  },
+  {
+   "name": "C1 the new Officer's page offers the decision on the waiting restoration",
+   "ok": true
+  },
+  {
+   "name": "C2 the new Officer authorises the restoration",
+   "ok": true
+  },
+  {
+   "name": "C3 the new Officer reinstates the suspended item",
+   "ok": true
+  },
+  {
+   "name": "D1 the earlier Officer's decision still names them, unchanged",
+   "ok": true
+  },
+  {
+   "name": "D2 the new decision names the new Officer only",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "401 https://localhost:8232/v1/heritage/restorations/decide",
+  "401 https://localhost:8232/v1/heritage/reinstate",
+  "401 https://localhost:8232/temple/workload?approvals=1"
+ ]
+}

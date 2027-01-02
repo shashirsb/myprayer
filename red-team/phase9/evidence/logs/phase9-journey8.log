@@ -1,0 +1,33 @@
+PASS P0 the incoming custodian (Devaraj Kamath) can sign in 
+PASS A0 a ritual is planned today, later than now (IST window 06:30-22:00) 
+PASS A1 an issue is requested against the scheduled ritual 
+PASS A2 the Executive Officer authorises it 
+PASS A3 the custodian hands it over 
+PASS A4 the priest acknowledges: the item is issued 
+PASS A5 the ritual is cancelled while the item is out 
+PASS A6 the item is still issued and outstanding (not back, not lost) 
+PASS A7 the outstanding-returns report lists it as "(ritual cancelled)" 
+PASS A8 it cannot be received before the priest hands it back 
+PASS A9 the priest hands it back 
+PASS A10 the custodian receives it with weight and condition checked 
+PASS A11 the item is back in custody 
+PASS B1 Lalitha hands an item to Devaraj temporarily, with an end day 
+PASS B2 Devaraj accepts it 
+PASS B3 the item records the original custodian and the end day 
+PASS B4 before the end day the report does not call it overdue 
+PASS B5 six days later (guarded clock) the custody report flags it OVERDUE 
+PASS B6 the Executive Officer dashboard lists the overdue temporary custody as an exception 
+PASS B7 Devaraj returns it by a governed transfer 
+PASS B8 Lalitha accepts it back 
+PASS B9 the temporary custody is cleared and the report no longer flags it 
+PASS C0 Lalitha holds items (custody responsibility to be kept) 
+PASS C1 the EO suspends Lalitha's account with a reason and the EO's own password 
+PASS C2 her open session is refused at once for every custody action 
+PASS C3 the items stay in her name (responsibility is not lost) 
+PASS C4 the EO's custody page offers the replacement with her as outgoing custodian 
+PASS D1 the EO hands everything over on the page 
+PASS D2 until Devaraj accepts, each item stays with Lalitha (transfer pending) 
+PASS D3 Devaraj accepts every item (the first through the page) 
+PASS D4 the history keeps the earlier actors: Lalitha's custody and the EO's replacement are both there 
+PASS D5 the EO reinstates Lalitha so the golden keeps its custodian 
+32/32 passed; 7 unexpected console/network errors

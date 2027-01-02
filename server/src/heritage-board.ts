@@ -172,7 +172,7 @@ export function todayPage(v: HeritageView, dir: Directory | undefined, board = t
 }
 // The short pages of the module as plain buttons.
 export function jobLinks() {
-  return `<p class="pa-actions">${btn('Valuation', valuationUrl)}${btn('Rituals', ritualsUrl)}${btn('Inspections', inspectionsUrl)}${btn('Insurance', insuranceUrl)}${btn('Problems', incidentsUrl)}${btn('History and records', historyUrl)}</p>`;
+  return `<p class="pa-actions">${btn('Valuation', valuationUrl)}${btn('Rituals', ritualsUrl)}${btn('Inspections', inspectionsUrl)}${btn('Insurance', insuranceUrl)}${btn('Problems', incidentsUrl)}${btn('Precious gifts', heritageHome + '/gifts')}${btn('Restoration', heritageHome + '/restorations')}${btn('Holds and custody', heritageHome + '/custody')}${btn('History and records', historyUrl)}</p>`;
 }
 // The priest's page: only the ornaments given to them, each with its one button.
 export function priestPage(v: HeritageView, dir: Directory | undefined) {

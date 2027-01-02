@@ -1,0 +1,29 @@
+PASS A1 EO adds Lalitha Hegde (asset-custodian) 
+PASS A2 EO adds Lalitha Hegde's photo 
+PASS A1 EO adds Devaraj Kamath (asset-custodian) 
+PASS A2 EO adds Devaraj Kamath's photo 
+PASS A1 EO adds Mohan Prabhu (asset-valuer) 
+PASS A2 EO adds Mohan Prabhu's photo 
+PASS B1 the EO asks to open Jewellery and heritage (own request; goes to the DC) 
+PASS B3 DC approves; Jewellery and heritage opens 
+PASS C0 the custodian sees the Jewellery and heritage board with Holds and custody, Precious gifts, Restoration 
+PASS C1 intake of a weighed gold item with a Kannada name and dimensions 
+PASS C2 a palm-leaf manuscript is recorded with no weight (not zero) and photography restricted 
+PASS C3 a gold item without a weight is refused (weight required for metals) 
+PASS C4 the register lists both items awaiting custody by a different custodian 
+PASS C5 both new items have an item page 
+PASS C6 the recorder has no "take into custody" form for her own intake 
+PASS C7 the second custodian takes 451d583d into custody 
+PASS C7 the second custodian takes 3b3c3ad3 into custody 
+PASS C8 the Asset Verification Officer values the kavacha 
+PASS C9 the unvalued manuscript stays unvalued ("Not recorded"), never zero 
+PASS D1 a named donor gift of three lines is recorded as one lot 
+PASS D2 the lot is moved into the register (three assets) 
+PASS D3 moving the lot again creates nothing new 
+PASS D4 exactly three new items from the lot (necklace, anklets, coin) each once 
+PASS E1 the master register report lists the new items 
+PASS E2 the manuscript is listed as awaiting valuation, and the report shows no ₹0 value 
+PASS E3 the CSV opens in Excel (byte-order mark, quoted) and carries the Not recorded marker for unknown values 
+PASS E4 the EO dashboard counts items, unvalued items and who acts 
+PASS E5 the DC sees counts only on the district page (no item descriptions) 
+28/28 passed; 1 unexpected console/network errors
