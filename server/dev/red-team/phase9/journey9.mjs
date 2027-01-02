@@ -5,7 +5,7 @@
 // (E) disposal and write-off are refused (JH-14, no department order); (F) revaluation while an item is issued: the value moves, the holder and the issue stay. Needs phase4/journey16 run before (hundi find on the golden);
 // if none is there it runs it. Restarts the stack once with the guarded clock and restores it. Synthetic data only.
 import { writeFileSync } from 'node:fs';
-import { execSync, spawn } from 'node:child_process';
+import { execSync, spawn, spawnSync } from 'node:child_process';
 import { MongoClient } from 'mongodb';
 import { launch, as, go, mkCheck, errs, finish9, api, text, wait, logins, submitForm, watch, shot } from './lib9.mjs';
 const check = mkCheck('p9j9'); const b = await launch(); const RUN = Date.now().toString().slice(-6);
@@ -25,7 +25,7 @@ const money = async () => { const a = await db.collection('fund_donation_receipt
 
 // ================= A. a real hundi find enters the register =================
 let hv = await db.collection('hundi_valuables').findOne({ institution: T, openingNumber: { $exists: true }, description: /Gold chain/ }, { sort: { recordedAt: -1 } });
-if (!hv) { execSync(`cd ${ROOT}server && SFX=H9X${RUN.slice(-3)} timeout 1500 node dev/red-team/phase4/journey16.mjs`, { stdio: 'ignore', timeout: 1600000 }).toString(); await relogin(); hv = await db.collection('hundi_valuables').findOne({ institution: T, openingNumber: { $exists: true }, description: /Gold chain/ }, { sort: { recordedAt: -1 } }); }
+if (!hv) { spawnSync('node', ['dev/red-team/phase4/journey16.mjs'], { cwd: ROOT + 'server', env: { ...process.env, SFX: 'H9X' + RUN.slice(-3) }, stdio: 'ignore', timeout: 1600000 }); await relogin(); hv = await db.collection('hundi_valuables').findOne({ institution: T, openingNumber: { $exists: true }, description: /Gold chain/ }, { sort: { recordedAt: -1 } }); }
 check('A0 a gold chain counted out of a hundi box (a real Phase 4 count) is on the golden', !!hv, hv?.registerNumber);
 if (hv) {
   const opening = await db.collection('hundi_openings').findOne({ institution: T, number: hv.openingNumber });
