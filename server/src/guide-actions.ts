@@ -646,6 +646,25 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Verify remedy', kind: 'Review', anyOf: ['support.request.route'] },
     { label: 'Close callback', kind: 'Modify', anyOf: ['support.request.route'] },
   ],
+  'Heritage gift': [
+    { label: 'Record', kind: 'Create', anyOf: ['asset.custody.record'] },
+    { label: 'Move into register', kind: 'Modify', anyOf: ['asset.custody.record'] },
+  ],
+  'Heritage hold': [
+    { label: 'Suspend', kind: 'Modify', anyOf: ['asset.custody.record', 'policy.approve'] },
+    { label: 'Reinstate', kind: 'Review', anyOf: ['policy.approve'] },
+  ],
+  'Heritage restoration': [
+    { label: 'Propose', kind: 'Create', anyOf: ['asset.custody.record'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
+    { label: 'Start', kind: 'Modify', anyOf: ['asset.custody.record'] },
+    { label: 'Complete', kind: 'Modify', anyOf: ['asset.custody.record'] },
+    { label: 'Verify', kind: 'Review', anyOf: ['asset.valuation.record'] },
+  ],
+  'Heritage custodian change': [
+    { label: 'Replace', kind: 'Modify', anyOf: ['policy.approve'] },
+    { label: 'Accept each item', kind: 'Modify', anyOf: ['asset.custody.record'] },
+  ],
   'Heritage inspection': [
     { label: 'Start', kind: 'Create', anyOf: ['asset.valuation.record', 'asset.custody.record'] },
     { label: 'Check items', kind: 'Modify', anyOf: ['asset.valuation.record', 'asset.custody.record'] },

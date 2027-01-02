@@ -1,0 +1,154 @@
+{
+ "at": "2027-01-02T11:39:23.382Z",
+ "from": "2026-10-04",
+ "to": "2027-01-02",
+ "sources": {
+  "valuables": 19,
+  "issues": 4,
+  "inspections": 1,
+  "discrepancies": 0,
+  "incidents": 3,
+  "coverages": 2,
+  "gifts": 2
+ },
+ "reports": [
+  {
+   "kind": "register",
+   "want": 19,
+   "got": 19,
+   "ok": true
+  },
+  {
+   "kind": "category",
+   "want": 19,
+   "got": 19,
+   "ok": true
+  },
+  {
+   "kind": "deity",
+   "want": 19,
+   "got": 19,
+   "ok": true
+  },
+  {
+   "kind": "acquisition",
+   "want": 19,
+   "got": 19,
+   "ok": true
+  },
+  {
+   "kind": "provenance",
+   "want": 19,
+   "got": 19,
+   "ok": true
+  },
+  {
+   "kind": "valuation",
+   "want": 19,
+   "got": 19,
+   "ok": true
+  },
+  {
+   "kind": "valuation-history",
+   "want": 8,
+   "got": 8,
+   "ok": true
+  },
+  {
+   "kind": "awaiting-valuation",
+   "want": 12,
+   "got": 12,
+   "ok": true
+  },
+  {
+   "kind": "custody",
+   "want": 19,
+   "got": 19,
+   "ok": true
+  },
+  {
+   "kind": "handovers",
+   "want": 34,
+   "got": 34,
+   "ok": true
+  },
+  {
+   "kind": "issues",
+   "want": 4,
+   "got": 4,
+   "ok": true
+  },
+  {
+   "kind": "returns",
+   "want": 3,
+   "got": 3,
+   "ok": true
+  },
+  {
+   "kind": "overdue",
+   "want": 1,
+   "got": 1,
+   "ok": true
+  },
+  {
+   "kind": "utilisation",
+   "want": 4,
+   "got": 4,
+   "ok": true
+  },
+  {
+   "kind": "inspections",
+   "want": 1,
+   "got": 1,
+   "ok": true
+  },
+  {
+   "kind": "discrepancies",
+   "want": 0,
+   "got": 0,
+   "ok": true
+  },
+  {
+   "kind": "missing",
+   "want": 3,
+   "got": 3,
+   "ok": true
+  },
+  {
+   "kind": "incidents",
+   "want": 3,
+   "got": 3,
+   "ok": true
+  },
+  {
+   "kind": "restoration",
+   "want": 2,
+   "got": 2,
+   "ok": true
+  },
+  {
+   "kind": "insurance",
+   "want": 19,
+   "got": 19,
+   "ok": true
+  },
+  {
+   "kind": "renewals",
+   "want": 2,
+   "got": 2,
+   "ok": true
+  },
+  {
+   "kind": "pending",
+   "want": 9,
+   "got": 9,
+   "ok": true
+  },
+  {
+   "kind": "audit",
+   "want": 92,
+   "got": 92,
+   "ok": true
+  }
+ ]
+}

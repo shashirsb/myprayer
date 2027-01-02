@@ -20,9 +20,14 @@ export const heritagePolicyVersion = 'heritage-jh-v1';
 
 // Fixed vocabularies (the rules choose subsets).
 export const heritageKindLabels: [string, string][] = [['deity-ornament', 'Deity ornament (abharana)'], ['ritual-vessel', 'Ritual vessel or lamp'], ['crown-kavacha', 'Crown, kavacha or armour'],
-  ['coin', 'Coin or medal'], ['artefact', 'Heritage artefact'], ['textile', 'Heritage textile'], ['other', 'Other valuable']];
+  ['coin', 'Coin or medal'], ['artefact', 'Heritage artefact'], ['textile', 'Heritage textile'], ['idol-sculpture', 'Idol or heritage sculpture'],
+  ['manuscript', 'Historical manuscript'], ['document', 'Historical document or record'], ['other', 'Other valuable']];
+// Phase 9 (DD-131): which kinds and materials need a weight. Metals, gems and coins are weighed; manuscripts, documents, textiles, stone and wood are described and measured instead.
+export const weighedMaterials = ['gold', 'silver', 'gold-gem', 'silver-gem', 'bronze', 'copper', 'gem'];
+export const unweighedKinds = ['manuscript', 'document', 'textile', 'idol-sculpture'];
+export const needsWeight = (kind: string, material: string) => weighedMaterials.includes(material) && !unweighedKinds.includes(kind);
 export const materialLabels: [string, string][] = [['gold', 'Gold'], ['silver', 'Silver'], ['gold-gem', 'Gold with gems'], ['silver-gem', 'Silver with gems'], ['bronze', 'Bronze or panchaloha'],
-  ['copper', 'Copper or brass'], ['gem', 'Loose gems or pearls'], ['textile', 'Textile with zari'], ['other', 'Other']];
+  ['copper', 'Copper or brass'], ['gem', 'Loose gems or pearls'], ['textile', 'Textile with zari'], ['stone', 'Stone'], ['wood', 'Wood'], ['palm-leaf', 'Palm leaf'], ['paper', 'Paper or parchment'], ['other', 'Other']];
 export const intakeSourceLabels: [string, string][] = [['gift', 'Gift by a devotee (with gift deed or receipt reference)'], ['inventory', 'Existing temple inventory (legacy register entry)'],
   ['transfer-in', 'Transferred from another institution under an order']];
 export const conditionLabels: [string, string][] = [['good', 'Good'], ['fair', 'Fair (normal wear)'], ['worn', 'Worn (needs attention)'], ['damaged', 'Damaged']];
@@ -50,6 +55,8 @@ export type HeritageSettings = {
   appraisalAboveRupees: number; appraisalMaxAgeDays: number; importMaxRows: number; importReviewIndependent: boolean;                // JH-11
   postWriteOffs: boolean; noticeRecipients: string[]; noticeMaxAttempts: number;                                                     // JH-12
   archiveAfterDays: number; archiveRetentionYears: number;                                                                           // JH-13
+  // Red Team Phase 9 (DD-139): disposal, sale, melting or permanent removal stay disabled until the department's order is recorded.
+  disposalEnabled: boolean;                                                                                                          // JH-14
 };
 type Spec = { label: string } & ({ type: 'int'; min: number; max: number } | { type: 'bool' } | { type: 'list'; options: [string, string][]; minItems: number });
 export type HeritageRule = { id: string; title: string; rule: string; rationale: string; approver: string; parameters: Partial<Record<keyof HeritageSettings, Spec>> };
@@ -68,6 +75,7 @@ export const heritageDefaults: HeritageSettings = {
   appraisalAboveRupees: 500000, appraisalMaxAgeDays: 30, importMaxRows: 200, importReviewIndependent: true,
   postWriteOffs: true, noticeRecipients: noticeRecipientLabels.map(([k]) => k), noticeMaxAttempts: 3,
   archiveAfterDays: 90, archiveRetentionYears: 30,
+  disposalEnabled: false,
 };
 
 const commissioner = 'Commissioner, Hindu Religious Institutions and Charitable Endowments (or the officer the department names)';
@@ -147,6 +155,11 @@ export const heritageRules: HeritageRule[] = [
     rationale: 'Heritage custody records are evidence for decades; a sealed, chained archive shows they were not altered after closure.',
     approver: commissioner + ', with the records officer',
     parameters: { archiveAfterDays: { label: 'Archive closed records after (days)', type: 'int', min: 0, max: 3650 }, archiveRetentionYears: { label: 'Keep archives for (years)', type: 'int', min: 1, max: 100 } } },
+  { id: 'JH-14', title: 'Disposal, sale, melting or permanent removal',
+    rule: 'No jewellery or heritage item is sold, melted, auctioned, handed to another body or otherwise permanently removed unless the department has ordered it for this temple. Until an approved version of this rule switches disposal on, every disposal request is refused and a damage incident cannot be written off. Written-off, lost or disposed items stay in the register with their whole history.',
+    rationale: 'Sacred and precious assets are not the temple\'s to dispose of freely; the pilot never invents a disposal policy.',
+    approver: withFinance,
+    parameters: { disposalEnabled: { label: 'Disposal is permitted by departmental order', type: 'bool' } } },
 ];
 export const heritageRuleIds = heritageRules.map(r => r.id);
 export const heritagePending = heritageRules.map(r => ({ id: r.id, rule: r.rule }));

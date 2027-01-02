@@ -6,8 +6,8 @@ import { bookingWorld } from './booking-world.ts';
 
 type Rec = Record<string, unknown>;
 
-export async function reportsContractWorld() {
-  const w = await bookingWorld({ capacity: 40 });
+export async function reportsContractWorld(options: { startAt?: number } = {}) {
+  const w = await bookingWorld({ capacity: 40, ...options });
   const { h } = w;
   // E-tickets: two darshan sales (2 and 3 tickets), so the register has a first and a last ticket number.
   for (const quantity of [2, 3]) {

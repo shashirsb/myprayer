@@ -1,0 +1,107 @@
+[06:22:41] commit under test: deb9971f54f786dd4deae4598b6564e537884df1 (0 uncommitted changes under server/src and server/assets)
+[06:22:41] service window ok: 11:52 IST, about 225 minutes needed
+[06:22:41] commit under test: deb9971f54f786dd4deae4598b6564e537884df1 (0 uncommitted changes under server/src and server/assets)
+[06:22:41] commit under test: deb9971f54f786dd4deae4598b6564e537884df1 (0 uncommitted changes under server/)
+ready
+[06:22:58] version check passed: the server (pid 9439) started after the newest source file
+[06:24:31] phase1/journey: 26/26 passed
+[06:26:28] phase1/journey2: 38/38 passed
+[06:30:50] phase2/journey: 400 https://localhost:8232/v1/password/change
+[06:33:22] phase3/journey1: 43/43 passed; 1 unexpected console/network errors
+[06:34:54] phase3/journey2: 17/18 passed
+[06:36:10] phase3/journey5: 23/23 passed
+[06:37:36] phase4/journey1: 23/23 passed; 0 unexpected console/network errors
+[06:38:50] phase4/journey2: 19/19 passed; 0 unexpected console/network errors
+[06:40:01] phase5/journey1: 16/16 passed; 1 unexpected console/network errors
+[06:42:06] phase6/journey1: 17/17 passed; 2 unexpected console/network errors
+[06:44:45] phase6/journey2: 33/33 passed; 0 unexpected console/network errors
+[06:46:27] phase6/journey3: 28/28 passed; 2 unexpected console/network errors
+phase6/journey4: 23/23 passed; 2 unexpected console/network errors
+phase6/journey5: 24/24 passed; 0 unexpected console/network errors
+phase6/journey6: 23/23 passed; 3 unexpected console/network errors
+phase6/journey7: 14/14 passed; 281 unexpected console/network errors
+phase6/journey8: 22/22 passed; 14 unexpected console/network errors
+phase6/journey9: 12/12 passed; 1 unexpected console/network errors
+phase6/journey10: 23/23 passed; 1 unexpected console/network errors
+phase6/journey11: 32/32 passed; 0 unexpected console/network errors
+phase6/journey12: 20/20 passed; 0 unexpected console/network errors
+phase6/journey13: 14/14 passed; 0 unexpected console/network errors
+phase6/journey14: 8/8 passed; 0 unexpected console/network errors
+phase6/journey15: 22/22 passed; 0 unexpected console/network errors
+phase6/journey16: 22/22 passed; 0 unexpected console/network errors
+phase6/journey17: 10/10 passed; 0 unexpected console/network errors
+phase4/setup15: 7/7 passed
+phase6/journey18: 14/14 passed; 0 unexpected console/network errors
+phase6/journey23: 18/18 passed; 0 unexpected console/network errors
+discard: {"discarded":{"staff_accounts":4,"staff_credentials":4,"staff_auth_limits":0,"temple_registry":2,"prasada_offerings":5,"
+phase4/setup19: 8/8 passed
+phase6/journey21: 32/32 passed
+discard: {"discarded":{"staff_accounts":5,"staff_credentials":5,"staff_auth_limits":0,"temple_registry":1,"fund_module_changes":1
+phase6/journey19: 24/24 passed; 0 unexpected console/network errors
+phase6/journey22: 19/19 passed; 0 unexpected console/network errors
+phase6/journey24: 16/16 passed; 0 unexpected console/network errors
+phase6/journey20: 81/81 passed; 0 unexpected console/network errors
+phase6/exhaustion: 7/7 passed
+phase6/journey25: 12/12 passed; 0 unexpected console/network errors
+DONE
+[07:36:18] phase7/journey1: 17/17 passed; 2 unexpected console/network errors
+[07:37:01] phase7/journey2: 13/13 passed; 0 unexpected console/network errors
+[07:38:38] phase7/journey3: 34/34 passed; 1 unexpected console/network errors
+[07:39:48] phase7/journey4: 33/33 passed; 7 unexpected console/network errors
+[07:42:16] phase7/journey5: 12/12 passed; 5 unexpected console/network errors
+[07:43:29] phase7/journey9: 27/27 passed; 3 unexpected console/network errors
+[07:45:28] phase7/journey10: 47/47 passed; 9 unexpected console/network errors
+[07:46:42] phase7/journey11: 20/20 passed; 5 unexpected console/network errors
+[07:47:49] phase7/journey12: 26/26 passed; 12 unexpected console/network errors
+[07:48:55] phase7/journey15: 7/7 passed; 7 unexpected console/network errors
+[07:50:02] phase7/journey16: 13/13 passed; 0 unexpected console/network errors
+[07:52:26] phase7/journey17: 10/10 passed; 4 unexpected console/network errors
+[07:54:16] phase7/journey18: 11/11 passed; 2 unexpected console/network errors
+[07:55:16] phase3/journey4: 14/14 passed
+[07:56:58] phase4/journey3: {"secondPrint":true}
+[07:57:49] phase4/journey9: 13/13 passed; 0 unexpected console/network errors
+[07:59:11] phase6/journey9: 12/12 passed; 1 unexpected console/network errors
+[08:01:41] phase4/setup15: 7/7 passed
+[08:02:50] phase6/journey18: 14/14 passed; 0 unexpected console/network errors
+[08:04:26] phase7/journey6: 15/15 passed; 0 unexpected console/network errors
+[08:06:37] phase7/journey13: 36/36 passed; 0 unexpected console/network errors
+[08:08:50] phase7/journey14: 22/22 passed; 0 unexpected console/network errors
+[08:12:11] phase5/journey16: 47/47 passed
+[08:14:19] phase7/journey19: 22/22 passed; 0 unexpected console/network errors
+[08:17:24] phase7/journey20: 28/28 passed; 0 unexpected console/network errors
+[08:17:25] discard: {"discarded":{"staff_accounts":5,"staff_credentials":5,"staff_auth_limits":0,"temple_registry":2,"procurement_emergency_
+[08:19:27] phase7/journey7: 26/26 passed; 5 unexpected console/network errors
+[08:19:39] phase7/journey8: 6/6 passed; 0 unexpected console/network errors
+[08:19:39] DONE
+[08:21:20] phase8/journey1: exit 0: 12/12 passed; 1 unexpected console/network errors
+[08:30:55] phase8/journey2: exit 0: 34/34 passed; 4 unexpected console/network errors
+[08:32:33] phase8/journey3: exit 0: 15/15 passed; 4 unexpected console/network errors
+[08:33:38] phase8/journey4: exit 0: 20/20 passed; 3 unexpected console/network errors
+[09:45:31] phase8/journey5: exit 0: 20/20 passed; 5 unexpected console/network errors
+[09:46:50] phase8/journey6: exit 0: 19/19 passed; 1 unexpected console/network errors
+[09:48:21] phase8/journey7: exit 0: 35/35 passed; 11 unexpected console/network errors
+[11:02:27] phase8/journey8: exit 0: 28/28 passed; 8 unexpected console/network errors
+[11:04:04] phase8/journey9: exit 0: 19/19 passed; 3 unexpected console/network errors
+[11:04:47] phase8/journey10: exit 0: 16/16 passed; 5 unexpected console/network errors
+[11:06:03] phase8/journey11: exit 0: 14/14 passed; 14 unexpected console/network errors
+[11:07:11] phase8/journey12: exit 0: 21/21 passed; 0 unexpected console/network errors
+[11:09:16] phase8/journey13: exit 0: 11/11 passed; 0 unexpected console/network errors
+[11:09:46] phase8/journey16: exit 0: 23/23 passed; 1 unexpected console/network errors
+[11:12:17] phase4/setup15: exit 0: 7/7 passed
+[11:15:27] phase8/setup14: exit 0: 15/15 passed
+[11:18:20] phase8/journey14: exit 0: 36/36 passed; 20 unexpected console/network errors
+[11:20:26] phase8/journey15: exit 0: 16/16 passed; 6 unexpected console/network errors
+[11:20:27] discard: {"discarded":{"staff_accounts":8,"staff_credentials":8,"staff_auth_limits":0,"temple_registry":2,"ticketing_bookings":4,
+[11:20:27] DONE
+[11:23:24] phase9-journey1 exit 0: 28/28 passed; 1 unexpected console/network errors
+[11:24:37] phase9-journey2 exit 0: 32/32 passed; 10 unexpected console/network errors
+[11:26:12] phase9-journey5 exit 0: 12/12 passed; 3 unexpected console/network errors
+[11:30:09] phase9-journey8 exit 0: 32/32 passed; 7 unexpected console/network errors
+[11:39:10] phase9-journey9 exit 0: 54/54 passed; 10 unexpected console/network errors
+[11:39:24] phase9-journey6 exit 0: 26/26 passed; 0 unexpected console/network errors
+[11:40:10] phase9-journey7 exit 0: 1/1 passed; 0 unexpected console/network errors
+[11:42:43] setup15-p9 exit 0: 7/7 passed
+[11:45:46] journey3-p9 exit 0: 22/22 passed
+[11:47:24] journey4-p9 exit 0: 13/13 passed
+[11:47:25] discard: {"discarded":{"staff_accounts":7,"staff_credentials":7,"staff_auth_limits":0,"temple_registry":2,"fund_module_changes":2
+[11:47:25] DONE (fail=0)

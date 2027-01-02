@@ -1,0 +1,231 @@
+{
+ "ranAt": "2027-01-01T16:42:16.932Z",
+ "results": [
+  {
+   "name": "A0 a gold chain counted out of a hundi box (a real Phase 4 count) is on the golden",
+   "ok": true
+  },
+  {
+   "name": "A1 it comes from a closed, witnessed hundi count",
+   "ok": true
+  },
+  {
+   "name": "A2 the hundi find is already in custody (Phase 4 did it)",
+   "ok": true
+  },
+  {
+   "name": "A3 it already has a value",
+   "ok": true
+  },
+  {
+   "name": "A4 the register lists the hundi find with its register number",
+   "ok": true
+  },
+  {
+   "name": "A5 the acquisition report shows it as a hundi find with the opening number",
+   "ok": true
+  },
+  {
+   "name": "A6 the custodian of record is a custodian, not the person who counted it",
+   "ok": true
+  },
+  {
+   "name": "B1 a Fund Collection donation receipt is issued at the counter",
+   "ok": true
+  },
+  {
+   "name": "B2 the donation is counted once in revenue",
+   "ok": true
+  },
+  {
+   "name": "B3 a gift naming a receipt that does not exist is refused",
+   "ok": true
+  },
+  {
+   "name": "B4 the gift lot is recorded through the page with the receipt number",
+   "ok": true
+  },
+  {
+   "name": "B5 the lot keeps the receipt reference",
+   "ok": true
+  },
+  {
+   "name": "B6 the gifts page shows the receipt against the lot",
+   "ok": true
+  },
+  {
+   "name": "B7 the lot moves into the register (two assets)",
+   "ok": true
+  },
+  {
+   "name": "B8 two register items exist for the lot, linked to it",
+   "ok": true
+  },
+  {
+   "name": "B9 moving the lot again creates nothing",
+   "ok": true
+  },
+  {
+   "name": "B10 no second revenue line: donations count and total are unchanged by the gift lot and transfer",
+   "ok": true
+  },
+  {
+   "name": "B11 the acquisition report lists the gift items, and names the receipt but not the donor",
+   "ok": true
+  },
+  {
+   "name": "C0 Arjun (insurance) sees the propose-cover page with an insurer list",
+   "ok": true
+  },
+  {
+   "name": "C1 Arjun proposes cover for the two items for three days",
+   "ok": true
+  },
+  {
+   "name": "C2 the cover exists as proposed, sum and premium recorded",
+   "ok": true
+  },
+  {
+   "name": "C3 the proposer cannot approve the cover herself/himself",
+   "ok": true
+  },
+  {
+   "name": "C4 the Executive Officer approves it on the cover page",
+   "ok": true
+  },
+  {
+   "name": "C5 the cover is bound with the (simulated) insurer",
+   "ok": true
+  },
+  {
+   "name": "C6 it is bound with a policy reference",
+   "ok": true
+  },
+  {
+   "name": "C7 the insurance report shows the two items as covered under the policy",
+   "ok": true
+  },
+  {
+   "name": "C8 Lalitha reports the crown as lost on the item page",
+   "ok": true
+  },
+  {
+   "name": "C9 Arjun lodges the claim against the cover",
+   "ok": true
+  },
+  {
+   "name": "C10 the insurer (simulator) settles the claim and the page records it",
+   "ok": true
+  },
+  {
+   "name": "C11 the incident holds the claim with its outcome",
+   "ok": true
+  },
+  {
+   "name": "C12 five days later (guarded clock) the renewals report shows the cover as Expired",
+   "ok": true
+  },
+  {
+   "name": "C13 the cover page offers renewal",
+   "ok": true
+  },
+  {
+   "name": "C14 Arjun proposes the renewal through the page",
+   "ok": true
+  },
+  {
+   "name": "C15 the renewal is a new proposed cover linked to the old one",
+   "ok": true
+  },
+  {
+   "name": "C16 the renewal is approved and bound",
+   "ok": true
+  },
+  {
+   "name": "D1 a restoration naming a purchase request that does not exist is refused",
+   "ok": true
+  },
+  {
+   "name": "D2 (no unapproved purchase request on the golden; covered by the unit test)",
+   "ok": true
+  },
+  {
+   "name": "D3 a restoration naming an approved Procurement purchase request is accepted",
+   "ok": true
+  },
+  {
+   "name": "D4 the restoration record keeps the purchase request number",
+   "ok": true
+  },
+  {
+   "name": "D5 the restoration report shows the purchase request",
+   "ok": true
+  },
+  {
+   "name": "D6 the Executive Officer authorises it",
+   "ok": true
+  },
+  {
+   "name": "E1 asking to dispose of a register item is refused (JH-14, no department order)",
+   "ok": true
+  },
+  {
+   "name": "E2 the item page offers no disposal form",
+   "ok": true
+  },
+  {
+   "name": "E3 writing the damaged item off is refused",
+   "ok": true
+  },
+  {
+   "name": "E4 the item is still in the register, not written off",
+   "ok": true
+  },
+  {
+   "name": "F-1 an issue is requested for a display (no ritual)",
+   "ok": true
+  },
+  {
+   "name": "F0 the item is issued to the priest for a ritual",
+   "ok": true
+  },
+  {
+   "name": "F1 the Asset Verification Officer records a higher value on the item page while it is issued",
+   "ok": true
+  },
+  {
+   "name": "F2 the rise of more than 10% waits for approval; the old value stands",
+   "ok": true
+  },
+  {
+   "name": "F3 the Executive Officer approves the revaluation",
+   "ok": true
+  },
+  {
+   "name": "F4 the value is the new one (₹75,000)",
+   "ok": true
+  },
+  {
+   "name": "F5 the item is still issued, with the same custodian, and the issue is still open",
+   "ok": true
+  },
+  {
+   "name": "F6 the ritual issue record is unchanged (still out, same priest)",
+   "ok": true
+  },
+  {
+   "name": "F7 the item returns to custody through the normal return and receipt",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "404 https://localhost:8232/v1/heritage/gifts",
+  "403 https://localhost:8232/v1/heritage/coverages/decide",
+  "502 https://localhost:8232/temple/workload?approvals=1",
+  "502 https://localhost:8232/temple/workload?approvals=1",
+  "502 https://localhost:8232/temple/workload?approvals=1",
+  "404 https://localhost:8232/v1/heritage/restorations",
+  "409 https://localhost:8232/v1/hundi/valuables/disposal",
+  "409 https://localhost:8232/v1/heritage/incidents/close"
+ ]
+}

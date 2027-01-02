@@ -19,6 +19,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -31,6 +33,7 @@
     "/temple/heritage/new",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -53,11 +56,26 @@
        "minlength": "3",
        "maxlength": "64"
       },
+      "nameEn": {
+       "type": "text",
+       "maxlength": "120"
+      },
+      "nameKn": {
+       "type": "text",
+       "maxlength": "120"
+      },
       "description": {
        "type": "text",
        "required": true,
        "minlength": "5",
        "maxlength": "200"
+      },
+      "dimensions": {
+       "type": "text",
+       "maxlength": "120"
+      },
+      "acquiredOn": {
+       "type": "date"
       },
       "quantity": {
        "type": "text",
@@ -66,7 +84,6 @@
       },
       "weight": {
        "type": "text",
-       "required": true,
        "pattern": "\\d{1,6}(\\.\\d{1,3})?",
        "inputmode": "decimal"
       },
@@ -81,6 +98,12 @@
       "evidenceRef": {
        "type": "text",
        "maxlength": "64"
+      },
+      "photographyRestricted": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
       },
       "assetNumber": {
        "type": "text",
@@ -105,6 +128,9 @@
         "coin",
         "artefact",
         "textile",
+        "idol-sculpture",
+        "manuscript",
+        "document",
         "other"
        ]
       },
@@ -120,6 +146,10 @@
         "copper",
         "gem",
         "textile",
+        "stone",
+        "wood",
+        "palm-leaf",
+        "paper",
         "other"
        ]
       },
@@ -2040,6 +2070,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -2052,6 +2084,7 @@
     "/temple/heritage/new",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -2263,7 +2296,9 @@
    "forms": [],
    "links": [
     "/temple/heritage/coverages/{cover proposed}",
+    "/temple/heritage/custody",
     "/temple/heritage/discrepancies/{discrepancy answered}",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/incidents/{incident repaired}",
@@ -2278,6 +2313,7 @@
     "/temple/heritage/items/{item revaluation waiting}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -2553,6 +2589,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -2572,6 +2612,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -2651,6 +2697,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -2670,6 +2720,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -2735,6 +2791,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -2754,6 +2814,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -2797,6 +2863,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -2816,6 +2886,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -2915,6 +2991,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -2934,6 +3014,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -2978,6 +3064,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -2997,6 +3087,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -3040,6 +3136,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -3059,6 +3159,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -3810,7 +3916,9 @@
    "forms": [],
    "links": [
     "/temple/heritage/coverages/{cover proposed}",
+    "/temple/heritage/custody",
     "/temple/heritage/discrepancies/{discrepancy answered}",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/incidents/{incident repaired}",
@@ -3825,6 +3933,7 @@
     "/temple/heritage/items/{item revaluation waiting}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -4036,6 +4145,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -4046,6 +4157,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -4225,6 +4337,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -4244,6 +4360,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -4323,6 +4445,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -4342,6 +4468,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -4384,6 +4516,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -4403,6 +4539,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -4446,6 +4588,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -4465,6 +4611,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -4564,6 +4716,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -4583,6 +4739,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -4627,6 +4789,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -4646,6 +4812,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -4689,6 +4861,10 @@
        "minlength": "3",
        "maxlength": "120"
       },
+      "nonRitualReason": {
+       "type": "text",
+       "maxlength": "200"
+      },
       "outAt": {
        "type": "datetime-local",
        "required": true
@@ -4708,6 +4884,12 @@
         "demo-second-barber",
         "demo-second-priest",
         "demo-visiting-priest"
+       ]
+      },
+      "occurrence": {
+       "type": "select",
+       "choices": [
+        ""
        ]
       }
      }
@@ -5207,6 +5389,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -5217,6 +5401,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -5404,6 +5589,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -5416,6 +5603,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -6348,6 +6536,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -6360,6 +6550,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -6540,6 +6731,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -6551,6 +6744,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -7428,6 +7622,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -7439,6 +7635,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -7620,6 +7817,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -7631,6 +7830,7 @@
     "/temple/heritage/new",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -7653,11 +7853,26 @@
        "minlength": "3",
        "maxlength": "64"
       },
+      "nameEn": {
+       "type": "text",
+       "maxlength": "120"
+      },
+      "nameKn": {
+       "type": "text",
+       "maxlength": "120"
+      },
       "description": {
        "type": "text",
        "required": true,
        "minlength": "5",
        "maxlength": "200"
+      },
+      "dimensions": {
+       "type": "text",
+       "maxlength": "120"
+      },
+      "acquiredOn": {
+       "type": "date"
       },
       "quantity": {
        "type": "text",
@@ -7666,7 +7881,6 @@
       },
       "weight": {
        "type": "text",
-       "required": true,
        "pattern": "\\d{1,6}(\\.\\d{1,3})?",
        "inputmode": "decimal"
       },
@@ -7681,6 +7895,12 @@
       "evidenceRef": {
        "type": "text",
        "maxlength": "64"
+      },
+      "photographyRestricted": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
       },
       "assetNumber": {
        "type": "text",
@@ -7705,6 +7925,9 @@
         "coin",
         "artefact",
         "textile",
+        "idol-sculpture",
+        "manuscript",
+        "document",
         "other"
        ]
       },
@@ -7720,6 +7943,10 @@
         "copper",
         "gem",
         "textile",
+        "stone",
+        "wood",
+        "palm-leaf",
+        "paper",
         "other"
        ]
       },
@@ -9275,6 +9502,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -9286,6 +9515,7 @@
     "/temple/heritage/new",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -9475,7 +9705,9 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
     "/temple/heritage/discrepancies/{discrepancy open}",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/incidents/{incident loss}",
@@ -9493,6 +9725,7 @@
     "/temple/heritage/new",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -9515,11 +9748,26 @@
        "minlength": "3",
        "maxlength": "64"
       },
+      "nameEn": {
+       "type": "text",
+       "maxlength": "120"
+      },
+      "nameKn": {
+       "type": "text",
+       "maxlength": "120"
+      },
       "description": {
        "type": "text",
        "required": true,
        "minlength": "5",
        "maxlength": "200"
+      },
+      "dimensions": {
+       "type": "text",
+       "maxlength": "120"
+      },
+      "acquiredOn": {
+       "type": "date"
       },
       "quantity": {
        "type": "text",
@@ -9528,7 +9776,6 @@
       },
       "weight": {
        "type": "text",
-       "required": true,
        "pattern": "\\d{1,6}(\\.\\d{1,3})?",
        "inputmode": "decimal"
       },
@@ -9543,6 +9790,12 @@
       "evidenceRef": {
        "type": "text",
        "maxlength": "64"
+      },
+      "photographyRestricted": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
       },
       "assetNumber": {
        "type": "text",
@@ -9567,6 +9820,9 @@
         "coin",
         "artefact",
         "textile",
+        "idol-sculpture",
+        "manuscript",
+        "document",
         "other"
        ]
       },
@@ -9582,6 +9838,10 @@
         "copper",
         "gem",
         "textile",
+        "stone",
+        "wood",
+        "palm-leaf",
+        "paper",
         "other"
        ]
       },
@@ -11275,7 +11535,9 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
     "/temple/heritage/discrepancies/{discrepancy open}",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/incidents/{incident loss}",
@@ -11293,6 +11555,7 @@
     "/temple/heritage/new",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -11481,6 +11744,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -11491,6 +11756,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -13104,6 +13370,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -13114,6 +13382,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -13318,7 +13587,9 @@
    "forms": [],
    "links": [
     "/temple/heritage/coverages/{cover proposed}",
+    "/temple/heritage/custody",
     "/temple/heritage/discrepancies/{discrepancy answered}",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/incidents/{incident repaired}",
@@ -13330,6 +13601,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -14396,7 +14668,9 @@
    "forms": [],
    "links": [
     "/temple/heritage/coverages/{cover proposed}",
+    "/temple/heritage/custody",
     "/temple/heritage/discrepancies/{discrepancy answered}",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/incidents/{incident repaired}",
@@ -14408,6 +14682,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -14589,6 +14864,8 @@
    "forms": [],
    "links": [
     "/temple/heritage/coverages/{cover approved}",
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -14599,6 +14876,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -15564,6 +15842,8 @@
    "forms": [],
    "links": [
     "/temple/heritage/coverages/{cover approved}",
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -15574,6 +15854,7 @@
     "/temple/heritage/issues/{issue with the priest}",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -16640,6 +16921,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -16647,6 +16930,7 @@
     "/temple/heritage/new",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -16669,11 +16953,26 @@
        "minlength": "3",
        "maxlength": "64"
       },
+      "nameEn": {
+       "type": "text",
+       "maxlength": "120"
+      },
+      "nameKn": {
+       "type": "text",
+       "maxlength": "120"
+      },
       "description": {
        "type": "text",
        "required": true,
        "minlength": "5",
        "maxlength": "200"
+      },
+      "dimensions": {
+       "type": "text",
+       "maxlength": "120"
+      },
+      "acquiredOn": {
+       "type": "date"
       },
       "quantity": {
        "type": "text",
@@ -16682,7 +16981,6 @@
       },
       "weight": {
        "type": "text",
-       "required": true,
        "pattern": "\\d{1,6}(\\.\\d{1,3})?",
        "inputmode": "decimal"
       },
@@ -16697,6 +16995,12 @@
       "evidenceRef": {
        "type": "text",
        "maxlength": "64"
+      },
+      "photographyRestricted": {
+       "type": "checkbox",
+       "choices": [
+        "on"
+       ]
       },
       "assetNumber": {
        "type": "text",
@@ -16721,6 +17025,9 @@
         "coin",
         "artefact",
         "textile",
+        "idol-sculpture",
+        "manuscript",
+        "document",
         "other"
        ]
       },
@@ -16736,6 +17043,10 @@
         "copper",
         "gem",
         "textile",
+        "stone",
+        "wood",
+        "palm-leaf",
+        "paper",
         "other"
        ]
       },
@@ -16993,6 +17304,8 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
@@ -17000,6 +17313,7 @@
     "/temple/heritage/new",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -17144,12 +17458,15 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
     "/temple/heritage/insurance",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -17355,12 +17672,15 @@
    "status": 200,
    "forms": [],
    "links": [
+    "/temple/heritage/custody",
+    "/temple/heritage/gifts",
     "/temple/heritage/history",
     "/temple/heritage/incidents",
     "/temple/heritage/inspections",
     "/temple/heritage/insurance",
     "/temple/heritage/notifications",
     "/temple/heritage/register",
+    "/temple/heritage/restorations",
     "/temple/heritage/rituals",
     "/temple/heritage/valuation",
     "/temple/heritage?milestones=1"
@@ -17662,6 +17982,7 @@
     "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-14?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",
@@ -17865,6 +18186,7 @@
     "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-2",
     "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-2",
     "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-2",
+    "/ministry/heritage/rules/JH-14?jurisdiction=syn-dist-2",
     "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-2",
     "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-2",
     "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-2",
@@ -18072,6 +18394,7 @@
     "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-14?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",
@@ -18627,6 +18950,7 @@
     "/ministry/heritage/rules/JH-11?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-12?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-13?jurisdiction=syn-dist-1",
+    "/ministry/heritage/rules/JH-14?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-1?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-2?jurisdiction=syn-dist-1",
     "/ministry/heritage/rules/JH-3?jurisdiction=syn-dist-1",

@@ -1,0 +1,120 @@
+{
+ "ranAt": "2027-01-02T11:23:23.306Z",
+ "results": [
+  {
+   "name": "A1 EO adds Lalitha Hegde (asset-custodian)",
+   "ok": true
+  },
+  {
+   "name": "A2 EO adds Lalitha Hegde's photo",
+   "ok": true
+  },
+  {
+   "name": "A1 EO adds Devaraj Kamath (asset-custodian)",
+   "ok": true
+  },
+  {
+   "name": "A2 EO adds Devaraj Kamath's photo",
+   "ok": true
+  },
+  {
+   "name": "A1 EO adds Mohan Prabhu (asset-valuer)",
+   "ok": true
+  },
+  {
+   "name": "A2 EO adds Mohan Prabhu's photo",
+   "ok": true
+  },
+  {
+   "name": "B1 the EO asks to open Jewellery and heritage (own request; goes to the DC)",
+   "ok": true
+  },
+  {
+   "name": "B3 DC approves; Jewellery and heritage opens",
+   "ok": true
+  },
+  {
+   "name": "C0 the custodian sees the Jewellery and heritage board with Holds and custody, Precious gifts, Restoration",
+   "ok": true
+  },
+  {
+   "name": "C1 intake of a weighed gold item with a Kannada name and dimensions",
+   "ok": true
+  },
+  {
+   "name": "C2 a palm-leaf manuscript is recorded with no weight (not zero) and photography restricted",
+   "ok": true
+  },
+  {
+   "name": "C3 a gold item without a weight is refused (weight required for metals)",
+   "ok": true
+  },
+  {
+   "name": "C4 the register lists both items awaiting custody by a different custodian",
+   "ok": true
+  },
+  {
+   "name": "C5 both new items have an item page",
+   "ok": true
+  },
+  {
+   "name": "C6 the recorder has no \"take into custody\" form for her own intake",
+   "ok": true
+  },
+  {
+   "name": "C7 the second custodian takes e2fa623f into custody",
+   "ok": true
+  },
+  {
+   "name": "C7 the second custodian takes 457f9354 into custody",
+   "ok": true
+  },
+  {
+   "name": "C8 the Asset Verification Officer values the kavacha",
+   "ok": true
+  },
+  {
+   "name": "C9 the unvalued manuscript stays unvalued (\"Not recorded\"), never zero",
+   "ok": true
+  },
+  {
+   "name": "D1 a named donor gift of three lines is recorded as one lot",
+   "ok": true
+  },
+  {
+   "name": "D2 the lot is moved into the register (three assets)",
+   "ok": true
+  },
+  {
+   "name": "D3 moving the lot again creates nothing new",
+   "ok": true
+  },
+  {
+   "name": "D4 exactly three new items from the lot (necklace, anklets, coin) each once",
+   "ok": true
+  },
+  {
+   "name": "E1 the master register report lists the new items",
+   "ok": true
+  },
+  {
+   "name": "E2 the manuscript is listed as awaiting valuation, and the report shows no ₹0 value",
+   "ok": true
+  },
+  {
+   "name": "E3 the CSV opens in Excel (byte-order mark, quoted) and carries the Not recorded marker for unknown values",
+   "ok": true
+  },
+  {
+   "name": "E4 the EO dashboard counts items, unvalued items and who acts",
+   "ok": true
+  },
+  {
+   "name": "E5 the DC sees counts only on the district page (no item descriptions)",
+   "ok": true
+  }
+ ],
+ "errors": [
+  "400 https://localhost:8232/v1/heritage/intake"
+ ]
+}

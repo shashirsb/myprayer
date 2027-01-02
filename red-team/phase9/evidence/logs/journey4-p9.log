@@ -1,0 +1,14 @@
+PASS A0 three items are in custody at Iso Eight 
+PASS A1 the earlier Officer authorises a restoration; the record names them 
+PASS A2 two things now wait for the Executive Officer: a restoration to authorise and a suspended item to reinstate 
+PASS B1 until approval the earlier Officer keeps working 
+PASS B2 on approval the post moves to the new Officer; the earlier one stays in the history 
+PASS B3 the earlier Officer's open session is refused at once 
+PASS B4 the earlier Officer can no longer decide either waiting item 
+PASS C0 the new Officer signs in and reaches Iso Eight 
+PASS C1 the new Officer's page offers the decision on the waiting restoration 
+PASS C2 the new Officer authorises the restoration 
+PASS C3 the new Officer reinstates the suspended item 
+PASS D1 the earlier Officer's decision still names them, unchanged 
+PASS D2 the new decision names the new Officer only 
+13/13 passed

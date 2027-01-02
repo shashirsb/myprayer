@@ -162,6 +162,8 @@ import { maintenancePermissions } from './maintenance-bills.ts';
 import { maintenanceBillsPage, procurementTemplePage, tenderMarketTemplePage } from './procurement-pages.ts';
 import { heritagePolicy } from './heritage-policy.ts';
 import { heritageMinistryPage, heritageTemplePage } from './heritage-pages.ts';
+import { heritageReportRoute } from './heritage-report-routes.ts';
+import { heritageDashHtml } from './heritage-reports.ts';
 import { directory as heritageDirectory, heritageRoles } from './heritage-path.ts';
 import { festivalMinistryPage, festivalTemplePage, ministryFestivalsUrl } from './festival-pages.ts';
 import { amenityPolicy } from './amenities-policy.ts';
@@ -2169,6 +2171,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             `<p class="report-downloads"><a class="btn btn-secondary" href="/temple/ritual-reports?kind=${kind}&from=${from}&to=${to}${kn ? '' : '&lang=kn'}" data-ritual-report-lang>${kn ? 'English' : 'ಕನ್ನಡ'}</a> <a class="btn" href="/temple/ritual-reports?${qs}&format=print" data-ritual-report-print-link>Print or save as PDF (A4)</a> <a class="btn btn-secondary" href="/temple/ritual-reports?${qs}&format=csv" data-ritual-report-csv>Download CSV (Excel)</a> <a class="btn btn-secondary" href="/temple/reports">Back to Reports</a></p></div>`;
           return page(panel({ id: 'page-title', title: kn ? 'ಪೂಜೆ ಮತ್ತು ಸೇವಾ ವರದಿಗಳು' : 'Calendar, rituals and seva reports', subtitle: `${data.temple.name} · ${from} to ${to}`, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body }));
         }
+        // Jewellery and heritage reports and dashboard (Red Team Phase 9): src/heritage-report-routes.ts.
+        if ((a === 'heritage-reports' || a === 'heritage-dashboard') && !b && !c) {
+          if (!hospitality || !caps.reports) return notFound();
+          const r = await heritageReportRoute(a, hospitality, session, query, res, () => { throw new AccessError(400, 'invalid_period'); });
+          if (!r) return notFound();
+          if (r.kind === 'done') return;
+          return page(panel({ id: 'page-title', title: r.title, subtitle: r.subtitle, close: '/temple', back: '/temple/reports', backLabel: 'Reports today', body: r.body }));
+        }
         // Food dashboard (Phase 6): what the Executive Officer looks at today, with who acts on each exception. The District Commissioner sees the same cards for every temple on the Ministry hospitality page.
         if (a === 'food-dashboard' && !b && !c) {
           if (!hospitality || !caps.reports) return notFound();
@@ -3138,7 +3148,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const food = await hospitality.reports.foodDashboard(session).catch(() => null);
           const stores = await hospitality.reports.storesDashboard(session).catch(() => null);
           const rituals = await hospitality.reports.ritualDashboard(session).catch(() => null);
-          const top = (dash ? dcStayDashboard(dash) : '') + (food?.temples.length ? `<div data-food-dashboard>${foodDashHtml(food.temples)}</div>` : '') + (stores?.temples.length && stores.level === 'jurisdiction' ? `<div data-stores-dashboard>${storesDashHtml(stores.temples)}</div>` : '') + (rituals?.temples.length && rituals.level === 'jurisdiction' ? `<div data-ritual-dashboard>${ritualDashHtml(rituals.temples)}</div>` : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
+          const heritageDash = await hospitality.heritageReports?.dashboard(session).catch(() => null);
+          const top = (dash ? dcStayDashboard(dash) : '') + (food?.temples.length ? `<div data-food-dashboard>${foodDashHtml(food.temples)}</div>` : '') + (stores?.temples.length && stores.level === 'jurisdiction' ? `<div data-stores-dashboard>${storesDashHtml(stores.temples)}</div>` : '') + (rituals?.temples.length && rituals.level === 'jurisdiction' ? `<div data-ritual-dashboard>${ritualDashHtml(rituals.temples)}</div>` : '') + (heritageDash?.temples.length && heritageDash.level === 'jurisdiction' ? `<div data-heritage-dashboard>${heritageDashHtml(heritageDash.temples, 'jurisdiction')}</div>` : '') + dcStayCards(stayWaiting, { people: {}, eoFinal: false });
           return page(top ? buildPanel({ ...main.options, body: `<div class="acc-page">${top}</div>` + (main.options.body ?? '') }) : main);
         }
         if (a === 'modules' && b && !c) {

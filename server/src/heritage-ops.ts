@@ -530,6 +530,8 @@ export function makeHeritageOps(ctx: HeritageContext) {
       const ok = outcome === 'recovered' ? inc.status === 'recovered' : outcome === 'repaired' ? inc.status === 'repaired' : outcome === 'no_loss' ? ['reported', 'investigating'].includes(inc.status) : true;
       if (!ok) return refuse(op, 'closure_outcome_not_supported', 409, place, inc.id, { status: inc.status, outcome });
       if (outcome === 'written_off' && inc.claim?.status === 'lodged') return refuse(op, 'claim_undecided', 409, place, inc.id);
+      // Phase 9 (DD-139): a damaged item still exists, so writing it off is a disposal by another name and needs the departmental order (JH-14).
+      if (outcome === 'written_off' && inc.kind === 'damage' && s && !s.disposalEnabled) return refuse(op, 'write_off_not_authorised', 409, place, inc.id);
       return guarded(op, place, inc.id, async tx => {
         await activeIn(tx, inc.institution);
         const at = tx.now().toISOString();

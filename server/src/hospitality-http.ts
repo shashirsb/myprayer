@@ -67,6 +67,10 @@ function heritageOf(h: HospitalityServices): { heritage: NonNullable<Hospitality
   if (!h.heritage || !h.heritageOps) throw new AccessError(404, 'not_found');
   return { heritage: h.heritage, heritageOps: h.heritageOps };
 }
+function heritage9Of(h: HospitalityServices): NonNullable<HospitalityServices['heritage9']> {
+  if (!h.heritage9) throw new AccessError(404, 'not_found');
+  return h.heritage9;
+}
 function heritageReply(r: object): Reply {
   const x = r as Record<string, { id?: string } | boolean | undefined>;
   const id = (k: string) => { const v = x[k]; return v && typeof v === 'object' ? v.id : undefined; };
@@ -508,6 +512,15 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/heritage/incidents/recover': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.recoverItem(s, b) }),
   '/v1/heritage/incidents/repair': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.recordRepair(s, b) }),
   '/v1/heritage/incidents/close': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.closeIncident(s, b) }),
+  // Phase 9: precious gifts from Fund Collection, asset suspension, restoration, custodian replacement
+  '/v1/heritage/gifts': async (h, s, b) => heritageReply(await heritage9Of(h).recordGift(s, b)),
+  '/v1/heritage/gifts/transfer': async (h, s, b) => heritageReply(await heritage9Of(h).transferGift(s, b)),
+  '/v1/heritage/suspend': async (h, s, b) => heritageReply({ valuable: await heritage9Of(h).suspend(s, b) }),
+  '/v1/heritage/reinstate': async (h, s, b) => heritageReply({ valuable: await heritage9Of(h).reinstate(s, b) }),
+  '/v1/heritage/restorations': async (h, s, b) => heritageReply(await heritage9Of(h).proposeRestoration(s, b)),
+  '/v1/heritage/restorations/decide': async (h, s, b) => heritageReply(await heritage9Of(h).decideRestoration(s, b)),
+  '/v1/heritage/restorations/step': async (h, s, b) => heritageReply(await heritage9Of(h).advanceRestoration(s, b)),
+  '/v1/heritage/custodians/replace': async (h, s, b) => heritageReply(await heritage9Of(h).replaceCustodian(s, b)),
   '/v1/heritage/notifications/read': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.markRead(s, b)),
   // Festival control (module 13)
   '/v1/festival/plans': async (h, s, b) => { const r = await h.festival.create(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalUrl(r.festival.id) }); },

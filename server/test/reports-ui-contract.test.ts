@@ -69,7 +69,9 @@ export function reportsPages(today: string, ownTemple?: string) {
 // Pages the redesign adds (appended when it adds them): each reaches the same report form and the same downloads.
 function redesignPages(_today: string): string[] { return []; }
 test('reports: each role keeps every page, form, field, choice and link it had before the redesign', async () => {
-  const world = await reportsContractWorld();
+  // The world's clock is pinned to a mid-month day (override: REPORTS_CONTRACT_DATE=yyyy-mm-dd). The recorded addresses say {today} and {month} and a month's first day makes the two the same date, so a run on
+  // the real date failed on every 1st (found by Phase 9 on 2027-01-01; the test failed on main that day too). A pinned clock makes the result independent of the day the suite runs.
+  const world = await reportsContractWorld({ startAt: Date.parse((process.env.REPORTS_CONTRACT_DATE ?? '2027-03-15') + 'T10:00:00+05:30') });
   const { h, sessions, today } = world;
   const seen: Record<string, Record<string, unknown>> = {}, union: Record<string, { forms: string[]; links: string[] }> = {};
   for (const [role, session] of reportsRoles(sessions)) {

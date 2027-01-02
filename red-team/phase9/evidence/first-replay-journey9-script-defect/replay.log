@@ -1,0 +1,32 @@
+[10:13:19] commit under test: eca953492a483de548f75351de1866a7669abef7 (0 uncommitted changes under server/src and server/assets)
+[15:12:45] phase9-journey1 exit 0: 26/26 passed; 1 unexpected console/network errors
+[15:13:57] phase9-journey2 exit 0: 32/32 passed; 10 unexpected console/network errors
+[15:15:12] phase9-journey5 exit 0: 10/12 passed; 10 unexpected console/network errors
+[15:15:25] phase9-journey6 exit 0: 26/26 passed; 0 unexpected console/network errors
+[15:16:07] phase9-journey7 exit 0: 1/1 passed; 0 unexpected console/network errors
+[15:18:36] setup15-p9 exit 0: 7/7 passed
+[15:20:59] journey3-p9 exit 0: 11/22 passed
+[15:22:31] journey4-p9 exit 0: 5/12 passed
+[15:22:31] discard: {"discarded":{"staff_accounts":7,"staff_credentials":7,"staff_auth_limits":0,"temple_registry":2,"temple_registry_change
+[15:22:31] DONE (fail=0)
+[15:37:09] commit under test: 567930cb7112b03798bd8d536acccae17c460a83 (0 uncommitted changes under server/src and server/assets)
+[15:38:46] phase9-journey5 exit 0: 11/12 passed; 3 unexpected console/network errors
+[15:38:46] CHECKS FAILED in phase9-journey5
+[15:38:59] phase9-journey6 exit 0: 26/26 passed; 0 unexpected console/network errors
+[15:39:43] phase9-journey7 exit 0: 1/1 passed; 0 unexpected console/network errors
+[15:39:43] DONE (fail=1)
+[15:39:54] commit under test: 567930cb7112b03798bd8d536acccae17c460a83 (0 uncommitted changes under server/src and server/assets)
+[15:41:28] phase9-journey5 exit 0: 12/12 passed; 3 unexpected console/network errors
+[15:41:42] phase9-journey6 exit 0: 26/26 passed; 0 unexpected console/network errors
+[15:42:26] phase9-journey7 exit 0: 1/1 passed; 0 unexpected console/network errors
+[15:42:26] DONE (fail=0)
+[01:06:06] commit under test: cb197b7136177bf8607efa6291c5496f9fbc133d (0 uncommitted changes under server/src and server/assets)
+[06:08:12] phase9-journey1 exit 0: 28/28 passed; 1 unexpected console/network errors
+[06:09:26] phase9-journey2 exit 0: 32/32 passed; 10 unexpected console/network errors
+[06:11:08] phase9-journey5 exit 0: 12/12 passed; 3 unexpected console/network errors
+[06:14:59] phase9-journey8 exit 0: 32/32 passed; 6 unexpected console/network errors
+[06:18:01] phase9-journey9 exit 1: 
+[06:18:01] CHECKS FAILED in phase9-journey9
+[06:18:14] phase9-journey6 exit 0: 26/26 passed; 0 unexpected console/network errors
+[06:18:57] phase9-journey7 exit 0: 1/1 passed; 0 unexpected console/network errors
+[06:21:27] setup15-p9 exit 0: 7/7 passed
